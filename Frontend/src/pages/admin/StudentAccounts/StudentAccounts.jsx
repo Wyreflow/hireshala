@@ -18,6 +18,8 @@ import {
 import {
   normalizeCandidateRecord,
   downloadCsvFile,
+  matchesRecentLogin,
+  RECENT_LOGIN_API_VALUE_MAP,
 } from "./utils/studentAccountUtils";
 import toast from "react-hot-toast";
 
@@ -48,11 +50,10 @@ const INITIAL_STATS = {
 };
 
 
-const resolvePeriod = (activeMetricFilter, fromDate, toDate) => {
+const resolvePeriod = (activeMetricFilter) => {
   if (activeMetricFilter === "today") return "today";
   if (activeMetricFilter === "month") return "this_month";
   if (activeMetricFilter === "year") return "this_year";
-  if (fromDate || toDate) return "custom";
   return "all";
 };
 
@@ -72,6 +73,7 @@ const buildCandidateQueryParams = ({
   currentPage,
   pageSize,
   debouncedSearch,
+  recentLogin,
   filters,
   activeMetricFilter,
   fromDate,
@@ -80,6 +82,7 @@ const buildCandidateQueryParams = ({
   page: currentPage,
   limit: pageSize,
   search: debouncedSearch.trim() || undefined,
+  recentLogin: RECENT_LOGIN_API_VALUE_MAP.get(recentLogin) || undefined,
   gender: sanitizeFilterVal(filters.gender, "All Genders"),
   passingYear: sanitizeFilterVal(filters.passingYear, "All Years"),
   currentState: sanitizeFilterVal(filters.currentState, "All States"),
@@ -93,9 +96,9 @@ const buildCandidateQueryParams = ({
   totalExp: sanitizeFilterVal(filters.totalExp, "All Ranges"),
   lookingFor: sanitizeFilterVal(filters.opportunities, "All Opportunities"),
   openToWork: sanitizeFilterVal(filters.openToWork, "All Options"),
-  period: resolvePeriod(activeMetricFilter, fromDate, toDate),
-  startDate: fromDate || undefined,
-  endDate: toDate || undefined,
+  period: resolvePeriod(activeMetricFilter),
+  lastLoginStartDate: fromDate || undefined,
+  lastLoginEndDate: toDate || undefined,
   profileStatus: resolveProfileStatus(activeMetricFilter, filters.status),
 });
 
@@ -105,6 +108,29 @@ const extractRawStudents = (res, payload) => {
   if (Array.isArray(res?.data?.students)) return res.data.students;
   if (Array.isArray(payload?.users)) return payload.users;
   return [];
+};
+
+const extractPaginationMeta = (res, payload, fallbackLength = 0, limit = 100) => {
+  const pagination =
+    res?.data?.pagination ??
+    res?.data?.data?.pagination ??
+    payload?.pagination ??
+    {};
+  const total = pagination.total ?? res?.data?.totalCount ?? fallbackLength;
+  const effectiveLimit = pagination.limit || limit || 100;
+  const totalPages =
+    pagination.totalPages ?? Math.max(1, Math.ceil(total / effectiveLimit));
+  return { total, totalPages };
+};
+
+const deduplicateStudents = (students) => {
+  const seen = new Set();
+  return students.filter((s, idx) => {
+    const key = s?._id || s?.candidateId || s?.id || `row_${idx}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 };
 
 // Candidate record normalization is handled by normalizeCandidateRecord in ./utils/studentAccountUtils
@@ -117,10 +143,12 @@ const StudentAccountStatus = () => {
   const [activeMetricFilter, setActiveMetricFilter] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [recentLogin, setRecentLogin] = useState("");
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(false);
+  const [listError, setListError] = useState("");
   const [totalCount, setTotalCount] = useState(0);
   const [users, setUsers] = useState([]);
 
@@ -142,9 +170,7 @@ const StudentAccountStatus = () => {
   const fetchStats = useCallback(async (periodParam) => {
     try {
       const res = await getCandidateAccountStats({
-        period: periodParam || (fromDate || toDate ? "custom" : "all"),
-        startDate: fromDate || undefined,
-        endDate: toDate || undefined,
+        period: periodParam || "all",
       });
       if (res?.success && res.data) {
         const statsData = res.data.data || res.data;
@@ -162,16 +188,22 @@ const StudentAccountStatus = () => {
     } catch (err) {
       console.error("Failed to load real-time candidate stats:", err);
     }
-  }, [fromDate, toDate]);
+  }, []);
 
   // Fetch candidate accounts from backend with modular query builders
   const fetchUsers = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setIsLoading(true);
+    if (!silent) {
+      setIsLoading(true);
+      setListError("");
+    }
     try {
+      const hasRecentLoginFilter = Boolean(recentLogin);
+      const fetchLimit = hasRecentLoginFilter ? 100 : pageSize;
       const params = buildCandidateQueryParams({
-        currentPage,
-        pageSize,
+        currentPage: hasRecentLoginFilter ? 1 : currentPage,
+        pageSize: fetchLimit,
         debouncedSearch,
+        recentLogin,
         filters,
         activeMetricFilter,
         fromDate,
@@ -179,28 +211,71 @@ const StudentAccountStatus = () => {
       });
 
       const res = await getCandidatesList(params);
+      if (res?.success === false) {
+        setListError(res?.message || "Failed to load student accounts");
+        setUsers([]);
+        setTotalCount(0);
+        return;
+      }
+
       const payload = res?.data?.data ?? res?.data;
-      const rawStudents = extractRawStudents(res, payload);
-      const normalized = rawStudents.map((s, idx) =>
-        normalizeCandidateRecord(s, idx, currentPage, pageSize)
+      let rawStudents = extractRawStudents(res, payload);
+      const { total, totalPages } = extractPaginationMeta(
+        res,
+        payload,
+        rawStudents.length,
+        fetchLimit
       );
 
-      setUsers(normalized);
-      const total =
-        res?.data?.pagination?.total ??
-        res?.data?.data?.pagination?.total ??
-        payload?.pagination?.total ??
-        res?.data?.totalCount ??
-        normalized.length;
-      setTotalCount(total);
+      if (hasRecentLoginFilter) {
+        const BATCH_SIZE = 5;
+        for (let startPage = 2; startPage <= totalPages; startPage += BATCH_SIZE) {
+          const endPage = Math.min(totalPages, startPage + BATCH_SIZE - 1);
+          const pageNumbers = Array.from(
+            { length: endPage - startPage + 1 },
+            (_, i) => startPage + i
+          );
+          const batchResponses = await Promise.all(
+            pageNumbers.map((pageNum) => getCandidatesList({ ...params, page: pageNum }))
+          );
+          for (const extraRes of batchResponses) {
+            if (extraRes?.success === false) {
+              setListError(extraRes?.message || "Failed to load student accounts");
+              setUsers([]);
+              setTotalCount(0);
+              return;
+            }
+            const extraPayload = extraRes?.data?.data ?? extraRes?.data;
+            rawStudents = rawStudents.concat(extractRawStudents(extraRes, extraPayload));
+          }
+        }
+
+        const uniqueStudents = deduplicateStudents(rawStudents);
+        const filteredRaw = uniqueStudents.filter((s) => matchesRecentLogin(s, recentLogin));
+        const startIdx = (currentPage - 1) * pageSize;
+        const pageSlice = filteredRaw.slice(startIdx, startIdx + pageSize);
+        const normalized = pageSlice.map((s, idx) =>
+          normalizeCandidateRecord(s, idx, currentPage, pageSize)
+        );
+        setUsers(normalized);
+        setTotalCount(filteredRaw.length);
+      } else {
+        const normalized = rawStudents.map((s, idx) =>
+          normalizeCandidateRecord(s, idx, currentPage, pageSize)
+        );
+        setUsers(normalized);
+        setTotalCount(total);
+      }
+      setListError("");
     } catch (err) {
       console.error("Failed to load real-time students list:", err);
+      setListError(err?.message || "Failed to load student accounts");
       setUsers([]);
       setTotalCount(0);
     } finally {
       setIsLoading(false);
     }
-  }, [currentPage, pageSize, debouncedSearch, filters, activeMetricFilter, fromDate, toDate]);
+  }, [currentPage, pageSize, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate]);
 
   useEffect(() => {
     let active = true;
@@ -261,6 +336,11 @@ const StudentAccountStatus = () => {
     setCurrentPage(1);
   }, []);
 
+  const handleRecentLoginChange = useCallback((value) => {
+    setRecentLogin(value);
+    setCurrentPage(1);
+  }, []);
+
   const handleFilterChange = useCallback((key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
     setCurrentPage(1);
@@ -283,6 +363,7 @@ const StudentAccountStatus = () => {
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery("");
+    setRecentLogin("");
     setFilters(INITIAL_FILTERS);
     setActiveMetricFilter(null);
     setCurrentPage(1);
@@ -313,12 +394,17 @@ const StudentAccountStatus = () => {
           currentPage: 1,
           pageSize: 100,
           debouncedSearch,
+          recentLogin,
           filters,
           activeMetricFilter,
           fromDate,
           toDate,
         });
         const res = await exportCandidatesData({ ...params, format });
+        if (res?.success === false) {
+          toast.error(res?.message || "Failed to export candidates");
+          return;
+        }
         if (res?.data?.downloadUrl) {
           window.open(res.data.downloadUrl, "_blank");
           return;
@@ -326,8 +412,11 @@ const StudentAccountStatus = () => {
 
         const payload = res?.data?.data ?? res?.data;
         const rawExport = extractRawStudents(res, payload);
-        const exportRows = rawExport.length
-          ? rawExport.map((s, idx) => normalizeCandidateRecord(s, idx, 1, rawExport.length))
+        const filteredExport = recentLogin
+          ? rawExport.filter((s) => matchesRecentLogin(s, recentLogin))
+          : rawExport;
+        const exportRows = recentLogin || rawExport.length
+          ? filteredExport.map((s, idx) => normalizeCandidateRecord(s, idx, 1, filteredExport.length))
           : users;
 
         const headers = [
@@ -357,7 +446,7 @@ const StudentAccountStatus = () => {
         toast.error("Failed to export candidates");
       }
     },
-    [debouncedSearch, filters, activeMetricFilter, users, fromDate, toDate]
+    [debouncedSearch, recentLogin, filters, activeMetricFilter, users, fromDate, toDate]
   );
 
   // Dedicated export handler for individual metric categories
@@ -579,6 +668,8 @@ const StudentAccountStatus = () => {
           <UserManagementFilters
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
+            recentLogin={recentLogin}
+            onRecentLoginChange={handleRecentLoginChange}
             filters={filters}
             onFilterChange={handleFilterChange}
             onResetFilters={handleResetFilters}
@@ -600,6 +691,7 @@ const StudentAccountStatus = () => {
             onPageChange={handlePageChange}
             onPageSizeChange={handlePageSizeChange}
             isLoading={isLoading}
+            error={listError}
             onBlock={handleOpenBlock}
             onDelete={handleOpenDelete}
             onUpdateUser={handleUpdateUser}

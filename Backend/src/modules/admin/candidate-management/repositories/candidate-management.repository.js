@@ -437,6 +437,57 @@ const buildStatusConditions = (profileStatus, lookingFor) => {
   return conditions;
 };
 
+const RECENT_LOGIN_WINDOW_MS = new Map([
+  ["1d", 24 * 60 * 60 * 1000],
+  ["2d", 2 * 24 * 60 * 60 * 1000],
+  ["3d", 3 * 24 * 60 * 60 * 1000],
+  ["7d", 7 * 24 * 60 * 60 * 1000],
+  ["15d", 15 * 24 * 60 * 60 * 1000],
+  ["30d", 30 * 24 * 60 * 60 * 1000],
+]);
+
+const buildRecentLoginConditions = (recentLogin, now = new Date()) => {
+  if (!recentLogin) return [];
+  const normalized = String(recentLogin).trim().toLowerCase();
+
+  if (normalized === "never") {
+    return [
+      {
+        $or: [
+          { "user.lastLogin": null },
+          { "user.lastLogin": { $exists: false } },
+        ],
+      },
+    ];
+  }
+
+  const windowMs = RECENT_LOGIN_WINDOW_MS.get(normalized);
+  if (!windowMs) return [];
+
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const cutoff = new Date(nowDate.getTime() - windowMs);
+  return [
+    {
+      "user.lastLogin": {
+        $gte: cutoff,
+        $lte: nowDate,
+      },
+    },
+  ];
+};
+
+const buildLastLoginRangeConditions = (lastLoginStartDate, lastLoginEndDate) => {
+  const range = {};
+  if (lastLoginStartDate instanceof Date && !Number.isNaN(lastLoginStartDate.getTime())) {
+    range.$gte = lastLoginStartDate;
+  }
+  if (lastLoginEndDate instanceof Date && !Number.isNaN(lastLoginEndDate.getTime())) {
+    range.$lte = lastLoginEndDate;
+  }
+  if (Object.keys(range).length === 0) return [];
+  return [{ "user.lastLogin": range }];
+};
+
 const STUDENT_PROJECTION = {
   _id: 0,
   candidateId: { $toString: "$_id" },
@@ -568,6 +619,9 @@ const buildStudentPipeline = (filters = {}) => {
     internshipExp,
     fullTimeExp,
     openToWork,
+    recentLogin,
+    lastLoginStartDate,
+    lastLoginEndDate,
   } = filters;
 
   const pipeline = [];
@@ -641,6 +695,8 @@ const buildStudentPipeline = (filters = {}) => {
     ...buildAcademicConditions({ tenthPercentage, twelfthPercentage }),
     ...buildExperienceConditions({ internshipExp, fullTimeExp, totalExp, openToWork }),
     ...buildStatusConditions(profileStatus, lookingFor),
+    ...buildRecentLoginConditions(recentLogin),
+    ...buildLastLoginRangeConditions(lastLoginStartDate, lastLoginEndDate),
   ];
 
   if (filterConditions.length > 0) {
@@ -704,6 +760,9 @@ const getStudents = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  recentLogin,
+  lastLoginStartDate,
+  lastLoginEndDate,
   page = 1,
   limit = 10,
 }) => {
@@ -727,6 +786,9 @@ const getStudents = async ({
     internshipExp,
     fullTimeExp,
     openToWork,
+    recentLogin,
+    lastLoginStartDate,
+    lastLoginEndDate,
   });
 
   pipeline.push({
@@ -783,6 +845,9 @@ const getStudentsForExport = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  recentLogin,
+  lastLoginStartDate,
+  lastLoginEndDate,
 }) => {
   const pipeline = buildStudentPipeline({
     dateFilter,
@@ -802,6 +867,9 @@ const getStudentsForExport = async ({
     internshipExp,
     fullTimeExp,
     openToWork,
+    recentLogin,
+    lastLoginStartDate,
+    lastLoginEndDate,
   });
 
   pipeline.push({

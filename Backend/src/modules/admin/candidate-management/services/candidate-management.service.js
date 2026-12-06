@@ -75,6 +75,45 @@ const escapeRegex = (value) =>
     String.raw`\$&`,
   );
 
+const VALID_RECENT_LOGINS = new Set(["1d", "2d", "3d", "7d", "15d", "30d", "never"]);
+
+const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const parseLastLoginBoundary = (value, isEnd = false) => {
+  if (!value) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  if (ISO_DATE_ONLY_RE.test(trimmed)) {
+    const suffix = isEnd ? "T23:59:59.999+05:30" : "T00:00:00.000+05:30";
+    const parsed = new Date(`${trimmed}${suffix}`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  if (isEnd) {
+    parsed.setUTCHours(23, 59, 59, 999);
+  } else {
+    parsed.setUTCHours(0, 0, 0, 0);
+  }
+  return parsed;
+};
+
+const buildLastLoginDateRange = (startDate, endDate) => {
+  let start = parseLastLoginBoundary(startDate, false);
+  let end = parseLastLoginBoundary(endDate, true);
+  if (!start && !end) return null;
+  if (!start) start = parseLastLoginBoundary(endDate, false);
+  if (!end) end = parseLastLoginBoundary(startDate, true);
+  if (!start || !end) return null;
+  if (start.getTime() > end.getTime()) {
+    const startRaw = String(startDate).trim();
+    const endRaw = String(endDate).trim();
+    start = parseLastLoginBoundary(endRaw, false);
+    end = parseLastLoginBoundary(startRaw, true);
+  }
+  return { start, end };
+};
+
 /* STUDENT FILTER VALIDATION */
 const buildStudentFilter = ({
   search,
@@ -91,7 +130,10 @@ const buildStudentFilter = ({
   totalExp,
   internshipExp,
   fullTimeExp,
-  openToWork
+  openToWork,
+  recentLogin,
+  lastLoginStartDate,
+  lastLoginEndDate
 } = {}) => {
   const result = {};
 
@@ -141,6 +183,19 @@ const buildStudentFilter = ({
   if (internshipExp !== undefined && internshipExp !== "" && internshipExp !== "All") result.internshipExp = internshipExp;
   if (fullTimeExp !== undefined && fullTimeExp !== "" && fullTimeExp !== "All") result.fullTimeExp = fullTimeExp;
   if (openToWork !== undefined && openToWork !== "" && openToWork !== "All") result.openToWork = openToWork;
+
+  if (recentLogin?.trim()) {
+    const normalizedRecentLogin = recentLogin.trim().toLowerCase();
+    if (VALID_RECENT_LOGINS.has(normalizedRecentLogin)) {
+      result.recentLogin = normalizedRecentLogin;
+    }
+  }
+
+  const lastLoginRange = buildLastLoginDateRange(lastLoginStartDate, lastLoginEndDate);
+  if (lastLoginRange) {
+    result.lastLoginStartDate = lastLoginRange.start;
+    result.lastLoginEndDate = lastLoginRange.end;
+  }
 
   return result;
 };
@@ -285,6 +340,9 @@ const getStudents = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  recentLogin,
+  lastLoginStartDate,
+  lastLoginEndDate,
   page = 1,
   limit = 10,
 } = {}) => {
@@ -312,6 +370,9 @@ const getStudents = async ({
     internshipExp,
     fullTimeExp,
     openToWork,
+    recentLogin,
+    lastLoginStartDate,
+    lastLoginEndDate,
   });
 
   const result =
@@ -365,6 +426,9 @@ const getStudentsForExport = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  recentLogin,
+  lastLoginStartDate,
+  lastLoginEndDate,
 } = {}) => {
   const dateFilter = buildDateFilter({
     period,
@@ -387,7 +451,10 @@ const getStudentsForExport = async ({
     totalExp,
     internshipExp,
     fullTimeExp,
-    openToWork
+    openToWork,
+    recentLogin,
+    lastLoginStartDate,
+    lastLoginEndDate,
   });
 
   return candidateManagementRepository.getStudentsForExport({

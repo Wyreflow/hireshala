@@ -106,6 +106,23 @@ const handleUserNotFoundSession = (warnMessage, toastMessage) => {
   }
 };
 
+const NON_REFRESHABLE_CODES = new Set([
+  "REFRESH_FAILED",
+  "REFRESH_TOKEN_EXPIRED",
+  "SESSION_REVOKED",
+  "SESSION_INVALID",
+]);
+
+let redirectTimeoutId = null;
+const scheduleLoginRedirect = (delayMs = 1200) => {
+  const redirectPath = getLoginRedirectPath();
+  if (!redirectPath || redirectTimeoutId !== null) return;
+  redirectTimeoutId = setTimeout(() => {
+    redirectTimeoutId = null;
+    window.location.replace(redirectPath);
+  }, delayMs);
+};
+
 PrivateApi.interceptors.response.use(
   (response) => {
     // Check if backend returns 200 OK with success: false and USER_NOT_FOUND
@@ -138,12 +155,14 @@ PrivateApi.interceptors.response.use(
     if (
       isAuthError(error) &&
       !originalConfig._retry &&
-      error.response?.data?.code !== "REFRESH_FAILED"
+      !NON_REFRESHABLE_CODES.has(errCode)
     ) {
       originalConfig._retry = true;
 
-      // Get fresh token (refresh happens silently with concurrency lock in getTokenForPrivateApi)
-      const { data: tokenData, success } = await getTokenForPrivateApi();
+      // Get fresh token (forceRefresh bypasses stale client clock checks; concurrency lock in getTokenForPrivateApi prevents duplicate calls)
+      const { data: tokenData, success } = await getTokenForPrivateApi({
+        forceRefresh: true,
+      });
 
       if (success && tokenData?.token) {
         if (originalConfig.headers?.set) {
@@ -162,14 +181,21 @@ PrivateApi.interceptors.response.use(
       // Refresh failed - clean auth and redirect
       stopTokenExpirationWatcher();
       clearAuthStorage();
+      toast.error("Your session has expired. Please log in again.", {
+        id: "session-expired-toast",
+      });
+      scheduleLoginRedirect(1500);
 
-      const redirectPath = getLoginRedirectPath();
-      if (redirectPath) {
-        setTimeout(() => {
-          window.location.replace(redirectPath);
-        }, 1500);
-      }
+      throw error;
+    }
 
+    if (isAuthError(error) && NON_REFRESHABLE_CODES.has(errCode)) {
+      stopTokenExpirationWatcher();
+      clearAuthStorage();
+      toast.error("Your session has expired. Please log in again.", {
+        id: "session-expired-toast",
+      });
+      scheduleLoginRedirect(1500);
       throw error;
     }
 

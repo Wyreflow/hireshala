@@ -41,7 +41,7 @@ const handleAdminRefreshToken = async (
     );
   }
 
-  const session = await Session.findById(sessionId);
+  const session = await Session.findById(sessionId).select("+refreshTokenHash");
 
   if (!session) {
     throw new ApiError(

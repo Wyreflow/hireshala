@@ -1370,3 +1370,168 @@ test("candidateManagementService.getStudentAnalytics fills all 12 months for all
     candidateManagementRepository.getStudentAnalytics = originalGetAnalytics;
   }
 });
+
+/* -------------------------------------------------------------------------- */
+/*                     RECENT LOGIN FILTER TESTS                              */
+/* -------------------------------------------------------------------------- */
+
+test("candidateManagementRepository applies user.lastLogin filters for 2d, 7d, 30d, and never", async () => {
+  const originalAggregate = Candidate.aggregate;
+  const capturedPipelines = [];
+
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipelines.push(pipeline);
+      return [{ students: [], total: [{ count: 0 }] }];
+    };
+
+    const beforeMs = Date.now();
+    await candidateManagementRepository.getStudents({ recentLogin: "1d", page: 1, limit: 10 });
+    await candidateManagementRepository.getStudents({ recentLogin: "2d", search: "Aarav", gender: "Male", page: 1, limit: 10 });
+    await candidateManagementRepository.getStudents({ recentLogin: "3d", dateFilter: { createdAt: { $gte: new Date("2026-12-01"), $lte: new Date("2026-12-06") } }, page: 1, limit: 10 });
+    await candidateManagementRepository.getStudents({ recentLogin: "7d", page: 1, limit: 10 });
+    await candidateManagementRepository.getStudents({ recentLogin: "15d", page: 1, limit: 10 });
+    await candidateManagementRepository.getStudents({ recentLogin: "30d", page: 1, limit: 10 });
+    await candidateManagementRepository.getStudents({ recentLogin: "never", page: 1, limit: 10 });
+    await candidateManagementRepository.getStudentsForExport({ recentLogin: "7d" });
+    const afterMs = Date.now();
+
+    const extractAndConditions = (pipeline) => {
+      const matchStage = pipeline.find((s) => s.$match && s.$match.$and);
+      return matchStage ? matchStage.$match.$and : [];
+    };
+
+    // 1d (24h)
+    const conds1d = extractAndConditions(capturedPipelines[0]);
+    const login1d = conds1d.find((c) => c["user.lastLogin"]);
+    assert.strictEqual(
+      login1d["user.lastLogin"].$lte.getTime() - login1d["user.lastLogin"].$gte.getTime(),
+      24 * 60 * 60 * 1000
+    );
+
+    // 2d (48h) combined with search + gender
+    const conds2d = extractAndConditions(capturedPipelines[1]);
+    const login2d = conds2d.find((c) => c["user.lastLogin"]);
+    assert.ok(login2d, "2d filter must query user.lastLogin");
+    assert.ok(login2d["user.lastLogin"].$gte instanceof Date);
+    assert.ok(login2d["user.lastLogin"].$lte instanceof Date);
+    const diff2d = login2d["user.lastLogin"].$lte.getTime() - login2d["user.lastLogin"].$gte.getTime();
+    assert.strictEqual(diff2d, 48 * 60 * 60 * 1000);
+    assert.ok(login2d["user.lastLogin"].$lte.getTime() >= beforeMs && login2d["user.lastLogin"].$lte.getTime() <= afterMs);
+    assert.ok(conds2d.some((c) => c.$or), "search condition must remain intact");
+
+    // 3d (72h) combined with Created Date filter
+    const createdMatch3d = capturedPipelines[2].find((s) => s.$match && s.$match.createdAt);
+    assert.ok(createdMatch3d, "Created Date filter must remain intact alongside Recent Login");
+    const conds3d = extractAndConditions(capturedPipelines[2]);
+    const login3d = conds3d.find((c) => c["user.lastLogin"]);
+    assert.strictEqual(
+      login3d["user.lastLogin"].$lte.getTime() - login3d["user.lastLogin"].$gte.getTime(),
+      3 * 24 * 60 * 60 * 1000
+    );
+
+    // 7d
+    const conds7d = extractAndConditions(capturedPipelines[3]);
+    const login7d = conds7d.find((c) => c["user.lastLogin"]);
+    assert.strictEqual(
+      login7d["user.lastLogin"].$lte.getTime() - login7d["user.lastLogin"].$gte.getTime(),
+      7 * 24 * 60 * 60 * 1000
+    );
+
+    // 15d
+    const conds15d = extractAndConditions(capturedPipelines[4]);
+    const login15d = conds15d.find((c) => c["user.lastLogin"]);
+    assert.strictEqual(
+      login15d["user.lastLogin"].$lte.getTime() - login15d["user.lastLogin"].$gte.getTime(),
+      15 * 24 * 60 * 60 * 1000
+    );
+
+    // 30d
+    const conds30d = extractAndConditions(capturedPipelines[5]);
+    const login30d = conds30d.find((c) => c["user.lastLogin"]);
+    assert.strictEqual(
+      login30d["user.lastLogin"].$lte.getTime() - login30d["user.lastLogin"].$gte.getTime(),
+      30 * 24 * 60 * 60 * 1000
+    );
+
+    // never
+    const condsNever = extractAndConditions(capturedPipelines[6]);
+    const neverCond = condsNever.find((c) => Array.isArray(c.$or));
+    assert.deepStrictEqual(neverCond, {
+      $or: [
+        { "user.lastLogin": null },
+        { "user.lastLogin": { $exists: false } },
+      ],
+    });
+
+    // export 7d
+    const condsExport = extractAndConditions(capturedPipelines[7]);
+    assert.ok(condsExport.some((c) => c["user.lastLogin"]));
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
+
+test("candidateManagementService and controller forward and normalize recentLogin filter", async () => {
+  const originalRepoGet = candidateManagementRepository.getStudents;
+  const originalRepoExport = candidateManagementRepository.getStudentsForExport;
+  const capturedCalls = [];
+
+  try {
+    candidateManagementRepository.getStudents = async (args) => {
+      capturedCalls.push({ type: "list", args });
+      return { students: [], total: 0 };
+    };
+    candidateManagementRepository.getStudentsForExport = async (args) => {
+      capturedCalls.push({ type: "export", args });
+      return [];
+    };
+
+    const res = {
+      statusCode: null,
+      responseObj: null,
+      status(code) { this.statusCode = code; return this; },
+      json(obj) { this.responseObj = obj; return this; },
+    };
+
+    await candidateManagementController.getStudents({ query: { recentLogin: " 2D ", page: "1", limit: "10" } }, res, () => {});
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(capturedCalls[0].args.recentLogin, "2d");
+
+    await candidateManagementController.getStudentsForExport({ query: { recentLogin: "NEVER" } }, res, () => {});
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(capturedCalls[1].args.recentLogin, "never");
+
+    // Invalid recentLogin value is safely ignored
+    await candidateManagementService.getStudents({ recentLogin: "invalid_window", page: 1, limit: 10 });
+    assert.strictEqual(capturedCalls[2].args.recentLogin, undefined);
+
+    // lastLoginStartDate & lastLoginEndDate are parsed to inclusive IST boundaries and forwarded
+    await candidateManagementController.getStudents({
+      query: {
+        recentLogin: "3d",
+        lastLoginStartDate: "2026-11-30",
+        lastLoginEndDate: "2026-12-06",
+        page: "1",
+        limit: "10",
+      },
+    }, res, () => {});
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(capturedCalls[3].args.recentLogin, "3d");
+    assert.strictEqual(capturedCalls[3].args.lastLoginStartDate.toISOString(), "2026-11-29T18:30:00.000Z");
+    assert.strictEqual(capturedCalls[3].args.lastLoginEndDate.toISOString(), "2026-12-06T18:29:59.999Z");
+
+    await candidateManagementController.getStudentsForExport({
+      query: {
+        lastLoginStartDate: "2026-11-30",
+        lastLoginEndDate: "2026-12-06",
+      },
+    }, res, () => {});
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(capturedCalls[4].args.lastLoginStartDate.toISOString(), "2026-11-29T18:30:00.000Z");
+    assert.strictEqual(capturedCalls[4].args.lastLoginEndDate.toISOString(), "2026-12-06T18:29:59.999Z");
+  } finally {
+    candidateManagementRepository.getStudents = originalRepoGet;
+    candidateManagementRepository.getStudentsForExport = originalRepoExport;
+  }
+});

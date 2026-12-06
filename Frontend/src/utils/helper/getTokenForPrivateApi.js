@@ -58,7 +58,7 @@ export function clearTokenExpiredFlag() {
  * - Gracefully parses multiple standard token response formats
  * - Safely cleans all auth storage on unrecoverable session expiry
  */
-async function getTokenForPrivateApi() {
+async function getTokenForPrivateApi({ forceRefresh = false } = {}) {
   try {
     const token = tokenStorage.getToken();
     if (!token) {
@@ -76,12 +76,12 @@ async function getTokenForPrivateApi() {
     const wasExpiredBefore =
       sessionStorage.getItem("tokenExpiredFlag") === "true";
 
-    if (valid && !expired && !wasExpiredBefore) {
+    if (!forceRefresh && valid && !expired && !wasExpiredBefore) {
       // Token is valid and fresh
       return ApiResponseMessage.success({ token });
     }
 
-    if (valid && (expired || wasExpiredBefore)) {
+    if (valid && (forceRefresh || expired || wasExpiredBefore)) {
       // Concurrency lock: if a refresh is already underway, wait for it
       if (refreshPromise) {
         return refreshPromise;
@@ -97,6 +97,7 @@ async function getTokenForPrivateApi() {
               {},
               {
                 withCredentials: true,
+                suppressErrorToast: true,
               },
             );
           } catch (postErr) {
@@ -104,6 +105,7 @@ async function getTokenForPrivateApi() {
             if (postErr.response?.status === 404 || postErr.response?.status === 405) {
               response = await API.get("/auth/refresh-token", {
                 withCredentials: true,
+                suppressErrorToast: true,
               });
             } else {
               throw postErr;
@@ -145,6 +147,11 @@ async function getTokenForPrivateApi() {
           const isRefreshTokenDead =
             errorCode === "REFRESH_TOKEN_INVALID" ||
             errorCode === "REFRESH_TOKEN_EXPIRED" ||
+            errorCode === "REFRESH_TOKEN_MISSING" ||
+            errorCode === "SESSION_NOT_FOUND" ||
+            errorCode === "SESSION_INVALID" ||
+            errorCode === "SESSION_INACTIVE" ||
+            errorCode === "SESSION_EXPIRED" ||
             refreshErr.response?.status === 401 ||
             refreshErr.response?.status === 403;
 
