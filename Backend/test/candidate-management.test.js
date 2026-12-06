@@ -1370,3 +1370,97 @@ test("candidateManagementService.getStudentAnalytics fills all 12 months for all
     candidateManagementRepository.getStudentAnalytics = originalGetAnalytics;
   }
 });
+
+test("candidateManagementService.getStudentPaymentHistory returns only successful candidate payments with normalized fields", async () => {
+  const originalFindById = Candidate.findById;
+  const paymentRepository = (await import("../src/modules/payment/repositories/payment.repository.js")).default;
+  const { PAYMENT_MODULES, PAYMENT_STATUSES } = await import("../src/modules/payment/models/payment.model.js");
+  const originalFindPayments = paymentRepository.findSuccessfulPaymentsByCandidate;
+
+  try {
+    const candidateId = new mongoose.Types.ObjectId();
+    const userId = new mongoose.Types.ObjectId();
+    const referenceId = new mongoose.Types.ObjectId();
+
+    Candidate.findById = () => ({
+      select: async () => ({ _id: candidateId, userId }),
+    });
+
+    let capturedQuery = null;
+    paymentRepository.findSuccessfulPaymentsByCandidate = async (query) => {
+      capturedQuery = query;
+      return [
+        {
+          _id: new mongoose.Types.ObjectId(),
+          userId,
+          moduleType: PAYMENT_MODULES.CAREER_GUIDANCE,
+          referenceId,
+          amount: 999,
+          currency: "INR",
+          paymentStatus: PAYMENT_STATUSES.SUCCESS,
+          razorpayOrderId: "order_test_1",
+          razorpayPaymentId: "pay_test_1",
+          transactionId: "TXN-REAL-1",
+          paymentDate: new Date("2026-09-10T10:00:00.000Z"),
+          createdAt: new Date("2026-09-10T09:00:00.000Z"),
+        },
+      ];
+    };
+
+    const history = await candidateManagementService.getStudentPaymentHistory(candidateId.toString());
+
+    assert.strictEqual(capturedQuery.userId.toString(), userId.toString());
+    assert.strictEqual(capturedQuery.candidateId.toString(), candidateId.toString());
+    assert.ok(capturedQuery.moduleTypes.includes(PAYMENT_MODULES.CORPORATE_LAUNCHPAD));
+    assert.ok(capturedQuery.moduleTypes.includes(PAYMENT_MODULES.INTERNSHIP_PROGRAM));
+
+    assert.strictEqual(history.length, 1);
+    assert.strictEqual(history[0].transactionId, "TXN-REAL-1");
+    assert.strictEqual(history[0].serviceName, "Career Support");
+    assert.strictEqual(history[0].formattedAmount, "\u20B9999");
+    assert.strictEqual(history[0].paymentStatus, "Success");
+    assert.strictEqual(history[0].rawStatus, PAYMENT_STATUSES.SUCCESS);
+    assert.ok(history[0].paymentDate);
+  } finally {
+    Candidate.findById = originalFindById;
+    paymentRepository.findSuccessfulPaymentsByCandidate = originalFindPayments;
+  }
+});
+
+test("paymentRepository.findSuccessfulPaymentsByCandidate queries only SUCCESS payments for the candidate", async () => {
+  const Payment = (await import("../src/modules/payment/models/payment.model.js")).default;
+  const { PAYMENT_MODULES, PAYMENT_STATUSES } = await import("../src/modules/payment/models/payment.model.js");
+  const paymentRepository = (await import("../src/modules/payment/repositories/payment.repository.js")).default;
+  const originalFind = Payment.find;
+
+  try {
+    const userId = new mongoose.Types.ObjectId();
+    const candidateId = new mongoose.Types.ObjectId();
+    let capturedQuery = null;
+
+    Payment.find = (query) => {
+      capturedQuery = query;
+      return {
+        sort: () => ({
+          lean: async () => [],
+        }),
+      };
+    };
+
+    const rows = await paymentRepository.findSuccessfulPaymentsByCandidate({
+      userId,
+      candidateId,
+      moduleTypes: [PAYMENT_MODULES.CORPORATE_LAUNCHPAD, PAYMENT_MODULES.INTERNSHIP_PROGRAM],
+    });
+
+    assert.deepStrictEqual(rows, []);
+    assert.strictEqual(capturedQuery.paymentStatus, PAYMENT_STATUSES.SUCCESS);
+    assert.ok(Array.isArray(capturedQuery.$or));
+    assert.strictEqual(capturedQuery.$or.length, 2);
+    assert.strictEqual(capturedQuery.$or[0].userId.toString(), userId.toString());
+    assert.strictEqual(capturedQuery.$or[1].referenceId.toString(), candidateId.toString());
+    assert.ok(capturedQuery.$or[1].moduleType.$in.includes(PAYMENT_MODULES.CORPORATE_LAUNCHPAD));
+  } finally {
+    Payment.find = originalFind;
+  }
+});

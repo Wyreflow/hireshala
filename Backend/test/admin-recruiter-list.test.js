@@ -6,6 +6,7 @@ process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
 const { default: Recruiter } = await import("../src/modules/recruiter/models/recruiter.model.js");
+const { default: User } = await import("../src/modules/auth/models/user.model.js");
 const { default: RecruiterAccessAction } = await import("../src/modules/admin/recruiter-management/models/recruiter-access-action.model.js");
 const { getRecruiters, toListProfile } = await import(
   "../src/modules/admin/recruiter-acc-status/services/recruiter.service.js"
@@ -106,6 +107,10 @@ const findChain = (rows, calls) => {
   return q;
 };
 
+const emptyUserQuery = () => ({
+  select: () => ({ lean: async () => [] }),
+});
+
 test("the recruiter list sends the profile columns and loads the linked company", async () => {
   const calls = { populate: [] };
   const rows = [
@@ -129,6 +134,7 @@ test("the recruiter list sends the profile columns and loads the linked company"
     [
       [Recruiter, "find", () => findChain(rows, calls)],
       [Recruiter, "countDocuments", async () => 1],
+      [User, "find", emptyUserQuery],
       [RecruiterAccessAction, "aggregate", async () => []],
     ],
     async () => {
@@ -156,6 +162,7 @@ test("a recruiter with no creation date is listed without one", async () => {
     [
       [Recruiter, "find", () => findChain(rows, { populate: [] })],
       [Recruiter, "countDocuments", async () => 1],
+      [User, "find", emptyUserQuery],
       [RecruiterAccessAction, "aggregate", async () => []],
     ],
     async () => {

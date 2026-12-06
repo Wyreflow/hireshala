@@ -35,6 +35,41 @@ const findSuccessfulPayment = async ({ userId, moduleType, referenceId }) => {
   return await Payment.findOne(query);
 };
 
+const toObjectId = (value) =>
+  mongoose.Types.ObjectId.isValid(value)
+    ? new mongoose.Types.ObjectId(value)
+    : value;
+
+const findSuccessfulPaymentsByCandidate = async ({
+  userId,
+  candidateId,
+  moduleTypes = [],
+}) => {
+  const conditions = [];
+
+  if (userId) {
+    conditions.push({ userId: toObjectId(userId) });
+  }
+
+  if (candidateId && moduleTypes.length > 0) {
+    conditions.push({
+      moduleType: { $in: moduleTypes },
+      referenceId: toObjectId(candidateId),
+    });
+  }
+
+  if (conditions.length === 0) {
+    return [];
+  }
+
+  return await Payment.find({
+    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    $or: conditions,
+  })
+    .sort({ paymentDate: -1, createdAt: -1 })
+    .lean();
+};
+
 const getDashboardStatistics = async () => {
   const totalPayments = await Payment.countDocuments();
 
@@ -83,5 +118,6 @@ export default {
   updatePaymentStatus,
   findPaymentByOrderId,
   findSuccessfulPayment,
+  findSuccessfulPaymentsByCandidate,
   getDashboardStatistics,
 };
