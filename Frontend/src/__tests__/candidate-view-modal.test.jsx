@@ -404,4 +404,77 @@ describe("CandidateViewModal", () => {
     expect(toastMocks.error).toHaveBeenCalledWith("Resume file size must be 5MB or less");
     expect(apiMocks.post).not.toHaveBeenCalled();
   });
+
+  it("loads real payment history and clears stale rows when switching candidates", async () => {
+    apiMocks.get.mockImplementation((url) => {
+      if (url.endsWith("/payments")) {
+        if (url.includes("cand-1")) {
+          return Promise.resolve({
+            data: {
+              success: true,
+              data: [
+                {
+                  id: "payment-1",
+                  transactionId: "TXN-REAL-1",
+                  serviceName: "Career Support",
+                  formattedAmount: "₹999",
+                  paymentStatus: "Success",
+                  status: "Success",
+                  paymentDate: "10 Sep 2026",
+                  rawStatus: "SUCCESS",
+                },
+              ],
+            },
+          });
+        }
+        return Promise.resolve({ data: { success: true, data: [] } });
+      }
+
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            _id: "cand-1",
+            userId: { _id: "user-1", email: "aditi@example.com" },
+            firstName: "Aditi",
+            lastName: "Sharma",
+          },
+        },
+      });
+    });
+
+    const { rerender } = render(
+      <CandidateViewModal user={baseStudent} onClose={vi.fn()} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Payment History" }));
+
+    expect(await screen.findByText("TXN-REAL-1")).toBeInTheDocument();
+    expect(screen.getByText("Career Support")).toBeInTheDocument();
+    expect(screen.getByText("₹999")).toBeInTheDocument();
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      "/admin/candidate-management/students/cand-1/payments"
+    );
+
+    rerender(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-2",
+          candidateId: "cand-2",
+          userId: "user-2",
+          name: "Rahul Verma",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByText("No payment history available.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("TXN-REAL-1")).not.toBeInTheDocument();
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      "/admin/candidate-management/students/cand-2/payments"
+    );
+  });
 });

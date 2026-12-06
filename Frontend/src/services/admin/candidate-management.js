@@ -147,6 +147,22 @@ export async function updateStudentProfile(id, data = {}) {
 }
 
 /**
+ * Fetch a candidate's successful payment history
+ * @param {string} id - Candidate MongoDB _id, userId, or uniqueId
+ */
+export async function getStudentPaymentHistory(id) {
+  try {
+    const response = await API.get(
+      `/admin/candidate-management/students/${id}/payments`
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error("Failed to fetch student payment history:", err);
+    return ApiResponseMessage.err(err);
+  }
+}
+
+/**
  * Upload a resume file via the existing Cloudinary upload endpoint
  * @param {File} file - PDF, DOC, or DOCX file
  */
@@ -213,4 +229,5 @@ export default {
   updateStudentProfile,
   uploadStudentResumeFile,
   fetchStudentResumeBlob,
+  getStudentPaymentHistory,
 };

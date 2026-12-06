@@ -9,6 +9,9 @@ import cloudinary, { isCloudinaryConfigured } from "../../../../config/cloudinar
 import { deleteFromCloudinary } from "../../../../services/upload.service.js";
 import logger from "../../../../config/logger.config.js";
 import env from "../../../../config/env.config.js";
+import paymentRepository from "../../../payment/repositories/payment.repository.js";
+import { PAYMENT_MODULES } from "../../../payment/models/payment.model.js";
+import { normalizeOnlinePayment } from "../../payment-management/utils/payment-management.utils.js";
 
 /* DATE FILTER */
 const buildDateFilter = ({
@@ -526,6 +529,28 @@ const findCandidateOrThrow = async (candidateId, selectFields = null) => {
     throw new ApiError(404, "Candidate profile not found");
   }
   return candidate;
+};
+
+const CANDIDATE_REFERENCE_PAYMENT_MODULES = [
+  PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+  PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+];
+
+/* GET SUCCESSFUL PAYMENT HISTORY FOR A CANDIDATE */
+const getStudentPaymentHistory = async (candidateId) => {
+  const candidate = await findCandidateOrThrow(candidateId, "userId");
+  const userId =
+    candidate.userId && typeof candidate.userId === "object"
+      ? candidate.userId._id
+      : candidate.userId;
+
+  const payments = await paymentRepository.findSuccessfulPaymentsByCandidate({
+    userId,
+    candidateId: candidate._id,
+    moduleTypes: CANDIDATE_REFERENCE_PAYMENT_MODULES,
+  });
+
+  return payments.map((payment) => normalizeOnlinePayment(payment, {}));
 };
 
 const applyNameUpdates = (candidate, updateData) => {
@@ -1077,6 +1102,7 @@ export default {
   deleteStudentAccount,
   getStudentFullProfile,
   getStudentResumeStream,
+  getStudentPaymentHistory,
   updateStudentProfile,
   createStudentManually,
 };

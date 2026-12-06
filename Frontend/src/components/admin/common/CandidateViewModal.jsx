@@ -6,6 +6,7 @@ import {
   updateStudentProfile,
   uploadStudentResumeFile,
   fetchStudentResumeBlob,
+  getStudentPaymentHistory,
 } from "../../../services/admin/candidate-management";
 
 const formatYesNoFlag = (flag, fallback) => {
@@ -746,6 +747,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   const [sectionForm, setSectionForm] = useState({});
   const [savingSection, setSavingSection] = useState(false);
 
+  const [paymentHistory, setPaymentHistory] = useState([]);
+  const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
+  const [paymentHistoryError, setPaymentHistoryError] = useState("");
+
   const [isReplacingResume, setIsReplacingResume] = useState(false);
   const [resumeDraftUrl, setResumeDraftUrl] = useState("");
   const [resumeDraftName, setResumeDraftName] = useState("");
@@ -765,6 +770,9 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     setResumeDraftUrl("");
     setResumeDraftName("");
     setResumePreviewUrl("");
+    setPaymentHistory([]);
+    setPaymentHistoryLoading(activeTab === "Payment History");
+    setPaymentHistoryError("");
   }
 
   const resolvedCandidateId =
@@ -800,6 +808,47 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       URL.revokeObjectURL(resumePreviewUrl);
     }
   }, [resumePreviewUrl]);
+
+  const paymentCandidateId =
+    user?.candidateId || user?._id || user?.id;
+
+  useEffect(() => {
+    if (activeTab !== "Payment History" || !paymentCandidateId) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    getStudentPaymentHistory(paymentCandidateId)
+      .then((res) => {
+        if (cancelled) return;
+        if (!res?.success) {
+          setPaymentHistory([]);
+          setPaymentHistoryError(
+            res?.error?.message || "Failed to load payment history"
+          );
+          return;
+        }
+        const payload = res?.data?.data ?? res?.data?.payments ?? res?.data;
+        setPaymentHistory(Array.isArray(payload) ? payload : []);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPaymentHistory([]);
+        setPaymentHistoryError(
+          err?.message || "Failed to load payment history"
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setPaymentHistoryLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, paymentCandidateId]);
 
   if (!user) return null;
 
@@ -1388,6 +1437,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                         setActiveTab(tab);
                         setEditingSection(null);
                         setSectionForm({});
+                        if (tab === "Payment History") {
+                          setPaymentHistoryLoading(true);
+                          setPaymentHistoryError("");
+                        }
                       }}
                       className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer block ${isActive
                         ? "bg-blue-50/80 text-[#0A58D0] font-bold"
@@ -1604,41 +1657,59 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {[
-                            {
-                              id: "TXN-HS-90218",
-                              type: "Managed Hiring Application",
-                              amount: "₹299",
-                              status: "Success",
-                              date: "28 Oct 2026",
-                            },
-                            {
-                              id: "TXN-HS-88731",
-                              type: "Career Support — Annual",
-                              amount: "₹999",
-                              status: "Success",
-                              date: "10 Sep 2026",
-                            },
-                            {
-                              id: "TXN-HS-86109",
-                              type: "Internship Program Enrollment",
-                              amount: "₹10,000",
-                              status: "Success",
-                              date: "15 Aug 2026",
-                            },
-                          ].map((row) => (
-                            <tr key={row.id} className="hover:bg-slate-50/60">
-                              <td className="px-4 py-3 font-mono font-medium text-slate-800">{row.id}</td>
-                              <td className="px-4 py-3 text-slate-700">{row.type}</td>
-                              <td className="px-4 py-3 font-mono font-bold text-slate-900">{row.amount}</td>
-                              <td className="px-4 py-3">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                  {row.status}
-                                </span>
+                          {paymentHistoryLoading ? (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="px-4 py-6 text-center text-slate-500"
+                              >
+                                Loading payment history...
                               </td>
-                              <td className="px-4 py-3 text-slate-600">{row.date}</td>
                             </tr>
-                          ))}
+                          ) : paymentHistoryError ? (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="px-4 py-6 text-center text-rose-600"
+                              >
+                                {paymentHistoryError}
+                              </td>
+                            </tr>
+                          ) : paymentHistory.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="px-4 py-6 text-center text-slate-500"
+                              >
+                                No payment history available.
+                              </td>
+                            </tr>
+                          ) : (
+                            paymentHistory.map((row, index) => (
+                              <tr
+                                key={`${row.id || row.transactionId || "payment"}-${index}`}
+                                className="hover:bg-slate-50/60"
+                              >
+                                <td className="px-4 py-3 font-mono font-medium text-slate-800">
+                                  {row.transactionId || "—"}
+                                </td>
+                                <td className="px-4 py-3 text-slate-700">
+                                  {row.serviceName || row.enrollmentType || "—"}
+                                </td>
+                                <td className="px-4 py-3 font-mono font-bold text-slate-900">
+                                  {row.formattedAmount || "—"}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    {row.paymentStatus || row.status || "Success"}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-slate-600">
+                                  {row.paymentDate || "—"}
+                                </td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                       </table>
                     </div>
