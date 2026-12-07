@@ -113,6 +113,6 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
-            -Dsonar.organization=wyreflowtechnologies
-            -Dsonar.projectKey=wyreflowtechnologies_HireShala_202
+            -Dsonar.organization=wyreflow
+            -Dsonar.projectKey=Wyreflow_hireshala
             -Dsonar.javascript.lcov.reportPaths=Frontend/coverage/lcov.info
