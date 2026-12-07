@@ -245,6 +245,7 @@ const UserManagementTable = memo(function UserManagementTable({
   onPageChange,
   onPageSizeChange,
   isLoading = false,
+  error = "",
   onBlock,
   onDelete,
   onUpdateUser,
@@ -309,6 +310,12 @@ const UserManagementTable = memo(function UserManagementTable({
                       <div className="w-4 h-4 border-2 border-[#0A58D0] border-t-transparent rounded-full animate-spin" />
                       <span>Loading registered users...</span>
                     </div>
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={25} className="py-12 text-center text-rose-600 text-sm">
+                    <div role="alert">{error}</div>
                   </td>
                 </tr>
               ) : users.length === 0 ? (

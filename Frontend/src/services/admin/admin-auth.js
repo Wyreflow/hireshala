@@ -61,10 +61,13 @@ export async function adminLogin({ email, password }) {
   }
 }
 
+import { stopTokenExpirationWatcher } from "../../utils/session/tokenExpirationHandler";
+
 /**
  * Admin Logout Service
  */
 export function adminLogout() {
+  stopTokenExpirationWatcher();
   clearAuthStorage();
-  tokenStorage.clearToken();
+  tokenStorage.removeToken();
 }

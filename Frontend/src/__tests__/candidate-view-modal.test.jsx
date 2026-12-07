@@ -17,6 +17,10 @@ vi.mock("../utils/api", () => ({
   default: apiMocks,
 }));
 
+vi.mock("../utils/privateApi", () => ({
+  default: apiMocks,
+}));
+
 vi.mock("react-hot-toast", () => ({
   default: toastMocks,
 }));
