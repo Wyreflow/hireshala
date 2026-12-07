@@ -505,6 +505,60 @@ router.get(
   candidateManagementController.getStudentPaymentHistory,
 );
 
+/**
+ * @swagger
+ * /api/v1/admin/candidate-management/students/{id}/program-enrollments:
+ *   get:
+ *     summary: Get program enrollments for a candidate
+ *     tags:
+ *       - Candidate Management
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Candidate ID or User ID or Unique ID
+ *     responses:
+ *       200:
+ *         description: Student program enrollments fetched successfully
+ *       404:
+ *         description: Student not found
+ *       500:
+ *         description: Internal server error
+ */
+router.get(
+  "/students/:id/program-enrollments",
+  candidateManagementController.getStudentProgramEnrollments,
+);
+
+/**
+ * @swagger
+ * /api/v1/admin/candidate-management/students/{id}/paid-services:
+ *   get:
+ *     summary: Get paid services and activities for a candidate
+ *     tags:
+ *       - Candidate Management
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Candidate ID or User ID or Unique ID
+ *     responses:
+ *       200:
+ *         description: Student paid services fetched successfully
+ *       404:
+ *         description: Student not found
+ *       500:
+ *         description: Internal server error
+ */
+router.get(
+  "/students/:id/paid-services",
+  candidateManagementController.getStudentPaidServices,
+);
+
 router.patch(
   "/students/:id",
   candidateManagementController.updateStudent,

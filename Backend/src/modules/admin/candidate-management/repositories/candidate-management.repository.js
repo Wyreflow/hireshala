@@ -3,6 +3,8 @@ import Candidate from "../../../candidate/models/candidate.model.js";
 import InternshipProgram from "../../../premium/models/premiumApplication.model.js";
 import CorporateLaunchpad from "../../../premium/models/corporateLaunchpadApplication.model.js";
 import CareerGuidance from "../../../career-guidance/models/career-guidance.model.js";
+import InternshipEnrollment from "../../enrollment-management/models/internship-enrollment.model.js";
+import LaunchpadEnrollment from "../../enrollment-management/models/launchpad-enrollment.model.js";
 
 /* ACCOUNT STATISTICS */
 const getAccountStats = async (dateFilter = {}) => {
@@ -814,6 +816,31 @@ const getStudentsForExport = async ({
   return Candidate.aggregate(pipeline);
 };
 
+const findCareerGuidanceEnrollment = async (candidateId) => {
+  return CareerGuidance.findOne({
+    candidateId,
+    paymentStatus: "SUCCESS",
+  }).lean();
+};
+
+const findInternshipEnrollment = async (candidateId) => {
+  return InternshipEnrollment.findOne({ candidateId })
+    .populate({
+      path: "applicationId",
+      select: "internshipProgramSelection",
+    })
+    .lean();
+};
+
+const findLaunchpadEnrollment = async (candidateId) => {
+  return LaunchpadEnrollment.findOne({ candidateId })
+    .populate({
+      path: "applicationId",
+      select: "selectedProfile selectedCandidateType careerPreferences.preferredJobRole",
+    })
+    .lean();
+};
+
 export default {
   getAccountStats,
   getStudentAnalytics,
@@ -821,4 +848,7 @@ export default {
   getStudentsForExport,
   escapeSearchTerm,
   buildSearchConditions,
+  findCareerGuidanceEnrollment,
+  findInternshipEnrollment,
+  findLaunchpadEnrollment,
 };

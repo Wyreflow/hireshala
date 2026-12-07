@@ -70,6 +70,23 @@ const findSuccessfulPaymentsByCandidate = async ({
     .lean();
 };
 
+const findSuccessfulPaymentsByUserAndModules = async ({
+  userId,
+  moduleTypes = [],
+}) => {
+  if (!userId || moduleTypes.length === 0) {
+    return [];
+  }
+
+  return await Payment.find({
+    userId: toObjectId(userId),
+    moduleType: { $in: moduleTypes },
+    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+  })
+    .sort({ paymentDate: -1, createdAt: -1 })
+    .lean();
+};
+
 const getDashboardStatistics = async () => {
   const totalPayments = await Payment.countDocuments();
 
@@ -119,5 +136,6 @@ export default {
   findPaymentByOrderId,
   findSuccessfulPayment,
   findSuccessfulPaymentsByCandidate,
+  findSuccessfulPaymentsByUserAndModules,
   getDashboardStatistics,
 };

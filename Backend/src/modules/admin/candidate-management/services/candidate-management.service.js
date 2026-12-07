@@ -11,7 +11,16 @@ import logger from "../../../../config/logger.config.js";
 import env from "../../../../config/env.config.js";
 import paymentRepository from "../../../payment/repositories/payment.repository.js";
 import { PAYMENT_MODULES } from "../../../payment/models/payment.model.js";
-import { normalizeOnlinePayment } from "../../payment-management/utils/payment-management.utils.js";
+import {
+  formatInrCurrency,
+  formatPaymentDateDisplay,
+  normalizeOnlinePayment,
+  resolveServiceName,
+} from "../../payment-management/utils/payment-management.utils.js";
+import {
+  addCalendarMonths,
+  getPlanDurationMonths,
+} from "../../../career-guidance/career-guidance-plans.util.js";
 
 /* DATE FILTER */
 const buildDateFilter = ({
@@ -535,6 +544,319 @@ const CANDIDATE_REFERENCE_PAYMENT_MODULES = [
   PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
   PAYMENT_MODULES.INTERNSHIP_PROGRAM,
 ];
+
+const PAID_SERVICE_MODULES = [
+  PAYMENT_MODULES.JOB,
+  PAYMENT_MODULES.INTERNSHIP,
+  PAYMENT_MODULES.PREMIUM_OPPORTUNITY,
+];
+
+const INTERNSHIP_STATUS_LABELS = Object.freeze({
+  PENDING: "Pending",
+  SELECTED: "Selected",
+  REFUND: "Refunded",
+  ONGOING: "In Progress",
+  RUNNING: "Running",
+  COMPLETED: "Completed",
+});
+
+const LAUNCHPAD_STATUS_LABELS = Object.freeze({
+  PENDING: "Pending",
+  ONGOING: "In Progress",
+  COMPLETED: "Completed",
+  ONBOARDED: "Onboarded",
+  REJECTED: "Rejected",
+});
+
+const toIsoString = (value) => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+const resolveCandidateUserId = (candidate) =>
+  candidate?.userId && typeof candidate.userId === "object"
+    ? candidate.userId._id
+    : candidate?.userId;
+
+const buildPaidAmount = (amount) => {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return { amountPaid: null, formattedAmountPaid: null };
+  }
+  return {
+    amountPaid: numericAmount,
+    formattedAmountPaid: formatInrCurrency(numericAmount),
+  };
+};
+
+const isVerifiedLaunchpadPayment = (payment) => {
+  if (!payment) return false;
+  if (payment.isOffline === false) return true;
+  const verification = String(
+    payment.verification || "Verified - Receipt confirmed"
+  )
+    .trim()
+    .toLowerCase();
+  return verification.startsWith("verified");
+};
+
+const formatProgramStatus = (rawStatus, labels) => {
+  const normalized = String(rawStatus || "").trim().toUpperCase();
+  return {
+    rawStatus: normalized,
+    status: labels[normalized] || normalized || "Pending",
+  };
+};
+
+const buildCareerSupportProgram = (booking, now = new Date()) => {
+  const durationMonths = getPlanDurationMonths(booking.planId, booking.planDuration);
+  const enrolledAt =
+    new Date(booking.paymentDate || booking.createdAt || now);
+  const validUntil = addCalendarMonths(enrolledAt, durationMonths);
+  const isActive = validUntil.getTime() > now.getTime();
+  const paidAmount = buildPaidAmount(booking.planPrice);
+  const durationLabel = `${durationMonths} Month${durationMonths === 1 ? "" : "s"}`;
+
+  return {
+    id: String(booking._id),
+    type: "CAREER_SUPPORT",
+    programName: "Career Support Program",
+    planName: booking.planName || `${durationLabel} Career Support`,
+    description: `${durationLabel} Career Support plan`,
+    status: isActive ? "Active" : "Expired",
+    statusLabel: isActive ? "Active" : "Expired",
+    rawStatus: isActive ? "ACTIVE" : "EXPIRED",
+    enrolledAt: toIsoString(enrolledAt),
+    validUntil: toIsoString(validUntil),
+    ...paidAmount,
+    transactionId: booking.razorpayPaymentId || null,
+  };
+};
+
+const buildInternshipProgram = (enrollment, payments = []) => {
+  const payment = payments[0];
+  const application = enrollment.applicationId;
+  const preferredDomain =
+    application?.internshipProgramSelection?.preferredDomain ||
+    payment?.selectedProfile ||
+    null;
+  const status = formatProgramStatus(
+    enrollment.status,
+    INTERNSHIP_STATUS_LABELS
+  );
+  const paidAmount = buildPaidAmount(payment?.amount);
+
+  return {
+    id: String(enrollment._id),
+    type: "INTERNSHIP_PROGRAM",
+    programName: "Internship Program",
+    planName: preferredDomain || "Premium Internship Program",
+    description: "Premium internship program",
+    ...status,
+    statusLabel: status.status,
+    enrolledAt: toIsoString(enrollment.createdAt),
+    validUntil: null,
+    ...paidAmount,
+    transactionId:
+      payment?.transactionId || payment?.razorpayPaymentId || null,
+  };
+};
+
+const buildLaunchpadProgram = (enrollment, payments = []) => {
+  const application = enrollment.applicationId;
+  const storedPayments = Array.isArray(enrollment.payments)
+    ? enrollment.payments
+    : [];
+  const verifiedStoredPayments = storedPayments.filter(isVerifiedLaunchpadPayment);
+  const storedPortalReferences = new Set(
+    verifiedStoredPayments
+      .filter((payment) => payment.isOffline === false)
+      .flatMap((payment) => [
+        payment.reference,
+        payment.razorpayPaymentId,
+        payment.transactionId,
+      ])
+      .filter(Boolean)
+      .map(String)
+  );
+  const portalPaymentTotal = payments
+    .filter((payment) => {
+      const references = [
+        payment.razorpayPaymentId,
+        payment.transactionId,
+        payment.razorpayOrderId,
+      ]
+        .filter(Boolean)
+        .map(String);
+      return references.every((reference) => !storedPortalReferences.has(reference));
+    })
+    .reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+  const storedPaymentTotal = verifiedStoredPayments.reduce(
+    (sum, payment) => sum + (Number(payment.amount) || 0),
+    0
+  );
+  const status = formatProgramStatus(
+    enrollment.status,
+    LAUNCHPAD_STATUS_LABELS
+  );
+  const planName =
+    application?.selectedProfile ||
+    application?.careerPreferences?.preferredJobRole ||
+    "Corporate Launchpad";
+  const paidAmount = buildPaidAmount(storedPaymentTotal + portalPaymentTotal);
+  const latestPayment = verifiedStoredPayments[verifiedStoredPayments.length - 1];
+
+  return {
+    id: String(enrollment._id),
+    type: "CORPORATE_LAUNCHPAD",
+    programName: "Corporate Launchpad",
+    planName,
+    description: "Corporate Launchpad program",
+    ...status,
+    statusLabel: status.status,
+    enrolledAt: toIsoString(enrollment.createdAt),
+    validUntil: toIsoString(enrollment.completedAt),
+    ...paidAmount,
+    transactionId: latestPayment?.reference || payments[0]?.transactionId || null,
+  };
+};
+
+const buildPaidServiceItem = (payment) => ({
+  id: `payment-${String(payment._id)}`,
+  type: "PAID_SERVICE",
+  kind: "PAYMENT",
+  title: resolveServiceName(payment.moduleType),
+  serviceName: resolveServiceName(payment.moduleType),
+  description:
+    payment.selectedProfile ||
+    payment.enrollmentType ||
+    "Paid application service",
+  transactionId:
+    payment.transactionId ||
+    payment.razorpayPaymentId ||
+    payment.razorpayOrderId ||
+    null,
+  amount: Number(payment.amount) || 0,
+  formattedAmount: formatInrCurrency(payment.amount),
+  status: "Paid",
+  statusLabel: "Paid",
+  rawStatus: "SUCCESS",
+  paidAt: toIsoString(payment.paymentDate || payment.createdAt),
+  dateLabel: formatPaymentDateDisplay(
+    payment.paymentDate || payment.createdAt,
+    { dateOnly: true }
+  ),
+  moduleType: payment.moduleType,
+  referenceId: payment.referenceId ? String(payment.referenceId) : null,
+});
+
+const buildCareerSupportActivity = (booking, ticket) => {
+  const activityDate =
+    ticket.completedAt || ticket.raisedDate || booking.paymentDate || booking.createdAt;
+  const rawStatus = String(ticket.status || "In Progress")
+    .trim()
+    .toUpperCase()
+    .replaceAll(/\s+/g, "_");
+
+  return {
+    id: `activity-${ticket.ticketId}`,
+    type: "ACTIVITY",
+    kind: "ACTIVITY",
+    title: ticket.topic || "Career Support Activity",
+    serviceName: "Career Support",
+    description: ticket.summary || "Career Support activity",
+    transactionId: null,
+    amount: null,
+    formattedAmount: null,
+    status: ticket.status || "In Progress",
+    statusLabel: ticket.status || "In Progress",
+    rawStatus,
+    paidAt: toIsoString(activityDate),
+    dateLabel: formatPaymentDateDisplay(activityDate, { dateOnly: true }),
+    moduleType: PAYMENT_MODULES.CAREER_GUIDANCE,
+    referenceId: ticket.ticketId || null,
+  };
+};
+
+const sortByNewestDate = (items, field = "paidAt") =>
+  items.sort((a, b) => {
+    const aTime = a[field] ? new Date(a[field]).getTime() : 0;
+    const bTime = b[field] ? new Date(b[field]).getTime() : 0;
+    return bTime - aTime;
+  });
+
+/* GET PROGRAM ENROLLMENTS FOR A CANDIDATE */
+const getStudentProgramEnrollments = async (candidateId) => {
+  const candidate = await findCandidateOrThrow(
+    candidateId,
+    "userId firstName lastName"
+  );
+  const userId = resolveCandidateUserId(candidate);
+
+  const [
+    careerSupportBooking,
+    internshipEnrollment,
+    launchpadEnrollment,
+    internshipPayments,
+    launchpadPayments,
+  ] = await Promise.all([
+    candidateManagementRepository.findCareerGuidanceEnrollment(candidate._id),
+    candidateManagementRepository.findInternshipEnrollment(candidate._id),
+    candidateManagementRepository.findLaunchpadEnrollment(candidate._id),
+    userId
+      ? paymentRepository.findSuccessfulPaymentsByUserAndModules({
+          userId,
+          moduleTypes: [PAYMENT_MODULES.INTERNSHIP_PROGRAM],
+        })
+      : [],
+    userId
+      ? paymentRepository.findSuccessfulPaymentsByUserAndModules({
+          userId,
+          moduleTypes: [PAYMENT_MODULES.CORPORATE_LAUNCHPAD],
+        })
+      : [],
+  ]);
+
+  const enrollments = [];
+
+  if (careerSupportBooking) {
+    enrollments.push(buildCareerSupportProgram(careerSupportBooking));
+  }
+  if (internshipEnrollment) {
+    enrollments.push(buildInternshipProgram(internshipEnrollment, internshipPayments));
+  }
+  if (launchpadEnrollment) {
+    enrollments.push(buildLaunchpadProgram(launchpadEnrollment, launchpadPayments));
+  }
+
+  return sortByNewestDate(enrollments, "enrolledAt");
+};
+
+/* GET PAID SERVICES AND ACTIVITIES FOR A CANDIDATE */
+const getStudentPaidServices = async (candidateId) => {
+  const candidate = await findCandidateOrThrow(candidateId, "userId");
+  const userId = resolveCandidateUserId(candidate);
+
+  const [payments, careerSupportBooking] = await Promise.all([
+    userId
+      ? paymentRepository.findSuccessfulPaymentsByUserAndModules({
+          userId,
+          moduleTypes: PAID_SERVICE_MODULES,
+        })
+      : [],
+    candidateManagementRepository.findCareerGuidanceEnrollment(candidate._id),
+  ]);
+
+  const services = payments.map(buildPaidServiceItem);
+  const activities = Array.isArray(careerSupportBooking?.tickets)
+    ? careerSupportBooking.tickets.map((ticket) =>
+        buildCareerSupportActivity(careerSupportBooking, ticket)
+      )
+    : [];
+
+  return sortByNewestDate([...services, ...activities]);
+};
 
 /* GET SUCCESSFUL PAYMENT HISTORY FOR A CANDIDATE */
 const getStudentPaymentHistory = async (candidateId) => {
@@ -1103,6 +1425,8 @@ export default {
   getStudentFullProfile,
   getStudentResumeStream,
   getStudentPaymentHistory,
+  getStudentProgramEnrollments,
+  getStudentPaidServices,
   updateStudentProfile,
   createStudentManually,
 };

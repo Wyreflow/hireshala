@@ -163,6 +163,38 @@ export async function getStudentPaymentHistory(id) {
 }
 
 /**
+ * Fetch a candidate's program enrollments
+ * @param {string} id - Candidate MongoDB _id, userId, or uniqueId
+ */
+export async function getStudentProgramEnrollments(id) {
+  try {
+    const response = await API.get(
+      `/admin/candidate-management/students/${id}/program-enrollments`
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error("Failed to fetch student program enrollments:", err);
+    return ApiResponseMessage.err(err);
+  }
+}
+
+/**
+ * Fetch a candidate's paid services and activities
+ * @param {string} id - Candidate MongoDB _id, userId, or uniqueId
+ */
+export async function getStudentPaidServices(id) {
+  try {
+    const response = await API.get(
+      `/admin/candidate-management/students/${id}/paid-services`
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error("Failed to fetch student paid services:", err);
+    return ApiResponseMessage.err(err);
+  }
+}
+
+/**
  * Upload a resume file via the existing Cloudinary upload endpoint
  * @param {File} file - PDF, DOC, or DOCX file
  */
@@ -230,4 +262,6 @@ export default {
   uploadStudentResumeFile,
   fetchStudentResumeBlob,
   getStudentPaymentHistory,
+  getStudentProgramEnrollments,
+  getStudentPaidServices,
 };

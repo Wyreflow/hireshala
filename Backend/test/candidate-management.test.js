@@ -1464,3 +1464,205 @@ test("paymentRepository.findSuccessfulPaymentsByCandidate queries only SUCCESS p
     Payment.find = originalFind;
   }
 });
+
+test("candidateManagementService.getStudentProgramEnrollments maps candidate-specific program data", async () => {
+  const originalFindById = Candidate.findById;
+  const paymentRepository = (await import("../src/modules/payment/repositories/payment.repository.js")).default;
+  const originalFindUserPayments = paymentRepository.findSuccessfulPaymentsByUserAndModules;
+  const originalFindCareer = candidateManagementRepository.findCareerGuidanceEnrollment;
+  const originalFindInternship = candidateManagementRepository.findInternshipEnrollment;
+  const originalFindLaunchpad = candidateManagementRepository.findLaunchpadEnrollment;
+
+  try {
+    const candidateId = new mongoose.Types.ObjectId();
+    const userId = new mongoose.Types.ObjectId();
+    const now = new Date();
+    Candidate.findById = () => ({
+      select: async () => ({ _id: candidateId, userId }),
+    });
+
+    candidateManagementRepository.findCareerGuidanceEnrollment = async (id) => {
+      assert.strictEqual(String(id), String(candidateId));
+      return {
+        _id: new mongoose.Types.ObjectId(),
+        candidateId,
+        paymentStatus: "SUCCESS",
+        planId: "threeMonths",
+        planName: "3 Months Career Support",
+        planPrice: 999,
+        paymentDate: now,
+        razorpayPaymentId: "pay_career_1",
+      };
+    };
+    candidateManagementRepository.findInternshipEnrollment = async () => ({
+      _id: new mongoose.Types.ObjectId(),
+      candidateId,
+      status: "ONGOING",
+      createdAt: now,
+      applicationId: {
+        internshipProgramSelection: { preferredDomain: "Web Development" },
+      },
+    });
+    candidateManagementRepository.findLaunchpadEnrollment = async () => ({
+      _id: new mongoose.Types.ObjectId(),
+      candidateId,
+      status: "ONGOING",
+      createdAt: now,
+      applicationId: { selectedProfile: "SDE" },
+      payments: [
+        {
+          amount: 5000,
+          isOffline: true,
+          verification: "Verified - Receipt confirmed",
+          reference: "CASH-1",
+        },
+        {
+          amount: 1000,
+          isOffline: false,
+          verification: "Verified - Receipt confirmed",
+          reference: "pay_launchpad_1",
+        },
+      ],
+    });
+    paymentRepository.findSuccessfulPaymentsByUserAndModules = async ({ moduleTypes }) => {
+      if (moduleTypes.includes("InternshipProgram")) {
+        return [{ amount: 15000, transactionId: "TXN-INTERN-1" }];
+      }
+      return [
+        { amount: 1000, razorpayPaymentId: "pay_launchpad_1" },
+        { amount: 2000, razorpayPaymentId: "pay_launchpad_2" },
+      ];
+    };
+
+    const enrollments = await candidateManagementService.getStudentProgramEnrollments(
+      candidateId.toString()
+    );
+
+    assert.strictEqual(enrollments.length, 3);
+    const career = enrollments.find((item) => item.type === "CAREER_SUPPORT");
+    const internship = enrollments.find((item) => item.type === "INTERNSHIP_PROGRAM");
+    const launchpad = enrollments.find((item) => item.type === "CORPORATE_LAUNCHPAD");
+    assert.strictEqual(career.rawStatus, "ACTIVE");
+    assert.strictEqual(career.formattedAmountPaid, "\u20B9999");
+    assert.strictEqual(internship.status, "In Progress");
+    assert.strictEqual(internship.planName, "Web Development");
+    assert.strictEqual(internship.formattedAmountPaid, "\u20B915,000");
+    assert.strictEqual(launchpad.status, "In Progress");
+    assert.strictEqual(launchpad.planName, "SDE");
+    assert.strictEqual(launchpad.amountPaid, 8000);
+    assert.strictEqual(launchpad.formattedAmountPaid, "\u20B98,000");
+  } finally {
+    Candidate.findById = originalFindById;
+    paymentRepository.findSuccessfulPaymentsByUserAndModules = originalFindUserPayments;
+    candidateManagementRepository.findCareerGuidanceEnrollment = originalFindCareer;
+    candidateManagementRepository.findInternshipEnrollment = originalFindInternship;
+    candidateManagementRepository.findLaunchpadEnrollment = originalFindLaunchpad;
+  }
+});
+
+test("candidateManagementService.getStudentPaidServices returns paid application services and Career Support activities", async () => {
+  const originalFindById = Candidate.findById;
+  const paymentRepository = (await import("../src/modules/payment/repositories/payment.repository.js")).default;
+  const originalFindUserPayments = paymentRepository.findSuccessfulPaymentsByUserAndModules;
+  const originalFindCareer = candidateManagementRepository.findCareerGuidanceEnrollment;
+
+  try {
+    const candidateId = new mongoose.Types.ObjectId();
+    const userId = new mongoose.Types.ObjectId();
+    Candidate.findById = () => ({
+      select: async () => ({ _id: candidateId, userId }),
+    });
+
+    let capturedQuery = null;
+    paymentRepository.findSuccessfulPaymentsByUserAndModules = async (query) => {
+      capturedQuery = query;
+      return [
+        {
+          _id: new mongoose.Types.ObjectId(),
+          moduleType: "Job",
+          referenceId: new mongoose.Types.ObjectId(),
+          amount: 1299,
+          transactionId: "TXN-JOB-1",
+          selectedProfile: "Amazon Software Developer Intern",
+          paymentDate: new Date("2026-09-10T10:00:00.000Z"),
+          createdAt: new Date("2026-09-10T09:00:00.000Z"),
+        },
+      ];
+    };
+    candidateManagementRepository.findCareerGuidanceEnrollment = async () => ({
+      _id: new mongoose.Types.ObjectId(),
+      paymentDate: new Date("2026-09-01T10:00:00.000Z"),
+      tickets: [
+        {
+          ticketId: "ticket-1",
+          topic: "Resume Review",
+          status: "Completed",
+          summary: "Reviewed resume and ATS compatibility.",
+          completedAt: new Date("2026-09-12T10:00:00.000Z"),
+        },
+      ],
+    });
+
+    const paidServices = await candidateManagementService.getStudentPaidServices(
+      candidateId.toString()
+    );
+
+    assert.deepStrictEqual(capturedQuery.moduleTypes, ["Job", "Internship", "PremiumOpportunity"]);
+    assert.strictEqual(capturedQuery.userId.toString(), userId.toString());
+    assert.strictEqual(paidServices.length, 2);
+    const service = paidServices.find((item) => item.kind === "PAYMENT");
+    const activity = paidServices.find((item) => item.kind === "ACTIVITY");
+    assert.strictEqual(service.title, "Premium Opportunities");
+    assert.strictEqual(service.transactionId, "TXN-JOB-1");
+    assert.strictEqual(service.formattedAmount, "\u20B91,299");
+    assert.strictEqual(service.status, "Paid");
+    assert.strictEqual(activity.title, "Resume Review");
+    assert.strictEqual(activity.status, "Completed");
+    assert.strictEqual(activity.formattedAmount, null);
+  } finally {
+    Candidate.findById = originalFindById;
+    paymentRepository.findSuccessfulPaymentsByUserAndModules = originalFindUserPayments;
+    candidateManagementRepository.findCareerGuidanceEnrollment = originalFindCareer;
+  }
+});
+
+test("paymentRepository.findSuccessfulPaymentsByUserAndModules filters only the requested user modules and SUCCESS", async () => {
+  const Payment = (await import("../src/modules/payment/models/payment.model.js")).default;
+  const { PAYMENT_MODULES, PAYMENT_STATUSES } = await import("../src/modules/payment/models/payment.model.js");
+  const paymentRepository = (await import("../src/modules/payment/repositories/payment.repository.js")).default;
+  const originalFind = Payment.find;
+
+  try {
+    const userId = new mongoose.Types.ObjectId();
+    let capturedQuery = null;
+
+    Payment.find = (query) => {
+      capturedQuery = query;
+      return {
+        sort: () => ({
+          lean: async () => [],
+        }),
+      };
+    };
+
+    const rows = await paymentRepository.findSuccessfulPaymentsByUserAndModules({
+      userId,
+      moduleTypes: [
+        PAYMENT_MODULES.JOB,
+        PAYMENT_MODULES.INTERNSHIP,
+        PAYMENT_MODULES.PREMIUM_OPPORTUNITY,
+      ],
+    });
+
+    assert.deepStrictEqual(rows, []);
+    assert.strictEqual(capturedQuery.paymentStatus, PAYMENT_STATUSES.SUCCESS);
+    assert.strictEqual(capturedQuery.userId.toString(), userId.toString());
+    assert.deepStrictEqual(capturedQuery.moduleType.$in, [
+      PAYMENT_MODULES.JOB,
+      PAYMENT_MODULES.INTERNSHIP,
+      PAYMENT_MODULES.PREMIUM_OPPORTUNITY,
+    ]);
+  } finally {
+    Payment.find = originalFind;
+  }
+});

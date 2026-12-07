@@ -125,36 +125,79 @@ describe("candidate-management service", () => {
 describe("CandidateViewModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    apiMocks.get.mockResolvedValue({
-      data: {
-        success: true,
+    apiMocks.get.mockImplementation((url) => {
+      if (url.endsWith("/program-enrollments")) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: [
+              {
+                id: "program-1",
+                type: "CAREER_SUPPORT",
+                programName: "Career Support Program",
+                planName: "3 Months Career Support",
+                status: "Active",
+                statusLabel: "Active",
+                rawStatus: "ACTIVE",
+                enrolledAt: "2026-09-10T10:00:00.000Z",
+                validUntil: "2026-12-10T10:00:00.000Z",
+                formattedAmountPaid: "\u20B9999",
+              },
+            ],
+          },
+        });
+      }
+      if (url.endsWith("/paid-services")) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: [
+              {
+                id: "paid-1",
+                type: "PAID_SERVICE",
+                kind: "PAYMENT",
+                title: "Managed Hiring Application",
+                description: "Amazon Software Developer Intern",
+                formattedAmount: "\u20B91,299",
+                status: "Paid",
+                statusLabel: "Paid",
+                dateLabel: "10 Sep 2026",
+              },
+            ],
+          },
+        });
+      }
+      return Promise.resolve({
         data: {
-          _id: "cand-1",
-          userId: { _id: "user-1", email: "aditi@example.com" },
-          firstName: "Aditi",
-          lastName: "Sharma",
-          personal: {
-            gender: "Female",
-            contactNumber: "9876543210",
-            currentAddress: { city: "Bhopal", state: "Madhya Pradesh" },
-          },
-          academics: {
-            higherEducation: { collegeName: "MANIT Bhopal", degree: "B.Tech", passingYear: 2025 },
-            schoolEducation: {
-              tenth: { percentageRange: "Above 60%" },
-              twelfthOrDiploma: { percentageRange: "Above 60%" },
+          success: true,
+          data: {
+            _id: "cand-1",
+            userId: { _id: "user-1", email: "aditi@example.com" },
+            firstName: "Aditi",
+            lastName: "Sharma",
+            personal: {
+              gender: "Female",
+              contactNumber: "9876543210",
+              currentAddress: { city: "Bhopal", state: "Madhya Pradesh" },
             },
+            academics: {
+              higherEducation: { collegeName: "MANIT Bhopal", degree: "B.Tech", passingYear: 2025 },
+              schoolEducation: {
+                tenth: { percentageRange: "Above 60%" },
+                twelfthOrDiploma: { percentageRange: "Above 60%" },
+              },
+            },
+            experience: { hasInternshipExperience: true, hasFullTimeExperience: false },
+            preferences: {
+              preferredRoles: ["Software Developer"],
+              preferredJobTypes: ["Internship"],
+              workMode: "Hybrid",
+              openToWork: true,
+            },
+            resume: { url: "https://res.cloudinary.com/demo/image/upload/v1/hireshala/old_resume.pdf" },
           },
-          experience: { hasInternshipExperience: true, hasFullTimeExperience: false },
-          preferences: {
-            preferredRoles: ["Software Developer"],
-            preferredJobTypes: ["Internship"],
-            workMode: "Hybrid",
-            openToWork: true,
-          },
-          resume: { url: "https://res.cloudinary.com/demo/image/upload/v1/hireshala/old_resume.pdf" },
         },
-      },
+      });
     });
   });
 
@@ -304,9 +347,15 @@ describe("CandidateViewModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Payment History" }));
     expect(screen.getByText("Payment History & Transactions")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Program Enrollments" }));
-    expect(screen.getByText("Career Support Program")).toBeInTheDocument();
+    expect(await screen.findByText("Career Support Program")).toBeInTheDocument();
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      "/admin/candidate-management/students/cand-1/program-enrollments"
+    );
     fireEvent.click(screen.getByRole("button", { name: "Paid Services & Activities" }));
-    expect(screen.getByText("Resume Review & ATS Check")).toBeInTheDocument();
+    expect(await screen.findByText("Managed Hiring Application")).toBeInTheDocument();
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      "/admin/candidate-management/students/cand-1/paid-services"
+    );
   });
 
   it("handles resume URL manual save, upload error, and DOCX attachment download", async () => {
@@ -475,6 +524,78 @@ describe("CandidateViewModal", () => {
     expect(screen.queryByText("TXN-REAL-1")).not.toBeInTheDocument();
     expect(apiMocks.get).toHaveBeenCalledWith(
       "/admin/candidate-management/students/cand-2/payments"
+    );
+  });
+
+  it("loads real program enrollments and clears stale rows when switching candidates", async () => {
+    apiMocks.get.mockImplementation((url) => {
+      if (url.endsWith("/program-enrollments")) {
+        if (url.includes("cand-1")) {
+          return Promise.resolve({
+            data: {
+              success: true,
+              data: [
+                {
+                  id: "program-1",
+                  type: "CAREER_SUPPORT",
+                  programName: "Career Support Program",
+                  planName: "3 Months Career Support",
+                  status: "Active",
+                  statusLabel: "Active",
+                  rawStatus: "ACTIVE",
+                  formattedAmountPaid: "\u20B9999",
+                },
+              ],
+            },
+          });
+        }
+        return Promise.resolve({ data: { success: true, data: [] } });
+      }
+
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            _id: "cand-1",
+            userId: { _id: "user-1", email: "aditi@example.com" },
+            firstName: "Aditi",
+            lastName: "Sharma",
+          },
+        },
+      });
+    });
+
+    const { rerender } = render(
+      <CandidateViewModal user={baseStudent} onClose={vi.fn()} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Program Enrollments" }));
+
+    expect(await screen.findByText("Career Support Program")).toBeInTheDocument();
+    expect(screen.getByText("Paid: \u20B9999")).toBeInTheDocument();
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      "/admin/candidate-management/students/cand-1/program-enrollments"
+    );
+
+    rerender(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-2",
+          candidateId: "cand-2",
+          userId: "user-2",
+          name: "Rahul Verma",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByText("No program enrollments available.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Career Support Program")).not.toBeInTheDocument();
+    expect(apiMocks.get).toHaveBeenCalledWith(
+      "/admin/candidate-management/students/cand-2/program-enrollments"
     );
   });
 });
