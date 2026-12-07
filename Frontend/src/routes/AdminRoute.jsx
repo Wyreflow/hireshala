@@ -15,6 +15,8 @@ const CollegeTpoEnquiries = lazy(() => import("../pages/admin/CollegeTpoEnquirie
 const ManagedHiringEnquiries = lazy(() => import("../pages/admin/ManagedHiringEnquiries/ManagedHiringEnquiries"));
 const InternshipProgramEnquiries = lazy(() => import("../pages/admin/InternshipProgramEnquiries/InternshipProgramEnquiries"));
 const InternshipProgramEnrollments = lazy(() => import("../pages/admin/InternshipProgramEnrollments/InternshipProgramEnrollments"));
+const InternshipProfiles = lazy(() => import("../pages/admin/InternshipProfiles/InternshipProfiles"));
+const CorporateLaunchpadProfiles = lazy(() => import("../pages/admin/CorporateLaunchpadProfiles/CorporateLaunchpadProfiles"));
 const CorporateLaunchpadEnquiries = lazy(() => import("../pages/admin/CorporateLaunchpadEnquiries/CorporateLaunchpadEnquiries"));
 const CorporateLaunchpadEnrollments = lazy(() => import("../pages/admin/CorporateLaunchpadEnrollments/CorporateLaunchpadEnrollments"));
 const PremiumJobsHrRecruiter = lazy(() => import("../pages/admin/PremiumJobsHrRecruiter/PremiumJobsHrRecruiter"));
@@ -73,10 +75,12 @@ const AdminRouter = () => {
           {/* Internship Program */}
           <Route path="internship-program-enquiries" element={withSuspense(<InternshipProgramEnquiries />)} />
           <Route path="internship-program-enrollments" element={withSuspense(<InternshipProgramEnrollments />)} />
+          <Route path="internship-profiles" element={withSuspense(<InternshipProfiles />)} />
 
           {/* Corporate Launchpad */}
           <Route path="corporate-launchpad-enquiries" element={withSuspense(<CorporateLaunchpadEnquiries />)} />
           <Route path="corporate-launchpad-enrollments" element={withSuspense(<CorporateLaunchpadEnrollments />)} />
+          <Route path="corporate-launchpad-profiles" element={withSuspense(<CorporateLaunchpadProfiles />)} />
 
           {/* Premium Jobs Controls */}
           <Route path="premium-jobs-hr-recruiter" element={withSuspense(<PremiumJobsHrRecruiter />)} />

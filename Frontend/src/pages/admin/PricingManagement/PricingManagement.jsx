@@ -27,27 +27,6 @@ const withSessions = (plans) =>
     ])
   );
 
-// The profiles a candidate can pick in the registration form (Internship Program and
-// Corporate Launchpad).
-const mapApiProfiles = (profiles) =>
-  Array.isArray(profiles)
-    ? profiles.map((profile) => ({
-        profileName: profile?.profileName ?? "",
-        locationAndWorkmode: profile?.locationAndWorkmode ?? "",
-        description: profile?.description ?? "",
-      }))
-    : [];
-
-// Blank profiles are dropped; the id the editor adds to each card is never sent.
-const buildApiProfiles = (profiles) =>
-  (profiles || [])
-    .map((profile) => ({
-      profileName: (profile.profileName || "").trim(),
-      locationAndWorkmode: (profile.locationAndWorkmode || "").trim(),
-      description: (profile.description || "").trim(),
-    }))
-    .filter((profile) => profile.profileName);
-
 const mapApiPricingToSection = (pricing, sectionId) => {
   if (sectionId === "internshipProgram") {
     return {
@@ -55,7 +34,6 @@ const mapApiPricingToSection = (pricing, sectionId) => {
       programName: pricing.name || "Internship Program",
       programAmount: pricing.price ?? "",
       selectionTimeline: pricing.selectionTimeline ?? "",
-      profiles: mapApiProfiles(pricing.profiles),
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
       disabledDescription: pricing.disabledDescription ?? "",
@@ -72,7 +50,6 @@ const mapApiPricingToSection = (pricing, sectionId) => {
       candidateWaitlist: pricing.candidateWaitlist ?? 500,
       deploymentCommitment: pricing.deploymentCommitment ?? 60,
       candidateType: pricing.candidateType ?? "",
-      profiles: mapApiProfiles(pricing.profiles),
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
       disabledDescription: pricing.disabledDescription ?? "",
@@ -141,7 +118,6 @@ const buildApiPayload = (sectionId, section) => {
   if (sectionId === "internshipProgram") {
     payload.price = Number(section.programAmount);
     payload.selectionTimeline = Number(section.selectionTimeline);
-    payload.profiles = buildApiProfiles(section.profiles);
   }
 
   if (sectionId === "corporateLaunchpad") {
@@ -151,7 +127,6 @@ const buildApiPayload = (sectionId, section) => {
     payload.candidateWaitlist = Number(section.candidateWaitlist);
     payload.deploymentCommitment = Number(section.deploymentCommitment);
     payload.candidateType = (section.candidateType || "").trim();
-    payload.profiles = buildApiProfiles(section.profiles);
   }
 
   if (sectionId === "careerSupport") {

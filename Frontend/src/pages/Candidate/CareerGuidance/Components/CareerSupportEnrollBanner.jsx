@@ -59,7 +59,7 @@ const CareerSupportEnrollBanner = ({ selectedPlan, onEnrollSuccess, onPriceChang
         <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto px-4 py-6">
           <button
             type="button"
-            aria-label="Close modal"
+            aria-label="Dismiss modal"
             onClick={() => setShowModal(false)}
             className="fixed inset-0 bg-black/60 cursor-default border-0"
           />

@@ -23,9 +23,10 @@ const splitCandidateTypes = (value) => {
   return list.length > 0 ? list : DEFAULT_CANDIDATE_TYPES;
 };
 
-// The profiles the admin set up in Pricing Management.
+// The active profiles the admin set up on the Corporate Launchpad Profiles page.
 const readProfiles = (programData) =>
   (Array.isArray(programData?.profiles) ? programData.profiles : [])
+    .filter((profile) => profile?.isActive !== false)
     .map((profile) => ({
       name: String(profile?.profileName || "").trim(),
       locationAndWorkmode: String(profile?.locationAndWorkmode || "").trim(),

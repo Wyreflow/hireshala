@@ -127,15 +127,9 @@ describe("PricingControls", () => {
   ).not.toBeInTheDocument();
 });
 
-  it("loads the internship profiles from the server and saves them back with the program", async () => {
+  it("saves the Internship Program without sending profiles, even when the server has some", async () => {
     getAdminPricingModels.mockResolvedValue([
-      {
-        ...models[0],
-        profiles: [
-          { profileName: "Cyber Security", locationAndWorkmode: "Remote | Pan India", description: "SOC work." },
-          { profileName: "  ", locationAndWorkmode: "ignored", description: "" },
-        ],
-      },
+      { ...models[0], profiles: [{ profileName: "Cyber Security", locationAndWorkmode: "Remote", description: "x" }] },
       models[1],
     ]);
     updateAdminPricingModel.mockResolvedValueOnce({});
@@ -143,21 +137,11 @@ describe("PricingControls", () => {
     render(<PricingControls />);
     await waitFor(() => screen.getByTestId("card-internshipProgram"));
     fireEvent.click(screen.getByRole("button", { name: "edit internshipProgram" }));
-
-    expect(screen.getByDisplayValue("Cyber Security")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Cyber Security")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => {
-      expect(updateAdminPricingModel).toHaveBeenCalledWith(
-        "int-1",
-        expect.objectContaining({
-          // Blank profiles are dropped, and the editor's own card ids are never sent.
-          profiles: [
-            { profileName: "Cyber Security", locationAndWorkmode: "Remote | Pan India", description: "SOC work." },
-          ],
-        })
-      );
-    });
+    await waitFor(() => expect(updateAdminPricingModel).toHaveBeenCalled());
+    expect(updateAdminPricingModel.mock.calls[0][1]).not.toHaveProperty("profiles");
   });
 
   it("toggles API-backed availability and handles a missing pricing id", async () => {

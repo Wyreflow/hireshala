@@ -19,17 +19,8 @@ const launchpad = (over = {}) => ({
   candidateType: "Student / Fresher",
   programName: "Corporate Launchpad",
   description: "Career bootcamp.",
-  profiles: [{ profileName: "Data Science", locationAndWorkmode: "Remote | Pan India", description: "Work with data." }],
   ...over,
 });
-
-// The editor gives every card an id of its own; that id is never part of what is saved.
-const withoutIds = (profiles) =>
-  profiles.map((profile) => {
-    const copy = { ...profile };
-    delete copy.uid;
-    return copy;
-  });
 
 const renderEditor = (section = launchpad()) => {
   const onSave = vi.fn().mockResolvedValue();
@@ -40,57 +31,12 @@ const renderEditor = (section = launchpad()) => {
 describe("Corporate Launchpad profiles editor", () => {
   afterEach(cleanup);
 
-  it("shows the profiles the admin already saved", () => {
+  it("has no profile editor, and points to the Corporate Launchpad Profiles page", () => {
     renderEditor();
 
-    expect(screen.getByLabelText("Profile Name")).toHaveValue("Data Science");
-    expect(screen.getByLabelText(/location & workmode/i)).toHaveValue("Remote | Pan India");
-    expect(screen.getByLabelText("Description")).toHaveValue("Work with data.");
-    expect(screen.getByText("PROFILE #1")).toBeInTheDocument();
-  });
-
-  it("adds a profile, fills it in and saves it with the others", async () => {
-    const onSave = renderEditor();
-
-    fireEvent.click(screen.getByRole("button", { name: /add profile/i }));
-    const names = screen.getAllByLabelText("Profile Name");
-    const places = screen.getAllByLabelText(/location & workmode/i);
-    const descriptions = screen.getAllByLabelText("Description");
-    expect(names).toHaveLength(2);
-
-    fireEvent.change(names[1], { target: { value: "Cloud & DevOps" } });
-    fireEvent.change(places[1], { target: { value: "Hybrid | Pune" } });
-    fireEvent.change(descriptions[1], { target: { value: "Run cloud platforms." } });
-    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
-
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(withoutIds(onSave.mock.calls[0][0].profiles)).toEqual([
-      { profileName: "Data Science", locationAndWorkmode: "Remote | Pan India", description: "Work with data." },
-      { profileName: "Cloud & DevOps", locationAndWorkmode: "Hybrid | Pune", description: "Run cloud platforms." },
-    ]);
-  });
-
-  it("removes a profile", async () => {
-    const onSave = renderEditor(
-      launchpad({
-        profiles: [
-          { profileName: "One", locationAndWorkmode: "" },
-          { profileName: "Two", locationAndWorkmode: "" },
-        ],
-      })
-    );
-
-    fireEvent.click(screen.getAllByRole("button", { name: /remove/i })[0]);
-    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
-
-    await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(withoutIds(onSave.mock.calls[0][0].profiles)).toEqual([{ profileName: "Two", locationAndWorkmode: "" }]);
-  });
-
-  it("says so when there are no profiles yet", () => {
-    renderEditor(launchpad({ profiles: [] }));
-
-    expect(screen.getByText(/no profiles yet/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add profile/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("PROFILE #1")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Profile Name")).not.toBeInTheDocument();
   });
 
   it("groups the fields into labelled cards", () => {
@@ -116,7 +62,7 @@ describe("Corporate Launchpad profiles editor", () => {
     renderEditor();
 
     expect(screen.getByRole("dialog", { name: "Edit Corporate Launchpad Settings" })).toBeInTheDocument();
-    expect(screen.getByText(/add multiple profiles with plain text location/i)).toBeInTheDocument();
+    expect(screen.getByText(/Corporate Launchpad → Corporate Launchpad Profiles/)).toBeInTheDocument();
   });
 
   it("closes with the Close button, the Cancel button, Escape and a click outside", () => {
@@ -200,13 +146,9 @@ describe("Corporate Launchpad profiles editor", () => {
     expect(screen.getByRole("checkbox", { name: "Experienced" })).not.toBeChecked();
   });
 
-  it("lists the profiles on the pricing card", () => {
+  it("does not list profiles on the pricing card", () => {
     render(<PricingCard data={launchpad()} onEdit={vi.fn()} onToggle={vi.fn()} />);
 
-    expect(screen.getByText("Profiles shown to candidates")).toBeInTheDocument();
-    expect(screen.getByText("Data Science")).toBeInTheDocument();
-    expect(screen.getByText("Remote | Pan India")).toBeInTheDocument();
-    expect(screen.getByText("Work with data.")).toBeInTheDocument();
-    expect(screen.getByText("1 configured")).toBeInTheDocument();
+    expect(screen.queryByText("Profiles shown to candidates")).not.toBeInTheDocument();
   });
 });

@@ -117,6 +117,8 @@ const formatListingItem = (item, isInternship) => {
       ? new Date(item.createdAt || item.publishedAt || item.datePosted).toISOString().split("T")[0]
       : "N/A",
 
+    applicationDeadline: rawDeadline || null,
+
     rawJob: {
       ...item,
       status: statusKey,

@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
+import { formatDateStr } from "../../../utils/helper/detailsDataHelper";
 import Loader from "../../../components/Common_ui/Loader/Loader";
 import CommonPagination from "../../../components/admin/common/CommonPagination";
 import ConfirmationModal from "../Dashboard/component/ConfirmationModal";
@@ -476,7 +477,7 @@ const ListingsTable = ({
 
         {/* Table Content */}
         <div className="w-full overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[900px]">
+          <table className="w-full text-left border-collapse min-w-[1050px]">
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/70 text-slate-500 text-[11px] font-medium uppercase tracking-wider h-9">
                 <th className="py-2 px-4 text-left whitespace-nowrap">S.NO.</th>
@@ -486,6 +487,8 @@ const ListingsTable = ({
                 <th className="py-2 px-4 text-left whitespace-nowrap">LOCATION</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">MODE</th>
                 <th className="py-2 px-4 text-center whitespace-nowrap">APPLICATIONS</th>
+                <th className="py-2 px-4 text-left whitespace-nowrap">POSTED ON</th>
+                <th className="py-2 px-4 text-left whitespace-nowrap">DEADLINE</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">STATUS</th>
                 <th className="py-2 px-4 text-center whitespace-nowrap">ACTIONS</th>
               </tr>
@@ -493,14 +496,14 @@ const ListingsTable = ({
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan="9" className="py-10 text-center text-slate-400">
+                  <td colSpan="10" className="py-10 text-center text-slate-400">
                     <Loader size="medium" text="Loading opportunities..." />
                   </td>
                 </tr>
               )}
               {!loading && paginatedListings.length === 0 && (
                 <tr>
-                  <td colSpan="9" className="py-10 text-center text-slate-400 text-xs font-medium">
+                  <td colSpan="10" className="py-10 text-center text-slate-400 text-xs font-medium">
                     No posted opportunities found.
                   </td>
                 </tr>
@@ -581,6 +584,25 @@ const ListingsTable = ({
                         >
                           <span>{item.applicationsCount || 0}</span>
                         </button>
+                      </td>
+
+                      {/* POSTED ON */}
+                      <td className="py-2.5 px-4 text-xs text-slate-600 font-normal whitespace-nowrap text-left">
+                        {formatDateStr(
+                          item.datePosted && item.datePosted !== "N/A"
+                            ? item.datePosted
+                            : item.rawJob?.createdAt || item.rawJob?.publishedAt || item.rawJob?.datePosted
+                        ) || "—"}
+                      </td>
+
+                      {/* DEADLINE */}
+                      <td className="py-2.5 px-4 text-xs text-slate-600 font-normal whitespace-nowrap text-left">
+                        {formatDateStr(
+                          item.applicationDeadline ||
+                          item.rawJob?.applicationDeadline ||
+                          item.rawJob?.applicationEndDate ||
+                          item.rawJob?.deadline
+                        ) || "—"}
                       </td>
 
                       {/* STATUS */}

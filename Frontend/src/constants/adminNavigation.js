@@ -129,6 +129,12 @@ export const ADMIN_MANAGEMENT_GROUPS = [
           "/admin/enroll-internship-program",
         ],
       },
+      {
+        id: "internship_profiles",
+        name: "Internship Profiles",
+        path: "/admin/internship-profiles",
+        matchPaths: ["/admin/internship-profiles"],
+      },
     ],
   },
   {
@@ -153,6 +159,12 @@ export const ADMIN_MANAGEMENT_GROUPS = [
           "/admin/corporate-launchpad-enrollments",
           "/admin/enroll-launchpad-program",
         ],
+      },
+      {
+        id: "corporate_launchpad_profiles",
+        name: "Corporate Launchpad Profiles",
+        path: "/admin/corporate-launchpad-profiles",
+        matchPaths: ["/admin/corporate-launchpad-profiles"],
       },
     ],
   },

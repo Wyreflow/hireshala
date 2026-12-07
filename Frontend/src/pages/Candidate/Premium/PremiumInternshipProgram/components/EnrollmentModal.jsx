@@ -16,6 +16,7 @@ const CANDIDATE_TYPES = ["Student", "Fresher"];
 // The profiles the admin set up in Pricing Management.
 const readProfiles = (programData) =>
   (Array.isArray(programData?.profiles) ? programData.profiles : [])
+    .filter((profile) => profile?.isActive !== false)
     .map((profile) => ({
       name: String(profile?.profileName || "").trim(),
       locationAndWorkmode: String(profile?.locationAndWorkmode || "").trim(),

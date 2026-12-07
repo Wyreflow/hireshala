@@ -335,6 +335,23 @@ describe("EnrollmentModal", () => {
       expect(screen.queryByRole("option", { name: "HR & Talent Acquisition" })).not.toBeInTheDocument();
     });
 
+    it("does not offer a profile the admin has set inactive", () => {
+      renderEnrollmentModal({
+        isOpen: true,
+        onClose: vi.fn(),
+        programData: {
+          ...programWithProfiles,
+          profiles: [
+            ...programWithProfiles.profiles,
+            { profileName: "Hidden Role", locationAndWorkmode: "Remote | Pan India", description: "", isActive: false },
+          ],
+        },
+      });
+
+      expect(screen.getByRole("option", { name: "Cyber Security" })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "Hidden Role" })).not.toBeInTheDocument();
+    });
+
     it("shows the chosen profile's workmode, places and description", () => {
       renderEnrollmentModal({ isOpen: true, onClose: vi.fn(), programData: programWithProfiles });
 

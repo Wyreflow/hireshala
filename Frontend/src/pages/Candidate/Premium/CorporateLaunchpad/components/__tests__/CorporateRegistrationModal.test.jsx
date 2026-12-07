@@ -219,6 +219,21 @@ describe("CorporateRegistrationModal", () => {
     expect(screen.queryByRole("option", { name: "Full-Stack Software Engineer" })).not.toBeInTheDocument();
   });
 
+  it("does not offer a profile the admin has set inactive", () => {
+    renderModal({
+      programData: {
+        ...programData,
+        profiles: [
+          { profileName: "Data Science", locationAndWorkmode: "Remote | Pan India" },
+          { profileName: "Hidden Role", locationAndWorkmode: "Remote | Pan India", isActive: false },
+        ],
+      },
+    });
+
+    expect(screen.getByRole("option", { name: "Data Science" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Hidden Role" })).not.toBeInTheDocument();
+  });
+
   it("builds the candidate type choices from the admin's text", () => {
     renderModal({ programData: { ...programData, candidateType: "Student / Fresher" } });
 

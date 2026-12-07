@@ -20,15 +20,6 @@ const ICONS_MAP = {
   star: Star,
 };
 
-// A key for each profile in the list: its name, plus a count when a name repeats.
-const withProfileKeys = (profiles) => {
-  const seen = {};
-  return profiles.map((profile) => {
-    seen[profile.profileName] = (seen[profile.profileName] || 0) + 1;
-    return { ...profile, key: `${profile.profileName}#${seen[profile.profileName]}` };
-  });
-};
-
 function PricingCardComponent({ data, onEdit, onToggle }) {
   if (!data) return null;
 
@@ -125,54 +116,6 @@ function PricingCardComponent({ data, onEdit, onToggle }) {
             </div>
           )}
 
-          {/* Specialized: Corporate Launchpad and Internship Program profiles shown to candidates */}
-          {(id === "corporateLaunchpad" || id === "internshipProgram") && (
-            <div
-              className={`mt-2.5 rounded-lg border border-slate-100 bg-slate-50/60 transition-opacity ${
-                !isAvailable ? "opacity-60" : ""
-              }`}
-            >
-              <div className="flex items-center justify-between px-2.5 py-2 border-b border-slate-100">
-                <span className="text-[11px] font-medium text-slate-600">
-                  Profiles shown to candidates
-                </span>
-                <span className="text-[11px] font-light text-slate-400">
-                  {(data.profiles || []).length} configured
-                </span>
-              </div>
-              {(data.profiles || []).length === 0 ? (
-                <p className="px-2.5 py-3 text-xs font-light text-slate-400">
-                  No profiles added yet. Use Edit settings to add one.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {withProfileKeys(data.profiles).map((profile) => (
-                    <li
-                      key={profile.key}
-                      className="flex flex-col gap-0.5 px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-xs font-medium text-slate-700">
-                          {profile.profileName}
-                        </span>
-                        {profile.description && (
-                          <span
-                            className="mt-0.5 block max-w-xl truncate text-[11px] font-light text-slate-400"
-                            title={profile.description}
-                          >
-                            {profile.description}
-                          </span>
-                        )}
-                      </span>
-                      <span className="text-[11px] font-light text-slate-500">
-                        {profile.locationAndWorkmode || "—"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
 
           {/* Specialized: Career Support Multi-Plan Subscriptions */}
           {id === "careerSupport" && data.plans && (

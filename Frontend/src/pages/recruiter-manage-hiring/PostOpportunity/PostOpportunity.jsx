@@ -116,6 +116,8 @@ const formatListingItem = (item, isInternship) => {
     applicationsCount: applicantsCount,
     status: displayStatus,
     rawStatus: item.status,
+    datePosted: item.createdAt || item.publishedAt || item.datePosted || null,
+    applicationDeadline: rawDeadline || null,
     rawJob: item,
   };
 };
