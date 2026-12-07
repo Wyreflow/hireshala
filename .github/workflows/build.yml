@@ -115,4 +115,8 @@ jobs:
           args: >
             -Dsonar.organization=wyreflow
             -Dsonar.projectKey=Wyreflow_hireshala
+            -Dsonar.sources=Frontend/src
+            -Dsonar.tests=Frontend/src
+            -Dsonar.test.inclusions=Frontend/src/**/*.test.js,Frontend/src/**/*.test.jsx,Frontend/src/**/__tests__/**
+            -Dsonar.exclusions=**/node_modules/**,**/coverage/**,**/dist/**,Frontend/src/**/*.test.js,Frontend/src/**/*.test.jsx,Frontend/src/**/__tests__/**
             -Dsonar.javascript.lcov.reportPaths=Frontend/coverage/lcov.info
