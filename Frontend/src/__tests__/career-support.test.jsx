@@ -71,7 +71,10 @@ describe("CareerGuidance components", () => {
       const btn = screen.getByRole("button", { name: /enroll/i });
       fireEvent.click(btn);
       expect(screen.getByText(/Proceed to Payment/i)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: /close modal/i }));
+      const closeButtons = screen.getAllByRole("button", { name: /close modal/i });
+      const modalCloseButton = closeButtons.find((button) => button.querySelector("svg"));
+      expect(modalCloseButton).toBeTruthy();
+      fireEvent.click(modalCloseButton);
       expect(screen.queryByText(/Proceed to Payment/i)).not.toBeInTheDocument();
     });
   });
