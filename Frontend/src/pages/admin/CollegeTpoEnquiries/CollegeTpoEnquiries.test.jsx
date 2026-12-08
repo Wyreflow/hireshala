@@ -66,6 +66,34 @@ test("search filters the list", async () => {
   });
   expect(await screen.findByText("1 record")).toBeInTheDocument();
 });
+
+test("status filters match API status codes", async () => {
+  getAllCollegeEnquiries.mockResolvedValue({
+    data: {
+      enquiries: [
+        { ...base, id: "new", collegeName: "New College", status: "NEW" },
+        { ...base, id: "in-progress", collegeName: "In Progress College", status: "IN_PROGRESS" },
+        { ...base, id: "contacted", collegeName: "Contacted College", status: "CONTACTED" },
+      ],
+      total: 3,
+    },
+  });
+
+  render(<CollegeEnquiries />);
+  const statusFilter = await screen.findByDisplayValue("All statuses");
+
+  for (const [status, collegeName] of [
+    ["New", "New College"],
+    ["In Progress", "In Progress College"],
+    ["Contacted", "Contacted College"],
+  ]) {
+    fireEvent.change(statusFilter, { target: { value: status } });
+    expect(await screen.findByText("1 record")).toBeInTheDocument();
+    expect(screen.getByText(collegeName)).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+  }
+});
+
 test("displays contact numbers and student counts from API fields", async () => {
   getAllCollegeEnquiries.mockResolvedValue({
     data: {

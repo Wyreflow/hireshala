@@ -9,9 +9,26 @@ import CollegeEnquiriesTable from "./components/CollegeEnquiriesTable";
 import CollegeDetailModal from "./components/CollegeDetailModal";
 import CollegeEnquiryModal from "../../../services/admin/CollegeEnquiryModal";
 import {getAllCollegeEnquiries} from "../../../services/college/collegeEnquiry";
+
+const COLLEGE_ENQUIRY_STATUS_LABELS = {
+  NEW: "New",
+  IN_PROGRESS: "In Progress",
+  CONTACTED: "Contacted",
+  COMPLETED: "Completed",
+  CLOSED: "Closed",
+};
+
+const normalizeCollegeEnquiryStatus = (status) => {
+  if (typeof status !== "string") return status;
+
+  const normalizedStatus = status.trim().replace(/[\s-]+/g, "_").toUpperCase();
+  return COLLEGE_ENQUIRY_STATUS_LABELS[normalizedStatus] ?? status;
+};
+
 const normalizeCollegeEnquiry = (item) => ({
   ...item,
   id: item.id ?? item._id,
+  status: normalizeCollegeEnquiryStatus(item.status),
 
   // Contact numbers
   collegeContact:
