@@ -41,7 +41,7 @@ jobs:
       - name: Run backend tests with coverage
         env:
           NODE_ENV: test
-          JWT_SECRET: ci-test-only-not-a-real-secret
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-test-only-not-a-real-secret' }}
           SKIP_DB_CONNECTION: "true"
           REDIS_ENABLED: "false"
           SMTP_HOST: ""
@@ -92,10 +92,10 @@ jobs:
 
       - name: Build frontend
         env:
-          VITE_BASE_URL: https://api.hireshala.com/api/v1
-          VITE_GOOGLE_CLIENT_ID: ci-placeholder.apps.exampleusercontent.com
-          VITE_RAZORPAY_KEY_ID: rzp_test_ci_placeholder
-          VITE_SUPER_ADMIN_ROUTE: ci-admin-placeholder
+          VITE_BASE_URL: ${{ secrets.VITE_BASE_URL || vars.VITE_BASE_URL || 'https://api.hireshala.com/api/v1' }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID || vars.VITE_GOOGLE_CLIENT_ID || 'ci-placeholder.apps.exampleusercontent.com' }}
+          VITE_RAZORPAY_KEY_ID: ${{ secrets.VITE_RAZORPAY_KEY_ID || vars.VITE_RAZORPAY_KEY_ID || 'rzp_test_ci_placeholder' }}
+          VITE_SUPER_ADMIN_ROUTE: ${{ secrets.VITE_SUPER_ADMIN_ROUTE || vars.VITE_SUPER_ADMIN_ROUTE || 'ci-admin-placeholder' }}
           SKIP_PRERENDER: "true"
         run: npm run build
 
@@ -180,10 +180,10 @@ jobs:
           file: ./Frontend/Dockerfile
           push: ${{ steps.dockerhub_check.outputs.push_enabled == 'true' }}
           build-args: |
-            VITE_BASE_URL=${{ vars.VITE_BASE_URL || 'https://api.hireshala.com' }}
-            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID || 'ci-placeholder.apps.exampleusercontent.com' }}
-            VITE_RAZORPAY_KEY_ID=${{ vars.VITE_RAZORPAY_KEY_ID || 'rzp_test_ci_placeholder' }}
-            VITE_SUPER_ADMIN_ROUTE=${{ secrets.VITE_SUPER_ADMIN_ROUTE || 'ci-admin-placeholder' }}
+            VITE_BASE_URL=${{ secrets.VITE_BASE_URL || vars.VITE_BASE_URL || 'https://api.hireshala.com/api/v1' }}
+            VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID || vars.VITE_GOOGLE_CLIENT_ID || 'ci-placeholder.apps.exampleusercontent.com' }}
+            VITE_RAZORPAY_KEY_ID=${{ secrets.VITE_RAZORPAY_KEY_ID || vars.VITE_RAZORPAY_KEY_ID || 'rzp_test_ci_placeholder' }}
+            VITE_SUPER_ADMIN_ROUTE=${{ secrets.VITE_SUPER_ADMIN_ROUTE || vars.VITE_SUPER_ADMIN_ROUTE || 'ci-admin-placeholder' }}
             SKIP_PRERENDER=true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/hireshala-frontend:sha-${{ github.sha }}
