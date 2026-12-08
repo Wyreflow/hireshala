@@ -137,6 +137,10 @@ test("candidateManagementRepository.getStudents and getStudentsForExport build c
     assert.strictEqual(result.total, 1);
     assert.ok(Array.isArray(capturedPipeline));
 
+    const facetStage = capturedPipeline.find((stage) => stage.$facet);
+    assert.deepStrictEqual(facetStage.$facet.students[1], { $skip: 5 });
+    assert.deepStrictEqual(facetStage.$facet.students[2], { $limit: 5 });
+
     // Verify program branches
     for (const prog of ["corporate_launchpad", "career_guidance", "unknown"]) {
       await candidateManagementRepository.getStudents({
@@ -285,6 +289,18 @@ test("candidateManagementService.getStudents pagination validation and filter no
     assert.strictEqual(res.pagination.totalPages, 2);
     assert.strictEqual(res.pagination.hasNextPage, true);
     assert.strictEqual(res.pagination.hasPreviousPage, false);
+
+    // Larger page sizes supported by the UI dropdown must be accepted
+    for (const selectedLimit of [50, 100, 200, 500, 1000]) {
+      const largeRes = await candidateManagementService.getStudents({
+        page: 1,
+        limit: selectedLimit,
+      });
+      assert.strictEqual(largeRes.pagination.limit, selectedLimit);
+      assert.strictEqual(largeRes.pagination.total, 15);
+      assert.strictEqual(largeRes.pagination.totalPages, 1);
+      assert.strictEqual(largeRes.pagination.hasNextPage, false);
+    }
 
     // Filter normalization with "All" and "incomplete"
     await candidateManagementService.getStudents({
@@ -1666,3 +1682,56 @@ test("paymentRepository.findSuccessfulPaymentsByUserAndModules filters only the 
     Payment.find = originalFind;
   }
 });
+
+test("candidateManagementService.getStudents supports large page sizes and fewer records than the limit", async () => {
+  const originalGetStudents = candidateManagementRepository.getStudents;
+  try {
+    const TOTAL = 80;
+    const allRecords = Array.from({ length: TOTAL }, (_, index) => ({
+      candidateId: `c${index + 1}`,
+    }));
+    let capturedParams = null;
+
+    candidateManagementRepository.getStudents = async ({ page, limit }) => {
+      capturedParams = { page, limit };
+      const start = (page - 1) * limit;
+      return {
+        students: allRecords.slice(start, start + limit),
+        total: TOTAL,
+      };
+    };
+
+    for (const selectedLimit of [50, 100, 200, 500, 1000]) {
+      const res = await candidateManagementService.getStudents({
+        page: 1,
+        limit: selectedLimit,
+      });
+      assert.strictEqual(capturedParams.limit, selectedLimit);
+      assert.strictEqual(res.pagination.limit, selectedLimit);
+      assert.strictEqual(res.pagination.total, TOTAL);
+      assert.strictEqual(res.students.length, Math.min(selectedLimit, TOTAL));
+      assert.strictEqual(res.pagination.totalPages, Math.ceil(TOTAL / selectedLimit));
+    }
+
+    const stringLimitRes = await candidateManagementService.getStudents({
+      page: 1,
+      limit: "500",
+    });
+    assert.strictEqual(stringLimitRes.pagination.limit, 500);
+    assert.strictEqual(stringLimitRes.students.length, TOTAL);
+
+    const secondPage = await candidateManagementService.getStudents({
+      page: 2,
+      limit: 50,
+    });
+    assert.strictEqual(capturedParams.page, 2);
+    assert.strictEqual(capturedParams.limit, 50);
+    assert.strictEqual(secondPage.students.length, 30);
+    assert.strictEqual(secondPage.pagination.hasPreviousPage, true);
+    assert.strictEqual(secondPage.pagination.hasNextPage, false);
+  } finally {
+    candidateManagementRepository.getStudents = originalGetStudents;
+  }
+});
+
+

@@ -58,6 +58,7 @@ const buildDateFilter = ({
 };
 
 /* PAGINATION */
+const MAX_PAGE_SIZE = 1000;
 const getPagination = (page = 1, limit = 10) => {
   const parsedPage = Number(page);
   const parsedLimit = Number(limit);
@@ -69,9 +70,9 @@ const getPagination = (page = 1, limit = 10) => {
   if (
     !Number.isInteger(parsedLimit) ||
     parsedLimit < 1 ||
-    parsedLimit > 100
+    parsedLimit > MAX_PAGE_SIZE
   ) {
-    throw new TypeError("Limit must be between 1 and 100");
+    throw new TypeError(`Limit must be between 1 and ${MAX_PAGE_SIZE}`);
   }
 
   return {
