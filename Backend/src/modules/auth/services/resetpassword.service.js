@@ -56,6 +56,16 @@ export const resetPasswordService = async ({
     );
   }
 
+
+  // NEW: new password must not be the same as the current password
+  const isSamePassword = await user.comparePassword(newPassword);
+  if (isSamePassword) {
+    throw new ApiError(
+      400,
+      "New password cannot be the same as the previous password",
+    );
+  }
+
   // Update password and clear existing refresh token
   await updatePasswordAndClearToken(
     user,
