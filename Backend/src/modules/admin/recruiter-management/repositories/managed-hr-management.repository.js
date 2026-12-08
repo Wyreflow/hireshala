@@ -8,6 +8,7 @@ import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/company.model.js";
 import ROLES from "../../../../constants/roles.constant.js";
+import ApiError from "../../../../utils/apiError.util.js";
 import { KNOWN_MANAGED_HIRING_EMAILS } from "../../../recruiter/services/managedHiringLimits.service.js";
 
 export const formatHrRecord = (recruiter, stats = {}, jobsList = []) => {
@@ -380,6 +381,13 @@ export const createManagedHrAccount = async (data = {}) => {
     });
     user = await User.findById(inserted.insertedId);
   } else {
+    if (user.role !== ROLES.RECRUITER) {
+      throw new ApiError(
+        409,
+        `Cannot create HR account: email ${normalizedEmail} is already registered with role '${user.role}'.`
+      );
+    }
+
     await mongoose.connection.db.collection("users").updateOne(
       { _id: user._id },
       {
