@@ -230,6 +230,8 @@ export const changeEmailController = async (req, res, next) => {
     const { newEmail } = req.body;
 
     await changeEmailService(userId, newEmail);
+    res.clearCookie("accessToken", getClearCookieOptions());
+    res.clearCookie("refreshToken", getClearCookieOptions());
 
     return res.status(200).json({
       success: true,

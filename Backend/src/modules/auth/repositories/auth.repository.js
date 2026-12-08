@@ -138,7 +138,7 @@ export const findUserForPasswordReset = async(email)=>{
 
     return await User.findOne({
         email
-    });
+    }).select("+password");
 
 };
 

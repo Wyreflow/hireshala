@@ -1,5 +1,6 @@
  import ApiError from "../../../utils/apiError.util.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
+import { logoutUser } from "./logout.service.js";
 
 import {
     findUserById,
@@ -62,6 +63,7 @@ export const changeEmailService = async (userId, newEmail) => {
         }
         throw error;
     }
+     await logoutUser(userId); 
 
     return true;
 };
