@@ -418,6 +418,66 @@ const getCandidateDashboard = async (userId) => {
   };
 };
 
+const INDIAN_PIN_REGEX = /^[1-9]\d{5}$/;
+const PINCODE_CACHE_LIMIT = 500;
+const pincodeLookupCache = new Map();
+
+/** Resolves Indian PIN code state, districts, and cities via India Post API with caching. */
+const lookupPincode = async (pincode, fetchImpl = fetch) => {
+  const cleanPin = String(pincode || "").trim();
+  if (!INDIAN_PIN_REGEX.test(cleanPin)) {
+    return { valid: false, state: null, districts: [], cities: [] };
+  }
+
+  if (pincodeLookupCache.has(cleanPin)) {
+    return pincodeLookupCache.get(cleanPin);
+  }
+
+  try {
+    const response = await fetchImpl(`https://api.postalpincode.in/pincode/${cleanPin}`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) {
+      return { valid: null, state: null, districts: [], cities: [] };
+    }
+
+    const body = await response.json();
+    const entry = Array.isArray(body) ? body[0] : null;
+    if (entry?.Status === "Success" && Array.isArray(entry.PostOffice) && entry.PostOffice.length > 0) {
+      const result = {
+        valid: true,
+        state: entry.PostOffice[0]?.State || "",
+        districts: [...new Set(entry.PostOffice.map((po) => po?.District).filter(Boolean))],
+        cities: [
+          ...new Set(
+            entry.PostOffice.flatMap((po) => [po?.Block, po?.Name, po?.Division]).filter(
+              (val) => val && val !== "NA",
+            ),
+          ),
+        ],
+      };
+      if (pincodeLookupCache.size >= PINCODE_CACHE_LIMIT) {
+        pincodeLookupCache.clear();
+      }
+      pincodeLookupCache.set(cleanPin, result);
+      return result;
+    }
+
+    if (entry?.Status === "Error" || entry?.Status === "404") {
+      const invalidResult = { valid: false, state: null, districts: [], cities: [] };
+      if (pincodeLookupCache.size >= PINCODE_CACHE_LIMIT) {
+        pincodeLookupCache.clear();
+      }
+      pincodeLookupCache.set(cleanPin, invalidResult);
+      return invalidResult;
+    }
+
+    return { valid: null, state: null, districts: [], cities: [] };
+  } catch {
+    return { valid: null, state: null, districts: [], cities: [] };
+  }
+};
+
 export default {
   registerCandidate,
   getCandidateProfile,
@@ -427,4 +487,5 @@ export default {
 
   deleteCandidateResume,
   getCandidateDashboard,
+  lookupPincode,
 };

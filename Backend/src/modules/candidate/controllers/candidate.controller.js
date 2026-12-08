@@ -117,6 +117,19 @@ const getDashboard = asyncHandler(async (req, res) => {
   );
 });
 
+// Pincode Lookup
+const lookupPincode = asyncHandler(async (req, res) => {
+  const result = await candidateService.lookupPincode(req.params.pincode);
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      result,
+      "Pincode lookup completed",
+    ),
+  );
+});
+
 export default {
   signupCandidate,
   getProfile,
@@ -125,4 +138,5 @@ export default {
   updateResume,
   deleteResume,
   getDashboard,
+  lookupPincode,
 };

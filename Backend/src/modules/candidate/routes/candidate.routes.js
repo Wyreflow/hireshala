@@ -445,6 +445,9 @@ router.delete(
  *       404:
  *         description: Candidate profile not found
  */
+// Pincode Lookup
+router.get("/pincode/:pincode", authMiddleware, candidateController.lookupPincode);
+
 // Dashboard
 router.get("/dashboard", authMiddleware, candidateController.getDashboard);
 export default router;
