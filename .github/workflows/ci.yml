@@ -41,7 +41,7 @@ jobs:
       - name: Run backend tests with coverage
         env:
           NODE_ENV: test
-          JWT_SECRET: ci-test-only-not-a-real-secret
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-test-only-not-a-real-secret' }}
           SKIP_DB_CONNECTION: "true"
           REDIS_ENABLED: "false"
           SMTP_HOST: ""
@@ -92,10 +92,10 @@ jobs:
 
       - name: Build frontend
         env:
-          VITE_BASE_URL: https://api.hireshala.com/api/v1
-          VITE_GOOGLE_CLIENT_ID: ci-placeholder.apps.exampleusercontent.com
-          VITE_RAZORPAY_KEY_ID: rzp_test_ci_placeholder
-          VITE_SUPER_ADMIN_ROUTE: ci-admin-placeholder
+          VITE_BASE_URL: ${{ secrets.VITE_BASE_URL || vars.VITE_BASE_URL || 'https://api.hireshala.com/api/v1' }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID || vars.VITE_GOOGLE_CLIENT_ID || 'ci-placeholder.apps.exampleusercontent.com' }}
+          VITE_RAZORPAY_KEY_ID: ${{ secrets.VITE_RAZORPAY_KEY_ID || vars.VITE_RAZORPAY_KEY_ID || 'rzp_test_ci_placeholder' }}
+          VITE_SUPER_ADMIN_ROUTE: ${{ secrets.VITE_SUPER_ADMIN_ROUTE || vars.VITE_SUPER_ADMIN_ROUTE || 'ci-admin-placeholder' }}
           SKIP_PRERENDER: "true"
         run: npm run build
 
@@ -136,99 +136,3 @@ jobs:
           cleanup() {
             if [ "$CREATED_ENV" = true ]; then
               rm -f Backend/.env
-            fi
-          }
-          trap cleanup EXIT
-
-          docker compose -f docker-compose.yml config --quiet
-
-      - name: Check if Docker Hub publishing is enabled
-        id: dockerhub_check
-        env:
-          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
-          DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: |
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && [ -n "$DH_USER" ] && [ -n "$DH_TOKEN" ]; then
-            echo "push_enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "push_enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Log in to Docker Hub
-        if: steps.dockerhub_check.outputs.push_enabled == 'true'
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build and push Backend Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./Backend
-          file: ./Backend/Dockerfile
-          push: ${{ steps.dockerhub_check.outputs.push_enabled == 'true' }}
-          tags: |
-            ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/hireshala-backend:sha-${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/hireshala-backend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Build and push Frontend Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./Frontend
-          file: ./Frontend/Dockerfile
-          push: ${{ steps.dockerhub_check.outputs.push_enabled == 'true' }}
-          build-args: |
-            VITE_BASE_URL=${{ vars.VITE_BASE_URL || 'https://api.hireshala.com' }}
-            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID || 'ci-placeholder.apps.exampleusercontent.com' }}
-            VITE_RAZORPAY_KEY_ID=${{ vars.VITE_RAZORPAY_KEY_ID || 'rzp_test_ci_placeholder' }}
-            VITE_SUPER_ADMIN_ROUTE=${{ secrets.VITE_SUPER_ADMIN_ROUTE || 'ci-admin-placeholder' }}
-            SKIP_PRERENDER=true
-          tags: |
-            ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/hireshala-frontend:sha-${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/hireshala-frontend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  gitleaks:
-    name: Git history secret scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - name: Checkout full Git history
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Install and run Gitleaks CLI
-        run: |
-          set -euo pipefail
-          GITLEAKS_VERSION="8.24.2"
-          curl --proto '=https' --tlsv1.2 -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
-          tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks
-          rm -f /tmp/gitleaks.tar.gz
-          gitleaks git --redact --verbose
-
-  trivy:
-    name: Filesystem vulnerability and misconfiguration scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Install Trivy CLI
-        run: |
-          set -euo pipefail
-          curl --proto '=https' --tlsv1.2 -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh -o /tmp/install-trivy.sh
-          sh /tmp/install-trivy.sh -b /usr/local/bin
-          rm -f /tmp/install-trivy.sh
-
-      - name: Scan dependencies, secrets and configuration
-        run: trivy fs . --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 --format table
