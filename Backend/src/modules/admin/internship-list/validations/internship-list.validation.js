@@ -141,17 +141,28 @@ export const adminInternshipIdParamSchema = z.object({
  * - PUBLISHED
  * - REJECTED
  * - ON_HOLD
+ * - RECHECK
  *
  * DRAFT / UNDER_REVIEW are intentionally not included here
  * because this endpoint is for admin action from the review screen.
  */
+const normalizeInternshipStatusInput = (value) => {
+  if (typeof value !== "string") return value;
+  const normalized = value.trim().toUpperCase().replace(/\s+/g, "_");
+  if (normalized === "NEED_IMPROVEMENT" || normalized === "NEEDS_IMPROVEMENT") {
+    return INTERNSHIP_STATUS.RECHECK;
+  }
+  return normalized;
+};
+
 export const adminInternshipStatusUpdateSchema = z.object({
   status: z.preprocess(
-    (value) => (typeof value === "string" ? value.trim().toUpperCase() : value),
+    normalizeInternshipStatusInput,
     z.enum([
       INTERNSHIP_STATUS.PUBLISHED,
       INTERNSHIP_STATUS.REJECTED,
       INTERNSHIP_STATUS.ON_HOLD,
+      INTERNSHIP_STATUS.RECHECK,
     ]),
   ),
 });

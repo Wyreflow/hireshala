@@ -19,6 +19,7 @@ const normalizeEnum = (value) => {
     if (!trimmed) return undefined;
     const upper = trimmed.replace(/[\s-]+/g, "_").toUpperCase();
     if (upper === "APPROVED" || upper === "LIVE") return JOB_STATUS.PUBLISHED;
+    if (upper === "NEED_IMPROVEMENT" || upper === "NEEDS_IMPROVEMENT") return JOB_STATUS.RECHECK;
     return upper;
   }
 
@@ -45,7 +46,7 @@ const jobIdSchema = z.object({
 });
 
 const updateJobStatusSchema = z.object({
-  status: z.preprocess(normalizeEnum, z.enum([JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED , JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD]))
+  status: z.preprocess(normalizeEnum, z.enum([JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD, JOB_STATUS.RECHECK]))
 })
 
 const parseRequestPart = (schema, key) => (req, res, next) => {

@@ -28,7 +28,7 @@ export const validateInternshipParams = (req, res, next) => {
 
 export const validateInternshipBody = (req, res, next) => {
   const schema = z.object({
-    status: z.enum(["PUBLISHED", "REJECTED", "CLOSED", "ON_HOLD"]).optional().default("ON_HOLD"),
+    status: z.enum(["PUBLISHED", "REJECTED", "CLOSED", "ON_HOLD", "RECHECK"]).optional().default("ON_HOLD"),
   });
 
   const result = schema.safeParse(req.body || {});

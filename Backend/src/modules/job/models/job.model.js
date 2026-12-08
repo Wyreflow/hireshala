@@ -9,6 +9,7 @@ export const JOB_WORK_MODES = Object.freeze({
 export const JOB_STATUS = Object.freeze({
   DRAFT: "DRAFT",
   UNDER_REVIEW: "UNDER_REVIEW",
+  RECHECK: "RECHECK",
   PUBLISHED: "PUBLISHED",
   REJECTED: "REJECTED",
   CLOSED: "CLOSED",
