@@ -1,58 +1,42 @@
 import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import toast from "react-hot-toast";
 
-const {
-  mockNavigate,
-  mockGetCandidateProfile,
-  mockUploadCandidateResume,
-  mockUpdateCandidateSkills,
-  mockToastSuccess,
-  mockToastError,
-} = vi.hoisted(() => ({
-  mockNavigate: vi.fn(),
-  mockGetCandidateProfile: vi.fn(),
-  mockUploadCandidateResume: vi.fn(),
-  mockUpdateCandidateSkills: vi.fn(),
-  mockToastSuccess: vi.fn(),
-  mockToastError: vi.fn(),
-}));
-
-vi.mock("react-router-dom", async () => {
-  const actual = await vi.importActual("react-router-dom");
-  return { ...actual, useNavigate: () => mockNavigate };
-});
-
-vi.mock("../../../../services/candidate/candidateServices", () => ({
-  getCandidateProfile: (...args) => mockGetCandidateProfile(...args),
-  uploadCandidateResume: (...args) => mockUploadCandidateResume(...args),
-  updateCandidateSkills: (...args) => mockUpdateCandidateSkills(...args),
-}));
-
-vi.mock("react-hot-toast", () => ({
-  default: Object.assign(vi.fn(), {
-    success: (...args) => mockToastSuccess(...args),
-    error: (...args) => mockToastError(...args),
-  }),
-}));
-
+import * as candidateServices from "../../../../services/candidate/candidateServices";
 import ResumeUpload from "../steps/ResumeUpload";
 import ApplySharedResumeUpload from "../../components/ApplyShared/ResumeUpload";
+
+vi.mock("../../../../services/candidate/candidateServices");
 
 const VALID_DRIVE_URL =
   "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view";
 
+const renderResumeUpload = () =>
+  render(
+    <MemoryRouter initialEntries={["/resume-upload"]}>
+      <Routes>
+        <Route path="/resume-upload" element={<ResumeUpload />} />
+        <Route path="/student/dashboard" element={<div data-testid="student-dashboard" />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
 describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verification", () => {
+  let toastErrorSpy;
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
-    mockGetCandidateProfile.mockResolvedValue({
+    vi.spyOn(toast, "success").mockImplementation(() => {});
+    toastErrorSpy = vi.spyOn(toast, "error").mockImplementation(() => {});
+    candidateServices.getCandidateProfile.mockResolvedValue({
       success: true,
       data: { data: { preferences: { skills: ["React"] } } },
     });
-    mockUpdateCandidateSkills.mockResolvedValue({
+    candidateServices.updateCandidateSkills.mockResolvedValue({
       success: true,
       data: { profileCompletionPercentage: 100, preferences: { skills: ["React"] } },
     });
@@ -60,14 +44,11 @@ describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verifi
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   it("blocks generic Google Drive homepage, folder links, and malformed IDs before calling API", async () => {
-    render(
-      <MemoryRouter>
-        <ResumeUpload />
-      </MemoryRouter>
-    );
+    renderResumeUpload();
 
     const input = await screen.findByPlaceholderText(/drive\.google\.com/i);
     const submitBtn = screen.getByRole("button", { name: /Save & Continue/i });
@@ -80,22 +61,18 @@ describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verifi
       fireEvent.change(input, { target: { value: invalidUrl } });
       fireEvent.click(submitBtn);
       expect(await screen.findByRole("alert")).toBeInTheDocument();
-      expect(mockUploadCandidateResume).not.toHaveBeenCalled();
+      expect(candidateServices.uploadCandidateResume).not.toHaveBeenCalled();
       expect(localStorage.getItem("candidateResumeUrl")).toBeNull();
     }
   });
 
   it("shows backend accessibility error inline and avoids caching unverified URL in localStorage", async () => {
-    mockUploadCandidateResume.mockResolvedValueOnce({
+    candidateServices.uploadCandidateResume.mockResolvedValueOnce({
       success: false,
       message: "This Google Drive file is private or inaccessible. Please set sharing to 'Anyone with the link'.",
     });
 
-    render(
-      <MemoryRouter>
-        <ResumeUpload />
-      </MemoryRouter>
-    );
+    renderResumeUpload();
 
     const input = await screen.findByPlaceholderText(/drive\.google\.com/i);
     fireEvent.change(input, { target: { value: VALID_DRIVE_URL } });
@@ -104,19 +81,15 @@ describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verifi
     expect(
       await screen.findByText(/private or inaccessible/i)
     ).toBeInTheDocument();
-    expect(mockToastError).toHaveBeenCalled();
+    expect(toastErrorSpy).toHaveBeenCalled();
     expect(localStorage.getItem("candidateResumeUrl")).toBeNull();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("student-dashboard")).not.toBeInTheDocument();
   });
 
   it("handles backend timeout/network errors safely without saving profile", async () => {
-    mockUploadCandidateResume.mockRejectedValueOnce(new Error("Network timeout"));
+    candidateServices.uploadCandidateResume.mockRejectedValueOnce(new Error("Network timeout"));
 
-    render(
-      <MemoryRouter>
-        <ResumeUpload />
-      </MemoryRouter>
-    );
+    renderResumeUpload();
 
     const input = await screen.findByPlaceholderText(/drive\.google\.com/i);
     fireEvent.change(input, { target: { value: VALID_DRIVE_URL } });
@@ -128,18 +101,14 @@ describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verifi
 
   it("shows verifying loading state, prevents duplicate submissions, and saves on success", async () => {
     let resolveUpload;
-    mockUploadCandidateResume.mockImplementation(
+    candidateServices.uploadCandidateResume.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolveUpload = resolve;
         })
     );
 
-    render(
-      <MemoryRouter>
-        <ResumeUpload />
-      </MemoryRouter>
-    );
+    renderResumeUpload();
 
     const input = await screen.findByPlaceholderText(/drive\.google\.com/i);
     fireEvent.change(input, { target: { value: VALID_DRIVE_URL } });
@@ -148,7 +117,7 @@ describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verifi
     fireEvent.click(submitBtn);
     fireEvent.click(submitBtn);
 
-    expect(mockUploadCandidateResume).toHaveBeenCalledTimes(1);
+    expect(candidateServices.uploadCandidateResume).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(/Verifying\.\.\./i)).toBeInTheDocument();
 
     resolveUpload({
@@ -157,29 +126,25 @@ describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verifi
     });
 
     await waitFor(() => {
-      expect(mockUploadCandidateResume).toHaveBeenCalledWith(VALID_DRIVE_URL);
-      expect(mockNavigate).toHaveBeenCalledWith("/student/dashboard");
+      expect(candidateServices.uploadCandidateResume).toHaveBeenCalledWith(VALID_DRIVE_URL);
+      expect(screen.getByTestId("student-dashboard")).toBeInTheDocument();
     });
   });
 
   it("preserves valid non-Google resume URLs and enforces Drive structure in ApplyShared ResumeUpload", async () => {
-    mockUploadCandidateResume.mockResolvedValueOnce({
+    candidateServices.uploadCandidateResume.mockResolvedValueOnce({
       success: true,
       data: { profileCompletionPercentage: 100 },
     });
 
-    render(
-      <MemoryRouter>
-        <ResumeUpload />
-      </MemoryRouter>
-    );
+    renderResumeUpload();
 
     const input = await screen.findByPlaceholderText(/drive\.google\.com/i);
     fireEvent.change(input, { target: { value: "https://myportfolio.com/resume" } });
     fireEvent.click(screen.getByRole("button", { name: /Save & Continue/i }));
 
     await waitFor(() => {
-      expect(mockUploadCandidateResume).toHaveBeenCalledWith("https://myportfolio.com/resume");
+      expect(candidateServices.uploadCandidateResume).toHaveBeenCalledWith("https://myportfolio.com/resume");
     });
 
     cleanup();
