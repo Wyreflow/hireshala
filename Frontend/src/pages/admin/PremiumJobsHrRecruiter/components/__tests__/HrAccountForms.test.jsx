@@ -99,6 +99,50 @@ describe("CreateHrAccountView", () => {
     ).toBeInTheDocument();
     expect(onCreateHr).not.toHaveBeenCalled();
   });
+
+  it("rejects invalid email formats with the exact validation message", () => {
+    const onCreateHr = vi.fn();
+    render(<CreateHrAccountView onBack={vi.fn()} onCreateHr={onCreateHr} />);
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "HR Specialist" },
+    });
+    fillBaseFields();
+
+    const emailInput = screen.getByPlaceholderText("hr@company.com");
+    const form = emailInput.closest("form");
+
+    for (const invalidEmail of [
+      "",
+      "plainaddress",
+      "user@domain",
+      "user name@domain.com",
+    ]) {
+      fireEvent.change(emailInput, { target: { value: invalidEmail } });
+      fireEvent.submit(form);
+      expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
+    }
+
+    expect(onCreateHr).not.toHaveBeenCalled();
+  });
+
+  it("accepts a valid email address and submits it normalized", async () => {
+    const onCreateHr = vi.fn().mockResolvedValue({});
+    const onBack = vi.fn();
+    render(<CreateHrAccountView onBack={onBack} onCreateHr={onCreateHr} />);
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "HR Specialist" },
+    });
+    fillBaseFields({ email: "New.HR@Company.COM" });
+    fireEvent.submit(screen.getByPlaceholderText("hr@company.com").closest("form"));
+
+    await waitFor(() => {
+      expect(onCreateHr).toHaveBeenCalledTimes(1);
+    });
+    expect(onCreateHr.mock.calls[0][0].email).toBe("new.hr@company.com");
+    expect(screen.queryByText("Enter a valid email address")).not.toBeInTheDocument();
+  });
 });
 
 describe("EditHrModal", () => {

@@ -7,6 +7,8 @@ const getDefaultExpiry = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+
 const CreateHrAccountView = memo(function CreateHrAccountView({
   onBack,
   onCreateHr,
@@ -33,10 +35,14 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!EMAIL_REGEX.test(formData.email.trim())) {
+      setError("Enter a valid email address");
+      return;
+    }
+
     if (
       !formData.name.trim() ||
       !formData.role.trim() ||
-      !formData.email.trim() ||
       !formData.mobile.trim()
     ) {
       setError("Please fill in all required personal and contact details.");
@@ -164,7 +170,7 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
       )}
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* Card 01: Personal & Contact Details */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs space-y-6">
           <div className="flex items-start gap-3.5">

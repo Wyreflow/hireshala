@@ -1,18 +1,16 @@
 import { z } from "zod";
 
 export const createManagedHrAccountSchema = z.object({
-  body: z.object({
-    name: z.string().min(2, "Name must be at least 2 characters").max(100),
-    email: z.string().email("Invalid email address"),
-    mobile: z.string().min(7, "Mobile number must be at least 7 digits"),
-    role: z.string().optional().default("Talent Acquisition HR"),
-    password: z.string().min(6, "Password must be at least 6 characters").optional(),
-    hrId: z.string().optional(),
-    jobPostingLimit: z.coerce.number().min(1).default(25),
-    portalExpiry: z.string().optional(),
-    status: z.enum(["Active", "Inactive", "active", "inactive"]).default("Active"),
-    categories: z.array(z.string()).optional(),
-  }),
+  name: z.string().min(2, "Name must be at least 2 characters").max(100),
+  email: z.string().email("Enter a valid email address"),
+  mobile: z.string().min(7, "Mobile number must be at least 7 digits"),
+  role: z.string().optional().default("Talent Acquisition HR"),
+  password: z.string().min(6, "Password must be at least 6 characters").optional(),
+  hrId: z.string().optional(),
+  jobPostingLimit: z.coerce.number().min(1).default(25),
+  portalExpiry: z.string().optional(),
+  status: z.enum(["Active", "Inactive", "active", "inactive"]).default("Active"),
+  categories: z.array(z.string()).optional(),
 });
 
 export const updateManagedHrAccountSchema = z.object({

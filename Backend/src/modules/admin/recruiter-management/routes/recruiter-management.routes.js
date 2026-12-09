@@ -16,6 +16,7 @@ import {
 } from "../controllers/recruiter-plan.controller.js";
 import { validate } from "../../../../middlewares/validate.middleware.js";
 import { updateRecruiterPlanSchema } from "../validations/recruiter-plan.validation.js";
+import { createManagedHrAccountSchema } from "../validations/managed-hr-management.validation.js";
 
 import {
   getManagedHrAccountsController,
@@ -41,7 +42,11 @@ router.get("/managed-hr/accounts", getManagedHrAccountsController);
 router.get("/managed-hr/activity", getManagedHrActivityController);
 router.get("/managed-hr/overview", getManagedHrOverviewController);
 router.get("/managed-hr/accounts/:recruiterId", getManagedHrAccountByIdController);
-router.post("/managed-hr/accounts", createManagedHrAccountController);
+router.post(
+  "/managed-hr/accounts",
+  validate(createManagedHrAccountSchema),
+  createManagedHrAccountController
+);
 router.put("/managed-hr/accounts/:recruiterId", updateManagedHrAccountController);
 router.patch("/managed-hr/accounts/:recruiterId", updateManagedHrAccountController);
 router.delete("/managed-hr/accounts/:recruiterId", disableManagedHrAccountController);
