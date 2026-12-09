@@ -28,6 +28,7 @@ const TWELFTH_TYPES = ["12th Standard", "Diploma"];
 const LOCATION_REGEX = /^[a-zA-Z\s,-]+$/;
 const ALPHA_TEXT_REGEX = /^[a-zA-Z\s.-]+$/;
 const COLLEGE_NAME_REGEX = /^[a-zA-Z\s'.-]+$/;
+const COLLEGE_NAME_MAX_LENGTH = 200;
 
 const inputStyle =
   "w-full h-11 md:h-[40px] mt-1 border border-[#C3C6D5] rounded-lg px-4 text-base md:text-sm " +
@@ -53,7 +54,7 @@ const INITIAL_FORM_DATA = {
 };
 
 const FIELD_SANITIZERS = {
-  collegeName: (v) => v.replace(/[^a-zA-Z\s'.-]/g, "").slice(0, 60),
+  collegeName: (v) => v.replace(/[^a-zA-Z\s'.-]/g, "").slice(0, COLLEGE_NAME_MAX_LENGTH),
   branch: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 60),
   customDegree: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 40),
   customBranch: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 40),
@@ -142,8 +143,8 @@ const validateCollegeName = (value) => {
     return "College Name cannot contain numbers or special characters";
   }
 
-  if (trimmed.length > 60) {
-    return "College Name cannot exceed 60 characters";
+  if (trimmed.length > COLLEGE_NAME_MAX_LENGTH) {
+    return `College Name cannot exceed ${COLLEGE_NAME_MAX_LENGTH} characters`;
   }
 
   return "";
@@ -635,7 +636,7 @@ function AcademicCredentials() {
                     name="collegeName"
                     value={formData.collegeName}
                     onChange={handleChange}
-                    maxLength={60}
+                    maxLength={COLLEGE_NAME_MAX_LENGTH}
                     placeholder="Enter college or institute name"
                   />
                 </Field>
