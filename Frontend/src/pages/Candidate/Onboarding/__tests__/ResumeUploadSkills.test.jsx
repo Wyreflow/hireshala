@@ -40,7 +40,7 @@ const buildProfile = (overrides = {}) => ({
       firstName: "Asha",
       lastName: "Rao",
       profileCompletionPercentage: 80,
-      resume: { url: "https://drive.google.com/file/d/123/view" },
+      resume: { url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view" },
       preferences: {
         skills: ["React", "CSS"],
       },
@@ -90,7 +90,9 @@ describe("ResumeUpload & ResumeSection Skills Management", () => {
 
     expect(screen.getByText("2 skills added")).toBeInTheDocument();
     expect(
-      screen.getByDisplayValue("https://drive.google.com/file/d/123/view"),
+      screen.getByDisplayValue(
+        "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view"
+      ),
     ).toBeInTheDocument();
   });
 
@@ -175,7 +177,7 @@ describe("ResumeUpload & ResumeSection Skills Management", () => {
 
     await waitFor(() => {
       expect(mockUploadCandidateResume).toHaveBeenCalledWith(
-        "https://drive.google.com/file/d/123/view",
+        "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view",
       );
       expect(mockUpdateCandidateSkills).toHaveBeenCalledWith(["React", "GraphQL"]);
       expect(mockNavigate).toHaveBeenCalledWith("/student/dashboard");
@@ -187,7 +189,7 @@ describe("ResumeUpload & ResumeSection Skills Management", () => {
       <MemoryRouter>
         <ResumeSection
           profileData={{
-            resume: { url: "https://drive.google.com/file/d/123/view" },
+            resume: { url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view" },
             preferences: { skills: ["React", "TypeScript"] },
           }}
         />
