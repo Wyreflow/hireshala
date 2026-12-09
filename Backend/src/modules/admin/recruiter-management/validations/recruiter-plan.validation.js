@@ -19,6 +19,8 @@ export const updateRecruiterPlanSchema = z
     customAppLimitType: z.enum(["Number", "Unlimited"]).optional(),
     customAppLimitNumber: z.coerce.number().int().min(1).max(100000).optional(),
     customStatus: z.enum(["Active", "Expired", "Inactive"]).optional(),
+    customVisibilityDays: z.coerce.number().int().min(1).max(3650).optional(),
+    customPlanPrice: z.coerce.number().min(0).max(10000000).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.planType !== "Custom") return;

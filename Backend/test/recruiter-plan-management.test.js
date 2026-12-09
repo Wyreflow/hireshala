@@ -833,3 +833,109 @@ test("recruiterPaymentService resolves jobs by ObjectId and custom jobId code wi
     }
   );
 });
+
+test("updateRecruiterPlanSchema validates customVisibilityDays and customPlanPrice", () => {
+  const valid = updateRecruiterPlanSchema.safeParse({
+    planType: "Custom",
+    customFreeLimit: 15,
+    customValidFrom: "2026-10-01",
+    customValidTo: "2026-12-31",
+    customAppLimitType: "Number",
+    customAppLimitNumber: 120,
+    customStatus: "Active",
+    customVisibilityDays: 60,
+    customPlanPrice: 4999,
+  });
+  assert.equal(valid.success, true);
+  assert.equal(valid.data.customVisibilityDays, 60);
+  assert.equal(valid.data.customPlanPrice, 4999);
+
+  const invalid = updateRecruiterPlanSchema.safeParse({
+    planType: "Custom",
+    customFreeLimit: 15,
+    customValidFrom: "2026-10-01",
+    customValidTo: "2026-12-31",
+    customAppLimitType: "Number",
+    customAppLimitNumber: 120,
+    customVisibilityDays: 0,
+    customPlanPrice: -10,
+  });
+  assert.equal(invalid.success, false);
+});
+
+test("updateRecruiterPlanService persists customVisibilityDays and customPlanPrice via repository", async () => {
+  const recId = new mongoose.Types.ObjectId();
+  let capturedUpdate = null;
+
+  const updatedRecruiterDoc = {
+    _id: recId,
+    firstName: "Asha",
+    lastName: "Rao",
+    companyEmail: "asha@acme.com",
+    contactNumber: "9876543210",
+    accountStatus: "approved",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    planConfig: {
+      planType: "Custom",
+      customFreeLimit: 20,
+      customAppLimitType: "Number",
+      customAppLimitNumber: 150,
+      customValidFrom: new Date("2026-11-01T00:00:00.000Z"),
+      customValidTo: new Date("2027-11-01T00:00:00.000Z"),
+      customStatus: "Active",
+      customVisibilityDays: 45,
+      customPlanPrice: 2999,
+    },
+  };
+
+  await withStubs(
+    [
+      [
+        Recruiter,
+        "findByIdAndUpdate",
+        async (_id, update) => {
+          capturedUpdate = update;
+          return updatedRecruiterDoc;
+        },
+      ],
+      [
+        Recruiter,
+        "findById",
+        () => chainableLean(updatedRecruiterDoc),
+      ],
+      [
+        PricingModel,
+        "findOne",
+        () => chainableLean(null),
+      ],
+      [
+        Job,
+        "aggregate",
+        async () => [],
+      ],
+      [
+        Internship,
+        "aggregate",
+        async () => [],
+      ],
+    ],
+    async () => {
+      const result = await updateRecruiterPlanService(String(recId), {
+        planType: "Custom",
+        customFreeLimit: 20,
+        customValidFrom: "2026-11-01",
+        customValidTo: "2027-11-01",
+        customAppLimitType: "Number",
+        customAppLimitNumber: 150,
+        customStatus: "Active",
+        customVisibilityDays: 45,
+        customPlanPrice: 2999,
+      });
+
+      assert.equal(capturedUpdate.$set["planConfig.customVisibilityDays"], 45);
+      assert.equal(capturedUpdate.$set["planConfig.customPlanPrice"], 2999);
+      assert.equal(result.customVisibilityDays, 45);
+      assert.equal(result.customPlanPrice, 2999);
+    }
+  );
+});

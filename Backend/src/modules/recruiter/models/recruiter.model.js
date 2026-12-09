@@ -327,6 +327,16 @@ const recruiterSchema = new mongoose.Schema(
         enum: ["Active", "Expired", "Inactive"],
         default: "Active",
       },
+      customVisibilityDays: {
+        type: Number,
+        min: 1,
+        default: 30,
+      },
+      customPlanPrice: {
+        type: Number,
+        min: 0,
+        default: 0,
+      },
     },
   },
   {

@@ -205,6 +205,8 @@ export function mapRecruiterToPlanDto(rec, counts, freePricing, now) {
     customValidFrom: toIsoDateString(cfg.customValidFrom),
     customValidTo: toIsoDateString(cfg.customValidTo),
     customStatus: eff.effectiveCustomStatus || cfg.customStatus || "Active",
+    customVisibilityDays: cfg.customVisibilityDays ?? 30,
+    customPlanPrice: cfg.customPlanPrice ?? 0,
     totalFreeJobsPosted: counts?.freeTotal || 0,
     paidJobsTotal: counts?.paidTotal || 0,
     paidJobsThisMonth: counts?.paidThisMonth || 0,
@@ -381,6 +383,16 @@ export const updateRecruiterPlanById = async (recruiterId, payload) => {
       );
     }
     updateFields["planConfig.customStatus"] = payload.customStatus || "Active";
+    if (payload.customVisibilityDays !== undefined) {
+      updateFields["planConfig.customVisibilityDays"] = Number(
+        payload.customVisibilityDays
+      );
+    }
+    if (payload.customPlanPrice !== undefined) {
+      updateFields["planConfig.customPlanPrice"] = Number(
+        payload.customPlanPrice
+      );
+    }
   }
 
   const updated = await Recruiter.findByIdAndUpdate(
