@@ -50,7 +50,9 @@ const ApplyOpportunityPage = ({
   infoCard,
   data,
   type = "Internship",
+  isManaged = false,
   cancelPath,
+  returnPath,
   continuePath,
   continueButtonText,
 }) => {
@@ -170,12 +172,26 @@ const isManagedHiring =
     await executeApplicationSubmission();
   };
 
+  const isJob = String(type || "").toLowerCase() === "job";
+  const defaultReturnPath =
+    isManaged || isManagedHiring
+      ? "/student/premium-opportunities"
+      : isJob
+        ? "/student/opportunities/job"
+        : "/student/opportunities/internship";
+
   const handleCancel = () => {
     setResume(null);
     setConfirmInfo(false);
     setShareProfile(false);
     setErrorMessage(null);
-    navigate(cancelPath);
+
+    if (typeof window !== "undefined" && window.history?.state?.idx > 0) {
+      navigate(-1);
+      return;
+    }
+
+    navigate(cancelPath || returnPath || defaultReturnPath);
   };
 
   const formattedDate = new Date().toLocaleDateString("en-US", {
