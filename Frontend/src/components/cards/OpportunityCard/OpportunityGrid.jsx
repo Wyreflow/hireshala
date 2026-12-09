@@ -127,6 +127,13 @@ export default function OpportunityGrid({
     );
   }
 
+  const resolveItemType = (item) => {
+    if (item?.opportunityType) {
+      return String(item.opportunityType).toUpperCase() === "JOB" ? "job" : "internship";
+    }
+    return type;
+  };
+
   const itemsPerRow = Math.max(1, Math.ceil(items.length / TOTAL_ROWS));
   const rows = Array.from(
     { length: Math.min(TOTAL_ROWS, items.length) },
@@ -142,14 +149,14 @@ export default function OpportunityGrid({
           return (
             <React.Fragment key={rowKey}>
               <HorizontalScrollRow label={`Opportunity row ${idx + 1}`}>
-                {rowCards.map((item) => (
+                {rowCards.map((item, cardIdx) => (
                   <div
-                    key={item.id}
+                    key={item.id || item._id || cardIdx}
                     className={`min-w-[85vw] max-w-[320px] shrink-0 flex justify-center items-center mx-auto [&>a]:transition-none! [&>a]:transform-none! ${cardFix}`}
                   >
                     <OpportunityCard
                       opportunity={item}
-                      type={type}
+                      type={resolveItemType(item)}
                       onClick={onCardClick}
                     />
                   </div>
@@ -187,7 +194,7 @@ export default function OpportunityGrid({
             <React.Fragment key={item.id || item._id || index}>
               <OpportunityCard
                 opportunity={item}
-                type={type}
+                type={resolveItemType(item)}
                 onClick={onCardClick}
               />
 

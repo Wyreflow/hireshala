@@ -7,6 +7,7 @@ export function useInternships(options = {}) {
     mockData: [],
     fetchFn: getPublicInternships,
     excludeManaged,
+    opportunityType: "INTERNSHIP",
     ...rest,
   });
 

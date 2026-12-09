@@ -6,7 +6,13 @@ import InternshipListPanel from "./InternshipListPanel";
 import OpportunityDetailPanel from "./OpportunityDetailPanel";
 import { getPublicJobById } from "../../../../../services/jobs/publicJobService"
 import { getPublicInternshipById } from "../../../../../services/internship/publicInternshipService";
-import { formatLocation, formatStipendOrSalary, isDeadlineExpired, isManagedOpportunity } from "../../../../../utils/helper/opportunityFormatter";
+import {
+  formatLocation,
+  formatStipendOrSalary,
+  isDeadlineExpired,
+  isManagedOpportunity,
+  isJobOpportunity,
+} from "../../../../../utils/helper/opportunityFormatter";
 
 // --- HELPER UTILITIES ---
 const matchesSearchFilter = (entry, filter, search, searchFields = []) => {
@@ -17,17 +23,9 @@ const matchesSearchFilter = (entry, filter, search, searchFields = []) => {
   if (filter && filter !== "all") {
     const fLower = String(filter).toLowerCase();
     if (fLower === "internship" || fLower === "all internships") {
-      const isJob =
-        entry.opportunityType === "JOB" ||
-        String(entry.type || "").toLowerCase() === "job" ||
-        Boolean(entry.package || entry.experience);
-      matchesFilter = !isJob;
+      matchesFilter = !isJobOpportunity(entry);
     } else if (fLower === "job" || fLower === "all jobs") {
-      const isJob =
-        entry.opportunityType === "JOB" ||
-        String(entry.type || "").toLowerCase() === "job" ||
-        Boolean(entry.package || entry.experience);
-      matchesFilter = isJob;
+      matchesFilter = isJobOpportunity(entry);
     } else {
       const bucket = workModeBucket(entry?.workMode);
       const modeStr = String(entry?.workMode || "").toLowerCase();
@@ -338,14 +336,7 @@ export default function OpportunityBrowse({
   const selectedSlug = urlId || location.state?.selectedSlug;
 
   // Helper to determine if an opportunity is a Job
-  const checkIsJob = (entry) => {
-    if (!entry) return false;
-    const oppType = String(entry.opportunityType || entry.type || "").toUpperCase();
-    if (oppType === "JOB") return true;
-    if (oppType === "INTERNSHIP") return false;
-    if (entry.internshipType) return false;
-    return Boolean(entry.package || entry.experience || entry.salary);
-  };
+  const checkIsJob = isJobOpportunity;
 
   const isPremiumSection =
     location.pathname.includes("premium-opportunities") ||
@@ -365,9 +356,9 @@ export default function OpportunityBrowse({
     );
   }, [items, search, filter, searchFields]);
 
-  // If detailedItem was fetched for this ID and is not in filtered, include it so the list card displays
+  // If detailedItem was fetched for this ID and is not in filtered, include it when it matches active filters
   const displayItems = useMemo(() => {
-    if (!detailedItem || filter !== "all" || (search && search.trim())) return filtered;
+    if (!detailedItem || !matchesSearchFilter(detailedItem, filter, search, searchFields)) return filtered;
     if (isPremiumSection && !isManagedOpportunity(detailedItem)) return filtered;
     const itemMatchId = String(detailedItem.id || detailedItem._id || "");
     const exists = filtered.some((e) => String(e?.id || e?._id || "") === itemMatchId);
@@ -375,7 +366,7 @@ export default function OpportunityBrowse({
       return [detailedItem, ...filtered];
     }
     return filtered;
-  }, [filtered, detailedItem, filter, search, isPremiumSection]);
+  }, [filtered, detailedItem, filter, search, searchFields, isPremiumSection]);
 
   const selected = useMemo(() => {
     return findSelectedEntry(displayItems, selectedSlug);
@@ -384,10 +375,12 @@ export default function OpportunityBrowse({
   // When filter or search changes, update selected item if current selectedSlug is filtered out
   const isFilterMounted = useRef(false);
   useEffect(() => {
+    const hasActiveFilter = filter !== "all" || Boolean(search && search.trim());
     if (!isFilterMounted.current) {
       isFilterMounted.current = true;
-      return;
+      if (!hasActiveFilter) return;
     }
+    if (!hasActiveFilter) return;
     if (!filtered || filtered.length === 0) return;
     const currentId = String(urlId || selectedSlug || "");
     const isCurrentInFiltered = filtered.some(
@@ -408,7 +401,7 @@ export default function OpportunityBrowse({
           : buildDetailedInternshipItem(firstItem, firstItem)
       );
     }
-  }, [filter, search]);
+  }, [filter, search, filtered]);
 
   // 1. Cross-type auto-detection & detail fetching:
   // Query primary service first to avoid 500 "Job opportunity not found" / "Internship not found" errors
@@ -628,7 +621,7 @@ export default function OpportunityBrowse({
           }
         })
         .catch(() => { });
-    } else if (type === "internship") {
+    } else {
       getPublicInternshipById(targetId)
         .then((res) => {
           if (!isMounted) return;

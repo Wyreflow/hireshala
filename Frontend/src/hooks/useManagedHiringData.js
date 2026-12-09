@@ -6,8 +6,14 @@ import { isDeadlineExpired, isManagedOpportunity } from "../utils/helper/opportu
 export const MANAGED_TABS = ["All", "All Internships", "All Jobs", "Remote", "Hybrid", "Onsite"];
 
 export function useManagedHiringData() {
-  const { allJobs, isLoading: jobsLoading, error: jobsError } = useJobs({ excludeManaged: false });
-  const { allInternships, isLoading: intLoading, error: internshipsError } = useInternships({ excludeManaged: false });
+  const { allJobs, isLoading: jobsLoading, error: jobsError } = useJobs({
+    excludeManaged: false,
+    isManaged: true,
+  });
+  const { allInternships, isLoading: intLoading, error: internshipsError } = useInternships({
+    excludeManaged: false,
+    isManaged: true,
+  });
 
   const [searchVal, setSearchVal] = useState("");
   const [workMode, setWorkMode] = useState("All");

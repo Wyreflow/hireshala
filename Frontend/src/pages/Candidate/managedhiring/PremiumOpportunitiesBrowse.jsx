@@ -14,8 +14,14 @@ const MANAGED_FILTERS = [
 ];
 
 export default function PremiumOpportunitiesBrowse() {
-  const { allJobs, isLoading: jobsLoading, error: jobsError } = useJobs({ excludeManaged: false });
-  const { allInternships, isLoading: internshipsLoading, error: internshipsError } = useInternships({ excludeManaged: false });
+  const { allJobs, isLoading: jobsLoading, error: jobsError } = useJobs({
+    excludeManaged: false,
+    isManaged: true,
+  });
+  const { allInternships, isLoading: internshipsLoading, error: internshipsError } = useInternships({
+    excludeManaged: false,
+    isManaged: true,
+  });
 
   const managedItems = useMemo(() => {
     const jobsList = Array.isArray(allJobs) ? allJobs : [];

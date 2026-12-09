@@ -141,7 +141,9 @@ function extractRawJobs(data) {
   return [];
 }
 
-function checkIsInternship(j, fetchFn) {
+function checkIsInternship(j, fetchFn, opportunityType) {
+  if (opportunityType === "INTERNSHIP") return true;
+  if (opportunityType === "JOB") return false;
   if (fetchFn?.name === "getPublicInternships") return true;
   if (j.stipend || j.internshipDuration || j.internshipType) return true;
   return false;
@@ -225,8 +227,8 @@ function resolveDatesAndTerms(j, isInternship) {
   return { postedDate, postDate, deadline, duration, experience };
 }
 
-function formatRawOpportunity(j, fetchFn) {
-  const isInternship = checkIsInternship(j, fetchFn);
+function formatRawOpportunity(j, fetchFn, opportunityType) {
+  const isInternship = checkIsInternship(j, fetchFn, opportunityType);
   const wm = formatOpportunityWorkMode(j.workMode);
   const sal = formatOpportunitySalary(j, isInternship);
   const loc = formatLocationString(j.location);
@@ -330,7 +332,34 @@ function matchesSearchQuery(item, query) {
   return searchableFields.some((field) => (field || "").toLowerCase().includes(q));
 }
 
-export function useOpportunities({ mockData, fetchFn = getPublicJobs, excludeManaged = false }) {
+const MAX_OPPORTUNITY_PAGES = 10;
+
+function extractTotalPages(data) {
+  const totalPages = data?.data?.pagination?.totalPages ?? data?.pagination?.totalPages;
+  const parsed = Number(totalPages);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(parsed, MAX_OPPORTUNITY_PAGES);
+}
+
+function dedupeRawItems(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = item?._id || item?.id;
+    if (!key) return true;
+    const keyStr = String(key);
+    if (seen.has(keyStr)) return false;
+    seen.add(keyStr);
+    return true;
+  });
+}
+
+export function useOpportunities({
+  mockData,
+  fetchFn = getPublicJobs,
+  excludeManaged = false,
+  opportunityType,
+  isManaged,
+}) {
   const [apiJobs, setApiJobs] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -347,39 +376,61 @@ export function useOpportunities({ mockData, fetchFn = getPublicJobs, excludeMan
     let isMounted = true;
     const requestId = ++requestIdRef.current;
 
-    fetchFn({ limit: 50 })
-      .then((res) => {
+    const baseParams = { limit: 50 };
+    if (typeof isManaged === "boolean") {
+      baseParams.isManaged = isManaged;
+    }
+
+    const loadAllPages = async () => {
+      try {
+        const res = await fetchFn(baseParams);
         if (!isMounted || requestId !== requestIdRef.current) return;
 
-        if (res?.success) {
-          const rawJobs = extractRawJobs(res.data);
-
-          if (Array.isArray(rawJobs)) {
-            const published = rawJobs.filter(isPublishedStatus);
-            setApiJobs(published.map((j) => formatRawOpportunity(j, fetchFn)));
-          } else {
-            setApiJobs([]);
-          }
-        } else {
+        if (!res?.success) {
           setApiJobs([]);
           setError(res?.message || "Unable to load opportunities.");
+          return;
         }
-      })
-      .catch((requestError) => {
+
+        const firstPageItems = extractRawJobs(res.data);
+        const totalPages = extractTotalPages(res.data);
+        let allRawItems = Array.isArray(firstPageItems) ? [...firstPageItems] : [];
+
+        if (totalPages > 1) {
+          const extraPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
+          const extraResponses = await Promise.all(
+            extraPages.map((page) => fetchFn({ ...baseParams, page }).catch(() => null))
+          );
+          if (!isMounted || requestId !== requestIdRef.current) return;
+          for (const pageRes of extraResponses) {
+            if (pageRes?.success) {
+              const pageItems = extractRawJobs(pageRes.data);
+              if (Array.isArray(pageItems)) {
+                allRawItems.push(...pageItems);
+              }
+            }
+          }
+        }
+
+        const published = dedupeRawItems(allRawItems).filter(isPublishedStatus);
+        setApiJobs(published.map((j) => formatRawOpportunity(j, fetchFn, opportunityType)));
+      } catch (requestError) {
         if (!isMounted || requestId !== requestIdRef.current) return;
         setApiJobs([]);
         setError(requestError?.message || "Unable to load opportunities.");
-      })
-      .finally(() => {
+      } finally {
         if (isMounted && requestId === requestIdRef.current) {
           setIsLoading(false);
         }
-      });
+      }
+    };
+
+    void loadAllPages();
 
     return () => {
       isMounted = false;
     };
-  }, [fetchFn]);
+  }, [fetchFn, opportunityType, isManaged]);
 
   const activeData = useMemo(() => {
     const list = apiJobs !== null ? apiJobs : (mockData || []);
