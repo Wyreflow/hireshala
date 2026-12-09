@@ -13,6 +13,11 @@ import Payment, {
   PAYMENT_STATUSES,
 } from "../../../payment/models/payment.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import {
+  MAX_RESUME_BYTES,
+  assertSafeExternalUrl,
+  fetchResumeUpstream,
+} from "../../../../utils/resumeUrl.util.js";
 import cloudinary, { isCloudinaryConfigured } from "../../../../config/cloudinary.config.js";
 import { deleteFromCloudinary } from "../../../../services/upload.service.js";
 import logger from "../../../../config/logger.config.js";
@@ -1165,72 +1170,6 @@ const applyPreferenceUpdates = (candidate, updateData) => {
   }
 };
 
-const MAX_RESUME_BYTES = 10 * 1024 * 1024;
-const MAX_REDIRECT_HOPS = 5;
-
-const isPrivateIpv4 = (host) => {
-  const parts = host.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
-    return false;
-  }
-  const [a, b] = parts;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
-  );
-};
-
-const isPrivateOrLocalHost = (rawHost) => {
-  const host = String(rawHost || "").toLowerCase().replace(/^\[|\]$/g, "");
-  if (!host) return true;
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal")
-  ) {
-    return true;
-  }
-  if (isPrivateIpv4(host)) return true;
-  if (host === "::1" || host === "::" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) {
-    return true;
-  }
-  const mappedV4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(host);
-  if (mappedV4 && isPrivateIpv4(mappedV4[1])) {
-    return true;
-  }
-  const mappedV4Hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(host);
-  if (mappedV4Hex) {
-    const hi = Number.parseInt(mappedV4Hex[1], 16);
-    const lo = Number.parseInt(mappedV4Hex[2], 16);
-    const dotted = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-    if (isPrivateIpv4(dotted)) {
-      return true;
-    }
-  }
-  return false;
-};
-
-const assertSafeExternalUrl = (rawUrl, invalidMessage = "Invalid resume URL") => {
-  let parsed;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    throw new ApiError(400, invalidMessage);
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new ApiError(400, "Resume URL must use http:// or https://");
-  }
-  if (parsed.username || parsed.password || isPrivateOrLocalHost(parsed.hostname)) {
-    throw new ApiError(400, "Resume URL host is not allowed");
-  }
-  return parsed;
-};
-
 const applyResumeUpdate = (candidate, updateData) => {
   const nextResumeUrl = updateData.resumeUrl ?? updateData.resume?.url;
   if (nextResumeUrl !== undefined && String(nextResumeUrl).trim()) {
@@ -1359,38 +1298,6 @@ const normalizeExternalResumeUrl = (rawUrl) => {
   }
 
   return parsed.toString();
-};
-
-const fetchResumeUpstream = async (initialUrl, failureMessage) => {
-  let currentUrl = assertSafeExternalUrl(initialUrl).toString();
-  for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
-    let response;
-    try {
-      response = await fetch(currentUrl, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(15000),
-      });
-    } catch {
-      throw new ApiError(502, failureMessage);
-    }
-
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get("location");
-      if (!location || hop === MAX_REDIRECT_HOPS) {
-        throw new ApiError(502, failureMessage);
-      }
-      const nextUrl = new URL(location, currentUrl).toString();
-      currentUrl = assertSafeExternalUrl(nextUrl).toString();
-      continue;
-    }
-
-    const contentLength = Number(response.headers.get("content-length"));
-    if (Number.isFinite(contentLength) && contentLength > MAX_RESUME_BYTES) {
-      throw new ApiError(413, "Stored resume file exceeds maximum allowed size");
-    }
-    return response;
-  }
-  throw new ApiError(502, failureMessage);
 };
 
 const getStudentResumeStream = async (candidateId) => {

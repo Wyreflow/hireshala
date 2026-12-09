@@ -4,6 +4,12 @@ import ApiError from "../../../utils/apiError.util.js";
 import { calculateProfileCompletion } from "../helper/profileCompletion.helper.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { ROLES } from "../../../constants/roles.constant.js";
+import {
+  assertSafeExternalUrl,
+  extractGoogleDriveFileInfo,
+  isGoogleDriveHost,
+  verifyGoogleDriveResumeAccessible,
+} from "../../../utils/resumeUrl.util.js";
 
 // Register Candidate
 const registerCandidate = async (data) => {
@@ -361,17 +367,11 @@ const validateAndFormatResumeUrl = (urlStr) => {
   }
 
   try {
-    const parsed = new URL(trimmed);
-    const isHttp = parsed.protocol === "http:" || parsed.protocol === "https:";
+    const parsed = assertSafeExternalUrl(
+      trimmed,
+      "Please enter a valid resume URL (e.g. https://drive.google.com/...)"
+    );
     const hostname = parsed.hostname.toLowerCase();
-
-    if (!isHttp) {
-      throw new ApiError(400, "Only http:// or https:// URLs are accepted");
-    }
-
-    if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(hostname) || /^(\d{1,3}\.){3}\d{1,3}(:\d+)?(\/.*)?$/i.test(hostname)) {
-      throw new ApiError(400, "IP addresses and localhost URLs are not allowed. Please enter a public URL.");
-    }
 
     const hostParts = hostname.split(".");
     if (hostParts.length < 2) {
@@ -387,6 +387,10 @@ const validateAndFormatResumeUrl = (urlStr) => {
       throw new ApiError(400, "Please enter a valid website URL.");
     }
 
+    if (isGoogleDriveHost(hostname)) {
+      extractGoogleDriveFileInfo(parsed);
+    }
+
     return parsed.href;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -395,8 +399,13 @@ const validateAndFormatResumeUrl = (urlStr) => {
 };
 
 // Update Resume Link
-const updateCandidateResume = async (userId, resumeUrl) => {
+const updateCandidateResume = async (userId, resumeUrl, options = {}) => {
   const formattedUrl = validateAndFormatResumeUrl(resumeUrl);
+  const parsedUrl = new URL(formattedUrl);
+
+  if (isGoogleDriveHost(parsedUrl.hostname)) {
+    await verifyGoogleDriveResumeAccessible(parsedUrl, options);
+  }
 
   const profile = await candidateRepository.getProfile(userId);
 
