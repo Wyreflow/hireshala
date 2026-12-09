@@ -57,15 +57,9 @@ export const isManagedOpportunity = (item) => {
   const rawPostedByTypeLower = typeof item.rawJob?.postedByType === "string" ? item.rawJob.postedByType.toLowerCase() : "";
   const managedByLower = typeof item.managedBy === "string" ? item.managedBy.toLowerCase() : "";
 
-  if (badgeLower.includes("posted directly by company")) {
-    return false;
-  }
-
-  if (badgeLower.includes("managed")) {
-    return true;
-  }
-
   if (
+    item.isManaged === true ||
+    item.rawJob?.isManaged === true ||
     postedByTypeLower === "managed_by_hireshala" ||
     rawPostedByTypeLower === "managed_by_hireshala"
   ) {
@@ -74,15 +68,28 @@ export const isManagedOpportunity = (item) => {
 
   if (
     postedByTypeLower === "posted_directly_by_company" ||
-    rawPostedByTypeLower === "posted_directly_by_company"
+    rawPostedByTypeLower === "posted_directly_by_company" ||
+    badgeLower.includes("posted directly by company")
   ) {
     return false;
   }
 
   return (
-    item.isManaged === true ||
+    badgeLower.includes("managed") ||
     managedByLower.includes("managed")
   );
+};
+
+export const isJobOpportunity = (entry) => {
+  if (!entry) return false;
+  const oppType = String(entry.opportunityType || "").toUpperCase();
+  if (oppType === "JOB") return true;
+  if (oppType === "INTERNSHIP") return false;
+  const typeStr = String(entry.type || "").toLowerCase();
+  if (typeStr === "internship") return false;
+  if (typeStr === "job" || typeStr === "full-time" || typeStr === "full_time") return true;
+  if (entry.internshipType || entry.stipend || entry.internshipDuration) return false;
+  return Boolean(entry.package || entry.experience || entry.salary);
 };
 
 const formatObjectStipend = (stipend, unit) => {

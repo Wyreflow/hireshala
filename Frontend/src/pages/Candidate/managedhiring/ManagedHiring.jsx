@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useManagedHiringData } from "../../../hooks/useManagedHiringData";
+import { isJobOpportunity } from "../../../utils/helper/opportunityFormatter";
 import StudentOpportunityListPage from "../Internships/StudentOpportunityListPage";
 import ManagedHiringBanner from "./ManagedHiringBanner";
 
@@ -47,10 +48,7 @@ export default function ManagedHiring() {
       showBanner={false}
       onCardClick={(opportunity) => {
         const oppId = opportunity?._id || opportunity?.id || opportunity?.slug;
-        const isJob =
-          opportunity?.opportunityType === "JOB" ||
-          Boolean(opportunity?.package || opportunity?.experience);
-        const oppType = isJob ? "job" : "internship";
+        const oppType = isJobOpportunity(opportunity) ? "job" : "internship";
 
         navigate(
           oppId
