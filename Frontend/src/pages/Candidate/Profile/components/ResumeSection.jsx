@@ -8,26 +8,12 @@ const ResumeSection = ({ profileData }) => {
     ? profileData.preferences.skills.map((s) => String(s || "").trim()).filter(Boolean)
     : [];
 
-  let savedStorageUrl = "";
-  if (typeof window !== "undefined") {
-    try {
-      savedStorageUrl = localStorage.getItem("candidateResumeUrl") || "";
-      if (!savedStorageUrl) {
-        const parsed = JSON.parse(localStorage.getItem("resumeUpload") || "{}");
-        savedStorageUrl = parsed?.url || "";
-      }
-    } catch (e) {
-      console.debug("Failed to read cached resume URL:", e);
-    }
-  }
-
   const rawResumeUrl =
     (typeof resume === "string" ? resume : null) ||
     resume?.url ||
     resume?.secureUrl ||
     resume?.fileUrl ||
     profileData?.resumeUrl ||
-    savedStorageUrl ||
     "";
 
   const resumeUrl =

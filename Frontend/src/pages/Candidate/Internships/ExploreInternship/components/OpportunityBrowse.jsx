@@ -170,7 +170,7 @@ const buildDetailedJobItem = (j, selected) => {
 
   const postedDate = formatFormattedDate(j.createdAt || j.publishedAt, selected?.postedDate || "Recently");
   const postDate = formatFormattedDate(j.publishedAt || j.createdAt, selected?.postDate || "Recently");
-  const deadline = formatFormattedDate(j.applicationEndDate, selected?.deadline || "N/A");
+  const deadline = formatFormattedDate(j.applicationEndDate, selected?.deadline || "Not specified by company");
   const displayType = formatEmploymentTypeDisplay(j.employmentType, selected?.type);
   const aboutText = j.aboutTheRole || j.aboutRole || selected?.aboutTheRole || selected?.aboutRole || selected?.about || selected?.description || "";
 
@@ -181,6 +181,9 @@ const buildDetailedJobItem = (j, selected) => {
     slug: j._id,
     title: j.title || selected?.title,
     company: compName,
+    companyDescription: j.companyId?.companyDescription || selected?.companyDescription || "",
+    companyWebsite: j.companyId?.website || selected?.companyWebsite || "",
+    companyLocation: j.companyId?.location || selected?.companyLocation || "",
     location: loc,
     workMode: wm,
     salary: sal,
@@ -213,8 +216,8 @@ const buildDetailedJobItem = (j, selected) => {
     postedDate,
     postDate,
     deadline,
-    department: j.department || selected?.department || "Engineering",
-    jobCategory: j.category || selected?.jobCategory || "Engineering",
+    department: j.department || selected?.department || "",
+    jobCategory: j.category || selected?.jobCategory || "",
     employmentType: j.employmentType || selected?.employmentType || "FULL_TIME",
     type: displayType,
     opportunityType: "JOB",
@@ -232,11 +235,11 @@ const buildDetailedInternshipItem = (item, selected) => {
 
   const resp = item.rolesAndResponsibilities
     ? [item.rolesAndResponsibilities]
-    : resolveArrayField(selected?.roleResponsibilities, null, ["Work on real-world projects and learn software development lifecycle."]);
+    : resolveArrayField(selected?.roleResponsibilities, null, []);
 
   const reqs = item.requirements
     ? [item.requirements]
-    : resolveArrayField(selected?.requirements, null, ["Strong willingness to learn and work with team."]);
+    : resolveArrayField(selected?.requirements, null, []);
 
   const pref = item.preferredQualification
     ? [item.preferredQualification]
@@ -244,15 +247,15 @@ const buildDetailedInternshipItem = (item, selected) => {
 
   const elig = item.eligibility
     ? [item.eligibility]
-    : resolveArrayField(selected?.eligibility, null, ["College students or fresh graduates."]);
+    : resolveArrayField(selected?.eligibility, null, []);
 
   const skls = item.skills || selected?.skills || [];
   const bnft = item.perks || selected?.employeeBenefits || selected?.perks || [];
   const postedDate = formatFormattedDate(item.createdAt, selected?.postedDate || "Recently");
   const postDate = formatFormattedDate(item.createdAt, selected?.postDate || "Recently");
-  const deadline = formatFormattedDate(item.applicationDeadline, selected?.deadline || "N/A");
+  const deadline = formatFormattedDate(item.applicationDeadline, selected?.deadline || "Not specified by company");
   const workMode = mapJobWorkMode(item.workMode);
-  const aboutText = item.aboutRole || selected?.aboutTheRole || selected?.about || selected?.description || "Join our team for an exciting internship experience.";
+  const aboutText = item.aboutRole || selected?.aboutTheRole || selected?.about || selected?.description || "";
 
   return {
     ...selected,
@@ -261,13 +264,16 @@ const buildDetailedInternshipItem = (item, selected) => {
     slug: item._id,
     title: item.title || selected?.title,
     company: compName,
+    companyDescription: item.companyId?.companyDescription || selected?.companyDescription || "",
+    companyWebsite: item.companyId?.website || selected?.companyWebsite || "",
+    companyLocation: item.companyId?.location || selected?.companyLocation || "",
     location: loc,
     workMode,
     salary: stipendStr,
     package: undefined,
     stipend: stipendStr,
     compensation: stipendStr,
-    duration: item.internshipDuration || selected?.duration || "3 Months",
+    duration: item.internshipDuration || selected?.duration || "",
     experience: selected?.experience || undefined,
     badge: badgeText,
     isManaged,
@@ -291,7 +297,7 @@ const buildDetailedInternshipItem = (item, selected) => {
     postedDate,
     postDate,
     deadline,
-    department: item.department || selected?.department || "Engineering",
+    department: item.department || selected?.department || "",
     internshipType: item.internshipType || selected?.internshipType || "FULL_TIME",
     type: "Internship",
     opportunityType: "INTERNSHIP",

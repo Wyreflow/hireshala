@@ -131,7 +131,7 @@ export function ResumeUpload({ onFileSelect, initialResumeUrl }) {
   const [error, setError] = React.useState("");
 
   React.useEffect(() => {
-    const saved = initialResumeUrl || localStorage.getItem("candidateResumeUrl") || "";
+    const saved = initialResumeUrl || "";
     if (saved) {
       const v = sanitizeAndValidateUrl(saved);
       if (v.isValid) {
@@ -156,11 +156,6 @@ export function ResumeUpload({ onFileSelect, initialResumeUrl }) {
     if (isValid) {
       setError("");
       if (onFileSelect) onFileSelect(formatted);
-      try {
-        localStorage.setItem("candidateResumeUrl", formatted);
-      } catch (e) {
-        console.debug("Failed to cache resume URL:", e);
-      }
     } else {
       if (onFileSelect) onFileSelect(null);
     }

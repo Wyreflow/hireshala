@@ -1,19 +1,5 @@
 import { useState } from "react";
 import { X, ChevronDown, Loader2 } from "lucide-react";
-import PasswordRulesList from "../../../auth/components/PasswordRulesList";
-import { validatePassword } from "../../../auth/utils/authValidators";
-
-const ISO_DATE_4_YEAR_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-const normalizeFourDigitYearDate = (value) => {
-  if (!value) return { value: "", truncated: false };
-  const parts = String(value).split("-");
-  if (parts[0] && parts[0].length > 4) {
-    parts[0] = parts[0].slice(0, 4);
-    return { value: parts.join("-"), truncated: true };
-  }
-  return { value, truncated: false };
-};
 
 export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
   const [formData, setFormData] = useState({
@@ -39,22 +25,13 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
       return;
     }
 
-    const passwordError = validatePassword(formData.password, {
-      minLength: 8,
-      strict: true,
-    });
-    if (passwordError) {
-      setError(passwordError);
+    if (!formData.password || formData.password.length < 8) {
+      setError("Password must be at least 8 characters long.");
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
       setError("Password and Confirm Password do not match.");
-      return;
-    }
-
-    if (formData.expiryDate && !ISO_DATE_4_YEAR_REGEX.test(formData.expiryDate)) {
-      setError("Expiry date year must be 4 digits (e.g. 2026).");
       return;
     }
 
@@ -214,7 +191,6 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 }}
                 className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
               />
-              <PasswordRulesList password={formData.password} alwaysShow />
             </div>
 
             {/* Confirm Password */}
@@ -246,25 +222,9 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 <input
                   id="add-mgr-expiry"
                   type="date"
-                  max="9999-12-31"
                   disabled={isSubmitting}
                   value={formData.expiryDate}
-                  onChange={(e) => {
-                    const { value, truncated } = normalizeFourDigitYearDate(e.target.value);
-                    setFormData({ ...formData, expiryDate: value });
-                    if (truncated) {
-                      setError("Expiry date year cannot exceed 4 digits (e.g. 2026).");
-                    } else if (error) {
-                      setError("");
-                    }
-                  }}
-                  onPaste={(e) => {
-                    const pasted = e.clipboardData?.getData("text") || "";
-                    if (/\d{5,}/.test(pasted)) {
-                      e.preventDefault();
-                      setError("Expiry date year cannot exceed 4 digits (e.g. 2026).");
-                    }
-                  }}
+                  onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                   className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all cursor-pointer disabled:bg-slate-50"
                 />
               </div>

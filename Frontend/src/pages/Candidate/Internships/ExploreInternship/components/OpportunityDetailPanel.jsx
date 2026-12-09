@@ -31,25 +31,8 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getCandidateApplications } from "../../../../../services/candidate/applicationServices";
 import { isDeadlineExpired, formatLocation, isManagedOpportunity, formatStipendOrSalary } from "../../../../../utils/helper/opportunityFormatter";
 
-const loadAppliedIdsFromStorage = () => {
-  try {
-    const stored = localStorage.getItem("Hireshala_applied_ids");
-    return stored ? new Set(JSON.parse(stored)) : new Set();
-  } catch {
-    return new Set();
-  }
-};
-
-const saveAppliedIdsToStorage = (idsSet) => {
-  try {
-    localStorage.setItem("Hireshala_applied_ids", JSON.stringify(Array.from(idsSet)));
-  } catch {
-    // Ignore storage errors
-  }
-};
-
 const formatWorkModeDisplay = (mode) => {
-  if (!mode) return "On-site";
+  if (!mode) return "";
   const m = String(mode).toUpperCase();
   if (m === "REMOTE") return "Remote";
   if (m === "HYBRID") return "Hybrid";
@@ -163,9 +146,19 @@ const parseListItems = (val) => {
 };
 
 const cleanLocStr = (val) => {
-  if (!val || val === "-") return "India";
+  if (!val || val === "-") return "";
   const formatted = formatLocation(val);
-  return formatted || "India";
+  return formatted || "";
+};
+
+const safeExternalUrl = (value) => {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch {
+    return "";
+  }
 };
 
 const perkNamesMap = {
@@ -199,7 +192,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const navigate = useNavigate();
   const location = useLocation();
   const [isConfirmManagedOpen, setIsConfirmManagedOpen] = useState(false);
-  const [appliedIds, setAppliedIds] = useState(loadAppliedIdsFromStorage);
+  const [appliedIds, setAppliedIds] = useState(() => new Set());
 
   useEffect(() => {
     void getCandidateApplications().then((res) => {
@@ -213,11 +206,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         if (jId) ids.add(String(jId));
         if (iId) ids.add(String(iId));
       });
-      setAppliedIds((prev) => {
-        const next = new Set([...prev, ...ids]);
-        saveAppliedIdsToStorage(next);
-        return next;
-      });
+      setAppliedIds(ids);
     });
   }, []);
 
@@ -272,13 +261,13 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const isExpired = isDeadlineExpired(item);
 
   // Formatted Displays
-  const positionTitle = item.title || "Full Stack Developer";
-  const workModeDisplay = formatWorkModeDisplay(item.workMode) || "On-site";
-  const locationDisplay = cleanLocStr(item.location) || "Mumbai";
+  const positionTitle = item.title || "Untitled opportunity";
+  const workModeDisplay = formatWorkModeDisplay(item.workMode) || "Not specified by company";
+  const locationDisplay = cleanLocStr(item.location) || "Not specified by company";
   const durationDisplay =
     item.duration ||
     item.internshipDuration ||
-    (isJob ? item.experience || "Full-Time" : "3 Months");
+    (isJob ? item.experience || "Not specified by company" : "Not specified by company");
 
   // Format Stipend cleanly
   const stipendDisplay = formatStipendOrSalary(
@@ -289,10 +278,10 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const departmentDisplay = item.department || item.category || item.jobCategory || "";
   const deadlineDisplay = formatDisplayDate(
     item.deadline || item.applicationDeadline || item.applicationEndDate,
-    "Open until filled"
+    "Not specified by company"
   );
   const openingsDisplay = String(
-    item.openings ?? item.numberOfOpenings ?? item.vacancies ?? "1"
+    item.openings ?? item.numberOfOpenings ?? item.vacancies ?? "Not specified by company"
   );
 
   // Parsed sections
@@ -309,6 +298,15 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const benefits = getBenefitsList(item);
   const skills = parseListItems(item.skills || item.tags || item.requiredSkills || item.keySkills);
   const highlights = parseListItems(item.hiringHighlights);
+  const companyDescription = item.companyDescription || item.companyId?.companyDescription || "";
+  const companyWebsite = safeExternalUrl(item.companyWebsite || item.companyId?.website);
+  const companyLocation = item.companyLocation || item.companyId?.location || "";
+  const missingDetailLabels = [
+    !responsibilities.length && "Responsibilities",
+    !skills.length && "Skills required",
+    !requirements.length && "Requirements & qualifications",
+    !eligibility.length && "Eligibility",
+  ].filter(Boolean);
 
   return (
     <div className={`h-[calc(100vh-140px)] lg:h-full overflow-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
@@ -482,7 +480,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   Department
                 </p>
                 <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate" title={departmentDisplay || "General"}>
-                  {departmentDisplay || "General"}
+                  {departmentDisplay || "Not specified by company"}
                 </p>
               </div>
             </div>
@@ -587,20 +585,39 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           {
             aboutText ? (
               <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal whitespace-pre-line">
-                {/<[a-z][^>]*>/i.test(aboutText) ? (
-                  <div
-                    className="[&_p]:mb-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5"
-                    dangerouslySetInnerHTML={{ __html: aboutText }}
-                  />
-                ) : (
-                  aboutText
-                )}
+                {cleanHtmlText(aboutText)}
               </div>
             ) : (
-              <p className="text-xs sm:text-sm text-slate-400 italic">No description provided for this role.</p>
+              <p className="text-xs sm:text-sm text-slate-400 italic">Not specified by company.</p>
             )
           }
         </div>
+
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
+              <Info className="w-4 h-4 stroke-[2]" />
+            </div>
+            <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
+          </div>
+          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
+            <p>{companyDescription || "Not specified by company."}</p>
+            <p><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
+            <p>
+              <span className="font-semibold">Website: </span>
+              {companyWebsite ? (
+                <a href={companyWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline break-all">{companyWebsite}</a>
+              ) : "Not specified by company"}
+            </p>
+          </div>
+        </div>
+
+        {missingDetailLabels.length > 0 && (
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-600">
+            <span className="font-semibold text-slate-800">Not specified by company: </span>
+            {missingDetailLabels.join(", ")}
+          </div>
+        )}
 
         {/* ================= HIRING HIGHLIGHTS ================= */}
         {

@@ -1,17 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { X, Loader2 } from "lucide-react";
-
-const ISO_DATE_4_YEAR_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-const normalizeFourDigitYearDate = (value) => {
-  if (!value) return { value: "", truncated: false };
-  const parts = String(value).split("-");
-  if (parts[0] && parts[0].length > 4) {
-    parts[0] = parts[0].slice(0, 4);
-    return { value: parts.join("-"), truncated: true };
-  }
-  return { value, truncated: false };
-};
 
 const getInitialExpiryDate = (mgr) => {
   if (mgr.expiryDateRaw) {
@@ -39,13 +27,6 @@ export default function EditManagerModal({
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const expiryInputRef = useRef(null);
-
-  useEffect(() => {
-    if (isOpen && manager && expiryInputRef.current) {
-      expiryInputRef.current.value = getInitialExpiryDate(manager);
-    }
-  }, [isOpen, manager]);
 
   if (isOpen && manager && manager !== prevManager) {
     setPrevManager(manager);
@@ -67,20 +48,6 @@ export default function EditManagerModal({
     e.preventDefault();
     setError("");
 
-    if (expiryInputRef.current?.validity?.badInput) {
-      setError("Please enter a complete valid expiry date (YYYY-MM-DD).");
-      return;
-    }
-
-    const submittedExpiry = expiryInputRef.current
-      ? expiryInputRef.current.value
-      : formData.expiryDate;
-
-    if (submittedExpiry && !ISO_DATE_4_YEAR_REGEX.test(submittedExpiry)) {
-      setError("Expiry date year must be 4 digits (e.g. 2026).");
-      return;
-    }
-
     try {
       setIsSubmitting(true);
       await onUpdateManager({
@@ -90,7 +57,7 @@ export default function EditManagerModal({
         name: formData.name.trim(),
         mobileNumber: formData.mobile.trim(),
         mobile: formData.mobile.trim(),
-        expiryDate: submittedExpiry ? submittedExpiry : null,
+        expiryDate: formData.expiryDate ? formData.expiryDate : null,
       });
       onClose();
     } catch (err) {
@@ -170,31 +137,11 @@ export default function EditManagerModal({
                 </label>
                 <div className="relative">
                   <input
-                    ref={expiryInputRef}
                     id="edit-mgr-expiry"
                     type="date"
-                    max="9999-12-31"
                     disabled={isSubmitting}
-                    defaultValue={formData.expiryDate}
-                    onChange={(e) => {
-                      const { value, truncated } = normalizeFourDigitYearDate(e.target.value);
-                      if (truncated && expiryInputRef.current) {
-                        expiryInputRef.current.value = value;
-                      }
-                      setFormData((prev) => ({ ...prev, expiryDate: value }));
-                      if (truncated) {
-                        setError("Expiry date year cannot exceed 4 digits (e.g. 2026).");
-                      } else if (error) {
-                        setError("");
-                      }
-                    }}
-                    onPaste={(e) => {
-                      const pasted = e.clipboardData?.getData("text") || "";
-                      if (/\d{5,}/.test(pasted)) {
-                        e.preventDefault();
-                        setError("Expiry date year cannot exceed 4 digits (e.g. 2026).");
-                      }
-                    }}
+                    value={formData.expiryDate}
+                    onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                     className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all cursor-pointer disabled:bg-slate-50"
                   />
                 </div>

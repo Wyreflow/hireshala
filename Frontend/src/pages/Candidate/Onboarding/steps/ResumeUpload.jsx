@@ -46,19 +46,7 @@ const normalizeSkillsList = (rawSkills) => {
 };
 
 const ResumeUpload = () => {
-  const [resumeUrl, setResumeUrl] = useState(() => {
-    try {
-      const savedUrl = localStorage.getItem("candidateResumeUrl");
-      if (savedUrl) {
-        const v = sanitizeAndValidateUrl(savedUrl);
-        if (v.isValid) return v.formatted;
-        localStorage.removeItem("candidateResumeUrl");
-      }
-    } catch (e) {
-      console.debug("Failed to read cached resume URL:", e);
-    }
-    return "";
-  });
+  const [resumeUrl, setResumeUrl] = useState("");
   const [error, setError] = useState("");
   const [skills, setSkills] = useState([]);
   const [skillInput, setSkillInput] = useState("");
@@ -91,11 +79,6 @@ const ResumeUpload = () => {
             const v = sanitizeAndValidateUrl(rUrl);
             if (v.isValid) {
               setResumeUrl(v.formatted);
-              try {
-                localStorage.setItem("candidateResumeUrl", v.formatted);
-              } catch (e) {
-                console.debug("Failed to cache resume URL:", e);
-              }
             }
           }
 
@@ -328,18 +311,6 @@ const ResumeUpload = () => {
             const updatedPercentage =
               payload?.profileCompletionPercentage || percentage || 85;
             setPercentage(updatedPercentage);
-
-            // Save resume URL to localStorage only after backend verification succeeds
-            localStorage.setItem("candidateResumeUrl", validUrl);
-            localStorage.setItem(
-              "resumeUpload",
-              JSON.stringify({
-                url: validUrl,
-                name: "Resume Link",
-                type: "url",
-                lastModified: Date.now(),
-              })
-            );
 
             navigate("/student/dashboard");
           },

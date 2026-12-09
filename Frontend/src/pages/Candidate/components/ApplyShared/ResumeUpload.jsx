@@ -17,19 +17,11 @@ const ResumeUpload = ({ resume, setResume }) => {
 
   useEffect(() => {
     const rawUrl = typeof resume === "string" ? resume : (resume?.url || resume?.secureUrl || "");
-    const savedUrl = localStorage.getItem("candidateResumeUrl") || "";
-
-    const candidateUrl = rawUrl || savedUrl;
+    const candidateUrl = rawUrl;
 
     if (candidateUrl) {
       const validation = sanitizeAndValidateUrl(candidateUrl);
       if (!validation.isValid || isIpOrLocalhost(candidateUrl)) {
-        // Clear out invalid IP / internal address / non-URL string
-        try {
-          localStorage.removeItem("candidateResumeUrl");
-        } catch (e) {
-          console.debug("Failed to remove invalid resume URL:", e);
-        }
         setUrlInput("");
         setResume(null);
         setIsEditing(true);
@@ -54,11 +46,6 @@ const ResumeUpload = ({ resume, setResume }) => {
     const trimmed = val.trim();
     if (!trimmed) {
       setResume(null);
-      try {
-        localStorage.removeItem("candidateResumeUrl");
-      } catch (e) {
-        console.debug("Failed to clear resume URL:", e);
-      }
       return;
     }
 
@@ -72,11 +59,6 @@ const ResumeUpload = ({ resume, setResume }) => {
     if (isValid) {
       setError("");
       setResume({ url: formatted, name: "Resume Link", isExisting: true });
-      try {
-        localStorage.setItem("candidateResumeUrl", formatted);
-      } catch (e) {
-        console.debug("Failed to cache resume URL:", e);
-      }
     } else {
       // Keep resume null when input is not a valid URL
       setResume(null);
@@ -107,7 +89,6 @@ const ResumeUpload = ({ resume, setResume }) => {
     setUrlInput(formatted);
     setResume({ url: formatted, name: "Resume Link", isExisting: true });
     try {
-      localStorage.setItem("candidateResumeUrl", formatted);
       sessionStorage.removeItem("candidateResume_isEditing");
     } catch (e) {
       console.debug("Failed to persist resume URL state:", e);
@@ -124,8 +105,7 @@ const ResumeUpload = ({ resume, setResume }) => {
     setError("");
 
     const rawUrl = typeof resume === "string" ? resume : (resume?.url || resume?.secureUrl || "");
-    const savedUrl = localStorage.getItem("candidateResumeUrl") || "";
-    const existing = rawUrl || savedUrl;
+    const existing = rawUrl;
 
     const validation = sanitizeAndValidateUrl(existing);
     if (validation.isValid) {

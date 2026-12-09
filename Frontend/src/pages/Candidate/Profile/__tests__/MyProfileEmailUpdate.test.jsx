@@ -44,7 +44,27 @@ describe("MyProfile Change Email flow", () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     cleanup();
+  });
+
+  it("keeps missing preferences and a cached resume empty for a new profile", async () => {
+    const cachedResumeUrl = "https://www.google.com/";
+    localStorage.setItem("candidateResumeUrl", cachedResumeUrl);
+
+    render(
+      <MemoryRouter>
+        <MyProfile />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("studentgoogle@gmail.com")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(cachedResumeUrl)).not.toBeInTheDocument();
+    expect(screen.queryByText("Yes, I'm open")).not.toBeInTheDocument();
+    expect(screen.getAllByText("-").length).toBeGreaterThanOrEqual(6);
   });
 
   it("allows updating email directly from Student Profile via OTP modal", async () => {

@@ -7,21 +7,6 @@ import { sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValida
 
 const isMongoId = (id) => Boolean(id && /^[0-9a-fA-F]{24}$/.test(String(id)));
 
-const saveAppliedIdToLocalStorage = (opportunityId) => {
-  if (!opportunityId) return;
-  try {
-    const stored = localStorage.getItem("Hireshala_applied_ids");
-    const ids = stored ? JSON.parse(stored) : [];
-    const oppIdStr = String(opportunityId);
-    if (!ids.includes(oppIdStr)) {
-      ids.push(oppIdStr);
-      localStorage.setItem("Hireshala_applied_ids", JSON.stringify(ids));
-    }
-  } catch {
-    // Ignore localStorage access errors (e.g. disabled storage or private browsing mode)
-  }
-};
-
 const processResumeUpload = async (formResume) => {
   const rawUrl = typeof formResume === "string" ? formResume : (formResume?.url || "");
   const validation = sanitizeAndValidateUrl(rawUrl);
@@ -86,7 +71,6 @@ export default function ApplyModal({ isOpen, onClose, title, company, opportunit
         }
       }
 
-      saveAppliedIdToLocalStorage(opportunityId);
       setIsSubmitted(true);
       setFormName("");
       setFormEmail("");

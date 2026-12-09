@@ -157,7 +157,7 @@ describe("Student Portal ResumeUpload - Google Drive Validation & Backend Verifi
     });
 
     await waitFor(() => {
-      expect(localStorage.getItem("candidateResumeUrl")).toBe(VALID_DRIVE_URL);
+      expect(mockUploadCandidateResume).toHaveBeenCalledWith(VALID_DRIVE_URL);
       expect(mockNavigate).toHaveBeenCalledWith("/student/dashboard");
     });
   });

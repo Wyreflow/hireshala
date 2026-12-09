@@ -75,7 +75,8 @@ const CareerPreferences = ({ profileData }) => {
         ? "Yes"
         : "No";
 
-  const isOpenToWork = preferences.openToWork !== false;
+  const hasOpenToWorkPreference = typeof preferences.openToWork === "boolean";
+  const isOpenToWork = preferences.openToWork === true;
 
   const leftColumn = [
     {
@@ -91,8 +92,12 @@ const CareerPreferences = ({ profileData }) => {
     {
       icon: Briefcase,
       label: "Open to Work",
-      value: isOpenToWork ? "Yes, I'm open" : "Not now",
-      badge: true,
+      value: hasOpenToWorkPreference
+        ? isOpenToWork
+          ? "Yes, I'm open"
+          : "Not now"
+        : "-",
+      badge: hasOpenToWorkPreference,
       isOpen: isOpenToWork,
     },
   ];
