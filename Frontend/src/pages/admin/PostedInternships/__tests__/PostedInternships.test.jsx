@@ -5,6 +5,7 @@ import PostedInternships from '../PostedInternships';
 import {
   getAdminInternships,
   updateAdminInternshipStatus,
+  deleteAdminInternship,
 } from '../../../../services/admin/admin-internships';
 
 vi.mock('react-hot-toast', () => ({
@@ -14,6 +15,7 @@ vi.mock('react-hot-toast', () => ({
 vi.mock('../../../../services/admin/admin-internships', () => ({
   getAdminInternships: vi.fn(),
   updateAdminInternshipStatus: vi.fn(),
+  deleteAdminInternship: vi.fn(),
 }));
 
 vi.mock('../components/StatsSection', () => ({
@@ -21,7 +23,7 @@ vi.mock('../components/StatsSection', () => ({
 }));
 
 vi.mock('../components/InternshipTable', () => ({
-  default: ({ internships, onStatusChange, isLoading }) => (
+  default: ({ internships, onStatusChange, onDeletePost, isLoading }) => (
     <div>
       <span data-testid="loading">{String(isLoading)}</span>
       {internships.map((item) => (
@@ -31,7 +33,8 @@ vi.mock('../components/InternshipTable', () => ({
       ))}
       <button onClick={() => onStatusChange('i1', 'Live')}>approve</button>
       <button onClick={() => onStatusChange('i1', 'Recheck')}>recheck</button>
-      <button onClick={() => onStatusChange('i1', 'Deleted')}>deleted</button>
+      <button onClick={() => onStatusChange('i1', 'Archived')}>unsupported</button>
+      <button onClick={() => onDeletePost?.('i1', 'Duplicate internship post')}>delete</button>
     </div>
   ),
 }));
@@ -170,16 +173,30 @@ describe('PostedInternships page', () => {
     expect(toast.success).toHaveBeenCalledWith('Internship status updated to "Recheck"');
   });
 
+  it('soft-deletes an internship with reason and removes it from the active table', async () => {
+    getAdminInternships.mockResolvedValue(pageResponse([backendInternship()]));
+    deleteAdminInternship.mockResolvedValue({ success: true, data: { data: { status: 'DELETED' } } });
+
+    render(<PostedInternships />);
+    await screen.findByTestId('status-i1');
+
+    fireEvent.click(screen.getByText('delete'));
+
+    await waitFor(() => expect(screen.queryByTestId('status-i1')).toBeNull());
+    expect(deleteAdminInternship).toHaveBeenCalledWith('i1', 'Duplicate internship post');
+    expect(toast.success).toHaveBeenCalledWith('Internship post deleted successfully');
+  });
+
   it('rejects labels the backend does not support without calling the API', async () => {
     getAdminInternships.mockResolvedValue(pageResponse([backendInternship()]));
 
     render(<PostedInternships />);
     await screen.findByTestId('status-i1');
 
-    fireEvent.click(screen.getByText('deleted'));
+    fireEvent.click(screen.getByText('unsupported'));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('"Deleted" is not supported yet')
+      expect(toast.error).toHaveBeenCalledWith('"Archived" is not supported yet')
     );
     expect(updateAdminInternshipStatus).not.toHaveBeenCalled();
   });

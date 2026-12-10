@@ -13,6 +13,7 @@ const BACKEND_TO_UI_STATUS = {
   RECHECK: "Recheck",
   ON_HOLD: "On Hold",
   CLOSED: "Closed",
+  DELETED: "Deleted",
 };
 
 /**

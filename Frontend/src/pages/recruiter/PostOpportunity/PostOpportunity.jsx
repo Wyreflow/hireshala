@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
 import VerificationPending from "./VerificationPending";
+import DeletedOpportunitiesBanner from "../common/DeletedOpportunitiesBanner";
 import ListingsTable from "./ListingsTable";
 import {
   getRecruiterPostedJobs,
@@ -20,6 +21,7 @@ import {
   parseLocationString,
   parseFieldString,
 } from "../Dashboard/component/dashboardHelpers";
+import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
 
 const STATUS_FILTER_MAP = {
   "Under Review": "UNDER_REVIEW",
@@ -30,6 +32,8 @@ const STATUS_FILTER_MAP = {
   Closed: "EXPIRED",
   Expired: "EXPIRED",
   Rejected: "REJECTED",
+  Deleted: "DELETED",
+  "Deleted by Admin": "DELETED",
 };
 
 
@@ -53,15 +57,17 @@ const formatListingItem = (item, isInternship) => {
   const isUnderReview = rawStatusUpper === "UNDER_REVIEW" || rawStatusUpper === "UNDER REVIEW";
   const isPendingPayment = rawStatusUpper === "PENDING_PAYMENT" || rawStatusUpper === "PENDING PAYMENT";
   const isRejected = rawStatusUpper === "REJECTED" || rawStatusUpper === "REJECT";
+  const isDeleted = rawStatusUpper === "DELETED";
 
   let displayStatus = "Active";
-  if (isClosedStatus) displayStatus = "Closed";
+  if (isDeleted) displayStatus = "Deleted by Admin";
+  else if (isClosedStatus) displayStatus = "Closed";
   else if (isUnderReview) displayStatus = "Under Review";
   else if (isPendingPayment) displayStatus = "Pending Payment";
   else if (isDraft) displayStatus = "Draft";
   else if (isRejected) displayStatus = "Rejected";
 
-  const statusKey = isClosedStatus ? "EXPIRED" : (rawStatusUpper || "UNDER_REVIEW");
+  const statusKey = isDeleted ? "DELETED" : isClosedStatus ? "EXPIRED" : (rawStatusUpper || "UNDER_REVIEW");
 
   const openings = item.numberOfOpenings ?? null;
 
@@ -118,6 +124,8 @@ const formatListingItem = (item, isInternship) => {
       : "N/A",
 
     applicationDeadline: rawDeadline || null,
+    deletionReason: item.deletionReason || "",
+    deletedAt: item.deletedAt || null,
 
     rawJob: {
       ...item,
@@ -176,6 +184,7 @@ const processListingResult = (result) => {
 
 const PostOpportunity = ({ listType = "all" }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const basePath = getRecruiterBasePath(location.pathname);
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -183,8 +192,10 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
-  const fetchJobs = useCallback(async () => {
-    setLoading(true);
+  const fetchJobs = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
     const params = { page: currentPage, limit: 50 };
 
     if (
@@ -194,7 +205,8 @@ const PostOpportunity = ({ listType = "all" }) => {
       statusFilter !== "Internships" &&
       statusFilter !== "Active" &&
       statusFilter !== "Closed" &&
-      statusFilter !== "Expired"
+      statusFilter !== "Expired" &&
+      statusFilter !== "Deleted"
     ) {
       params.status = STATUS_FILTER_MAP[statusFilter] || statusFilter.toUpperCase();
     }
@@ -240,6 +252,26 @@ const PostOpportunity = ({ listType = "all" }) => {
 
   useEffect(() => {
     fetchJobs();
+
+    const unsubscribe = subscribeOpportunityRemoved(() => {
+      void fetchJobs({ silent: true });
+    });
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void fetchJobs({ silent: true });
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    return () => {
+      unsubscribe();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
   }, [fetchJobs]);
 
   const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus) => {
@@ -282,6 +314,25 @@ const PostOpportunity = ({ listType = "all" }) => {
 
   return (
     <div className="flex flex-col gap-6 w-full">
+      <DeletedOpportunitiesBanner
+        deletedItems={listings.filter(
+          (item) => item.status === "Deleted by Admin" || item.rawStatus === "DELETED"
+        )}
+        onViewItem={(item) => {
+          const targetId = item.id || item._id;
+          const targetPath = item.isInternship
+            ? `${basePath}/internships/details`
+            : `${basePath}/jobs/details`;
+          navigate(targetPath, {
+            state: {
+              jobData: item.rawJob || item,
+              jobId: targetId,
+              internshipData: item.rawJob || item,
+              internshipId: targetId,
+            },
+          });
+        }}
+      />
       <VerificationPending
         underReviewCount={
           listings.filter((item) => item.status === "Under Review").length

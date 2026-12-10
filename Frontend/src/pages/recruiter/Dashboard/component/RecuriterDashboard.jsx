@@ -18,12 +18,14 @@ import { getRecruiterApplicationStats } from "../../../../services/recuriter/rec
 
 import DashboardHeader from "./DashboardHeader";
 import VerificationBanner from "./VerificationBanner";
+import DeletedOpportunitiesBanner from "../../common/DeletedOpportunitiesBanner";
 import DashboardStats from "./DashboardStats";
 import FreePlanUsageCard from "./FreePlanUsageCard";
 import RecentOpportunities from "./RecentOpportunities";
 import ConfirmationModal from "./ConfirmationModal";
 import usePostingQuota from "../../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
+import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
 
 import {
   parseLocationString,
@@ -33,6 +35,7 @@ import {
 
 const getOpportunityStatus = (item) => {
   const raw = String(item.status || "").toUpperCase();
+  if (raw === "DELETED") return "Deleted by Admin";
   if (raw === "CLOSED" || raw === "EXPIRED") return "Closed";
   if (raw.includes("REVIEW")) return "Under Review";
   if (raw === "DRAFT") return "Draft";
@@ -74,6 +77,8 @@ const mapOpportunity = (item, isInternship) => ({
   isInternship,
   plan: item.plan || item.postingPlan,
   isPaid: Boolean(item.isPaid),
+  deletionReason: item.deletionReason || "",
+  deletedAt: item.deletedAt || null,
   rawItem: item,
   createdAt: item.createdAt || item.datePosted || item.updatedAt,
 });
@@ -121,11 +126,11 @@ const RecuriterDashboard = () => {
   const [isModalLoading, setIsModalLoading] = useState(false);
 
   // Fetch real recruiter data
-  const fetchDashboardData = useCallback(async (isManual = false) => {
+  const fetchDashboardData = useCallback(async (isManual = false, { silent = false } = {}) => {
     try {
       if (isManual) {
         setIsRefreshing(true);
-      } else {
+      } else if (!silent) {
         setLoading(true);
       }
 
@@ -176,6 +181,26 @@ const RecuriterDashboard = () => {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async load
     void fetchDashboardData(false);
+
+    const unsubscribe = subscribeOpportunityRemoved(() => {
+      void fetchDashboardData(false, { silent: true });
+    });
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void fetchDashboardData(false, { silent: true });
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    return () => {
+      unsubscribe();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
   }, [fetchDashboardData]);
 
   // Handlers
@@ -338,7 +363,7 @@ const RecuriterDashboard = () => {
     } finally {
       setIsModalLoading(false);
     }
-  }, [activeModal, navigate]);
+  }, [activeModal, navigate, basePath]);
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6 w-full max-w-7xl mx-auto pb-8 sm:pb-12">
@@ -350,6 +375,27 @@ const RecuriterDashboard = () => {
 
       {/* 2. Enterprise Verification Banner */}
       <VerificationBanner />
+
+      {/* Admin-deleted posts banner with reasons */}
+      <DeletedOpportunitiesBanner
+        deletedItems={opportunities.filter(
+          (item) => item.status === "Deleted by Admin" || item.rawStatus === "DELETED"
+        )}
+        onViewItem={(item) => {
+          const targetId = item.id || item._id;
+          const targetPath = item.isInternship
+            ? `${basePath}/internships/details`
+            : `${basePath}/jobs/details`;
+          navigate(targetPath, {
+            state: {
+              jobData: item.rawItem || item,
+              jobId: targetId,
+              internshipData: item.rawItem || item,
+              internshipId: targetId,
+            },
+          });
+        }}
+      />
 
       {/* 3. Top 4 Stats Cards */}
       <DashboardStats stats={stats} loading={loading} />

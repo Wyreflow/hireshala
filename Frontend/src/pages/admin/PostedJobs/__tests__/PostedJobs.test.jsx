@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import toast from 'react-hot-toast';
 import PostedJobs from '../PostedJobs';
-import { getAdminJobs, updateAdminJobStatus } from '../../../../services/admin/admin-jobs';
+import { getAdminJobs, updateAdminJobStatus, deleteAdminJob } from '../../../../services/admin/admin-jobs';
 
 vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn() },
@@ -11,6 +11,7 @@ vi.mock('react-hot-toast', () => ({
 vi.mock('../../../../services/admin/admin-jobs', () => ({
   getAdminJobs: vi.fn(),
   updateAdminJobStatus: vi.fn(),
+  deleteAdminJob: vi.fn(),
 }));
 
 vi.mock('../components/StatsSection', () => ({
@@ -18,7 +19,7 @@ vi.mock('../components/StatsSection', () => ({
 }));
 
 vi.mock('../components/JobsTable', () => ({
-  default: ({ jobs, onStatusChange, isLoading }) => (
+  default: ({ jobs, onStatusChange, onDeletePost, isLoading }) => (
     <div>
       <span data-testid="loading">{String(isLoading)}</span>
       {jobs.map((job) => (
@@ -28,7 +29,8 @@ vi.mock('../components/JobsTable', () => ({
       ))}
       <button onClick={() => onStatusChange('j1', 'Live')}>approve</button>
       <button onClick={() => onStatusChange('j1', 'Recheck')}>recheck</button>
-      <button onClick={() => onStatusChange('j1', 'Deleted')}>deleted</button>
+      <button onClick={() => onStatusChange('j1', 'Archived')}>unsupported</button>
+      <button onClick={() => onDeletePost?.('j1', 'Fake posting details')}>delete</button>
     </div>
   ),
 }));
@@ -126,16 +128,30 @@ describe('PostedJobs page', () => {
     expect(toast.success).toHaveBeenCalledWith('Job status updated to "Recheck"');
   });
 
+  it('soft-deletes a job with reason and removes it from the active table', async () => {
+    getAdminJobs.mockResolvedValue({ success: true, data: { data: [backendJob()] } });
+    deleteAdminJob.mockResolvedValue({ success: true, data: { data: { status: 'DELETED' } } });
+
+    render(<PostedJobs />);
+    await screen.findByTestId('status-j1');
+
+    fireEvent.click(screen.getByText('delete'));
+
+    await waitFor(() => expect(screen.queryByTestId('status-j1')).toBeNull());
+    expect(deleteAdminJob).toHaveBeenCalledWith('j1', 'Fake posting details');
+    expect(toast.success).toHaveBeenCalledWith('Job post deleted successfully');
+  });
+
   it('rejects labels the backend does not support without calling the API', async () => {
     getAdminJobs.mockResolvedValue({ success: true, data: { data: [backendJob()] } });
 
     render(<PostedJobs />);
     await screen.findByTestId('status-j1');
 
-    fireEvent.click(screen.getByText('deleted'));
+    fireEvent.click(screen.getByText('unsupported'));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('"Deleted" is not supported yet')
+      expect(toast.error).toHaveBeenCalledWith('"Archived" is not supported yet')
     );
     expect(updateAdminJobStatus).not.toHaveBeenCalled();
   });

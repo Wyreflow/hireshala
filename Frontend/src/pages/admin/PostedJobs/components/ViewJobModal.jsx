@@ -10,6 +10,7 @@ export default function ViewJobModal({
   onClose,
   job,
   onStatusChange,
+  onDeletePost,
   onOpenApplications,
 }) {
   // Normalize responsibilities: preserve HTML strings intact; otherwise normalize plain-text bullets
@@ -379,6 +380,7 @@ export default function ViewJobModal({
           isLive={isLive}
           deleteConfirmMessage="Are you sure you want to delete this job post?"
           onStatusChange={onStatusChange}
+          onDeletePost={onDeletePost}
           onClose={onClose}
         />
       </div>

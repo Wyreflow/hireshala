@@ -19,10 +19,12 @@ const OpportunityCard = ({
   const displayWorkMode = parseFieldString(item.workMode, "Remote");
 
   const statusStr = String(item.status || item.rawStatus || "").toLowerCase();
+  const isItemDeleted = statusStr === "deleted" || statusStr.includes("deleted");
   const isItemUnderReview = statusStr.includes("review");
   const isItemDraft = statusStr === "draft";
   const isItemRejected = statusStr.includes("reject");
-  const isItemActive = !isItemUnderReview && !isItemDraft && !isItemRejected && (statusStr === "active" || statusStr === "published");
+  const isItemActive = !isItemDeleted && !isItemUnderReview && !isItemDraft && !isItemRejected && (statusStr === "active" || statusStr === "published");
+  const deletionReason = item.deletionReason || item.rawJob?.deletionReason || "";
 
   const displayType =
     item.type?.toLowerCase() === "internship" || item.isInternship
@@ -47,7 +49,11 @@ const OpportunityCard = ({
         {/* Badges Row */}
         <div className="flex items-center gap-2 mt-1.5">
           {/* Status Badge */}
-          {isItemUnderReview ? (
+          {isItemDeleted ? (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/60">
+              Deleted by Admin
+            </span>
+          ) : isItemUnderReview ? (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/60">
               Under Review
             </span>
@@ -108,6 +114,12 @@ const OpportunityCard = ({
             {applicationsCount} Applications
           </button>
         </div>
+
+        {isItemDeleted && deletionReason && (
+          <div className="mt-2.5 rounded-lg bg-rose-50 border border-rose-200/80 px-3 py-1.5 text-xs text-rose-800">
+            <span className="font-semibold">Deleted by Admin — Reason:</span> {deletionReason}
+          </div>
+        )}
       </div>
 
       {/* Right Column: Action Buttons */}

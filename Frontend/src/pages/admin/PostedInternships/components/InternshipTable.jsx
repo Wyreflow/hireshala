@@ -68,6 +68,7 @@ const parseDate = (dStr) => {
 export default function InternshipTable({
   internships = [],
   onStatusChange,
+  onDeletePost,
   isLoading = false,
   statusTabs = DECIDED_STATUS_TABS,
 }) {
@@ -668,6 +669,7 @@ export default function InternshipTable({
         onClose={() => setIsViewModalOpen(false)}
         internship={selectedInternship}
         onStatusChange={onStatusChange}
+        onDeletePost={onDeletePost}
         onOpenApplications={(item) => {
           setIsViewModalOpen(false);
           handleOpenApplicationsModal(item);

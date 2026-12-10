@@ -48,3 +48,23 @@ export async function getAdminJobApplicants(jobId) {
     return ApiResponseMessage.err(error);
   }
 }
+
+/**
+ * Soft-delete a posted job with an admin deletion reason.
+ * Endpoint: PATCH /api/v1/admin/jobs/:jobId/delete
+ * @param {string} jobId
+ * @param {string} reason
+ */
+export async function deleteAdminJob(jobId, reason) {
+  try {
+    const response = await PrivateApi.patch(
+      `/admin/jobs/${jobId}/delete`,
+      { reason },
+      { skipToast: true },
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    console.error(`Failed to delete job ${jobId}:`, error);
+    return ApiResponseMessage.err(error);
+  }
+}
