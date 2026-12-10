@@ -21,7 +21,7 @@ export default function ManagerPagination({
       onPageChange={onPageChange}
       onRowsPerPageChange={handleSizeChange}
       pageSizeOptions={[5, 10, 25, 50]}
-      itemLabel="enquiries"
+      itemLabel="managers"
     />
   );
 }
