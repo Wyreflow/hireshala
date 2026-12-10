@@ -282,6 +282,7 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
       return {
         jobId: itemIdStr,
         jobTitle: item.title,
+        createdAt: item.createdAt || null,
         companyName: item.companyName || "Managed Hiring",
         category: item.category || defaultCat,
         status: item.status || "Active",
@@ -386,7 +387,7 @@ export const createManagedHrAccount = async (data = {}) => {
   // regardless of isModified() state (e.g. when re-saving an existing user).
   const hashedPassword = await bcrypt.hash(plainPassword, 12);
 
-  // Find or create user Ã¢â‚¬â€ write the pre-hashed password directly via native
+  // Find or create user ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â write the pre-hashed password directly via native
   // MongoDB driver to avoid any Mongoose validator / hook interference.
   let user = await User.findOne({ email: normalizedEmail });
 
@@ -578,7 +579,7 @@ export const updateManagedHrAccount = async (recruiterId, data = {}) => {
     }
   }
 
-  // Update password if provided Ã¢â‚¬â€ pre-hash via bcrypt to guarantee a proper
+  // Update password if provided ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â pre-hash via bcrypt to guarantee a proper
   // 60-char hash stored in MongoDB, bypassing Mongoose pre-save hook issues.
   if (data.password && String(data.password).trim().length >= 6) {
     const plain = String(data.password).trim();
@@ -832,7 +833,7 @@ export const findManagedHrActivity = async () => {
       category: jobInfo?.category || (app.applicationType === "JOB" ? "Fresher jobs" : "Internships"),
       assignedHr: jobInfo?.hrName || "HR Recruiter",
       payment: 299,
-      formattedPayment: "Ã¢â€šÂ¹299",
+      formattedPayment: "ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹299",
       dateTime: app.createdAt ? new Date(app.createdAt).toISOString().replace("T", " ").slice(0, 16) : "",
       upiId: candidate.email ? `${candidate.email.split("@")[0]}@upi` : `user${idx + 1}@upi`,
       paymentMethod: "UPI",
