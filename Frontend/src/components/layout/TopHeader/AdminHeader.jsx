@@ -239,12 +239,12 @@ export default function AdminHeader({ toggleSidebar }) {
           {/* Left Section */}
           <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-4 lg:gap-5">
 
-            {/* Desktop Menu */}
+            {/* Tablet Menu (sidebar is fixed open on lg+ desktop) */}
             <button
               type="button"
               onClick={toggleSidebar}
               aria-label="Toggle sidebar"
-              className="hidden shrink-0 items-center justify-center text-[#64748B] transition hover:text-[#012C95] md:flex"
+              className="hidden shrink-0 items-center justify-center text-[#64748B] transition hover:text-[#012C95] md:flex lg:hidden"
             >
               <Menu className="h-[23px] w-[23px]" strokeWidth={2} />
             </button>
