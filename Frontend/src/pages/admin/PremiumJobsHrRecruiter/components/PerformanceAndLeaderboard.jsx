@@ -132,14 +132,31 @@ const PerformanceAndLeaderboard = memo(function PerformanceAndLeaderboard({
         ? paidActivity.filter((a) => String(a.interviewStatus || "").toLowerCase() === "pending").length
         : 0;
 
-      // Category breakdown from real postings across hrAccounts
+      // Category breakdown from real postings across hrAccounts filtered by period
       let internshipsCount = 0;
       let fresherCount = 0;
       let experiencedCount = 0;
 
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const startOfYear = new Date(now.getFullYear(), 0, 1);
+
+      const matchesSelectedPeriod = (jobItem) => {
+        if (pLower === "all time") return true;
+        const rawDate = jobItem?.createdAt || jobItem?.postedDate || jobItem?.datePosted;
+        if (!rawDate) return true;
+        const posted = new Date(rawDate);
+        if (Number.isNaN(posted.getTime())) return true;
+        if (pLower === "today") return posted >= startOfToday;
+        if (pLower === "this month") return posted >= startOfMonth;
+        if (pLower === "this year") return posted >= startOfYear;
+        return true;
+      };
+
       hrAccounts.forEach((hr) => {
         const jobs = Array.isArray(hr.postedJobs) ? hr.postedJobs : [];
-        jobs.forEach((j) => {
+        jobs.filter(matchesSelectedPeriod).forEach((j) => {
           const cat = String(j.category || j.title || "").toLowerCase();
           if (cat.includes("intern")) internshipsCount++;
           else if (cat.includes("fresh")) fresherCount++;
@@ -157,28 +174,28 @@ const PerformanceAndLeaderboard = memo(function PerformanceAndLeaderboard({
           name: "Internships",
           count: internshipsCount,
           percentage: calcPct(internshipsCount),
-          amount: `₹${(internshipsCount * 299).toLocaleString("en-IN")}`,
+          amount: `â‚¹${(internshipsCount * 299).toLocaleString("en-IN")}`,
         },
         {
           id: "freshers",
           name: "Fresher jobs",
           count: fresherCount,
           percentage: calcPct(fresherCount),
-          amount: `₹${(fresherCount * 299).toLocaleString("en-IN")}`,
+          amount: `â‚¹${(fresherCount * 299).toLocaleString("en-IN")}`,
         },
         {
           id: "experienced",
           name: "Experienced jobs",
           count: experiencedCount,
           percentage: calcPct(experiencedCount),
-          amount: `₹${(experiencedCount * 299).toLocaleString("en-IN")}`,
+          amount: `â‚¹${(experiencedCount * 299).toLocaleString("en-IN")}`,
         },
       ];
 
       const topHr = sortedHrs[0];
       const topAlert =
         topHr && topHr.apps > 0
-          ? `${topHr.name} is leading ${pLower} with ${topHr.apps} paid applications (₹${topHr.amount.toLocaleString("en-IN")}).`
+          ? `${topHr.name} is leading ${pLower} with ${topHr.apps} paid applications (â‚¹${topHr.amount.toLocaleString("en-IN")}).`
           : `No paid applications recorded for ${pLower} yet.`;
 
       const leadingCategory = [...categories].sort((a, b) => b.count - a.count)[0];
@@ -349,7 +366,7 @@ const PerformanceAndLeaderboard = memo(function PerformanceAndLeaderboard({
                   Payment amount
                 </span>
                 <span className="font-medium text-slate-700 text-sm">
-                  ₹{summaryData.summary.paymentAmount}
+                  â‚¹{summaryData.summary.paymentAmount}
                 </span>
               </div>
 
@@ -425,7 +442,7 @@ const PerformanceAndLeaderboard = memo(function PerformanceAndLeaderboard({
                     </div>
                     <div className="text-right">
                       <span className="font-medium text-slate-700 text-xs">
-                        {cat.count} · {cat.percentage}%
+                        {cat.count} Â· {cat.percentage}%
                       </span>
                     </div>
                   </div>
@@ -497,7 +514,7 @@ const PerformanceAndLeaderboard = memo(function PerformanceAndLeaderboard({
                       {hr.apps} apps
                     </span>
                     <span className="text-xs font-normal text-slate-500 min-w-[65px] text-right">
-                      ₹{hr.amount.toLocaleString("en-IN")}
+                      â‚¹{hr.amount.toLocaleString("en-IN")}
                     </span>
                   </div>
                 </div>
