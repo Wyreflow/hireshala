@@ -106,7 +106,19 @@ app.use(
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
-app.use(compression());
+app.use(
+  compression({
+    filter: (req, res) => {
+      if (
+        req.path.endsWith("/events/stream") ||
+        res.getHeader("Content-Type") === "text/event-stream"
+      ) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  })
+);
 
 app.use(express.json({ limit: "10mb" }));
 

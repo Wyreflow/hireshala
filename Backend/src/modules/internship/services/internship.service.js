@@ -410,7 +410,13 @@ export const updateInternshipService = async (
 
     const isAdminManaged = isManagedHiringRecruiter(recruiter);
 
-
+    if (internship.status === INTERNSHIP_STATUS.DELETED) {
+      throw new ApiError(
+        400,
+        "Deleted internships cannot be modified.",
+        CODES.NOT_EDITABLE,
+      );
+    }
 
     if (
       !isAdminManaged &&

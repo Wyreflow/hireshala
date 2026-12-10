@@ -22,6 +22,10 @@ import { sendPreferenceEmail } from "../../../email-preferences/services/prefere
 import opportunityPublishedTemplate from "../../../../templates/emails/opportunity-published.template.js";
 
 import logger from "../../../../config/logger.config.js";
+import {
+  emitOpportunityRemoved,
+  notifyRecruiterPostDeleted,
+} from "../../../job/events/opportunity.events.js";
 
 export const getAllJobsService = async (query) => {
   const jobQuery = buildJobQuery(query);
@@ -216,6 +220,51 @@ export const updateJobStatusService = async (jobId, status) => {
       });
     }
   }
+
+  return updatedJob;
+};
+
+/* -------------------------------------------------------------------------- */
+/*                         Delete Job Post (Soft Delete)                      */
+/* -------------------------------------------------------------------------- */
+
+export const deleteAdminJobService = async (jobId, reason, adminUserId = null) => {
+  const job = await jobRepository.findJobById(jobId);
+
+  if (!job) {
+    throw new ApiError(404, "Job not found");
+  }
+
+  if (job.status === JOB_STATUS.DELETED) {
+    throw new ApiError(400, "Job post is already deleted");
+  }
+
+  const trimmedReason = String(reason || "").trim();
+  const updatedJob = await jobRepository.updateJob(jobId, {
+    status: JOB_STATUS.DELETED,
+    publishedAt: null,
+    deletionReason: trimmedReason,
+    deletedAt: new Date(),
+    deletedBy: adminUserId,
+  });
+
+  if (!updatedJob) {
+    throw new ApiError(500, "Failed to delete job post");
+  }
+
+  emitOpportunityRemoved({
+    opportunityType: "JOB",
+    id: String(updatedJob._id),
+    status: JOB_STATUS.DELETED,
+  });
+
+  await notifyRecruiterPostDeleted({
+    recruiterId: job.recruiterId,
+    opportunityType: "JOB",
+    opportunityId: updatedJob._id,
+    title: job.title,
+    reason: trimmedReason,
+  });
 
   return updatedJob;
 };

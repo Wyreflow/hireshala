@@ -24,6 +24,7 @@ import {
   validateUpdateJobBody,
   validateCreateJobBody,
 } from "../validations/job.validation.js";
+import { subscribeOpportunityEventsController } from "../events/opportunity.events.js";
 
 //======================permissions=======================//
 import { allowRecruiter , allowRecruiterOrAdmin } from "../permissions/job.permissions.js";
@@ -135,6 +136,7 @@ router.get("/", validatePublicJobQuery, getPublicJobsController);
  *         description: Public job filter options fetched successfully
  */
 router.get("/filters", getPublicJobFiltersController);
+router.get("/events/stream", subscribeOpportunityEventsController);
 
 /**
  * @swagger

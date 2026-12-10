@@ -88,6 +88,8 @@ const RecruiterJobBaseSelect = `
   postingPlan
   plan
   isPaid
+  deletionReason
+  deletedAt
 `;
 
 const RecruiterJobDetailSelect = `
@@ -99,6 +101,8 @@ const RecruiterJobDetailSelect = `
   postingPlan
   plan
   isPaid
+  deletionReason
+  deletedAt
 `;
 
 /* -------------------------------------------------------------------------- */
