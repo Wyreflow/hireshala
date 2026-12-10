@@ -108,6 +108,8 @@ export default defineConfig({
       "src/pages/Candidate/Onboarding/Components/DobPicker.jsx",
       "src/hooks/useManagedHiringData.js",
       "src/pages/landing_page/managedhiring/ManagedHiringList.jsx",
+      "src/utils/helper/resumeUrlValidator.js",
+      "src/pages/Candidate/Onboarding/steps/ResumeUpload.jsx",
 
     ],
       exclude: [

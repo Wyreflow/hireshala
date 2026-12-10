@@ -1,6 +1,80 @@
 const INVALID_FILE_EXTS = new Set([
   "pdf", "doc", "docx", "txt", "rtf", "odt", "png", "jpg", "jpeg", "gif", "zip", "rar", "tar", "gz"
 ]);
+const GOOGLE_DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
+const GOOGLE_DRIVE_ID_REGEX = /^[a-zA-Z0-9_-]{10,120}$/;
+
+export const isGoogleDriveUrl = (urlStr) => {
+  if (!urlStr || typeof urlStr !== "string") return false;
+  let trimmed = urlStr.trim();
+  if (!trimmed) return false;
+  if (!/^https?:\/\//i.test(trimmed)) {
+    trimmed = `https://${trimmed}`;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return GOOGLE_DRIVE_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+};
+
+const validateGoogleDriveUrl = (parsed) => {
+  const hostname = parsed.hostname.toLowerCase();
+  const pathname = parsed.pathname || "";
+
+  if (!GOOGLE_DRIVE_HOSTS.has(hostname)) {
+    return null;
+  }
+
+  if (
+    /\/folders\//i.test(pathname) ||
+    /^\/drive\/(u\/\d+\/)?(my-drive|shared-drives|recent|starred|trash)?\/?$/i.test(pathname) ||
+    pathname === "/"
+  ) {
+    return {
+      isValid: false,
+      formatted: parsed.href,
+      message: "Please enter a direct Google Drive resume file link, not a folder or Drive homepage.",
+    };
+  }
+
+  let fileId = "";
+  if (hostname === "drive.google.com") {
+    const fileMatch = /^\/file\/d\/([^/]+)(?:\/(?:view|edit|preview)?)?\/?$/i.exec(pathname);
+    if (fileMatch) {
+      fileId = fileMatch[1];
+    } else if (/^\/(open|uc)\/?$/i.test(pathname)) {
+      fileId = parsed.searchParams.get("id") || "";
+    } else {
+      return {
+        isValid: false,
+        formatted: parsed.href,
+        message: "Unsupported Google Drive URL. Please share a valid file link (e.g. https://drive.google.com/file/d/FILE_ID/view).",
+      };
+    }
+  } else if (hostname === "docs.google.com") {
+    const docMatch = /^\/document\/d\/([^/]+)(?:\/.*)?$/i.exec(pathname);
+    if (!docMatch) {
+      return {
+        isValid: false,
+        formatted: parsed.href,
+        message: "Unsupported Google Docs URL. Please share a valid Google Docs resume link.",
+      };
+    }
+    fileId = docMatch[1];
+  }
+
+  if (!GOOGLE_DRIVE_ID_REGEX.test(fileId)) {
+    return {
+      isValid: false,
+      formatted: parsed.href,
+      message: "Invalid Google Drive file ID. Please copy the full shareable file link.",
+    };
+  }
+
+  return { isValid: true, formatted: parsed.href, message: "" };
+};
 
 export const isIpOrLocalhost = (urlStr) => {
   if (!urlStr || typeof urlStr !== "string") return false;
@@ -92,6 +166,11 @@ export const sanitizeAndValidateUrl = (urlStr) => {
         formatted: trimmed,
         message: "Please enter a valid website URL."
       };
+    }
+
+    const driveCheck = validateGoogleDriveUrl(parsed);
+    if (driveCheck) {
+      return driveCheck;
     }
 
     return { isValid: true, formatted: parsed.href, message: "" };

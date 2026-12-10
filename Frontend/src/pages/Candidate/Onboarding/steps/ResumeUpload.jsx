@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Link2,
   Globe,
@@ -21,7 +21,7 @@ import {
   updateCandidateSkills,
   getCandidateProfile,
 } from "../../../../services/candidate/candidateServices";
-import { sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValidator";
+import { isGoogleDriveUrl, sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValidator";
 import { useProfilePercentage } from "../hooks/useProfilePercentage";
 import { useSubmitHandler } from "../hooks/useSubmitHandler";
 
@@ -57,6 +57,7 @@ const ResumeUpload = () => {
 
   const { percentage, setPercentage } = useProfilePercentage();
   const { isLoading, handleSubmit } = useSubmitHandler();
+  const isSubmittingRef = useRef(false);
 
   const navigate = useNavigate();
 
@@ -283,34 +284,48 @@ const ResumeUpload = () => {
   };
 
   const handleSubmitResume = async () => {
+    if (isLoading || isSubmittingRef.current) return;
+
     const validUrl = validateUrl(resumeUrl);
     if (!validUrl) return;
 
     const { valid: skillsValid, finalSkills } = resolveLatestSkills();
     if (!skillsValid) return;
 
-    await handleSubmit(
-      async () => {
-        const resumeRes = await uploadCandidateResume(validUrl);
-        if (!resumeRes?.success) return resumeRes;
+    isSubmittingRef.current = true;
+    try {
+      await handleSubmit(
+        async () => {
+          const resumeRes = await uploadCandidateResume(validUrl);
+          if (!resumeRes?.success) return resumeRes;
 
-        const skillsRes = await updateCandidateSkills(finalSkills);
-        if (!skillsRes?.success) return skillsRes;
+          const skillsRes = await updateCandidateSkills(finalSkills);
+          if (!skillsRes?.success) return skillsRes;
 
-        return skillsRes;
-      },
-      {
-        message: "Resume URL and skills saved successfully!",
-        callback: (data) => {
-          const payload = data?.data || data || {};
-          const updatedPercentage =
-            payload?.profileCompletionPercentage || percentage || 85;
-          setPercentage(updatedPercentage);
-
-          navigate("/student/dashboard");
+          return skillsRes;
         },
-      },
-    );
+        {
+          message: "Resume URL and skills saved successfully!",
+          callback: (data) => {
+            const payload = data?.data || data || {};
+            const updatedPercentage =
+              payload?.profileCompletionPercentage || percentage || 85;
+            setPercentage(updatedPercentage);
+
+            navigate("/student/dashboard");
+          },
+        },
+        (err) => {
+          const backendMsg =
+            err?.response?.data?.message ||
+            err?.message ||
+            "Unable to verify resume URL. Please check the link and try again.";
+          setError(backendMsg);
+        },
+      );
+    } finally {
+      isSubmittingRef.current = false;
+    }
   };
 
   return (
@@ -351,7 +366,7 @@ const ResumeUpload = () => {
             </div>
 
             {error && (
-              <p className="mt-2 text-xs font-semibold text-red-500">{error}</p>
+              <p role="alert" className="mt-2 text-xs font-semibold text-red-500">{error}</p>
             )}
           </div>
 
@@ -528,6 +543,7 @@ const ResumeUpload = () => {
             onClick={handleSubmitResume}
             onBack={() => navigate("/career-preferences")}
             isLoading={isLoading}
+            loadingText={isGoogleDriveUrl(resumeUrl) ? "Verifying..." : "Saving..."}
           />
         </section>
       </div>
