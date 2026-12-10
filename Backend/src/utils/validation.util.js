@@ -29,6 +29,28 @@ export const objectIdSchema = z.string().refine((value) => mongoose.Types.Object
   message: "Invalid ObjectId",
 });
 
+export const EMAIL_SYNTAX_REGEX =
+  /^[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
+
+/** Validates standard email syntax (local part <= 64, total <= 254, valid domain labels & alphabetic TLD). */
+export const isValidEmailSyntax = (value) => {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 254) return false;
+  const [localPart] = trimmed.split("@");
+  return Boolean(localPart && localPart.length <= 64 && EMAIL_SYNTAX_REGEX.test(trimmed));
+};
+
+/** Reusable Zod email field schema that trims whitespace, lowercases, and enforces valid email syntax. */
+export const validEmailSchema = (message = "Enter a valid email address") =>
+  z
+    .string({ error: message })
+    .trim()
+    .toLowerCase()
+    .max(254, message)
+    .pipe(z.email(message))
+    .refine(isValidEmailSyntax, message);
+
 export const parseRequestPart = (schema, key) => (req, res, next) => {
   const result = schema.safeParse(req[key]);
 
