@@ -52,6 +52,9 @@ const OpportunityCard = memo(function OpportunityCard({
   const isStudentPortal =
     pathname.startsWith("/student") &&
     !pathname.includes("/student/opportunities/explore");
+  const isPremiumPage =
+    pathname.includes("premium-opportunities") ||
+    pathname.includes("managed");
 
   const getToUrl = () => {
     const oppId = opportunity._id || opportunity.id || slug;
@@ -144,28 +147,41 @@ const OpportunityCard = memo(function OpportunityCard({
           "
         />
 
-        {/* Work Mode */}
-        <span
-          className="
-            inline-flex
-            h-[24px]
-            items-center
-            justify-center
-            rounded-[6px]
-            border
-            border-white
-            bg-white/60
-            px-2
-            text-[10px]
-            font-bold
-            uppercase
-            tracking-[0.4px]
-            text-[#2563EB]
-            whitespace-nowrap
-          "
-        >
-          {workMode || "HYBRID"}
-        </span>
+        {/* Opportunity Type (Premium Grid) & Work Mode */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isPremiumPage && (
+            <span
+              className={`inline-flex h-[24px] items-center justify-center rounded-[6px] border px-2 text-[10px] font-bold uppercase tracking-[0.4px] whitespace-nowrap ${
+                isJob
+                  ? "border-indigo-200/80 bg-indigo-50/90 text-indigo-700"
+                  : "border-emerald-200/80 bg-emerald-50/90 text-emerald-700"
+              }`}
+            >
+              {isJob ? "Job" : "Internship"}
+            </span>
+          )}
+          <span
+            className="
+              inline-flex
+              h-[24px]
+              items-center
+              justify-center
+              rounded-[6px]
+              border
+              border-white
+              bg-white/60
+              px-2
+              text-[10px]
+              font-bold
+              uppercase
+              tracking-[0.4px]
+              text-[#2563EB]
+              whitespace-nowrap
+            "
+          >
+            {workMode || "HYBRID"}
+          </span>
+        </div>
       </div>
 
       {/* ================= BADGE ================= */}
