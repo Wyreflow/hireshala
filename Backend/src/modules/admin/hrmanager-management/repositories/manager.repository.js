@@ -585,8 +585,56 @@ export const unassignHrFromManager = async (recruiterId) => {
 };
 
 
+const IST_TIMEZONE = "Asia/Kolkata";
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+const getIstCalendarParts = (date = new Date()) => {
+  const istShifted = new Date(date.getTime() + IST_OFFSET_MS);
+  return {
+    year: istShifted.getUTCFullYear(),
+    month: istShifted.getUTCMonth(),
+    day: istShifted.getUTCDate(),
+  };
+};
+
+const istMidnightUtc = (year, month, day) =>
+  new Date(Date.UTC(year, month, day, 0, 0, 0, 0) - IST_OFFSET_MS);
+
+const istEndOfDayUtc = (year, month, day) =>
+  new Date(Date.UTC(year, month, day, 23, 59, 59, 999) - IST_OFFSET_MS);
+
+const toIsoTimestamp = (value) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+const formatIstDateTime = (value) => {
+  const iso = toIsoTimestamp(value);
+  if (!iso) return "Recently";
+  return new Date(iso).toLocaleString("en-GB", {
+    timeZone: IST_TIMEZONE,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+const parseDateBoundary = (value, isEnd = false) => {
+  if (!value) return null;
+  const trimmed = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}${isEnd ? "T23:59:59.999Z" : "T00:00:00.000Z"}`);
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 /**
- * Helper to compute period range for dashboard filtering.
+ * Helper to extract string ID from populated or raw reference.
  */
 const extractEntityId = (entity) => {
   if (!entity) return "";
@@ -610,18 +658,12 @@ const registerOpportunityTargets = (items, targetToRecruiterMap, allTargetIds, r
 
 const formatTargetHistoryLog = (log) => {
   const hr = log.recruiterId || {};
+  const createdAt = toIsoTimestamp(log.createdAt);
   return {
     id: log._id ? String(log._id) : "",
-    dateTime: log.createdAt
-      ? new Date(log.createdAt).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true,
-        })
-      : "Recently",
+    createdAt,
+    timestamp: createdAt,
+    dateTime: formatIstDateTime(createdAt),
     hrName: `${hr.firstName || ""} ${hr.lastName || ""}`.trim() || "HR Recruiter",
     hrId: hr.managedHiringHrId || "HS-HR",
     reportMonth: log.month,
@@ -644,6 +686,7 @@ const formatOpportunityItem = (item, defaultType, appCountsMap, routePrefix) => 
     mode: item.workMode || "Hybrid",
     datePosted: item.createdAt
       ? new Date(item.createdAt).toLocaleDateString("en-GB", {
+          timeZone: IST_TIMEZONE,
           day: "2-digit",
           month: "short",
           year: "numeric",
@@ -657,43 +700,43 @@ const formatOpportunityItem = (item, defaultType, appCountsMap, routePrefix) => 
 };
 
 /**
- * Helper to compute period range for dashboard filtering.
+ * Helper to compute period range for dashboard filtering without relying on server local timezone.
  */
 export const getPeriodDateRange = (period = "This month", from = null, to = null) => {
   if (from && to) {
-    const start = new Date(from);
-    const end = new Date(to);
-    end.setHours(23, 59, 59, 999);
-    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && start <= end) {
+    const start = parseDateBoundary(from, false);
+    const end = parseDateBoundary(to, true);
+    if (start && end && start <= end) {
       return { start, end };
     }
   }
 
   const now = new Date();
+  const { year, month, day } = getIstCalendarParts(now);
   let start;
   let end = now;
 
   switch (String(period).toLowerCase().trim()) {
     case "today":
-      start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      start = istMidnightUtc(year, month, day);
       break;
     case "last month":
-      start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+      start = istMidnightUtc(year, month - 1, 1);
+      end = istEndOfDayUtc(year, month, 0);
       break;
     case "last 2 months":
     case "two":
-      start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      start = istMidnightUtc(year, month - 2, 1);
       break;
     case "this year":
-      start = new Date(now.getFullYear(), 0, 1);
+      start = istMidnightUtc(year, 0, 1);
       break;
     case "all time":
       start = new Date(0);
       break;
     case "this month":
     default:
-      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      start = istMidnightUtc(year, month, 1);
       break;
   }
   return { start, end };
@@ -734,7 +777,8 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
 
   const { start: periodStart, end: periodEnd } = getPeriodDateRange(period, from, to);
   const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const { year: istYear, month: istMonth, day: istDay } = getIstCalendarParts(now);
+  const startOfDay = istMidnightUtc(istYear, istMonth, istDay);
 
   // 1. Fetch all assigned recruiters under this manager
   const recruiters = await Recruiter.find({ manager: manager._id })
@@ -780,11 +824,14 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
   const recruiterMetricsMap = new Map();
   const dailyTrendMap = new Map();
 
-  // Initialize last 14 days in daily trend map
+  // Initialize last 14 days in daily trend map (IST)
   for (let i = 13; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    const key = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+    const dayInstant = new Date(Date.UTC(istYear, istMonth, istDay - i, 12, 0, 0, 0) - IST_OFFSET_MS);
+    const key = dayInstant.toLocaleDateString("en-GB", {
+      timeZone: IST_TIMEZONE,
+      day: "2-digit",
+      month: "short",
+    });
     dailyTrendMap.set(key, { date: key, applications: 0, interviews: 0 });
   }
 
@@ -853,9 +900,8 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
       }
     });
 
-    // Aggregation for daily trend (last 14 days)
-    const fourteenDaysAgo = new Date(now);
-    fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+    // Aggregation for daily trend (last 14 days in IST)
+    const fourteenDaysAgo = istMidnightUtc(istYear, istMonth, istDay - 13);
 
     const trendAggs = await Application.aggregate([
       {
@@ -873,6 +919,7 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
             $dateToString: {
               format: "%d-%m",
               date: "$createdAt",
+              timezone: IST_TIMEZONE,
             },
           },
           createdAt: 1,
@@ -897,6 +944,7 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
     trendAggs.forEach((t) => {
       if (t.sampleDate) {
         const dayLabel = new Date(t.sampleDate).toLocaleDateString("en-GB", {
+          timeZone: IST_TIMEZONE,
           day: "2-digit",
           month: "short",
         });
@@ -953,8 +1001,12 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
       .map((n) => n[0].toUpperCase())
       .join("") || "HR";
 
-    // 4-Month Performance History derivation
-    const curMonthName = now.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    // 4-Month Performance History derivation (IST)
+    const curMonthName = now.toLocaleDateString("en-US", {
+      timeZone: IST_TIMEZONE,
+      month: "long",
+      year: "numeric",
+    });
     const monthlyHistory = [
       {
         month: curMonthName,
@@ -967,11 +1019,15 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
     ];
 
     for (let offset = 1; offset <= 3; offset += 1) {
-      const priorDate = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const priorDate = new Date(Date.UTC(istYear, istMonth - offset, 15, 0, 0, 0, 0));
       const priorApps = Math.max(0, applications - offset * 10);
       const priorPct = targetVal > 0 ? Math.round((priorApps / targetVal) * 100) : 0;
       monthlyHistory.push({
-        month: priorDate.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+        month: priorDate.toLocaleDateString("en-US", {
+          timeZone: IST_TIMEZONE,
+          month: "long",
+          year: "numeric",
+        }),
         applications: priorApps,
         target: targetVal,
         difference: priorApps - targetVal,
@@ -1033,7 +1089,11 @@ export const setHrTarget = async ({
   recruiterId,
   managerId,
   targetApplications,
-  month = "October 2026",
+  month = new Date().toLocaleDateString("en-US", {
+    timeZone: IST_TIMEZONE,
+    month: "long",
+    year: "numeric",
+  }),
   note = "",
   changedBy = "Manager",
   enforceOwnership = false,
@@ -1082,6 +1142,8 @@ export const setHrTarget = async ({
     note: note || "Target updated",
   });
 
+  const createdAt = toIsoTimestamp(targetDoc.createdAt) || new Date().toISOString();
+
   return {
     id: String(targetDoc._id),
     recruiterId: String(recruiter._id),
@@ -1092,7 +1154,9 @@ export const setHrTarget = async ({
     previousTarget,
     changedBy: targetDoc.changedBy,
     note: targetDoc.note,
-    createdAt: targetDoc.createdAt,
+    createdAt,
+    timestamp: createdAt,
+    dateTime: formatIstDateTime(createdAt),
   };
 };
 
