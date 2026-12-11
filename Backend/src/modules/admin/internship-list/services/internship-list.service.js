@@ -7,6 +7,7 @@ import {
   getAdminInternshipStats,
   getAdminInternshipById,
   updateAdminInternshipStatus,
+  softDeleteAdminInternship,
   getUsersForInternshipNotifications,
 } from "../repositories/internship-list.repository.js";
 
@@ -18,6 +19,10 @@ import { sendPreferenceEmail } from "../../../email-preferences/services/prefere
 
 import opportunityPublishedTemplate from "../../../../templates/emails/opportunity-published.template.js";
 import { invalidatePublicListCache } from "../../../internship/utils/internship.cache.js";
+import {
+  emitOpportunityRemoved,
+  notifyRecruiterPostDeleted,
+} from "../../../job/events/opportunity.events.js";
 
 const ALLOWED_INTERNSHIP_TRANSITIONS = {
   [INTERNSHIP_STATUS.DRAFT]: [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED],
@@ -281,4 +286,59 @@ try {
 
     throw error;
   }
+};
+
+/* -------------------------------------------------------------------------- */
+/*                  Delete Admin Internship (Soft Delete)                     */
+/* -------------------------------------------------------------------------- */
+
+export const deleteAdminInternshipService = async (
+  internshipId,
+  reason,
+  adminUserId = null,
+) => {
+  const existingInternship = await getAdminInternshipById(internshipId);
+
+  if (!existingInternship) {
+    throw new ApiError(404, "Internship not found.");
+  }
+
+  if (existingInternship.status === INTERNSHIP_STATUS.DELETED) {
+    throw new ApiError(400, "Internship post is already deleted.");
+  }
+
+  const trimmedReason = String(reason || "").trim();
+  const deletedInternship = await softDeleteAdminInternship(internshipId, {
+    reason: trimmedReason,
+    deletedBy: adminUserId,
+  });
+
+  if (!deletedInternship) {
+    throw new ApiError(500, "Failed to delete internship post.");
+  }
+
+  try {
+    await invalidatePublicListCache();
+  } catch (cacheError) {
+    logger.error("Failed to invalidate public internship cache after delete", {
+      internshipId,
+      message: cacheError.message,
+    });
+  }
+
+  emitOpportunityRemoved({
+    opportunityType: "INTERNSHIP",
+    id: String(deletedInternship._id),
+    status: INTERNSHIP_STATUS.DELETED,
+  });
+
+  await notifyRecruiterPostDeleted({
+    recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
+    opportunityType: "INTERNSHIP",
+    opportunityId: deletedInternship._id,
+    title: existingInternship.title,
+    reason: trimmedReason,
+  });
+
+  return deletedInternship;
 };

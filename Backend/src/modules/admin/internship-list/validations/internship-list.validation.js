@@ -156,6 +156,14 @@ export const adminInternshipStatusUpdateSchema = z.object({
   ),
 });
 
+export const adminInternshipDeleteSchema = z.object({
+  reason: z
+    .string({ error: "Deletion reason is required" })
+    .trim()
+    .min(5, "Deletion reason must be at least 5 characters")
+    .max(500, "Deletion reason cannot exceed 500 characters"),
+});
+
 /* -------------------------------------------------------------------------- */
 /*                         Validation Middleware                              */
 /* -------------------------------------------------------------------------- */
@@ -224,5 +232,10 @@ export const validateAdminInternshipParams = parseRequestPart(
  */
 export const validateAdminInternshipStatusUpdate = parseRequestPart(
   adminInternshipStatusUpdateSchema,
+  "body",
+);
+
+export const validateAdminInternshipDelete = parseRequestPart(
+  adminInternshipDeleteSchema,
   "body",
 );

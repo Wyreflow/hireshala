@@ -48,6 +48,14 @@ const updateJobStatusSchema = z.object({
   status: z.preprocess(normalizeEnum, z.enum([JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED , JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD]))
 })
 
+const deleteJobBodySchema = z.object({
+  reason: z
+    .string({ error: "Deletion reason is required" })
+    .trim()
+    .min(5, "Deletion reason must be at least 5 characters")
+    .max(500, "Deletion reason cannot exceed 500 characters"),
+});
+
 const parseRequestPart = (schema, key) => (req, res, next) => {
     const result = schema.safeParse(req[key]);
 
@@ -69,3 +77,4 @@ const parseRequestPart = (schema, key) => (req, res, next) => {
 export const validateJobQuery = parseRequestPart(jobQuerySchema, "query");
 export const validateJobParams = parseRequestPart(jobIdSchema, "params");
 export const validateJobBody = parseRequestPart(updateJobStatusSchema, "body");
+export const validateDeleteJobBody = parseRequestPart(deleteJobBodySchema, "body");

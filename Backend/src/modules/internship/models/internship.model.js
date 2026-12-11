@@ -19,6 +19,7 @@ export const INTERNSHIP_STATUS = Object.freeze({
   CLOSED: "CLOSED",
   ON_HOLD: "ON_HOLD",
   PENDING_PAYMENT: "PENDING_PAYMENT",
+  DELETED: "DELETED",
 });
 
 // Drafts may be saved incomplete. Every other status needs the full listing.
@@ -246,6 +247,24 @@ const internshipSchema = new mongoose.Schema(
       enum: Object.values(INTERNSHIP_STATUS),
       default: INTERNSHIP_STATUS.DRAFT,
       index: true,
+    },
+
+    deletionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
 
     publishedAt: {

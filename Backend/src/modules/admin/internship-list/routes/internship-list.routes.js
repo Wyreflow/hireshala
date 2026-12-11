@@ -4,6 +4,7 @@ import {
   getAdminInternshipsController,
   getAdminInternshipDetailsController,
   updateAdminInternshipStatusController,
+  deleteAdminInternshipController,
 } from "../controllers/internship-list.controller.js";
 
 import { getInternshipApplicantsController } from "../controllers/internship-applicants.controller.js";
@@ -12,6 +13,7 @@ import {
   validateAdminInternshipListQuery,
   validateAdminInternshipParams,
   validateAdminInternshipStatusUpdate,
+  validateAdminInternshipDelete,
 } from "../validations/internship-list.validation.js";
 
 
@@ -258,6 +260,13 @@ router.patch(
   validateAdminInternshipParams,
   validateAdminInternshipStatusUpdate,
   updateAdminInternshipStatusController,
+);
+
+router.patch(
+  "/:id/delete",
+  validateAdminInternshipParams,
+  validateAdminInternshipDelete,
+  deleteAdminInternshipController,
 );
 
 export default router;

@@ -306,6 +306,10 @@ export const updateJobService = async (jobId, updateData, user) => {
 
     const currentStatus = job.status;
 
+    if (currentStatus === JOB_STATUS.DELETED) {
+      throw new ApiError(400, "Deleted jobs cannot be modified.");
+    }
+
     if (
       !isAdminManaged &&
       ![JOB_STATUS.DRAFT, JOB_STATUS.REJECTED, JOB_STATUS.PENDING_PAYMENT].includes(currentStatus) &&
