@@ -11,7 +11,6 @@ import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/co
 import ROLES from "../../../../constants/roles.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import {
-  isValidEmailSyntax,
   isValidManagedHrEmail,
   normalizeEmail,
 } from "../../../../utils/validation.util.js";
@@ -534,7 +533,7 @@ export const createManagedHrAccount = async (data = {}) => {
  * Update an existing Managed Hiring HR Account.
  */
 export const updateManagedHrAccount = async (recruiterId, data = {}) => {
-  if (data.email !== undefined && !isValidEmailSyntax(data.email)) {
+  if (data.email !== undefined && !isValidManagedHrEmail(data.email)) {
     throw new ApiError(400, "Enter a valid email address");
   }
 
@@ -559,7 +558,7 @@ export const updateManagedHrAccount = async (recruiterId, data = {}) => {
   }
 
   if (data.email !== undefined) {
-    if (!isValidEmailSyntax(data.email)) {
+    if (!isValidManagedHrEmail(data.email)) {
       throw new ApiError(400, "Enter a valid email address");
     }
     const normalizedEmail = normalizeEmail(data.email);

@@ -613,3 +613,62 @@ test("getMasterDashboardService and getMasterDashboardController work end-to-end
   assert.equal(res.body.success, true);
   assert.equal(res.body.data.modelWiseBusiness.length, 6);
 });
+
+test("Corporate Launchpad chart computes equal percentages/values for equal counts, proportional for distinct, and 0 for zero", () => {
+  const now = new Date("2026-12-05T09:00:00.000Z");
+
+  // Case 1: Registered = 2, Approved = 2, Paid = 1
+  const payloadEqualRegApp = buildMasterDashboardPayload(
+    {
+      launchpadApplications: [
+        { _id: oid(), applicationStatus: "SUBMITTED", reviewStatus: "ACCEPTED", submittedAt: now },
+        { _id: oid(), applicationStatus: "SUBMITTED", reviewStatus: "ACCEPTED", submittedAt: now },
+      ],
+      launchpadEnrollments: [
+        { _id: oid(), status: "ONGOING", payments: [{ verification: "Verified" }], createdAt: now },
+      ],
+    },
+    { now }
+  );
+  const lpCard1 = cardById(payloadEqualRegApp.modelWiseBusiness, "corporate-launchpad");
+  assert.deepEqual(
+    lpCard1.chart.items.map((i) => ({ label: i.label, value: i.value, valueText: i.valueText, percent: i.percent })),
+    [
+      { label: "Registered", value: 2, valueText: "2", percent: 100 },
+      { label: "Approved", value: 2, valueText: "2", percent: 100 },
+      { label: "Paid", value: 1, valueText: "1", percent: 50 },
+    ]
+  );
+
+  // Case 2: All equal (2, 2, 2)
+  const payloadAllEqual = buildMasterDashboardPayload(
+    {
+      launchpadApplications: [
+        { _id: oid(), applicationStatus: "SUBMITTED", reviewStatus: "ACCEPTED", submittedAt: now },
+        { _id: oid(), applicationStatus: "SUBMITTED", reviewStatus: "ACCEPTED", submittedAt: now },
+      ],
+      launchpadEnrollments: [
+        { _id: oid(), status: "ONGOING", payments: [{ verification: "Verified" }], createdAt: now },
+        { _id: oid(), status: "ONGOING", payments: [{ verification: "Verified" }], createdAt: now },
+      ],
+    },
+    { now }
+  );
+  const lpCard2 = cardById(payloadAllEqual.modelWiseBusiness, "corporate-launchpad");
+  assert.deepEqual(
+    lpCard2.chart.items.map((i) => i.percent),
+    [100, 100, 100]
+  );
+
+  // Case 3: All zero (0, 0, 0)
+  const payloadZero = buildMasterDashboardPayload({}, { now });
+  const lpCard3 = cardById(payloadZero.modelWiseBusiness, "corporate-launchpad");
+  assert.deepEqual(
+    lpCard3.chart.items.map((i) => ({ value: i.value, percent: i.percent })),
+    [
+      { value: 0, percent: 0 },
+      { value: 0, percent: 0 },
+      { value: 0, percent: 0 },
+    ]
+  );
+});

@@ -819,7 +819,9 @@ const buildModelWiseCards = (ctx) => {
   const lpEnquiriesCount =
     ctx.enquiryChannels.find((c) => c.id === "corporate-launchpad")?.total || 0;
   const deployDays = lpPricing?.deploymentCommitment ?? 60;
-  const maxLpStage = Math.max(periodLpApps.length, approvedLpApps, lpCompletedCandidates, 1);
+  const lpTotalCount = periodLpApps.length;
+  const lpChartMax = Math.max(lpTotalCount, approvedLpApps, lpCompletedCandidates, 0);
+  const toLpPercent = (val) => (lpChartMax > 0 ? Math.round((val / lpChartMax) * 100) : 0);
 
   return [
     {
@@ -1026,20 +1028,23 @@ const buildModelWiseCards = (ctx) => {
         items: [
           {
             label: "Registered",
-            valueText: periodLpApps.length.toLocaleString("en-IN"),
-            percent: Math.round((periodLpApps.length / maxLpStage) * 100),
+            value: lpTotalCount,
+            valueText: lpTotalCount.toLocaleString("en-IN"),
+            percent: toLpPercent(lpTotalCount),
             color: "#0B2E7A",
           },
           {
             label: "Approved",
+            value: approvedLpApps,
             valueText: approvedLpApps.toLocaleString("en-IN"),
-            percent: Math.round((approvedLpApps.length > 0 ? (approvedLpApps / maxLpStage) * 100 : 0)),
+            percent: toLpPercent(approvedLpApps),
             color: "#1D63ED",
           },
           {
             label: "Paid",
+            value: lpCompletedCandidates,
             valueText: lpCompletedCandidates.toLocaleString("en-IN"),
-            percent: Math.round((lpCompletedCandidates / maxLpStage) * 100),
+            percent: toLpPercent(lpCompletedCandidates),
             color: "#10B981",
           },
         ],

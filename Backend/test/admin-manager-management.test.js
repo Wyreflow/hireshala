@@ -1171,3 +1171,54 @@ test("managerService portal methods execute and wrap errors cleanly", async () =
     Target.find = origTargetFind;
   }
 });
+
+test("createManagerSchema and updateManagerSchema enforce 4-digit year and valid calendar expiry dates", () => {
+  const baseInput = {
+    fullName: "Rohan Verma",
+    email: "rohan.v@example.com",
+    mobileNumber: "9876543210",
+    password: "Password@123",
+    confirmPassword: "Password@123",
+    status: "active",
+  };
+
+  for (const goodDate of ["2026-12-31", "2027-01-15", "2030-06-30", "2028-02-29"]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...baseInput, expiryDate: goodDate }).success,
+      true,
+      `expected createManagerSchema to accept ${goodDate}`
+    );
+    assert.equal(
+      updateManagerSchema.safeParse({ expiryDate: goodDate }).success,
+      true,
+      `expected updateManagerSchema to accept ${goodDate}`
+    );
+  }
+
+  for (const badDate of [
+    "26-12-31",
+    "202-12-31",
+    "0026-12-31",
+    "0202-12-31",
+    "20267-12-31",
+    "202600-12-31",
+    "abcd-12-31",
+    "20ab-12-31",
+    "20@6-12-31",
+    "2026-02-29",
+    "2026-02-30",
+    "2026-04-31",
+    "2026-13-01",
+  ]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...baseInput, expiryDate: badDate }).success,
+      false,
+      `expected createManagerSchema to reject ${badDate}`
+    );
+    assert.equal(
+      updateManagerSchema.safeParse({ expiryDate: badDate }).success,
+      false,
+      `expected updateManagerSchema to reject ${badDate}`
+    );
+  }
+});

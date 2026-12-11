@@ -1,27 +1,19 @@
 import { z } from "zod";
 import {
-  isValidEmailSyntax,
   isValidManagedHrEmail,
   normalizeEmail,
 } from "../../../../utils/validation.util.js";
 
-const createManagedHrEmailSchema = z
+const managedHrEmailSchema = z
   .string({ error: "Enter a valid email address" })
   .transform((value) => normalizeEmail(value))
   .refine((value) => isValidManagedHrEmail(value), {
     message: "Enter a valid email address",
   });
 
-const updateManagedHrEmailSchema = z
-  .string({ error: "Enter a valid email address" })
-  .transform((value) => normalizeEmail(value))
-  .refine((value) => isValidEmailSyntax(value), {
-    message: "Enter a valid email address",
-  });
-
 export const createManagedHrAccountSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
-  email: createManagedHrEmailSchema,
+  email: managedHrEmailSchema,
   mobile: z.string().trim().min(7, "Mobile number must be at least 7 digits"),
   role: z.string().trim().optional().default("Talent Acquisition HR"),
   password: z.string().min(6, "Password must be at least 6 characters").optional(),
@@ -34,7 +26,7 @@ export const createManagedHrAccountSchema = z.object({
 
 export const updateManagedHrAccountSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100).optional(),
-  email: updateManagedHrEmailSchema.optional(),
+  email: managedHrEmailSchema.optional(),
   mobile: z.string().trim().min(7, "Mobile number must be at least 7 digits").optional(),
   role: z.string().trim().optional(),
   hrId: z.string().trim().optional(),
