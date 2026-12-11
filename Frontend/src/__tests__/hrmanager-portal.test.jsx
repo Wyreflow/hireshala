@@ -9,6 +9,17 @@ import NeedsAttentionCard from "../pages/hrmanagerportal/components/NeedsAttenti
 import HRLeaderboard from "../pages/hrmanagerportal/components/HRLeaderboard";
 import ManagerAnalyticsCharts from "../pages/hrmanagerportal/components/ManagerAnalyticsCharts";
 
+const getTargetProgress = (applications, target) => {
+  const apps = Number(applications);
+  const tgt = Number(target);
+  const safeApps = Number.isFinite(apps) ? Math.max(0, apps) : 0;
+  const safeTarget = Number.isFinite(tgt) ? Math.max(0, tgt) : 0;
+  if (safeTarget <= 0) return { completionPct: 0, progressWidthPct: 0 };
+  const rawPct = (safeApps / safeTarget) * 100;
+  const completionPct = Math.min(100, Math.max(0, Math.round(rawPct)));
+  return { completionPct, progressWidthPct: completionPct };
+};
+
 const mockGetHrJobPosts = vi.fn().mockResolvedValue([]);
 
 vi.mock("../services/admin/managerManagementService", () => ({
@@ -107,6 +118,57 @@ describe("HR Manager Portal Components", () => {
     fireEvent.click(timelineBtn);
     expect(screen.getByText(/Daily Application Inflow & Interview Volume/i)).toBeInTheDocument();
     expect(screen.getByText(/Range:/i)).toBeInTheDocument();
+  });
+
+  it("getTargetProgress calculates completion consistently and clamps safely", () => {
+    expect(getTargetProgress(25, 100)).toEqual({ completionPct: 25, progressWidthPct: 25 });
+    expect(getTargetProgress(100, 100)).toEqual({ completionPct: 100, progressWidthPct: 100 });
+    expect(getTargetProgress(150, 100)).toEqual({ completionPct: 100, progressWidthPct: 100 });
+    expect(getTargetProgress(0, 100)).toEqual({ completionPct: 0, progressWidthPct: 0 });
+    expect(getTargetProgress(10, 0)).toEqual({ completionPct: 0, progressWidthPct: 0 });
+    expect(getTargetProgress(10, null)).toEqual({ completionPct: 0, progressWidthPct: 0 });
+    expect(getTargetProgress(undefined, undefined)).toEqual({ completionPct: 0, progressWidthPct: 0 });
+    expect(getTargetProgress("abc", 100)).toEqual({ completionPct: 0, progressWidthPct: 0 });
+  });
+
+  it("Target vs Actual shows matching percentage and progress width and updates", () => {
+    const { rerender, container } = render(
+      <ManagerAnalyticsCharts
+        hrList={[{ id: "hr-1", name: "Aman", applications: 40, target: 100 }]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Target vs Actual/i }));
+    expect(screen.getAllByText("40%").length).toBeGreaterThan(0);
+    let bar = container.querySelector('[data-testid="target-progress-bar"]');
+    expect(bar.style.width).toBe("40%");
+
+    rerender(<ManagerAnalyticsCharts hrList={[{ id: "hr-1", name: "Aman", applications: 100, target: 100 }]} />);
+    expect(screen.getAllByText("100%").length).toBeGreaterThan(0);
+    bar = container.querySelector('[data-testid="target-progress-bar"]');
+    expect(bar.style.width).toBe("100%");
+
+    rerender(<ManagerAnalyticsCharts hrList={[{ id: "hr-1", name: "Aman", applications: 130, target: 100 }]} />);
+    expect(screen.getAllByText("100%").length).toBeGreaterThan(0);
+    bar = container.querySelector('[data-testid="target-progress-bar"]');
+    expect(bar.style.width).toBe("100%");
+  });
+
+  it("Target vs Actual handles zero/missing target without invalid width", () => {
+    const { container } = render(
+      <ManagerAnalyticsCharts
+        hrList={[
+          { id: "hr-1", name: "Zero Target", applications: 10, target: 0 },
+          { id: "hr-2", name: "Missing Target", applications: 5 },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Target vs Actual/i }));
+    const bars = container.querySelectorAll('[data-testid="target-progress-bar"]');
+    expect(bars).toHaveLength(2);
+    bars.forEach((bar) => expect(bar.style.width).toBe("0%"));
+    expect(screen.getAllByText("0%").length).toBeGreaterThan(0);
   });
 
   it("SetTargetModal handles target input and submit", async () => {

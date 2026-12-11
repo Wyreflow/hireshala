@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+﻿import { useState, useMemo } from 'react';
 import {
   TrendingUp,
   BarChart3,
@@ -33,6 +33,25 @@ const getProgressBarClass = (isCompleted, isAttention) => {
   return 'bg-gradient-to-r from-blue-600 to-indigo-600';
 };
 
+const getTargetProgress = (applications, target) => {
+  const apps = Number(applications);
+  const tgt = Number(target);
+  const safeApps = Number.isFinite(apps) ? Math.max(0, apps) : 0;
+  const safeTarget = Number.isFinite(tgt) ? Math.max(0, tgt) : 0;
+
+  if (safeTarget <= 0) {
+    return { completionPct: 0, progressWidthPct: 0 };
+  }
+
+  const rawPct = (safeApps / safeTarget) * 100;
+  const completionPct = Math.min(100, Math.max(0, Math.round(rawPct)));
+
+  return {
+    completionPct,
+    progressWidthPct: completionPct,
+  };
+};
+
 export default function ManagerAnalyticsCharts({
   hrList = [],
   dailyTrend = [],
@@ -57,7 +76,6 @@ export default function ManagerAnalyticsCharts({
   const [quickPreset, setQuickPreset] = useState('14days'); // '7days' | '14days' | 'month' | '30days' | 'custom'
 
   const teamList = Array.isArray(hrList) ? hrList : [];
-  const maxTarget = Math.max(1, ...teamList.map((h) => Math.max(h.target || 0, h.applications || 0)));
 
   // Quick preset handler
   const handleQuickPreset = (preset) => {
@@ -271,14 +289,13 @@ export default function ManagerAnalyticsCharts({
             ) : (
               <div className="space-y-3.5">
                 {teamList.map((hr) => {
-                  const apps = hr.applications || 0;
-                  const target = hr.target || 0;
-                  const pct = target > 0 ? Math.round((apps / target) * 100) : 0;
-                  const barWidthPct = Math.min(100, Math.round((apps / maxTarget) * 100));
-                  const targetMarkerPct = Math.min(100, Math.round((target / maxTarget) * 100));
+                  const apps = Number(hr.applications ?? 0) || 0;
+                  const target = Number(hr.target ?? 0) || 0;
+                  const { completionPct, progressWidthPct } = getTargetProgress(apps, target);
+                  const targetMarkerPct = target > 0 ? 100 : 0;
 
-                  const isCompleted = pct >= 100;
-                  const isAttention = pct < 80;
+                  const isCompleted = completionPct >= 100;
+                  const isAttention = completionPct < 80;
 
                   return (
                     <div
@@ -316,7 +333,7 @@ export default function ManagerAnalyticsCharts({
                             ) : (
                               <AlertCircle size={11} />
                             )}
-                            {pct}%
+                            {completionPct}%
                           </span>
                         </div>
                       </div>
@@ -325,11 +342,12 @@ export default function ManagerAnalyticsCharts({
                       <div className="relative w-full h-2.5 bg-slate-100 rounded-full overflow-visible">
                         {/* Applications Bar */}
                         <div
+                          data-testid="target-progress-bar"
                           className={`h-full rounded-full transition-all duration-500 ${getProgressBarClass(
                             isCompleted,
                             isAttention
                           )}`}
-                          style={{ width: `${Math.max(3, barWidthPct)}%` }}
+                          style={{ width: `${progressWidthPct}%` }}
                         />
 
                         {/* Target Marker Indicator */}
