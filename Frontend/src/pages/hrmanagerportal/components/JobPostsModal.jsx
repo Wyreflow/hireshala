@@ -3,28 +3,99 @@ import { X, ExternalLink, Building2, Loader2 } from 'lucide-react';
 import companyLogo from '../../../assets/images/company_logo.svg';
 import { getHrJobPosts } from '../../../services/admin/managerManagementService';
 
+const toDisplayText = (value, fallback = '—') => {
+  if (value === null || value === undefined || value === '') return fallback;
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return fallback;
+};
+
+const formatLocation = (location) => {
+  if (!location) return '—';
+  if (typeof location === 'string') return location;
+  if (typeof location === 'object') {
+    return [location.city, location.state, location.country].filter(Boolean).join(', ') || '—';
+  }
+  return '—';
+};
+
+const formatDate = (value) => {
+  if (!value) return '—';
+  if (typeof value === 'string') {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+    return value;
+  }
+  return '—';
+};
+
+const normalizeJobPost = (job = {}, index = 0) => {
+  const company = job?.company;
+  const companyName =
+    typeof company === 'string'
+      ? company
+      : company?.organizationName || company?.name || company?.companyName || job?.companyName || '—';
+
+  const rawLink = job?.link ?? job?.url ?? job?.jobUrl ?? job?.applyLink;
+  const link = typeof rawLink === 'string' && rawLink.trim() ? rawLink : '#';
+
+  return {
+    id: job?.id || job?._id || job?.jobId || `job-post-${index}`,
+    title: toDisplayText(job?.title ?? job?.jobTitle ?? job?.role, 'Untitled role'),
+    company: toDisplayText(companyName, '—'),
+    type: toDisplayText(job?.type ?? job?.jobType ?? job?.employmentType ?? job?.category, '—'),
+    location: formatLocation(job?.location ?? job?.jobLocation),
+    mode: toDisplayText(job?.mode ?? job?.workMode ?? job?.workplaceType, '—'),
+    datePosted: formatDate(job?.datePosted ?? job?.postedDate ?? job?.createdAt),
+    applications: Number(job?.applications ?? job?.applicationCount ?? job?.applicantsCount ?? 0) || 0,
+    interviews: Number(job?.interviews ?? job?.interviewCount ?? job?.interviewsCount ?? 0) || 0,
+    status: toDisplayText(job?.status ?? job?.jobStatus, '—'),
+    link,
+  };
+};
+
+const normalizeJobPosts = (posts) =>
+  (Array.isArray(posts) ? posts : []).map((post, index) => normalizeJobPost(post, index));
+
 export default function JobPostsModal({ isOpen = true, onClose, hr }) {
-  const [jobPosts, setJobPosts] = useState(hr?.jobPosts || []);
+  const [jobPosts, setJobPosts] = useState(() => normalizeJobPosts(hr?.jobPosts));
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadPosts() {
       if (!hr) return;
-      if (Array.isArray(hr.jobPosts) && hr.jobPosts.length > 0) {
-        setJobPosts(hr.jobPosts);
+
+      const hrKey = hr?.id || hr?.hrId || hr?._id;
+      const hasEmbeddedPosts = Array.isArray(hr?.jobPosts);
+      setLoadError('');
+      setJobPosts(normalizeJobPosts(hr?.jobPosts));
+
+      if (hasEmbeddedPosts && hr.jobPosts.length > 0) {
+        setIsLoading(false);
+        return;
+      }
+
+      if (!hrKey) {
+        setIsLoading(false);
         return;
       }
 
       try {
         setIsLoading(true);
-        const posts = await getHrJobPosts(hr.id || hr.hrId || hr._id);
-        if (isMounted && Array.isArray(posts)) {
-          setJobPosts(posts);
-        }
+        const posts = await getHrJobPosts(hrKey);
+        if (!isMounted) return;
+        setJobPosts(normalizeJobPosts(posts));
       } catch (err) {
+        if (!isMounted) return;
         console.warn('Could not fetch HR opportunities:', err?.message);
+        setLoadError('Unable to load job posts right now.');
+        setJobPosts([]);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -46,6 +117,16 @@ export default function JobPostsModal({ isOpen = true, onClose, hr }) {
               <Loader2 size={16} className="animate-spin text-blue-600" />
               <span>Loading real-time opportunities...</span>
             </div>
+          </td>
+        </tr>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <tr>
+          <td colSpan={10} className="py-8 text-center text-rose-500">
+            {loadError}
           </td>
         </tr>
       );
@@ -109,8 +190,8 @@ export default function JobPostsModal({ isOpen = true, onClose, hr }) {
         <td className="py-3 px-4 whitespace-nowrap">
           <a
             href={job.link || '#'}
-            target="_blank"
-            rel="noreferrer"
+            target={job.link && job.link !== '#' ? '_blank' : undefined}
+            rel={job.link && job.link !== '#' ? 'noreferrer' : undefined}
             className="inline-flex items-center gap-1 font-semibold text-[#003996] hover:text-blue-700 hover:underline"
           >
             View post
