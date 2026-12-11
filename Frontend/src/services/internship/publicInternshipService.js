@@ -18,9 +18,9 @@ export async function getPublicInternships(params = {}) {
  * Get public internship details by ID
  * @param {string} id
  */
-export async function getPublicInternshipById(id) {
+export async function getPublicInternshipById(id, config = {}) {
   try {
-    const response = await API.get(`/internship/${id}`);
+    const response = await API.get(`/internship/${id}`, config);
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);

@@ -58,3 +58,23 @@ export async function getAdminInternshipApplicants(internshipId) {
     return ApiResponseMessage.err(error);
   }
 }
+
+/**
+ * Soft-delete a posted internship with an admin deletion reason.
+ * Endpoint: PATCH /api/v1/admin/internship-list/:id/delete
+ * @param {string} internshipId
+ * @param {string} reason
+ */
+export async function deleteAdminInternship(internshipId, reason) {
+  try {
+    const response = await PrivateApi.patch(
+      `/admin/internship-list/${internshipId}/delete`,
+      { reason },
+      { skipToast: true },
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    console.error(`Failed to delete internship ${internshipId}:`, error);
+    return ApiResponseMessage.err(error);
+  }
+}

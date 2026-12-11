@@ -8,6 +8,7 @@ export default function ViewInternshipModal({
   onClose,
   internship,
   onStatusChange,
+  onDeletePost,
   onOpenApplications,
 }) {
   // Normalize responsibilities: preserve HTML strings intact; otherwise normalize plain-text bullets
@@ -355,6 +356,7 @@ export default function ViewInternshipModal({
           isLive={isLive}
           deleteConfirmMessage="Are you sure you want to delete this internship post?"
           onStatusChange={onStatusChange}
+          onDeletePost={onDeletePost}
           onClose={onClose}
         />
       </div>

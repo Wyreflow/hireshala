@@ -17,7 +17,6 @@ import {
   Banknote,
   Timer,
   Users,
-  Layers,
   Compass,
   CheckCircle2,
   Crown,
@@ -275,7 +274,6 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     isJob ? "" : "mo"
   );
 
-  const departmentDisplay = item.department || item.category || item.jobCategory || "";
   const deadlineDisplay = formatDisplayDate(
     item.deadline || item.applicationDeadline || item.applicationEndDate,
     "Not specified by company"
@@ -470,22 +468,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-2xs">
           <div className="grid grid-cols-2 gap-y-4 gap-x-4 sm:grid-cols-3 sm:gap-y-5 sm:gap-x-6">
 
-            {/* 1. Department */}
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0046BD] border border-blue-100/80">
-                <Layers className="h-4 w-4" strokeWidth={1.8} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Department
-                </p>
-                <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate" title={departmentDisplay || "General"}>
-                  {departmentDisplay || "Not specified by company"}
-                </p>
-              </div>
-            </div>
-
-            {/* 2. Duration */}
+            {/* 1. Duration */}
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100/80">
                 <Timer className="h-4 w-4" strokeWidth={1.8} />

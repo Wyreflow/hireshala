@@ -33,6 +33,7 @@ import {
   extractDatePostedStr,
   extractCompanyName,
 } from "../../../../utils/helper/detailsDataHelper";
+import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
 
 const getAllCandidatesCount = (job) => {
   if (Array.isArray(job.applications)) return job.applications.length;
@@ -176,26 +177,37 @@ const JobDetails = ({ jobDetails }) => {
       ? getRecruiterPostedJobById
       : getRecruiterPostedInternshipById;
 
-    void fetchPrimary(targetJobId)
-      .then((res) => {
-        if (!isMounted) return;
-        const d = res?.data?.data || res?.data;
-        if (res?.success && d && (d._id || d.title)) {
-          setLiveJob(d);
-        } else {
-          return fetchSecondary(targetJobId).then((secRes) => {
-            if (!isMounted) return;
-            const secData = secRes?.data?.data || secRes?.data;
-            if (secRes?.success && secData && (secData._id || secData.title)) {
-              setLiveJob(secData);
-            }
-          });
-        }
-      })
-      .catch(() => {});
+    const refreshDetails = () =>
+      fetchPrimary(targetJobId)
+        .then((res) => {
+          if (!isMounted) return;
+          const d = res?.data?.data || res?.data;
+          if (res?.success && d && (d._id || d.title)) {
+            setLiveJob(d);
+          } else {
+            return fetchSecondary(targetJobId).then((secRes) => {
+              if (!isMounted) return;
+              const secData = secRes?.data?.data || secRes?.data;
+              if (secRes?.success && secData && (secData._id || secData.title)) {
+                setLiveJob(secData);
+              }
+            });
+          }
+        })
+        .catch(() => {});
+
+    void refreshDetails();
+
+    const unsubscribe = subscribeOpportunityRemoved(({ id: removedId }) => {
+      if (!isMounted || !removedId) return;
+      if (String(removedId) === String(targetJobId)) {
+        void refreshDetails();
+      }
+    });
 
     return () => {
       isMounted = false;
+      unsubscribe();
     };
   }, [targetJobId, location.pathname, passedData?.internshipDuration, passedData?.stipend]);
 
@@ -449,6 +461,18 @@ const JobDetails = ({ jobDetails }) => {
           onDelete={handleDelete}
           deleteLabel={isIntern ? "Delete Internship" : "Delete Job"}
         />
+
+        {jobStatus === "DELETED" && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 shadow-2xs">
+            <p className="font-semibold text-rose-800">
+              This {isIntern ? "internship" : "job"} post was deleted by Admin
+            </p>
+            <p className="mt-1 text-xs sm:text-sm text-rose-700">
+              <span className="font-semibold">Reason:</span>{" "}
+              {job.deletionReason || data.deletionReason || "Removed by administrator."}
+            </p>
+          </div>
+        )}
 
         {/* SECTION 2: APPLICATIONS STAT CARDS (5 cards matching Image 3) */}
         <CandidateStatCards

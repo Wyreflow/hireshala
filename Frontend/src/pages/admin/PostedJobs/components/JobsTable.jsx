@@ -89,6 +89,7 @@ const matchesPhoneSearch = (phone, queryLower) => {
 export default function JobsTable({
   jobs = [],
   onStatusChange,
+  onDeletePost,
   isLoading = false,
   statusTabs = DECIDED_STATUS_TABS,
 }) {
@@ -702,6 +703,7 @@ export default function JobsTable({
         onClose={() => setIsViewModalOpen(false)}
         job={selectedJob}
         onStatusChange={onStatusChange}
+        onDeletePost={onDeletePost}
         onOpenApplications={(item) => {
           setIsViewModalOpen(false);
           handleOpenApplicationsModal(item);

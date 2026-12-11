@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import StatsSection from './components/StatsSection';
 import JobsTable from './components/JobsTable';
-import { getAdminJobs, updateAdminJobStatus } from '../../../services/admin/admin-jobs';
+import { getAdminJobs, updateAdminJobStatus, deleteAdminJob } from '../../../services/admin/admin-jobs';
 import { mapBackendJobs, toBackendJobStatus, toUiJobStatus } from './utils/jobMapper';
 import { isInReviewQueue } from '../../../components/admin/common/opportunityStatusTabs';
 
@@ -65,8 +65,20 @@ const JobsPostListing = () => {
         return true;
     };
 
-    // Items still under review or rejected are handled on the Under Review page.
-    const postedJobs = jobs.filter((job) => !isInReviewQueue(job));
+    const handleDeletePost = async (id, reason) => {
+        const res = await deleteAdminJob(id, reason);
+        if (!res.success) {
+            toast.error(res.message || 'Failed to delete job post');
+            return false;
+        }
+
+        setJobs((prev) => prev.filter((item) => item.id !== id));
+        toast.success('Job post deleted successfully');
+        return true;
+    };
+
+    // Items still under review or deleted are handled outside Posted Jobs.
+    const postedJobs = jobs.filter((job) => !isInReviewQueue(job) && job.status !== 'Deleted');
 
     return (
         <div className="w-full max-w-full min-w-0 pb-8 space-y-4">
@@ -92,6 +104,7 @@ const JobsPostListing = () => {
             <JobsTable
                 jobs={postedJobs}
                 onStatusChange={handleStatusChange}
+                onDeletePost={handleDeletePost}
                 isLoading={isLoading}
             />
         </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { getPublicJobs } from "../services/jobs/publicJobService";
 import { formatStipendOrSalary, isDeadlineExpired, getOpportunityDeadline, isManagedOpportunity } from "../utils/helper/opportunityFormatter";
+import { subscribeOpportunityRemoved } from "../utils/opportunityEvents";
 export { isManagedOpportunity };
 
 function isPublishedStatus(j) {
@@ -374,21 +375,23 @@ export function useOpportunities({
 
   useEffect(() => {
     let isMounted = true;
-    const requestId = ++requestIdRef.current;
 
     const baseParams = { limit: 50 };
     if (typeof isManaged === "boolean") {
       baseParams.isManaged = isManaged;
     }
 
-    const loadAllPages = async () => {
+    const loadAllPages = async ({ silent = false } = {}) => {
+      const requestId = ++requestIdRef.current;
       try {
         const res = await fetchFn(baseParams);
         if (!isMounted || requestId !== requestIdRef.current) return;
 
         if (!res?.success) {
-          setApiJobs([]);
-          setError(res?.message || "Unable to load opportunities.");
+          if (!silent) {
+            setApiJobs([]);
+            setError(res?.message || "Unable to load opportunities.");
+          }
           return;
         }
 
@@ -416,10 +419,12 @@ export function useOpportunities({
         setApiJobs(published.map((j) => formatRawOpportunity(j, fetchFn, opportunityType)));
       } catch (requestError) {
         if (!isMounted || requestId !== requestIdRef.current) return;
-        setApiJobs([]);
-        setError(requestError?.message || "Unable to load opportunities.");
+        if (!silent) {
+          setApiJobs([]);
+          setError(requestError?.message || "Unable to load opportunities.");
+        }
       } finally {
-        if (isMounted && requestId === requestIdRef.current) {
+        if (isMounted && !silent && requestId === requestIdRef.current) {
           setIsLoading(false);
         }
       }
@@ -427,8 +432,36 @@ export function useOpportunities({
 
     void loadAllPages();
 
+    const unsubscribeRemoved = subscribeOpportunityRemoved(({ id }) => {
+      if (!isMounted || !id) return;
+      const targetId = String(id);
+      setApiJobs((prev) =>
+        Array.isArray(prev)
+          ? prev.filter(
+              (item) =>
+                String(item.id || "") !== targetId &&
+                String(item._id || "") !== targetId &&
+                String(item.rawJob?._id || "") !== targetId
+            )
+          : prev
+      );
+    });
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void loadAllPages({ silent: true });
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
     return () => {
       isMounted = false;
+      unsubscribeRemoved();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
     };
   }, [fetchFn, opportunityType, isManaged]);
 

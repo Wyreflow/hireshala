@@ -6,12 +6,13 @@
  * The tables, details popups and status actions are the same ones used there.
  */
 import { useState } from 'react';
+import toast from 'react-hot-toast';
 import JobsTable from '../PostedJobs/components/JobsTable';
 import InternshipTable from '../PostedInternships/components/InternshipTable';
 import LoadErrorBanner from '../../../components/admin/common/LoadErrorBanner';
 import UnderReviewStats from './components/UnderReviewStats';
-import { updateAdminJobStatus } from '../../../services/admin/admin-jobs';
-import { updateAdminInternshipStatus } from '../../../services/admin/admin-internships';
+import { updateAdminJobStatus, deleteAdminJob } from '../../../services/admin/admin-jobs';
+import { updateAdminInternshipStatus, deleteAdminInternship } from '../../../services/admin/admin-internships';
 import { toBackendJobStatus, toUiJobStatus } from '../PostedJobs/utils/jobMapper';
 import {
     toBackendInternshipStatus,
@@ -58,6 +59,28 @@ const UnderReview = () => {
         setInternships((prev) =>
             prev.map((item) => (item.id === id ? { ...item, status: updatedStatus } : item))
         );
+        return true;
+    };
+
+    const handleJobDeletePost = async (id, reason) => {
+        const res = await deleteAdminJob(id, reason);
+        if (!res.success) {
+            toast.error(res.message || 'Failed to delete job post');
+            return false;
+        }
+        setJobs((prev) => prev.filter((item) => item.id !== id));
+        toast.success('Job post deleted successfully');
+        return true;
+    };
+
+    const handleInternshipDeletePost = async (id, reason) => {
+        const res = await deleteAdminInternship(id, reason);
+        if (!res.success) {
+            toast.error(res.message || 'Failed to delete internship post');
+            return false;
+        }
+        setInternships((prev) => prev.filter((item) => item.id !== id));
+        toast.success('Internship post deleted successfully');
         return true;
     };
 
@@ -112,6 +135,7 @@ const UnderReview = () => {
                 <JobsTable
                     jobs={queueJobs}
                     onStatusChange={handleJobStatusChange}
+                    onDeletePost={handleJobDeletePost}
                     isLoading={isLoading}
                     statusTabs={REVIEW_STATUS_TABS}
                 />
@@ -119,6 +143,7 @@ const UnderReview = () => {
                 <InternshipTable
                     internships={queueInternships}
                     onStatusChange={handleInternshipStatusChange}
+                    onDeletePost={handleInternshipDeletePost}
                     isLoading={isLoading}
                     statusTabs={REVIEW_STATUS_TABS}
                 />

@@ -14,6 +14,7 @@ const BACKEND_TO_UI_STATUS = {
   ON_HOLD: "On Hold",
   CLOSED: "Closed",
   EXPIRED: "Expired",
+  DELETED: "Deleted",
 };
 
 /**
