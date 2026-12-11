@@ -1,4 +1,4 @@
-﻿import "@testing-library/jest-dom/vitest";
+import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
@@ -8,6 +8,8 @@ import JobPostsModal from "../pages/hrmanagerportal/components/JobPostsModal";
 import NeedsAttentionCard from "../pages/hrmanagerportal/components/NeedsAttentionCard";
 import HRLeaderboard from "../pages/hrmanagerportal/components/HRLeaderboard";
 import ManagerAnalyticsCharts from "../pages/hrmanagerportal/components/ManagerAnalyticsCharts";
+import TargetSettingHistoryTable from "../pages/hrmanagerportal/components/TargetSettingHistoryTable";
+import { formatTargetHistoryDateTime } from "../pages/hrmanagerportal/data/managedHiringPortalData";
 
 const mockGetHrJobPosts = vi.fn().mockResolvedValue([]);
 
@@ -194,6 +196,45 @@ describe("HR Manager Portal Components", () => {
 
     await waitFor(() =>
       expect(screen.getByText(/Unable to load job posts right now/i)).toBeInTheDocument()
+    );
+  });
+
+  it("TargetSettingHistoryTable converts UTC createdAt timestamps to IST instead of using stale UTC dateTime", () => {
+    render(
+      <TargetSettingHistoryTable
+        historyList={[
+          {
+            id: "log-1",
+            createdAt: "2026-12-11T07:30:00.000Z",
+            dateTime: "11 Dec 2026, 07:30 am",
+            hrName: "Ananya Verma",
+            hrId: "HR-101",
+            reportMonth: "December 2026",
+            previousTarget: 100,
+            newTarget: 150,
+            changedBy: "Vikram Sharma",
+            note: "Revised target",
+          },
+          {
+            id: "log-2",
+            dateTime: "10 Dec 2026, 04:15 pm",
+            hrName: "Rohan Das",
+            hrId: "HR-102",
+            reportMonth: "December 2026",
+            previousTarget: 80,
+            newTarget: 120,
+            changedBy: "Vikram Sharma",
+            note: "Legacy string preserved",
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByText(/11 Dec 2026,\s*01:00\s*pm/i)).toBeInTheDocument();
+    expect(screen.queryByText("11 Dec 2026, 07:30 am")).not.toBeInTheDocument();
+    expect(screen.getByText("10 Dec 2026, 04:15 pm")).toBeInTheDocument();
+    expect(formatTargetHistoryDateTime({ dateTime: "2026-12-11T07:30:00.000Z" })).toMatch(
+      /11 Dec 2026,\s*01:00\s*pm/i
     );
   });
 });

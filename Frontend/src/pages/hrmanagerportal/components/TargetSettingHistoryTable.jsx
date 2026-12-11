@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import CommonPagination from '../../../components/admin/common/CommonPagination';
+import { formatTargetHistoryDateTime } from '../data/managedHiringPortalData';
 
 export default function TargetSettingHistoryTable({ historyList = [] }) {
   const [currentPage, setCurrentPage] = useState(1);
@@ -49,7 +50,7 @@ export default function TargetSettingHistoryTable({ historyList = [] }) {
                 paginatedList.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3 px-3.5 font-medium text-slate-800 whitespace-nowrap">
-                      {log.dateTime}
+                      {formatTargetHistoryDateTime(log)}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <p className="font-bold text-slate-900 leading-tight">{log.hrName}</p>
