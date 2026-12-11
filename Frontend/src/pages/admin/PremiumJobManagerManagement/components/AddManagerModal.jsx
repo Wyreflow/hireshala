@@ -1,5 +1,9 @@
-import { useState } from "react";
-import { X, ChevronDown, Loader2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { X, ChevronDown, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  validateManagerExpiryDate,
+  isAllowedExpiryPaste,
+} from "../../../../utils/helper/validation";
 
 export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
   const [formData, setFormData] = useState({
@@ -12,13 +16,24 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
     expiryDate: "",
   });
   const [error, setError] = useState("");
+  const [expiryError, setExpiryError] = useState("");
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const expiryInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
 
   if (!isOpen) return null;
+
+  const passwordLength = formData.password.length;
+  const isPasswordFulfilled = passwordLength >= 8;
+  const showPasswordErrorStyle =
+    !isPasswordFulfilled && (passwordTouched || submitAttempted || passwordLength > 0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setSubmitAttempted(true);
 
     if (!formData.name.trim() || !formData.email.trim() || !formData.mobile.trim()) {
       setError("Please fill out all required fields.");
@@ -27,12 +42,31 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
 
     if (!formData.password || formData.password.length < 8) {
       setError("Password must be at least 8 characters long.");
+      passwordInputRef.current?.focus();
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
       setError("Password and Confirm Password do not match.");
       return;
+    }
+
+    if (expiryInputRef.current?.validity?.badInput) {
+      const msg = "Please enter a complete expiry date with a 4-digit year.";
+      setExpiryError(msg);
+      setError(msg);
+      expiryInputRef.current?.focus();
+      return;
+    }
+
+    if (formData.expiryDate) {
+      const expiryCheck = validateManagerExpiryDate(formData.expiryDate);
+      if (!expiryCheck.valid) {
+        setExpiryError(expiryCheck.message);
+        setError(expiryCheck.message);
+        expiryInputRef.current?.focus();
+        return;
+      }
     }
 
     try {
@@ -59,6 +93,9 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
         confirmPassword: "",
         expiryDate: "",
       });
+      setExpiryError("");
+      setPasswordTouched(false);
+      setSubmitAttempted(false);
       onClose();
     } catch (err) {
       setError(
@@ -88,7 +125,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
         </div>
 
         {/* Form Body matching screenshot */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {error && (
             <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
               {error}
@@ -108,7 +145,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 disabled={isSubmitting}
                 placeholder="e.g. Vikram Sharma"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
                 className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
               />
             </div>
@@ -125,7 +162,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 disabled={isSubmitting}
                 placeholder="e.g. vikram@hireshala.com"
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
                 className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
               />
             </div>
@@ -144,7 +181,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 value={formData.mobile}
                 onChange={(e) => {
                   const cleaned = e.target.value.replace(/\D/g, "").slice(0, 10);
-                  setFormData({ ...formData, mobile: cleaned });
+                  setFormData((prev) => ({ ...prev, mobile: cleaned }));
                 }}
                 className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 font-mono placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
               />
@@ -160,7 +197,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                   id="add-mgr-status"
                   value={formData.status}
                   disabled={isSubmitting}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.value }))}
                   className="w-full h-10 appearance-none pl-3.5 pr-8 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all cursor-pointer bg-white disabled:bg-slate-50"
                 >
                   <option value="Active">Active</option>
@@ -179,18 +216,54 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 Password <span className="text-slate-500">*</span>
               </label>
               <input
+                ref={passwordInputRef}
                 id="add-mgr-password"
                 type="password"
+                autoComplete="new-password"
+                minLength={8}
                 required
                 disabled={isSubmitting}
+                aria-invalid={showPasswordErrorStyle ? "true" : "false"}
+                aria-describedby="add-mgr-password-requirement"
                 placeholder="At least 8 characters"
                 value={formData.password}
                 onChange={(e) => {
-                  setFormData({ ...formData, password: e.target.value });
+                  const nextPassword = e.target.value;
+                  setFormData((prev) => ({ ...prev, password: nextPassword }));
+                  setPasswordTouched(true);
                   if (error) setError("");
                 }}
-                className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
+                onBlur={() => setPasswordTouched(true)}
+                className={`w-full h-10 px-3.5 text-xs sm:text-sm border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 transition-all disabled:bg-slate-50 ${
+                  showPasswordErrorStyle
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                    : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                }`}
               />
+              <p
+                id="add-mgr-password-requirement"
+                data-testid="password-requirement-indicator"
+                data-status={isPasswordFulfilled ? "fulfilled" : "incomplete"}
+                aria-live="polite"
+                className={`mt-1.5 flex items-center gap-1.5 text-[11.5px] font-medium transition-colors ${
+                  isPasswordFulfilled
+                    ? "text-emerald-600"
+                    : showPasswordErrorStyle
+                      ? "text-rose-600"
+                      : "text-slate-500"
+                }`}
+              >
+                {isPasswordFulfilled ? (
+                  <CheckCircle2 size={13} className="shrink-0" aria-hidden="true" />
+                ) : (
+                  <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {isPasswordFulfilled
+                    ? "At least 8 characters fulfilled."
+                    : "At least 8 characters required."}
+                </span>
+              </p>
             </div>
 
             {/* Confirm Password */}
@@ -201,12 +274,14 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
               <input
                 id="add-mgr-confirm-password"
                 type="password"
+                autoComplete="new-password"
                 required
                 disabled={isSubmitting}
                 placeholder="Re-enter password"
                 value={formData.confirmPassword}
                 onChange={(e) => {
-                  setFormData({ ...formData, confirmPassword: e.target.value });
+                  const nextConfirm = e.target.value;
+                  setFormData((prev) => ({ ...prev, confirmPassword: nextConfirm }));
                   if (error) setError("");
                 }}
                 className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
@@ -220,14 +295,71 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
               </label>
               <div className="relative">
                 <input
+                  ref={expiryInputRef}
                   id="add-mgr-expiry"
                   type="date"
+                  min="1900-01-01"
+                  max="9999-12-31"
                   disabled={isSubmitting}
+                  aria-invalid={expiryError ? "true" : "false"}
+                  aria-describedby={expiryError ? "add-mgr-expiry-error" : undefined}
                   value={formData.expiryDate}
-                  onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-                  className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all cursor-pointer disabled:bg-slate-50"
+                  onKeyDown={(e) => {
+                    if (
+                      e.key.length === 1 &&
+                      !e.ctrlKey &&
+                      !e.metaKey &&
+                      !e.altKey &&
+                      !/[\d\-/]/.test(e.key)
+                    ) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData("text") ?? "";
+                    if (!isAllowedExpiryPaste(pasted)) {
+                      e.preventDefault();
+                      setExpiryError(
+                        "Please enter a valid expiry date with a 4-digit year (YYYY-MM-DD)."
+                      );
+                    }
+                  }}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    const badInput = Boolean(e.target.validity?.badInput);
+                    setFormData((prev) => ({ ...prev, expiryDate: nextVal }));
+                    if (nextVal) {
+                      const check = validateManagerExpiryDate(nextVal);
+                      setExpiryError(check.valid ? "" : check.message);
+                    } else if (!badInput) {
+                      setExpiryError("");
+                    }
+                    if (error) setError("");
+                  }}
+                  onBlur={(e) => {
+                    if (e.target.validity?.badInput) {
+                      setExpiryError(
+                        "Please enter a complete expiry date with a 4-digit year."
+                      );
+                    } else if (formData.expiryDate) {
+                      const check = validateManagerExpiryDate(formData.expiryDate);
+                      setExpiryError(check.valid ? "" : check.message);
+                    } else {
+                      setExpiryError("");
+                    }
+                  }}
+                  className={`w-full h-10 px-3.5 text-xs sm:text-sm border rounded-xl text-slate-700 focus:outline-none focus:ring-1 transition-all cursor-pointer disabled:bg-slate-50 ${
+                    expiryError
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                      : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                  }`}
                 />
               </div>
+              {expiryError && (
+                <p id="add-mgr-expiry-error" role="alert" className="text-[11.5px] text-rose-600 mt-1">
+                  {expiryError}
+                </p>
+              )}
             </div>
           </div>
 

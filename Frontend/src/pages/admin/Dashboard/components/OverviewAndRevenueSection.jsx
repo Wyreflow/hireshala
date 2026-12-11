@@ -79,7 +79,12 @@ function MiniModelChart({ chart }) {
 
   if (chart.type === "columns" || chart.type === "funnel") {
     const items = chart.items || [];
-    const maxStepVal = Math.max(...items.map((i) => i.value ?? i.percent ?? 1), 1);
+    const numericValues = items.map((item) => {
+      const candidate = item.value ?? item.percent ?? 0;
+      const num = Number(candidate);
+      return Number.isFinite(num) && num > 0 ? num : 0;
+    });
+    const maxStepVal = Math.max(...numericValues, 0);
 
     return (
       <div className="mt-auto pt-3">
@@ -97,9 +102,11 @@ function MiniModelChart({ chart }) {
 
           <div className="grid grid-cols-3 gap-2 items-end h-24 pt-2">
             {items.map((step, idx) => {
-              const rawVal = step.value ?? step.percent ?? 0;
+              const rawVal = numericValues[idx];
               const heightPct =
-                rawVal > 0 ? Math.max(14, Math.round((rawVal / maxStepVal) * 100)) : 8;
+                maxStepVal > 0 && rawVal > 0
+                  ? Number(((rawVal / maxStepVal) * 100).toFixed(2))
+                  : 0;
               const fallbackColors = ["#1D4ED8", "#2563EB", "#0D9488"];
               const barColor = step.color || fallbackColors[idx % fallbackColors.length];
 
@@ -112,13 +119,15 @@ function MiniModelChart({ chart }) {
                     <span className="text-[10px] font-bold text-slate-800 mb-1 tabular-nums leading-none">
                       {step.valueText}
                     </span>
-                    <div
-                      className="w-full rounded-t-md transition-all duration-300"
-                      style={{
-                        height: `${heightPct}%`,
-                        backgroundColor: rawVal > 0 ? barColor : "#E2E8F0",
-                      }}
-                    />
+                    <div className="w-full flex-1 min-h-0 flex items-end">
+                      <div
+                        className="w-full rounded-t-md transition-all duration-300"
+                        style={{
+                          height: `${heightPct}%`,
+                          backgroundColor: rawVal > 0 ? barColor : "#E2E8F0",
+                        }}
+                      />
+                    </div>
                   </div>
                   <span className="text-[10px] font-medium text-slate-500 mt-1.5 truncate max-w-full">
                     {step.label}

@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { X, Trash2 } from "lucide-react";
 import ExpiryDatePicker from "./ExpiryDatePicker";
 import {
-  isValidEmailSyntax,
+  isValidManagedHrEmail,
   normalizeEmail,
 } from "../../../../utils/helper/validation";
 
@@ -56,7 +56,7 @@ const EditHrModal = memo(function EditHrModal({
 
   if (!isOpen || !hr) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.email.trim() || !formData.mobile.trim()) {
       setError("Please fill in all required fields.");
@@ -64,7 +64,7 @@ const EditHrModal = memo(function EditHrModal({
     }
 
     const normalizedEmail = normalizeEmail(formData.email);
-    if (!isValidEmailSyntax(normalizedEmail)) {
+    if (!isValidManagedHrEmail(normalizedEmail)) {
       const invalidEmailMsg = "Please enter a valid email address.";
       setEmailError(invalidEmailMsg);
       setError(invalidEmailMsg);
@@ -100,8 +100,17 @@ const EditHrModal = memo(function EditHrModal({
       portalExpiry: formData.portalExpiry,
     };
 
-    onSave(updatedRecord);
-    onClose();
+    const result = onSave(updatedRecord);
+    if (result && typeof result.then === "function") {
+      try {
+        await result;
+        onClose();
+      } catch (err) {
+        setError(err?.message || "Failed to update HR account. Please try again.");
+      }
+    } else {
+      onClose();
+    }
   };
 
   return (
@@ -184,7 +193,7 @@ const EditHrModal = memo(function EditHrModal({
                 onChange={(e) => {
                   const nextVal = e.target.value;
                   setFormData((p) => ({ ...p, email: nextVal }));
-                  if (emailError && (!nextVal.trim() || isValidEmailSyntax(nextVal))) {
+                  if (emailError && (!nextVal.trim() || isValidManagedHrEmail(nextVal))) {
                     setEmailError("");
                     if (error === "Please enter a valid email address.") {
                       setError("");
@@ -193,7 +202,7 @@ const EditHrModal = memo(function EditHrModal({
                 }}
                 onBlur={(e) => {
                   const raw = e.target.value;
-                  if (raw.trim() && !isValidEmailSyntax(raw)) {
+                  if (raw.trim() && !isValidManagedHrEmail(raw)) {
                     setEmailError("Please enter a valid email address.");
                   } else {
                     setEmailError("");

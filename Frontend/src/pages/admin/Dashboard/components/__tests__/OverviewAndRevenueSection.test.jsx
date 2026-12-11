@@ -157,4 +157,79 @@ describe("OverviewAndRevenueSection (exact UI layout with live data)", () => {
     fireEvent.click(nextBtn);
     expect(screen.getByText("Collected revenue trajectory (Jul – Dec 2025)")).toBeTruthy();
   });
+
+  it("renders Corporate Launchpad graph heights proportionally, handles equal and zero counts, and updates when data changes", () => {
+    const getLaunchpadCard = (container) => {
+      const heading = Array.from(container.querySelectorAll("h3")).find(
+        (el) => el.textContent === "Corporate Launchpad"
+      );
+      return heading?.closest("div.bg-white");
+    };
+
+    const getBarHeights = (cardEl) => {
+      const bars = {};
+      for (const label of ["Registered", "Approved", "Paid"]) {
+        const labelEl = Array.from(cardEl.querySelectorAll("span")).find(
+          (el) => el.textContent === label
+        );
+        const col = labelEl?.parentElement;
+        const barDiv = col?.querySelector("[style*='height']");
+        bars[label] = barDiv?.style?.height || "";
+      }
+      return bars;
+    };
+
+    const buildSample = (registered, approved, paid) => {
+      const sample = createEmptyMasterDashboardData();
+      const maxVal = Math.max(registered, approved, paid, 0);
+      const pct = (v) => (maxVal > 0 ? Math.round((v / maxVal) * 100) : 0);
+      const lp = sample.modelWiseBusiness.find((c) => c.id === "corporate-launchpad");
+      lp.chart.items = [
+        { label: "Registered", value: registered, valueText: String(registered), percent: pct(registered), color: "#0B2E7A" },
+        { label: "Approved", value: approved, valueText: String(approved), percent: pct(approved), color: "#1D63ED" },
+        { label: "Paid", value: paid, valueText: String(paid), percent: pct(paid), color: "#10B981" },
+      ];
+      return sample;
+    };
+
+    // Case 1: Registered = 2, Approved = 2, Paid = 1 -> Registered === Approved > Paid
+    const { container, rerender } = render(
+      <OverviewAndRevenueSection modelWiseBusiness={buildSample(2, 2, 1).modelWiseBusiness} />
+    );
+    let card = getLaunchpadCard(container);
+    let heights = getBarHeights(card);
+    expect(heights.Registered).toBe("100%");
+    expect(heights.Approved).toBe("100%");
+    expect(heights.Paid).toBe("50%");
+
+    // Case 2: All equal (2, 2, 2) -> all equal heights
+    rerender(
+      <OverviewAndRevenueSection modelWiseBusiness={buildSample(2, 2, 2).modelWiseBusiness} />
+    );
+    card = getLaunchpadCard(container);
+    heights = getBarHeights(card);
+    expect(heights.Registered).toBe("100%");
+    expect(heights.Approved).toBe("100%");
+    expect(heights.Paid).toBe("100%");
+
+    // Case 3: Distinct proportional values (100, 10, 1) -> strictly proportional
+    rerender(
+      <OverviewAndRevenueSection modelWiseBusiness={buildSample(100, 10, 1).modelWiseBusiness} />
+    );
+    card = getLaunchpadCard(container);
+    heights = getBarHeights(card);
+    expect(heights.Registered).toBe("100%");
+    expect(heights.Approved).toBe("10%");
+    expect(heights.Paid).toBe("1%");
+
+    // Case 4: Zero values (0, 0, 0) -> 0% without division-by-zero errors
+    rerender(
+      <OverviewAndRevenueSection modelWiseBusiness={buildSample(0, 0, 0).modelWiseBusiness} />
+    );
+    card = getLaunchpadCard(container);
+    heights = getBarHeights(card);
+    expect(heights.Registered).toBe("0%");
+    expect(heights.Approved).toBe("0%");
+    expect(heights.Paid).toBe("0%");
+  });
 });

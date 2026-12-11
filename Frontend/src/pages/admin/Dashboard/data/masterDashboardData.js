@@ -179,9 +179,9 @@ export const createEmptyModelWiseCards = () => [
       title: "Registration to full payment stage",
       badge: "60-day deployment",
       items: [
-        { label: "Registered", valueText: "0", percent: 0, color: "#0B2E7A" },
-        { label: "Approved", valueText: "0", percent: 0, color: "#1D63ED" },
-        { label: "Paid", valueText: "0", percent: 0, color: "#10B981" },
+        { label: "Registered", value: 0, valueText: "0", percent: 0, color: "#0B2E7A" },
+        { label: "Approved", value: 0, valueText: "0", percent: 0, color: "#1D63ED" },
+        { label: "Paid", value: 0, valueText: "0", percent: 0, color: "#10B981" },
       ],
     },
   },

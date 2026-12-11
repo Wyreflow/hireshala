@@ -237,7 +237,7 @@ describe("EditHrModal", () => {
     id: "hr_1",
     hrId: "HR-1025",
     name: "Rahul Verma",
-    email: "rahul@hireshala.in",
+    email: "rahul@hireshala.com",
     mobile: "+91 98123 45670",
     status: "Active",
     role: "Talent Acquisition HR",
@@ -320,5 +320,87 @@ describe("EditHrModal", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0][0].email).toBe("hr.updated@company.com");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts valid Gmail and corporate .com emails in EditHrModal", () => {
+    const validEmails = [
+      { input: "nanditha@gmail.com", expected: "nanditha@gmail.com" },
+      { input: "firstname.lastname@gmail.com", expected: "firstname.lastname@gmail.com" },
+      { input: "user.name123@gmail.com", expected: "user.name123@gmail.com" },
+      { input: "nanditha@amazon.com", expected: "nanditha@amazon.com" },
+      { input: "recruiter@flipkart.com", expected: "recruiter@flipkart.com" },
+      { input: "hr@company.com", expected: "hr@company.com" },
+      { input: "  Firstname.Lastname@Company.COM  ", expected: "firstname.lastname@company.com" },
+    ];
+
+    for (const { input, expected } of validEmails) {
+      const onSave = vi.fn();
+      const onClose = vi.fn();
+      render(<EditHrModal isOpen={true} onClose={onClose} onSave={onSave} hr={baseHr} />);
+
+      fireEvent.change(screen.getByLabelText("Work Email"), { target: { value: input } });
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+      expect(mockToastError).not.toHaveBeenCalled();
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave.mock.calls[0][0].email).toBe(expected);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      cleanup();
+      vi.clearAllMocks();
+    }
+  });
+
+  it("rejects misspelled Gmail, non-.com TLDs, plain text, digits-only, and malformed emails in EditHrModal", () => {
+    const invalidEmails = [
+      "nanditha",
+      "123456789",
+      "nanditha@gmail",
+      "nanditha@gmail.cam",
+      "nanditha@gmial.com",
+      "nanditha@gmai.com",
+      "nanditha@gmail.con",
+      "nanditha@gmal.com",
+      "nanditha@gamil.com",
+      "nanditha@company.cmo",
+      "nanditha@company.in",
+      "nanditha@@gmail.com",
+      "@company.com",
+      "nanditha@",
+      "nanditha @gmail.com",
+    ];
+
+    for (const badEmail of invalidEmails) {
+      const onSave = vi.fn();
+      const onClose = vi.fn();
+      render(<EditHrModal isOpen={true} onClose={onClose} onSave={onSave} hr={baseHr} />);
+
+      fireEvent.change(screen.getByLabelText("Work Email"), { target: { value: badEmail } });
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+      expect(mockToastError, `expected popup for "${badEmail}"`).toHaveBeenCalledWith(
+        "Please enter a valid email address."
+      );
+      expect(screen.getAllByText("Please enter a valid email address.").length).toBeGreaterThan(0);
+      expect(onSave, `expected "${badEmail}" to block save`).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      cleanup();
+      vi.clearAllMocks();
+    }
+  });
+
+  it("keeps EditHrModal open and shows error if async onSave rejects", async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error("Email already registered"));
+    const onClose = vi.fn();
+    render(<EditHrModal isOpen={true} onClose={onClose} onSave={onSave} hr={baseHr} />);
+
+    fireEvent.change(screen.getByLabelText("Work Email"), {
+      target: { value: "other@amazon.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Email already registered")).toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

@@ -150,3 +150,71 @@ export const validatePassword = (password, options = {}) => {
 
   return "";
 };
+
+const YMD_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Validates an optional manager expiry date in YYYY-MM-DD format with a 4-digit year (1900-9999)
+ * and verifies that month/day form a real calendar date.
+ * @param {string|null|undefined} rawValue
+ * @returns {{ valid: boolean, message: string }}
+ */
+export const validateManagerExpiryDate = (rawValue) => {
+  if (rawValue === null || rawValue === undefined || rawValue === "") {
+    return { valid: true, message: "" };
+  }
+
+  const trimmed = String(rawValue).trim();
+  const match = YMD_DATE_REGEX.exec(trimmed);
+  if (!match) {
+    return {
+      valid: false,
+      message: "Please enter a valid expiry date with a 4-digit year (YYYY-MM-DD).",
+    };
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  if (!Number.isInteger(year) || year < 1900 || year > 9999) {
+    return {
+      valid: false,
+      message: "Please enter a valid 4-digit year between 1900 and 9999.",
+    };
+  }
+
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  const isRealCalendarDate =
+    !Number.isNaN(dt.getTime()) &&
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day;
+
+  if (!isRealCalendarDate) {
+    return {
+      valid: false,
+      message: "Please enter a valid calendar expiry date.",
+    };
+  }
+
+  return { valid: true, message: "" };
+};
+
+/**
+ * Validates pasted input for a manager expiry date input (4-digit year or full YYYY-MM-DD date).
+ * @param {string} rawText
+ * @returns {boolean}
+ */
+export const isAllowedExpiryPaste = (rawText) => {
+  const pasted = String(rawText || "").trim();
+  if (!pasted) return true;
+  if (/^\d{4}$/.test(pasted)) {
+    const yr = Number(pasted);
+    return yr >= 1900 && yr <= 9999;
+  }
+  if (YMD_DATE_REGEX.test(pasted)) {
+    return validateManagerExpiryDate(pasted).valid;
+  }
+  return false;
+};
