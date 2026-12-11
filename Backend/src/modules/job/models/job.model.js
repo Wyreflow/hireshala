@@ -15,6 +15,7 @@ export const JOB_STATUS = Object.freeze({
   EXPIRED: "EXPIRED",
   ON_HOLD: "ON_HOLD",
   PENDING_PAYMENT: "PENDING_PAYMENT",
+  DELETED: "DELETED",
 });
 
 export const JOB_POSTED_BY_TYPES = Object.freeze({
@@ -239,6 +240,21 @@ const jobSchema = new mongoose.Schema(
       enum: Object.values(JOB_STATUS),
       default: JOB_STATUS.DRAFT,
       index: true,
+    },
+    deletionReason: {
+      type: String,
+      trim: true,
+      maxLength: 500,
+      default: "",
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     postingPlan: {
       type: String,

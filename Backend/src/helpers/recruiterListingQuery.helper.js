@@ -11,6 +11,7 @@ export const RECRUITER_LISTING_STATUS_FILTERS = Object.freeze([
   "EXPIRED",
   "REJECTED",
   "PENDING_PAYMENT",
+  "DELETED",
 ]);
 
 const STATUS_ERROR_MESSAGE = `Invalid status. Allowed values: ${RECRUITER_LISTING_STATUS_FILTERS.join(", ")}, ALL`;

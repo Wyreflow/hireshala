@@ -1,6 +1,6 @@
 import asyncHandler from "../../../../utils/asyncHandler.util.js";
 import ApiResponse from "../../../../utils/apiResponse.util.js";
-import { getAllJobsService , getJobByIdService , getAdminStatsService , updateJobStatusService, publishJobService  } from "../services/job-management.service.js";
+import { getAllJobsService , getJobByIdService , getAdminStatsService , updateJobStatusService, publishJobService, deleteAdminJobService  } from "../services/job-management.service.js";
 import {convertToCSV} from "../utils/job-management.utils.js";
 
 export const getAllJobsController = asyncHandler( async (req,res)=>{
@@ -48,6 +48,14 @@ export const publishJobController = asyncHandler( async (req,res)=>{
     res.json(new ApiResponse(200, updatedJob, "Job published successfully"));
 })
 
+export const deleteAdminJobController = asyncHandler(async (req, res) => {
+    const jobId = req.validatedParams.jobId;
+    const { reason } = req.validatedBody;
+    const deletedJob = await deleteAdminJobService(jobId, reason, req.user?.id || null);
+
+    res.json(new ApiResponse(200, deletedJob, "Job post deleted successfully"));
+});
+
 export const exportJobDataController = asyncHandler(async(req, res)=>{
     const query = req.query;
     console.log("query: " , query);
@@ -68,5 +76,6 @@ export default {
     getAdminStatsController,
     updateJobStatusController,
     publishJobController,
+    deleteAdminJobController,
     exportJobDataController
 }

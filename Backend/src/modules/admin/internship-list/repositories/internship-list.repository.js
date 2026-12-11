@@ -464,6 +464,42 @@ export const updateAdminInternshipStatus = async (internshipId, status) => {
     .lean();
 };
 
+/**
+ * Admin soft-deletes an internship with a required deletion reason so it stays
+ * visible to the recruiter with context while leaving student listings immediately.
+ */
+export const softDeleteAdminInternship = async (
+  internshipId,
+  { reason, deletedBy = null },
+) => {
+  return await Internship.findOneAndUpdate(
+    { _id: internshipId },
+    {
+      $set: {
+        status: INTERNSHIP_STATUS.DELETED,
+        isActive: false,
+        publishedAt: null,
+        deletionReason: reason,
+        deletedAt: new Date(),
+        deletedBy,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  )
+    .populate({
+      path: "companyId",
+      select: "organizationName logo verificationStatus",
+    })
+    .populate({
+      path: "recruiterId",
+      select: "firstName lastName companyName designation",
+    })
+    .lean();
+};
+
 /* -------------------------------------------------------------------------- */
 /*              Get Users For New Internship Notifications                   */
 /* -------------------------------------------------------------------------- */
