@@ -162,7 +162,24 @@ test("update managed HR account schema validates optional email, normalizes vali
   assert.equal(validEmailUpdate.success, true);
   assert.equal(validEmailUpdate.data.email, "recruiter@anothercompany.com");
 
-  for (const badEmail of ["plain", "12345", "@company.com", "hr@", "hr@@company.com", "hr@domain..com"]) {
+  for (const badEmail of [
+    "plain",
+    "12345",
+    "nanditha@gmail",
+    "nanditha@gmail.cam",
+    "nanditha@gmial.com",
+    "nanditha@gmai.com",
+    "nanditha@gmail.con",
+    "nanditha@gmal.com",
+    "nanditha@gamil.com",
+    "nanditha@company.cmo",
+    "nanditha@company.in",
+    "@company.com",
+    "hr@",
+    "hr@@company.com",
+    "hr@domain..com",
+    "nanditha @gmail.com",
+  ]) {
     const invalidUpdate = updateManagedHrAccountSchema.safeParse({
       email: badEmail,
     });
@@ -186,13 +203,22 @@ test("managed HR PUT and PATCH routes wire validation middleware that blocks inv
     );
 
     const validationMiddleware = layer.route.stack[0].handle;
-    const { statusCode, payload, nextCalled } = runMiddleware(validationMiddleware, {
-      body: { email: "123456" },
-    });
-    assert.equal(nextCalled, false);
-    assert.equal(statusCode, 400);
-    assert.equal(payload.errors[0].field, "email");
-    assert.equal(payload.errors[0].message, "Enter a valid email address");
+    for (const badEmail of [
+      "123456",
+      "nanditha@gmial.com",
+      "nanditha@gmai.com",
+      "nanditha@gmail.cam",
+      "nanditha@company.in",
+      "nanditha@company.cmo",
+    ]) {
+      const { statusCode, payload, nextCalled } = runMiddleware(validationMiddleware, {
+        body: { email: badEmail },
+      });
+      assert.equal(nextCalled, false, `expected ${method.toUpperCase()} to block "${badEmail}"`);
+      assert.equal(statusCode, 400);
+      assert.equal(payload.errors[0].field, "email");
+      assert.equal(payload.errors[0].message, "Enter a valid email address");
+    }
   }
 });
 
@@ -205,6 +231,10 @@ test("repository create and update guards reject invalid emails even if called d
   ]) {
     await assert.rejects(
       () => createManagedHrAccount({ ...validPayload, email: badEmail }),
+      (err) => err?.statusCode === 400 && err?.message === "Enter a valid email address"
+    );
+    await assert.rejects(
+      () => updateManagedHrAccount("507f1f77bcf86cd799439011", { email: badEmail }),
       (err) => err?.statusCode === 400 && err?.message === "Enter a valid email address"
     );
   }

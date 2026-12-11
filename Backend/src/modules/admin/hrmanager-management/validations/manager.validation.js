@@ -4,15 +4,20 @@ import { z } from "zod";
 // schema for expiry date
 const expiryDateSchema = z
   .string()
+  .trim()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Expiry date must use YYYY-MM-DD format")
   .refine((value) => {
+    const year = Number(value.slice(0, 4));
+    if (!Number.isInteger(year) || year < 1900 || year > 9999) {
+      return false;
+    }
     const date = new Date(`${value}T00:00:00.000Z`);
 
     return (
       !Number.isNaN(date.getTime()) &&
       date.toISOString().slice(0, 10) === value
     );
-  }, "Invalid calendar date");
+  }, "Invalid calendar date or year");
 
 // schema for create manager
 export const createManagerSchema = z
@@ -109,6 +114,7 @@ export const validateCreateManager = (req, res, next) => {
   req.body.fullName = result.data.fullName || result.data.name;
   req.body.mobileNumber = result.data.mobileNumber || result.data.mobile;
   req.body.status = result.data.status.toLowerCase();
+  req.body.expiryDate = result.data.expiryDate;
 
   next();
 };
@@ -119,7 +125,7 @@ export const updateManagerSchema = z.object({
   mobileNumber: z.string().trim().regex(/^\d{10}$/).optional(),
   mobile: z.string().trim().regex(/^\d{10}$/).optional(),
   status: z.enum(["active", "inactive", "Active", "Inactive"]).optional(),
-  expiryDate: z.string().nullable().optional(),
+  expiryDate: expiryDateSchema.nullable().optional(),
 });
 
 export const validateUpdateManager = (req, res, next) => {
