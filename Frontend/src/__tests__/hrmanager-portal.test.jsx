@@ -1,6 +1,6 @@
-import "@testing-library/jest-dom/vitest";
+﻿import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 import StatsCards from "../pages/hrmanagerportal/components/StatsCards";
 import SetTargetModal from "../pages/hrmanagerportal/components/SetTargetModal";
@@ -123,7 +123,7 @@ describe("HR Manager Portal Components", () => {
       />
     );
 
-    expect(screen.getByText(/Set Target — Kunal Shah/i)).toBeInTheDocument();
+    expect(screen.getByText(/Set Target .* Kunal Shah/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Kunal Shah/i).length).toBeGreaterThan(0);
 
     const targetInput = screen.getByLabelText(/New Target Applications/i);
@@ -141,12 +141,59 @@ describe("HR Manager Portal Components", () => {
     });
   });
 
-  it("JobPostsModal displays HR job posts or empty state", () => {
+  it("JobPostsModal displays HR job posts or empty state", async () => {
     const hr = { id: "hr-1", name: "Kunal Shah", jobPosts: [] };
     const onClose = vi.fn();
 
     render(<JobPostsModal isOpen={true} onClose={onClose} hr={hr} />);
 
-    expect(screen.getByText(/Job Posts — Kunal Shah/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Job Posts/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/Kunal Shah/i).length).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(screen.getByText(/No opportunities posted by this HR account yet/i)).toBeInTheDocument()
+    );
+  });
+
+  it("JobPostsModal fetches posts, renders them, and stays open after load", async () => {
+    mockGetHrJobPosts.mockResolvedValueOnce([
+      {
+        _id: "job-1",
+        jobTitle: "Frontend Developer",
+        company: { organizationName: "Acme Inc" },
+        jobType: "Full-time",
+        location: { city: "Bengaluru", state: "KA" },
+        workMode: "REMOTE",
+        createdAt: "2026-04-01T00:00:00.000Z",
+        applications: 12,
+        interviews: 3,
+        status: "Active",
+        link: "https://example.com/job/1",
+      },
+    ]);
+
+    const onClose = vi.fn();
+    const { container } = render(
+      <JobPostsModal isOpen={true} onClose={onClose} hr={{ id: "hr-9", name: "Neha Rao", jobPosts: [] }} />
+    );
+
+    expect(screen.getByText(/Loading real-time opportunities/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Frontend Developer")).toBeInTheDocument());
+
+    expect(screen.getByText("Acme Inc")).toBeInTheDocument();
+    expect(screen.getByText("Bengaluru, KA")).toBeInTheDocument();
+    expect(screen.getAllByText("12").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: /view post/i })).toHaveAttribute("href", "https://example.com/job/1");
+    expect(container.firstChild).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("JobPostsModal shows an inline error when fetching posts fails", async () => {
+    mockGetHrJobPosts.mockRejectedValueOnce(new Error("Network down"));
+
+    render(<JobPostsModal isOpen={true} onClose={vi.fn()} hr={{ id: "hr-2", name: "Ravi", jobPosts: [] }} />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Unable to load job posts right now/i)).toBeInTheDocument()
+    );
   });
 });
