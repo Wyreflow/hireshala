@@ -15,6 +15,7 @@ import InternshipTable from './components/InternshipTable';
 import {
     getAdminInternships,
     updateAdminInternshipStatus,
+    deleteAdminInternship,
 } from '../../../services/admin/admin-internships';
 import {
     mapBackendInternships,
@@ -99,8 +100,20 @@ const InternshipPostListing = () => {
         return true;
     };
 
-    // Items still under review or rejected are handled on the Under Review page.
-    const postedInternships = internships.filter((item) => !isInReviewQueue(item));
+    const handleDeletePost = async (id, reason) => {
+        const res = await deleteAdminInternship(id, reason);
+        if (!res.success) {
+            toast.error(res.message || 'Failed to delete internship post');
+            return false;
+        }
+
+        setInternships((prev) => prev.filter((item) => item.id !== id));
+        toast.success('Internship post deleted successfully');
+        return true;
+    };
+
+    // Items still under review or deleted are handled outside Posted Internships.
+    const postedInternships = internships.filter((item) => !isInReviewQueue(item) && item.status !== 'Deleted');
 
     return (
         <div className="w-full max-w-full min-w-0 pb-8 space-y-4">
@@ -126,6 +139,7 @@ const InternshipPostListing = () => {
             <InternshipTable
                 internships={postedInternships}
                 onStatusChange={handleStatusChange}
+                onDeletePost={handleDeletePost}
                 isLoading={isLoading}
             />
         </div>

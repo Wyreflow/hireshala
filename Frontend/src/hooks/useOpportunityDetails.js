@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { buildOpportunityObject, isDeadlineExpired } from "../utils/helper/opportunityFormatter";
+import { subscribeOpportunityRemoved } from "../utils/opportunityEvents";
 
 /**
  * Reusable hook to fetch, parse, and format public opportunity details (Jobs, Internships).
@@ -8,7 +9,7 @@ import { buildOpportunityObject, isDeadlineExpired } from "../utils/helper/oppor
  * - Route slug/id resolution
  * - Asynchronous API fetching with unmount cancellation
  * - Published status and deadline expiration checks
- * - History state fallback
+ * - Real-time removal updates and history state fallback while loading
  */
 export function useOpportunityDetails({ type = "internship", fetchFn }) {
   const { slug, id } = useParams();
@@ -16,17 +17,12 @@ export function useOpportunityDetails({ type = "internship", fetchFn }) {
   const activeSlug = slug || id;
 
   const [data, setData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [resolvedSlug, setResolvedSlug] = useState(null);
 
   useEffect(() => {
-    if (!activeSlug) {
-      setIsLoading(false);
-      return;
-    }
+    if (!activeSlug) return undefined;
 
     let isMounted = true;
-    setIsLoading(true);
-    setData(null);
 
     fetchFn(activeSlug)
       .then((res) => {
@@ -46,24 +42,40 @@ export function useOpportunityDetails({ type = "internship", fetchFn }) {
           !isDeadlineExpired(item)
         ) {
           setData(buildOpportunityObject(item, activeSlug, type));
+        } else {
+          setData(null);
         }
       })
       .catch(() => {
         if (isMounted) setData(null);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (isMounted) {
+          setResolvedSlug(activeSlug);
+        }
       });
+
+    const unsubscribe = subscribeOpportunityRemoved(({ id: removedId }) => {
+      if (!isMounted || !removedId) return;
+      if (String(removedId) === String(activeSlug)) {
+        setData(null);
+        setResolvedSlug(activeSlug);
+      }
+    });
 
     return () => {
       isMounted = false;
+      unsubscribe();
     };
   }, [activeSlug, type, fetchFn]);
 
-  const rawData =
-    data ||
-    location.state?.opportunity ||
-    (type === "job" ? location.state?.jobData : undefined);
+  const hasResolved = !activeSlug || resolvedSlug === activeSlug;
+  const isLoading = !hasResolved;
+  const matchedData = data && String(data.slug || data.id || activeSlug) === String(activeSlug) ? data : null;
+  const stateFallback = hasResolved
+    ? null
+    : location.state?.opportunity || (type === "job" ? location.state?.jobData : undefined);
+  const rawData = matchedData || stateFallback;
   const opportunity = rawData && !isDeadlineExpired(rawData) ? rawData : null;
 
   return { opportunity, isLoading, slug: activeSlug };

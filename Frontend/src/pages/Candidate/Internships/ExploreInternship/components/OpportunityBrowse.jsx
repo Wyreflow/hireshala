@@ -1,11 +1,13 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import toast from "react-hot-toast";
 import { workModeBucket } from "../data/Internships";
 import SearchFilter from "./SearchFilter";
 import InternshipListPanel from "./InternshipListPanel";
 import OpportunityDetailPanel from "./OpportunityDetailPanel";
 import { getPublicJobById } from "../../../../../services/jobs/publicJobService"
 import { getPublicInternshipById } from "../../../../../services/internship/publicInternshipService";
+import { subscribeOpportunityRemoved } from "../../../../../utils/opportunityEvents";
 import {
   formatLocation,
   formatStipendOrSalary,
@@ -359,6 +361,10 @@ export default function OpportunityBrowse({
   // If detailedItem was fetched for this ID and is not in filtered, include it when it matches active filters
   const displayItems = useMemo(() => {
     if (!detailedItem || !matchesSearchFilter(detailedItem, filter, search, searchFields)) return filtered;
+    const rawStatus = String(detailedItem.rawJob?.status || detailedItem.status || "").toUpperCase();
+    if (rawStatus && rawStatus !== "PUBLISHED" && rawStatus !== "ACTIVE" && rawStatus !== "ACCEPTED") {
+      return filtered;
+    }
     if (isPremiumSection && !isManagedOpportunity(detailedItem)) return filtered;
     const itemMatchId = String(detailedItem.id || detailedItem._id || "");
     const exists = filtered.some((e) => String(e?.id || e?._id || "") === itemMatchId);
@@ -502,78 +508,123 @@ export default function OpportunityBrowse({
       );
     };
 
+    const handleMissingOpportunity = () => {
+      if (!isMounted || inCurrentItems) return;
+      setDetailedItem(null);
+      toast.error("This opportunity is no longer available.", { id: `missing-${idStr}` });
+      const fallbackBase =
+        navigatePath ||
+        (isPremiumSection
+          ? `/student/premium-opportunities/${type === "job" ? "job" : "internship"}`
+          : `/student/opportunities/${type === "job" ? "job" : "internship"}`);
+      if (location.pathname !== fallbackBase) {
+        navigate(fallbackBase, { replace: true });
+      }
+    };
+
+    const probeConfig = { suppressErrorToast: true };
     const preferJobQuery =
       type === "job" ||
       location.pathname.includes("/job") ||
       Boolean(selected && checkIsJob(selected));
     if (preferJobQuery) {
-      getPublicJobById(idStr)
+      getPublicJobById(idStr, probeConfig)
         .then((res) => {
           if (!isMounted) return;
           const j = res.data?.data?.job || res.data?.data?.data || res.data?.data || res.data;
           if (res.success && j && String(j._id || j.id || "") === idStr) {
             handleResolvedItem(j, true);
           } else {
-            getPublicInternshipById(idStr)
+            getPublicInternshipById(idStr, probeConfig)
               .then((internRes) => {
                 if (!isMounted) return;
                 const item = internRes.data?.data?.internship || internRes.data?.data?.data || internRes.data?.data || internRes.data;
                 if (internRes.success && item && String(item._id || item.id || "") === idStr) {
                   handleResolvedItem(item, false);
+                } else {
+                  handleMissingOpportunity();
                 }
               })
-              .catch(() => {});
+              .catch(handleMissingOpportunity);
           }
         })
         .catch(() => {
           if (!isMounted) return;
-          getPublicInternshipById(idStr)
+          getPublicInternshipById(idStr, probeConfig)
             .then((internRes) => {
               if (!isMounted) return;
               const item = internRes.data?.data?.internship || internRes.data?.data?.data || internRes.data?.data || internRes.data;
               if (internRes.success && item && String(item._id || item.id || "") === idStr) {
                 handleResolvedItem(item, false);
+              } else {
+                handleMissingOpportunity();
               }
             })
-            .catch(() => {});
+            .catch(handleMissingOpportunity);
         });
     } else {
-      getPublicInternshipById(idStr)
+      getPublicInternshipById(idStr, probeConfig)
         .then((res) => {
           if (!isMounted) return;
           const item = res.data?.data?.internship || res.data?.data?.data || res.data?.data || res.data;
           if (res.success && item && String(item._id || item.id || "") === idStr) {
             handleResolvedItem(item, false);
           } else {
-            getPublicJobById(idStr)
+            getPublicJobById(idStr, probeConfig)
               .then((jobRes) => {
                 if (!isMounted) return;
                 const j = jobRes.data?.data?.job || jobRes.data?.data?.data || jobRes.data?.data || jobRes.data;
                 if (jobRes.success && j && String(j._id || j.id || "") === idStr) {
                   handleResolvedItem(j, true);
+                } else {
+                  handleMissingOpportunity();
                 }
               })
-              .catch(() => {});
+              .catch(handleMissingOpportunity);
           }
         })
         .catch(() => {
           if (!isMounted) return;
-          getPublicJobById(idStr)
+          getPublicJobById(idStr, probeConfig)
             .then((jobRes) => {
               if (!isMounted) return;
               const j = jobRes.data?.data?.job || jobRes.data?.data?.data || jobRes.data?.data || jobRes.data;
               if (jobRes.success && j && String(j._id || j.id || "") === idStr) {
                 handleResolvedItem(j, true);
+              } else {
+                handleMissingOpportunity();
               }
             })
-            .catch(() => {});
+            .catch(handleMissingOpportunity);
         });
     }
 
     return () => {
       isMounted = false;
     };
-  }, [urlId, type, items, navigate, location.pathname, isPremiumSection]);
+  }, [urlId, type, items, navigate, location.pathname, isPremiumSection, navigatePath]);
+
+  // Real-time removal: drop detailedItem and navigate off deleted IDs immediately
+  useEffect(() => {
+    return subscribeOpportunityRemoved(({ id: removedId }) => {
+      if (!removedId) return;
+      const targetId = String(removedId);
+      setDetailedItem((prev) => {
+        if (!prev) return prev;
+        const prevId = String(prev._id || prev.id || prev.slug || "");
+        return prevId === targetId ? null : prev;
+      });
+      if (urlId && String(urlId) === targetId) {
+        const fallbackBase =
+          navigatePath ||
+          (isPremiumSection
+            ? `/student/premium-opportunities/${type === "job" ? "job" : "internship"}`
+            : `/student/opportunities/${type === "job" ? "job" : "internship"}`);
+        toast.error("This opportunity was removed.", { id: `removed-${targetId}` });
+        navigate(fallbackBase, { replace: true });
+      }
+    });
+  }, [urlId, navigate, navigatePath, isPremiumSection, type]);
 
   // 2. Normalize query params (?id=...) to path params (/job/:id or /internship/:id)
   useEffect(() => {
@@ -612,7 +663,7 @@ export default function OpportunityBrowse({
       location.pathname.includes("/job") ||
       Boolean(selected && checkIsJob(selected));
     if (preferJobQuery) {
-      getPublicJobById(targetId)
+      getPublicJobById(targetId, { suppressErrorToast: true })
         .then((res) => {
           if (!isMounted) return;
           const j = res.data?.data?.job || res.data?.data?.data || res.data?.data || res.data;
@@ -622,7 +673,7 @@ export default function OpportunityBrowse({
         })
         .catch(() => { });
     } else {
-      getPublicInternshipById(targetId)
+      getPublicInternshipById(targetId, { suppressErrorToast: true })
         .then((res) => {
           if (!isMounted) return;
           const item = res.data?.data?.internship || res.data?.data?.data || res.data?.data || res.data;

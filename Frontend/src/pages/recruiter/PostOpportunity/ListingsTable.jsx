@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   XCircle,
   Eye,
+  AlertCircle,
 } from "lucide-react";
 
 const ITEMS_PER_PAGE = 10;
@@ -39,6 +40,7 @@ const filterOptions = [
   { value: "Internships", label: "Internships" },
   { value: "Active", label: "Active" },
   { value: "Closed", label: "Closed" },
+  { value: "Deleted", label: "Deleted by Admin" },
 ];
 
 const ListingsTable = ({
@@ -154,6 +156,7 @@ const ListingsTable = ({
       if (selectedFilter === "Internships" && !item.isInternship) return false;
       if (selectedFilter === "Active" && item.status !== "Active") return false;
       if (selectedFilter === "Closed" && item.status !== "Closed") return false;
+      if (selectedFilter === "Deleted" && item.status !== "Deleted by Admin") return false;
 
       // 3. Position filter
       if (position && position !== "All") {
@@ -519,8 +522,10 @@ const ListingsTable = ({
                   const isDraft = rawStatusNormalized === "DRAFT";
                   const isPendingPayment = rawStatusNormalized === "PENDING PAYMENT";
                   const isRejected = ["REJECT", "REJECTED"].includes(rawStatusNormalized);
-                  const isActiveStatus = !isUnderReview && !isDraft && !isPendingPayment && !isRejected && (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
-                  const isEditable = ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(rawStatusNormalized);
+                  const isDeleted = rawStatusNormalized === "DELETED" || item.status === "Deleted by Admin";
+                  const deletionReason = item.deletionReason || item.rawJob?.deletionReason || "";
+                  const isActiveStatus = !isDeleted && !isUnderReview && !isDraft && !isPendingPayment && !isRejected && (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
+                  const isEditable = !isDeleted && ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(rawStatusNormalized);
 
                   return (
                     <tr
@@ -545,6 +550,19 @@ const ListingsTable = ({
                           <div className="text-[11px] text-slate-400 font-normal mt-0.5">
                             {getOpeningsLabel(item.openings)}
                           </div>
+                          {isDeleted && deletionReason && (
+                            <button
+                              type="button"
+                              onClick={() => handleViewListing(item)}
+                              title={`Reason: ${deletionReason}`}
+                              className="mt-1 inline-flex items-center gap-1 max-w-[210px] rounded-md bg-rose-50/90 hover:bg-rose-100/80 border border-rose-200/80 px-2 py-0.5 text-[11px] text-rose-700 transition-colors cursor-pointer text-left"
+                            >
+                              <AlertCircle size={11} className="shrink-0 text-rose-600" />
+                              <span className="truncate">
+                                <span className="font-semibold">Reason:</span> {deletionReason}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       </td>
 
@@ -621,6 +639,11 @@ const ListingsTable = ({
                           <span className="bg-slate-100 text-slate-700 border border-slate-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                             Draft
+                          </span>
+                        ) : isDeleted ? (
+                          <span className="bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                            Deleted by Admin
                           </span>
                         ) : isRejected ? (
                           <span className="bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">

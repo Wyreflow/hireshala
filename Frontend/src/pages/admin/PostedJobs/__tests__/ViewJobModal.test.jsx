@@ -16,7 +16,7 @@ const job = {
   recruiter: { name: 'Asha Rao' },
 };
 
-const setup = (onStatusChange) => {
+const setup = (onStatusChange, onDeletePost = vi.fn()) => {
   const onClose = vi.fn();
   render(
     <ViewJobModal
@@ -24,10 +24,11 @@ const setup = (onStatusChange) => {
       onClose={onClose}
       job={job}
       onStatusChange={onStatusChange}
+      onDeletePost={onDeletePost}
       onOpenApplications={vi.fn()}
     />
   );
-  return { onClose };
+  return { onClose, onDeletePost };
 };
 
 const expectActivityOverview = ({ total, selected, rejected, pending }) => {
@@ -62,25 +63,31 @@ describe('ViewJobModal status actions', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('asks for confirmation before deleting and closes once saved', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const onStatusChange = vi.fn().mockResolvedValue(true);
-    const { onClose } = setup(onStatusChange);
+  it('asks for confirmation and required reason before deleting and closes once saved', async () => {
+    const onDeletePost = vi.fn().mockResolvedValue(true);
+    const { onClose } = setup(vi.fn(), onDeletePost);
 
     fireEvent.click(screen.getByText('Delete post'));
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm Delete' });
+    expect(confirmBtn).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/Reason for deletion/i), {
+      target: { value: 'Duplicate job post' },
+    });
+    fireEvent.click(confirmBtn);
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(onStatusChange).toHaveBeenCalledWith('j1', 'Deleted');
+    expect(onDeletePost).toHaveBeenCalledWith('j1', 'Duplicate job post');
   });
 
   it('does nothing when the delete confirmation is cancelled', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const onStatusChange = vi.fn();
-    const { onClose } = setup(onStatusChange);
+    const onDeletePost = vi.fn();
+    const { onClose } = setup(vi.fn(), onDeletePost);
 
     fireEvent.click(screen.getByText('Delete post'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(onStatusChange).not.toHaveBeenCalled();
+    expect(onDeletePost).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 

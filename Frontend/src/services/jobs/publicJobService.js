@@ -18,9 +18,9 @@ export async function getPublicJobs(params = {}) {
  * Get public job details by ID
  * @param {string} id
  */
-export async function getPublicJobById(id) {
+export async function getPublicJobById(id, config = {}) {
   try {
-    const response = await API.get(`/jobs/${id}`);
+    const response = await API.get(`/jobs/${id}`, config);
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);

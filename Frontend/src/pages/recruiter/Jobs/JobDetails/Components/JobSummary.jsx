@@ -80,8 +80,9 @@ const JobSummary = ({
   const deadlineFormatted = formatPrettyDate(applicationEndDate) || "05 Nov 2026";
 
   const rawStatus = String(status || "").toUpperCase();
-  const isCurrentlyClosed = isClosed || rawStatus === "CLOSED";
-  const publicationText = isCurrentlyClosed ? "Closed" : "Live";
+  const isDeleted = rawStatus === "DELETED";
+  const isCurrentlyClosed = isClosed || isDeleted || rawStatus === "CLOSED";
+  const publicationText = isDeleted ? "Deleted by Admin" : isCurrentlyClosed ? "Closed" : "Live";
 
   // Fallbacks matching Image 4
   const defaultAboutRole =
@@ -340,9 +341,11 @@ const JobSummary = ({
           )}
 
           <p className="text-xs text-slate-500 mt-3 font-normal leading-relaxed">
-            {isIntern
-              ? "Closing an internship hides it from candidates."
-              : "Closing a job hides it from candidates."}
+            {isDeleted
+              ? "This listing was deleted by an administrator and is hidden from candidates."
+              : isIntern
+                ? "Closing an internship hides it from candidates."
+                : "Closing a job hides it from candidates."}
           </p>
         </div>
       </div>

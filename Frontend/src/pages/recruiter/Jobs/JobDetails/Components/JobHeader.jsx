@@ -24,7 +24,9 @@ const JobHeader = ({
   const displayCompany = company || "edunova";
   const displayLocation = location || "";
 
-  const isCurrentlyClosed = isClosed || String(status).toUpperCase() === "CLOSED";
+  const normalizedStatus = String(status).toUpperCase();
+  const isDeleted = normalizedStatus === "DELETED";
+  const isCurrentlyClosed = isClosed || isDeleted || normalizedStatus === "CLOSED";
 
   return (
     <div className="w-full">
@@ -61,7 +63,11 @@ const JobHeader = ({
 
           {/* Badges: Active (Green with blinking dot) */}
           <div className="flex flex-wrap items-center gap-2 mt-3">
-            {isCurrentlyClosed ? (
+            {isDeleted ? (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">
+                Deleted by Admin
+              </span>
+            ) : isCurrentlyClosed ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200">
                 Closed
               </span>
