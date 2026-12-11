@@ -169,14 +169,7 @@ onTicketCreated?.();
               id="subject"
               type="text"
               placeholder="e.g. Screening filter bug on CGPA inputs"
-              {...register("subject", {
-                onChange: (e) => {
-                  e.target.value = e.target.value.replace(
-                    /[^A-Za-z\s]/g,
-                    ""
-                  );
-                },
-              })}
+              {...register("subject")}
               aria-invalid={Boolean(errors.subject)}
               aria-describedby={
                 errors.subject ? "subject-error" : undefined
@@ -212,11 +205,7 @@ onTicketCreated?.();
   id="description"
   rows={4}
   placeholder={"Describe logs or candidate IDs affected..."}
-  {...register("description", {
-    onChange: (e) => {
-      e.target.value = e.target.value.replace(/[^A-Za-z0-9\s]/g, "");
-    },
-  })}
+  {...register("description")}
   aria-invalid={Boolean(errors.description)}
   aria-describedby={
     errors.description ? "description-error" : undefined
