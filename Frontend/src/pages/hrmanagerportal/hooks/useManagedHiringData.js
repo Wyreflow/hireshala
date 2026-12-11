@@ -4,7 +4,11 @@ import {
   getManagerPortalDashboard,
   setHrTarget as setHrTargetApi,
 } from '../../../services/admin/managerManagementService';
-import { INITIAL_HR_DATA, INITIAL_TARGET_HISTORY } from '../data/managedHiringPortalData';
+import {
+  INITIAL_HR_DATA,
+  INITIAL_TARGET_HISTORY,
+  formatTargetHistoryDateTime,
+} from '../data/managedHiringPortalData';
 
 /**
  * Custom dynamic hook for HR Manager Portal data, live synchronization, and operations.
@@ -31,7 +35,14 @@ const applyDashboardData = (data, selectedHrId, setters) => {
       setSelectedHrId(data.assignedHrs[0].id || data.assignedHrs[0].hrId);
     }
   }
-  if (Array.isArray(data.targetHistory)) setTargetHistory(data.targetHistory);
+  if (Array.isArray(data.targetHistory)) {
+    setTargetHistory(
+      data.targetHistory.map((log) => ({
+        ...log,
+        dateTime: formatTargetHistoryDateTime(log),
+      }))
+    );
+  }
   if (Array.isArray(data.dailyTrend)) setDailyTrend(data.dailyTrend);
   if (data.manager) setManagerProfile(data.manager);
 };
@@ -208,16 +219,11 @@ export function useManagedHiringData() {
 
         toast.success(`Target for ${prevHr?.name || 'HR'} updated to ${newTarget} applications!`);
 
+        const timestampIso = res?.createdAt || new Date().toISOString();
         const newLog = {
           id: res?.id || `th-${Date.now()}`,
-          dateTime: new Date().toLocaleDateString('en-GB', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true,
-          }),
+          createdAt: timestampIso,
+          dateTime: formatTargetHistoryDateTime({ createdAt: timestampIso }),
           hrName: prevHr ? prevHr.name : 'HR Recruiter',
           hrId: prevHr ? prevHr.hrId : hrId,
           reportMonth,
