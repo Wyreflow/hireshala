@@ -1113,10 +1113,125 @@ test("getPeriodDateRange handles all period options and invalid from/to", () => 
   assert.equal(rTwo.start instanceof Date, true);
 
   const customValid = getPeriodDateRange("custom", "2026-01-01", "2026-01-31");
-  assert.equal(customValid.start.toISOString().startsWith("2026-01-01"), true);
+  assert.equal(customValid.start.toISOString(), "2026-01-01T00:00:00.000Z");
+  assert.equal(customValid.end.toISOString(), "2026-01-31T23:59:59.999Z");
+
+  const customIso = getPeriodDateRange(
+    "custom",
+    "2026-12-10T18:30:00.000Z",
+    "2026-12-11T18:29:59.999Z"
+  );
+  assert.equal(customIso.start.toISOString(), "2026-12-10T18:30:00.000Z");
+  assert.equal(customIso.end.toISOString(), "2026-12-11T18:29:59.999Z");
 
   const customInvalid = getPeriodDateRange("custom", "invalid-date", "also-invalid");
   assert.equal(customInvalid.start instanceof Date, true);
+});
+
+test("targetHistory and setHrTarget return ISO UTC createdAt and Asia/Kolkata formatted dateTime", async () => {
+  const origMgrFindOne = Manager.findOne;
+  const origRecFind = Recruiter.find;
+  const origRecFindOne = Recruiter.findOne;
+  const origTargetFind = Target.find;
+  const origTargetFindOne = Target.findOne;
+  const origTargetCreate = Target.create;
+  const origJobFind = Job.find;
+  const origInternFind = Internship.find;
+  const origAppAggregate = Application.aggregate;
+
+  try {
+    const fixedIso = "2026-12-11T07:30:00.000Z";
+    const fixedDate = new Date(fixedIso);
+    const mgrId = new mongoose.Types.ObjectId();
+    const recId = new mongoose.Types.ObjectId();
+
+    const expectedIstDateTime = fixedDate.toLocaleString("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+
+    const mockLog = {
+      _id: new mongoose.Types.ObjectId(),
+      recruiterId: { firstName: "Anita", lastName: "Rao", managedHiringHrId: "HS-HR-50" },
+      month: "December 2026",
+      previousTarget: 40,
+      targetApplications: 85,
+      changedBy: "Manager",
+      note: "Q4 bump",
+      createdAt: fixedDate,
+    };
+
+    Target.find = (query) => {
+      const chain = {
+        populate: () => chain,
+        sort: () => chain,
+        limit: () => chain,
+        lean: async () => [mockLog],
+      };
+      return chain;
+    };
+
+    const historyLogs = await managerRepo.getTargetHistory({ limit: 5 });
+    assert.equal(historyLogs.length, 1);
+    assert.equal(historyLogs[0].createdAt, fixedIso);
+    assert.equal(historyLogs[0].timestamp, fixedIso);
+    assert.equal(historyLogs[0].dateTime, expectedIstDateTime);
+    assert.match(historyLogs[0].dateTime.toLowerCase(), /11 dec 2026.*1:00\s*pm|11 dec 2026.*01:00\s*pm/);
+
+    Manager.findOne = () => ({
+      populate: () => ({ sort: async () => ({ _id: mgrId, managerID: "HSMG-010", fullName: "Test Mgr" }) }),
+      sort: async () => ({ _id: mgrId, managerID: "HSMG-010", fullName: "Test Mgr" }),
+    });
+    Recruiter.find = () => ({
+      select: () => ({ lean: async () => [{ _id: recId, firstName: "Anita", lastName: "Rao" }] }),
+    });
+    Job.find = () => ({ select: () => ({ lean: async () => [] }) });
+    Internship.find = () => ({ select: () => ({ lean: async () => [] }) });
+    Application.aggregate = async () => [];
+
+    const dashboard = await managerRepo.getManagerPortalDashboard("default", { period: "This month" });
+    assert.equal(dashboard.targetHistory.length, 1);
+    assert.equal(dashboard.targetHistory[0].createdAt, fixedIso);
+    assert.equal(dashboard.targetHistory[0].timestamp, fixedIso);
+    assert.equal(dashboard.targetHistory[0].dateTime, expectedIstDateTime);
+
+    Recruiter.findOne = async () => ({
+      _id: recId,
+      managedHiringHrId: "HS-HR-50",
+      firstName: "Anita",
+      lastName: "Rao",
+    });
+    Target.findOne = () => ({ sort: async () => null });
+    Target.create = async (doc) => ({
+      _id: new mongoose.Types.ObjectId(),
+      ...doc,
+      createdAt: fixedDate,
+    });
+
+    const createdTarget = await managerRepo.setHrTarget({
+      recruiterId: "HS-HR-50",
+      targetApplications: 85,
+      month: "December 2026",
+    });
+    assert.equal(createdTarget.createdAt, fixedIso);
+    assert.equal(createdTarget.timestamp, fixedIso);
+    assert.equal(createdTarget.dateTime, expectedIstDateTime);
+  } finally {
+    Manager.findOne = origMgrFindOne;
+    Recruiter.find = origRecFind;
+    Recruiter.findOne = origRecFindOne;
+    Target.find = origTargetFind;
+    Target.findOne = origTargetFindOne;
+    Target.create = origTargetCreate;
+    Job.find = origJobFind;
+    Internship.find = origInternFind;
+    Application.aggregate = origAppAggregate;
+  }
 });
 
 test("managerService portal methods execute and wrap errors cleanly", async () => {
