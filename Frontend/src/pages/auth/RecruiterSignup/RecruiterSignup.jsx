@@ -203,11 +203,12 @@ export default function RecruiterSignup() {
     }
 
     setIsSubmitting(true);
+    const normalizedEmail = email.trim().toLowerCase();
 
     try {
       // Step 1: Send OTP before signup
       console.log("🚀 [RECRUITER SIGNUP] Sending OTP...");
-      const otpResult = await sendOtpHandler(email, "REGISTER");
+      const otpResult = await sendOtpHandler(normalizedEmail, "REGISTER");
 
       if (!otpResult.success) {
         const errorMessage =
@@ -232,7 +233,7 @@ export default function RecruiterSignup() {
       tokenStorage.setRecruiterSignupInfo?.(
         firstName,
         lastName,
-        email,
+        normalizedEmail,
         company,
       );
 
@@ -244,7 +245,7 @@ export default function RecruiterSignup() {
           lastName,
           companyName: company,
           companyId,
-          email,
+          email: normalizedEmail,
           password,
           confirmPassword,
         }),
@@ -252,7 +253,7 @@ export default function RecruiterSignup() {
 
       toast.success("Verification code sent! Please check your email.");
       navigate("/recruiter-email-verification", {
-        state: { email, fromSignup: true },
+        state: { email: normalizedEmail, fromSignup: true },
       });
     } catch (error) {
       console.error("❌ [RECRUITER SIGNUP] Error:", error);

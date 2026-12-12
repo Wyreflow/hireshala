@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import toast from "react-hot-toast";
 import RecruiterSignup from "../RecruiterSignup/RecruiterSignup";
 import { validateEmail } from "../utils/authValidators";
 
@@ -254,5 +255,24 @@ describe("RecruiterSignup company name and email validation", () => {
     expect(
       validateEmail("employee@company.org", { allowAllTlds: true, maxLength: 100 })
     ).toBe("");
+  });
+
+  it("shows 'Email already exists' and stays on signup without asking for OTP when email is already registered", async () => {
+    h.sendOtpHandler.mockResolvedValue({
+      success: false,
+      message: "Email already exists",
+    });
+
+    render(<RecruiterSignup />);
+    fillValidBaseFields({ company: "Amazon", email: "Existing@Amazon.com" });
+    fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
+
+    await waitFor(() =>
+      expect(h.sendOtpHandler).toHaveBeenCalledWith("existing@amazon.com", "REGISTER")
+    );
+    expect(await screen.findByText("Email already exists")).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith("Email already exists");
+    expect(h.navigate).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
   });
 });
