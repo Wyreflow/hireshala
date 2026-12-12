@@ -62,6 +62,21 @@ const extractRecords = (responseData) => {
   return [];
 };
 
+const BulletList = ({ items, listClassName, keyPrefix, iconClasses }) => {
+  return (
+    <ul className={listClassName}>
+      {items.map((item, index) => (
+        <li key={`${keyPrefix}-${index}`} className="flex items-start">
+          <CheckCircle2
+            className={`mr-2.5 mt-0.5 h-4 w-4 flex-shrink-0 ${iconClasses}`}
+          />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 const CareerProgram = () => {
   const navigate = useNavigate();
   const [programs, setPrograms] = useState({});
@@ -186,36 +201,22 @@ const CareerProgram = () => {
 
           {/* Admin-managed description displayed as bullet points */}
           {descriptionBullets.length > 0 && (
-            <ul className={`mt-6 space-y-3 text-sm ${featureClasses}`}>
-              {descriptionBullets.map((bullet, index) => (
-                <li
-                  key={`${config.key}-description-${index}`}
-                  className="flex items-start"
-                >
-                  <CheckCircle2
-                    className={`mr-2.5 mt-0.5 h-4 w-4 flex-shrink-0 ${iconClasses}`}
-                  />
-                  <span>{bullet}</span>
-                </li>
-              ))}
-            </ul>
+            <BulletList
+              items={descriptionBullets}
+              listClassName={`mt-6 space-y-3 text-sm ${featureClasses}`}
+              keyPrefix={`${config.key}-description`}
+              iconClasses={iconClasses}
+            />
           )}
 
           {/* Existing features are preserved */}
           {features.length > 0 && (
-            <ul className={`${descriptionBullets.length > 0 ? "mt-3" : "mt-6"} space-y-3 text-sm ${featureClasses}`}>
-              {features.map((feature, index) => (
-                <li
-                  key={`${config.key}-feature-${index}`}
-                  className="flex items-start"
-                >
-                  <CheckCircle2
-                    className={`mr-2.5 mt-0.5 h-4 w-4 flex-shrink-0 ${iconClasses}`}
-                  />
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
+            <BulletList
+              items={features}
+              listClassName={`${descriptionBullets.length > 0 ? "mt-3" : "mt-6"} space-y-3 text-sm ${featureClasses}`}
+              keyPrefix={`${config.key}-feature`}
+              iconClasses={iconClasses}
+            />
           )}
 
           {selectionTimeline && (

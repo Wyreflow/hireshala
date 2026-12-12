@@ -8,6 +8,108 @@ import LinkedinIcon from "../../../assets/icons/linkedin.svg";
 import WhatsappIcon from "../../../assets/icons/whatsapp.svg";
 import XIcon from "../../../assets/icons/x.svg";
 
+const FooterSocialLinks = ({ links }) => {
+  return (
+    <>
+      {links.map((social, index) => (
+        <a
+          key={index}
+          href={social.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={social.label}
+          className="transition-transform duration-200 hover:scale-110"
+        >
+          <img
+            src={social.icon}
+            alt={social.label}
+            className="h-7 w-7 object-contain"
+          />
+        </a>
+      ))}
+    </>
+  );
+};
+
+const FooterContactLinks = ({ items, listClassName, linkClassName }) => {
+  return (
+    <ul className={listClassName}>
+      {items.map((info, infoIdx) => {
+        const IconComponent = info.icon;
+        return (
+          <li key={infoIdx} className="flex items-center gap-3">
+            <IconComponent size={18} className="shrink-0 text-white/90" />
+            <a href={info.href} className={linkClassName}>
+              {info.label}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const FooterNavLinks = ({
+  links,
+  listClassName,
+  linkClassName,
+  isResources,
+  onLinkClick,
+}) => {
+  return (
+    <ul className={listClassName}>
+      {links.map((link, linkIdx) => {
+        const isInternal = link.to.startsWith("/");
+        return (
+          <li key={linkIdx}>
+            {isInternal ? (
+              <Link
+                to={link.to}
+                onClick={(e) => onLinkClick(e, link.to)}
+                className={`inline-block transition-colors ${linkClassName} ${
+                  isResources ? "underline underline-offset-4" : ""
+                }`}
+              >
+                {link.label}
+              </Link>
+            ) : (
+              <a
+                href={link.to}
+                onClick={(e) => onLinkClick(e, link.to)}
+                className={`inline-block transition-colors ${linkClassName}`}
+              >
+                {link.label}
+              </a>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const FooterAccordion = ({ title, isOpen, onToggle, children }) => {
+  return (
+    <div className="border-b border-white/15 pb-3">
+      <button
+        type="button"
+        onClick={() => onToggle(title)}
+        className="flex w-full items-center justify-between py-1 text-left text-base font-bold text-white focus:outline-none"
+      >
+        <span>{title}</span>
+        <ChevronDown
+          size={20}
+          className={`transition-transform duration-200 ${
+            isOpen ? "rotate-180 text-yellow-400" : "text-white/80"
+          }`}
+        />
+      </button>
+
+      {isOpen && children}
+    </div>
+  );
+};
+
 export default function Footer() {
   const currentYear = new Date().getFullYear();
   const [openAccordion, setOpenAccordion] = useState(null);
@@ -120,112 +222,43 @@ export default function Footer() {
 
         {/* MOBILE ACCORDION */}
         <div className="mb-8 block space-y-3 md:hidden">
-          {navigationColumns.map((col, colIdx) => {
-            const isOpen = openAccordion === col.title;
-
-            return (
-              <div key={colIdx} className="border-b border-white/15 pb-3">
-                <button
-                  type="button"
-                  onClick={() => toggleAccordion(col.title)}
-                  className="flex w-full items-center justify-between py-1 text-left text-base font-bold text-white focus:outline-none"
-                >
-                  <span>{col.title}</span>
-                  <ChevronDown
-                    size={20}
-                    className={`transition-transform duration-200 ${isOpen ? "rotate-180 text-yellow-400" : "text-white/80"
-                      }`}
-                  />
-                </button>
-
-                {isOpen && (
-                  <div className="mt-2 rounded-xl bg-[#012C95]/50 p-3.5">
-                    <ul className="space-y-2.5 text-sm text-white/90">
-                      {col.links.map((link, linkIdx) => {
-                        const isInternal = link.to.startsWith("/");
-                        return (
-                          <li key={linkIdx}>
-                            {isInternal ? (
-                              <Link
-                                to={link.to}
-                                onClick={(e) => handleLinkClick(e, link.to)}
-                                className={`inline-block transition-colors hover:text-yellow-400 ${
-  col.title === "Resources" ? "underline underline-offset-4" : ""
-}`}
-                              >
-                                {link.label}
-                              </Link>
-                            ) : (
-                              <a
-                                href={link.to}
-                                onClick={(e) => handleLinkClick(e, link.to)}
-                                className="inline-block transition-colors hover:text-yellow-400"
-                              >
-                                {link.label}
-                              </a>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
+          {navigationColumns.map((col) => (
+            <FooterAccordion
+              key={col.title}
+              title={col.title}
+              isOpen={openAccordion === col.title}
+              onToggle={toggleAccordion}
+            >
+              <div className="mt-2 rounded-xl bg-[#012C95]/50 p-3.5">
+                <FooterNavLinks
+                  links={col.links}
+                  listClassName="space-y-2.5 text-sm text-white/90"
+                  linkClassName="hover:text-yellow-400"
+                  isResources={col.title === "Resources"}
+                  onLinkClick={handleLinkClick}
+                />
               </div>
-            );
-          })}
+            </FooterAccordion>
+          ))}
 
           {/* Contact Us (Mobile) */}
-          <div className="border-b border-white/15 pb-3">
-            <button
-              type="button"
-              onClick={() => toggleAccordion("Contact Us")}
-              className="flex w-full items-center justify-between py-1 text-left text-base font-bold text-white focus:outline-none"
-            >
-              <span>Contact Us</span>
-              <ChevronDown
-                size={20}
-                className={`transition-transform duration-200 ${openAccordion === "Contact Us" ? "rotate-180 text-yellow-400" : "text-white/80"
-                  }`}
+          <FooterAccordion
+            title="Contact Us"
+            isOpen={openAccordion === "Contact Us"}
+            onToggle={toggleAccordion}
+          >
+            <div className="mt-2 rounded-xl bg-[#012C95]/50 p-3.5">
+              <FooterContactLinks
+                items={contactInfo}
+                listClassName="space-y-3 text-sm text-white/90"
+                linkClassName="transition-colors hover:text-yellow-400"
               />
-            </button>
-
-            {openAccordion === "Contact Us" && (
-              <div className="mt-2 rounded-xl bg-[#012C95]/50 p-3.5">
-                <ul className="space-y-3 text-sm text-white/90">
-                  {contactInfo.map((info, infoIdx) => {
-                    const IconComponent = info.icon;
-                    return (
-                      <li key={infoIdx} className="flex items-center gap-3">
-                        <IconComponent size={18} className="shrink-0 text-white/90" />
-                        <a href={info.href} className="transition-colors hover:text-yellow-400">
-                          {info.label}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-          </div>
+            </div>
+          </FooterAccordion>
 
           {/* Social Icons (Mobile) */}
           <div className="flex items-center justify-start gap-4 pt-4">
-            {socialLinks.map((social, index) => (
-              <a
-                key={index}
-                href={social.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={social.label}
-                className="transition-transform duration-200 hover:scale-110"
-              >
-                <img
-                  src={social.icon}
-                  alt={social.label}
-                  className="h-7 w-7 object-contain"
-                />
-              </a>
-            ))}
+            <FooterSocialLinks links={socialLinks} />
           </div>
         </div>
 
@@ -238,34 +271,13 @@ export default function Footer() {
                 <span className="absolute bottom-0 left-0 h-[2px] w-8 bg-gradient-to-r from-white via-white/60 to-transparent" />
               </h5>
 
-              <ul className="space-y-2.5 text-sm text-white/80">
-                {col.links.map((link, linkIdx) => {
-                  const isInternal = link.to.startsWith("/");
-                  return (
-                    <li key={linkIdx}>
-                      {isInternal ? (
-                        <Link
-                          to={link.to}
-                          onClick={(e) => handleLinkClick(e, link.to)}
-                          className={`inline-block transition-colors hover:text-white ${
-  col.title === "Resources" ? "underline underline-offset-4" : ""
-}`}
-                        >
-                          {link.label}
-                        </Link>
-                      ) : (
-                        <a
-                          href={link.to}
-                          onClick={(e) => handleLinkClick(e, link.to)}
-                          className="inline-block transition-colors hover:text-white"
-                        >
-                          {link.label}
-                        </a>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <FooterNavLinks
+                links={col.links}
+                listClassName="space-y-2.5 text-sm text-white/80"
+                linkClassName="hover:text-white"
+                isResources={col.title === "Resources"}
+                onLinkClick={handleLinkClick}
+              />
             </div>
           ))}
 
@@ -276,41 +288,15 @@ export default function Footer() {
               <span className="absolute bottom-0 left-0 h-[2px] w-8 bg-gradient-to-r from-white via-white/60 to-transparent" />
             </h5>
 
-            <ul className="mb-6 space-y-3.5 text-sm text-white/80">
-              {contactInfo.map((info, infoIdx) => {
-                const IconComponent = info.icon;
-                return (
-                  <li key={infoIdx} className="flex items-center gap-3">
-                    <IconComponent size={18} className="shrink-0 text-white/90" />
-                    <a
-                      href={info.href}
-                      className="min-w-0 flex-1 break-all text-sm transition-colors hover:text-white"
-                    >
-                      {info.label}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+            <FooterContactLinks
+              items={contactInfo}
+              listClassName="mb-6 space-y-3.5 text-sm text-white/80"
+              linkClassName="min-w-0 flex-1 break-all text-sm transition-colors hover:text-white"
+            />
 
             {/* Social Icons (Desktop) */}
             <div className="flex items-center gap-4">
-              {socialLinks.map((social, index) => (
-                <a
-                  key={index}
-                  href={social.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={social.label}
-                  className="transition-transform duration-200 hover:scale-110"
-                >
-                  <img
-                    src={social.icon}
-                    alt={social.label}
-                    className="h-7 w-7 object-contain"
-                  />
-                </a>
-              ))}
+              <FooterSocialLinks links={socialLinks} />
             </div>
           </div>
         </div>

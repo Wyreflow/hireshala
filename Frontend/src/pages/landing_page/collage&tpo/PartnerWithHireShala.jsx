@@ -265,6 +265,38 @@ const iconWrapper =
 const errorClass =
   "border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500/10";
 
+const sanitizeDigits = (maxLength) => (event) => {
+  event.target.value = event.target.value.replace(/\D/g, "").slice(0, maxLength);
+};
+
+const sanitizeLetters = (event) => {
+  event.target.value = event.target.value.replace(/[^A-Za-z\s]/g, "");
+};
+
+/* =========================================================
+   SECTION HEADER
+========================================================= */
+
+const SectionHeader = ({ icon: Icon, title, required = false }) => {
+  return (
+    <div className={sectionTitle}>
+      <div className={iconWrapper}>
+        <Icon className="h-5 w-5 text-[#003399]" />
+      </div>
+
+      <span>
+        {title}
+        {required ? (
+          <>
+            {" "}
+            <span className="text-red-500">*</span>
+          </>
+        ) : null}
+      </span>
+    </div>
+  );
+};
+
 /* =========================================================
    ERROR MESSAGE
 ========================================================= */
@@ -277,6 +309,102 @@ const FieldError = ({ message }) => {
       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
       <span>{message}</span>
     </p>
+  );
+};
+
+/* =========================================================
+   FORM FIELD
+========================================================= */
+
+const FormField = ({
+  label,
+  required = false,
+  error,
+  registration,
+  inputProps = {},
+}) => {
+  return (
+    <div>
+      <label className={labelBase}>
+        {label}{" "}
+        {required && <span className="text-red-500">*</span>}
+      </label>
+
+      <input
+        {...inputProps}
+        {...registration}
+        className={`${inputBase} ${error ? errorClass : "border-[#DCE5F2]"}`}
+      />
+
+      <FieldError message={error} />
+    </div>
+  );
+};
+
+/* =========================================================
+   EMAIL + PHONE FIELD GROUP
+========================================================= */
+
+const EmailPhoneFields = ({
+  emailName,
+  emailLabel,
+  emailPlaceholder,
+  phoneName,
+  phoneLabel,
+  errors,
+  register,
+}) => {
+  return (
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+      <FormField
+        label={emailLabel}
+        required
+        error={errors[emailName]?.message}
+        registration={register(emailName)}
+        inputProps={{ type: "email", placeholder: emailPlaceholder }}
+      />
+
+      <FormField
+        label={phoneLabel}
+        required
+        error={errors[phoneName]?.message}
+        registration={register(phoneName, { onChange: sanitizeDigits(10) })}
+        inputProps={{
+          type: "tel",
+          inputMode: "numeric",
+          maxLength: 10,
+          placeholder: "9876543210",
+        }}
+      />
+    </div>
+  );
+};
+
+/* =========================================================
+   SELECTABLE CHIP GROUP
+========================================================= */
+
+const SelectableChipGroup = ({ options, selected, onToggle }) => {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((option) => {
+        const isSelected = selected.includes(option);
+
+        return (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onToggle(option)}
+            className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition ${isSelected
+                ? "border-[#003399] bg-[#003399] text-white shadow-sm"
+                : "border-[#DCE5F2] bg-white text-[#002068] hover:border-[#003399] hover:bg-[#EEF3FF]"
+              }`}
+          >
+            {option}
+          </button>
+        );
+      })}
+    </div>
   );
 };
 
@@ -530,36 +658,20 @@ export default function PartnerWithHireshalaForm({
             ================================================= */}
 
             <section className={sectionBase}>
-              <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <Building2 className="h-5 w-5 text-[#003399]" />
-                </div>
-
-                <span>College Details</span>
-              </div>
+              <SectionHeader icon={Building2} title="College Details" />
 
               {/* College Name */}
 
-              <div>
-                <label className={labelBase}>
-                  College / Institution Name{" "}
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="e.g. Indian Institute of Technology"
-                  {...register("collegeName")}
-                  className={`${inputBase} ${errors.collegeName
-                      ? errorClass
-                      : "border-[#DCE5F2]"
-                    }`}
-                />
-
-                <FieldError
-                  message={errors.collegeName?.message}
-                />
-              </div>
+              <FormField
+                label="College / Institution Name"
+                required
+                error={errors.collegeName?.message}
+                registration={register("collegeName")}
+                inputProps={{
+                  type: "text",
+                  placeholder: "e.g. Indian Institute of Technology",
+                }}
+              />
 
               {/* State / City */}
 
@@ -585,34 +697,18 @@ export default function PartnerWithHireshalaForm({
                   />
                 </div>
 
-                <div>
-                  <label className={labelBase}>
-                    City{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="text"
-                    placeholder="e.g. Bhopal"
-                    {...register("city", {
-                      onChange: (event) => {
-                        event.target.value =
-                          event.target.value.replace(
-                            /[^A-Za-z\s]/g,
-                            ""
-                          );
-                      },
-                    })}
-                    className={`${inputBase} ${errors.city
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={errors.city?.message}
-                  />
-                </div>
+                <FormField
+                  label="City"
+                  required
+                  error={errors.city?.message}
+                  registration={register("city", {
+                    onChange: sanitizeLetters,
+                  })}
+                  inputProps={{
+                    type: "text",
+                    placeholder: "e.g. Bhopal",
+                  }}
+                />
               </div>
 
               {/* Courses */}
@@ -623,32 +719,13 @@ export default function PartnerWithHireshalaForm({
                   <span className="text-red-500">*</span>
                 </span>
 
-                <div className="flex flex-wrap gap-2">
-                  {AVAILABLE_COURSES.map((course) => {
-                    const isSelected =
-                      selectedCourses.includes(course);
-
-                    return (
-                      <button
-                        key={course}
-                        type="button"
-                        onClick={() =>
-                          toggleSelection(
-                            course,
-                            "courses",
-                            selectedCourses
-                          )
-                        }
-                        className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition ${isSelected
-                            ? "border-[#003399] bg-[#003399] text-white shadow-sm"
-                            : "border-[#DCE5F2] bg-white text-[#002068] hover:border-[#003399] hover:bg-[#EEF3FF]"
-                          }`}
-                      >
-                        {course}
-                      </button>
-                    );
-                  })}
-                </div>
+                <SelectableChipGroup
+                  options={AVAILABLE_COURSES}
+                  selected={selectedCourses}
+                  onToggle={(course) =>
+                    toggleSelection(course, "courses", selectedCourses)
+                  }
+                />
 
                 <FieldError
                   message={errors.courses?.message}
@@ -681,63 +758,15 @@ export default function PartnerWithHireshalaForm({
 
               {/* College Email / Contact */}
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <label className={labelBase}>
-                    College Email{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="email"
-                    placeholder="info@college.edu"
-                    {...register("collegeEmail")}
-                    className={`${inputBase} ${errors.collegeEmail
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={errors.collegeEmail?.message}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelBase}>
-                    College Contact Number{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="9876543210"
-                    {...register(
-                      "collegeContactNumber",
-                      {
-                        onChange: (event) => {
-                          event.target.value =
-                            event.target.value
-                              .replace(/\D/g, "")
-                              .slice(0, 10);
-                        },
-                      }
-                    )}
-                    className={`${inputBase} ${errors.collegeContactNumber
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={
-                      errors.collegeContactNumber?.message
-                    }
-                  />
-                </div>
-              </div>
+              <EmailPhoneFields
+                emailName="collegeEmail"
+                emailLabel="College Email"
+                emailPlaceholder="info@college.edu"
+                phoneName="collegeContactNumber"
+                phoneLabel="College Contact Number"
+                errors={errors}
+                register={register}
+              />
             </section>
 
             {/* =================================================
@@ -745,101 +774,34 @@ export default function PartnerWithHireshalaForm({
             ================================================= */}
 
             <section className={sectionBase}>
-              <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <User className="h-5 w-5 text-[#003399]" />
-                </div>
-
-                <span>TPO / Placement Head</span>
-              </div>
+              <SectionHeader icon={User} title="TPO / Placement Head" />
 
               {/* TPO Name */}
 
-              <div>
-                <label className={labelBase}>
-                  TPO / Placement Head Name{" "}
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="e.g. Rajesh Kumar"
-                  {...register("tpoName", {
-                    onChange: (event) => {
-                      event.target.value =
-                        event.target.value.replace(
-                          /[^A-Za-z\s]/g,
-                          ""
-                        );
-                    },
-                  })}
-                  className={`${inputBase} ${errors.tpoName
-                      ? errorClass
-                      : "border-[#DCE5F2]"
-                    }`}
-                />
-
-                <FieldError
-                  message={errors.tpoName?.message}
-                />
-              </div>
+              <FormField
+                label="TPO / Placement Head Name"
+                required
+                error={errors.tpoName?.message}
+                registration={register("tpoName", {
+                  onChange: sanitizeLetters,
+                })}
+                inputProps={{
+                  type: "text",
+                  placeholder: "e.g. Rajesh Kumar",
+                }}
+              />
 
               {/* TPO Email / Contact */}
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <label className={labelBase}>
-                    TPO Email{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="email"
-                    placeholder="tpo@college.edu"
-                    {...register("tpoEmail")}
-                    className={`${inputBase} ${errors.tpoEmail
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={errors.tpoEmail?.message}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelBase}>
-                    TPO Contact Number{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="9876543210"
-                    {...register("tpoContactNumber", {
-                      onChange: (event) => {
-                        event.target.value =
-                          event.target.value
-                            .replace(/\D/g, "")
-                            .slice(0, 10);
-                      },
-                    })}
-                    className={`${inputBase} ${errors.tpoContactNumber
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={
-                      errors.tpoContactNumber?.message
-                    }
-                  />
-                </div>
-              </div>
+              <EmailPhoneFields
+                emailName="tpoEmail"
+                emailLabel="TPO Email"
+                emailPlaceholder="tpo@college.edu"
+                phoneName="tpoContactNumber"
+                phoneLabel="TPO Contact Number"
+                errors={errors}
+                register={register}
+              />
             </section>
 
             {/* =================================================
@@ -847,107 +809,34 @@ export default function PartnerWithHireshalaForm({
             ================================================= */}
 
             <section className={sectionBase}>
-              <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <Users className="h-5 w-5 text-[#003399]" />
-                </div>
-
-                <span>TPO Coordinator</span>
-              </div>
+              <SectionHeader icon={Users} title="TPO Coordinator" />
 
               {/* Coordinator Name */}
 
-              <div>
-                <label className={labelBase}>
-                  Coordinator Name{" "}
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="e.g. Anita Sharma"
-                  {...register("coordinatorName", {
-                    onChange: (event) => {
-                      event.target.value =
-                        event.target.value.replace(
-                          /[^A-Za-z\s]/g,
-                          ""
-                        );
-                    },
-                  })}
-                  className={`${inputBase} ${errors.coordinatorName
-                      ? errorClass
-                      : "border-[#DCE5F2]"
-                    }`}
-                />
-
-                <FieldError
-                  message={errors.coordinatorName?.message}
-                />
-              </div>
+              <FormField
+                label="Coordinator Name"
+                required
+                error={errors.coordinatorName?.message}
+                registration={register("coordinatorName", {
+                  onChange: sanitizeLetters,
+                })}
+                inputProps={{
+                  type: "text",
+                  placeholder: "e.g. Anita Sharma",
+                }}
+              />
 
               {/* Coordinator Email / Contact */}
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <label className={labelBase}>
-                    Coordinator Email{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="email"
-                    placeholder="coordinator@college.edu"
-                    {...register("coordinatorEmail")}
-                    className={`${inputBase} ${errors.coordinatorEmail
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={
-                      errors.coordinatorEmail?.message
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label className={labelBase}>
-                    Coordinator Contact Number{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="9876543210"
-                    {...register(
-                      "coordinatorContactNumber",
-                      {
-                        onChange: (event) => {
-                          event.target.value =
-                            event.target.value
-                              .replace(/\D/g, "")
-                              .slice(0, 10);
-                        },
-                      }
-                    )}
-                    className={`${inputBase} ${errors.coordinatorContactNumber
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={
-                      errors.coordinatorContactNumber
-                        ?.message
-                    }
-                  />
-                </div>
-              </div>
+              <EmailPhoneFields
+                emailName="coordinatorEmail"
+                emailLabel="Coordinator Email"
+                emailPlaceholder="coordinator@college.edu"
+                phoneName="coordinatorContactNumber"
+                phoneLabel="Coordinator Contact Number"
+                errors={errors}
+                register={register}
+              />
             </section>
 
             {/* =================================================
@@ -955,81 +844,42 @@ export default function PartnerWithHireshalaForm({
             ================================================= */}
 
             <section className={sectionBase}>
-              <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <Hash className="h-5 w-5 text-[#003399]" />
-                </div>
-
-                <span>Student Strength</span>
-              </div>
+              <SectionHeader icon={Hash} title="Student Strength" />
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 {/* Placement */}
 
-                <div>
-                  <label className={labelBase}>
-                    Students Ready for Placement This Year{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="e.g. 250"
-                    {...register("studentsPlacementYear", {
-                      onChange: (event) => {
-                        event.target.value = event.target.value
-                          .replace(/\D/g, "")
-                          .slice(0, 6);
-                      },
-                    })}
-                    className={`${inputBase} ${errors.studentsPlacementYear
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={
-                      errors.studentsPlacementYear
-                        ?.message
-                    }
-                  />
-                </div>
+                <FormField
+                  label="Students Ready for Placement This Year"
+                  required
+                  error={errors.studentsPlacementYear?.message}
+                  registration={register("studentsPlacementYear", {
+                    onChange: sanitizeDigits(6),
+                  })}
+                  inputProps={{
+                    type: "text",
+                    inputMode: "numeric",
+                    maxLength: 6,
+                    placeholder: "e.g. 250",
+                  }}
+                />
 
                 {/* Internship */}
 
-                <div>
-                  <label className={labelBase}>
-                    Students Ready for Internship{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="e.g. 180"
-                    {...register("studentsInternship", {
-                      onChange: (event) => {
-                        event.target.value = event.target.value
-                          .replace(/\D/g, "")
-                          .slice(0, 6);
-                      },
-                    })}
-                    className={`${inputBase} ${errors.studentsInternship
-                        ? errorClass
-                        : "border-[#DCE5F2]"
-                      }`}
-                  />
-
-                  <FieldError
-                    message={
-                      errors.studentsInternship?.message
-                    }
-                  />
-                </div>
+                <FormField
+                  label="Students Ready for Internship"
+                  required
+                  error={errors.studentsInternship?.message}
+                  registration={register("studentsInternship", {
+                    onChange: sanitizeDigits(6),
+                  })}
+                  inputProps={{
+                    type: "text",
+                    inputMode: "numeric",
+                    maxLength: 6,
+                    placeholder: "e.g. 180",
+                  }}
+                />
               </div>
             </section>
 
@@ -1038,47 +888,21 @@ export default function PartnerWithHireshalaForm({
             ================================================= */}
 
             <section className={sectionBase}>
-              <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <FileText className="h-5 w-5 text-[#003399]" />
-                </div>
-
-                <span>
-                  Requirement{" "}
-                  <span className="text-red-500">*</span>
-                </span>
-              </div>
+              <SectionHeader icon={FileText} title="Requirement" required />
 
               {/* Requirement Chips */}
 
-              <div className="flex flex-wrap gap-2">
-                {AVAILABLE_REQUIREMENTS.map((requirement) => {
-                  const isSelected =
-                    selectedRequirements.includes(
-                      requirement
-                    );
-
-                  return (
-                    <button
-                      key={requirement}
-                      type="button"
-                      onClick={() =>
-                        toggleSelection(
-                          requirement,
-                          "requirements",
-                          selectedRequirements
-                        )
-                      }
-                      className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition ${isSelected
-                          ? "border-[#003399] bg-[#003399] text-white shadow-sm"
-                          : "border-[#DCE5F2] bg-white text-[#002068] hover:border-[#003399] hover:bg-[#EEF3FF]"
-                        }`}
-                    >
-                      {requirement}
-                    </button>
-                  );
-                })}
-              </div>
+              <SelectableChipGroup
+                options={AVAILABLE_REQUIREMENTS}
+                selected={selectedRequirements}
+                onToggle={(requirement) =>
+                  toggleSelection(
+                    requirement,
+                    "requirements",
+                    selectedRequirements
+                  )
+                }
+              />
 
               <FieldError
                 message={errors.requirements?.message}

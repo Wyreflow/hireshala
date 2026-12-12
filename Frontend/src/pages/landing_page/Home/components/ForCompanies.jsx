@@ -3,6 +3,21 @@ import { CheckCircle2, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import TalkToHiringTeamModal from "./TalkToHiringTeamModal";
 
+const FeatureList = ({ items, listClassName, iconClassName }) => {
+  return (
+    <ul className={listClassName}>
+      {items.map((item) => (
+        <li key={item} className="flex items-center">
+          <CheckCircle2
+            className={`mr-2.5 h-4 w-4 flex-shrink-0 ${iconClassName}`}
+          />
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 const ForCompanies = () => {
   const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -48,28 +63,16 @@ const ForCompanies = () => {
               Post jobs and internships for free on Hireshala and manage your hiring process directly.
               </p>
 
-              <ul className="mt-6 space-y-3 text-sm text-slate-700">
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
-                  Post Jobs and Internships for Free
-                </li>
-
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
-                  Receive Applications from Interested Candidates
-
-                </li>
-
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
-                  Review Applications and Shortlist Candidates
-                </li>
-
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
-                  Coordinate interviews and make hiring decisions yourself.
-                </li>
-              </ul>
+              <FeatureList
+                items={[
+                  "Post Jobs and Internships for Free",
+                  "Receive Applications from Interested Candidates",
+                  "Review Applications and Shortlist Candidates",
+                  "Coordinate interviews and make hiring decisions yourself.",
+                ]}
+                listClassName="mt-6 space-y-3 text-sm text-slate-700"
+                iconClassName="text-emerald-500"
+              />
             </div>
 
             <div className="mt-8">
@@ -106,27 +109,16 @@ const ForCompanies = () => {
                 screening, shortlisting, interviews and joining.
               </p>
 
-              <ul className="mt-6 space-y-3 text-sm text-slate-200">
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
-                  Candidate screening & shortlisting
-                </li>
-
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
-                  Interview scheduling & coordination
-                </li>
-
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
-                  Candidate selection support
-                </li>
-
-                <li className="flex items-center">
-                  <CheckCircle2 className="mr-2.5 h-4 w-4  flex-shrink-0 text-emerald-400" />
-                  Offer & joining assistance
-                </li>
-              </ul>
+              <FeatureList
+                items={[
+                  "Candidate screening & shortlisting",
+                  "Interview scheduling & coordination",
+                  "Candidate selection support",
+                  "Offer & joining assistance",
+                ]}
+                listClassName="mt-6 space-y-3 text-sm text-slate-200"
+                iconClassName="text-emerald-400"
+              />
             </div>
 
             <div className="mt-8">

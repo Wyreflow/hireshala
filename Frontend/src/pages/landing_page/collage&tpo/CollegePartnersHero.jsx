@@ -7,6 +7,33 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+const FEATURE_CARDS = [
+  {
+    icon: Briefcase,
+    title: "Campus Placements",
+    description:
+      "Connect your students with top recruiters for on-campus and virtual placement drives.",
+  },
+  {
+    icon: Users,
+    title: "Internship Programs",
+    description:
+      "Help students gain real-world experience through curated internship opportunities.",
+  },
+  {
+    icon: GraduationCap,
+    title: "Industry Workshops",
+    description:
+      "Bring industry experts to your campus for skill-building workshops and seminars.",
+  },
+  {
+    icon: TrendingUp,
+    title: "Career Programs",
+    description:
+      "Structured career development programs designed for student success.",
+  },
+];
+
 export default function CollegePartnersHero() {
   return (
     <div className="min-h-screen bg-[linear-gradient(180deg,#0047C0_0%,#012C95_100%)] px-4 py-16 font-sans text-white sm:px-6 lg:px-8">      <div className="mx-auto w-full max-w-7xl">
@@ -37,69 +64,24 @@ export default function CollegePartnersHero() {
       {/* Feature Cards */}
       <div className="mt-12 grid grid-cols-1 gap-5 text-left sm:grid-cols-2 lg:grid-cols-4">
 
-        {/* Card 1 */}
-        <div className="rounded-xl border border-[#DCE5F2] bg-white p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#B9C9E5] hover:shadow-[0_8px_25px_rgba(0,32,104,0.08)]">
-          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-[#EEF3FF] text-[#003399]">
-            <Briefcase className="h-5 w-5" />
+        {FEATURE_CARDS.map(({ icon: Icon, title, description }) => (
+          <div
+            key={title}
+            className="rounded-xl border border-[#DCE5F2] bg-white p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#B9C9E5] hover:shadow-[0_8px_25px_rgba(0,32,104,0.08)]"
+          >
+            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-[#EEF3FF] text-[#003399]">
+              <Icon className="h-5 w-5" />
+            </div>
+
+            <h3 className="text-lg font-bold text-[#002068]">
+              {title}
+            </h3>
+
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              {description}
+            </p>
           </div>
-
-          <h3 className="text-lg font-bold text-[#002068]">
-            Campus Placements
-          </h3>
-
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Connect your students with top recruiters for on-campus and
-            virtual placement drives.
-          </p>
-        </div>
-
-        {/* Card 2 */}
-        <div className="rounded-xl border border-[#DCE5F2] bg-white p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#B9C9E5] hover:shadow-[0_8px_25px_rgba(0,32,104,0.08)]">
-          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-[#EEF3FF] text-[#003399]">
-            <Users className="h-5 w-5" />
-          </div>
-
-          <h3 className="text-lg font-bold text-[#002068]">
-            Internship Programs
-          </h3>
-
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Help students gain real-world experience through curated
-            internship opportunities.
-          </p>
-        </div>
-
-        {/* Card 3 */}
-        <div className="rounded-xl border border-[#DCE5F2] bg-white p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#B9C9E5] hover:shadow-[0_8px_25px_rgba(0,32,104,0.08)]">
-          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-[#EEF3FF] text-[#003399]">
-            <GraduationCap className="h-5 w-5" />
-          </div>
-
-          <h3 className="text-lg font-bold text-[#002068]">
-            Industry Workshops
-          </h3>
-
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Bring industry experts to your campus for skill-building
-            workshops and seminars.
-          </p>
-        </div>
-
-        {/* Card 4 */}
-        <div className="rounded-xl border border-[#DCE5F2] bg-white p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#B9C9E5] hover:shadow-[0_8px_25px_rgba(0,32,104,0.08)]">
-          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-[#EEF3FF] text-[#003399]">
-            <TrendingUp className="h-5 w-5" />
-          </div>
-
-          <h3 className="text-lg font-bold text-[#002068]">
-            Career Programs
-          </h3>
-
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Structured career development programs designed for student
-            success.
-          </p>
-        </div>
+        ))}
 
       </div>
     </div>
