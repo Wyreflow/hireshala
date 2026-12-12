@@ -55,12 +55,32 @@ function getDuration(job, isInternship) {
   return String(job.duration);
 }
 
+function parseResponsibilityItems(value) {
+  if (!value) return [];
+  return String(value)
+    .replace(/<\s*br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/\s*(p|li|div|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .split(/\r?\n/)
+    .map((item) => item.replace(/^[\s•*\-–—]+/, "").trim())
+    .filter(Boolean);
+}
+
 function getResponsibilities(job) {
   if (Array.isArray(job.responsibilities) && job.responsibilities.length > 0) {
-    return job.responsibilities;
+    return job.responsibilities.flatMap(parseResponsibilityItems);
+  }
+  if (typeof job.responsibilities === "string" && job.responsibilities.trim()) {
+    return parseResponsibilityItems(job.responsibilities);
   }
   if (job.aboutTheRole) {
-    return [job.aboutTheRole];
+    return parseResponsibilityItems(job.aboutTheRole);
   }
   return [];
 }

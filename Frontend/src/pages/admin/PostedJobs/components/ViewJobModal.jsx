@@ -34,6 +34,7 @@ export default function ViewJobModal({
   const rawStatus = (job?.status || 'Under Review');
   const status = rawStatus === 'Pending' ? 'Under Review' : rawStatus;
   const isLive = status?.toLowerCase() === 'live' || status?.toLowerCase() === 'approved';
+  const isExpired = status?.toLowerCase() === 'expired';
   const jobId = job?.job_id || job?.id;
 
   const { summary: fetchedSummary } = useAdminApplicants({
@@ -378,6 +379,7 @@ export default function ViewJobModal({
         <OpportunityModalFooter
           itemId={job.job_id || job.id}
           isLive={isLive}
+          isExpired={isExpired}
           deleteConfirmMessage="Are you sure you want to delete this job post?"
           onStatusChange={onStatusChange}
           onDeletePost={onDeletePost}

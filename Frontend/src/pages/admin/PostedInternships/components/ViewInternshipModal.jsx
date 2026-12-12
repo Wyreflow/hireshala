@@ -128,6 +128,7 @@ export default function ViewInternshipModal({
   };
 
   const isLive = status?.toLowerCase() === 'live' || status?.toLowerCase() === 'approved';
+  const isExpired = status?.toLowerCase() === 'expired';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-['Inter',sans-serif] animate-in fade-in duration-150">
@@ -354,6 +355,7 @@ export default function ViewInternshipModal({
         <OpportunityModalFooter
           itemId={internship.id}
           isLive={isLive}
+          isExpired={isExpired}
           deleteConfirmMessage="Are you sure you want to delete this internship post?"
           onStatusChange={onStatusChange}
           onDeletePost={onDeletePost}
