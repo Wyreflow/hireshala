@@ -55,12 +55,57 @@ function getDuration(job, isInternship) {
   return String(job.duration);
 }
 
+function stripHtmlWithLineBreaks(input) {
+  let result = "";
+  let i = 0;
+  while (i < input.length) {
+    if (input[i] === "<") {
+      const end = input.indexOf(">", i + 1);
+      if (end === -1) break;
+      const tag = input.slice(i + 1, end).trim().toLowerCase();
+      if (
+        tag === "br" ||
+        tag === "br/" ||
+        tag === "br /" ||
+        tag === "/p" ||
+        tag === "/li" ||
+        tag === "/div" ||
+        /^\/h[1-6]$/.test(tag)
+      ) {
+        result += "\n";
+      }
+      i = end + 1;
+    } else {
+      result += input[i];
+      i += 1;
+    }
+  }
+  return result;
+}
+
+function parseResponsibilityItems(value) {
+  if (!value) return [];
+  return stripHtmlWithLineBreaks(String(value))
+    .replaceAll("&nbsp;", " ")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .split(/\r?\n/)
+    .map((item) => item.replace(/^[\s•*\-–—]+/, "").trim())
+    .filter(Boolean);
+}
+
 function getResponsibilities(job) {
   if (Array.isArray(job.responsibilities) && job.responsibilities.length > 0) {
-    return job.responsibilities;
+    return job.responsibilities.flatMap(parseResponsibilityItems);
+  }
+  if (typeof job.responsibilities === "string" && job.responsibilities.trim()) {
+    return parseResponsibilityItems(job.responsibilities);
   }
   if (job.aboutTheRole) {
-    return [job.aboutTheRole];
+    return parseResponsibilityItems(job.aboutTheRole);
   }
   return [];
 }
