@@ -283,7 +283,7 @@ export const getPlans = asyncHandler(async (req, res) => {
       features: [
         `${freePosts} job or internship posts per month`,
         `${freeVisibility}-day visibility per post`,
-        `Up to ${freeApps} applications per post`,
+        effPlan.isUnlimitedApplications ? "Unlimited applications per post" : `Up to ${freeApps} applications per post`,
         "Candidate profiles and applications",
         "Shortlisting and candidate status management",
         "Standard support",
