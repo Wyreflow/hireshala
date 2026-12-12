@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import bcrypt from "bcrypt";
-import logger from "../src/config/logger.config.js";
 
 const state = {};
 const resetState = () => {
@@ -224,27 +223,32 @@ test("OTP service handles cleanup failures, phone OTPs, and background email del
   assert.equal(state.storedOtps[0].email, "new@example.com");
 });
 
-test("registration OTP requests preserve verified and unverified user logging", async (t) => {
-  const infoCalls = [];
-  t.mock.method(logger, "info", (...args) => infoCalls.push(args));
+test("registration OTP requests reject already-registered emails without sending an OTP", async () => {
   state.usersByEmail.set("verified@example.com", { isEmailVerified: true });
   state.usersByEmail.set("unverified@example.com", { isEmailVerified: false });
 
-  await sendOtp({ email: "verified@example.com", purpose: OTP_PURPOSE.REGISTER });
-  await sendOtp({ email: "unverified@example.com", purpose: OTP_PURPOSE.REGISTER });
+  await assert.rejects(
+    sendOtp({ email: "verified@example.com", purpose: OTP_PURPOSE.REGISTER }),
+    { statusCode: 409, message: "Email already exists" },
+  );
+  await assert.rejects(
+    sendOtp({ email: "unverified@example.com", purpose: OTP_PURPOSE.REGISTER }),
+    { statusCode: 409, message: "Email already exists" },
+  );
 
-  assert.equal(
-    infoCalls.some(([message]) =>
-      message.includes("verified email requesting registration OTP")
-    ),
-    true,
+  assert.equal(state.storedOtps.length, 0);
+  assert.equal(state.sentEmails.length, 0);
+
+  const errors = [];
+  await sendOtpController(
+    {
+      body: { email: " Verified@Example.com ", purpose: OTP_PURPOSE.REGISTER },
+    },
+    responseStub(),
+    (error) => errors.push(error),
   );
-  assert.equal(
-    infoCalls.some(([message]) =>
-      message.includes("exists with unverified email")
-    ),
-    true,
-  );
+  assert.equal(errors[0].statusCode, 409);
+  assert.equal(errors[0].message, "Email already exists");
 });
 
 test("email change OTP schemas require an email and accept the current-email purpose", () => {

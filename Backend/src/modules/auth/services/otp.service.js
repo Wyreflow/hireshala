@@ -16,8 +16,14 @@ import {
   deleteOtp,
 } from "../../../utils/otpRedis.util.js";
 
-const throwIfChangeEmailAlreadyRegistered = (purpose, user) => {
-  if (purpose === OTP_PURPOSE.CHANGE_EMAIL && user) {
+const throwIfEmailAlreadyRegistered = (purpose, user) => {
+  if (!user) return;
+
+  if (purpose === OTP_PURPOSE.REGISTER) {
+    throw new ApiError(409, "Email already exists");
+  }
+
+  if (purpose === OTP_PURPOSE.CHANGE_EMAIL) {
     throw new ApiError(409, "Email already registered.");
   }
 };
@@ -35,32 +41,12 @@ const isEmailChangePurpose = (purpose) =>
     OTP_PURPOSE.CHANGE_EMAIL,
   ].includes(purpose);
 
-const logRegistrationOtpRequest = (purpose, user, identifier) => {
-  if (purpose !== OTP_PURPOSE.REGISTER) return;
-
-  if (user?.isEmailVerified) {
-    logger.info(
-      "User with verified email requesting registration OTP - allowing re-registration attempt",
-      { email: identifier },
-    );
-  }
-
-  if (user && !user.isEmailVerified) {
-    logger.info(
-      "User exists with unverified email, allowing OTP resend",
-      { email: identifier },
-    );
-  }
-};
-
-const validateOtpRequest = (purpose, user, identifier) => {
-  logRegistrationOtpRequest(purpose, user, identifier);
-
+const validateOtpRequest = (purpose, user) => {
   if (isUserRequiredPurpose(purpose) && !user) {
     throw new ApiError(404, "User not found.");
   }
 
-  throwIfChangeEmailAlreadyRegistered(purpose, user);
+  throwIfEmailAlreadyRegistered(purpose, user);
 };
 
 const logPhoneOtp = (otp, identifier, purpose) => {
@@ -137,7 +123,7 @@ export const sendOtp = async ({ email, phone, purpose }) => {
     const user = isPhoneOtp
       ? null
       : await findUserByEmailWithoutPassword(identifier);
-    validateOtpRequest(purpose, user, identifier);
+    validateOtpRequest(purpose, user);
 
     const otp = generateOTP();
     const otpHash = await bcrypt.hash(otp, 10);
