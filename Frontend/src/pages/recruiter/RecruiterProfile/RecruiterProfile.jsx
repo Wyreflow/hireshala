@@ -336,9 +336,11 @@ const RecruiterProfile = () => {
                 profileStatusLabel={profileStatusLabel}
               />
 
-              <NeedHelpCard
-                onHelpClick={handleHelpSupport}
-              />
+              {!isManagedRecruiter && (
+                <NeedHelpCard
+                  onHelpClick={handleHelpSupport}
+                />
+              )}
             </div>
           </div>
 
