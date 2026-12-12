@@ -524,6 +524,8 @@ const ListingsTable = ({
                   const isRejected = ["REJECT", "REJECTED"].includes(rawStatusNormalized);
                   const isDeleted = rawStatusNormalized === "DELETED" || item.status === "Deleted by Admin";
                   const deletionReason = item.deletionReason || item.rawJob?.deletionReason || "";
+                  const rejectionReason = item.rejectionReason || item.rawJob?.rejectionReason || "";
+                  const moderationReason = isDeleted ? deletionReason : isRejected ? rejectionReason : "";
                   const isActiveStatus = !isDeleted && !isUnderReview && !isDraft && !isPendingPayment && !isRejected && (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
                   const isEditable = !isDeleted && ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(rawStatusNormalized);
 
@@ -550,16 +552,16 @@ const ListingsTable = ({
                           <div className="text-[11px] text-slate-400 font-normal mt-0.5">
                             {getOpeningsLabel(item.openings)}
                           </div>
-                          {isDeleted && deletionReason && (
+                          {moderationReason && (
                             <button
                               type="button"
                               onClick={() => handleViewListing(item)}
-                              title={`Reason: ${deletionReason}`}
+                              title={`Reason: ${moderationReason}`}
                               className="mt-1 inline-flex items-center gap-1 max-w-[210px] rounded-md bg-rose-50/90 hover:bg-rose-100/80 border border-rose-200/80 px-2 py-0.5 text-[11px] text-rose-700 transition-colors cursor-pointer text-left"
                             >
                               <AlertCircle size={11} className="shrink-0 text-rose-600" />
                               <span className="truncate">
-                                <span className="font-semibold">Reason:</span> {deletionReason}
+                                <span className="font-semibold">Reason:</span> {moderationReason}
                               </span>
                             </button>
                           )}
@@ -646,7 +648,10 @@ const ListingsTable = ({
                             Deleted by Admin
                           </span>
                         ) : isRejected ? (
-                          <span className="bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1">
+                          <span
+                            title={rejectionReason ? `Reason: ${rejectionReason}` : undefined}
+                            className="bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1"
+                          >
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                             Rejected
                           </span>

@@ -48,19 +48,25 @@ const VacancyFilters = ({
     workModes: workModeOptions,
   } = useVacancyFilterOptions(vacancies);
 
+  const isFilterActive = (val, allLabel) => {
+    if (!val) return false;
+    const normalized = String(val).trim();
+    return normalized !== "" && normalized !== "All" && normalized !== allLabel;
+  };
+
   // Calculate active filter count
   const activeFiltersCount = [
     Boolean(search?.trim()),
-    profileFilter !== "All",
+    isFilterActive(profileFilter, "All Profiles"),
     Boolean(experienceYears?.trim()),
     Boolean(minCtc?.trim()),
-    companyTypeFilter !== "All",
-    companyFilter !== "All",
-    recruiterFilter && recruiterFilter !== "All",
-    categoryFilter !== "All",
-    eligibilityFilter !== "All",
-    locationFilter !== "All",
-    workModeFilter !== "All",
+    isFilterActive(companyTypeFilter, "All Company Types"),
+    isFilterActive(companyFilter, "All Companies"),
+    isFilterActive(recruiterFilter, "All Recruiters"),
+    isFilterActive(categoryFilter, "All Categories"),
+    isFilterActive(eligibilityFilter, "All Eligibility"),
+    isFilterActive(locationFilter, "All Locations"),
+    isFilterActive(workModeFilter, "All Work Modes"),
     Boolean(startDate),
     Boolean(endDate),
   ].filter(Boolean).length;
@@ -115,7 +121,7 @@ const VacancyFilters = ({
           value={profileFilter}
           onChange={setProfileFilter}
           options={profileOptions}
-          allLabel="All Profiles"
+          allLabel="All Profiles" allValue="All"
         />
 
         {/* 3. Experience (Years) */}
@@ -160,7 +166,7 @@ const VacancyFilters = ({
           value={companyTypeFilter}
           onChange={setCompanyTypeFilter}
           options={companyTypeOptions}
-          allLabel="All Company Types"
+          allLabel="All Company Types" allValue="All"
         />
       </div>
 
@@ -172,7 +178,7 @@ const VacancyFilters = ({
           value={companyFilter}
           onChange={setCompanyFilter}
           options={companyOptions}
-          allLabel="All Companies"
+          allLabel="All Companies" allValue="All"
         />
 
         {/* 7. Recruiter Selector UI */}
@@ -181,7 +187,7 @@ const VacancyFilters = ({
           value={recruiterFilter || "All"}
           onChange={setRecruiterFilter}
           options={recruiterOptions}
-          allLabel="All Recruiters"
+          allLabel="All Recruiters" allValue="All"
         />
 
         {/* 8. Category Selector UI */}
@@ -190,7 +196,7 @@ const VacancyFilters = ({
           value={categoryFilter}
           onChange={setCategoryFilter}
           options={categoryOptions}
-          allLabel="All Categories"
+          allLabel="All Categories" allValue="All"
         />
 
         {/* 9. Experience Eligibility Selector UI */}
@@ -199,7 +205,7 @@ const VacancyFilters = ({
           value={eligibilityFilter}
           onChange={setEligibilityFilter}
           options={eligibilityOptions}
-          allLabel="All Eligibility"
+          allLabel="All Eligibility" allValue="All"
         />
 
         {/* 10. Location Selector UI */}
@@ -208,7 +214,7 @@ const VacancyFilters = ({
           value={locationFilter}
           onChange={setLocationFilter}
           options={locationOptions}
-          allLabel="All Locations"
+          allLabel="All Locations" allValue="All"
         />
       </div>
 
@@ -220,7 +226,7 @@ const VacancyFilters = ({
           value={workModeFilter}
           onChange={setWorkModeFilter}
           options={workModeOptions}
-          allLabel="All Work Modes"
+          allLabel="All Work Modes" allValue="All"
         />
 
         {/* 12. Posted Date Range (Span 2 columns on lg screens) */}

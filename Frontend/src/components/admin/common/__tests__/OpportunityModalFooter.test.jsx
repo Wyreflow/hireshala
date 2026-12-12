@@ -82,4 +82,80 @@ describe('OpportunityModalFooter', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onStatusChange).toHaveBeenCalledWith(id, 'Recheck');
   });
+
+  it.each(['Rejected', 'On Hold', 'Closed', 'Live'])(
+    'shows and enables Recheck when post status is %s',
+    (status) => {
+      render(
+        <OpportunityModalFooter
+          itemId="opp-1"
+          status={status}
+          isLive={status === 'Live'}
+          deleteConfirmMessage="Delete?"
+          onStatusChange={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+
+      const recheckBtn = screen.getByRole('button', { name: /Recheck \/ Need improvement/i });
+      expect(recheckBtn).toBeEnabled();
+    }
+  );
+
+  it('hides Approve and Recheck and shows an expired notice when post status is Expired', () => {
+    render(
+      <OpportunityModalFooter
+        itemId="opp-1"
+        status="Expired"
+        isLive={false}
+        entityLabel="job"
+        deleteConfirmMessage="Delete?"
+        onStatusChange={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /Approve \/ Live/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Recheck \/ Need improvement/i })).toBeNull();
+    expect(screen.getByTestId('footer-expired-notice')).toHaveTextContent(
+      'This job is already expired'
+    );
+  });
+
+  it('requires at least 5 characters in the rejection comment modal before submitting trimmed reason', async () => {
+    const onStatusChange = vi.fn().mockResolvedValue(true);
+    const onClose = vi.fn();
+
+    render(
+      <OpportunityModalFooter
+        itemId="opp-1"
+        status="Live"
+        isLive
+        deleteConfirmMessage="Delete?"
+        onStatusChange={onStatusChange}
+        onClose={onClose}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(onStatusChange).not.toHaveBeenCalled();
+
+    const submitBtn = screen.getByRole('button', { name: 'Confirm Reject' });
+    expect(submitBtn).toBeDisabled();
+
+    const textarea = screen.getByLabelText(/Reason for rejection/i);
+    fireEvent.change(textarea, { target: { value: '  bad  ' } });
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.change(textarea, { target: { value: '  Needs salary range  ' } });
+    expect(submitBtn).not.toBeDisabled();
+
+    fireEvent.click(submitBtn);
+    await waitFor(() => {
+      expect(onStatusChange).toHaveBeenCalledWith('opp-1', 'Rejected', {
+        reason: 'Needs salary range',
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
 });

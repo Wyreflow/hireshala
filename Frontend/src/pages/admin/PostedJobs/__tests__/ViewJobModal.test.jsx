@@ -58,8 +58,20 @@ describe('ViewJobModal status actions', () => {
     const { onClose } = setup(onStatusChange);
 
     fireEvent.click(screen.getByText('Reject'));
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm Reject' });
+    expect(confirmBtn).toBeDisabled();
 
-    await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('j1', 'Rejected'));
+    fireEvent.change(screen.getByLabelText(/Reason for rejection/i), {
+      target: { value: 'Salary band is unclear' },
+    });
+    expect(confirmBtn).not.toBeDisabled();
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() =>
+      expect(onStatusChange).toHaveBeenCalledWith('j1', 'Rejected', {
+        reason: 'Salary band is unclear',
+      })
+    );
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -95,9 +107,72 @@ describe('ViewJobModal status actions', () => {
     const { onClose } = setup(undefined);
 
     fireEvent.click(screen.getByText('Reject'));
+    fireEvent.change(screen.getByLabelText(/Reason for rejection/i), {
+      target: { value: 'Unclear requirements' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Reject' }));
 
     await Promise.resolve();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('displays rejectionReason when job is Rejected and deletionReason when Deleted', () => {
+    const { rerender } = render(
+      <ViewJobModal
+        isOpen
+        onClose={vi.fn()}
+        job={{ ...job, status: 'Rejected', rejectionReason: 'Incomplete role responsibilities' }}
+        onStatusChange={vi.fn()}
+        onOpenApplications={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('admin-rejection-reason-banner')).toHaveTextContent(
+      'Incomplete role responsibilities'
+    );
+    expect(screen.getByRole('button', { name: /Recheck \/ Need improvement/i })).toBeEnabled();
+
+    rerender(
+      <ViewJobModal
+        isOpen
+        onClose={vi.fn()}
+        job={{ ...job, status: 'Deleted', deletionReason: 'Duplicate job listing' }}
+        onStatusChange={vi.fn()}
+        onOpenApplications={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('admin-deletion-reason-banner')).toHaveTextContent(
+      'Duplicate job listing'
+    );
+  });
+
+  it('hides Approve and Recheck and shows This job is already expired on Expired jobs', () => {
+    render(
+      <ViewJobModal
+        isOpen
+        onClose={vi.fn()}
+        job={{
+          ...job,
+          status: 'Expired',
+          deadline: '2020-01-01',
+          rawApplicationEndDate: '2020-01-01T00:00:00.000Z',
+        }}
+        onStatusChange={vi.fn()}
+        onOpenApplications={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('admin-expired-deadline-note')).toHaveTextContent(
+      /This job is already expired/i
+    );
+    expect(screen.getByTestId('footer-expired-notice')).toHaveTextContent(
+      'This job is already expired'
+    );
+    expect(screen.queryByRole('button', { name: /Approve \/ Live/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Recheck \/ Need improvement/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Delete post' })).toBeEnabled();
   });
 
   it('renders HTML description and responsibilities as formatted elements instead of raw tags', () => {

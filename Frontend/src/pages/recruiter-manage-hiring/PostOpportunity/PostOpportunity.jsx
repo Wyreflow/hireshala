@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import ListingsTable from "./ListingsTable";
+import OpportunityModerationBanners from "../../recruiter/common/OpportunityModerationBanners";
 import {
   getRecruiterPostedJobs,
   updateJob,
@@ -127,6 +128,10 @@ const formatListingItem = (item, isInternship) => {
     rawStatus: item.status,
     datePosted: item.createdAt || item.publishedAt || item.datePosted || null,
     applicationDeadline: rawDeadline || null,
+    deletionReason: item.deletionReason || "",
+    deletedAt: item.deletedAt || null,
+    rejectionReason: item.rejectionReason || "",
+    rejectedAt: item.rejectedAt || null,
     rawJob: item,
   };
 };
@@ -263,6 +268,7 @@ const PostOpportunity = ({ listType = "all" }) => {
 
   return (
     <div className="flex flex-col gap-6 w-full">
+      <OpportunityModerationBanners items={listings} basePath={basePath} />
       <ListingsTable
         listings={listings}
         loading={loading}

@@ -2,6 +2,9 @@ import { useMemo } from 'react';
 import { X } from 'lucide-react';
 import { OpportunityDetailSections, normalizeResponsibilities } from '../../../../components/Common_ui/RichTextContent';
 import OpportunityModalFooter from '../../../../components/admin/common/OpportunityModalFooter';
+import OpportunityReasonBanner from '../../../../components/admin/common/OpportunityReasonBanner';
+import OpportunityStatusPill from '../../../../components/admin/common/OpportunityStatusPill';
+import { getExpiredDeadlineNote } from '../../../../components/admin/common/opportunityStatusTabs';
 
 export default function ViewInternshipModal({
   isOpen,
@@ -80,36 +83,7 @@ export default function ViewInternshipModal({
     internship.additionalInfo ||
     'Work samples are welcome.';
 
-  // Status Badge Pill matching Screenshots 2 & 4
-  const getStatusBadge = (st) => {
-    const s = st?.toLowerCase();
-    if (s === 'live' || s === 'approved') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#166534]">
-          Live
-        </span>
-      );
-    }
-    if (s === 'rejected') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#991B1B]">
-          Rejected
-        </span>
-      );
-    }
-    if (s === 'on hold') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-          On Hold
-        </span>
-      );
-    }
-    return (
-      <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#92400E]">
-        {st || 'Under Review'}
-      </span>
-    );
-  };
+  const getStatusBadge = (st) => <OpportunityStatusPill status={st} />;
 
   // Post Type Badge Pill matching Screenshots 2 & 4
   const getPostTypeBadge = (type) => {
@@ -128,7 +102,11 @@ export default function ViewInternshipModal({
   };
 
   const isLive = status?.toLowerCase() === 'live' || status?.toLowerCase() === 'approved';
-  const isExpired = status?.toLowerCase() === 'expired';
+  const rawDeadlineVal =
+    internship.rawApplicationDeadline ||
+    internship.applicationDeadline ||
+    internship.applicationEndDate;
+  const expiredDeadlineNote = getExpiredDeadlineNote(status, rawDeadlineVal, 'internship');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-['Inter',sans-serif] animate-in fade-in duration-150">
@@ -166,6 +144,13 @@ export default function ViewInternshipModal({
               {getPostTypeBadge(postType)}
             </div>
           </div>
+
+          <OpportunityReasonBanner
+            status={status}
+            rejectionReason={internship.rejectionReason}
+            deletionReason={internship.deletionReason}
+            expiredDeadlineNote={expiredDeadlineNote}
+          />
 
           {/* 12 Key Details Cards (3 columns x 4 rows) matching Screenshots 2 & 4 */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -354,9 +339,12 @@ export default function ViewInternshipModal({
         {/* Modal Footer Actions matching Screenshots 2 & 4 */}
         <OpportunityModalFooter
           itemId={internship.id}
+          status={status}
           isLive={isLive}
-          isExpired={isExpired}
+          entityLabel="internship"
+          expiredMessage="This internship is already expired"
           deleteConfirmMessage="Are you sure you want to delete this internship post?"
+          rejectConfirmMessage="Are you sure you want to reject this internship post?"
           onStatusChange={onStatusChange}
           onDeletePost={onDeletePost}
           onClose={onClose}

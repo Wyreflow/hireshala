@@ -24,9 +24,13 @@ export async function getAdminJobs(params = {}) {
  * @param {string} jobId
  * @param {string} status - PUBLISHED | REJECTED | CLOSED | ON_HOLD
  */
-export async function updateAdminJobStatus(jobId, status) {
+export async function updateAdminJobStatus(jobId, status, extraPayload) {
   try {
-    const response = await PrivateApi.patch(`/admin/jobs/${jobId}`, { status }, { skipToast: true });
+    const payload =
+      extraPayload && typeof extraPayload === "object"
+        ? { status, ...extraPayload }
+        : { status };
+    const response = await PrivateApi.patch(`/admin/jobs/${jobId}`, payload, { skipToast: true });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error(`Failed to update job ${jobId} status:`, error);

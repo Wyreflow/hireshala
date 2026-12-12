@@ -667,7 +667,11 @@ export default function InternshipTable({
       <ViewInternshipModal
         isOpen={isViewModalOpen}
         onClose={() => setIsViewModalOpen(false)}
-        internship={selectedInternship}
+        internship={
+          selectedInternship
+            ? internships.find((item) => item.id === selectedInternship.id) || selectedInternship
+            : null
+        }
         onStatusChange={onStatusChange}
         onDeletePost={onDeletePost}
         onOpenApplications={(item) => {
