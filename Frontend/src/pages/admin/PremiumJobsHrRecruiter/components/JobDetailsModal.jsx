@@ -55,18 +55,43 @@ function getDuration(job, isInternship) {
   return String(job.duration);
 }
 
+function stripHtmlWithLineBreaks(input) {
+  let result = "";
+  let i = 0;
+  while (i < input.length) {
+    if (input[i] === "<") {
+      const end = input.indexOf(">", i + 1);
+      if (end === -1) break;
+      const tag = input.slice(i + 1, end).trim().toLowerCase();
+      if (
+        tag === "br" ||
+        tag === "br/" ||
+        tag === "br /" ||
+        tag === "/p" ||
+        tag === "/li" ||
+        tag === "/div" ||
+        /^\/h[1-6]$/.test(tag)
+      ) {
+        result += "\n";
+      }
+      i = end + 1;
+    } else {
+      result += input[i];
+      i += 1;
+    }
+  }
+  return result;
+}
+
 function parseResponsibilityItems(value) {
   if (!value) return [];
-  return String(value)
-    .replace(/<\s*br\s*\/?\s*>/gi, "\n")
-    .replace(/<\/\s*(p|li|div|h[1-6])\s*>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
+  return stripHtmlWithLineBreaks(String(value))
+    .replaceAll("&nbsp;", " ")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
     .split(/\r?\n/)
     .map((item) => item.replace(/^[\s•*\-–—]+/, "").trim())
     .filter(Boolean);
