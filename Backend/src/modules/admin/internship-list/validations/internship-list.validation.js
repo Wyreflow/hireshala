@@ -49,6 +49,27 @@ const optionalFilterSchema = (fieldName) =>
       .optional(),
   );
 
+const normalizeInternshipStatus = (value) => {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    const upper = trimmed.replace(/[\s-]+/g, "_").toUpperCase();
+    if (upper === "APPROVED" || upper === "LIVE") return INTERNSHIP_STATUS.PUBLISHED;
+    if (upper === "RECHECK") return INTERNSHIP_STATUS.UNDER_REVIEW;
+    return upper;
+  }
+
+  return value;
+};
+
+const optionalReasonSchema = z.preprocess(
+  emptyStringToUndefined,
+  z
+    .string()
+    .trim()
+    .max(500, "Rejection reason cannot exceed 500 characters")
+    .optional(),
+);
 /**
  * Normalizes work mode.
  *
@@ -97,8 +118,7 @@ export const adminInternshipListQuerySchema = z
     search: optionalFilterSchema("Search"),
 
     status: z.preprocess(
-      (value) =>
-        typeof value === "string" ? value.trim().toUpperCase() : value,
+      normalizeInternshipStatus,
       z.enum(Object.values(INTERNSHIP_STATUS)).optional(),
     ),
 
@@ -134,27 +154,44 @@ export const adminInternshipIdParamSchema = z.object({
 /**
  * Used for:
  *
- * PATCH /api/v1/admin/internships/:id/status
+ * PATCH /api/v1/admin/internship-list/:id/status
  *
  * Admin can change internship status to:
  *
- * - PUBLISHED
- * - REJECTED
- * - ON_HOLD
- *
- * DRAFT / UNDER_REVIEW are intentionally not included here
- * because this endpoint is for admin action from the review screen.
+ * - PUBLISHED    -> Approve
+ * - REJECTED     -> Reject (requires reason/comment)
+ * - ON_HOLD      -> On Hold
+ * - CLOSED       -> Close
+ * - UNDER_REVIEW -> Recheck
  */
-export const adminInternshipStatusUpdateSchema = z.object({
-  status: z.preprocess(
-    (value) => (typeof value === "string" ? value.trim().toUpperCase() : value),
-    z.enum([
-      INTERNSHIP_STATUS.PUBLISHED,
-      INTERNSHIP_STATUS.REJECTED,
-      INTERNSHIP_STATUS.ON_HOLD,
-    ]),
-  ),
-});
+export const adminInternshipStatusUpdateSchema = z
+  .object({
+    status: z.preprocess(
+      normalizeInternshipStatus,
+      z.enum([
+        INTERNSHIP_STATUS.PUBLISHED,
+        INTERNSHIP_STATUS.REJECTED,
+        INTERNSHIP_STATUS.ON_HOLD,
+        INTERNSHIP_STATUS.CLOSED,
+        INTERNSHIP_STATUS.UNDER_REVIEW,
+      ]),
+    ),
+    reason: optionalReasonSchema,
+    rejectionReason: optionalReasonSchema,
+    comment: optionalReasonSchema,
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === INTERNSHIP_STATUS.REJECTED) {
+      const resolved = (data.reason || data.rejectionReason || data.comment || "").trim();
+      if (resolved.length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["reason"],
+          message: "Rejection reason must be at least 5 characters",
+        });
+      }
+    }
+  });
 
 export const adminInternshipDeleteSchema = z.object({
   reason: z

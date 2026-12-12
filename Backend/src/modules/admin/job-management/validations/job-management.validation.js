@@ -19,6 +19,7 @@ const normalizeEnum = (value) => {
     if (!trimmed) return undefined;
     const upper = trimmed.replace(/[\s-]+/g, "_").toUpperCase();
     if (upper === "APPROVED" || upper === "LIVE") return JOB_STATUS.PUBLISHED;
+    if (upper === "RECHECK") return JOB_STATUS.UNDER_REVIEW;
     return upper;
   }
 
@@ -44,9 +45,43 @@ const jobIdSchema = z.object({
   jobId: objectIdSchema,
 });
 
-const updateJobStatusSchema = z.object({
-  status: z.preprocess(normalizeEnum, z.enum([JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED , JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD]))
-})
+const optionalReasonSchema = z.preprocess(
+  emptyStringToUndefined,
+  z
+    .string()
+    .trim()
+    .max(500, "Rejection reason cannot exceed 500 characters")
+    .optional(),
+);
+
+const updateJobStatusSchema = z
+  .object({
+    status: z.preprocess(
+      normalizeEnum,
+      z.enum([
+        JOB_STATUS.PUBLISHED,
+        JOB_STATUS.REJECTED,
+        JOB_STATUS.CLOSED,
+        JOB_STATUS.ON_HOLD,
+        JOB_STATUS.UNDER_REVIEW,
+      ])
+    ),
+    reason: optionalReasonSchema,
+    rejectionReason: optionalReasonSchema,
+    comment: optionalReasonSchema,
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === JOB_STATUS.REJECTED) {
+      const resolved = (data.reason || data.rejectionReason || data.comment || "").trim();
+      if (resolved.length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["reason"],
+          message: "Rejection reason must be at least 5 characters",
+        });
+      }
+    }
+  });
 
 const deleteJobBodySchema = z.object({
   reason: z

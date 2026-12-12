@@ -26,7 +26,7 @@ export const publicInternshipBaseSelect =
   "internshipId title companyId department category postedByType isManaged badge workMode location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
 
 // The owner's own views also carry the recruiter reference.
-const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt`;
+const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt rejectionReason rejectedAt`;
 
 const detailFields = `
   aboutRole

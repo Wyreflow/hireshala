@@ -21,16 +21,26 @@ import opportunityPublishedTemplate from "../../../../templates/emails/opportuni
 import { invalidatePublicListCache } from "../../../internship/utils/internship.cache.js";
 import {
   emitOpportunityRemoved,
+  notifyRecruiterPostApproved,
   notifyRecruiterPostDeleted,
+  notifyRecruiterPostRejected,
 } from "../../../job/events/opportunity.events.js";
+import {
+  isOpportunityExpired,
+  normalizeExpiredOpportunity,
+} from "../../../../helpers/opportunityExpiry.helper.js";
 
 const ALLOWED_INTERNSHIP_TRANSITIONS = {
   [INTERNSHIP_STATUS.DRAFT]: [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED],
   [INTERNSHIP_STATUS.UNDER_REVIEW]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.ON_HOLD],
-  [INTERNSHIP_STATUS.ON_HOLD]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.CLOSED],
-  [INTERNSHIP_STATUS.PUBLISHED]: [INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.ON_HOLD],
-  [INTERNSHIP_STATUS.CLOSED]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.UNDER_REVIEW],
-  [INTERNSHIP_STATUS.REJECTED]: [INTERNSHIP_STATUS.UNDER_REVIEW],
+  [INTERNSHIP_STATUS.ON_HOLD]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.UNDER_REVIEW],
+  [INTERNSHIP_STATUS.PUBLISHED]: [INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.REJECTED],
+  [INTERNSHIP_STATUS.CLOSED]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.REJECTED],
+  [INTERNSHIP_STATUS.REJECTED]: [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.PUBLISHED],
+  [INTERNSHIP_STATUS.EXPIRED]: [
+    INTERNSHIP_STATUS.REJECTED,
+    INTERNSHIP_STATUS.CLOSED,
+  ],
 };
 
 /* -------------------------------------------------------------------------- */
@@ -82,7 +92,9 @@ export const getAdminInternshipListService = async (filters = {}) => {
 
     return {
       stats,
-      internships,
+      internships: internships.map((item) =>
+        normalizeExpiredOpportunity(item, "applicationDeadline"),
+      ),
       pagination: {
         page,
         limit,
@@ -124,7 +136,7 @@ export const getAdminInternshipDetailsService = async (internshipId) => {
       throw new ApiError(404, "Internship not found.");
     }
 
-    return internship;
+    return normalizeExpiredOpportunity(internship, "applicationDeadline");
   } catch (error) {
     logger.error("Failed to fetch admin internship details", {
       internshipId,
@@ -149,8 +161,13 @@ export const getAdminInternshipDetailsService = async (internshipId) => {
 export const updateAdminInternshipStatusService = async (
   internshipId,
   status,
+  options = {},
 ) => {
   try {
+    const { reason = "", adminUserId = null } =
+      typeof options === "string" ? { adminUserId: options } : options || {};
+    const trimmedReason = String(reason || "").trim();
+
     /* ---------------------------------------------------------------------- */
     /* Check internship exists                                                */
     /* ---------------------------------------------------------------------- */
@@ -159,6 +176,17 @@ export const updateAdminInternshipStatusService = async (
 
     if (!existingInternship) {
       throw new ApiError(404, "Internship not found.");
+    }
+
+    if (
+      isOpportunityExpired(existingInternship, "applicationDeadline") &&
+      (status === INTERNSHIP_STATUS.PUBLISHED ||
+        status === INTERNSHIP_STATUS.UNDER_REVIEW)
+    ) {
+      throw new ApiError(
+        400,
+        "This internship is already expired and cannot be approved or sent for recheck.",
+      );
     }
 
     // Validate state transitions
@@ -170,6 +198,10 @@ export const updateAdminInternshipStatusService = async (
           `Invalid status transition from '${existingInternship.status}' to '${status}'. Allowed: ${allowed.join(", ") || "none"}`
         );
       }
+    }
+
+    if (status === INTERNSHIP_STATUS.REJECTED && trimmedReason.length < 5) {
+      throw new ApiError(400, "Rejection reason must be at least 5 characters.");
     }
 
     // Enforce recruiter account status check before publishing
@@ -186,7 +218,8 @@ export const updateAdminInternshipStatusService = async (
       }
     }
 
-    const isFirstPublish = status === INTERNSHIP_STATUS.PUBLISHED && existingInternship.status !== INTERNSHIP_STATUS.PUBLISHED;
+    const wasPublished = existingInternship.status === INTERNSHIP_STATUS.PUBLISHED;
+    const isFirstPublish = status === INTERNSHIP_STATUS.PUBLISHED && !wasPublished;
 
     /* ---------------------------------------------------------------------- */
     /* Update status                                                           */
@@ -195,9 +228,28 @@ export const updateAdminInternshipStatusService = async (
     const updatedInternship = await updateAdminInternshipStatus(
       internshipId,
       status,
+      { reason: trimmedReason, adminUserId },
     );
 if (!updatedInternship) {
   throw new ApiError(500, "Failed to update internship status.");
+}
+
+if (wasPublished && status !== INTERNSHIP_STATUS.PUBLISHED) {
+  emitOpportunityRemoved({
+    opportunityType: "INTERNSHIP",
+    id: String(updatedInternship._id),
+    status,
+  });
+}
+
+if (status === INTERNSHIP_STATUS.REJECTED) {
+  await notifyRecruiterPostRejected({
+    recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
+    opportunityType: "INTERNSHIP",
+    opportunityId: updatedInternship._id,
+    title: existingInternship.title,
+    reason: trimmedReason,
+  });
 }
 
 /* ---------------------------------------------------------------------- */
@@ -226,6 +278,13 @@ try {
     /* ---------------------------------------------------------------------- */
 
     if (isFirstPublish) {
+      await notifyRecruiterPostApproved({
+        recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
+        opportunityType: "INTERNSHIP",
+        opportunityId: updatedInternship._id,
+        title: existingInternship.title,
+      });
+
       try {
         /* ------------------------------------------------------------------ */
         /* Get users who enabled Jobs & Internships emails                    */

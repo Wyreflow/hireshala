@@ -149,6 +149,13 @@ router.patch(
   updateJobStatusController
 );
 
+router.patch(
+  "/:jobId/status",
+  validateJobParams,
+  validateJobBody,
+  updateJobStatusController
+);
+
 router.put(
   "/:jobId",
   validateJobParams,

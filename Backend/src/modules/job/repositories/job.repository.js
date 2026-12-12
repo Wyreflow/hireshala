@@ -90,6 +90,8 @@ const RecruiterJobBaseSelect = `
   isPaid
   deletionReason
   deletedAt
+  rejectionReason
+  rejectedAt
 `;
 
 const RecruiterJobDetailSelect = `
@@ -103,6 +105,8 @@ const RecruiterJobDetailSelect = `
   isPaid
   deletionReason
   deletedAt
+  rejectionReason
+  rejectedAt
 `;
 
 /* -------------------------------------------------------------------------- */
