@@ -1,3 +1,4 @@
+import toast from "react-hot-toast";
 import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 
 /**
@@ -25,4 +26,70 @@ export const getExpiredDeadlineNote = (status, rawDeadline, entityLabel = "post"
     return `This ${entityLabel} is already expired (application deadline has passed).`;
   }
   return `This ${entityLabel} is already expired.`;
+};
+
+/**
+ * Updates one item's status (and rejectionReason) in an Admin list state array.
+ */
+export const applyOpportunityStatusUpdate = (
+  setItems,
+  id,
+  updatedStatus,
+  { reason = "", updatedDoc } = {}
+) => {
+  setItems((prev) =>
+    prev.map((item) => {
+      if (item.id !== id) return item;
+      let nextRejectionReason = item.rejectionReason;
+      if (updatedDoc?.rejectionReason !== undefined) {
+        nextRejectionReason = updatedDoc.rejectionReason;
+      } else if (reason) {
+        nextRejectionReason = reason;
+      } else if (updatedStatus === "Under Review" || updatedStatus === "Live") {
+        nextRejectionReason = "";
+      }
+      return {
+        ...item,
+        status: updatedStatus,
+        ...(nextRejectionReason !== undefined
+          ? { rejectionReason: nextRejectionReason }
+          : {}),
+      };
+    })
+  );
+};
+
+/**
+ * Shared Admin status transition handler used by PostedJobs and PostedInternships.
+ */
+export const performOpportunityStatusUpdate = async ({
+  id,
+  newStatus,
+  extra = {},
+  label,
+  toBackendStatus,
+  toUiStatus,
+  updateApi,
+  setItems,
+}) => {
+  const backendStatus = toBackendStatus(newStatus);
+  if (!backendStatus) {
+    toast.error(`"${newStatus}" is not supported yet`);
+    return false;
+  }
+
+  const reason = typeof extra?.reason === "string" ? extra.reason.trim() : "";
+  const res = reason
+    ? await updateApi(id, backendStatus, { reason })
+    : await updateApi(id, backendStatus);
+  if (!res.success) {
+    toast.error(res.message || `Failed to update ${label.toLowerCase()} status`);
+    return false;
+  }
+
+  const updatedDoc = res.data?.data;
+  const updatedStatus = toUiStatus(updatedDoc?.status) || newStatus;
+  applyOpportunityStatusUpdate(setItems, id, updatedStatus, { reason, updatedDoc });
+  toast.success(`${label} status updated to "${updatedStatus}"`);
+  return true;
 };

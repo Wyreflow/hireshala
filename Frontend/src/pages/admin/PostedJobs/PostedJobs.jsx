@@ -4,7 +4,10 @@ import StatsSection from './components/StatsSection';
 import JobsTable from './components/JobsTable';
 import { getAdminJobs, updateAdminJobStatus, deleteAdminJob } from '../../../services/admin/admin-jobs';
 import { mapBackendJobs, toBackendJobStatus, toUiJobStatus } from './utils/jobMapper';
-import { isInReviewQueue } from '../../../components/admin/common/opportunityStatusTabs';
+import {
+    isInReviewQueue,
+    performOpportunityStatusUpdate,
+} from '../../../components/admin/common/opportunityStatusTabs';
 
 const JobsPostListing = () => {
     const [jobs, setJobs] = useState([]);
@@ -44,44 +47,17 @@ const JobsPostListing = () => {
      * Persist a status change chosen in the UI (Live / Rejected / On Hold ...).
      * Resolves to true when the backend accepted the change.
      */
-    const handleStatusChange = async (id, newStatus, extra = {}) => {
-        const backendStatus = toBackendJobStatus(newStatus);
-        if (!backendStatus) {
-            toast.error(`"${newStatus}" is not supported yet`);
-            return false;
-        }
-
-        const reason = typeof extra?.reason === 'string' ? extra.reason.trim() : '';
-        const res = reason
-            ? await updateAdminJobStatus(id, backendStatus, { reason })
-            : await updateAdminJobStatus(id, backendStatus);
-        if (!res.success) {
-            toast.error(res.message || 'Failed to update job status');
-            return false;
-        }
-
-        const updatedDoc = res.data?.data;
-        const updatedStatus = toUiJobStatus(updatedDoc?.status) || newStatus;
-        setJobs((prev) =>
-            prev.map((item) =>
-                item.id === id
-                    ? {
-                        ...item,
-                        status: updatedStatus,
-                        ...(updatedDoc?.rejectionReason !== undefined
-                            ? { rejectionReason: updatedDoc.rejectionReason }
-                            : reason
-                                ? { rejectionReason: reason }
-                                : updatedStatus === 'Under Review' || updatedStatus === 'Live'
-                                    ? { rejectionReason: '' }
-                                    : {}),
-                    }
-                    : item
-            )
-        );
-        toast.success(`Job status updated to "${updatedStatus}"`);
-        return true;
-    };
+    const handleStatusChange = (id, newStatus, extra) =>
+        performOpportunityStatusUpdate({
+            id,
+            newStatus,
+            extra,
+            label: 'Job',
+            toBackendStatus: toBackendJobStatus,
+            toUiStatus: toUiJobStatus,
+            updateApi: updateAdminJobStatus,
+            setItems: setJobs,
+        });
 
     const handleDeletePost = async (id, reason) => {
         const res = await deleteAdminJob(id, reason);

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { OpportunityDetailSections, normalizeResponsibilities } from '../../../../components/Common_ui/RichTextContent';
 import OpportunityModalFooter from '../../../../components/admin/common/OpportunityModalFooter';
 import OpportunityReasonBanner from '../../../../components/admin/common/OpportunityReasonBanner';
+import OpportunityStatusPill from '../../../../components/admin/common/OpportunityStatusPill';
 import { getExpiredDeadlineNote } from '../../../../components/admin/common/opportunityStatusTabs';
 import useAdminApplicants from '../../../../hooks/useAdminApplicants';
 import { getAdminJobApplicants } from '../../../../services/admin/admin-jobs';
@@ -110,43 +111,7 @@ export default function ViewJobModal({
     job.additionalInfo ||
     'Candidates are encouraged to link their GitHub, portfolio, or past live projects.';
 
-  // Status Badge Pill matching Screenshots 2 & 4
-  const getStatusBadge = (st) => {
-    const s = st?.toLowerCase();
-    if (s === 'live' || s === 'approved') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#166534]">
-          Live
-        </span>
-      );
-    }
-    if (s === 'rejected' || s === 'delete' || s === 'deleted') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#991B1B]">
-          {s === 'deleted' ? 'Deleted' : 'Rejected'}
-        </span>
-      );
-    }
-    if (s === 'on hold') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-          On Hold
-        </span>
-      );
-    }
-    if (s === 'expired') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-          Expired
-        </span>
-      );
-    }
-    return (
-      <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#92400E]">
-        {st || 'Under Review'}
-      </span>
-    );
-  };
+  const getStatusBadge = (st) => <OpportunityStatusPill status={st} />;
 
   // Post Type Badge Pill
   const getPostTypeBadge = (type) => {

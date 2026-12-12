@@ -1,8 +1,41 @@
 import { AlertCircle, Clock, Trash2 } from 'lucide-react';
 
+const REASON_CONFIG = {
+  deleted: {
+    testId: 'admin-deletion-reason-banner',
+    heading: 'Deletion reason',
+    fallback: 'No deletion reason provided.',
+    Icon: Trash2,
+    boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
+    iconClass: 'text-rose-600',
+    headingClass: 'text-rose-800',
+    textClass: 'text-rose-700',
+  },
+  rejected: {
+    testId: 'admin-rejection-reason-banner',
+    heading: 'Rejection comment',
+    fallback: 'No rejection reason provided.',
+    Icon: AlertCircle,
+    boxClass: 'border-rose-200 bg-rose-50/90 text-rose-900',
+    iconClass: 'text-rose-600',
+    headingClass: 'text-rose-800',
+    textClass: 'text-rose-700',
+  },
+  expired: {
+    testId: 'admin-expired-deadline-note',
+    heading: 'Already expired',
+    fallback: 'This post is already expired.',
+    Icon: Clock,
+    boxClass: 'border-amber-200 bg-amber-50/90 text-amber-900',
+    iconClass: 'text-amber-600',
+    headingClass: 'text-amber-900',
+    textClass: 'text-amber-800',
+  },
+};
+
 /**
  * Displays admin moderation comments (rejectionReason / deletionReason)
- * and expired-deadline guidance inside Admin ViewJobModal / ViewInternshipModal.
+ * and expired status guidance inside Admin ViewJobModal / ViewInternshipModal.
  */
 export default function OpportunityReasonBanner({
   status,
@@ -11,60 +44,28 @@ export default function OpportunityReasonBanner({
   expiredDeadlineNote = '',
 }) {
   const normalized = String(status || '').trim().toLowerCase();
-  const isRejected = normalized === 'rejected';
-  const isDeleted = normalized === 'deleted';
-  const isExpired = normalized === 'expired';
+  const config = REASON_CONFIG[normalized];
+  if (!config) return null;
 
-  if (isDeleted) {
-    return (
-      <div
-        data-testid="admin-deletion-reason-banner"
-        className="rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs text-rose-900 flex items-start gap-2.5"
-      >
-        <Trash2 size={15} className="text-rose-600 shrink-0 mt-0.5" />
-        <div className="min-w-0">
-          <p className="font-semibold text-rose-800">Deletion reason</p>
-          <p className="mt-0.5 text-rose-700 break-words">
-            {deletionReason || 'No deletion reason provided.'}
-          </p>
-        </div>
+  const messageByStatus = {
+    deleted: deletionReason,
+    rejected: rejectionReason,
+    expired: expiredDeadlineNote,
+  };
+  const { Icon } = config;
+
+  return (
+    <div
+      data-testid={config.testId}
+      className={`rounded-xl border px-4 py-3 text-xs flex items-start gap-2.5 ${config.boxClass}`}
+    >
+      <Icon size={15} className={`shrink-0 mt-0.5 ${config.iconClass}`} />
+      <div className="min-w-0">
+        <p className={`font-semibold ${config.headingClass}`}>{config.heading}</p>
+        <p className={`mt-0.5 break-words ${config.textClass}`}>
+          {messageByStatus[normalized] || config.fallback}
+        </p>
       </div>
-    );
-  }
-
-  if (isRejected) {
-    return (
-      <div
-        data-testid="admin-rejection-reason-banner"
-        className="rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs text-rose-900 flex items-start gap-2.5"
-      >
-        <AlertCircle size={15} className="text-rose-600 shrink-0 mt-0.5" />
-        <div className="min-w-0">
-          <p className="font-semibold text-rose-800">Rejection comment</p>
-          <p className="mt-0.5 text-rose-700 break-words">
-            {rejectionReason || 'No rejection reason provided.'}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isExpired) {
-    return (
-      <div
-        data-testid="admin-expired-deadline-note"
-        className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 flex items-start gap-2.5"
-      >
-        <Clock size={15} className="text-amber-600 shrink-0 mt-0.5" />
-        <div className="min-w-0">
-          <p className="font-semibold text-amber-900">Already expired</p>
-          <p className="mt-0.5 text-amber-800 break-words">
-            {expiredDeadlineNote || 'This post is already expired.'}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
+    </div>
+  );
 }

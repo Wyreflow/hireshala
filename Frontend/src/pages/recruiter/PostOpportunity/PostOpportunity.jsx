@@ -3,8 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
 import VerificationPending from "./VerificationPending";
-import DeletedOpportunitiesBanner from "../common/DeletedOpportunitiesBanner";
-import RejectedOpportunitiesBanner from "../common/RejectedOpportunitiesBanner";
+import OpportunityModerationBanners from "../common/OpportunityModerationBanners";
 import ListingsTable from "./ListingsTable";
 import {
   getRecruiterPostedJobs,
@@ -315,35 +314,9 @@ const PostOpportunity = ({ listType = "all" }) => {
     }
   };
 
-  const handleViewBannerItem = (item) => {
-    const targetId = item.id || item._id;
-    const targetPath = item.isInternship
-      ? `${basePath}/internships/details`
-      : `${basePath}/jobs/details`;
-    navigate(targetPath, {
-      state: {
-        jobData: item.rawJob || item,
-        jobId: targetId,
-        internshipData: item.rawJob || item,
-        internshipId: targetId,
-      },
-    });
-  };
-
   return (
     <div className="flex flex-col gap-6 w-full">
-      <DeletedOpportunitiesBanner
-        deletedItems={listings.filter(
-          (item) => item.status === "Deleted by Admin" || item.rawStatus === "DELETED"
-        )}
-        onViewItem={handleViewBannerItem}
-      />
-      <RejectedOpportunitiesBanner
-        rejectedItems={listings.filter(
-          (item) => item.status === "Rejected" || item.rawStatus === "REJECTED"
-        )}
-        onViewItem={handleViewBannerItem}
-      />
+      <OpportunityModerationBanners items={listings} basePath={basePath} />
       <VerificationPending
         underReviewCount={
           listings.filter((item) => item.status === "Under Review").length

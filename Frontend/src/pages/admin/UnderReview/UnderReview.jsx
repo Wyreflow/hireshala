@@ -20,7 +20,10 @@ import {
 } from '../PostedInternships/utils/internshipMapper';
 import { isInReviewQueue, saveStatusChange } from './utils/underReviewLoaders';
 import useReviewQueue from './utils/useReviewQueue';
-import { REVIEW_STATUS_TABS } from '../../../components/admin/common/opportunityStatusTabs';
+import {
+    REVIEW_STATUS_TABS,
+    applyOpportunityStatusUpdate,
+} from '../../../components/admin/common/opportunityStatusTabs';
 
 const TABS = [
     { key: 'jobs', label: 'Jobs' },
@@ -32,65 +35,54 @@ const UnderReview = () => {
     const { jobs, setJobs, internships, setInternships, isLoading, loadError, retry } =
         useReviewQueue();
 
-    const handleJobStatusChange = async (id, newStatus, extra = {}) => {
+    const handleStatusUpdate = async ({
+        id,
+        newStatus,
+        extra = {},
+        label,
+        toBackendStatus,
+        toUiStatus,
+        update,
+        setItems,
+    }) => {
         const reason = typeof extra?.reason === 'string' ? extra.reason.trim() : '';
         const updatedStatus = await saveStatusChange({
             id,
             newStatus,
             reason,
+            label,
+            toBackendStatus,
+            toUiStatus,
+            update,
+        });
+        if (!updatedStatus) return false;
+        applyOpportunityStatusUpdate(setItems, id, updatedStatus, { reason });
+        return true;
+    };
+
+    const handleJobStatusChange = (id, newStatus, extra) =>
+        handleStatusUpdate({
+            id,
+            newStatus,
+            extra,
             label: 'Job',
             toBackendStatus: toBackendJobStatus,
             toUiStatus: toUiJobStatus,
             update: updateAdminJobStatus,
+            setItems: setJobs,
         });
-        if (!updatedStatus) return false;
-        setJobs((prev) =>
-            prev.map((item) =>
-                item.id === id
-                    ? {
-                        ...item,
-                        status: updatedStatus,
-                        ...(reason
-                            ? { rejectionReason: reason }
-                            : updatedStatus === 'Under Review' || updatedStatus === 'Live'
-                                ? { rejectionReason: '' }
-                                : {}),
-                    }
-                    : item
-            )
-        );
-        return true;
-    };
 
-    const handleInternshipStatusChange = async (id, newStatus, extra = {}) => {
-        const reason = typeof extra?.reason === 'string' ? extra.reason.trim() : '';
-        const updatedStatus = await saveStatusChange({
+    const handleInternshipStatusChange = (id, newStatus, extra) =>
+        handleStatusUpdate({
             id,
             newStatus,
-            reason,
+            extra,
             label: 'Internship',
             toBackendStatus: toBackendInternshipStatus,
             toUiStatus: toUiInternshipStatus,
             update: updateAdminInternshipStatus,
+            setItems: setInternships,
         });
-        if (!updatedStatus) return false;
-        setInternships((prev) =>
-            prev.map((item) =>
-                item.id === id
-                    ? {
-                        ...item,
-                        status: updatedStatus,
-                        ...(reason
-                            ? { rejectionReason: reason }
-                            : updatedStatus === 'Under Review' || updatedStatus === 'Live'
-                                ? { rejectionReason: '' }
-                                : {}),
-                    }
-                    : item
-            )
-        );
-        return true;
-    };
 
     const handleJobDeletePost = async (id, reason) => {
         const res = await deleteAdminJob(id, reason);
