@@ -98,8 +98,19 @@ describe('ViewInternshipModal status actions', () => {
     const { onClose } = setup(onStatusChange);
 
     fireEvent.click(screen.getByText('Reject'));
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm Reject' });
+    expect(confirmBtn).toBeDisabled();
 
-    await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('i1', 'Rejected'));
+    fireEvent.change(screen.getByLabelText(/Reason for rejection/i), {
+      target: { value: 'Missing stipend details' },
+    });
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() =>
+      expect(onStatusChange).toHaveBeenCalledWith('i1', 'Rejected', {
+        reason: 'Missing stipend details',
+      })
+    );
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -132,9 +143,72 @@ describe('ViewInternshipModal status actions', () => {
     const { onClose } = setup(undefined);
 
     fireEvent.click(screen.getByText('Reject'));
+    fireEvent.change(screen.getByLabelText(/Reason for rejection/i), {
+      target: { value: 'Incomplete internship duration' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Reject' }));
 
     await Promise.resolve();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('displays rejectionReason when internship is Rejected and deletionReason when Deleted', () => {
+    const { rerender } = render(
+      <ViewInternshipModal
+        isOpen
+        onClose={vi.fn()}
+        internship={{ ...internship, status: 'Rejected', rejectionReason: 'Missing stipend info' }}
+        onStatusChange={vi.fn()}
+        onOpenApplications={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('admin-rejection-reason-banner')).toHaveTextContent(
+      'Missing stipend info'
+    );
+    expect(screen.getByRole('button', { name: /Recheck \/ Need improvement/i })).toBeEnabled();
+
+    rerender(
+      <ViewInternshipModal
+        isOpen
+        onClose={vi.fn()}
+        internship={{ ...internship, status: 'Deleted', deletionReason: 'Expired internship' }}
+        onStatusChange={vi.fn()}
+        onOpenApplications={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('admin-deletion-reason-banner')).toHaveTextContent(
+      'Expired internship'
+    );
+  });
+
+  it('hides Approve and Recheck and shows This internship is already expired on Expired internships', () => {
+    render(
+      <ViewInternshipModal
+        isOpen
+        onClose={vi.fn()}
+        internship={{
+          ...internship,
+          status: 'Expired',
+          applicationEndDate: '2020-01-01',
+          rawApplicationDeadline: '2020-01-01T00:00:00.000Z',
+        }}
+        onStatusChange={vi.fn()}
+        onOpenApplications={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('admin-expired-deadline-note')).toHaveTextContent(
+      /This internship is already expired/i
+    );
+    expect(screen.getByTestId('footer-expired-notice')).toHaveTextContent(
+      'This internship is already expired'
+    );
+    expect(screen.queryByRole('button', { name: /Approve \/ Live/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Recheck \/ Need improvement/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Delete post' })).toBeEnabled();
   });
 });
 

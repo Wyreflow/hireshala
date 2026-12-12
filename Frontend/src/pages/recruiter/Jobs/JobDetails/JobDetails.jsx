@@ -462,14 +462,25 @@ const JobDetails = ({ jobDetails }) => {
           deleteLabel={isIntern ? "Delete Internship" : "Delete Job"}
         />
 
-        {jobStatus === "DELETED" && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 shadow-2xs">
+        {(jobStatus === "DELETED" || jobStatus === "REJECTED") && (
+          <div
+            data-testid={
+              jobStatus === "REJECTED" ? "recruiter-rejection-reason-banner" : undefined
+            }
+            className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 shadow-2xs"
+          >
             <p className="font-semibold text-rose-800">
-              This {isIntern ? "internship" : "job"} post was deleted by Admin
+              {`This ${isIntern ? "internship" : "job"} post was ${
+                jobStatus === "DELETED" ? "deleted" : "rejected"
+              } by Admin`}
             </p>
             <p className="mt-1 text-xs sm:text-sm text-rose-700">
-              <span className="font-semibold">Reason:</span>{" "}
-              {job.deletionReason || data.deletionReason || "Removed by administrator."}
+              <span className="font-semibold">
+                {jobStatus === "DELETED" ? "Reason:" : "Rejection comment:"}
+              </span>{" "}
+              {jobStatus === "DELETED"
+                ? job.deletionReason || data.deletionReason || "Removed by administrator."
+                : job.rejectionReason || data.rejectionReason || "Rejected by administrator."}
             </p>
           </div>
         )}

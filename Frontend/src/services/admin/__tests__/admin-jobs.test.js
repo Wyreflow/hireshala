@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import PrivateApi from '../../../utils/privateApi';
-import { getAdminJobs, updateAdminJobStatus, getAdminJobApplicants } from '../admin-jobs';
+import { getAdminJobs, updateAdminJobStatus, getAdminJobApplicants, deleteAdminJob } from '../admin-jobs';
 import { getAdminVacanciesSummary } from '../admin-vacancies';
 
 vi.mock('../../../utils/privateApi', () => ({
@@ -65,6 +65,32 @@ describe('admin-jobs service', () => {
 
       expect(res.success).toBe(false);
       expect(res.message).toBe('Recruiter must be approved first.');
+    });
+
+    it('sends { status, reason } when rejecting a job with a comment', async () => {
+      PrivateApi.patch.mockResolvedValue({ data: { data: { status: 'REJECTED' } } });
+
+      const res = await updateAdminJobStatus('job1', 'REJECTED', { reason: 'Unclear JD details' });
+
+      expect(PrivateApi.patch).toHaveBeenCalledWith(
+        '/admin/jobs/job1',
+        { status: 'REJECTED', reason: 'Unclear JD details' },
+        { skipToast: true }
+      );
+      expect(res.success).toBe(true);
+    });
+
+    it('soft-deletes a job via PATCH /admin/jobs/:id/delete with { reason }', async () => {
+      PrivateApi.patch.mockResolvedValue({ data: { data: { status: 'DELETED' } } });
+
+      const res = await deleteAdminJob('job1', 'Duplicate posting');
+
+      expect(PrivateApi.patch).toHaveBeenCalledWith(
+        '/admin/jobs/job1/delete',
+        { reason: 'Duplicate posting' },
+        { skipToast: true }
+      );
+      expect(res.success).toBe(true);
     });
   });
 });

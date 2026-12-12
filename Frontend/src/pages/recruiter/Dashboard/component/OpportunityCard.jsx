@@ -24,7 +24,10 @@ const OpportunityCard = ({
   const isItemDraft = statusStr === "draft";
   const isItemRejected = statusStr.includes("reject");
   const isItemActive = !isItemDeleted && !isItemUnderReview && !isItemDraft && !isItemRejected && (statusStr === "active" || statusStr === "published");
-  const deletionReason = item.deletionReason || item.rawJob?.deletionReason || "";
+  const deletionReason =
+    item.deletionReason || item.rawJob?.deletionReason || item.rawItem?.deletionReason || "";
+  const rejectionReason =
+    item.rejectionReason || item.rawJob?.rejectionReason || item.rawItem?.rejectionReason || "";
 
   const displayType =
     item.type?.toLowerCase() === "internship" || item.isInternship
@@ -118,6 +121,11 @@ const OpportunityCard = ({
         {isItemDeleted && deletionReason && (
           <div className="mt-2.5 rounded-lg bg-rose-50 border border-rose-200/80 px-3 py-1.5 text-xs text-rose-800">
             <span className="font-semibold">Deleted by Admin — Reason:</span> {deletionReason}
+          </div>
+        )}
+        {isItemRejected && rejectionReason && (
+          <div className="mt-2.5 rounded-lg bg-rose-50 border border-rose-200/80 px-3 py-1.5 text-xs text-rose-800">
+            <span className="font-semibold">Rejected — Reason:</span> {rejectionReason}
           </div>
         )}
       </div>

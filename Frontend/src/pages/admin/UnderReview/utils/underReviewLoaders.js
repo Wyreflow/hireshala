@@ -89,6 +89,7 @@ export const loadReviewInternships = async () => {
 export const saveStatusChange = async ({
   id,
   newStatus,
+  reason,
   label,
   toBackendStatus,
   toUiStatus,
@@ -100,7 +101,10 @@ export const saveStatusChange = async ({
     return null;
   }
 
-  const result = await update(id, backendStatus);
+  const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+  const result = trimmedReason
+    ? await update(id, backendStatus, { reason: trimmedReason })
+    : await update(id, backendStatus);
   if (!result.success) {
     toast.error(result.message || `Failed to update ${label.toLowerCase()} status`);
     return null;

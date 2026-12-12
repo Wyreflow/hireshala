@@ -2,6 +2,9 @@ import { useMemo } from 'react';
 import { X } from 'lucide-react';
 import { OpportunityDetailSections, normalizeResponsibilities } from '../../../../components/Common_ui/RichTextContent';
 import OpportunityModalFooter from '../../../../components/admin/common/OpportunityModalFooter';
+import OpportunityReasonBanner from '../../../../components/admin/common/OpportunityReasonBanner';
+import OpportunityStatusPill from '../../../../components/admin/common/OpportunityStatusPill';
+import { getExpiredDeadlineNote } from '../../../../components/admin/common/opportunityStatusTabs';
 import useAdminApplicants from '../../../../hooks/useAdminApplicants';
 import { getAdminJobApplicants } from '../../../../services/admin/admin-jobs';
 
@@ -34,6 +37,8 @@ export default function ViewJobModal({
   const rawStatus = (job?.status || 'Under Review');
   const status = rawStatus === 'Pending' ? 'Under Review' : rawStatus;
   const isLive = status?.toLowerCase() === 'live' || status?.toLowerCase() === 'approved';
+  const rawDeadlineVal = job?.rawApplicationEndDate || job?.applicationEndDate || job?.deadline;
+  const expiredDeadlineNote = getExpiredDeadlineNote(status, rawDeadlineVal, 'job');
   const jobId = job?.job_id || job?.id;
 
   const { summary: fetchedSummary } = useAdminApplicants({
@@ -106,36 +111,7 @@ export default function ViewJobModal({
     job.additionalInfo ||
     'Candidates are encouraged to link their GitHub, portfolio, or past live projects.';
 
-  // Status Badge Pill matching Screenshots 2 & 4
-  const getStatusBadge = (st) => {
-    const s = st?.toLowerCase();
-    if (s === 'live' || s === 'approved') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#166534]">
-          Live
-        </span>
-      );
-    }
-    if (s === 'rejected' || s === 'delete') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#991B1B]">
-          Rejected
-        </span>
-      );
-    }
-    if (s === 'on hold') {
-      return (
-        <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-          On Hold
-        </span>
-      );
-    }
-    return (
-      <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#92400E]">
-        {st || 'Under Review'}
-      </span>
-    );
-  };
+  const getStatusBadge = (st) => <OpportunityStatusPill status={st} />;
 
   // Post Type Badge Pill
   const getPostTypeBadge = (type) => {
@@ -189,6 +165,13 @@ export default function ViewJobModal({
               {getPostTypeBadge(postType)}
             </div>
           </div>
+
+          <OpportunityReasonBanner
+            status={status}
+            rejectionReason={job.rejectionReason}
+            deletionReason={job.deletionReason}
+            expiredDeadlineNote={expiredDeadlineNote}
+          />
 
           {/* 10 Key Details Cards (3 columns) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -377,8 +360,12 @@ export default function ViewJobModal({
         {/* Modal Footer Actions */}
         <OpportunityModalFooter
           itemId={job.job_id || job.id}
+          status={status}
           isLive={isLive}
+          entityLabel="job"
+          expiredMessage="This job is already expired"
           deleteConfirmMessage="Are you sure you want to delete this job post?"
+          rejectConfirmMessage="Are you sure you want to reject this job post?"
           onStatusChange={onStatusChange}
           onDeletePost={onDeletePost}
           onClose={onClose}

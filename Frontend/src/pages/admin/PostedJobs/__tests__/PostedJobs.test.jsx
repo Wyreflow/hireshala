@@ -29,6 +29,7 @@ vi.mock('../components/JobsTable', () => ({
       ))}
       <button onClick={() => onStatusChange('j1', 'Live')}>approve</button>
       <button onClick={() => onStatusChange('j1', 'Recheck')}>recheck</button>
+      <button onClick={() => onStatusChange('j1', 'Rejected', { reason: 'Missing salary breakdown' })}>reject-with-reason</button>
       <button onClick={() => onStatusChange('j1', 'Archived')}>unsupported</button>
       <button onClick={() => onDeletePost?.('j1', 'Fake posting details')}>delete</button>
     </div>
@@ -111,11 +112,11 @@ describe('PostedJobs page', () => {
     expect(screen.getByTestId('status-j1').textContent).toBe('On Hold');
   });
 
-  it('saves a recheck status update through the API and moves the job to the review queue', async () => {
+  it('saves a recheck status update through the API as UNDER_REVIEW and moves the job to the review queue', async () => {
     getAdminJobs.mockResolvedValue({ success: true, data: { data: [backendJob()] } });
     updateAdminJobStatus.mockResolvedValue({
       success: true,
-      data: { data: { status: 'RECHECK' } },
+      data: { data: { status: 'UNDER_REVIEW' } },
     });
 
     render(<PostedJobs />);
@@ -124,8 +125,27 @@ describe('PostedJobs page', () => {
     fireEvent.click(screen.getByText('recheck'));
 
     await waitFor(() => expect(screen.queryByTestId('status-j1')).toBeNull());
-    expect(updateAdminJobStatus).toHaveBeenCalledWith('j1', 'RECHECK');
-    expect(toast.success).toHaveBeenCalledWith('Job status updated to "Recheck"');
+    expect(updateAdminJobStatus).toHaveBeenCalledWith('j1', 'UNDER_REVIEW');
+    expect(toast.success).toHaveBeenCalledWith('Job status updated to "Under Review"');
+  });
+
+  it('rejects a job with a mandatory reason and moves it to the review queue', async () => {
+    getAdminJobs.mockResolvedValue({ success: true, data: { data: [backendJob()] } });
+    updateAdminJobStatus.mockResolvedValue({
+      success: true,
+      data: { data: { status: 'REJECTED', rejectionReason: 'Missing salary breakdown' } },
+    });
+
+    render(<PostedJobs />);
+    await screen.findByTestId('status-j1');
+
+    fireEvent.click(screen.getByText('reject-with-reason'));
+
+    await waitFor(() => expect(screen.queryByTestId('status-j1')).toBeNull());
+    expect(updateAdminJobStatus).toHaveBeenCalledWith('j1', 'REJECTED', {
+      reason: 'Missing salary breakdown',
+    });
+    expect(toast.success).toHaveBeenCalledWith('Job status updated to "Rejected"');
   });
 
   it('soft-deletes a job with reason and removes it from the active table', async () => {
