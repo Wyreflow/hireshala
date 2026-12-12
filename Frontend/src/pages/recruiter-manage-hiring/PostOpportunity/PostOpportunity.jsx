@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import ListingsTable from "./ListingsTable";
+import DeletedOpportunitiesBanner from "../../recruiter/common/DeletedOpportunitiesBanner";
+import RejectedOpportunitiesBanner from "../../recruiter/common/RejectedOpportunitiesBanner";
 import {
   getRecruiterPostedJobs,
   updateJob,
@@ -127,12 +129,17 @@ const formatListingItem = (item, isInternship) => {
     rawStatus: item.status,
     datePosted: item.createdAt || item.publishedAt || item.datePosted || null,
     applicationDeadline: rawDeadline || null,
+    deletionReason: item.deletionReason || "",
+    deletedAt: item.deletedAt || null,
+    rejectionReason: item.rejectionReason || "",
+    rejectedAt: item.rejectedAt || null,
     rawJob: item,
   };
 };
 
 const PostOpportunity = ({ listType = "all" }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const basePath = getRecruiterBasePath(location.pathname);
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -261,8 +268,35 @@ const PostOpportunity = ({ listType = "all" }) => {
     }
   };
 
+  const handleViewBannerItem = (item) => {
+    const targetId = item.id || item._id;
+    const targetPath = item.isInternship
+      ? `${basePath}/internships/details`
+      : `${basePath}/jobs/details`;
+    navigate(targetPath, {
+      state: {
+        jobData: item.rawJob || item,
+        jobId: targetId,
+        internshipData: item.rawJob || item,
+        internshipId: targetId,
+      },
+    });
+  };
+
   return (
     <div className="flex flex-col gap-6 w-full">
+      <DeletedOpportunitiesBanner
+        deletedItems={listings.filter(
+          (item) => item.status === "Deleted by Admin" || item.rawStatus === "DELETED"
+        )}
+        onViewItem={handleViewBannerItem}
+      />
+      <RejectedOpportunitiesBanner
+        rejectedItems={listings.filter(
+          (item) => item.status === "Rejected" || item.rawStatus === "REJECTED"
+        )}
+        onViewItem={handleViewBannerItem}
+      />
       <ListingsTable
         listings={listings}
         loading={loading}

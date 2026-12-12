@@ -81,8 +81,18 @@ const JobSummary = ({
 
   const rawStatus = String(status || "").toUpperCase();
   const isDeleted = rawStatus === "DELETED";
-  const isCurrentlyClosed = isClosed || isDeleted || rawStatus === "CLOSED";
-  const publicationText = isDeleted ? "Deleted by Admin" : isCurrentlyClosed ? "Closed" : "Live";
+  const isRejected = rawStatus === "REJECTED";
+  const isUnderReview = rawStatus.includes("REVIEW");
+  const isCurrentlyClosed = isClosed || isDeleted || isRejected || rawStatus === "CLOSED";
+  const publicationText = isDeleted
+    ? "Deleted by Admin"
+    : isRejected
+      ? "Rejected"
+      : isUnderReview
+        ? "Under Review"
+        : isCurrentlyClosed
+          ? "Closed"
+          : "Live";
 
   // Fallbacks matching Image 4
   const defaultAboutRole =

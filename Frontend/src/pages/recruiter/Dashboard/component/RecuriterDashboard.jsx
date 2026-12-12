@@ -19,6 +19,7 @@ import { getRecruiterApplicationStats } from "../../../../services/recuriter/rec
 import DashboardHeader from "./DashboardHeader";
 import VerificationBanner from "./VerificationBanner";
 import DeletedOpportunitiesBanner from "../../common/DeletedOpportunitiesBanner";
+import RejectedOpportunitiesBanner from "../../common/RejectedOpportunitiesBanner";
 import DashboardStats from "./DashboardStats";
 import FreePlanUsageCard from "./FreePlanUsageCard";
 import RecentOpportunities from "./RecentOpportunities";
@@ -79,6 +80,8 @@ const mapOpportunity = (item, isInternship) => ({
   isPaid: Boolean(item.isPaid),
   deletionReason: item.deletionReason || "",
   deletedAt: item.deletedAt || null,
+  rejectionReason: item.rejectionReason || "",
+  rejectedAt: item.rejectedAt || null,
   rawItem: item,
   createdAt: item.createdAt || item.datePosted || item.updatedAt,
 });
@@ -365,6 +368,21 @@ const RecuriterDashboard = () => {
     }
   }, [activeModal, navigate, basePath]);
 
+  const handleViewBannerItem = (item) => {
+    const targetId = item.id || item._id;
+    const targetPath = item.isInternship
+      ? `${basePath}/internships/details`
+      : `${basePath}/jobs/details`;
+    navigate(targetPath, {
+      state: {
+        jobData: item.rawItem || item,
+        jobId: targetId,
+        internshipData: item.rawItem || item,
+        internshipId: targetId,
+      },
+    });
+  };
+
   return (
     <div className="flex flex-col gap-4 sm:gap-6 w-full max-w-7xl mx-auto pb-8 sm:pb-12">
       {/* 1. Header with Live Refresh */}
@@ -376,25 +394,18 @@ const RecuriterDashboard = () => {
       {/* 2. Enterprise Verification Banner */}
       <VerificationBanner />
 
-      {/* Admin-deleted posts banner with reasons */}
+      {/* Admin-deleted and rejected posts banners with reasons */}
       <DeletedOpportunitiesBanner
         deletedItems={opportunities.filter(
           (item) => item.status === "Deleted by Admin" || item.rawStatus === "DELETED"
         )}
-        onViewItem={(item) => {
-          const targetId = item.id || item._id;
-          const targetPath = item.isInternship
-            ? `${basePath}/internships/details`
-            : `${basePath}/jobs/details`;
-          navigate(targetPath, {
-            state: {
-              jobData: item.rawItem || item,
-              jobId: targetId,
-              internshipData: item.rawItem || item,
-              internshipId: targetId,
-            },
-          });
-        }}
+        onViewItem={handleViewBannerItem}
+      />
+      <RejectedOpportunitiesBanner
+        rejectedItems={opportunities.filter(
+          (item) => item.status === "Rejected" || item.rawStatus === "REJECTED"
+        )}
+        onViewItem={handleViewBannerItem}
       />
 
       {/* 3. Top 4 Stats Cards */}

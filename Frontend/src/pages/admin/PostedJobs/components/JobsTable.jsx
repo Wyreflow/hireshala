@@ -701,7 +701,7 @@ export default function JobsTable({
       <ViewJobModal
         isOpen={isViewModalOpen}
         onClose={() => setIsViewModalOpen(false)}
-        job={selectedJob}
+        job={selectedJob ? dataSource.find((j) => j.id === selectedJob.id) || selectedJob : null}
         onStatusChange={onStatusChange}
         onDeletePost={onDeletePost}
         onOpenApplications={(item) => {

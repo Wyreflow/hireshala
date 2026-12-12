@@ -4,6 +4,7 @@ import {
   getAdminInternships,
   updateAdminInternshipStatus,
   getAdminInternshipApplicants,
+  deleteAdminInternship,
 } from '../admin-internships';
 
 vi.mock('../../../utils/privateApi', () => ({
@@ -68,6 +69,34 @@ describe('admin-internships service', () => {
 
       expect(res.success).toBe(false);
       expect(res.message).toBe('Recruiter must be approved first.');
+    });
+
+    it('sends { status, reason } when rejecting an internship with a comment', async () => {
+      PrivateApi.patch.mockResolvedValue({ data: { data: { status: 'REJECTED' } } });
+
+      const res = await updateAdminInternshipStatus('int1', 'REJECTED', {
+        reason: 'Missing stipend info',
+      });
+
+      expect(PrivateApi.patch).toHaveBeenCalledWith(
+        '/admin/internship-list/int1/status',
+        { status: 'REJECTED', reason: 'Missing stipend info' },
+        { skipToast: true }
+      );
+      expect(res.success).toBe(true);
+    });
+
+    it('soft-deletes an internship via PATCH /admin/internship-list/:id/delete with { reason }', async () => {
+      PrivateApi.patch.mockResolvedValue({ data: { data: { status: 'DELETED' } } });
+
+      const res = await deleteAdminInternship('int1', 'Policy violation');
+
+      expect(PrivateApi.patch).toHaveBeenCalledWith(
+        '/admin/internship-list/int1/delete',
+        { reason: 'Policy violation' },
+        { skipToast: true }
+      );
+      expect(res.success).toBe(true);
     });
   });
 });

@@ -474,6 +474,21 @@ const JobDetails = ({ jobDetails }) => {
           </div>
         )}
 
+        {jobStatus === "REJECTED" && (
+          <div
+            data-testid="recruiter-rejection-reason-banner"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 shadow-2xs"
+          >
+            <p className="font-semibold text-rose-800">
+              This {isIntern ? "internship" : "job"} post was rejected by Admin
+            </p>
+            <p className="mt-1 text-xs sm:text-sm text-rose-700">
+              <span className="font-semibold">Rejection comment:</span>{" "}
+              {job.rejectionReason || data.rejectionReason || "Rejected by administrator."}
+            </p>
+          </div>
+        )}
+
         {/* SECTION 2: APPLICATIONS STAT CARDS (5 cards matching Image 3) */}
         <CandidateStatCards
           counts={candidateCounts}

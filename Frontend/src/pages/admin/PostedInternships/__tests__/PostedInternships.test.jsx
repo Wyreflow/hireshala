@@ -33,6 +33,7 @@ vi.mock('../components/InternshipTable', () => ({
       ))}
       <button onClick={() => onStatusChange('i1', 'Live')}>approve</button>
       <button onClick={() => onStatusChange('i1', 'Recheck')}>recheck</button>
+      <button onClick={() => onStatusChange('i1', 'Rejected', { reason: 'Unclear stipend details' })}>reject-with-reason</button>
       <button onClick={() => onStatusChange('i1', 'Archived')}>unsupported</button>
       <button onClick={() => onDeletePost?.('i1', 'Duplicate internship post')}>delete</button>
     </div>
@@ -156,11 +157,11 @@ describe('PostedInternships page', () => {
     );
   });
 
-  it('saves a recheck status update through the API and moves the internship to the review queue', async () => {
+  it('saves a recheck status update through the API as UNDER_REVIEW and moves the internship to the review queue', async () => {
     getAdminInternships.mockResolvedValue(pageResponse([backendInternship()]));
     updateAdminInternshipStatus.mockResolvedValue({
       success: true,
-      data: { data: { status: 'RECHECK' } },
+      data: { data: { status: 'UNDER_REVIEW' } },
     });
 
     render(<PostedInternships />);
@@ -169,8 +170,27 @@ describe('PostedInternships page', () => {
     fireEvent.click(screen.getByText('recheck'));
 
     await waitFor(() => expect(screen.queryByTestId('status-i1')).toBeNull());
-    expect(updateAdminInternshipStatus).toHaveBeenCalledWith('i1', 'RECHECK');
-    expect(toast.success).toHaveBeenCalledWith('Internship status updated to "Recheck"');
+    expect(updateAdminInternshipStatus).toHaveBeenCalledWith('i1', 'UNDER_REVIEW');
+    expect(toast.success).toHaveBeenCalledWith('Internship status updated to "Under Review"');
+  });
+
+  it('rejects an internship with a mandatory reason and moves it to the review queue', async () => {
+    getAdminInternships.mockResolvedValue(pageResponse([backendInternship()]));
+    updateAdminInternshipStatus.mockResolvedValue({
+      success: true,
+      data: { data: { status: 'REJECTED', rejectionReason: 'Unclear stipend details' } },
+    });
+
+    render(<PostedInternships />);
+    await screen.findByTestId('status-i1');
+
+    fireEvent.click(screen.getByText('reject-with-reason'));
+
+    await waitFor(() => expect(screen.queryByTestId('status-i1')).toBeNull());
+    expect(updateAdminInternshipStatus).toHaveBeenCalledWith('i1', 'REJECTED', {
+      reason: 'Unclear stipend details',
+    });
+    expect(toast.success).toHaveBeenCalledWith('Internship status updated to "Rejected"');
   });
 
   it('soft-deletes an internship with reason and removes it from the active table', async () => {

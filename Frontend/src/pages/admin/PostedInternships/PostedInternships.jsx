@@ -79,22 +79,40 @@ const InternshipPostListing = () => {
      * Persist a status change chosen in the UI (Live / Rejected / On Hold ...).
      * Resolves to true when the backend accepted the change.
      */
-    const handleStatusChange = async (id, newStatus) => {
+    const handleStatusChange = async (id, newStatus, extra = {}) => {
         const backendStatus = toBackendInternshipStatus(newStatus);
         if (!backendStatus) {
             toast.error(`"${newStatus}" is not supported yet`);
             return false;
         }
 
-        const res = await updateAdminInternshipStatus(id, backendStatus);
+        const reason = typeof extra?.reason === 'string' ? extra.reason.trim() : '';
+        const res = reason
+            ? await updateAdminInternshipStatus(id, backendStatus, { reason })
+            : await updateAdminInternshipStatus(id, backendStatus);
         if (!res.success) {
             toast.error(res.message || 'Failed to update internship status');
             return false;
         }
 
-        const updatedStatus = toUiInternshipStatus(res.data?.data?.status) || newStatus;
+        const updatedDoc = res.data?.data;
+        const updatedStatus = toUiInternshipStatus(updatedDoc?.status) || newStatus;
         setInternships((prev) =>
-            prev.map((item) => (item.id === id ? { ...item, status: updatedStatus } : item))
+            prev.map((item) =>
+                item.id === id
+                    ? {
+                        ...item,
+                        status: updatedStatus,
+                        ...(updatedDoc?.rejectionReason !== undefined
+                            ? { rejectionReason: updatedDoc.rejectionReason }
+                            : reason
+                                ? { rejectionReason: reason }
+                                : updatedStatus === 'Under Review' || updatedStatus === 'Live'
+                                    ? { rejectionReason: '' }
+                                    : {}),
+                    }
+                    : item
+            )
         );
         toast.success(`Internship status updated to "${updatedStatus}"`);
         return true;

@@ -1,3 +1,5 @@
+import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
+
 /**
  * Which status filter tabs the admin job / internship tables show.
  * - Posted Jobs / Posted Internships: opportunities that already have a decision outcome.
@@ -12,3 +14,15 @@ export const REVIEW_QUEUE_UI_STATUSES = ["Under Review", "Rejected", "Recheck"];
 
 /** True for items that belong on the Under Review page, not on the Posted pages. */
 export const isInReviewQueue = (item) => REVIEW_QUEUE_UI_STATUSES.includes(item.status);
+
+/**
+ * Returns an expired notice when an opportunity's status is Expired so Admin
+ * clearly sees the listing is already expired instead of Approve / Recheck actions.
+ */
+export const getExpiredDeadlineNote = (status, rawDeadline, entityLabel = "post") => {
+  if (String(status || "").trim().toLowerCase() !== "expired") return "";
+  if (rawDeadline && isDeadlineExpired(rawDeadline)) {
+    return `This ${entityLabel} is already expired (application deadline has passed).`;
+  }
+  return `This ${entityLabel} is already expired.`;
+};

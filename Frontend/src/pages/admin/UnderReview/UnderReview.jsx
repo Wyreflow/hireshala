@@ -32,24 +32,42 @@ const UnderReview = () => {
     const { jobs, setJobs, internships, setInternships, isLoading, loadError, retry } =
         useReviewQueue();
 
-    const handleJobStatusChange = async (id, newStatus) => {
+    const handleJobStatusChange = async (id, newStatus, extra = {}) => {
+        const reason = typeof extra?.reason === 'string' ? extra.reason.trim() : '';
         const updatedStatus = await saveStatusChange({
             id,
             newStatus,
+            reason,
             label: 'Job',
             toBackendStatus: toBackendJobStatus,
             toUiStatus: toUiJobStatus,
             update: updateAdminJobStatus,
         });
         if (!updatedStatus) return false;
-        setJobs((prev) => prev.map((item) => (item.id === id ? { ...item, status: updatedStatus } : item)));
+        setJobs((prev) =>
+            prev.map((item) =>
+                item.id === id
+                    ? {
+                        ...item,
+                        status: updatedStatus,
+                        ...(reason
+                            ? { rejectionReason: reason }
+                            : updatedStatus === 'Under Review' || updatedStatus === 'Live'
+                                ? { rejectionReason: '' }
+                                : {}),
+                    }
+                    : item
+            )
+        );
         return true;
     };
 
-    const handleInternshipStatusChange = async (id, newStatus) => {
+    const handleInternshipStatusChange = async (id, newStatus, extra = {}) => {
+        const reason = typeof extra?.reason === 'string' ? extra.reason.trim() : '';
         const updatedStatus = await saveStatusChange({
             id,
             newStatus,
+            reason,
             label: 'Internship',
             toBackendStatus: toBackendInternshipStatus,
             toUiStatus: toUiInternshipStatus,
@@ -57,7 +75,19 @@ const UnderReview = () => {
         });
         if (!updatedStatus) return false;
         setInternships((prev) =>
-            prev.map((item) => (item.id === id ? { ...item, status: updatedStatus } : item))
+            prev.map((item) =>
+                item.id === id
+                    ? {
+                        ...item,
+                        status: updatedStatus,
+                        ...(reason
+                            ? { rejectionReason: reason }
+                            : updatedStatus === 'Under Review' || updatedStatus === 'Live'
+                                ? { rejectionReason: '' }
+                                : {}),
+                    }
+                    : item
+            )
         );
         return true;
     };

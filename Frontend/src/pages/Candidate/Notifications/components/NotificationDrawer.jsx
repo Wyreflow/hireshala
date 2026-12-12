@@ -1,6 +1,7 @@
 import  { useState, useMemo, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
 import { ChevronDown, Menu, CheckCheck, Loader2 } from "lucide-react";
 
 import profileImg from "../../../../assets/images/male avatar.svg";
@@ -36,6 +37,12 @@ function formatNotificationTime(dateStr) {
 function mapNotificationType(rawType) {
   if (!rawType) return "opportunity";
   const typeStr = String(rawType).toUpperCase();
+  if (typeStr.includes("OPPORTUNITY_APPROVED") || typeStr.includes("APPROVED"))
+    return "approved";
+  if (typeStr.includes("OPPORTUNITY_REJECTED") || typeStr.includes("REJECT"))
+    return "rejected";
+  if (typeStr.includes("OPPORTUNITY_DELETED") || typeStr.includes("DELETE"))
+    return "deleted";
   if (typeStr.includes("OFFER")) return "offer"; // Flag icon
   if (typeStr.includes("JOB")) return "job"; // Briefcase icon
   if (typeStr.includes("APPLICATION") || typeStr.includes("OPPORTUNITY"))
@@ -65,15 +72,91 @@ function formatRawNotifications(rawData) {
   return rawData.map((item, index) => ({
     id: item._id || item.id || `notif_${index}`,
     isReal: Boolean(item._id),
+    rawType: item.type || "",
     title: item.title || item.heading || "Notification",
     description: item.message || item.description || item.body || "",
+    comment:
+      item.metadata?.rejectionReason ||
+      item.metadata?.deletionReason ||
+      item.metadata?.reason ||
+      item.metadata?.comment ||
+      item.rejectionReason ||
+      item.deletionReason ||
+      item.reason ||
+      item.comment ||
+      "",
     time: formatNotificationTime(item.createdAt || item.time),
     type: mapNotificationType(item.type),
     unread:
       item.isRead === false || item.read === false || item.unread === true,
-    actionUrl: item.metadata?.actionUrl || item.actionUrl || null,
+    actionUrl: item.metadata?.actionUrl || item.actionUrl || item.link || null,
     metadata: item.metadata || {},
   }));
+}
+
+function resolveNotificationNavigation(item, currentPathname = "") {
+  const basePath = getRecruiterBasePath(currentPathname);
+  const meta = item.metadata || {};
+  const targetId =
+    meta.opportunityId ||
+    meta.jobId ||
+    meta.internshipId ||
+    meta.entityId ||
+    meta.targetId ||
+    null;
+  const kindRaw = String(
+    meta.opportunityType ||
+      meta.entityType ||
+      meta.postType ||
+      meta.type ||
+      (meta.internshipId ? "INTERNSHIP" : meta.jobId ? "JOB" : "")
+  ).toUpperCase();
+  const isInternship = kindRaw.includes("INTERNSHIP") || Boolean(meta.internshipId);
+  const state = targetId
+    ? { [isInternship ? "internshipId" : "jobId"]: targetId }
+    : undefined;
+
+  if (item.actionUrl) {
+    let url = String(item.actionUrl);
+    if (url.startsWith("/recruiter/") && basePath !== "/recruiter") {
+      url = `${basePath}${url.slice("/recruiter".length)}`;
+    }
+    const directMatch = url.match(/^(\/[^/]+\/(jobs|internships))\/([a-fA-F0-9]{24})$/);
+    if (directMatch) {
+      return {
+        url: `${directMatch[1]}/details?id=${directMatch[3]}`,
+        state: {
+          [directMatch[2] === "internships" ? "internshipId" : "jobId"]:
+            directMatch[3],
+        },
+      };
+    }
+    return { url, state };
+  }
+
+  const isRecruiterPortal =
+    currentPathname.startsWith("/recruiter") ||
+    currentPathname.startsWith("/premium-hr-recruiter");
+  const isModerationAlert =
+    item.type === "approved" ||
+    item.type === "rejected" ||
+    item.type === "deleted";
+
+  if (targetId && (isRecruiterPortal || isModerationAlert)) {
+    return {
+      url: `${basePath}/${isInternship ? "internships" : "jobs"}/details?id=${encodeURIComponent(String(targetId))}`,
+      state,
+    };
+  }
+
+  if (isModerationAlert) {
+    return {
+      url: `${basePath}/${isInternship ? "internships" : "jobs"}`,
+      state: undefined,
+    };
+  }
+
+  return null;
 }
 
 function applyFallbackNotifications(
@@ -109,6 +192,7 @@ export default function NotificationDrawer({
   fetchProfileFn = getCandidateProfile,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState("all");
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -251,9 +335,10 @@ export default function NotificationDrawer({
       }
     }
 
-    if (item.actionUrl) {
+    const target = resolveNotificationNavigation(item, location.pathname);
+    if (target?.url) {
       if (onClose) onClose();
-      navigate(item.actionUrl);
+      navigate(target.url, target.state ? { state: target.state } : undefined);
     }
   };
 

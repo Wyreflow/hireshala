@@ -4,6 +4,7 @@ import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
 import VerificationPending from "./VerificationPending";
 import DeletedOpportunitiesBanner from "../common/DeletedOpportunitiesBanner";
+import RejectedOpportunitiesBanner from "../common/RejectedOpportunitiesBanner";
 import ListingsTable from "./ListingsTable";
 import {
   getRecruiterPostedJobs,
@@ -126,6 +127,8 @@ const formatListingItem = (item, isInternship) => {
     applicationDeadline: rawDeadline || null,
     deletionReason: item.deletionReason || "",
     deletedAt: item.deletedAt || null,
+    rejectionReason: item.rejectionReason || "",
+    rejectedAt: item.rejectedAt || null,
 
     rawJob: {
       ...item,
@@ -312,26 +315,34 @@ const PostOpportunity = ({ listType = "all" }) => {
     }
   };
 
+  const handleViewBannerItem = (item) => {
+    const targetId = item.id || item._id;
+    const targetPath = item.isInternship
+      ? `${basePath}/internships/details`
+      : `${basePath}/jobs/details`;
+    navigate(targetPath, {
+      state: {
+        jobData: item.rawJob || item,
+        jobId: targetId,
+        internshipData: item.rawJob || item,
+        internshipId: targetId,
+      },
+    });
+  };
+
   return (
     <div className="flex flex-col gap-6 w-full">
       <DeletedOpportunitiesBanner
         deletedItems={listings.filter(
           (item) => item.status === "Deleted by Admin" || item.rawStatus === "DELETED"
         )}
-        onViewItem={(item) => {
-          const targetId = item.id || item._id;
-          const targetPath = item.isInternship
-            ? `${basePath}/internships/details`
-            : `${basePath}/jobs/details`;
-          navigate(targetPath, {
-            state: {
-              jobData: item.rawJob || item,
-              jobId: targetId,
-              internshipData: item.rawJob || item,
-              internshipId: targetId,
-            },
-          });
-        }}
+        onViewItem={handleViewBannerItem}
+      />
+      <RejectedOpportunitiesBanner
+        rejectedItems={listings.filter(
+          (item) => item.status === "Rejected" || item.rawStatus === "REJECTED"
+        )}
+        onViewItem={handleViewBannerItem}
       />
       <VerificationPending
         underReviewCount={
