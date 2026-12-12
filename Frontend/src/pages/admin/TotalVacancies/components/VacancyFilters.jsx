@@ -36,6 +36,20 @@ const VacancyFilters = ({
   const startDateRef = useRef(null);
   const endDateRef = useRef(null);
 
+  const MIN_FILTER_DATE = "1900-01-01";
+  const MAX_FILTER_DATE = "9999-12-31";
+  const isValidFourDigitDate = (value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const year = Number(value.slice(0, 4));
+    return year >= 1900 && year <= 9999;
+  };
+  const handleDateChange = (setter) => (e) => {
+    const val = e.target.value;
+    if (val === "" || isValidFourDigitDate(val)) {
+      setter(val);
+    }
+  };
+
   // Dynamic filter options extracted straight from the vacancies table
   const {
     profiles: profileOptions,
@@ -240,8 +254,10 @@ const VacancyFilters = ({
               <input
                 ref={startDateRef}
                 type="date"
+                min={MIN_FILTER_DATE}
+                max={isValidFourDigitDate(endDate) ? endDate : MAX_FILTER_DATE}
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={handleDateChange(setStartDate)}
                 placeholder="From date"
                 className="w-full h-9 rounded-lg border border-[#E2E8F0] hover:border-[#CBD5E1] bg-white px-3 pr-8 text-xs text-[#0F172A] outline-none transition shadow-2xs focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
               />
@@ -260,8 +276,10 @@ const VacancyFilters = ({
               <input
                 ref={endDateRef}
                 type="date"
+                min={isValidFourDigitDate(startDate) ? startDate : MIN_FILTER_DATE}
+                max={MAX_FILTER_DATE}
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={handleDateChange(setEndDate)}
                 placeholder="To date"
                 className="w-full h-9 rounded-lg border border-[#E2E8F0] hover:border-[#CBD5E1] bg-white px-3 pr-8 text-xs text-[#0F172A] outline-none transition shadow-2xs focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
               />

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { X, ChevronDown, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { X, ChevronDown, Loader2, CheckCircle2, AlertCircle, Calendar } from "lucide-react";
 import {
   validateManagerExpiryDate,
   isAllowedExpiryPaste,
@@ -348,12 +348,28 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                       setExpiryError("");
                     }
                   }}
-                  className={`w-full h-10 px-3.5 text-xs sm:text-sm border rounded-xl text-slate-700 focus:outline-none focus:ring-1 transition-all cursor-pointer disabled:bg-slate-50 ${
+                  className={`w-full h-10 pl-3.5 pr-10 text-xs sm:text-sm border rounded-xl text-slate-700 focus:outline-none focus:ring-1 transition-all cursor-pointer disabled:bg-slate-50 ${
                     expiryError
                       ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
                       : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                   }`}
                 />
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    if (expiryInputRef.current?.showPicker) {
+                      expiryInputRef.current.showPicker();
+                    } else {
+                      expiryInputRef.current?.focus();
+                    }
+                  }}
+                  aria-label="Open calendar"
+                  title="Open calendar"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Calendar className="w-4 h-4" />
+                </button>
               </div>
               {expiryError && (
                 <p id="add-mgr-expiry-error" role="alert" className="text-[11.5px] text-rose-600 mt-1">
