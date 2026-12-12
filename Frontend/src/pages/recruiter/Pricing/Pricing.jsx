@@ -14,12 +14,20 @@ export default function Pricing() {
   const freeServerPlan = serverPlans.find((p) => p.id === "free" || p.name?.toLowerCase() === "free");
   const starterServerPlan = serverPlans.find((p) => p.id === "starter" || p.name?.toLowerCase() === "starter");
 
+  const isCustomPlan = quota?.planType === "Custom";
   const isFreeDisabled =
-    Boolean(quota?.isQuotaDisabled) || freeServerPlan?.postsPerMonth === 0;
-  const freePostsCount = freeServerPlan?.postsPerMonth ?? freeJobPost?.jobPostsPerMonth ?? 5;
+    Boolean(quota?.isQuotaDisabled) || (!isCustomPlan && freeServerPlan?.postsPerMonth === 0);
+  const freePostsCount =
+    quota?.total != null
+      ? Number(quota.total)
+      : (freeServerPlan?.postsPerMonth ?? freeJobPost?.jobPostsPerMonth ?? 5);
   const freeDuration = freeJobPost?.postLiveDuration ?? freeServerPlan?.visibilityDays ?? 30;
-  const freeAppsCount = freeServerPlan?.applicationsPerPost ?? freeJobPost?.applicationsPerJob ?? 50;
+  const freeAppsCount =
+    quota?.appsPerPost != null && quota?.appsPerPost !== ""
+      ? quota.appsPerPost
+      : (freeServerPlan?.applicationsPerPost ?? freeJobPost?.applicationsPerJob ?? 50);
   const isFreeUnlimitedApps = String(freeAppsCount).toLowerCase() === "unlimited";
+  const displayedCurrentPlan = isCustomPlan ? "Custom Plan" : currentPlan;
 
   let starterPrice = 2999;
   if (paidJobPost?.price != null) {
@@ -219,10 +227,10 @@ export default function Pricing() {
           </p>
         </div>
         <div className="bg-white border border-slate-200/80 rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs self-start sm:self-center">
-          Current Plan: <span className="font-bold text-slate-900">{currentPlan}</span>
+          Current Plan: <span className="font-bold text-slate-900">{displayedCurrentPlan}</span>
           {quota && quota.remaining !== undefined && (
             <span className="text-slate-500 font-normal ml-1.5">
-              ({quota.remaining} of {quota.total || freePostsCount} free posts left)
+              ({quota.remaining} of {quota.total ?? freePostsCount} {isCustomPlan ? "custom credits" : "free posts"} left)
             </span>
           )}
         </div>
@@ -234,10 +242,16 @@ export default function Pricing() {
         <div className="bg-white border border-slate-200/80 rounded-xl p-6 shadow-2xs hover:border-slate-300 transition-colors flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Free</h3>
+              <h3 className="text-base font-bold text-slate-900">
+                {isCustomPlan ? "Custom Plan" : "Free"}
+              </h3>
               {isFreeDisabled ? (
                 <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                  Disabled
+                  {isCustomPlan ? (quota?.customStatusText || "Paused") : "Disabled"}
+                </span>
+              ) : isCustomPlan ? (
+                <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                  Custom Credits
                 </span>
               ) : (
                 <span className="text-xs text-slate-400 font-medium">Get started</span>
@@ -250,7 +264,9 @@ export default function Pricing() {
             </div>
 
             <p className="text-xs text-slate-500 mt-1.5 mb-5 leading-relaxed">
-              Post jobs and internships with essential recruitment tools.
+              {isCustomPlan && quota?.customValidityText && quota.customValidityText !== "NA"
+                ? `Custom monthly credit plan valid for ${quota.customValidityText}.`
+                : "Post jobs and internships with essential recruitment tools."}
             </p>
 
             <div className="border-t border-slate-100 pt-4">
@@ -279,7 +295,13 @@ export default function Pricing() {
                   : "border-[#D0E2FF] text-[#1D61E7] hover:bg-blue-50/50 cursor-pointer"
               }`}
             >
-              {isFreeDisabled ? "Free Posting Disabled" : "Post Jobs Free"}
+              {isFreeDisabled
+                ? isCustomPlan
+                  ? `Custom Plan ${quota?.customStatusText || "Paused"}`
+                  : "Free Posting Disabled"
+                : isCustomPlan
+                ? "Post with Custom Plan"
+                : "Post Jobs Free"}
             </button>
             <p className="text-center text-[11px] text-slate-400 mt-2">
               {isFreeDisabled
