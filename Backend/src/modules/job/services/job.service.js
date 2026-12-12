@@ -39,6 +39,7 @@ import {
 } from "../../recruiter/services/deletedOpportunities.service.js";
 
 import logger from "../../../config/logger.config.js";
+import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
 
 // ================ getPublicJobs ========== //
 
@@ -244,13 +245,20 @@ export const createJobService = async (jobData, user) => {
 const isPremiumPlanValue = (val) =>
   typeof val === "string" && val.toUpperCase() === "PREMIUM";
 
-async function validateJobStatusUpdate(job, updateData, recruiter, isAdminManaged) {
+async function validateJobStatusUpdate(
+  job,
+  updateData,
+  recruiter,
+  isAdminManaged,
+  isExpiredForRecruiter = false,
+) {
   const newStatus = updateData.status;
   if (!newStatus) return;
 
   const currentStatus = job.status;
   if (
     newStatus === JOB_STATUS.UNDER_REVIEW &&
+    !isExpiredForRecruiter &&
     ![JOB_STATUS.DRAFT, JOB_STATUS.REJECTED, JOB_STATUS.PENDING_PAYMENT].includes(currentStatus)
   ) {
     throw new ApiError(
@@ -310,15 +318,65 @@ export const updateJobService = async (jobId, updateData, user) => {
       throw new ApiError(400, "Deleted jobs cannot be modified.");
     }
 
+    const isExpiredForRecruiter =
+      currentStatus === JOB_STATUS.EXPIRED ||
+      (![
+        JOB_STATUS.DELETED,
+        JOB_STATUS.REJECTED,
+        JOB_STATUS.DRAFT,
+        JOB_STATUS.PENDING_PAYMENT,
+      ].includes(currentStatus) &&
+        isDeadlinePassed(job.applicationEndDate));
+
     if (
       !isAdminManaged &&
+      !isExpiredForRecruiter &&
       ![JOB_STATUS.DRAFT, JOB_STATUS.REJECTED, JOB_STATUS.PENDING_PAYMENT].includes(currentStatus) &&
       updateData.status !== JOB_STATUS.CLOSED
     ) {
       throw new ApiError(400, "Only draft or rejected jobs can be modified.");
     }
 
-    await validateJobStatusUpdate(job, updateData, recruiter, isAdminManaged);
+    await validateJobStatusUpdate(
+      job,
+      updateData,
+      recruiter,
+      isAdminManaged,
+      isExpiredForRecruiter,
+    );
+
+    if (isExpiredForRecruiter && updateData.status !== JOB_STATUS.CLOSED) {
+      const nextDeadline =
+        updateData.applicationEndDate !== undefined
+          ? updateData.applicationEndDate
+          : job.applicationEndDate;
+      const parsedDeadline = nextDeadline ? new Date(nextDeadline) : null;
+
+      if (
+        !parsedDeadline ||
+        Number.isNaN(parsedDeadline.getTime()) ||
+        parsedDeadline.getTime() <= Date.now()
+      ) {
+        throw new ApiError(
+          400,
+          "Please provide a future application deadline to reopen this expired job.",
+        );
+      }
+
+      if (updateData.status === JOB_STATUS.DRAFT) {
+        updateData.status = JOB_STATUS.DRAFT;
+      } else if (isAdminManaged && updateData.status === JOB_STATUS.PUBLISHED) {
+        updateData.status = JOB_STATUS.PUBLISHED;
+        updateData.publishedAt = job.publishedAt || new Date();
+      } else {
+        updateData.status = JOB_STATUS.UNDER_REVIEW;
+        updateData.publishedAt = null;
+      }
+
+      updateData.rejectionReason = "";
+      updateData.rejectedAt = null;
+      updateData.rejectedBy = null;
+    }
 
     if (isAdminManaged) {
       updateData.isManaged = true;

@@ -8,11 +8,14 @@ import Recruiter from "../../../recruiter/models/recruiter.model.js";
 const ALLOWED_JOB_TRANSITIONS = {
   [JOB_STATUS.DRAFT]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED],
   [JOB_STATUS.UNDER_REVIEW]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD],
-  [JOB_STATUS.ON_HOLD]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED],
-  [JOB_STATUS.PUBLISHED]: [JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD],
-  [JOB_STATUS.CLOSED]: [JOB_STATUS.PUBLISHED, JOB_STATUS.UNDER_REVIEW],
-  [JOB_STATUS.REJECTED]: [JOB_STATUS.UNDER_REVIEW],
-  [JOB_STATUS.EXPIRED]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.CLOSED],
+  [JOB_STATUS.ON_HOLD]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW],
+  [JOB_STATUS.PUBLISHED]: [JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.REJECTED],
+  [JOB_STATUS.CLOSED]: [JOB_STATUS.PUBLISHED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.REJECTED],
+  [JOB_STATUS.REJECTED]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.PUBLISHED],
+  [JOB_STATUS.EXPIRED]: [
+    JOB_STATUS.REJECTED,
+    JOB_STATUS.CLOSED,
+  ],
 };
 
 import { EMAIL_PREFERENCE_CATEGORIES } from "../../../email-preferences/email-preference.constants.js";
@@ -24,8 +27,14 @@ import opportunityPublishedTemplate from "../../../../templates/emails/opportuni
 import logger from "../../../../config/logger.config.js";
 import {
   emitOpportunityRemoved,
+  notifyRecruiterPostApproved,
   notifyRecruiterPostDeleted,
+  notifyRecruiterPostRejected,
 } from "../../../job/events/opportunity.events.js";
+import {
+  isOpportunityExpired,
+  normalizeExpiredOpportunity,
+} from "../../../../helpers/opportunityExpiry.helper.js";
 
 export const getAllJobsService = async (query) => {
   const jobQuery = buildJobQuery(query);
@@ -71,7 +80,7 @@ export const getAllJobsService = async (query) => {
   }
 
   const result = jobs.map((job) => {
-    const jobObj = job.toObject ? job.toObject() : job;
+    const jobObj = normalizeExpiredOpportunity(job, "applicationEndDate");
     const companyName =
       jobObj.companyId?.organizationName ||
       jobObj.companyId?.name ||
@@ -99,7 +108,7 @@ export const getAllJobsService = async (query) => {
 export const getJobByIdService = async (jobId) => {
   const job = await jobRepository.findJobById(jobId, ["recruiterId", "companyId"]);
 
-  return job;
+  return job ? normalizeExpiredOpportunity(job, "applicationEndDate") : null;
 };
 
 export const publishJobService = async (jobId) => {
@@ -133,11 +142,25 @@ export const getAdminStatsService = async () => {
 /*                         Update Job Status                                  */
 /* -------------------------------------------------------------------------- */
 
-export const updateJobStatusService = async (jobId, status) => {
+export const updateJobStatusService = async (jobId, status, options = {}) => {
+  const { reason = "", adminUserId = null } =
+    typeof options === "string" ? { adminUserId: options } : options || {};
+  const trimmedReason = String(reason || "").trim();
+
   const job = await jobRepository.findJobById(jobId);
 
   if (!job) {
     throw new ApiError(404, "Job not found");
+  }
+
+  if (
+    isOpportunityExpired(job, "applicationEndDate") &&
+    (status === JOB_STATUS.PUBLISHED || status === JOB_STATUS.UNDER_REVIEW)
+  ) {
+    throw new ApiError(
+      400,
+      "This job is already expired and cannot be approved or sent for recheck.",
+    );
   }
 
   // Validate state transitions
@@ -149,6 +172,10 @@ export const updateJobStatusService = async (jobId, status) => {
         `Invalid status transition from '${job.status}' to '${status}'. Allowed: ${allowed.join(", ") || "none"}`
       );
     }
+  }
+
+  if (status === JOB_STATUS.REJECTED && trimmedReason.length < 5) {
+    throw new ApiError(400, "Rejection reason must be at least 5 characters");
   }
 
   // Enforce recruiter account status check before publishing
@@ -164,7 +191,8 @@ export const updateJobStatusService = async (jobId, status) => {
     }
   }
 
-  const isFirstPublish = status === JOB_STATUS.PUBLISHED && job.status !== JOB_STATUS.PUBLISHED;
+  const wasPublished = job.status === JOB_STATUS.PUBLISHED;
+  const isFirstPublish = status === JOB_STATUS.PUBLISHED && !wasPublished;
 
   /* ------------------------------------------------------------------------ */
   /* Update job status & synchronize active state                             */
@@ -174,8 +202,29 @@ export const updateJobStatusService = async (jobId, status) => {
   if (status === JOB_STATUS.PUBLISHED) {
     updatePayload.publishedAt = new Date();
     updatePayload.isActive = true;
-  } else if (status === JOB_STATUS.REJECTED || status === JOB_STATUS.CLOSED) {
-    updatePayload.isActive = false;
+    updatePayload.rejectionReason = "";
+    updatePayload.rejectedAt = null;
+    updatePayload.rejectedBy = null;
+  } else {
+    updatePayload.publishedAt = null;
+    if (
+      status === JOB_STATUS.REJECTED ||
+      status === JOB_STATUS.CLOSED ||
+      status === JOB_STATUS.UNDER_REVIEW ||
+      status === JOB_STATUS.ON_HOLD
+    ) {
+      updatePayload.isActive = false;
+    }
+  }
+
+  if (status === JOB_STATUS.REJECTED) {
+    updatePayload.rejectionReason = trimmedReason;
+    updatePayload.rejectedAt = new Date();
+    updatePayload.rejectedBy = adminUserId;
+  } else if (status === JOB_STATUS.UNDER_REVIEW) {
+    updatePayload.rejectionReason = "";
+    updatePayload.rejectedAt = null;
+    updatePayload.rejectedBy = null;
   }
 
   const updatedJob = await jobRepository.updateJob(jobId, updatePayload);
@@ -184,7 +233,32 @@ export const updateJobStatusService = async (jobId, status) => {
     throw new ApiError(500, "Failed to update job status");
   }
 
+  if (wasPublished && status !== JOB_STATUS.PUBLISHED) {
+    emitOpportunityRemoved({
+      opportunityType: "JOB",
+      id: String(updatedJob._id),
+      status,
+    });
+  }
+
+  if (status === JOB_STATUS.REJECTED) {
+    await notifyRecruiterPostRejected({
+      recruiterId: job.recruiterId?._id || job.recruiterId,
+      opportunityType: "JOB",
+      opportunityId: updatedJob._id,
+      title: job.title,
+      reason: trimmedReason,
+    });
+  }
+
   if (isFirstPublish) {
+    await notifyRecruiterPostApproved({
+      recruiterId: job.recruiterId?._id || job.recruiterId,
+      opportunityType: "JOB",
+      opportunityId: updatedJob._id,
+      title: job.title,
+    });
+
     try {
       const users = await jobRepository.getUsersForJobNotifications();
 
@@ -259,7 +333,7 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
   });
 
   await notifyRecruiterPostDeleted({
-    recruiterId: job.recruiterId,
+    recruiterId: job.recruiterId?._id || job.recruiterId,
     opportunityType: "JOB",
     opportunityId: updatedJob._id,
     title: job.title,

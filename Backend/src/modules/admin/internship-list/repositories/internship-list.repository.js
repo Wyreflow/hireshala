@@ -7,6 +7,7 @@ import Company from "../../../company/models/company.model.js";
 import Application from "../../../application/models/application.model.js";
 
 import User from "../../../auth/models/user.model.js";
+import { buildExpiredStatusCondition } from "../../../../helpers/opportunityExpiry.helper.js";
 // Registers the Recruiter model: getAdminInternships populates recruiterId.
 import "../../../recruiter/models/recruiter.model.js";
 
@@ -32,6 +33,7 @@ export const ADMIN_REVIEWABLE_STATUSES = [
   INTERNSHIP_STATUS.REJECTED,
   INTERNSHIP_STATUS.ON_HOLD,
   INTERNSHIP_STATUS.CLOSED,
+  INTERNSHIP_STATUS.EXPIRED,
 ];
 
 const buildAdminInternshipQuery = async ({ search, workMode, status } = {}) => {
@@ -91,7 +93,16 @@ const buildAdminInternshipQuery = async ({ search, workMode, status } = {}) => {
   /* Status                                                                   */
   /* ------------------------------------------------------------------------ */
 
-  if (status) {
+  if (status === INTERNSHIP_STATUS.EXPIRED) {
+    const expiredFilter = buildExpiredStatusCondition("applicationDeadline");
+    delete query.status;
+    if (query.$or) {
+      query.$and = [{ $or: query.$or }, expiredFilter];
+      delete query.$or;
+    } else {
+      query.$or = expiredFilter.$or;
+    }
+  } else if (status) {
     query.status = status;
   }
 
@@ -157,6 +168,10 @@ export const getAdminInternships = async ({
         "isPaid",
         "createdAt",
         "status",
+        "rejectionReason",
+        "rejectedAt",
+        "deletionReason",
+        "deletedAt",
       ].join(" "),
     )
     .lean();
@@ -402,6 +417,10 @@ export const getAdminInternshipById = async (internshipId) => {
         "perks",
         "additionalPerks",
         "status",
+        "rejectionReason",
+        "rejectedAt",
+        "deletionReason",
+        "deletedAt",
         "isActive",
         "views",
         "createdAt",
@@ -422,7 +441,11 @@ export const getAdminInternshipById = async (internshipId) => {
  * REJECTED  -> Reject
  * ON_HOLD   -> On Hold
  */
-export const updateAdminInternshipStatus = async (internshipId, status) => {
+export const updateAdminInternshipStatus = async (
+  internshipId,
+  status,
+  { reason = "", adminUserId = null } = {},
+) => {
   const updateData = {
     status,
   };
@@ -430,15 +453,30 @@ export const updateAdminInternshipStatus = async (internshipId, status) => {
   // Admin publishes internship
   if (status === INTERNSHIP_STATUS.PUBLISHED) {
     updateData.publishedAt = new Date();
+    updateData.isActive = true;
+    updateData.rejectionReason = "";
+    updateData.rejectedAt = null;
+    updateData.rejectedBy = null;
   } else {
     updateData.publishedAt = null;
+    if (
+      status === INTERNSHIP_STATUS.REJECTED ||
+      status === INTERNSHIP_STATUS.CLOSED ||
+      status === INTERNSHIP_STATUS.UNDER_REVIEW ||
+      status === INTERNSHIP_STATUS.ON_HOLD
+    ) {
+      updateData.isActive = false;
+    }
   }
 
-  // Synchronize isActive with status
-  if (status === INTERNSHIP_STATUS.PUBLISHED) {
-    updateData.isActive = true;
-  } else if (status === INTERNSHIP_STATUS.REJECTED || status === INTERNSHIP_STATUS.CLOSED) {
-    updateData.isActive = false;
+  if (status === INTERNSHIP_STATUS.REJECTED) {
+    updateData.rejectionReason = String(reason || "").trim();
+    updateData.rejectedAt = new Date();
+    updateData.rejectedBy = adminUserId;
+  } else if (status === INTERNSHIP_STATUS.UNDER_REVIEW) {
+    updateData.rejectionReason = "";
+    updateData.rejectedAt = null;
+    updateData.rejectedBy = null;
   }
 
   return await Internship.findOneAndUpdate(
