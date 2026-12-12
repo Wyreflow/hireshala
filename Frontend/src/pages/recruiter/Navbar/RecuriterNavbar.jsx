@@ -1,11 +1,15 @@
 import { Link, useLocation } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../utils/helper/recruiterBasePath";
 import { Menu } from "lucide-react";
 
 import logoImg from "../../../assets/icons/Company/hireshala_logo.svg";
 
 import NotificationBell from "./components/NotificationBell";
 import RecruiterProfileDropdown from "./components/RecruiterProfileDropdown";
+import ManagedRecruiterProfileDropdown from "../../recruiter-manage-hiring/Navbar/components/RecruiterProfileDropdown";
 import NotificationDrawer from "../Notifications/components/NotificationDrawer";
 import LogoutModal from "../../../components/Common_ui/Logout/LogoutModal";
 import { useRecruiterNavbar } from "./hooks/useRecruiterNavbar";
@@ -20,6 +24,9 @@ import { useRecruiterNavbar } from "./hooks/useRecruiterNavbar";
 export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = false }) {
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
+  const ProfileDropdown = isManagedHiringPortalPath(location.pathname)
+    ? ManagedRecruiterProfileDropdown
+    : RecruiterProfileDropdown;
   const {
     recruiterInfo,
     unreadCount,
@@ -67,7 +74,7 @@ export default function RecuriterNavbar({ toggleSidebar, isSidebarCollapsed = fa
           onClick={openNotifications}
         />
 
-        <RecruiterProfileDropdown
+        <ProfileDropdown
           recruiterInfo={recruiterInfo}
           onSignOutClick={openLogoutModal}
         />
