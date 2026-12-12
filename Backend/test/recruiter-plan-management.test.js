@@ -1083,3 +1083,84 @@ test("Custom Credit Plan save persists only to targeted recruiter, survives deta
     }
   );
 });
+
+test("recruiter getPlans formats unlimited and numeric custom application caps", async () => {
+  const { getPlans } = await import(
+    "../src/modules/recruiter/controllers/recruiter.controller.js"
+  );
+
+  await withStubs(
+    [
+      [
+        Recruiter,
+        "findOne",
+        () => ({
+          select: async () => ({
+            isAdminManaged: false,
+            planConfig: {
+              planType: "Custom",
+              customFreeLimit: 12,
+              customAppLimitType: "Unlimited",
+              customValidFrom: new Date("2026-01-01"),
+              customValidTo: new Date("2028-01-01"),
+              customStatus: "Active",
+            },
+          }),
+        }),
+      ],
+      [
+        PricingModel,
+        "findOne",
+        async ({ key }) =>
+          key === "FREE_JOB_POST"
+            ? { jobPostsPerMonth: 5, postLiveDuration: 30, applicationsPerJob: 50 }
+            : { price: 2999, visibilityDuration: 30, applicationsPerJob: "unlimited" },
+      ],
+    ],
+    async () => {
+      const resUnlimited = mockRes();
+      await getPlans({ user: { id: String(oid()) } }, resUnlimited);
+      assert.equal(resUnlimited.statusCode, 200);
+      const freePlanUnlimited = resUnlimited.body.data.find((p) => p.id === "free");
+      assert.ok(freePlanUnlimited.features.includes("Unlimited applications per post"));
+    }
+  );
+
+  await withStubs(
+    [
+      [
+        Recruiter,
+        "findOne",
+        () => ({
+          select: async () => ({
+            isAdminManaged: false,
+            planConfig: {
+              planType: "Custom",
+              customFreeLimit: 8,
+              customAppLimitType: "Number",
+              customAppLimitNumber: 150,
+              customValidFrom: new Date("2026-01-01"),
+              customValidTo: new Date("2028-01-01"),
+              customStatus: "Active",
+            },
+          }),
+        }),
+      ],
+      [
+        PricingModel,
+        "findOne",
+        async ({ key }) =>
+          key === "FREE_JOB_POST"
+            ? { jobPostsPerMonth: 5, postLiveDuration: 30, applicationsPerJob: 50 }
+            : { price: 2999, visibilityDuration: 30, applicationsPerJob: "unlimited" },
+      ],
+    ],
+    async () => {
+      const resNumeric = mockRes();
+      await getPlans({ user: { id: String(oid()) } }, resNumeric);
+      assert.equal(resNumeric.statusCode, 200);
+      const freePlanNumeric = resNumeric.body.data.find((p) => p.id === "free");
+      assert.ok(freePlanNumeric.features.includes("Up to 150 applications per post"));
+    }
+  );
+});
