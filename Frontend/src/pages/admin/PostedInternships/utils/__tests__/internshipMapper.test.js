@@ -49,8 +49,9 @@ describe('internship status mapping', () => {
     expect(toBackendInternshipStatus('Live')).toBe('PUBLISHED');
     expect(toBackendInternshipStatus('Approved')).toBe('PUBLISHED');
     expect(toBackendInternshipStatus('Rejected')).toBe('REJECTED');
-    expect(toBackendInternshipStatus('Recheck')).toBe('RECHECK');
-    expect(toBackendInternshipStatus('Need Improvement')).toBe('RECHECK');
+    expect(toBackendInternshipStatus('Under Review')).toBe('UNDER_REVIEW');
+    expect(toBackendInternshipStatus('Recheck')).toBe('UNDER_REVIEW');
+    expect(toBackendInternshipStatus('Need Improvement')).toBe('UNDER_REVIEW');
     expect(toBackendInternshipStatus('On Hold')).toBe('ON_HOLD');
   });
 
@@ -93,6 +94,18 @@ describe('mapBackendInternship', () => {
     expect(item.applicationEndDate).toMatch(/^2026-(11-30|12-01)$/);
     expect(item.stipend).toContain('5,000');
     expect(item.recruiter).toMatchObject({ name: 'Asha Rao', role: 'HR Manager', phone: '9999999999' });
+  });
+
+  it('preserves rejectionReason and deletionReason from backend payload', () => {
+    const mapped = mapBackendInternship(
+      backendInternship({
+        status: 'REJECTED',
+        rejectionReason: 'Stipend details missing',
+        deletionReason: 'Duplicate internship',
+      })
+    );
+    expect(mapped.rejectionReason).toBe('Stipend details missing');
+    expect(mapped.deletionReason).toBe('Duplicate internship');
   });
 
   it('marks paid or premium internships as Paid and managed ones as managed', () => {

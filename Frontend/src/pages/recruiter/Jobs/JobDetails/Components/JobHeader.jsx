@@ -26,7 +26,9 @@ const JobHeader = ({
 
   const normalizedStatus = String(status).toUpperCase();
   const isDeleted = normalizedStatus === "DELETED";
-  const isCurrentlyClosed = isClosed || isDeleted || normalizedStatus === "CLOSED";
+  const isRejected = normalizedStatus === "REJECTED";
+  const isUnderReview = normalizedStatus.includes("REVIEW");
+  const isCurrentlyClosed = isClosed || isDeleted || isRejected || normalizedStatus === "CLOSED";
 
   return (
     <div className="w-full">
@@ -66,6 +68,14 @@ const JobHeader = ({
             {isDeleted ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">
                 Deleted by Admin
+              </span>
+            ) : isRejected ? (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">
+                Rejected
+              </span>
+            ) : isUnderReview ? (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200">
+                Under Review
               </span>
             ) : isCurrentlyClosed ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200">

@@ -44,27 +44,46 @@ const NotificationCard = ({ notification, item, onClick }) => {
 
       {/* Content */}
       <div className="flex-1 min-w-0">
-        <h3
-          className={`
-            font-hanken
-            text-[15px]
-            leading-[20px]
-            tracking-[0px]
-            whitespace-nowrap
-            truncate
-            align-middle
-            flex
-            items-center
-            transition-all
-            ${
-              isUnread
-                ? "font-bold text-[#0F172A]"
-                : "font-normal text-[#64748B]"
-            }
-          `}
-        >
-          {data.title}
-        </h3>
+        <div className="flex items-center gap-2 min-w-0">
+          <h3
+            className={`
+              font-hanken
+              text-[15px]
+              leading-[20px]
+              tracking-[0px]
+              whitespace-nowrap
+              truncate
+              align-middle
+              flex
+              items-center
+              transition-all
+              ${
+                isUnread
+                  ? "font-bold text-[#0F172A]"
+                  : "font-normal text-[#64748B]"
+              }
+            `}
+          >
+            {data.title}
+          </h3>
+          {(data.type === "approved" ||
+            data.type === "rejected" ||
+            data.type === "deleted") && (
+            <span
+              className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                data.type === "approved"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                  : "bg-rose-50 text-rose-700 border-rose-200/80"
+              }`}
+            >
+              {data.type === "approved"
+                ? "Approved"
+                : data.type === "deleted"
+                  ? "Deleted"
+                  : "Rejected"}
+            </span>
+          )}
+        </div>
 
         <p
           className={`
@@ -83,6 +102,15 @@ const NotificationCard = ({ notification, item, onClick }) => {
         >
           {data.description}
         </p>
+
+        {data.comment && (
+          <p className="mt-1.5 rounded-lg bg-rose-50/90 border border-rose-200/70 px-2.5 py-1 text-[12px] leading-[16px] text-rose-800 break-words">
+            <span className="font-semibold">
+              {data.type === "deleted" ? "Deletion reason:" : "Rejection reason:"}
+            </span>{" "}
+            {data.comment}
+          </p>
+        )}
       </div>
 
       {/* Time + Unread Indicator */}

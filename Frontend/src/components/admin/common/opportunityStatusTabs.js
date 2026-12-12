@@ -1,3 +1,6 @@
+import toast from "react-hot-toast";
+import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
+
 /**
  * Which status filter tabs the admin job / internship tables show.
  * - Posted Jobs / Posted Internships: opportunities that already have a decision outcome.
@@ -12,3 +15,81 @@ export const REVIEW_QUEUE_UI_STATUSES = ["Under Review", "Rejected", "Recheck"];
 
 /** True for items that belong on the Under Review page, not on the Posted pages. */
 export const isInReviewQueue = (item) => REVIEW_QUEUE_UI_STATUSES.includes(item.status);
+
+/**
+ * Returns an expired notice when an opportunity's status is Expired so Admin
+ * clearly sees the listing is already expired instead of Approve / Recheck actions.
+ */
+export const getExpiredDeadlineNote = (status, rawDeadline, entityLabel = "post") => {
+  if (String(status || "").trim().toLowerCase() !== "expired") return "";
+  if (rawDeadline && isDeadlineExpired(rawDeadline)) {
+    return `This ${entityLabel} is already expired (application deadline has passed).`;
+  }
+  return `This ${entityLabel} is already expired.`;
+};
+
+/**
+ * Updates one item's status (and rejectionReason) in an Admin list state array.
+ */
+export const applyOpportunityStatusUpdate = (
+  setItems,
+  id,
+  updatedStatus,
+  { reason = "", updatedDoc } = {}
+) => {
+  setItems((prev) =>
+    prev.map((item) => {
+      if (item.id !== id) return item;
+      let nextRejectionReason = item.rejectionReason;
+      if (updatedDoc?.rejectionReason !== undefined) {
+        nextRejectionReason = updatedDoc.rejectionReason;
+      } else if (reason) {
+        nextRejectionReason = reason;
+      } else if (updatedStatus === "Under Review" || updatedStatus === "Live") {
+        nextRejectionReason = "";
+      }
+      return {
+        ...item,
+        status: updatedStatus,
+        ...(nextRejectionReason !== undefined
+          ? { rejectionReason: nextRejectionReason }
+          : {}),
+      };
+    })
+  );
+};
+
+/**
+ * Shared Admin status transition handler used by PostedJobs and PostedInternships.
+ */
+export const performOpportunityStatusUpdate = async ({
+  id,
+  newStatus,
+  extra = {},
+  label,
+  toBackendStatus,
+  toUiStatus,
+  updateApi,
+  setItems,
+}) => {
+  const backendStatus = toBackendStatus(newStatus);
+  if (!backendStatus) {
+    toast.error(`"${newStatus}" is not supported yet`);
+    return false;
+  }
+
+  const reason = typeof extra?.reason === "string" ? extra.reason.trim() : "";
+  const res = reason
+    ? await updateApi(id, backendStatus, { reason })
+    : await updateApi(id, backendStatus);
+  if (!res.success) {
+    toast.error(res.message || `Failed to update ${label.toLowerCase()} status`);
+    return false;
+  }
+
+  const updatedDoc = res.data?.data;
+  const updatedStatus = toUiStatus(updatedDoc?.status) || newStatus;
+  applyOpportunityStatusUpdate(setItems, id, updatedStatus, { reason, updatedDoc });
+  toast.success(`${label} status updated to "${updatedStatus}"`);
+  return true;
+};

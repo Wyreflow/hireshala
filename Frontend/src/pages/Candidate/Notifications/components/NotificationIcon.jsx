@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   FileText,
   User,
+  AlertCircle,
+  Trash2,
 } from "lucide-react";
 
 const NotificationIcon = ({ type }) => {
@@ -45,6 +47,36 @@ const NotificationIcon = ({ type }) => {
       return (
         <div className="w-[44px] h-[44px] rounded-[12px] bg-[#EEF4FF] flex items-center justify-center shrink-0">
           <CheckCircle2 className={`${iconClass} text-[#2563EB]`} />
+        </div>
+      );
+
+    case "approved":
+      return (
+        <div
+          data-testid="notification-icon-approved"
+          className="w-[44px] h-[44px] rounded-[12px] bg-[#EAF7F1] flex items-center justify-center shrink-0"
+        >
+          <CheckCircle2 className={`${iconClass} text-[#16A34A]`} />
+        </div>
+      );
+
+    case "rejected":
+      return (
+        <div
+          data-testid="notification-icon-rejected"
+          className="w-[44px] h-[44px] rounded-[12px] bg-[#FEE2E2] flex items-center justify-center shrink-0"
+        >
+          <AlertCircle className={`${iconClass} text-[#DC2626]`} />
+        </div>
+      );
+
+    case "deleted":
+      return (
+        <div
+          data-testid="notification-icon-deleted"
+          className="w-[44px] h-[44px] rounded-[12px] bg-[#FFE4E6] flex items-center justify-center shrink-0"
+        >
+          <Trash2 className={`${iconClass} text-[#E11D48]`} />
         </div>
       );
 

@@ -44,8 +44,9 @@ describe('job status mapping', () => {
     expect(toBackendJobStatus('Live')).toBe('PUBLISHED');
     expect(toBackendJobStatus('Rejected')).toBe('REJECTED');
     expect(toBackendJobStatus('On Hold')).toBe('ON_HOLD');
-    expect(toBackendJobStatus('Recheck')).toBe('RECHECK');
-    expect(toBackendJobStatus('Need Improvement')).toBe('RECHECK');
+    expect(toBackendJobStatus('Under Review')).toBe('UNDER_REVIEW');
+    expect(toBackendJobStatus('Recheck')).toBe('UNDER_REVIEW');
+    expect(toBackendJobStatus('Need Improvement')).toBe('UNDER_REVIEW');
     expect(toUiJobStatus('RECHECK')).toBe('Recheck');
   });
 
@@ -87,6 +88,18 @@ describe('mapBackendJob', () => {
 
   it('marks paid premium jobs as Paid', () => {
     expect(mapBackendJob(backendJob({ isPaid: true, plan: 'PREMIUM' })).postType).toBe('Paid');
+  });
+
+  it('preserves rejectionReason and deletionReason from backend payload', () => {
+    const mapped = mapBackendJob(
+      backendJob({
+        status: 'REJECTED',
+        rejectionReason: 'Incomplete role details',
+        deletionReason: 'Policy violation',
+      })
+    );
+    expect(mapped.rejectionReason).toBe('Incomplete role details');
+    expect(mapped.deletionReason).toBe('Policy violation');
   });
 
   it('preserves backend activity breakdown counts when present', () => {

@@ -27,11 +27,15 @@ export async function getAdminInternships(params = {}) {
  * @param {string} internshipId
  * @param {string} status - PUBLISHED | REJECTED | ON_HOLD
  */
-export async function updateAdminInternshipStatus(internshipId, status) {
+export async function updateAdminInternshipStatus(internshipId, status, extraPayload) {
   try {
+    const payload =
+      extraPayload && typeof extraPayload === "object"
+        ? { status, ...extraPayload }
+        : { status };
     const response = await PrivateApi.patch(
       `/admin/internship-list/${internshipId}/status`,
-      { status },
+      payload,
       { skipToast: true },
     );
     return ApiResponseMessage.success(response.data);
