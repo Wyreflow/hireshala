@@ -53,15 +53,37 @@ export const subscribeOpportunityEventsController = (req, res) => {
   });
 };
 
+const MODERATION_COPY = {
+  deleted: {
+    title: (capitalized) => `${capitalized} post deleted by Admin`,
+    message: (label, safeTitle, reason) =>
+      `Your ${label} post "${safeTitle}" was deleted by Admin. Reason: ${reason}`,
+  },
+  rejected: {
+    title: (capitalized) => `${capitalized} post rejected by Admin`,
+    message: (label, safeTitle, reason) =>
+      `Your ${label} post "${safeTitle}" was rejected by Admin. Reason: ${reason}`,
+  },
+  approved: {
+    title: (capitalized) => `${capitalized} post approved by Admin`,
+    message: (label, safeTitle, reason) =>
+      reason
+        ? `Your ${label} post "${safeTitle}" was approved by Admin and is now live. Note: ${reason}`
+        : `Your ${label} post "${safeTitle}" was approved by Admin and is now live.`,
+  },
+};
+
 /**
- * Sends a non-blocking in-app notification to the recruiter explaining why admin deleted their post.
+ * Shared helper that notifies a recruiter in-app when admin approves, rejects, or deletes their post.
  */
-export const notifyRecruiterPostDeleted = async ({
+const notifyRecruiterPostModeration = async ({
   recruiterId,
   opportunityType,
   opportunityId,
   title,
-  reason,
+  reason = "",
+  actionVerb,
+  notificationType,
 }) => {
   if (!recruiterId) return;
   try {
@@ -69,25 +91,59 @@ export const notifyRecruiterPostDeleted = async ({
     if (!recruiter?.userId) return;
 
     const label = opportunityType === "INTERNSHIP" ? "internship" : "job";
+    const capitalized = label === "internship" ? "Internship" : "Job";
     const safeTitle = String(title || `Untitled ${label}`).slice(0, 60);
-    const message = `Your ${label} post "${safeTitle}" was deleted by Admin. Reason: ${reason}`.slice(0, 500);
+    const trimmedReason = String(reason || "").trim();
+    const copy = MODERATION_COPY[actionVerb];
+    const message = copy.message(label, safeTitle, trimmedReason).slice(0, 500);
+    const metadata = {
+      opportunityType,
+      opportunityId: String(opportunityId),
+      ...(trimmedReason ? { reason: trimmedReason } : {}),
+    };
 
     await createNotification({
       recipient: recruiter.userId,
-      title: `${label === "internship" ? "Internship" : "Job"} post deleted by Admin`,
+      title: copy.title(capitalized),
       message,
-      type: NOTIFICATION_TYPES.OPPORTUNITY_DELETED,
-      metadata: {
-        opportunityType,
-        opportunityId: String(opportunityId),
-        reason,
-      },
+      type: notificationType,
+      metadata,
     });
   } catch (error) {
-    logger.warn("Failed to notify recruiter about deleted post", {
+    logger.warn(`Failed to notify recruiter about ${actionVerb} post`, {
       opportunityType,
       opportunityId: String(opportunityId),
       message: error.message,
     });
   }
 };
+
+/**
+ * Sends a non-blocking in-app notification to the recruiter explaining why admin deleted their post.
+ */
+export const notifyRecruiterPostDeleted = async (params) =>
+  notifyRecruiterPostModeration({
+    ...params,
+    actionVerb: "deleted",
+    notificationType: NOTIFICATION_TYPES.OPPORTUNITY_DELETED,
+  });
+
+/**
+ * Sends a non-blocking in-app notification to the recruiter explaining why admin rejected their post.
+ */
+export const notifyRecruiterPostRejected = async (params) =>
+  notifyRecruiterPostModeration({
+    ...params,
+    actionVerb: "rejected",
+    notificationType: NOTIFICATION_TYPES.OPPORTUNITY_REJECTED,
+  });
+
+/**
+ * Sends a non-blocking in-app notification to the recruiter when admin approves/publishes their post.
+ */
+export const notifyRecruiterPostApproved = async (params) =>
+  notifyRecruiterPostModeration({
+    ...params,
+    actionVerb: "approved",
+    notificationType: NOTIFICATION_TYPES.OPPORTUNITY_APPROVED,
+  });

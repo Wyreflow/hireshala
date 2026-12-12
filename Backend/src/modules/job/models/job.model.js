@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
 
 export const JOB_WORK_MODES = Object.freeze({
   REMOTE: "REMOTE",
@@ -256,6 +257,21 @@ const jobSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxLength: 500,
+      default: "",
+    },
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     postingPlan: {
       type: String,
       enum: ["FREE", "PREMIUM", "free", "premium"],
@@ -303,6 +319,10 @@ jobSchema.index({
 });
 
 jobSchema.index({ workMode: 1, status: 1, createdAt: -1 });
+
+jobSchema.virtual("isExpired").get(function () {
+  return this.status === JOB_STATUS.EXPIRED || isDeadlinePassed(this.applicationEndDate);
+});
 
 const Job = mongoose.model("Job", jobSchema);
 
