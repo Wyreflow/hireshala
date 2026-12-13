@@ -20,6 +20,12 @@ export default function CorporateHeroBanner({
   const formattedAmount = isConfigured ? formatRupees(amount) : "—";
   const formattedRemaining = isConfigured ? formatRupees(remainingFee) : "—";
 
+  const checklistItems = [
+    `Register first for ${formattedAmount}`,
+    registrationCharge > 0 ? `${formattedReg} deducted from the total fee` : null,
+    `Remaining program fee: ${formattedRemaining}`,
+  ].filter(Boolean);
+
   return (
     <div className="w-full">
       {/* Breadcrumb */}
@@ -136,32 +142,16 @@ export default function CorporateHeroBanner({
               <>
                 {/* Checklist items */}
                 <div className="space-y-2.5 text-xs sm:text-[13px] text-slate-600 font-normal">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                      <svg className="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                    </span>
-                    <span>Register first for {formattedAmount}</span>
-                  </div>
-                  {registrationCharge > 0 && (
-                    <div className="flex items-center gap-2.5">
+                  {checklistItems.map((item) => (
+                    <div key={item} className="flex items-center gap-2.5">
                       <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                         <svg className="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                       </span>
-                      <span>{formattedReg} deducted from the total fee</span>
+                      <span>{item}</span>
                     </div>
-                  )}
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                      <svg className="w-3 h-3 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                    </span>
-                    <span>Remaining program fee: {formattedRemaining}</span>
-                  </div>
+                  ))}
                 </div>
 
                 {/* Start Your Registration Inner Card */}

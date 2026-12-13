@@ -1,39 +1,39 @@
 
+const BENEFITS = [
+  {
+    num: "01",
+    title: "Practical Skill Development",
+    desc: "Build skills aligned with your chosen domain and career direction.",
+  },
+  {
+    num: "02",
+    title: "Real Project Experience",
+    desc: "Apply what you learn through practical, company-oriented projects.",
+  },
+  {
+    num: "03",
+    title: "Professional Mentorship",
+    desc: "Get guidance and feedback to strengthen your professional approach.",
+  },
+  {
+    num: "04",
+    title: "Corporate Exposure",
+    desc: "Understand professional communication, collaboration and workplace expectations.",
+  },
+  {
+    num: "05",
+    title: "Portfolio Development",
+    desc: "Build project evidence that helps demonstrate your practical capabilities.",
+  },
+  {
+    num: "06",
+    title: "Partner Company Deployment",
+    desc: "Follow the program's defined process for deployment to a Hireshala partner company.",
+  },
+];
+
 export default function WhatYouBuild({ programData }) {
   const deploymentCommitment = programData?.deploymentCommitment ?? 60;
-
-  const benefits = [
-    {
-      num: "01",
-      title: "Practical Skill Development",
-      desc: "Build skills aligned with your chosen domain and career direction.",
-    },
-    {
-      num: "02",
-      title: "Real Project Experience",
-      desc: "Apply what you learn through practical, company-oriented projects.",
-    },
-    {
-      num: "03",
-      title: "Professional Mentorship",
-      desc: "Get guidance and feedback to strengthen your professional approach.",
-    },
-    {
-      num: "04",
-      title: "Corporate Exposure",
-      desc: "Understand professional communication, collaboration and workplace expectations.",
-    },
-    {
-      num: "05",
-      title: "Portfolio Development",
-      desc: "Build project evidence that helps demonstrate your practical capabilities.",
-    },
-    {
-      num: "06",
-      title: "Partner Company Deployment",
-      desc: "Follow the program's defined process for deployment to a Hireshala partner company.",
-    },
-  ];
 
   return (
     <div className="w-full">
@@ -71,7 +71,7 @@ export default function WhatYouBuild({ programData }) {
 
       {/* 6 Benefits Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 mt-5 sm:mt-6">
-        {benefits.map((item) => (
+        {BENEFITS.map((item) => (
           <div
             key={item.num}
             className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(0,82,204,0.45)] hover:border-blue-200 transition-all duration-300 flex flex-col justify-start group"

@@ -13,6 +13,16 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
   const formattedAmount = isConfigured ? formatRupees(amount) : "—";
   const formattedRemaining = isConfigured ? formatRupees(remainingFee) : "—";
 
+  const feeSummaryRows = [
+    { label: "Total program fee", value: formattedTotal, valueClass: "text-slate-900" },
+    { label: "Pay at registration", value: formattedAmount, valueClass: "text-slate-900" },
+    {
+      label: "Registration fee adjustment",
+      value: registrationCharge > 0 ? `− ${formattedReg}` : "—",
+      valueClass: "text-emerald-700",
+    },
+  ];
+
   const steps = isConfigured
     ? [
         {
@@ -100,20 +110,12 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
             {isConfigured ? (
               <>
                 <div className="mt-4 space-y-2.5 text-xs sm:text-[13px] text-slate-600 font-normal">
-                  <div className="flex items-center justify-between">
-                    <span>Total program fee</span>
-                    <span className="font-bold text-slate-900">{formattedTotal}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span>Pay at registration</span>
-                    <span className="font-bold text-slate-900">{formattedAmount}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span>Registration fee adjustment</span>
-                    <span className="font-bold text-emerald-700">
-                      {registrationCharge > 0 ? `− ${formattedReg}` : "—"}
-                    </span>
-                  </div>
+                  {feeSummaryRows.map((row) => (
+                    <div key={row.label} className="flex items-center justify-between">
+                      <span>{row.label}</span>
+                      <span className={`font-bold ${row.valueClass}`}>{row.value}</span>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="border-t border-slate-200/80 my-4" />
