@@ -8,6 +8,7 @@ import LeftPanel from "../CandidateLogin/components/LeftPanel";
 import { sendOtpHandler, verifyOtpHandler } from "../../../services/constants/constantServices";
 import { candidateLogin, candidateSignup } from "../../../services/candidate/candidate-auth/candidate-authentication";
 import { clearFormPersistenceStorage } from "../../../utils/helper/storageHelper";
+import { useOtp } from "../hooks/useOtp";
 
 
 const OTP_LENGTH = 6;
@@ -53,13 +54,25 @@ export default function CandidateVerification() {
     .trim()
     .toLowerCase();
 
-  const [otp, setOtp] = useState(new Array(OTP_LENGTH).fill(""));
-  const inputRefs = useRef([]);
-  const [otpExpiry, setOtpExpiry] = useState(OTP_EXPIRY_SECONDS);
-  const [resendCountdown, setResendCountdown] = useState(
-    RESEND_COOLDOWN_SECONDS,
-  );
-  const [focusedIndex, setFocusedIndex] = useState(-1);
+  const {
+    otp,
+    setOtp,
+    inputRefs,
+    otpExpiry,
+    setOtpExpiry,
+    resendCountdown,
+    setResendCountdown,
+    focusedIndex,
+    setFocusedIndex,
+    handleChange,
+    handleKeyDown,
+    handleResend: resetOtpState,
+    formatTime,
+  } = useOtp({
+    length: OTP_LENGTH,
+    initialExpiry: OTP_EXPIRY_SECONDS,
+    initialResend: RESEND_COOLDOWN_SECONDS,
+  });
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
 
@@ -106,33 +119,6 @@ export default function CandidateVerification() {
     void sendInitialOtp();
   }, [email, location?.state?.fromSignup]);
 
-  const handleChange = (index, value) => {
-    if (!/^\d?$/.test(value)) return;
-    const next = [...otp];
-    next[index] = value;
-    setOtp(next);
-    if (value && index < OTP_LENGTH - 1) inputRefs.current[index + 1]?.focus();
-  };
-
-  const handleKeyDown = (index, e) => {
-    if (e.key === "Backspace") {
-      if (otp[index]) {
-        const next = [...otp];
-        next[index] = "";
-        setOtp(next);
-      } else if (index > 0) {
-        inputRefs.current[index - 1]?.focus();
-        const next = [...otp];
-        next[index - 1] = "";
-        setOtp(next);
-      }
-    } else if (e.key === "ArrowLeft" && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    } else if (e.key === "ArrowRight" && index < OTP_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
   const handlePaste = (e) => {
     e.preventDefault();
     const paste = e.clipboardData.getData("text").trim().slice(0, OTP_LENGTH);
@@ -145,21 +131,6 @@ export default function CandidateVerification() {
     setTimeout(() => inputRefs.current[focusIndex]?.focus(), 0);
   };
 
-  useEffect(() => {
-    if (otpExpiry <= 0) return;
-    const id = setInterval(() => setOtpExpiry((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(id);
-  }, [otpExpiry]);
-
-  useEffect(() => {
-    if (resendCountdown <= 0) return;
-    const id = setInterval(
-      () => setResendCountdown((s) => Math.max(0, s - 1)),
-      1000,
-    );
-    return () => clearInterval(id);
-  }, [resendCountdown]);
-
   const handleResend = async () => {
     if (resendCountdown > 0 || isSendingOtp) return;
     // alert("message")
@@ -169,10 +140,7 @@ export default function CandidateVerification() {
       const response = await sendOtpHandler(email, "REGISTER");
       if (response.success) {
         toast.success(response.message || "OTP resent successfully");
-        setOtp(new Array(OTP_LENGTH).fill(""));
-        setOtpExpiry(OTP_EXPIRY_SECONDS);
-        setResendCountdown(RESEND_COOLDOWN_SECONDS);
-        inputRefs.current[0]?.focus();
+        resetOtpState();
       } else {
         toast.error(response.message || "Failed to resend OTP");
       }
@@ -182,12 +150,6 @@ export default function CandidateVerification() {
     } finally {
       setIsSendingOtp(false);
     }
-  };
-
-  const formatTime = (seconds) => {
-    const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
-    const ss = String(seconds % 60).padStart(2, "0");
-    return `${mm}:${ss}`;
   };
 
   const handleVerify = async (e) => {
