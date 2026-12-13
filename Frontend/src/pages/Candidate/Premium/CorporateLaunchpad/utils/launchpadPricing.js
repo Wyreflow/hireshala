@@ -81,3 +81,25 @@ export const mergeLaunchpadQuote = (quote, programData) => {
     fromQuote: true,
   };
 };
+
+/**
+ * Formats the resolved pricing fields into display strings, preserving the
+ * caller's empty placeholder when pricing is not configured.
+ */
+export const formatLaunchpadPricing = (pricing, { emptyValue = "—" } = {}) => {
+  if (!pricing?.isConfigured) {
+    return {
+      formattedTotal: emptyValue,
+      formattedReg: emptyValue,
+      formattedAmount: emptyValue,
+      formattedRemaining: emptyValue,
+    };
+  }
+
+  return {
+    formattedTotal: formatRupees(pricing.programFee),
+    formattedReg: formatRupees(pricing.registrationCharge),
+    formattedAmount: formatRupees(pricing.amount),
+    formattedRemaining: formatRupees(pricing.remainingFee),
+  };
+};

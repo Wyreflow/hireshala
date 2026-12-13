@@ -12,7 +12,7 @@ import {
   verifyCareerLaunchpadPayment,
 } from "../../../../../services/student/corporateLaunchpadPayment.service";
 import {
-  formatRupees,
+  formatLaunchpadPricing,
   mergeLaunchpadQuote,
 } from "../utils/launchpadPricing";
 
@@ -93,10 +93,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   const pricing = mergeLaunchpadQuote(quote, programData);
   const isPricingReady = pricing.isConfigured && pricing.amount > 0;
 
-  const formattedProgramFee = pricing.isConfigured ? formatRupees(pricing.programFee) : "—";
-  const formattedReg = pricing.isConfigured ? formatRupees(pricing.registrationCharge) : "—";
-  const formattedAmount = pricing.isConfigured ? formatRupees(pricing.amount) : "—";
-  const formattedRemaining = pricing.isConfigured ? formatRupees(pricing.remainingFee) : "—";
+  const {
+    formattedTotal: formattedProgramFee,
+    formattedReg,
+    formattedAmount,
+    formattedRemaining,
+  } = formatLaunchpadPricing(pricing);
   const programName = programData?.name || "Corporate Launchpad";
   const profiles = useMemo(() => readProfiles(programData), [programData]);
   const candidateTypes = useMemo(

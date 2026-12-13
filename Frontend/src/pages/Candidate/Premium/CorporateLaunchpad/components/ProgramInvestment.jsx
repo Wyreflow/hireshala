@@ -1,17 +1,19 @@
 import { ArrowRight } from "lucide-react";
-import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
+import { formatLaunchpadPricing, readLaunchpadPricing } from "../utils/launchpadPricing";
 
 export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegistered = false }) {
   const pricing = readLaunchpadPricing(programData);
-  const { isConfigured, programFee, registrationCharge, amount, remainingFee } = pricing;
+  const { isConfigured, registrationCharge } = pricing;
   const deploymentCommitment = programData?.deploymentCommitment ?? 60;
   const isAvailable = programData ? programData.isActive !== false : true;
   const canRegister = isAvailable && isConfigured;
 
-  const formattedTotal = isConfigured ? formatRupees(programFee) : "—";
-  const formattedReg = isConfigured ? formatRupees(registrationCharge) : "—";
-  const formattedAmount = isConfigured ? formatRupees(amount) : "—";
-  const formattedRemaining = isConfigured ? formatRupees(remainingFee) : "—";
+  const {
+    formattedTotal,
+    formattedReg,
+    formattedAmount,
+    formattedRemaining,
+  } = formatLaunchpadPricing(pricing);
 
   const feeSummaryRows = [
     { label: "Total program fee", value: formattedTotal, valueClass: "text-slate-900" },

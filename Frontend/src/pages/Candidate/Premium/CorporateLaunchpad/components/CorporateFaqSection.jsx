@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
+import { formatLaunchpadPricing, readLaunchpadPricing } from "../utils/launchpadPricing";
 
 export default function CorporateFaqSection({ programData }) {
   const pricing = readLaunchpadPricing(programData);
-  const { isConfigured, programFee, registrationCharge, amount, remainingFee } = pricing;
+  const { isConfigured, registrationCharge } = pricing;
   const deploymentCommitment = programData?.deploymentCommitment ?? 60;
 
-  const formattedTotal = isConfigured ? formatRupees(programFee) : null;
-  const formattedReg = isConfigured ? formatRupees(registrationCharge) : null;
-  const formattedAmount = isConfigured ? formatRupees(amount) : null;
-  const formattedRemaining = isConfigured ? formatRupees(remainingFee) : null;
+  const {
+    formattedTotal,
+    formattedReg,
+    formattedAmount,
+    formattedRemaining,
+  } = formatLaunchpadPricing(pricing, { emptyValue: null });
 
   const faqs = [
     {
