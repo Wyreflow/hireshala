@@ -8,7 +8,6 @@ import {
   Smile,
   Send,
   HelpCircle,
-  ChevronDown,
 } from "lucide-react";
 
 import Modal from "../../../../components/Common_ui/Modal/Modal";

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { X, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { submitManagedHiring } from "../../../../services/recuriter/managedHiring";
@@ -45,36 +45,6 @@ const InputField = ({ label, name, type = "text", placeholder, required, value, 
     />
     {error && <p className="mt-1 text-xs text-red-500 font-medium">{error}</p>}
   </div>
-);
-
-// Reusable Select Field Component
-const SelectField = ({ label, name, options, required, value, error, onChange }) => (
-  <Select
-    label={label}
-    name={name}
-    options={options}
-    required={required}
-    value={value}
-    error={error}
-    onChange={(val) => onChange({ target: { name, value: val } })}
-    placeholder={`Select ${label.toLowerCase()}`}
-    searchable={false}
-  />
-);
-
-// Reusable Custom Multi-Select Dropdown with Checkboxes inside Popup Menu
-const MultiSelectDropdown = ({ label, placeholder, options, required, selectedValues = [], onToggle, error, className = "" }) => (
-  <MultiSelect
-    label={label}
-    placeholder={placeholder}
-    options={options}
-    required={required}
-    selectedValues={selectedValues}
-    onToggle={onToggle}
-    error={error}
-    className={className}
-    searchable={false}
-  />
 );
 
 const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
@@ -346,13 +316,13 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                 <InputField label="Job Role / Position" name="jobRole" placeholder="e.g. Software Developer" required value={formData.jobRole} error={errors.jobRole} onChange={handleChange} />
-                <MultiSelectDropdown label="Hiring Type" placeholder="Select hiring type" required options={["Full-time", "Internship", "Contract", "Part-time"]} selectedValues={formData.hiringType} error={errors.hiringType} onToggle={(opt) => handleChipToggle("hiringType", opt)} />
-                <MultiSelectDropdown label="Candidate Type" placeholder="Select candidate type" required options={["Fresher", "Experienced", "Both"]} selectedValues={formData.candidateType} error={errors.candidateType} onToggle={(opt) => handleChipToggle("candidateType", opt)} />
+                <MultiSelect label="Hiring Type" placeholder="Select hiring type" required options={["Full-time", "Internship", "Contract", "Part-time"]} selectedValues={formData.hiringType} error={errors.hiringType} onToggle={(opt) => handleChipToggle("hiringType", opt)} searchable={false} />
+                <MultiSelect label="Candidate Type" placeholder="Select candidate type" required options={["Fresher", "Experienced", "Both"]} selectedValues={formData.candidateType} error={errors.candidateType} onToggle={(opt) => handleChipToggle("candidateType", opt)} searchable={false} />
                 <InputField label="Number of Openings" name="numberOfOpenings" placeholder="e.g. 10" required value={formData.numberOfOpenings} error={errors.numberOfOpenings} onChange={handleChange} />
-                <MultiSelectDropdown label="Job Location" placeholder="Select job location" required options={["On-site", "Remote", "Hybrid"]} selectedValues={formData.jobLocation} error={errors.jobLocation} onToggle={(opt) => handleChipToggle("jobLocation", opt)} />
-                <SelectField label="Experience Required" name="experienceRequired" options={["Fresher (0 Years)", "1-2 Years", "2-5 Years", "5+ Years"]} value={formData.experienceRequired} error={errors.experienceRequired} onChange={handleChange} />
+                <MultiSelect label="Job Location" placeholder="Select job location" required options={["On-site", "Remote", "Hybrid"]} selectedValues={formData.jobLocation} error={errors.jobLocation} onToggle={(opt) => handleChipToggle("jobLocation", opt)} searchable={false} />
+                <Select label="Experience Required" name="experienceRequired" options={["Fresher (0 Years)", "1-2 Years", "2-5 Years", "5+ Years"]} value={formData.experienceRequired} error={errors.experienceRequired} onChange={(val) => handleChange({ target: { name: "experienceRequired", value: val } })} placeholder="Select experience required" searchable={false} />
                 <InputField label="Salary / Stipend Range" name="salaryRange" placeholder="e.g. ₹20,000–₹30,000 / month" required value={formData.salaryRange} error={errors.salaryRange} onChange={handleChange} />
-                <SelectField label="Expected Hiring Timeline" name="hiringTimeline" required options={["Immediate (Within 7 Days)", "Within 15 Days", "Within 30 Days", "More than 30 Days"]} value={formData.hiringTimeline} error={errors.hiringTimeline} onChange={handleChange} />
+                <Select label="Expected Hiring Timeline" name="hiringTimeline" required options={["Immediate (Within 7 Days)", "Within 15 Days", "Within 30 Days", "More than 30 Days"]} value={formData.hiringTimeline} error={errors.hiringTimeline} onChange={(val) => handleChange({ target: { name: "hiringTimeline", value: val } })} placeholder="Select expected hiring timeline" searchable={false} />
 
                 {/* Textarea */}
                 <div className="sm:col-span-2">
