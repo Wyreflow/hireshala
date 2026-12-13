@@ -5,9 +5,11 @@ import {
   VerifyPasswordHandler,
   resetPasswordHandler,
 } from "../../../services/constants/constantServices";
+import { validateStrictPassword as validatePassword } from "../utils/passwordValidation";
 
 export const OTP_LENGTH = 6;
 export const RESEND_SECONDS = 60;
+export { validatePassword };
 
 export const getApiErrorMessage = (response, fallback) =>
   response?.data?.message ||
@@ -23,25 +25,6 @@ export const formatTime = (totalSeconds) => {
 
 export const isValidEmail = (value) =>
   /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value);
-
-export const validatePassword = (password) => {
-  if (!password || password.length < 8)
-    return "Password must be at least 8 characters";
-
-  if (!/[A-Z]/.test(password))
-    return "Password must include at least one uppercase letter";
-
-  if (!/[a-z]/.test(password))
-    return "Password must include at least one lowercase letter";
-
-  if (!/\d/.test(password))
-    return "Password must include at least one number";
-
-  if (!/[!@#$%^&*(),.?":{}|<>_\-+=~`[\]\\/;']/.test(password))
-    return "Password must include at least one special character";
-
-  return "";
-};
 
 export const getSendOtpResult = (email, showPopupOnSend) => {
   if (!email) {

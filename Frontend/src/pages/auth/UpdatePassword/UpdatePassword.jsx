@@ -4,57 +4,11 @@ import { changePassword } from "../../../services/candidate/candidate-auth/candi
 
 // (ye ForgotPassword.jsx file jo tumne share ki thi, wahi component hai)
 import ForgotPassword from "./SettingForgotPassword";
+import PasswordRulesList from "../components/PasswordRulesList";
+import { validateStrictPassword as validatePassword } from "../utils/passwordValidation";
 const inputClass =
   "w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 px-[31px] pr-11 text-[15px] font-semibold leading-6 text-slate-700 placeholder-slate-400 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400";
 const labelClass = "mb-[7px] block text-[15px] font-semibold leading-6 text-[#434655]";
-
-// Same rules as ForgotPassword.jsx
-// - min 8 characters
-// - at least 1 uppercase letter
-// - at least 1 lowercase letter
-// - at least 1 number
-// - at least 1 special character
-const passwordRules = [
-  {
-    test: (value) => value.length >= 8,
-    message: "At least 8 characters",
-  },
-  {
-    test: (value) => /[A-Z]/.test(value),
-    message: "One uppercase letter",
-  },
-  {
-    test: (value) => /[a-z]/.test(value),
-    message: "One lowercase letter",
-  },
-  {
-    test: (value) => /[0-9]/.test(value),
-    message: "One number",
-  },
-  {
-    test: (value) => /[!@#$%^&*(),.?":{}|<>_\-+=~`[\]\\/;']/.test(value),
-    message: "One special character",
-  },
-];
-
-const validatePassword = (password) => {
-  if (!password || password.length < 8) {
-    return "Password must be at least 8 characters";
-  }
-  if (!/[A-Z]/.test(password)) {
-    return "Password must include at least one uppercase letter";
-  }
-  if (!/[a-z]/.test(password)) {
-    return "Password must include at least one lowercase letter";
-  }
-  if (!/[0-9]/.test(password)) {
-    return "Password must include at least one number";
-  }
-  if (!/[!@#$%^&*(),.?":{}|<>_\-+=~`[\]\\/;']/.test(password)) {
-    return "Password must include at least one special character";
-  }
-  return "";
-};
 
 
 
@@ -83,29 +37,7 @@ const PasswordField = ({ label, value, onChange, placeholder, extra, showCheckli
         </button>
       </div>
       {extra && <div className="mt-0 flex justify-end">{extra}</div>}
-      {showChecklist && value && (
-        <ul className="mt-2 space-y-1">
-          {passwordRules.map((rule, i) => {
-            const ok = rule.test(value);
-            return (
-              <li
-                key={i}
-                className="flex items-center gap-1.5"
-                style={{
-                  fontFamily: "Inter",
-                  fontWeight: 500,
-                  fontSize: "12px",
-                  lineHeight: "18px",
-                  color: ok ? "#12B76A" : "#98A2B3",
-                }}
-              >
-                <span>{ok ? "✓" : "○"}</span>
-                {rule.message}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {showChecklist && <PasswordRulesList password={value} />}
     </div>
   );
 };
