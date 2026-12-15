@@ -137,10 +137,23 @@ function getCurrentUser() {
   );
 }
 
+function updateOwnProfile({ fullName }) {
+  return runPrivateRequest(
+    () =>
+      PrivateApi.patch(
+        "/auth/me",
+        { fullName },
+        SUPPRESS_TOAST_CONFIG,
+      ),
+    "Update profile failed",
+  );
+}
+
 export {
   changePassword,
   sendEmailOtp,
   verifyEmailOtp,
   changeEmail,
   getCurrentUser,
+  updateOwnProfile,
 };

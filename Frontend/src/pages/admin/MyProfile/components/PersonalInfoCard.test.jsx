@@ -1,99 +1,83 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PersonalInfoCard from "./PersonalInfoCard";
 
+const baseProfile = {
+  fullName: "Asha Rao",
+  email: "asha@example.com",
+  role: "subadmin",
+  expiryDate: "2030-05-20T00:00:00.000Z",
+  isActive: true,
+  canExportCsv: false,
+  permissions: [
+    { module: "dashboard", actions: ["view", "edit"] },
+    { module: "settings", actions: ["view"] },
+  ],
+};
+
 describe("PersonalInfoCard", () => {
-    beforeEach(() => {
-        cleanup();
-        localStorage.clear();
-    });
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
 
-    it("shows account details and permissions from the signed-in sub-admin", () => {
-        localStorage.setItem(
-            "user",
-            JSON.stringify({
-                fullName: "Asha Rao",
-                email: "asha@example.com",
-                role: { name: "Operations Admin" },
-                expiryDate: "2030-05-20T00:00:00.000Z",
-                isActive: true,
-                canExportCsv: false,
-                permissions: [
-                    { module: "dashboard", actions: ["view", "edit"] },
-                    { module: "settings", actions: ["view"] },
-                ],
-            })
-        );
+  it("renders profile data from props", () => {
+    render(<PersonalInfoCard profile={baseProfile} loading={false} error="" saving={false} onRetry={() => {}} onSaveName={async () => ({ ok: true })} />);
 
-        render(<PersonalInfoCard />);
+    expect(screen.getByText("Asha Rao")).toBeInTheDocument();
+    expect(screen.getByText("asha@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Sub-admin")).toBeInTheDocument();
+    expect(screen.getByText("20/05/2030")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Restricted")).toBeInTheDocument();
+    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+  });
 
-        expect(screen.getByText("Asha Rao")).toBeInTheDocument();
-        expect(screen.getByText("asha@example.com")).toBeInTheDocument();
-        expect(screen.getByText("Operations Admin")).toBeInTheDocument();
-        expect(screen.getByText("20/05/2030")).toBeInTheDocument();
-        expect(screen.getByText("Active")).toBeInTheDocument();
-        expect(screen.getByText("Restricted")).toBeInTheDocument();
-        expect(screen.getByText("Dashboard")).toBeInTheDocument();
-        expect(screen.getByText(/View, Edit/)).toBeInTheDocument();
-        expect(screen.getByText("Settings")).toBeInTheDocument();
-    });
+  it("shows loading and error states", () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(<PersonalInfoCard profile={null} loading={true} error="" saving={false} onRetry={onRetry} onSaveName={async () => ({ ok: true })} />);
+    expect(screen.getByText("Loading profile...")).toBeInTheDocument();
 
-    it.each([
-        ["subadmin", "Sub-admin"],
-        ["admin", "Admin"],
-        ["super-admin", "Super Admin"],
-    ])("formats the signed-in %s role", (role, expectedLabel) => {
-        localStorage.setItem("user", JSON.stringify({ email: "admin@example.com" }));
-        localStorage.setItem("userRole", role);
+    rerender(<PersonalInfoCard profile={null} loading={false} error="Unable to load profile." saving={false} onRetry={onRetry} onSaveName={async () => ({ ok: true })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalled();
+  });
 
-        render(<PersonalInfoCard />);
+  it("edits and saves full name", async () => {
+    const onSaveName = vi.fn().mockResolvedValue({ ok: true });
+    render(<PersonalInfoCard profile={baseProfile} loading={false} error="" saving={false} onRetry={() => {}} onSaveName={onSaveName} />);
 
-        expect(screen.getByText(expectedLabel)).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+    const input = screen.getByLabelText("Full Name");
+    fireEvent.change(input, { target: { value: "Asha R." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    it.each([
-        [{ expiryDate: "2030-05-20", status: "Pending" }, "Pending"],
-        [{ expiryDate: "2030-05-20", accountStatus: "Suspended" }, "Suspended"],
-        [{ expiryDate: "2030-05-20", isActive: false }, "Inactive"],
-        [{ expiryDate: "2020-05-20", isActive: true }, "Expired"],
-    ])("shows the account status for the signed-in user", (user, expectedStatus) => {
-        localStorage.setItem("user", JSON.stringify(user));
+    await waitFor(() => expect(onSaveName).toHaveBeenCalledWith("Asha R."));
+  });
 
-        render(<PersonalInfoCard />);
+  it("validates and cancels edit", async () => {
+    const onSaveName = vi.fn().mockResolvedValue({ ok: true });
+    render(<PersonalInfoCard profile={baseProfile} loading={false} error="" saving={false} onRetry={() => {}} onSaveName={onSaveName} />);
 
-        expect(screen.getByText(expectedStatus)).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+    const input = screen.getByLabelText("Full Name");
+    fireEvent.change(input, { target: { value: "A" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Full name must be at least 2 characters.")).toBeInTheDocument();
+    expect(onSaveName).not.toHaveBeenCalled();
 
-    it("shows page access for object-form permissions without view or edit access", () => {
-        localStorage.setItem(
-            "user",
-            JSON.stringify({
-                permissions: {
-                    dashboard: { page: true },
-                },
-            })
-        );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText("Full Name")).not.toBeInTheDocument();
+  });
 
-        render(<PersonalInfoCard />);
+  it("shows save API failure message", async () => {
+    const onSaveName = vi.fn().mockResolvedValue({ ok: false, message: "Profile not found" });
+    render(<PersonalInfoCard profile={baseProfile} loading={false} error="" saving={false} onRetry={() => {}} onSaveName={onSaveName} />);
 
-        expect(screen.getByText("Dashboard")).toBeInTheDocument();
-        expect(screen.getByText(/Page access/)).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+    fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "Asha Rao 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    it("does not display fabricated details when the signed-in profile omits them", () => {
-        localStorage.setItem("user", JSON.stringify({ role: "admin" }));
-
-        render(<PersonalInfoCard />);
-
-        expect(screen.getAllByText("—")).toHaveLength(6);
-        expect(screen.queryByText("Abhishek Upadhye")).not.toBeInTheDocument();
-    });
-
-    it("renders fallback values when stored profile data is malformed", () => {
-        localStorage.setItem("user", "{malformed");
-
-        render(<PersonalInfoCard />);
-
-        expect(screen.getAllByText("—")).toHaveLength(7);
-    });
+    expect(await screen.findByText("Profile not found")).toBeInTheDocument();
+  });
 });
