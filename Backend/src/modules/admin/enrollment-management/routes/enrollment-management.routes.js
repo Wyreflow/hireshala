@@ -13,6 +13,7 @@ import {
 } from "../controllers/enrollment-management.controller.js";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import { 
   validateEnrollmentsQuery,
   validateRefundsQuery,
@@ -73,7 +74,7 @@ router.get("/stats", getEnrollmentStatsController);
  *       200:
  *         description: CSV file generated successfully
  */
-router.get("/export", validateEnrollmentsQuery, exportEnrollmentsController);
+router.get("/export", validateEnrollmentsQuery, requireExportCsvPermission, exportEnrollmentsController);
 
 /**
  * @swagger

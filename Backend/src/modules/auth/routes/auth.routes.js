@@ -16,6 +16,7 @@ import {
     updateOwnProfileController,
     googleLoginController
 } from "../controllers/auth.controller.js";
+import { subscribeSessionEventsController } from "../../../utils/sessionEvents.util.js";
 
 import {
     changePasswordSchema
@@ -744,5 +745,7 @@ router.post(
     validate(googleLoginSchema),
     googleLoginController
 );
+
+router.get("/session-events", subscribeSessionEventsController);
 
 export default router;

@@ -145,6 +145,9 @@ export const googleLoginService = async (token) => {
   const payload = ticket.getPayload();
   const { sub, email } = payload;
   const { user, isNewUser } = await findOrCreateGoogleUser({ sub, email });
+  if (user.isActive === false) {
+    throw new ApiError(403, "Account is disabled", "ACCOUNT_DISABLED");
+  }
   const names = isNewUser
     ? await createGoogleCandidate(user, payload)
     : await getExistingCandidateNames(user._id);

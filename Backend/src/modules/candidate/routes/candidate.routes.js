@@ -12,6 +12,7 @@ import {
   skillsUpdateSchema,
 } from "../validations/candidate.validation.js";
 import { uploadSingle } from "../../../middlewares/upload.middleware.js";
+import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 const router = Router();
 //router.use(authenticate, requireCandidate);
 
@@ -383,7 +384,10 @@ router.patch(
 // Resume
 const optionalResumeUpload = (req, res, next) => {
   if (req.is("multipart/form-data")) {
-    return uploadSingle("resume")(req, res, next);
+    return uploadRateLimiter(req, res, (err) => {
+      if (err) return next(err);
+      return uploadSingle("resume")(req, res, next);
+    });
   }
   next();
 };

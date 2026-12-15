@@ -6,6 +6,7 @@ export const RECRUITER_LISTING_STATUS_FILTERS = Object.freeze([
   "ACCEPTED",
   "DRAFT",
   "UNDER_REVIEW",
+  "RECHECK",
   "ON_HOLD",
   "CLOSED",
   "EXPIRED",

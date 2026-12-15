@@ -16,10 +16,8 @@ export const sendMail = async ({ to, subject, html, text, attachments = [] }) =>
   const result = await transporter.sendMail(mail);
 
   if (!isMailerConfigured) {
-    logger.info("Email generated in development mode", {
-      to,
+    logger.info("Email generated without configured SMTP transport", {
       subject,
-      message: result.message,
     });
   }
 

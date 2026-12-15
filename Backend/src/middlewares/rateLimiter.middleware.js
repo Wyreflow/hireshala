@@ -140,3 +140,14 @@ export const refreshTokenRateLimiter = createRateLimiter({
   message: "Too many token refresh requests. Please try again later.",
   keyGenerator: getClientIp,
 });
+
+export const uploadRateLimiter = createRateLimiter({
+  keyPrefix: "rl:upload:cloudinary",
+  windowMs: 20 * 60 * 1000,
+  max: 15,
+  message: "Too many file upload requests. Please try again in 20 minutes.",
+  keyGenerator: (req) => {
+    const userId = req.user?.id || req.user?._id;
+    return userId ? String(userId) : getClientIp(req);
+  },
+});

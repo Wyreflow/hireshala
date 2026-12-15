@@ -13,6 +13,7 @@ import { getJobApplicantsController } from "../controllers/job-applicants.contro
 
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import {
   validateJobQuery,
   validateJobParams,
@@ -85,6 +86,7 @@ router.get(
  */
 router.get(
   "/export",
+  requireExportCsvPermission,
   exportJobDataController
 );
 

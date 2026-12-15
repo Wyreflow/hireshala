@@ -4,6 +4,7 @@ import {
   uploadSingle,
   uploadCSV,
 } from "../../../middlewares/upload.middleware.js";
+import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 import {
   /* ---------------------------------------------------------------------- */
@@ -16,6 +17,7 @@ import {
   getAllCompanyLogosController,
   getHomepageLogosController,
   updateCompanyHomepageVisibilityController,
+  updateCompanyDirectoryVisibilityController,
   getWebsiteLogosController,
   createWebsiteLogoController,
   updateWebsiteLogoController,
@@ -68,6 +70,8 @@ import {
   validateExportCompanyQuery,
   validateUpdateHomepageVisibilityParams,
   validateUpdateHomepageVisibilityBody,
+  validateUpdateDirectoryVisibilityParams,
+  validateUpdateDirectoryVisibilityBody,
   validateDirectoryQuery,
   validateNotListedQuery,
   validatePromoteCompany,
@@ -660,6 +664,7 @@ router.post(
   authMiddleware,
   validateCompanyParams,
   companyOwnerMiddleware,
+  uploadRateLimiter,
   uploadSingle("logo"),
   uploadCompanyLogoController,
 );
@@ -816,6 +821,57 @@ router.patch(
   validateNotListedQuery,
   validatePromoteCompany,
   updateCompanyHomepageVisibilityController,
+);
+
+/* -------------------------------------------------------------------------- */
+/*                 11.6 Update Company Directory Visibility (Admin)           */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * @swagger
+ * /api/v1/companies/{id}/directory-visibility:
+ *   patch:
+ *     summary: Show or hide company from partner/signup directory list (Admin)
+ *     tags: [Company]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - showInDirectory
+ *             properties:
+ *               showInDirectory:
+ *                 type: boolean
+ *     responses:
+ *       200:
+ *         description: Company directory visibility updated successfully
+ *       400:
+ *         description: Invalid company ID or invalid request body
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - Only admin can perform this action
+ *       404:
+ *         description: Company not found
+ */
+
+router.patch(
+  "/:id/directory-visibility",
+  authMiddleware,
+  adminMiddleware,
+  validateUpdateDirectoryVisibilityParams,
+  validateUpdateDirectoryVisibilityBody,
+  updateCompanyDirectoryVisibilityController,
 );
 
 /* -------------------------------------------------------------------------- */

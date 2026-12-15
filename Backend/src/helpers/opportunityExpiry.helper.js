@@ -8,6 +8,7 @@ const NON_EXPIRING_STATUSES = new Set([
 const AUTO_EXPIRABLE_STATUSES = new Set([
   "PUBLISHED",
   "UNDER_REVIEW",
+  "RECHECK",
   "ON_HOLD",
 ]);
 

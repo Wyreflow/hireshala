@@ -55,7 +55,6 @@ const normalizeInternshipStatus = (value) => {
     if (!trimmed) return undefined;
     const upper = trimmed.replace(/[\s-]+/g, "_").toUpperCase();
     if (upper === "APPROVED" || upper === "LIVE") return INTERNSHIP_STATUS.PUBLISHED;
-    if (upper === "RECHECK") return INTERNSHIP_STATUS.UNDER_REVIEW;
     return upper;
   }
 
@@ -174,6 +173,7 @@ export const adminInternshipStatusUpdateSchema = z
         INTERNSHIP_STATUS.ON_HOLD,
         INTERNSHIP_STATUS.CLOSED,
         INTERNSHIP_STATUS.UNDER_REVIEW,
+        INTERNSHIP_STATUS.RECHECK,
       ]),
     ),
     reason: optionalReasonSchema,

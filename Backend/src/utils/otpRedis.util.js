@@ -71,69 +71,101 @@ export const getOtp = async (email, purpose) => {
   return JSON.parse(otpData);
 };
 
+const UPDATE_OTP_LUA = `
+  local value = redis.call("GET", KEYS[1])
+  if not value then
+    return nil
+  end
+  local ttl = redis.call("PTTL", KEYS[1])
+  if ttl <= 0 then
+    return nil
+  end
+  local ok, otpData = pcall(cjson.decode, value)
+  if not ok or type(otpData) ~= "table" then
+    return nil
+  end
+  local patchOk, patch = pcall(cjson.decode, ARGV[1])
+  if not patchOk or type(patch) ~= "table" then
+    return nil
+  end
+  for k, v in pairs(patch) do
+    otpData[k] = v
+  end
+  local encoded = cjson.encode(otpData)
+  redis.call("SET", KEYS[1], encoded, "PX", ttl)
+  return encoded
+`;
+
+const INCREMENT_OTP_ATTEMPTS_LUA = `
+  local value = redis.call("GET", KEYS[1])
+  if not value then
+    return nil
+  end
+  local ttl = redis.call("PTTL", KEYS[1])
+  if ttl <= 0 then
+    return nil
+  end
+  local ok, otpData = pcall(cjson.decode, value)
+  if not ok or type(otpData) ~= "table" then
+    return nil
+  end
+  otpData.attempts = (tonumber(otpData.attempts) or 0) + 1
+  local encoded = cjson.encode(otpData)
+  redis.call("SET", KEYS[1], encoded, "PX", ttl)
+  return encoded
+`;
+
+const getOpenRedisOrThrow = () => {
+  const redis = getRedisClient();
+  if (!redis?.isOpen) {
+    throw new ApiError(503, "Redis service is unavailable");
+  }
+  return redis;
+};
+
 /**
- * Update OTP data while preserving
- * the remaining Redis TTL.
+ * Update OTP data atomically in Redis while preserving the remaining TTL.
  */
 export const updateOtp = async (
   email,
   purpose,
   data,
 ) => {
-  const redis = getRedisClient();
-
-  if (!redis?.isOpen) {
-    throw new ApiError(503, "Redis service is unavailable");
-  }
-
+  const redis = getOpenRedisOrThrow();
   const key = getOtpKey(email, purpose);
 
-  const existingData = await redis.get(key);
-
-  if (!existingData) {
-    return null;
-  }
-
-  const otpData = {
-    ...JSON.parse(existingData),
-    ...data,
-  };
-
-  const ttl = await redis.ttl(key);
-
-  if (ttl <= 0) {
-    return null;
-  }
-
-  await redis.set(key, JSON.stringify(otpData), {
-    EX: ttl,
+  const updatedRaw = await redis.eval(UPDATE_OTP_LUA, {
+    keys: [key],
+    arguments: [JSON.stringify(data || {})],
   });
 
-  return otpData;
+  if (!updatedRaw) {
+    return null;
+  }
+
+  return JSON.parse(updatedRaw);
 };
 
 /**
- * Increment OTP failed-attempt counter.
+ * Atomically increment OTP failed-attempt counter while preserving TTL.
  */
 export const incrementOtpAttempts = async (
   email,
   purpose,
 ) => {
-  const otpData = await getOtp(email, purpose);
+  const redis = getOpenRedisOrThrow();
+  const key = getOtpKey(email, purpose);
 
-  if (!otpData) {
+  const updatedRaw = await redis.eval(INCREMENT_OTP_ATTEMPTS_LUA, {
+    keys: [key],
+    arguments: [],
+  });
+
+  if (!updatedRaw) {
     return null;
   }
 
-  const attempts = otpData.attempts + 1;
-
-  return await updateOtp(
-    email,
-    purpose,
-    {
-      attempts,
-    },
-  );
+  return JSON.parse(updatedRaw);
 };
 
 /**

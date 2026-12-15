@@ -29,6 +29,7 @@ const escapeRegExp = (value) =>
  */
 export const ADMIN_REVIEWABLE_STATUSES = [
   INTERNSHIP_STATUS.UNDER_REVIEW,
+  INTERNSHIP_STATUS.RECHECK,
   INTERNSHIP_STATUS.PUBLISHED,
   INTERNSHIP_STATUS.REJECTED,
   INTERNSHIP_STATUS.ON_HOLD,
@@ -463,6 +464,7 @@ export const updateAdminInternshipStatus = async (
       status === INTERNSHIP_STATUS.REJECTED ||
       status === INTERNSHIP_STATUS.CLOSED ||
       status === INTERNSHIP_STATUS.UNDER_REVIEW ||
+      status === INTERNSHIP_STATUS.RECHECK ||
       status === INTERNSHIP_STATUS.ON_HOLD
     ) {
       updateData.isActive = false;
@@ -473,7 +475,10 @@ export const updateAdminInternshipStatus = async (
     updateData.rejectionReason = String(reason || "").trim();
     updateData.rejectedAt = new Date();
     updateData.rejectedBy = adminUserId;
-  } else if (status === INTERNSHIP_STATUS.UNDER_REVIEW) {
+  } else if (
+    status === INTERNSHIP_STATUS.UNDER_REVIEW ||
+    status === INTERNSHIP_STATUS.RECHECK
+  ) {
     updateData.rejectionReason = "";
     updateData.rejectedAt = null;
     updateData.rejectedBy = null;

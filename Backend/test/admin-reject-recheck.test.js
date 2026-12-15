@@ -43,11 +43,23 @@ const { updateInternshipService } = await import(
 const { default: Application } = await import(
   "../src/modules/application/models/application.model.js"
 );
-const { validateJobBody } = await import(
+const { validateJobBody, validateJobQuery } = await import(
   "../src/modules/admin/job-management/validations/job-management.validation.js"
 );
-const { validateAdminInternshipStatusUpdate } = await import(
+const {
+  validateAdminInternshipStatusUpdate,
+  validateAdminInternshipListQuery,
+} = await import(
   "../src/modules/admin/internship-list/validations/internship-list.validation.js"
+);
+const { ADMIN_REVIEWABLE_STATUSES } = await import(
+  "../src/modules/admin/internship-list/repositories/internship-list.repository.js"
+);
+const { RECRUITER_LISTING_STATUS_FILTERS } = await import(
+  "../src/helpers/recruiterListingQuery.helper.js"
+);
+const { normalizeExpiredOpportunity } = await import(
+  "../src/helpers/opportunityExpiry.helper.js"
 );
 const { updateJobStatusController } = await import(
   "../src/modules/admin/job-management/controllers/job-management.controller.js"
@@ -108,12 +120,17 @@ const mockRes = () => ({
   },
 });
 
-test("job and internship status validations accept UNDER_REVIEW/RECHECK and require comment on REJECTED", async () => {
+test("job and internship status validations preserve UNDER_REVIEW and RECHECK separately and require comment on REJECTED", async () => {
   for (const middleware of [validateJobBody, validateAdminInternshipStatusUpdate]) {
-    for (const rawStatus of ["UNDER_REVIEW", "under review", "RECHECK", "recheck"]) {
-      const recheck = await runValidation(middleware, { status: rawStatus });
-      assert.equal(recheck.err, undefined);
-      assert.equal(recheck.req.validatedBody.status, "UNDER_REVIEW");
+    for (const [rawStatus, expectedStatus] of [
+      ["UNDER_REVIEW", "UNDER_REVIEW"],
+      ["under review", "UNDER_REVIEW"],
+      ["RECHECK", "RECHECK"],
+      ["recheck", "RECHECK"],
+    ]) {
+      const parsed = await runValidation(middleware, { status: rawStatus });
+      assert.equal(parsed.err, undefined);
+      assert.equal(parsed.req.validatedBody.status, expectedStatus);
     }
 
     const missingReason = await runValidation(middleware, { status: "REJECTED" });
@@ -562,7 +579,11 @@ test("EXPIRED posts cannot be approved or sent for recheck by admin (both EXPIRE
     },
   ]) {
     await withStubs([[Job, "findById", async () => jobCase]], async () => {
-      for (const targetStatus of [JOB_STATUS.PUBLISHED, JOB_STATUS.UNDER_REVIEW]) {
+      for (const targetStatus of [
+        JOB_STATUS.PUBLISHED,
+        JOB_STATUS.UNDER_REVIEW,
+        JOB_STATUS.RECHECK,
+      ]) {
         await assert.rejects(
           () => updateJobStatusService(String(jobId), targetStatus),
           (err) =>
@@ -589,6 +610,7 @@ test("EXPIRED posts cannot be approved or sent for recheck by admin (both EXPIRE
         for (const targetStatus of [
           INTERNSHIP_STATUS.PUBLISHED,
           INTERNSHIP_STATUS.UNDER_REVIEW,
+          INTERNSHIP_STATUS.RECHECK,
         ]) {
           await assert.rejects(
             () => updateAdminInternshipStatusService(String(internshipId), targetStatus),
@@ -831,6 +853,187 @@ test("recruiters can reopen expired jobs and internships only by extending the d
       assert.equal(reopenedIntern.status, INTERNSHIP_STATUS.DRAFT);
       assert.equal(reopenedIntern.isActive, false);
       assert.equal(reopenedIntern.rejectionReason, "");
+    },
+  );
+});
+
+test("RECHECK is a first-class status across enums, queries, transitions, expiry, and recruiter edits", async () => {
+  assert.equal(JOB_STATUS.RECHECK, "RECHECK");
+  assert.equal(INTERNSHIP_STATUS.RECHECK, "RECHECK");
+  assert.ok(ADMIN_REVIEWABLE_STATUSES.includes(INTERNSHIP_STATUS.RECHECK));
+  assert.ok(RECRUITER_LISTING_STATUS_FILTERS.includes("RECHECK"));
+
+  // Query validators preserve RECHECK
+  for (const queryMiddleware of [validateJobQuery, validateAdminInternshipListQuery]) {
+    const req = { query: { status: "recheck" } };
+    let err = null;
+    queryMiddleware(req, {}, (e) => {
+      err = e || null;
+    });
+    assert.equal(err, null);
+    assert.equal(req.validatedQuery.status, "RECHECK");
+  }
+
+  // Expiry helper normalizes past-deadline RECHECK posts to EXPIRED
+  const pastDate = new Date(Date.now() - 3600 * 1000);
+  const expiredRecheckJob = normalizeExpiredOpportunity(
+    { _id: "j1", status: JOB_STATUS.RECHECK, applicationEndDate: pastDate },
+    "applicationEndDate",
+  );
+  assert.equal(expiredRecheckJob.status, JOB_STATUS.EXPIRED);
+  assert.equal(expiredRecheckJob.isExpired, true);
+
+  const jobId = new mongoose.Types.ObjectId();
+  const internshipId = new mongoose.Types.ObjectId();
+  const recruiterId = new mongoose.Types.ObjectId();
+  const userId = new mongoose.Types.ObjectId();
+
+  let jobUpdate = null;
+  let internUpdate = null;
+  let jobStatus = JOB_STATUS.PUBLISHED;
+  let internStatus = INTERNSHIP_STATUS.REJECTED;
+
+  await withStubs(
+    [
+      [
+        Job,
+        "findById",
+        async () => ({
+          _id: jobId,
+          title: "Platform Engineer",
+          status: jobStatus,
+          recruiterId,
+        }),
+      ],
+      [
+        Job,
+        "findByIdAndUpdate",
+        (_id, update) => {
+          jobUpdate = update;
+          return makeQueryChain({
+            _id: jobId,
+            ...update,
+            toObject() {
+              return { _id: jobId, ...update };
+            },
+          });
+        },
+      ],
+      [
+        Internship,
+        "findOne",
+        () =>
+          makeQueryChain({
+            _id: internshipId,
+            title: "Design Intern",
+            status: internStatus,
+            recruiterId: { _id: recruiterId },
+          }),
+      ],
+      [
+        Internship,
+        "findOneAndUpdate",
+        (_f, update) => {
+          internUpdate = update.$set;
+          return makeQueryChain({ _id: internshipId, ...update.$set });
+        },
+      ],
+      [
+        Recruiter,
+        "findOne",
+        () => ({
+          select: async () => ({
+            _id: recruiterId,
+            isAdminManaged: false,
+            isManagedHiringHr: false,
+            personalEmail: "hr@acme.com",
+            companyEmail: "",
+          }),
+        }),
+      ],
+    ],
+    async () => {
+      // Admin transitions to RECHECK for Job (from PUBLISHED) & Internship (from REJECTED)
+      const recheckJob = await updateJobStatusService(String(jobId), JOB_STATUS.RECHECK);
+      assert.equal(recheckJob.status, JOB_STATUS.RECHECK);
+      assert.equal(jobUpdate.isActive, false);
+      assert.equal(jobUpdate.publishedAt, null);
+      assert.equal(jobUpdate.rejectionReason, "");
+      assert.equal(jobUpdate.rejectedAt, null);
+
+      const recheckIntern = await updateAdminInternshipStatusService(
+        String(internshipId),
+        INTERNSHIP_STATUS.RECHECK,
+      );
+      assert.equal(recheckIntern.status, INTERNSHIP_STATUS.RECHECK);
+      assert.equal(internUpdate.isActive, false);
+      assert.equal(internUpdate.publishedAt, null);
+      assert.equal(internUpdate.rejectionReason, "");
+      assert.equal(internUpdate.rejectedAt, null);
+
+      // Admin can transition RECHECK -> UNDER_REVIEW
+      jobStatus = JOB_STATUS.RECHECK;
+      const backToReviewJob = await updateJobStatusService(
+        String(jobId),
+        JOB_STATUS.UNDER_REVIEW,
+      );
+      assert.equal(backToReviewJob.status, JOB_STATUS.UNDER_REVIEW);
+
+      internStatus = INTERNSHIP_STATUS.RECHECK;
+      const backToReviewIntern = await updateAdminInternshipStatusService(
+        String(internshipId),
+        INTERNSHIP_STATUS.UNDER_REVIEW,
+      );
+      assert.equal(backToReviewIntern.status, INTERNSHIP_STATUS.UNDER_REVIEW);
+
+      // Recruiter can edit & resubmit a RECHECK job -> UNDER_REVIEW
+      const resubmittedJob = await updateJobService(
+        String(jobId),
+        { title: "Updated Platform Engineer", status: JOB_STATUS.UNDER_REVIEW },
+        { id: String(userId), email: "hr@acme.com" },
+      );
+      assert.equal(resubmittedJob.status, JOB_STATUS.UNDER_REVIEW);
+    },
+  );
+
+  // Recruiter can edit & resubmit a RECHECK internship -> UNDER_REVIEW
+  const recheckInternDoc = {
+    _id: internshipId,
+    recruiterId,
+    status: INTERNSHIP_STATUS.RECHECK,
+    applicationDeadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    isActive: false,
+    set(fields) {
+      Object.assign(this, fields);
+    },
+    async save() {
+      return this;
+    },
+  };
+  await withStubs(
+    [
+      [
+        Recruiter,
+        "findOne",
+        () => ({
+          select: async () => ({
+            _id: recruiterId,
+            isAdminManaged: false,
+            isManagedHiringHr: false,
+            personalEmail: "hr@acme.com",
+            companyEmail: "",
+          }),
+        }),
+      ],
+      [Internship, "findById", async () => recheckInternDoc],
+    ],
+    async () => {
+      const resubmittedIntern = await updateInternshipService(
+        String(internshipId),
+        { title: "Updated Design Intern", status: INTERNSHIP_STATUS.UNDER_REVIEW },
+        String(userId),
+      );
+      assert.equal(resubmittedIntern.status, INTERNSHIP_STATUS.UNDER_REVIEW);
     },
   );
 });

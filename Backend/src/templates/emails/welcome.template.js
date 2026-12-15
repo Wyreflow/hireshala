@@ -14,9 +14,10 @@ export const welcomeTemplate = (name = "there") => {
   const studentName =
     typeof name === "string" && name.trim() ? name.trim() : "there";
   const safeStudentName = escapeHtml(studentName);
-  const frontendUrl = (
-    process.env.FRONTEND_URL || "http://localhost:5173"
-  ).replace(/\/+$/, "");
+  let frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  while (frontendUrl.endsWith("/")) {
+    frontendUrl = frontendUrl.slice(0, -1);
+  }
   const loginUrl = `${frontendUrl}/student-login`;
 
   return {

@@ -96,6 +96,9 @@ export const registerRecruiter = async(data)=>{
       if (selectedCompany.verificationStatus !== COMPANY_VERIFICATION_STATUS.VERIFIED) {
         throw new ApiError(400, "Selected company is not verified. Only verified companies can be selected.");
       }
+      if (selectedCompany.showInDirectory === false) {
+        throw new ApiError(400, "Selected company is not listed in the directory.");
+      }
     }
 
     const createdUser = await User.create({

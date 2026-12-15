@@ -15,6 +15,53 @@ import InternshipEnrollment from "../../admin/enrollment-management/models/inter
 import logger from "../../../config/logger.config.js";
 import Payment from "../../payment/models/payment.model.js";
 
+const DAY_MS = 86_400_000;
+
+const STATUS_LABELS = Object.freeze({
+  PENDING: "Waiting List",
+  SELECTED: "Selected",
+  REFUND: "Refund",
+  ONGOING: "Ongoing",
+  RUNNING: "Running",
+  COMPLETED: "Completed",
+});
+
+const formatEnrollmentId = (enrollment, enrollmentDate) => {
+  const year = new Date(
+    enrollmentDate || enrollment?.createdAt || Date.now()
+  ).getUTCFullYear();
+  const suffix = String(enrollment?._id || "")
+    .slice(-6)
+    .toUpperCase();
+  return `HS-INT-${year}-${suffix || "000000"}`;
+};
+
+const ensureCandidateEnrollmentOrThrow = async (userId, orderId) => {
+  const candidate = await findCandidateByUserId(userId);
+  if (!candidate) {
+    throw new ApiError(404, "Candidate profile not found.");
+  }
+
+  try {
+    const { enrollment } = await ensureEnrollmentAtomic(candidate._id);
+    return { candidate, enrollment };
+  } catch (enrollErr) {
+    logger.error("Failed to ensure enrollment after payment verification:", {
+      candidateId: candidate._id,
+      orderId,
+      stack: enrollErr?.stack || enrollErr?.message,
+    });
+    if (enrollErr instanceof ApiError) {
+      throw enrollErr;
+    }
+    throw new ApiError(
+      500,
+      "Payment was verified, but enrollment creation failed. Please retry.",
+      "ENROLLMENT_CREATION_FAILED"
+    );
+  }
+};
+
 /**
  * Clean what the enrollment form sent about the candidate's choice.
  * Anything that is not plain text becomes null, and it never blocks a payment.
@@ -217,6 +264,80 @@ const findSuccessfulPayment = async (userId) => {
 };
 
 /**
+ * Get the authenticated candidate's persisted Internship Program enrollment status.
+ * Recovers a missing enrollment record when a verified SUCCESS payment exists.
+ */
+const getInternshipProgramStatus = async (userId, now = new Date()) => {
+  const candidate = await findCandidateByUserId(userId);
+  if (!candidate) {
+    throw new ApiError(404, "Candidate profile not found.");
+  }
+
+  const payment = await paymentRepository.findSuccessfulPayment({
+    userId,
+    moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+    referenceId: candidate._id,
+  });
+
+  if (!payment) {
+    return { enrolled: false };
+  }
+
+  const { enrollment } = await ensureEnrollmentAtomic(candidate._id);
+
+  let pricing = null;
+  try {
+    pricing = await PricingModel.findOne({
+      key: PRICING_KEYS.INTERNSHIP_PROGRAM,
+    }).lean();
+  } catch {
+    pricing = null;
+  }
+
+  const commitmentDays =
+    Number.isInteger(Number(pricing?.selectionTimeline)) &&
+    Number(pricing.selectionTimeline) > 0
+      ? Number(pricing.selectionTimeline)
+      : 30;
+
+  const rawDate =
+    payment.paymentDate || enrollment.createdAt || payment.createdAt || now;
+  const enrollmentDate = new Date(rawDate);
+  const selectionDeadline = new Date(
+    enrollmentDate.getTime() + commitmentDays * DAY_MS
+  );
+
+  const nowMs = new Date(now).getTime();
+  const elapsedDays = Math.floor((nowMs - enrollmentDate.getTime()) / DAY_MS);
+  const daysPassed = Math.min(commitmentDays, Math.max(0, elapsedDays));
+  const remainingDays = Math.max(0, commitmentDays - daysPassed);
+  const status = enrollment.status || "PENDING";
+  const isExpired =
+    remainingDays === 0 &&
+    !["SELECTED", "COMPLETED", "REFUND"].includes(status);
+
+  return {
+    enrolled: true,
+    enrollmentId: formatEnrollmentId(enrollment, enrollmentDate),
+    programName: pricing?.name || "Premium Internship Program",
+    selectedRole: payment.selectedProfile || null,
+    selectedCandidateType: payment.selectedCandidateType || null,
+    status,
+    statusLabel: STATUS_LABELS[status] || status,
+    enrollmentDate: enrollmentDate.toISOString(),
+    selectionDeadline: selectionDeadline.toISOString(),
+    commitmentDays,
+    daysPassed,
+    remainingDays,
+    isExpired,
+    amount: Number(payment.amount),
+    currency: payment.currency || "INR",
+    paymentStatus: payment.paymentStatus,
+    razorpayPaymentId: payment.razorpayPaymentId || null,
+  };
+};
+
+/**
  * Get payment information before starting checkout.
  */
 const getPaymentQuote = async (userId) => {
@@ -399,18 +520,10 @@ const verifyPayment = async (
       payload.razorpay_payment_id
     ) {
       // Repeat verification of already-successful payment: ensure enrollment exists
-      const candidateForExisting = await findCandidateByUserId(userId);
-      if (candidateForExisting) {
-        try {
-          await ensureEnrollmentAtomic(candidateForExisting._id);
-        } catch (enrollErr) {
-          logger.error("Failed to ensure enrollment on idempotent payment retry:", {
-            candidateId: candidateForExisting._id,
-            orderId: payload.razorpay_order_id,
-            stack: enrollErr?.stack || enrollErr?.message,
-          });
-        }
-      }
+      await ensureCandidateEnrollmentOrThrow(
+        userId,
+        payload.razorpay_order_id
+      );
 
       return {
         paymentStatus: existing.paymentStatus,
@@ -451,19 +564,10 @@ const verifyPayment = async (
   }
 
   // After payment is confirmed SUCCESS, ensure an enrollment exists
-  const candidate = await findCandidateByUserId(userId);
-  if (candidate) {
-    try {
-      await ensureEnrollmentAtomic(candidate._id);
-    } catch (enrollErr) {
-      logger.error("Failed to ensure enrollment after payment verification:", {
-        candidateId: candidate._id,
-        orderId: payload.razorpay_order_id,
-        stack: enrollErr?.stack || enrollErr?.message,
-      });
-      // Do not reverse or invalidate a successful payment because enrollment creation failed
-    }
-  }
+  await ensureCandidateEnrollmentOrThrow(
+    userId,
+    payload.razorpay_order_id
+  );
 
   return {
     paymentStatus: payment.paymentStatus,
@@ -475,6 +579,7 @@ const verifyPayment = async (
 };
 
 export default {
+  getInternshipProgramStatus,
   getPaymentQuote,
   createOrder,
   verifyPayment,

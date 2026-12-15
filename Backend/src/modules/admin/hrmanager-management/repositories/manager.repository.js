@@ -8,14 +8,14 @@ import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import Target from "../models/target.model.js";
 
-export const generateManagerID = async (session) => {
+export const generateManagerID = async (session = null) => {
   const counter = await Counter.findOneAndUpdate(
     { _id: "managerID" },
     { $inc: { seq: 1 } },
     {
       new: true,
       upsert: true,
-      session,
+      ...(session ? { session } : {}),
       setDefaultsOnInsert: true,
     }
   );
@@ -23,9 +23,16 @@ export const generateManagerID = async (session) => {
   return `HSMG-${String(counter.seq).padStart(3, "0")}`;
 };
 
-export const createManager = async (managerData, session) => {
-  const [manager] = await Manager.create([managerData], { session });
+export const createManager = async (managerData, session = null) => {
+  const [manager] = await Manager.create(
+    [managerData],
+    session ? { session } : undefined
+  );
   return manager;
+};
+
+export const deleteUserById = async (userId) => {
+  return User.findByIdAndDelete(userId);
 };
 
 export const findManagerByUserId = async (userId) => {

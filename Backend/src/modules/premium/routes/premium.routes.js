@@ -251,6 +251,12 @@ router.post(
  */
 
 router.get(
+  "/internship-program/status",
+  authMiddleware,
+  internshipProgramPaymentController.getStatus
+);
+
+router.get(
   "/internship-program/payment/quote",
   authMiddleware,
   internshipProgramPaymentController.getQuote

@@ -383,6 +383,27 @@ export const updateCompanyHomepageVisibility = async (
     .lean();
 };
 
+/*
+ * Update company directory / partner-list visibility (Admin).
+ */
+export const updateCompanyDirectoryVisibility = async (
+  companyId,
+  showInDirectory,
+) => {
+  return await Company.findByIdAndUpdate(
+    companyId,
+    {
+      $set: {
+        showInDirectory: Boolean(showInDirectory),
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  ).lean();
+};
+
 /* ========================================================================== */
 /*                         ADMIN COMPANY APIs                                 */
 /* ========================================================================== */
@@ -1189,6 +1210,7 @@ export const getDirectoryCompanies = async ({
 } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {
@@ -1377,6 +1399,7 @@ export const getDirectoryCompaniesCount = async ({
 } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {
@@ -1414,6 +1437,7 @@ export const getNotListedCompanies = async ({
 } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {
@@ -1523,6 +1547,7 @@ export const getNotListedCompanies = async ({
 export const getNotListedCompaniesCount = async ({ search } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {

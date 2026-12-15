@@ -6,12 +6,13 @@ import ApiError from "../../../../utils/apiError.util.js";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 
 const ALLOWED_JOB_TRANSITIONS = {
-  [JOB_STATUS.DRAFT]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED],
-  [JOB_STATUS.UNDER_REVIEW]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD],
-  [JOB_STATUS.ON_HOLD]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW],
-  [JOB_STATUS.PUBLISHED]: [JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.REJECTED],
-  [JOB_STATUS.CLOSED]: [JOB_STATUS.PUBLISHED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.REJECTED],
-  [JOB_STATUS.REJECTED]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.PUBLISHED],
+  [JOB_STATUS.DRAFT]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED],
+  [JOB_STATUS.UNDER_REVIEW]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD, JOB_STATUS.RECHECK],
+  [JOB_STATUS.RECHECK]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW],
+  [JOB_STATUS.ON_HOLD]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK],
+  [JOB_STATUS.PUBLISHED]: [JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.REJECTED],
+  [JOB_STATUS.CLOSED]: [JOB_STATUS.PUBLISHED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.REJECTED],
+  [JOB_STATUS.REJECTED]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.PUBLISHED],
   [JOB_STATUS.EXPIRED]: [
     JOB_STATUS.REJECTED,
     JOB_STATUS.CLOSED,
@@ -127,6 +128,7 @@ export const getAdminStatsService = async () => {
   const totalJobs =
     (statsMap[JOB_STATUS.PUBLISHED] || 0) +
     (statsMap[JOB_STATUS.UNDER_REVIEW] || 0) +
+    (statsMap[JOB_STATUS.RECHECK] || 0) +
     (statsMap[JOB_STATUS.CLOSED] || 0) +
     (statsMap[JOB_STATUS.EXPIRED] || 0);
 
@@ -155,7 +157,9 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
 
   if (
     isOpportunityExpired(job, "applicationEndDate") &&
-    (status === JOB_STATUS.PUBLISHED || status === JOB_STATUS.UNDER_REVIEW)
+    (status === JOB_STATUS.PUBLISHED ||
+      status === JOB_STATUS.UNDER_REVIEW ||
+      status === JOB_STATUS.RECHECK)
   ) {
     throw new ApiError(
       400,
@@ -211,6 +215,7 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
       status === JOB_STATUS.REJECTED ||
       status === JOB_STATUS.CLOSED ||
       status === JOB_STATUS.UNDER_REVIEW ||
+      status === JOB_STATUS.RECHECK ||
       status === JOB_STATUS.ON_HOLD
     ) {
       updatePayload.isActive = false;
@@ -221,7 +226,10 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     updatePayload.rejectionReason = trimmedReason;
     updatePayload.rejectedAt = new Date();
     updatePayload.rejectedBy = adminUserId;
-  } else if (status === JOB_STATUS.UNDER_REVIEW) {
+  } else if (
+    status === JOB_STATUS.UNDER_REVIEW ||
+    status === JOB_STATUS.RECHECK
+  ) {
     updatePayload.rejectionReason = "";
     updatePayload.rejectedAt = null;
     updatePayload.rejectedBy = null;

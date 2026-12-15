@@ -5,14 +5,15 @@ import env from "../../../config/env.config.js";
 import paymentRepository from "../repositories/payment.repository.js";
 import { PAYMENT_STATUSES } from "../models/payment.model.js";
 
-const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+const getRazorpayKeyId = () => process.env.RAZORPAY_KEY_ID || env.RAZORPAY_KEY_ID || "";
+const getRazorpaySecret = () => process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || "";
 
-const razorpay = isRazorpayConfigured
-  ? new Razorpay({
-      key_id: env.RAZORPAY_KEY_ID,
-      key_secret: env.RAZORPAY_KEY_SECRET,
-    })
-  : null;
+const getRazorpayClient = () => {
+  const keyId = getRazorpayKeyId();
+  const keySecret = getRazorpaySecret();
+  if (!keyId || !keySecret) return null;
+  return new Razorpay({ key_id: keyId, key_secret: keySecret });
+};
 
 const createPaymentOrder = async ({
   userId = null,
@@ -25,7 +26,10 @@ const createPaymentOrder = async ({
   const razorpayAmount = Math.round(amount * 100);
   let order = null;
 
-  if (isRazorpayConfigured && razorpay) {
+  const keyId = getRazorpayKeyId();
+  const razorpay = getRazorpayClient();
+
+  if (razorpay) {
     try {
       const options = {
         amount: razorpayAmount,
@@ -48,7 +52,7 @@ const createPaymentOrder = async ({
       status: "created",
       receipt: `receipt_${String(moduleType || "pay").toLowerCase()}_${Date.now()}`.slice(0, 40),
       isSimulated: true,
-      keyId: env.RAZORPAY_KEY_ID || "rzp_test_simulated",
+      keyId: keyId || "rzp_test_simulated",
     };
   }
 
@@ -65,7 +69,7 @@ const createPaymentOrder = async ({
 
   return {
     ...order,
-    keyId: order.keyId || env.RAZORPAY_KEY_ID || "rzp_test_simulated",
+    keyId: order.keyId || keyId || "rzp_test_simulated",
   };
 };
 
@@ -85,14 +89,17 @@ const verifyPayment = async (payload) => {
     throw new Error("Payment record not found.");
   }
 
+  const keySecret = getRazorpaySecret();
+  const isProduction = (process.env.NODE_ENV || env.NODE_ENV) === "production";
   const isSimulated =
-    !isRazorpayConfigured ||
-    String(razorpay_order_id).startsWith("order_sim_") ||
-    razorpay_signature === "simulated_signature" ||
-    String(razorpay_signature || "").startsWith("sim_") ||
-    String(razorpay_payment_id || "").startsWith("pay_sim_");
+    !isProduction &&
+    String(razorpay_order_id).startsWith("order_sim_") &&
+    String(existing.razorpayOrderId || "").startsWith("order_sim_");
 
   if (!isSimulated) {
+    if (!keySecret) {
+      throw new Error("Payment gateway is not configured for signature verification.");
+    }
     if (!razorpay_payment_id || !razorpay_signature) {
       throw new Error("Missing required payment verification details.");
     }
@@ -100,7 +107,7 @@ const verifyPayment = async (payload) => {
     const body = `${razorpay_order_id}|${razorpay_payment_id}`;
 
     const expectedSignature = crypto
-      .createHmac("sha256", env.RAZORPAY_KEY_SECRET)
+      .createHmac("sha256", keySecret)
       .update(body)
       .digest("hex");
 

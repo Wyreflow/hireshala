@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
-const { getSectionStatus } = await import(
+const { getSectionStatus, calculateProfileCompletion } = await import(
   "../src/modules/candidate/helper/profileCompletion.helper.js"
 );
 const { default: Candidate } = await import(
@@ -62,10 +62,11 @@ test("education remains incomplete when required education credentials are missi
   );
 });
 
-test("candidate with both experience flags false has a complete experience section", () => {
+test("candidate with both experience flags false and saved fresher summary has a complete experience section", () => {
   assert.equal(
     getSectionStatus({
       experience: {
+        workingExperience: "Fresher",
         hasInternshipExperience: false,
         internshipExperiences: [],
         hasFullTimeExperience: false,
@@ -298,11 +299,11 @@ test("resume deletion recalculates completion for the same candidate", async () 
     assert.deepEqual(calls, [
       ["getProfile", "user-1"],
       ["removeResume", "user-1"],
-      ["updateProfileStatus", "user-1", 20, false],
+      ["updateProfileStatus", "user-1", 0, false],
     ]);
     assert.deepEqual(result, {
       userId: "user-1",
-      profileCompletionPercentage: 20,
+      profileCompletionPercentage: 0,
       profileCompleted: false,
     });
   } finally {
@@ -786,4 +787,40 @@ test("candidateController.getProfile sets Cache-Control: no-store and returns fu
   } finally {
     candidateService.getCandidateProfile = originalGetCandidateProfile;
   }
+});
+
+test("unfilled default experience stays incomplete until fresher or role details are saved", () => {
+  const unfilled = calculateProfileCompletion({
+    personal: {},
+    academics: {},
+    experience: {
+      workingExperience: "",
+      totalExperience: "",
+      hasInternshipExperience: false,
+      internshipExperiences: [],
+      hasFullTimeExperience: false,
+      fullTimeExperiences: [],
+    },
+    preferences: {},
+    resume: null,
+  });
+  assert.equal(unfilled.status.experience, false);
+  assert.equal(unfilled.percentage, 0);
+
+  const fresherSaved = calculateProfileCompletion({
+    personal: {},
+    academics: {},
+    experience: {
+      workingExperience: "Fresher",
+      totalExperience: "Fresher",
+      hasInternshipExperience: false,
+      internshipExperiences: [],
+      hasFullTimeExperience: false,
+      fullTimeExperiences: [],
+    },
+    preferences: {},
+    resume: null,
+  });
+  assert.equal(fresherSaved.status.experience, true);
+  assert.equal(fresherSaved.percentage, 20);
 });

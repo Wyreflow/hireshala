@@ -60,6 +60,7 @@ const RECRUITER_SETTABLE_STATUSES = [
 const RECRUITER_EDITABLE_STATUSES = [
   INTERNSHIP_STATUS.DRAFT,
   INTERNSHIP_STATUS.REJECTED,
+  INTERNSHIP_STATUS.RECHECK,
   INTERNSHIP_STATUS.PENDING_PAYMENT,
 ];
 
@@ -437,7 +438,7 @@ export const updateInternshipService = async (
     ) {
       throw new ApiError(
         400,
-        "Only draft or rejected internships can be modified.",
+        "Only draft, rejected or recheck internships can be modified.",
         CODES.NOT_EDITABLE,
       );
     }

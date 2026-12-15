@@ -8,6 +8,10 @@ import { findUserById } from "../modules/auth/repositories/auth.repository.js";
 import ApiError from "../utils/apiError.util.js";
 import asyncHandler from "../utils/asyncHandler.util.js";
 import ROLES from "../constants/roles.constant.js";
+import {
+  ACCOUNT_DELETED_CODE,
+  RECRUITER_DELETED_MESSAGE,
+} from "../constants/access.constant.js";
 import Session from "../modules/admin/settings/models/session.model.js";
 import jwtConfig from "../config/jwt.config.js";
 import {
@@ -50,15 +54,33 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
   const user = await findUserById(decoded.id);
 
   if (!user) {
+    if (decoded.role === ROLES.RECRUITER) {
+      throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
+    }
     throw new ApiError(401, "User not found", "USER_NOT_FOUND");
   }
 
   if (!user.isActive) {
+    const accessMessage = await getAccessBlockMessage(user._id);
+    if (accessMessage === RECRUITER_DELETED_MESSAGE) {
+      throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
+    }
     throw new ApiError(
       403,
-      (await getAccessBlockMessage(user._id)) || "Account is disabled",
+      accessMessage || "Account is disabled",
       "ACCOUNT_DISABLED"
     );
+  }
+
+  if (user.passwordChangedAt && decoded.iat) {
+    const changedAtSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+    if (decoded.iat < changedAtSec) {
+      throw new ApiError(
+        401,
+        "Password was recently changed. Please log in again.",
+        "PASSWORD_CHANGED"
+      );
+    }
   }
 
   // For admin/sub-admin: Validate session

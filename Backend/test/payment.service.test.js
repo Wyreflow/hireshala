@@ -106,8 +106,13 @@ test("paymentService.verifyPayment verifies simulated order and updates database
 test("paymentService.verifyPayment handles real signature verification and invalid signatures", async () => {
   const originalFindByOrderId = paymentRepository.findPaymentByOrderId;
   const originalUpdate = paymentRepository.updatePaymentStatus;
+  const prevKeyId = process.env.RAZORPAY_KEY_ID;
+  const prevKeySecret = process.env.RAZORPAY_KEY_SECRET;
 
   try {
+    process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_key";
+    process.env.RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "test-secret";
+
     const liveOrderId = "order_live_98765";
     const livePayment = {
       _id: new mongoose.Types.ObjectId(),
@@ -145,8 +150,20 @@ test("paymentService.verifyPayment handles real signature verification and inval
       (err) => err.message.includes("Missing required payment verification details")
     );
 
+    // Simulated signature or simulated payment_id must NOT bypass live order verification
+    await assert.rejects(
+      async () =>
+        paymentService.verifyPayment({
+          razorpay_order_id: liveOrderId,
+          razorpay_payment_id: "pay_sim_bypass",
+          razorpay_signature: "simulated_signature",
+        }),
+      (err) => err.message.includes("Invalid payment signature")
+    );
+    assert.strictEqual(updatedStatus.paymentStatus, PAYMENT_STATUSES.FAILED);
+
     // Invalid signature mismatch throws and marks FAILED
-    const secret = process.env.RAZORPAY_KEY_SECRET || "test-secret";
+    const secret = process.env.RAZORPAY_KEY_SECRET;
     await assert.rejects(
       async () =>
         paymentService.verifyPayment({
@@ -170,6 +187,10 @@ test("paymentService.verifyPayment handles real signature verification and inval
     });
     assert.strictEqual(successRes.paymentStatus, PAYMENT_STATUSES.SUCCESS);
   } finally {
+    if (prevKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+    else process.env.RAZORPAY_KEY_ID = prevKeyId;
+    if (prevKeySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+    else process.env.RAZORPAY_KEY_SECRET = prevKeySecret;
     paymentRepository.findPaymentByOrderId = originalFindByOrderId;
     paymentRepository.updatePaymentStatus = originalUpdate;
   }

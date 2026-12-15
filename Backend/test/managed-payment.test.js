@@ -86,6 +86,8 @@ const completeCandidate = (overrides = {}) => ({
     },
   },
   experience: {
+    workingExperience: "Fresher",
+    totalExperience: "Fresher",
     hasInternshipExperience: false,
     hasFullTimeExperience: false,
   },

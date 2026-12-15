@@ -49,17 +49,8 @@ const validateOtpRequest = (purpose, user) => {
   throwIfEmailAlreadyRegistered(purpose, user);
 };
 
-const logPhoneOtp = (otp, identifier, purpose) => {
-  logger.info(
-    `[SMS MOCK] Phone OTP generated successfully: ${otp} for ${identifier}`,
-  );
-
-  // Development mode only
-  console.log("==============================");
-  console.log("Generated Phone OTP:", otp);
-  console.log("Phone:", identifier);
-  console.log("Purpose:", purpose);
-  console.log("==============================");
+const logPhoneOtp = (purpose) => {
+  logger.info("[SMS MOCK] Phone OTP generated successfully", { purpose });
 };
 
 const sendEmailChangeOtp = async (identifier, otp, purpose, expiryMinutes) => {
@@ -86,7 +77,7 @@ const sendEmailChangeOtp = async (identifier, otp, purpose, expiryMinutes) => {
 
 const deliverOtp = async ({ identifier, isPhoneOtp, otp, purpose, expiryMinutes }) => {
   if (isPhoneOtp) {
-    logPhoneOtp(otp, identifier, purpose);
+    logPhoneOtp(purpose);
     return;
   }
 
@@ -102,13 +93,7 @@ const deliverOtp = async ({ identifier, isPhoneOtp, otp, purpose, expiryMinutes 
     });
   });
 
-  console.log("==============================");
-  console.log("Generated OTP:", otp);
-  console.log("Email:", identifier);
-  console.log("Purpose:", purpose);
-  console.log("==============================");
-
-  logger.info("OTP generated successfully", { email: identifier, purpose });
+  logger.info("OTP generated successfully", { purpose });
 };
 
 export const sendOtp = async ({ email, phone, purpose }) => {

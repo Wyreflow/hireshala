@@ -19,6 +19,7 @@ import {
 } from "../validations/career-guidance-management.validation.js";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { allowAdmin } from "../middleware/career-guidance-management.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 
 const router = express.Router();
 
@@ -168,6 +169,7 @@ router.post(
  */
 router.get(
   "/export",
+  requireExportCsvPermission,
   exportGuidanceRequestsController
 );
 

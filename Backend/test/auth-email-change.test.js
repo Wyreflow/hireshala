@@ -82,6 +82,7 @@ mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
 mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
   namedExports: {
     sendMail: async () => true,
+    sendWelcomeEmail: async () => true,
     sendOtpEmail: async (email, otp) => {
       state.sentEmails.push({ email, otp });
       if (state.sendEmailError) throw state.sendEmailError;

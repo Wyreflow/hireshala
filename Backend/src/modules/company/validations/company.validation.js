@@ -404,6 +404,27 @@ export const validateUpdateHomepageVisibilityParams = parseRequestPart(
 );
 
 /* -------------------------------------------------------------------------- */
+/*                 Update Directory Visibility Validation                     */
+/* -------------------------------------------------------------------------- */
+
+export const updateDirectoryVisibilityBodySchema = z.object({
+  showInDirectory: z.boolean({
+    required_error: "showInDirectory is required",
+    invalid_type_error: "showInDirectory must be a boolean",
+  }),
+});
+
+export const validateUpdateDirectoryVisibilityBody = parseRequestPart(
+  updateDirectoryVisibilityBodySchema,
+  "body",
+);
+
+export const validateUpdateDirectoryVisibilityParams = parseRequestPart(
+  companyVisibilityParamSchema,
+  "params",
+);
+
+/* -------------------------------------------------------------------------- */
 /*                     Directory & Not Listed Schemas                         */
 /* -------------------------------------------------------------------------- */
 

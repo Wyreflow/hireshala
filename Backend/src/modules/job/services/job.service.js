@@ -245,6 +245,13 @@ export const createJobService = async (jobData, user) => {
 const isPremiumPlanValue = (val) =>
   typeof val === "string" && val.toUpperCase() === "PREMIUM";
 
+const RECRUITER_EDITABLE_JOB_STATUSES = [
+  JOB_STATUS.DRAFT,
+  JOB_STATUS.REJECTED,
+  JOB_STATUS.RECHECK,
+  JOB_STATUS.PENDING_PAYMENT,
+];
+
 async function validateJobStatusUpdate(
   job,
   updateData,
@@ -259,11 +266,11 @@ async function validateJobStatusUpdate(
   if (
     newStatus === JOB_STATUS.UNDER_REVIEW &&
     !isExpiredForRecruiter &&
-    ![JOB_STATUS.DRAFT, JOB_STATUS.REJECTED, JOB_STATUS.PENDING_PAYMENT].includes(currentStatus)
+    !RECRUITER_EDITABLE_JOB_STATUSES.includes(currentStatus)
   ) {
     throw new ApiError(
       400,
-      "Only draft, rejected or pending payment jobs can be submitted for review.",
+      "Only draft, rejected, recheck or pending payment jobs can be submitted for review.",
     );
   }
 
@@ -331,10 +338,10 @@ export const updateJobService = async (jobId, updateData, user) => {
     if (
       !isAdminManaged &&
       !isExpiredForRecruiter &&
-      ![JOB_STATUS.DRAFT, JOB_STATUS.REJECTED, JOB_STATUS.PENDING_PAYMENT].includes(currentStatus) &&
+      !RECRUITER_EDITABLE_JOB_STATUSES.includes(currentStatus) &&
       updateData.status !== JOB_STATUS.CLOSED
     ) {
-      throw new ApiError(400, "Only draft or rejected jobs can be modified.");
+      throw new ApiError(400, "Only draft, rejected or recheck jobs can be modified.");
     }
 
     await validateJobStatusUpdate(

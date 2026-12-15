@@ -19,7 +19,6 @@ const normalizeEnum = (value) => {
     if (!trimmed) return undefined;
     const upper = trimmed.replace(/[\s-]+/g, "_").toUpperCase();
     if (upper === "APPROVED" || upper === "LIVE") return JOB_STATUS.PUBLISHED;
-    if (upper === "RECHECK") return JOB_STATUS.UNDER_REVIEW;
     return upper;
   }
 
@@ -64,6 +63,7 @@ const updateJobStatusSchema = z
         JOB_STATUS.CLOSED,
         JOB_STATUS.ON_HOLD,
         JOB_STATUS.UNDER_REVIEW,
+        JOB_STATUS.RECHECK,
       ])
     ),
     reason: optionalReasonSchema,

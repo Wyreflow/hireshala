@@ -162,6 +162,11 @@ const companySchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    showInDirectory: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
     isWebsiteLogo: {
       type: Boolean,
       default: false,
@@ -190,6 +195,10 @@ companySchema.index({
 });
 companySchema.index({
   verificationStatus: 1,
+});
+companySchema.index({
+  verificationStatus: 1,
+  showInDirectory: 1,
 });
 companySchema.index({
   showOnWebsite: 1,

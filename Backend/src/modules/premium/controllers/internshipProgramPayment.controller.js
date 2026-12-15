@@ -4,6 +4,23 @@ import ApiError from "../../../utils/apiError.util.js";
 
 import internshipProgramPaymentService from "../services/internshipProgramPayment.service.js";
 
+const getStatus = asyncHandler(async (req, res) => {
+  const status =
+    await internshipProgramPaymentService.getInternshipProgramStatus(
+      req.user.id
+    );
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        status,
+        "Internship Program enrollment status fetched successfully."
+      )
+    );
+});
+
 const getQuote = asyncHandler(async (req, res) => {
   const quote =
     await internshipProgramPaymentService.getPaymentQuote(
@@ -79,6 +96,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
 });
 
 export default {
+  getStatus,
   getQuote,
   createOrder,
   verifyPayment,
