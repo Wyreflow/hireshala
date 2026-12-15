@@ -21,6 +21,7 @@ import ApiError from "../../../utils/apiError.util.js";
 import asyncHandler from "../../../utils/asyncHandler.util.js";
 import { changePasswordService } from "../services/changepassword.service.js";
 import { changeEmailService } from "../services/changeemail.service.js";
+import { updateOwnProfileService } from "../services/updateprofile.service.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { getOtp } from "../../../utils/otpRedis.util.js";
 
@@ -205,6 +206,14 @@ export const getMeController = asyncHandler(async (req, res) => {
   return res
     .status(200)
     .json(new ApiResponse(200, user, "User profile fetched successfully"));
+});
+
+export const updateOwnProfileController = asyncHandler(async (req, res) => {
+  const user = await updateOwnProfileService(req.user.id, req.body);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "Profile updated successfully"));
 });
 
 // ===============================

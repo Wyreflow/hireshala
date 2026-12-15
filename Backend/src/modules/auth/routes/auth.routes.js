@@ -13,6 +13,7 @@ import {
     getMeController,
     changePasswordController,
     changeEmailController,
+    updateOwnProfileController,
     googleLoginController
 } from "../controllers/auth.controller.js";
 
@@ -41,6 +42,9 @@ import {
 import {
     changeEmailSchema
 } from "../validations/changeemail.validation.js";
+import {
+    updateProfileSchema
+} from "../validations/updateprofile.validation.js";
 import {
     googleLoginSchema
 } from "../validations/google.validation.js";
@@ -563,6 +567,13 @@ router.get(
     "/me",
     authMiddleware,
     getMeController
+);
+
+router.patch(
+    "/me",
+    authMiddleware,
+    validate(updateProfileSchema),
+    updateOwnProfileController
 );
 
 /**
