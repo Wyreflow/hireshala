@@ -683,3 +683,20 @@ test("PHASE 2A.2 – TASK 3: Deterministic recruiter lookup resolves by userId o
 
   mock.reset();
 });
+
+test("updateRecruiterProfileSchema rejects numeric-only workLocation and accepts valid city/state strings", () => {
+  const numericOnly = updateRecruiterProfileSchema.safeParse({
+    workLocation: "123456",
+  });
+  assert.equal(numericOnly.success, false);
+
+  const symbolsOnly = updateRecruiterProfileSchema.safeParse({
+    workLocation: "123-456",
+  });
+  assert.equal(symbolsOnly.success, false);
+
+  const validCity = updateRecruiterProfileSchema.safeParse({
+    workLocation: "Sector 62, Noida, UP",
+  });
+  assert.equal(validCity.success, true);
+});
