@@ -815,4 +815,34 @@ describe("StudentAccounts - Recent Login filter", () => {
     expect(screen.getByRole("button", { name: /^Delete$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Block Account/i })).toBeInTheDocument();
   });
+
+  it("enforces 10-digit numeric mobile number input and validation in CandidateViewModal", async () => {
+    await openCandidateModalAsSubAdmin(["view", "edit"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Personal Details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/i }));
+
+    const mobileInput = screen.getByLabelText(/Mobile Number/i);
+    expect(mobileInput).toHaveAttribute("maxLength", "10");
+    expect(mobileInput).toHaveAttribute("inputMode", "numeric");
+
+    fireEvent.change(mobileInput, { target: { value: "98ab7654321099" } });
+    expect(mobileInput).toHaveValue("9876543210");
+
+    fireEvent.change(mobileInput, { target: { value: "12345" } });
+    expect(mobileInput).toHaveValue("12345");
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    expect(candidateApi.updateStudentProfile).not.toHaveBeenCalled();
+
+    fireEvent.change(mobileInput, { target: { value: "9123456789" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    await waitFor(() => {
+      expect(candidateApi.updateStudentProfile).toHaveBeenCalledWith(
+        "s1",
+        expect.objectContaining({ mobileNo: "9123456789" })
+      );
+    });
+  });
 });

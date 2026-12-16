@@ -22,13 +22,18 @@ export default function AddUserModal({ isOpen, onClose, onAddUser }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const nextValue = name === "mobileNo" ? value.replace(/\D/g, "").slice(0, 10) : value;
+    setFormData((prev) => ({ ...prev, [name]: nextValue }));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.email.trim() || !formData.mobileNo.trim()) {
       toast.error("Please fill in required candidate details");
+      return;
+    }
+    if (!/^\d{10}$/.test(formData.mobileNo.trim())) {
+      toast.error("Mobile number must be exactly 10 digits.");
       return;
     }
 
@@ -108,6 +113,8 @@ export default function AddUserModal({ isOpen, onClose, onAddUser }) {
                 name="mobileNo"
                 value={formData.mobileNo}
                 onChange={handleChange}
+                maxLength={10}
+                inputMode="numeric"
                 placeholder="10-digit mobile"
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-blue-500"
                 required
