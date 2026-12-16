@@ -16,6 +16,7 @@ export const ACCESS_MODULES = [
   ["corporate-launchpad-program", "Corporate Launchpad Program"],
   ["enroll-launchpad-program", "Enroll Launchpad Program"],
   ["student-account-status", "Account Status (Student)"],
+  ["selected-students", "Selected Students"],
   ["payment-management", "Payment Management"],
   ["recruiter-account-management", "Recruiter Account Management"],
   ["roles-and-permissions", "Roles and Permission"],

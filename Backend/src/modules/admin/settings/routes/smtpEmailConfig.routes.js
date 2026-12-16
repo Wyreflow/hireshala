@@ -1,21 +1,13 @@
 import express from "express";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
-import { ROLES } from "../../../../constants/roles.constant.js";
-import ApiError from "../../../../utils/apiError.util.js";
+import { requireAdminModulePermission } from "../../../../middlewares/admin.middleware.js";
 import {
     getEmailSettingsController,
-    revealApiKeyController,
     sendTestMailController,
 } from "../controllers/smtpEmailConfig.controller.js";
 
-const requireSuperAdmin = (req, _res, next) => {
-    if (req.user?.role !== ROLES.ADMIN) {
-        throw new ApiError(403, "Super Admin access required to reveal sensitive email keys");
-    }
-    next();
-};
-
 const router = express.Router();
+router.use(authMiddleware, requireAdminModulePermission("settings"));
 
 /**
  * @swagger
@@ -41,61 +33,36 @@ const router = express.Router();
  *           example: 587
  *
  *         smtpSecure:
- *           type: boolean
- *           description: Whether SMTP connection uses a secure connection
- *           example: false
- *
- *         smtpUsername:
  *           type: string
- *           description: SMTP username
- *           example: "apikey"
+ *           description: Transport security mode
+ *           example: "TLS"
  *
  *         smtpAuthenticated:
  *           type: boolean
  *           description: Whether the SMTP configuration has been successfully authenticated
  *           example: true
  *
- *         fromEmail:
- *           type: string
- *           format: email
- *           description: Default sender email address
- *           example: "noreply@hireshala.com"
- *
- *         fromName:
- *           type: string
- *           description: Default sender display name
- *           example: "HireShala"
- *
- *         replyToEmail:
- *           type: string
- *           format: email
- *           description: Default reply-to email address
- *           example: "support@hireshala.com"
- *
- *         sendGridApiKey:
- *           type: string
- *           description: Masked SendGrid API key. The full key is available only through the reveal-key endpoint.
- *           example: "SG.xxxxxxxxxxxxxxxxxxxxx...xxxx"
- *
- *         updatedAt:
+ *         smtpLastCheckedAt:
  *           type: string
  *           format: date-time
- *           description: Last time the email configuration was updated
+ *           nullable: true
+ *           description: Last time SMTP authentication was verified
  *           example: "2026-08-22T08:30:00.000Z"
  *
- *
- *     RevealApiKeyResponse:
- *       type: object
- *       properties:
- *         apiKey:
+ *         senderIdentity:
  *           type: string
- *           description: Full SendGrid API key
- *           example: "SG.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ *           description: Default sender name and email address
+ *           example: "HireShala Team <noreply@hireshala.com>"
  *
- *         message:
+ *         isSmtpPassConfigured:
+ *           type: boolean
+ *           description: Whether an SMTP credential is configured on the server
+ *           example: true
+ *
+ *         apiKeyMasked:
  *           type: string
- *           description: Confirmation message
- *           example: "API key revealed successfully"
+ *           description: Masked placeholder indicating whether SMTP credentials are configured (plaintext secrets are never exposed)
+ *           example: "••••••••••••••••"
  *
  *
  *     SendTestMailResponse:
@@ -130,37 +97,8 @@ const router = express.Router();
  *       401:
  *         description: Unauthorized
  */
-router.get("/", 
-    authMiddleware, 
-    // authorize("ADMIN"), 
+router.get("/",
     getEmailSettingsController
-);
-
-/**
- * @swagger
- * /api/v1/admin/settings/email/reveal-key:
- *   post:
- *     summary: Reveal the full SendGrid API key
- *     description: Returns the complete, unmasked API key. Should be treated as a sensitive, audit-worthy action.
- *     tags: [Admin Settings - Email]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: API key revealed successfully
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/RevealApiKeyResponse'
- *       404:
- *         description: No API key currently configured
- *       401:
- *         description: Unauthorized
- */
-router.post("/reveal-key", 
-    authMiddleware, 
-    requireSuperAdmin, 
-    revealApiKeyController
 );
 
 /**
@@ -184,9 +122,7 @@ router.post("/reveal-key",
  *       401:
  *         description: Unauthorized
  */
-router.post("/test", 
-    authMiddleware, 
-    // authorize("ADMIN"), 
+router.post("/test",
     sendTestMailController
 );
 

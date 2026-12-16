@@ -11,8 +11,11 @@ export const findRecruiterForAccess = async (recruiterId) =>
     .select("userId firstName lastName companyName personalEmail companyEmail")
     .lean();
 
-export const findRecruiterByUserId = async (userId) =>
-  Recruiter.findOne({ userId }).select("_id portalExpiry").lean();
+export const findRecruiterByUserId = async (userId) => {
+  const query = Recruiter.findOne({ userId });
+  const selected = typeof query?.select === "function" ? query.select("_id portalExpiry") : query;
+  return typeof selected?.lean === "function" ? selected.lean() : selected;
+};
 
 export const createAccessAction = async (data) => RecruiterAccessAction.create(data);
 

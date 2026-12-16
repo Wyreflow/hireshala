@@ -34,8 +34,12 @@ import {
 
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 
 const router = express.Router();
+
+// Enforce authentication and admin/sub-admin RBAC across every recruiter-management route.
+router.use(authMiddleware, adminMiddleware);
 
 /* =========================================================================
    MANAGED HIRING HR PORTAL ENDPOINTS
@@ -44,7 +48,6 @@ const router = express.Router();
 // These admin endpoints manage HR accounts (including password resets), so
 // they must never be reachable anonymously. adminMiddleware also lets
 // sub-admins holding recruiter-account-management through.
-router.use("/managed-hr", authMiddleware, adminMiddleware);
 
 router.get("/managed-hr/accounts", getManagedHrAccountsController);
 router.get("/managed-hr/activity", getManagedHrActivityController);
@@ -73,11 +76,10 @@ router.post("/managed-hr/accounts/:recruiterId/reset-password", resetManagedHrPa
    RECRUITER PLAN MANAGEMENT ENDPOINTS
    ========================================================================= */
 
-router.get("/plans", authMiddleware, getRecruiterPlansController);
-router.get("/plans/:recruiterId", authMiddleware, getRecruiterPlanDetailsController);
+router.get("/plans", getRecruiterPlansController);
+router.get("/plans/:recruiterId", getRecruiterPlanDetailsController);
 router.patch(
   "/plans/:recruiterId",
-  authMiddleware,
   validate(updateRecruiterPlanSchema),
   updateRecruiterPlanController
 );
@@ -143,8 +145,6 @@ router.patch(
  */
 router.get(
   "/stats",
-  authMiddleware,
-  // adminMiddleware,
   getRecruiterManagementStatsController
 );
 
@@ -217,8 +217,7 @@ router.get(
  */
 router.get(
   "/export",
-  authMiddleware,
-  // adminMiddleware,
+  requireExportCsvPermission,
   exportRecruitersController
 );
 
@@ -350,8 +349,6 @@ router.get(
  */
 router.get(
   "/:recruiterId",
-  authMiddleware,
-  // adminMiddleware,
   getRecruiterDetailsController
 );
 
@@ -443,16 +440,12 @@ router.get(
  */
 router.patch(
   "/:recruiterId/status",
-  authMiddleware,
-  // adminMiddleware,
   updateRecruiterStatusController
 );
 
 /** Full profile, company, post counts and hired candidates for one recruiter. */
 router.get(
   "/:recruiterId/overview",
-  authMiddleware,
-  // adminMiddleware,
   getRecruiterOverviewController
 );
 
@@ -462,8 +455,6 @@ router.get(
  */
 router.patch(
   "/:recruiterId/access",
-  authMiddleware,
-  // adminMiddleware,
   updateRecruiterAccessController
 );
 

@@ -17,10 +17,9 @@ import { findJobById } from "../../job/repositories/job.repository.js";
 import { findInternshipById } from "../../internship/repositories/internship.repository.js";
 import applicationRepository from "../../application/repositories/application.repository.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
+import { calculateProfileCompletion } from "../../candidate/helper/profileCompletion.helper.js";
+import { PROFILE_INCOMPLETE_MESSAGE } from "../../../middlewares/requireCompletedCandidateProfile.middleware.js";
 import ApiError from "../../../utils/apiError.util.js";
-
-// Keep in sync with the profile completion rule in application.service.js
-const MIN_PROFILE_COMPLETION = 80;
 
 // A premium application fee is stored as a payment of module "Job" or "Internship"
 // (referenceId = that job/internship id), made by the candidate's own user id.
@@ -152,11 +151,11 @@ const createOrder = async (userId, { opportunityType, opportunityId }) => {
   if (!candidate) {
     throw new ApiError(404, "Candidate profile not found.");
   }
-  const completion = candidate.profileCompletionPercentage ?? 0;
-  if (completion < MIN_PROFILE_COMPLETION) {
+  const completion = calculateProfileCompletion(candidate);
+  if (completion.incomplete.length > 0) {
     throw new ApiError(
-      400,
-      `Your profile completion is ${completion}%. Complete at least ${MIN_PROFILE_COMPLETION}% of your profile before paying to apply.`,
+      403,
+      PROFILE_INCOMPLETE_MESSAGE,
       "PROFILE_INCOMPLETE",
     );
   }

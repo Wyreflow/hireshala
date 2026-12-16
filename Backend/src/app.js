@@ -98,6 +98,9 @@ const app = express();
 //     credentials: true,
 //   })
 // );
+// Trust first reverse-proxy hop (e.g. Render) so req.ip reflects the client IP for rate limiting.
+app.set("trust proxy", 1);
+
 app.use(cors(corsSecurityOptions));
 
 app.use(

@@ -26,6 +26,7 @@ import {
   setHrTarget,
   getTargetHistory,
   getHrJobPosts,
+  getManagedOpportunityById,
 } from "../controllers/manager.controller.js";
 
 const router = express.Router();
@@ -73,6 +74,11 @@ router.get("/targets/history", allowAdminOrManager, getTargetHistory);
 
 // HR Posted Opportunities
 router.get("/hr-accounts/:hrId/jobs", allowAdminOrManager, getHrJobPosts);
+router.get(
+  "/opportunities/:opportunityType/:opportunityId",
+  allowAdminOrManager,
+  getManagedOpportunityById
+);
 
 // Manager CRUD
 router.get("/", adminMiddleware, getAllManagers);

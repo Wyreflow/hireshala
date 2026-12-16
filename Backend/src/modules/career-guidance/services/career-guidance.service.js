@@ -14,6 +14,7 @@ import {
   ensureLegacyTicketsBackfilled,
   generateNextTicketId,
 } from "../career-support-ticket-id.util.js";
+import enrollmentEmailService from "../../../services/enrollment-email.service.js";
 
 const getCandidateProfile = async (userId) => {
   const candidate = await findCandidateByUserId(userId);
@@ -364,6 +365,8 @@ const verifyPayment = async (payload, userId) => {
   const paymentRecord = await paymentRepository.findPaymentByOrderId(
     payload.razorpay_order_id,
   );
+  const paymentWasAlreadySuccessful =
+    paymentRecord?.paymentStatus === PAYMENT_STATUSES.SUCCESS;
 
   if (
     !paymentRecord ||
@@ -380,12 +383,37 @@ const verifyPayment = async (payload, userId) => {
   if (!consultation) throw new ApiError(404, "Consultation details not found.");
 
   const payment = await paymentService.verifyPayment(payload);
-  return await careerGuidanceRepository.updatePaymentStatus(payment.referenceId, {
+  const booking = await careerGuidanceRepository.updatePaymentStatus(payment.referenceId, {
     paymentStatus: PAYMENT_STATUSES.SUCCESS,
     razorpayOrderId: payment.razorpayOrderId,
     razorpayPaymentId: payment.razorpayPaymentId,
     paymentDate: payment.paymentDate,
   });
+
+  if (
+    !paymentWasAlreadySuccessful &&
+    booking?.paymentStatus === PAYMENT_STATUSES.SUCCESS
+  ) {
+    const enrollmentDate = booking.paymentDate || payment.paymentDate || new Date();
+    const planDuration = booking.planDuration || "Plan";
+    const durationMatch = String(planDuration).match(/(\d+)/);
+    const expiryDate = new Date(enrollmentDate);
+    expiryDate.setMonth(expiryDate.getMonth() + (Number(durationMatch?.[1]) || 0));
+
+    await enrollmentEmailService.sendEnrollmentConfirmationSafely({
+      userId,
+      candidate,
+      programName: "Career Support",
+      enrollmentId: String(booking._id),
+      enrollmentDate,
+      planName: booking.planName || planDuration,
+      planDuration,
+      amountPaid: booking.planPrice || paymentRecord.amount,
+      expiryDate,
+    });
+  }
+
+  return booking;
 };
 
 const getDashboardStatistics = async () => {

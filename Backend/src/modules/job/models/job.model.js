@@ -28,6 +28,7 @@ export const JOB_POSTED_BY_TYPES = Object.freeze({
 export const EMPLOYMENT_TYPES = Object.freeze({
   FULL_TIME: "FULL_TIME",
   CONTRACT: "CONTRACT",
+  PART_TIME: "PART_TIME",
 });
 
 // Drafts may be saved incomplete. Every other status needs the full listing.

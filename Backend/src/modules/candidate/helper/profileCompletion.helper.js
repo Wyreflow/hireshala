@@ -56,12 +56,17 @@ const isExperienceComplete = (experience) => {
 
   // Handle new format (multiple experience types)
   if (experience.hasInternshipExperience !== undefined || experience.hasFullTimeExperience !== undefined) {
-    // Both false flags represent a completed section for candidates with no experience.
+    // Both false flags represent a completed section only when the candidate explicitly saved experience summary (e.g. Fresher).
+    const hasSummaryExperience = Boolean(
+      (typeof experience.workingExperience === "string" && experience.workingExperience.trim()) ||
+      (typeof experience.totalExperience === "string" && experience.totalExperience.trim())
+    );
+
     if (
       experience.hasInternshipExperience === false &&
       experience.hasFullTimeExperience === false
     ) {
-      return true;
+      return hasSummaryExperience;
     }
 
     const hasInternship = experience.hasInternshipExperience === true && 

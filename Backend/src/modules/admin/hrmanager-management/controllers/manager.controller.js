@@ -128,6 +128,27 @@ export const getHrJobPosts = asyncHandler(async (req, res) => {
   );
 });
 
+const ADMIN_BYPASS_ROLES = new Set(["admin", "superadmin", "subadmin"]);
+
+export const getManagedOpportunityById = asyncHandler(async (req, res) => {
+  const { opportunityType, opportunityId } = req.params;
+  const normalizedRole = String(req.user?.role || "")
+    .toLowerCase()
+    .replace(/[-_]/g, "");
+  const isAdminBypass = ADMIN_BYPASS_ROLES.has(normalizedRole);
+  const managerUserId = isAdminBypass ? null : req.user?.id || req.user?._id;
+
+  const opportunity = await managerService.getManagedOpportunityById(
+    opportunityType,
+    opportunityId,
+    isAdminBypass ? {} : { managerUserId }
+  );
+
+  return res.status(200).json(
+    new ApiResponse(200, opportunity, "Opportunity details fetched successfully")
+  );
+});
+
 export default {
   createManager,
   getAllManagers,

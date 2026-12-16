@@ -4,6 +4,10 @@ import ApiError from "../../../utils/apiError.util.js";
 import { calculateProfileCompletion } from "../helper/profileCompletion.helper.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { ROLES } from "../../../constants/roles.constant.js";
+import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
+import { consumeVerifiedOtps } from "../../../utils/otpRedis.util.js";
+import { sendWelcomeEmail } from "../../../services/email.service.js";
+import logger from "../../../config/logger.config.js";
 import {
   assertSafeExternalUrl,
   extractGoogleDriveFileInfo,
@@ -11,64 +15,86 @@ import {
   verifyGoogleDriveResumeAccessible,
 } from "../../../utils/resumeUrl.util.js";
 
+const sendSignupWelcomeEmail = async (user, firstName, lastName) => {
+  try {
+    const name = [firstName, lastName]
+      .filter((part) => typeof part === "string")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ");
+    await sendWelcomeEmail(user.email, name);
+  } catch (error) {
+    logger.error("Failed to send student welcome email", {
+      userId: String(user._id),
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+
 // Register Candidate
 const registerCandidate = async (data) => {
   const { firstName, lastName, email, password } = data;
+  const normalizedEmail = String(email || "").trim().toLowerCase();
 
+  // Reject any existing account regardless of role or candidate profile presence
+  // before consuming any verified OTP so privileged/existing accounts cannot be overwritten.
   const existingUser = await User.findOne({
-    email,
+    email: normalizedEmail,
   });
 
   if (existingUser) {
-    // If user exists but doesn't have a candidate profile, allow registration
-    // (they may have started OTP flow but never completed)
-    const candidateProfile = await candidateRepository.findCandidateByUserId(
-      existingUser._id,
-    );
+    throw new ApiError(409, "Email already exists");
+  }
 
-    if (candidateProfile) {
+  const otpConsumed = await consumeVerifiedOtps([
+    { email: normalizedEmail, purpose: OTP_PURPOSE.REGISTER },
+  ]);
+
+  if (!otpConsumed) {
+    throw new ApiError(
+      400,
+      "Please verify your email address before creating an account.",
+      "EMAIL_NOT_VERIFIED",
+    );
+  }
+
+  let createdUser;
+  try {
+    createdUser = await User.createStudentAccount({
+      email: normalizedEmail,
+      password,
+      role: ROLES.CANDIDATE,
+      isEmailVerified: true,
+    });
+  } catch (error) {
+    if (error?.code === 11000) {
       throw new ApiError(409, "Email already exists");
     }
+    throw error;
+  }
 
-    // User exists but has no profile - update their details instead of creating new
-    existingUser.password = password;
-    await User.saveStudentAccount(existingUser);
-
-    const candidate = await candidateRepository.createCandidate({
-      userId: existingUser._id,
+  let candidate;
+  try {
+    candidate = await candidateRepository.createCandidate({
+      userId: createdUser._id,
       firstName,
       lastName,
     });
-
-    await createWelcomeNotification(existingUser, {
-      source: "candidate-signup",
-    });
-
-    return {
-      user: {
-        id: existingUser._id,
-        email: existingUser.email,
-        role: existingUser.role,
-        isEmailVerified: existingUser.isEmailVerified,
-        isActive: existingUser.isActive,
-      },
-      candidate,
-    };
+  } catch (error) {
+    // Roll back the User record if profile creation fails so the email is not left orphaned.
+    try {
+      await User.deleteOne({ _id: createdUser._id });
+    } catch (rollbackError) {
+      logger.error("Failed to roll back User after candidate profile creation error", {
+        userId: String(createdUser._id),
+        email: normalizedEmail,
+        message: rollbackError?.message,
+      });
+    }
+    throw error;
   }
 
-  const createdUser = await User.createStudentAccount({
-    email,
-    password,
-    role: "candidate",
-    isEmailVerified: true,
-  });
-
-  const candidate = await candidateRepository.createCandidate({
-    userId: createdUser._id,
-    firstName,
-    lastName,
-  });
-
+  await sendSignupWelcomeEmail(createdUser, firstName, lastName);
   await createWelcomeNotification(createdUser, {
     source: "candidate-signup",
   });

@@ -263,20 +263,13 @@ test("controller handlers invoke service and return ApiResponse", async () => {
    ========================================================================= */
 
 test("managerService createManager creates user, manager profile, and handles duplicate", async () => {
-  const origStartSession = mongoose.startSession;
   const origUserFindOne = User.findOne;
   const origUserCreate = User.create;
+  const origUserDelete = User.findByIdAndDelete;
   const origCounterUpdate = Counter.findOneAndUpdate;
   const origMgrCreate = Manager.create;
 
-  const mockSession = {
-    withTransaction: async (fn) => fn(),
-    endSession: async () => {},
-  };
-
   try {
-    mongoose.startSession = async () => mockSession;
-
     const dummyUserId = new mongoose.Types.ObjectId();
     const dummyMgrId = new mongoose.Types.ObjectId();
 
@@ -291,8 +284,10 @@ test("managerService createManager creates user, manager profile, and handles du
 
     User.findOne = () => createQuery(null);
     User.create = async (arr) => {
-      const data = Array.isArray(arr) ? arr[0] : arr;
-      return [{ _id: dummyUserId, email: data.email, isActive: true }];
+      const isArr = Array.isArray(arr);
+      const data = isArr ? arr[0] : arr;
+      const doc = { _id: dummyUserId, email: data.email, isActive: true };
+      return isArr ? [doc] : doc;
     };
     Counter.findOneAndUpdate = async () => ({ seq: 99 });
     Manager.create = async (arr) => {
@@ -322,6 +317,21 @@ test("managerService createManager creates user, manager profile, and handles du
     assert.equal(res.name, "New Manager");
     assert.equal(res.email, "newmgr@test.com");
 
+    // Test rollback of User if Manager profile creation fails
+    let deletedUserId = null;
+    User.findByIdAndDelete = async (id) => {
+      deletedUserId = id;
+      return null;
+    };
+    Manager.create = async () => {
+      throw new Error("Profile insert failed");
+    };
+    await assert.rejects(
+      async () => managerService.createManager({ email: "rollback@test.com", password: "Password@123" }),
+      (err) => err.message === "Profile insert failed"
+    );
+    assert.equal(deletedUserId, dummyUserId);
+
     // Test duplicate email
     User.findOne = () => createQuery({ _id: dummyUserId, email: "exists@test.com" });
     await assert.rejects(
@@ -340,9 +350,9 @@ test("managerService createManager creates user, manager profile, and handles du
       (err) => err.statusCode === 409 || err.code === 11000
     );
   } finally {
-    mongoose.startSession = origStartSession;
     User.findOne = origUserFindOne;
     User.create = origUserCreate;
+    User.findByIdAndDelete = origUserDelete;
     Counter.findOneAndUpdate = origCounterUpdate;
     Manager.create = origMgrCreate;
   }

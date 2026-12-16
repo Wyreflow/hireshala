@@ -5,6 +5,28 @@ import Interview from "../../interview/models/interview.model.js";
 
 const escapeRegex = (value) => String(value || "").trim().replace(/[.*+?{}()[\]\\/]/g, "\\$&");
 
+const normalizeTypeFilter = (value) => {
+  const normalized = String(value || "").trim().toLowerCase();
+  if (!normalized || normalized === "all" || normalized === "all types") return "All";
+  if (normalized === "job" || normalized === "jobs") return "Job";
+  if (normalized === "internship" || normalized === "internships") return "Internship";
+  return String(value).trim();
+};
+
+const normalizeStatusFilter = (value) => {
+  const normalized = String(value || "").trim().toLowerCase();
+  if (!normalized || normalized === "all" || normalized === "all status") return "All";
+  if (normalized === "active") return "Active";
+  if (normalized === "inactive") return "Inactive";
+  return String(value).trim();
+};
+
+const getTimestamp = (value) => {
+  if (!value) return 0;
+  const ms = new Date(value).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+};
+
 const isPremiumRecord = (record) => {
   const recruiter = record.recruiterId && typeof record.recruiterId === "object" ? record.recruiterId : {};
   return (
@@ -100,7 +122,12 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
           { $group: {
             _id: {
               opportunityId: { $ifNull: ["$jobId", "$internshipId"] },
-              date: { $dateToString: { format: "%Y-%m-%d", date: "$appliedAt" } },
+              date: {
+                $dateToString: {
+                  format: "%Y-%m-%d",
+                  date: { $ifNull: ["$appliedAt", "$createdAt"] },
+                },
+              },
             },
             count: { $sum: 1 },
           } },
@@ -143,23 +170,34 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
     });
   }
 
-  let opportunities = records.map(({ type, record }) => {
+  // Assign deterministic sequential display IDs (HSPO1, HSPO2, ...) oldest-first
+  // so IDs remain stable regardless of tab, filter, sort, or page.
+  const orderedRecords = [...records].sort((a, b) => {
+    const timeDiff =
+      getTimestamp(a.record.createdAt || a.record.publishedAt) -
+      getTimestamp(b.record.createdAt || b.record.publishedAt);
+    if (timeDiff !== 0) return timeDiff;
+    return String(a.record._id || "").localeCompare(String(b.record._id || ""));
+  });
+
+  const allOpportunities = orderedRecords.map(({ type, record }, index) => {
     const recruiter = record.recruiterId || {};
     const company = record.companyId || {};
     const app = applicationMap.get(String(record._id)) || { total: 0, today: 0, month: 0 };
     const interview = interviewMap.get(String(record._id)) || { pending: 0, completed: 0 };
+    const rawPostedDate = record.publishedAt || record.createdAt || null;
 
     return {
       id: String(record._id),
-      jobId: String(record._id),
+      jobId: `HSPO${index + 1}`,
       profile: record.title,
       type,
       recruiterName: `${recruiter.firstName || ""} ${recruiter.lastName || ""}`.trim() || recruiter.companyName || "Recruiter",
       recruiterId: recruiterDisplayId(recruiter),
       mobile: recruiter.contactNumber || recruiter.contactNo || recruiter.whatsappNumber || recruiter.whatsappNo || "",
       email: recruiter.companyEmail || recruiter.personalEmail || "",
-      postedDate: formatDate(record.publishedAt || record.createdAt),
-      rawPostedDate: record.publishedAt || record.createdAt || null,
+      postedDate: formatDate(rawPostedDate),
+      rawPostedDate,
       totalApplications: app.total,
       today: app.today,
       thisMonth: app.month,
@@ -178,38 +216,48 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
     };
   });
 
+  const typeFilter = normalizeTypeFilter(query.type);
+  const statusFilter = normalizeStatusFilter(query.status);
   const search = escapeRegex(query.search);
+
+  const tabScopedOpportunities =
+    typeFilter !== "All"
+      ? allOpportunities.filter((item) => item.type === typeFilter)
+      : allOpportunities;
+
+  let opportunities = tabScopedOpportunities;
   if (search) {
     const searchRegex = new RegExp(search, "i");
     opportunities = opportunities.filter((item) =>
-      [item.jobId, item.profile, item.recruiterName, item.recruiterId, item.email, item.mobile]
+      [item.jobId, item.id, item.profile, item.recruiterName, item.recruiterId, item.email, item.mobile]
         .some((value) => searchRegex.test(String(value || "")))
     );
   }
-  if (query.type && query.type !== "All" && query.type !== "All Types") opportunities = opportunities.filter((item) => item.type === query.type);
-  if (query.status && query.status !== "All" && query.status !== "All Status") opportunities = opportunities.filter((item) => item.status === query.status);
+  if (statusFilter !== "All") {
+    opportunities = opportunities.filter((item) => item.status === statusFilter);
+  }
 
-  opportunities.sort((a, b) => new Date(b.rawPostedDate || 0).getTime() - new Date(a.rawPostedDate || 0).getTime());
-
-  const statsSource = records.map(({ type, record }) => ({
-    record,
-    status: activeStatus(record, type),
-    applications: (applicationMap.get(String(record._id)) || { total: 0 }).total,
-  }));
+  opportunities = [...opportunities].sort((a, b) => {
+    const diff = getTimestamp(b.rawPostedDate) - getTimestamp(a.rawPostedDate);
+    if (diff !== 0) return diff;
+    return b.id.localeCompare(a.id);
+  });
 
   const stats = {
-    totalOpportunities: statsSource.length,
-    thisMonth: statsSource.filter((item) => {
-      const date = new Date(item.record.publishedAt || item.record.createdAt);
-      return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+    totalOpportunities: tabScopedOpportunities.length,
+    thisMonth: tabScopedOpportunities.filter((item) => {
+      if (!item.rawPostedDate) return false;
+      const date = new Date(item.rawPostedDate);
+      return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
     }).length,
-    thisYear: statsSource.filter((item) => {
-      const date = new Date(item.record.publishedAt || item.record.createdAt);
-      return date.getFullYear() === now.getFullYear();
+    thisYear: tabScopedOpportunities.filter((item) => {
+      if (!item.rawPostedDate) return false;
+      const date = new Date(item.rawPostedDate);
+      return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear();
     }).length,
-    active: statsSource.filter((item) => item.status === "Active").length,
-    inactive: statsSource.filter((item) => item.status === "Inactive").length,
-    totalApplications: statsSource.reduce((sum, item) => sum + item.applications, 0),
+    active: tabScopedOpportunities.filter((item) => item.status === "Active").length,
+    inactive: tabScopedOpportunities.filter((item) => item.status === "Inactive").length,
+    totalApplications: tabScopedOpportunities.reduce((sum, item) => sum + item.totalApplications, 0),
   };
 
   const page = Math.max(Number(query.page) || 1, 1);

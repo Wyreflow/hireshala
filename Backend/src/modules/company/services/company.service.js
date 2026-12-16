@@ -20,6 +20,7 @@ import {
   getAllCompanyLogos,
   getHomepageLogos,
   updateCompanyHomepageVisibility,
+  updateCompanyDirectoryVisibility,
   getAdminWebsiteLogos,
   createWebsiteLogoRepo,
   updateWebsiteLogoRepo,
@@ -863,6 +864,7 @@ export const promoteCompanyService = async (companyId, promotionData = {}, admin
       industry: (promotionData.industry || company.industry || "Technology").trim(),
       location: (promotionData.location || company.location || "").trim(),
       verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+      showInDirectory: true,
     };
 
     if (targetEmail) {
@@ -1083,6 +1085,53 @@ export const updateCompanyHomepageVisibilityService = async (
     logger.error("Failed to update company homepage visibility", {
       companyId,
       showOnWebsite,
+      message: error.message,
+    });
+
+    throw error;
+  }
+};
+
+/*
+ * Admin Directory / Partner List Visibility update service.
+ * Controls whether a company appears in Partner Companies / Recruiter Signup directory lists
+ * without deleting the company document or unlinking existing recruiters, jobs, or internships.
+ */
+export const updateCompanyDirectoryVisibilityService = async (
+  companyId,
+  showInDirectory,
+  adminId = null,
+) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(companyId)) {
+      throw new ApiError(400, "Invalid Company Id");
+    }
+
+    const company = await findCompanyById(companyId);
+    if (!company) {
+      throw new ApiError(404, "Company not found");
+    }
+
+    if (typeof showInDirectory !== "boolean") {
+      throw new ApiError(400, "showInDirectory must be a boolean.");
+    }
+
+    const updatedCompany = await updateCompanyDirectoryVisibility(
+      company._id,
+      showInDirectory,
+    );
+
+    logger.info("Admin updated company directory visibility", {
+      companyId: company._id,
+      showInDirectory,
+      adminId,
+    });
+
+    return formatCompanyDetails(updatedCompany);
+  } catch (error) {
+    logger.error("Failed to update company directory visibility", {
+      companyId,
+      showInDirectory,
       message: error.message,
     });
 
@@ -1341,6 +1390,12 @@ export const createAdminCompanyService = async (companyData, adminId) => {
           initialVerificationStatus === COMPANY_VERIFICATION_STATUS.VERIFIED;
         if (shouldVerify) {
           changes.verificationStatus = COMPANY_VERIFICATION_STATUS.VERIFIED;
+        }
+        if (
+          existing.showInDirectory === false &&
+          initialVerificationStatus === COMPANY_VERIFICATION_STATUS.VERIFIED
+        ) {
+          changes.showInDirectory = true;
         }
 
         const updated =

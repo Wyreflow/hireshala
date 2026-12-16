@@ -239,14 +239,167 @@ const buildSearchConditions = (search) => {
   return [{ $or: getFieldConditions(escaped) }];
 };
 
+const trimmedStringExpr = (fieldPath) => ({
+  $trim: {
+    input: {
+      $cond: [
+        { $in: [{ $type: fieldPath }, ["missing", "null"]] },
+        "",
+        { $toString: fieldPath },
+      ],
+    },
+  },
+});
+
+/**
+ * Resolves the first non-empty trimmed string across ordered field paths,
+ * treating missing, null, and whitespace-only strings as empty.
+ */
+const firstNonEmptyExpr = (fieldPaths, fallbackValue = "") =>
+  fieldPaths.reduceRight(
+    (fallbackExpr, path) => ({
+      $let: {
+        vars: { candidateVal: trimmedStringExpr(path) },
+        in: {
+          $cond: [
+            { $ne: ["$$candidateVal", ""] },
+            "$$candidateVal",
+            fallbackExpr,
+          ],
+        },
+      },
+    }),
+    fallbackValue,
+  );
+
+const withNaFallback = (fieldPath) => ({
+  $cond: [{ $ne: [fieldPath, ""] }, fieldPath, "N/A"],
+});
+
+const exactInsensitiveRegex = (value) => ({
+  $regex: `^${escapeSearchTerm(String(value).trim())}$`,
+  $options: "i",
+});
+
+const parseLoginDateBoundary = (value, isEnd = false) => {
+  if (!value) return null;
+  const trimmed = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}${isEnd ? "T23:59:59.999Z" : "T00:00:00.000Z"}`);
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const buildLastLoginConditions = ({
+  lastLoginStartDate,
+  lastLoginEndDate,
+  recentLogin,
+  now = new Date(),
+} = {}) => {
+  const conditions = [];
+  const loginRange = {};
+
+  const start = parseLoginDateBoundary(lastLoginStartDate, false);
+  if (start) {
+    loginRange.$gte = start;
+  }
+
+  const end = parseLoginDateBoundary(lastLoginEndDate, true);
+  if (end) {
+    loginRange.$lte = end;
+  }
+
+  if (recentLogin !== undefined && recentLogin !== null && recentLogin !== "") {
+    const normalized = String(recentLogin).trim().toLowerCase();
+    const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + IST_OFFSET_MS);
+    const istStartOfDayUtc = (dayOffset = 0) =>
+      new Date(
+        Date.UTC(
+          istNow.getUTCFullYear(),
+          istNow.getUTCMonth(),
+          istNow.getUTCDate() + dayOffset,
+          0,
+          0,
+          0,
+          0,
+        ) - IST_OFFSET_MS,
+      );
+
+    if (["never", "none", "false", "no", "unlogged"].includes(normalized)) {
+      conditions.push({
+        $or: [
+          { "user.lastLogin": null },
+          { "user.lastLogin": { $exists: false } },
+        ],
+      });
+    } else if (["any", "logged_in", "logged-in"].includes(normalized)) {
+      conditions.push({ "user.lastLogin": { $type: "date" } });
+    } else if (normalized === "today") {
+      const cutoff = istStartOfDayUtc(0);
+      if (!loginRange.$gte || cutoff > loginRange.$gte) loginRange.$gte = cutoff;
+    } else if (normalized === "yesterday") {
+      const yStart = istStartOfDayUtc(-1);
+      const yEnd = new Date(istStartOfDayUtc(0).getTime() - 1);
+      if (!loginRange.$gte || yStart > loginRange.$gte) loginRange.$gte = yStart;
+      if (!loginRange.$lte || yEnd < loginRange.$lte) loginRange.$lte = yEnd;
+    } else {
+      const presetDays = {
+        "24h": 1,
+        "1d": 1,
+        "1_day": 1,
+        last_24_hours: 1,
+        "7d": 7,
+        "7days": 7,
+        last_7_days: 7,
+        "7_days": 7,
+        week: 7,
+        this_week: 7,
+        "14d": 14,
+        "14days": 14,
+        last_14_days: 14,
+        "14_days": 14,
+        "30d": 30,
+        "30days": 30,
+        last_30_days: 30,
+        "30_days": 30,
+        month: 30,
+        this_month: 30,
+        true: 30,
+        yes: 30,
+        recent: 30,
+        "60d": 60,
+        "90d": 90,
+      };
+      const days =
+        presetDays[normalized] ??
+        (/^\d+$/.test(normalized) ? Number(normalized) : null);
+
+      if (days && Number.isFinite(days) && days > 0) {
+        const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+        if (!loginRange.$gte || cutoff > loginRange.$gte) {
+          loginRange.$gte = cutoff;
+        }
+      }
+    }
+  }
+
+  if (Object.keys(loginRange).length > 0) {
+    conditions.push({ "user.lastLogin": loginRange });
+  }
+
+  return conditions;
+};
+
 const buildDemographicConditions = ({ gender, passingYear, currentState, birthplaceState, collegeState, degree }) => {
   const conditions = [];
 
   if (gender) {
     conditions.push({
       $or: [
-        { "personal.gender": { $regex: `^${gender}$`, $options: "i" } },
-        { gender: { $regex: `^${gender}$`, $options: "i" } },
+        { "personal.gender": exactInsensitiveRegex(gender) },
+        { gender: exactInsensitiveRegex(gender) },
       ],
     });
   }
@@ -262,32 +415,21 @@ const buildDemographicConditions = ({ gender, passingYear, currentState, birthpl
     });
   }
 
-  if (currentState) {
+  if (currentState && String(currentState).trim()) {
     conditions.push({
-      $or: [
-        { "personal.currentAddress.state": { $regex: currentState, $options: "i" } },
-        { currentState: { $regex: currentState, $options: "i" } },
-      ],
+      resolvedCurrentState: exactInsensitiveRegex(currentState),
     });
   }
 
-  if (birthplaceState) {
+  if (birthplaceState && String(birthplaceState).trim()) {
     conditions.push({
-      $or: [
-        { "personal.permanentAddress.address.state": { $regex: birthplaceState, $options: "i" } },
-        { "personal.currentAddress.state": { $regex: birthplaceState, $options: "i" } },
-        { birthplaceState: { $regex: birthplaceState, $options: "i" } },
-      ],
+      resolvedBirthplaceState: exactInsensitiveRegex(birthplaceState),
     });
   }
 
-  if (collegeState) {
+  if (collegeState && String(collegeState).trim()) {
     conditions.push({
-      $or: [
-        { "academics.higherEducation.collegeState": { $regex: collegeState, $options: "i" } },
-        { "academics.higherEducation.collegeLocation": { $regex: collegeState, $options: "i" } },
-        { collegeState: { $regex: collegeState, $options: "i" } },
-      ],
+      resolvedCollegeState: exactInsensitiveRegex(collegeState),
     });
   }
 
@@ -485,21 +627,11 @@ const STUDENT_PROJECTION = {
   mobileNo: { $ifNull: ["$personal.contactNumber", "N/A"] },
   tenthPercentage: "$academics.schoolEducation.tenth.percentageRange",
   twelfthPercentage: "$academics.schoolEducation.twelfthOrDiploma.percentageRange",
-  currentState: { $ifNull: ["$personal.currentAddress.state", "N/A"] },
+  currentState: withNaFallback("$resolvedCurrentState"),
   currentCity: { $ifNull: ["$personal.currentAddress.city", "N/A"] },
-  birthplaceState: {
-    $ifNull: [
-      "$personal.permanentAddress.address.state",
-      { $ifNull: ["$personal.currentAddress.state", "N/A"] },
-    ],
-  },
-  birthplace: "$personal.currentAddress.city",
-  collegeState: {
-    $ifNull: [
-      "$academics.higherEducation.collegeState",
-      { $ifNull: ["$academics.higherEducation.collegeLocation", "N/A"] },
-    ],
-  },
+  birthplaceState: withNaFallback("$resolvedBirthplaceState"),
+  birthplace: withNaFallback("$resolvedBirthplaceCity"),
+  collegeState: withNaFallback("$resolvedCollegeState"),
   collegeLocation: "$academics.higherEducation.collegeLocation",
   course: "$academics.higherEducation.degree",
   degree: { $ifNull: ["$academics.higherEducation.degree", "N/A"] },
@@ -574,6 +706,9 @@ const buildStudentPipeline = (filters = {}) => {
     internshipExp,
     fullTimeExp,
     openToWork,
+    lastLoginStartDate,
+    lastLoginEndDate,
+    recentLogin,
   } = filters;
 
   const pipeline = [];
@@ -612,6 +747,30 @@ const buildStudentPipeline = (filters = {}) => {
           },
         },
         userEmail: { $ifNull: ["$user.email", ""] },
+        resolvedCurrentState: firstNonEmptyExpr(
+          ["$personal.currentAddress.state", "$currentState"],
+          "",
+        ),
+        resolvedBirthplaceState: firstNonEmptyExpr(
+          [
+            "$personal.permanentAddress.address.state",
+            "$birthplaceState",
+            "$personal.currentAddress.state",
+          ],
+          "",
+        ),
+        resolvedBirthplaceCity: firstNonEmptyExpr(
+          ["$personal.permanentAddress.address.city", "$birthplace"],
+          "",
+        ),
+        resolvedCollegeState: firstNonEmptyExpr(
+          [
+            "$academics.higherEducation.collegeState",
+            "$collegeState",
+            "$academics.higherEducation.collegeLocation",
+          ],
+          "",
+        ),
         computedTotalExp: {
           $let: {
             vars: {
@@ -699,6 +858,7 @@ const buildStudentPipeline = (filters = {}) => {
     ...buildAcademicConditions({ tenthPercentage, twelfthPercentage }),
     ...buildExperienceConditions({ internshipExp, fullTimeExp, totalExp, openToWork }),
     ...buildStatusConditions(profileStatus, lookingFor),
+    ...buildLastLoginConditions({ lastLoginStartDate, lastLoginEndDate, recentLogin }),
   ];
 
   if (filterConditions.length > 0) {
@@ -762,6 +922,9 @@ const getStudents = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  lastLoginStartDate,
+  lastLoginEndDate,
+  recentLogin,
   page = 1,
   limit = 10,
 }) => {
@@ -785,6 +948,9 @@ const getStudents = async ({
     internshipExp,
     fullTimeExp,
     openToWork,
+    lastLoginStartDate,
+    lastLoginEndDate,
+    recentLogin,
   });
 
   pipeline.push({
@@ -841,6 +1007,9 @@ const getStudentsForExport = async ({
   internshipExp,
   fullTimeExp,
   openToWork,
+  lastLoginStartDate,
+  lastLoginEndDate,
+  recentLogin,
 }) => {
   const pipeline = buildStudentPipeline({
     dateFilter,
@@ -860,6 +1029,9 @@ const getStudentsForExport = async ({
     internshipExp,
     fullTimeExp,
     openToWork,
+    lastLoginStartDate,
+    lastLoginEndDate,
+    recentLogin,
   });
 
   pipeline.push({

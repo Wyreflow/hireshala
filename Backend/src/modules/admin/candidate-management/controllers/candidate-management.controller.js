@@ -56,7 +56,10 @@ const getStudents = async (req, res, next) => {
       totalExp,
       internshipExp,
       fullTimeExp,
-      openToWork
+      openToWork,
+      lastLoginStartDate,
+      lastLoginEndDate,
+      recentLogin,
     } = req.query;
 
     const result =
@@ -81,7 +84,10 @@ const getStudents = async (req, res, next) => {
         totalExp,
         internshipExp,
         fullTimeExp,
-        openToWork
+        openToWork,
+        lastLoginStartDate,
+        lastLoginEndDate,
+        recentLogin,
       });
 
     return res.status(200).json({
@@ -125,7 +131,10 @@ const getStudentsForExport = async (
       totalExp,
       internshipExp,
       fullTimeExp,
-      openToWork
+      openToWork,
+      lastLoginStartDate,
+      lastLoginEndDate,
+      recentLogin,
     } = req.query;
 
     const students =
@@ -148,7 +157,10 @@ const getStudentsForExport = async (
         totalExp,
         internshipExp,
         fullTimeExp,
-        openToWork
+        openToWork,
+        lastLoginStartDate,
+        lastLoginEndDate,
+        recentLogin,
       });
 
     return res.status(200).json({

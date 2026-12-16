@@ -99,6 +99,9 @@ test("admin middleware maps sidebar section routers to their permission modules"
     ["/api/v1/admin/internship-profiles", "content-management"],
     ["/api/v1/admin/launchpad-profiles", "content-management"],
     ["/api/v1/admin/premium-opportunities", "job-posted-list"],
+    ["/api/v1/admin/student-accounts", "student-account-status"],
+    ["/api/v1/admin/student-management", "student-account-status"],
+    ["/api/v1/admin/user-management", "student-account-status"],
   ];
 
   for (const [baseUrl, module] of cases) {
@@ -325,4 +328,32 @@ test("access-management router contains the add, list, view, update, status and 
     (layer) => layer.route?.path === "/access-management" || layer.matchers?.[0]?.("/access-management"),
   );
   assert.ok(matchesAccessRoute);
+});
+
+test("selected-students permission is decoupled from job-posted-list", () => {
+  const selectedStudentsOnly = {
+    isActive: true,
+    status: "active",
+    permissions: [{ module: "selected-students", actions: ["view"] }],
+  };
+  const jobPostedOnly = {
+    isActive: true,
+    status: "active",
+    permissions: [{ module: "job-posted-list", actions: ["view", "edit"] }],
+  };
+
+  assert.doesNotThrow(() =>
+    assertSubAdminPermission(selectedStudentsOnly, "selected-students", "view"),
+  );
+  assert.throws(
+    () => assertSubAdminPermission(selectedStudentsOnly, "job-posted-list", "view"),
+    (err) => err?.statusCode === 403,
+  );
+  assert.throws(
+    () => assertSubAdminPermission(jobPostedOnly, "selected-students", "view"),
+    (err) => err?.statusCode === 403,
+  );
+  assert.doesNotThrow(() =>
+    assertSubAdminPermission(jobPostedOnly, "job-posted-list", "view"),
+  );
 });

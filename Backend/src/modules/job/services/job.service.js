@@ -34,6 +34,10 @@ import { findCompanyByRecruiterId } from "../../company/repositories/company.rep
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import { assertCanPostOpportunity } from "../../recruiter/helper/profileCompletion.helper.js";
 import {
+  notifyManagerOpportunityPosted,
+  shouldNotifyManagerOnOpportunitySubmit,
+} from "../events/opportunity.events.js";
+import {
   recordDeletedOpportunity,
   getDeletedThisMonthCount,
 } from "../../recruiter/services/deletedOpportunities.service.js";
@@ -215,6 +219,8 @@ export const createJobService = async (jobData, user) => {
     throw new ApiError(400, "Please register your company first");
   }
 
+  let recruiter = null;
+
   if (user.role === ROLES.ADMIN) {
     jobData.companyId = company._id;
     jobData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
@@ -223,10 +229,10 @@ export const createJobService = async (jobData, user) => {
     jobData.status = JOB_STATUS.PUBLISHED;
     jobData.publishedAt = new Date();
   } else {
-    const recruiter = await Recruiter.findOne({
+    recruiter = await Recruiter.findOne({
       userId: user.id,
     }).select(
-      "_id isAdminManaged isManagedHiringHr managedHiringHrId jobPostingLimit portalExpiry accountStatus personalEmail companyEmail firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo designation workLocation location planConfig deletedOpportunities"
+      "_id manager isAdminManaged isManagedHiringHr managedHiringHrId jobPostingLimit portalExpiry accountStatus personalEmail companyEmail firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo designation workLocation location planConfig deletedOpportunities"
     );
 
     if (!recruiter) {
@@ -243,7 +249,18 @@ export const createJobService = async (jobData, user) => {
 
   jobData.jobId = await generateJobId();
 
-  return await createJob(jobData);
+  const createdJob = await createJob(jobData);
+  if (recruiter && shouldNotifyManagerOnOpportunitySubmit(null, createdJob.status)) {
+    await notifyManagerOpportunityPosted({
+      recruiter,
+      recruiterId: recruiter._id,
+      opportunityType: "JOB",
+      opportunityId: createdJob._id,
+      title: createdJob.title,
+    });
+  }
+
+  return createdJob;
 };
 
 // ========== updateJob ========== //
@@ -304,7 +321,9 @@ export const updateJobService = async (jobId, updateData, user) => {
   try {
     const recruiter = await Recruiter.findOne({
       userId: user.id,
-    }).select("_id isAdminManaged isManagedHiringHr managedHiringHrId personalEmail companyEmail planConfig deletedOpportunities");
+    }).select(
+      "_id manager firstName lastName isAdminManaged isManagedHiringHr managedHiringHrId personalEmail companyEmail planConfig deletedOpportunities"
+    );
 
     if (!recruiter) {
       throw new ApiError(404, "Recruiter profile not found.");
@@ -412,7 +431,18 @@ export const updateJobService = async (jobId, updateData, user) => {
 
     delete updateData.jobId;
 
-    return await updateJob(jobId, updateData);
+    const updatedJob = await updateJob(jobId, updateData);
+    if (shouldNotifyManagerOnOpportunitySubmit(currentStatus, updatedJob?.status)) {
+      await notifyManagerOpportunityPosted({
+        recruiter,
+        recruiterId: recruiter._id,
+        opportunityType: "JOB",
+        opportunityId: updatedJob._id,
+        title: updatedJob.title,
+      });
+    }
+
+    return updatedJob;
   } catch (error) {
     logger.error("Failed to update job", {
       message: error.message,

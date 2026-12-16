@@ -99,7 +99,15 @@ await mock.module("../src/modules/auth/repositories/auth.repository.js", {
 await mock.module("../src/modules/auth/models/user.model.js", {
   defaultExport: {
     updateOne: async () => ({}),
-    findOne: async () => null,
+    findOne: () => {
+      const chain = {
+        sort: () => chain,
+        select: () => chain,
+        lean: async () => null,
+        then: (resolve, reject) => Promise.resolve(null).then(resolve, reject),
+      };
+      return chain;
+    },
     create: async (doc) => ({ _id: "user-1", ...doc }),
     findById: async () => null,
     findByIdAndUpdate: async () => null,
@@ -109,7 +117,15 @@ await mock.module("../src/modules/auth/models/user.model.js", {
 
 await mock.module("../src/modules/admin/settings/models/session.model.js", {
   defaultExport: {
-    findOne: async () => null,
+    findOne: () => {
+      const chain = {
+        sort: () => chain,
+        select: () => chain,
+        lean: async () => null,
+        then: (resolve, reject) => Promise.resolve(null).then(resolve, reject),
+      };
+      return chain;
+    },
     create: async (doc) => ({
       _id: "session-1",
       ...doc,

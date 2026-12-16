@@ -71,6 +71,11 @@ googleId: {
         default: null,
     },
 
+    passwordChangedAt: {
+        type: Date,
+        default: null,
+    },
+
     // Optional product-email choices managed from Account Settings.
     // Security, authentication, and payment emails are not controlled here.
     emailPreferences: {
@@ -179,6 +184,9 @@ userSchema.statics.saveStudentAccount = async function(user) {
         return;
     }
 
+    if (!this.isNew) {
+        this.passwordChangedAt = new Date(Date.now() - 1000);
+    }
 
     this.password = await bcrypt.hash(
         this.password,

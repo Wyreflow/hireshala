@@ -1,11 +1,16 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
-import corporateLaunchpadPaymentService from "../src/modules/premium/services/corporateLaunchpadPayment.service.js";
+const sendEnrollmentConfirmationEmail = async () => {};
+mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
+  namedExports: { sendEnrollmentConfirmationEmail },
+  defaultExport: { sendEnrollmentConfirmationEmail },
+});
+
 import paymentRepository from "../src/modules/payment/repositories/payment.repository.js";
 import paymentService from "../src/modules/payment/services/payment.service.js";
 import {
@@ -39,6 +44,13 @@ import {
   updateLaunchpadPaymentSchema,
 } from "../src/modules/admin/enrollment-management/validations/enrollment-management.validation.js";
 
+const { default: corporateLaunchpadPaymentService } = await import(
+  "../src/modules/premium/services/corporateLaunchpadPayment.service.js"
+);
+const enrollmentEmailService = (
+  await import("../src/services/enrollment-email.service.js")
+).default;
+
 const createMockRes = () => {
   const res = {
     statusCode: 200,
@@ -65,8 +77,14 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
   const origEnrollCreate = LaunchpadEnrollment.create;
   const origCounterUpdate = LaunchpadEnrollmentCounter.findOneAndUpdate;
+  const origSendEnrollmentEmail =
+    enrollmentEmailService.sendEnrollmentConfirmationSafely;
+  const sentEmails = [];
 
   try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async (data) => {
+      sentEmails.push(data);
+    };
     const userId = new mongoose.Types.ObjectId();
     const candidateId = new mongoose.Types.ObjectId();
     const appId = new mongoose.Types.ObjectId();
@@ -122,6 +140,9 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
     assert.strictEqual(String(createdPayload.candidateId), String(candidateId));
     assert.strictEqual(String(createdPayload.applicationId), String(appId));
     assert.match(createdPayload.enrollmentId, /^LPE-\d{4}-0007$/);
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].programName, "Corporate Launchpad");
+    assert.equal(String(sentEmails[0].userId), String(userId));
   } finally {
     paymentRepository.findPaymentByOrderId = origFindOrder;
     paymentService.verifyPayment = origVerify;
@@ -132,6 +153,101 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
     LaunchpadEnrollment.findOne = origEnrollFindOne;
     LaunchpadEnrollment.create = origEnrollCreate;
     LaunchpadEnrollmentCounter.findOneAndUpdate = origCounterUpdate;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
+  }
+});
+
+test("corporateLaunchpadPaymentService.verifyPayment locks admin PricingModel programFee on created LaunchpadEnrollment", async () => {
+  const origFindOrder = paymentRepository.findPaymentByOrderId;
+  const origVerify = paymentService.verifyPayment;
+  const origCandFindOne = Candidate.findOne;
+  const origAppFindOne = CorporateLaunchpadApplication.findOne;
+  const origAppInsertOne = CorporateLaunchpadApplication.collection.insertOne;
+  const origAppFindById = CorporateLaunchpadApplication.findById;
+  const origEnrollFindOne = LaunchpadEnrollment.findOne;
+  const origEnrollCreate = LaunchpadEnrollment.create;
+  const origCounterUpdate = LaunchpadEnrollmentCounter.findOneAndUpdate;
+  const origPricingFindOne = PricingModel.findOne;
+  const origSendEnrollmentEmail =
+    enrollmentEmailService.sendEnrollmentConfirmationSafely;
+  const sentEmails = [];
+
+  try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async (data) => {
+      sentEmails.push(data);
+    };
+    const userId = new mongoose.Types.ObjectId();
+    const candidateId = new mongoose.Types.ObjectId();
+    const appId = new mongoose.Types.ObjectId();
+
+    paymentRepository.findPaymentByOrderId = async () => ({
+      userId,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      paymentStatus: PAYMENT_STATUSES.PENDING,
+      razorpayOrderId: "order_lock_1",
+      amount: 6,
+      currency: "INR",
+    });
+
+    paymentService.verifyPayment = async () => ({
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+      razorpayOrderId: "order_lock_1",
+      razorpayPaymentId: "pay_lock_1",
+      amount: 6,
+      currency: "INR",
+    });
+
+    PricingModel.findOne = () => ({
+      lean: async () => ({
+        price: 131313,
+        registrationCharge: 6,
+        currency: "INR",
+      }),
+    });
+
+    Candidate.findOne = async () => ({ _id: candidateId, userId });
+    CorporateLaunchpadApplication.findOne = async () => null;
+    CorporateLaunchpadApplication.collection.insertOne = async () => ({
+      insertedId: appId,
+    });
+    CorporateLaunchpadApplication.findById = async () => ({
+      _id: appId,
+      candidateId,
+      applicationStatus: "SUBMITTED",
+    });
+
+    LaunchpadEnrollment.findOne = async () => null;
+    LaunchpadEnrollmentCounter.findOneAndUpdate = async () => ({ sequence: 8 });
+
+    let createdPayload = null;
+    LaunchpadEnrollment.create = async (data) => {
+      createdPayload = data;
+      return data;
+    };
+
+    await corporateLaunchpadPaymentService.verifyPayment(userId, {
+      razorpay_order_id: "order_lock_1",
+      razorpay_payment_id: "pay_lock_1",
+      razorpay_signature: "sig_lock_1",
+    });
+
+    assert.ok(createdPayload);
+    assert.strictEqual(createdPayload.totalFee, 131313);
+    assert.strictEqual(sentEmails.length, 1);
+    assert.strictEqual(sentEmails[0].totalFee, 131313);
+    assert.strictEqual(sentEmails[0].remainingAmount, 131307);
+  } finally {
+    paymentRepository.findPaymentByOrderId = origFindOrder;
+    paymentService.verifyPayment = origVerify;
+    Candidate.findOne = origCandFindOne;
+    CorporateLaunchpadApplication.findOne = origAppFindOne;
+    CorporateLaunchpadApplication.collection.insertOne = origAppInsertOne;
+    CorporateLaunchpadApplication.findById = origAppFindById;
+    LaunchpadEnrollment.findOne = origEnrollFindOne;
+    LaunchpadEnrollment.create = origEnrollCreate;
+    LaunchpadEnrollmentCounter.findOneAndUpdate = origCounterUpdate;
+    PricingModel.findOne = origPricingFindOne;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
   }
 });
 
@@ -141,8 +257,14 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
   const origCandFindOne = Candidate.findOne;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
+  const origSendEnrollmentEmail =
+    enrollmentEmailService.sendEnrollmentConfirmationSafely;
+  const sentEmails = [];
 
   try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async (data) => {
+      sentEmails.push(data);
+    };
     const userId = new mongoose.Types.ObjectId();
     const candidateId = new mongoose.Types.ObjectId();
     const appId = new mongoose.Types.ObjectId();
@@ -176,6 +298,7 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
     });
     assert.strictEqual(retryRes.paymentStatus, PAYMENT_STATUSES.SUCCESS);
     assert.strictEqual(appSaved, true);
+    assert.equal(sentEmails.length, 0, "an existing enrollment must not resend the email");
 
     // 2. Non-fatal error inside autoCreateEnrollmentOnPayment on new payment
     paymentRepository.findPaymentByOrderId = async () => ({
@@ -206,6 +329,7 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
     Candidate.findOne = origCandFindOne;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
     LaunchpadEnrollment.findOne = origEnrollFindOne;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
   }
 });
 

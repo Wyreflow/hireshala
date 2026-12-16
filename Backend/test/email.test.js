@@ -8,6 +8,20 @@ process.env.SMTP_USER = "";
 process.env.SMTP_PASS = "";
 
 const { sendMail, sendOtpEmail, sendWelcomeEmail } = await import("../src/services/email.service.js");
+const { default: logger } = await import("../src/config/logger.config.js");
+
+test("sendOtpEmail does not log plaintext OTP or recipient when mailer is not configured", async (t) => {
+  const loggedPayloads = [];
+  t.mock.method(logger, "info", (_message, meta) => {
+    loggedPayloads.push(JSON.stringify(meta || {}));
+  });
+
+  await sendOtpEmail("otpuser@example.com", "849201", 5);
+
+  const combined = loggedPayloads.join("\n");
+  assert.equal(combined.includes("849201"), false);
+  assert.equal(combined.includes("otpuser@example.com"), false);
+});
 
 test("sendMail generates an email without SMTP credentials", async () => {
   const result = await sendMail({

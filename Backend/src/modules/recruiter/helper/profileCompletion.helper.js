@@ -1,4 +1,5 @@
 import ApiError from "../../../utils/apiError.util.js";
+import { isManagedHiringRecruiter } from "../services/managedHiringLimits.service.js";
 
 /**
  * Completion rules for recruiter and company profiles.
@@ -59,7 +60,13 @@ export const calculateCompanyCompletion = (company) =>
  */
 export const getPostingEligibility = (recruiter, company) => {
   const recruiterCompletion = calculateRecruiterCompletion(recruiter);
-  const companyCompletion = calculateCompanyCompletion(company);
+  const isManagedHr = isManagedHiringRecruiter(
+    recruiter,
+    recruiter?.personalEmail || recruiter?.companyEmail || ""
+  );
+  const companyCompletion = isManagedHr
+    ? { completed: true, percentage: 100, incomplete: [] }
+    : calculateCompanyCompletion(company);
 
   const reasons = [];
   if (!recruiterCompletion.completed) {

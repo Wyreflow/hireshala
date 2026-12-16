@@ -22,6 +22,7 @@ import Payment, {
 } from "../../../payment/models/payment.model.js";
 import PremiumApplication from "../../../premium/models/premiumApplication.model.js";
 import { ensureEnrollmentAtomic } from "../../../premium/services/internshipProgramPayment.service.js";
+import PricingModel, { PRICING_KEYS } from "../../content-management/models/pricing-model.model.js";
 import logger from "../../../../config/logger.config.js";
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
@@ -110,6 +111,16 @@ export const createLaunchpadEnrollment = async (applicationId) => {
 
   const enrollmentId = await generateEnrollmentId();
 
+  let totalFee;
+  try {
+    const pricing = await PricingModel.findOne({
+      key: PRICING_KEYS.CAREER_LAUNCHPAD,
+    }).lean();
+    if (Number.isFinite(Number(pricing?.price)) && Number(pricing.price) > 0) {
+      totalFee = Number(pricing.price);
+    }
+  } catch (_) {}
+
   const enrollmentData = {
     enrollmentId,
     candidateId: application.candidateId,
@@ -118,6 +129,7 @@ export const createLaunchpadEnrollment = async (applicationId) => {
     status: "PENDING",
     startDate: null,
     completedAt: null,
+    ...(totalFee !== undefined ? { totalFee } : {}),
   };
 
   return enrollmentRepository.createLaunchpadEnrollment(

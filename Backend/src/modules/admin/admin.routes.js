@@ -95,24 +95,10 @@ router.use("/recruiters",
   recruiterRoutes
 );
 
-router.use("/recruiter-management",
-  (req, res, next) => {
-    const isManagedHr =
-      req.path.startsWith("/managed-hr") ||
-      req.url.startsWith("/managed-hr") ||
-      req.originalUrl?.includes("/managed-hr");
-
-    if (isManagedHr) {
-      return next();
-    }
-
-    return authMiddleware(req, res, (authError) => {
-      // Authentication failures must stop here (401), never fall through to the permission check.
-      if (authError) return next(authError);
-      if (req.user?.role === "admin" || req.user?.role === ROLES.ADMIN) return next();
-      return requireAdminModulePermission("recruiter-account-management")(req, res, next);
-    });
-  },
+router.use(
+  "/recruiter-management",
+  authMiddleware,
+  requireAdminModulePermission("recruiter-account-management"),
   recruiterManagementRoutes
 );
 
@@ -236,7 +222,7 @@ router.use("/vacancies",
 
 router.use("/selected-students",
   authMiddleware,
-  requireAdminModulePermission("job-posted-list"),
+  requireAdminModulePermission("selected-students"),
   selectedStudentsRoutes
 );
 

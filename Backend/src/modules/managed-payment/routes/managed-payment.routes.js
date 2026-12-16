@@ -1,6 +1,7 @@
 import express from "express";
 import managedPaymentController from "../controllers/managed-payment.controller.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { requireCompletedCandidateProfile } from "../../../middlewares/requireCompletedCandidateProfile.middleware.js";
 import { requireCandidate } from "../../application/permissions/application.permissions.js";
 
 const router = express.Router();
@@ -55,7 +56,7 @@ router.get("/quote", managedPaymentController.getQuote);
  *       201:
  *         description: Order created (id, amount in paise, currency)
  */
-router.post("/order", managedPaymentController.createOrder);
+router.post("/order", requireCompletedCandidateProfile, managedPaymentController.createOrder);
 
 /**
  * @swagger

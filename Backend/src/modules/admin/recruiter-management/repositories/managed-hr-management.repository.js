@@ -3,13 +3,17 @@ import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import User from "../../../auth/models/user.model.js";
+import Candidate from "../../../candidate/models/candidate.model.js";
 import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import Interview from "../../../interview/models/interview.model.js";
 import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/company.model.js";
 import ROLES from "../../../../constants/roles.constant.js";
+import { ACCOUNT_DELETED_CODE } from "../../../../constants/access.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { deleteRefreshToken } from "../../../../utils/refreshTokenRedis.util.js";
+import { emitSessionRevoked } from "../../../../utils/sessionEvents.util.js";
 import {
   isValidManagedHrEmail,
   normalizeEmail,
@@ -499,9 +503,12 @@ export const createManagedHrAccount = async (data = {}) => {
       await Company.create({
         organizationName: recruiter.companyName || "HireShala Managed Hiring",
         industry: "Human Resources / Staffing",
+        companySize: "51-200",
         officialEmail: normalizedEmail,
         contactNumber: mobile || "9876543210",
         location: "India",
+        headquartersLocation: "India",
+        fullAddress: "India",
         verificationStatus: COMPANY_VERIFICATION_STATUS?.VERIFIED || "VERIFIED",
         createdBy: recruiter._id,
         createdByModel: "Recruiter",
@@ -670,16 +677,26 @@ export const deleteManagedHrAccount = async (recruiterId) => {
 
   if (!recruiter) {
     // Check if it's an email or user ID
+    let deletedUser = null;
     if (String(recruiterId).includes("@")) {
-      await User.findOneAndDelete({ email: String(recruiterId).toLowerCase().trim() });
+      deletedUser = await User.findOneAndDelete({ email: String(recruiterId).toLowerCase().trim() });
     } else if (mongoose.isValidObjectId(recruiterId)) {
-      await User.findByIdAndDelete(recruiterId);
+      deletedUser = await User.findByIdAndDelete(recruiterId);
+    }
+    const targetUserId = deletedUser?._id || (mongoose.isValidObjectId(recruiterId) ? recruiterId : null);
+    if (targetUserId) {
+      await deleteRefreshToken(String(targetUserId));
+      emitSessionRevoked(String(targetUserId), ACCOUNT_DELETED_CODE);
     }
     return { id: String(recruiterId), success: true, message: "Account deleted" };
   }
 
   const userId = recruiter.userId;
   const email = (recruiter.personalEmail || "").toLowerCase().trim();
+  const revokedUserIds = new Set();
+  if (userId) {
+    revokedUserIds.add(String(userId));
+  }
 
   // Delete Recruiter record
   await Recruiter.findByIdAndDelete(recruiter._id);
@@ -689,9 +706,19 @@ export const deleteManagedHrAccount = async (recruiterId) => {
     await User.findByIdAndDelete(userId);
   }
   if (email) {
-    await User.findOneAndDelete({ email });
+    const emailUser = await User.findOneAndDelete({ email });
+    if (emailUser?._id) {
+      revokedUserIds.add(String(emailUser._id));
+    }
     // Also delete any auto-created Company
     await Company.deleteMany({ officialEmail: email });
+  }
+
+  await Promise.all(
+    Array.from(revokedUserIds).map((id) => deleteRefreshToken(id))
+  );
+  for (const id of revokedUserIds) {
+    emitSessionRevoked(id, ACCOUNT_DELETED_CODE);
   }
 
   return { id: recruiter._id.toString(), success: true, message: "Account deleted permanently" };
@@ -811,13 +838,34 @@ export const findManagedHrActivity = async () => {
 
   const [applications, interviews] = await Promise.all([
     Application.find(opportunityMatch)
-      .populate("candidateId", "email firstName lastName")
+      .populate("candidateId", "email firstName lastName studentId")
       .sort({ createdAt: -1 })
       .lean(),
     Interview.find(opportunityMatch)
       .select("jobId internshipId candidateId applicationId status")
       .lean(),
   ]);
+
+  const candidateUserIds = Array.from(
+    new Set(
+      applications
+        .map((app) => (app.candidateId?._id || app.candidateId)?.toString())
+        .filter(Boolean)
+    )
+  );
+
+  const candidateProfiles = candidateUserIds.length
+    ? await Candidate.find({ userId: { $in: candidateUserIds } })
+        .select("userId firstName lastName personal.contactNumber personal.whatsappNumber")
+        .lean()
+    : [];
+
+  const candidateProfileMap = new Map();
+  candidateProfiles.forEach((profile) => {
+    if (profile.userId) {
+      candidateProfileMap.set(profile.userId.toString(), profile);
+    }
+  });
 
   const interviewStatusMap = new Map();
   interviews.forEach((iv) => {
@@ -843,13 +891,24 @@ export const findManagedHrActivity = async () => {
       : null;
 
     const candidate = app.candidateId || {};
+    const oppId = (app.jobId || app.internshipId)?.toString();
+    const candId = (app.candidateId?._id || app.candidateId)?.toString();
+    const profile = candId ? candidateProfileMap.get(candId) : null;
+
     const candidateName =
-      `${candidate.firstName || ""} ${candidate.lastName || ""}`.trim() ||
+      `${candidate.firstName || profile?.firstName || ""} ${candidate.lastName || profile?.lastName || ""}`.trim() ||
       candidate.email?.split("@")[0] ||
       `Student-${app._id.toString().slice(-4)}`;
 
-    const oppId = (app.jobId || app.internshipId)?.toString();
-    const candId = (app.candidateId?._id || app.candidateId)?.toString();
+    const resolvedStudentId =
+      candidate.studentId ||
+      (candId ? `HS${candId.slice(-6).toUpperCase()}` : "");
+    const resolvedEmail = candidate.email || "";
+    const resolvedMobile =
+      profile?.personal?.contactNumber ||
+      profile?.personal?.whatsappNumber ||
+      "";
+
     const resolvedInterviewStatus =
       interviewStatusMap.get(app._id.toString()) ||
       (oppId && candId ? interviewStatusMap.get(`${oppId}:${candId}`) : null) ||
@@ -859,12 +918,15 @@ export const findManagedHrActivity = async () => {
       id: app._id.toString(),
       sNo: idx + 1,
       txnId: `TXN-${app._id.toString().slice(-5).toUpperCase()}`,
+      studentId: resolvedStudentId,
       studentName: candidateName,
+      email: resolvedEmail,
+      mobile: resolvedMobile,
       jobRole: jobInfo?.title || "Opportunity",
       category: jobInfo?.category || (app.applicationType === "JOB" ? "Fresher jobs" : "Internships"),
       assignedHr: jobInfo?.hrName || "HR Recruiter",
       payment: 299,
-      formattedPayment: "Ã¢â€šÂ¹299",
+      formattedPayment: "₹299",
       dateTime: app.createdAt ? new Date(app.createdAt).toISOString().replace("T", " ").slice(0, 16) : "",
       upiId: candidate.email ? `${candidate.email.split("@")[0]}@upi` : `user${idx + 1}@upi`,
       paymentMethod: "UPI",

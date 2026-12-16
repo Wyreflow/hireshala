@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import crypto from "node:crypto";
+import Manager from "../../admin/hrmanager-management/models/manager.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import { NOTIFICATION_TYPES } from "../../notification/models/notification.model.js";
 import { createNotification } from "../../notification/services/notification.service.js";
@@ -252,3 +253,91 @@ export const notifyRecruiterPostRecheck = async (params) =>
     actionVerb: "recheck",
     notificationType: NOTIFICATION_TYPES.OPPORTUNITY_RECHECK,
   });
+
+const SUBMITTED_OPPORTUNITY_STATUSES = new Set(["PUBLISHED", "UNDER_REVIEW"]);
+const NON_SUBMITTED_OPPORTUNITY_STATUSES = new Set(["DRAFT", "PENDING_PAYMENT"]);
+
+/**
+ * Determines whether creating or updating an opportunity represents a new submission for manager notification.
+ */
+export const shouldNotifyManagerOnOpportunitySubmit = (previousStatus, nextStatus) => {
+  if (!SUBMITTED_OPPORTUNITY_STATUSES.has(nextStatus)) {
+    return false;
+  }
+  return !previousStatus || NON_SUBMITTED_OPPORTUNITY_STATUSES.has(previousStatus);
+};
+
+const formatRecruiterNotificationActor = (recruiter) => {
+  const fullName = [recruiter?.firstName, recruiter?.lastName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const hrId = String(recruiter?.managedHiringHrId || "").trim();
+
+  if (fullName && hrId) {
+    return `${fullName} (${hrId})`;
+  }
+  return fullName || hrId || "An assigned HR recruiter";
+};
+
+const resolveRecruiterForManagerNotification = async (recruiter, recruiterId) => {
+  if (recruiter && recruiter.manager !== undefined) {
+    return recruiter;
+  }
+  return Recruiter.findById(recruiterId)
+    .select("manager firstName lastName managedHiringHrId")
+    .lean();
+};
+
+/**
+ * Sends a non-blocking in-app notification to the assigned Manager when an HR recruiter submits an opportunity.
+ */
+export const notifyManagerOpportunityPosted = async ({
+  recruiter = null,
+  recruiterId,
+  opportunityType,
+  opportunityId,
+  title,
+}) => {
+  try {
+    const resolvedRecruiterId = recruiter?._id || recruiterId;
+    if (!resolvedRecruiterId || !opportunityId) return;
+
+    const recruiterDoc = await resolveRecruiterForManagerNotification(
+      recruiter,
+      resolvedRecruiterId,
+    );
+    if (!recruiterDoc?.manager) return;
+
+    const manager = await Manager.findById(recruiterDoc.manager).select("userId").lean();
+    if (!manager?.userId) return;
+
+    const normalizedType =
+      String(opportunityType || "").toUpperCase() === "INTERNSHIP" ? "INTERNSHIP" : "JOB";
+    const label = normalizedType === "INTERNSHIP" ? "internship" : "job";
+    const capitalized = normalizedType === "INTERNSHIP" ? "Internship" : "Job";
+    const trimmedTitle = String(title || `Untitled ${label}`).trim();
+    const actor = formatRecruiterNotificationActor(recruiterDoc);
+    const message = `${actor} posted "${trimmedTitle}".`.slice(0, 500);
+
+    await createNotification({
+      recipient: manager.userId,
+      title: `New ${capitalized} Opportunity Posted`,
+      message,
+      type: NOTIFICATION_TYPES.OPPORTUNITY_POSTED,
+      metadata: {
+        opportunityId: String(opportunityId),
+        opportunityType: normalizedType,
+        title: trimmedTitle,
+        hrId: String(recruiterDoc.managedHiringHrId || "").trim(),
+        recruiterId: String(resolvedRecruiterId),
+      },
+    });
+  } catch (error) {
+    logger.warn("Failed to notify manager about posted opportunity", {
+      opportunityType,
+      opportunityId: String(opportunityId),
+      message: error.message,
+    });
+  }
+};

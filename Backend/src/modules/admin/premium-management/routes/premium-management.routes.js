@@ -8,6 +8,7 @@ import {
 import { validate } from "../../../../middlewares/validate.middleware.js";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 
 
 const router = express.Router();
@@ -292,6 +293,7 @@ router.get(
  */
 router.get(
   "/enquiries/premium-internship/export",
+  requireExportCsvPermission,
   premiumManagementController.exportPremiumInternshipEnquiries
 );
 
@@ -620,6 +622,7 @@ router.get(
  */
 router.get(
   "/enquiries/corporate-launchpad/export",
+  requireExportCsvPermission,
   premiumManagementController.exportCorporateLaunchpadEnquiries
 );
 
@@ -822,6 +825,7 @@ router.get(
  */
 router.get(
   "/enquiries/contact-us/export",
+  requireExportCsvPermission,
   premiumManagementController.exportContactUsEnquiries
 );
 

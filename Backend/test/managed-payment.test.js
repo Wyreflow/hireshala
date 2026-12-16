@@ -55,6 +55,54 @@ const restore = () => {
   applicationRepository.findExistingApplication = originals.findExistingApplication;
 };
 
+const completeCandidate = (overrides = {}) => ({
+  _id: "64b0000000000000000000c1",
+  userId: USER_ID,
+  firstName: "Asha",
+  lastName: "Rao",
+  personal: {
+    gender: "Female",
+    contactNumber: "9876543210",
+    whatsappNumber: "9876543210",
+    currentAddress: {
+      addressLine1: "12 MG Road",
+      city: "Bengaluru",
+      state: "Karnataka",
+      pincode: "560001",
+    },
+    permanentAddress: { sameAsCurrent: true },
+  },
+  academics: {
+    schoolEducation: {
+      tenth: { percentageRange: "80-90%" },
+      twelfthOrDiploma: { type: "12th", percentageRange: "80-90%" },
+    },
+    higherEducation: {
+      collegeName: "ABC Institute",
+      collegeLocation: "Bengaluru",
+      degree: "B.Tech",
+      branch: "CSE",
+      passingYear: 2025,
+    },
+  },
+  experience: {
+    workingExperience: "Fresher",
+    totalExperience: "Fresher",
+    hasInternshipExperience: false,
+    hasFullTimeExperience: false,
+  },
+  preferences: {
+    preferredJobTypes: ["Full-Time"],
+    preferredLocations: ["Bengaluru"],
+    preferredRoles: ["Software Engineer"],
+    workMode: ["Hybrid"],
+  },
+  resume: { url: "https://example.com/resume.pdf" },
+  profileCompletionPercentage: 100,
+  profileCompleted: true,
+  ...overrides,
+});
+
 let lastPaidQuery = null;
 const setup = ({
   job = { _id: JOB_ID, status: "PUBLISHED", postedByType: "MANAGED_BY_HIRESHALA", applicationEndDate: future() },
@@ -66,7 +114,18 @@ const setup = ({
 } = {}) => {
   Job.findById = () => thenable(job);
   Internship.findById = () => thenable(internship);
-  Candidate.findOne = () => thenable(completion === null ? null : { profileCompletionPercentage: completion });
+  Candidate.findOne = () =>
+    thenable(
+      completion === null
+        ? null
+        : completion >= 100
+          ? completeCandidate({ profileCompletionPercentage: completion, profileCompleted: true })
+          : completeCandidate({
+              profileCompletionPercentage: completion,
+              profileCompleted: false,
+              resume: null,
+            }),
+    );
   PricingModel.findOne = () => ({ lean: async () => (price === null ? null : { price, currency: "INR" }) });
   paymentRepository.findSuccessfulPayment = async (query) => {
     lastPaidQuery = query;
@@ -155,12 +214,12 @@ test("order: internship works too", async (t) => {
   assert.equal(lastPaidQuery.moduleType, PAYMENT_MODULES.INTERNSHIP);
 });
 
-test("order: low profile completion is blocked before any charge", async (t) => {
+test("order: incomplete profile is blocked with 403 PROFILE_INCOMPLETE before any charge", async (t) => {
   t.after(restore);
   setup({ completion: 40 });
   let called = false;
   paymentService.createPaymentOrder = async () => { called = true; };
-  await rejectsWith(managedPaymentService.createOrder(USER_ID, jobRef), 400, "PROFILE_INCOMPLETE");
+  await rejectsWith(managedPaymentService.createOrder(USER_ID, jobRef), 403, "PROFILE_INCOMPLETE");
   assert.equal(called, false);
 });
 

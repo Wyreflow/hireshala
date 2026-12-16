@@ -121,8 +121,9 @@ router.get(
  *               success: true
  *               data:
  *                 totalApplications: 10
- *                 jobApplications: 6
- *                 internshipApplications: 4
+ *                 jobApplications: 5
+ *                 internshipApplications: 3
+ *                 managedHiringApplications: 2
  *       401:
  *         description: Unauthorized
  *       500:

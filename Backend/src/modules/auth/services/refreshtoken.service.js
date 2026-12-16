@@ -17,7 +17,14 @@ import {
 } from "../../../utils/refreshTokenRedis.util.js";
 
 import ROLES from "../../../constants/roles.constant.js";
-import { verifyRecruiterPortalExpiry } from "../../admin/recruiter-management/services/recruiter-access.service.js";
+import {
+  ACCOUNT_DELETED_CODE,
+  RECRUITER_DELETED_MESSAGE,
+} from "../../../constants/access.constant.js";
+import {
+  getAccessBlockMessage,
+  verifyRecruiterPortalExpiry,
+} from "../../admin/recruiter-management/services/recruiter-access.service.js";
 
 import Session from "../../admin/settings/models/session.model.js";
 
@@ -41,7 +48,11 @@ const handleAdminRefreshToken = async (
     );
   }
 
-  const session = await Session.findById(sessionId);
+  const sessionQuery = Session.findById(sessionId);
+  const session =
+    typeof sessionQuery?.select === "function"
+      ? await sessionQuery.select("+refreshTokenHash")
+      : await sessionQuery;
 
   if (!session) {
     throw new ApiError(
@@ -181,6 +192,14 @@ export const refreshTokenService = async (refreshToken) => {
 
   const user = await findUserById(decoded.id);
   if (!user) {
+    if (decoded?.role === ROLES.RECRUITER && decoded?.id) {
+      await deleteRefreshToken(String(decoded.id));
+      throw new ApiError(
+        403,
+        RECRUITER_DELETED_MESSAGE,
+        ACCOUNT_DELETED_CODE,
+      );
+    }
     throw new ApiError(
       404,
       "User not found",
@@ -189,6 +208,22 @@ export const refreshTokenService = async (refreshToken) => {
   }
 
   if (!user.isActive) {
+    if (user.role === ROLES.RECRUITER) {
+      await deleteRefreshToken(user._id.toString());
+      const accessMessage = await getAccessBlockMessage(user._id);
+      if (accessMessage === RECRUITER_DELETED_MESSAGE) {
+        throw new ApiError(
+          403,
+          RECRUITER_DELETED_MESSAGE,
+          ACCOUNT_DELETED_CODE,
+        );
+      }
+      throw new ApiError(
+        403,
+        accessMessage || "Account is disabled",
+        "ACCOUNT_DISABLED",
+      );
+    }
     throw new ApiError(
       403,
       "Account is disabled",

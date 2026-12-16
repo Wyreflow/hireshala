@@ -12,6 +12,10 @@ import {
   skillsUpdateSchema,
 } from "../validations/candidate.validation.js";
 import { uploadSingle } from "../../../middlewares/upload.middleware.js";
+import {
+  signupRateLimiter,
+  uploadRateLimiter,
+} from "../../../middlewares/rateLimiter.middleware.js";
 const router = Router();
 //router.use(authenticate, requireCandidate);
 
@@ -69,6 +73,7 @@ const router = Router();
  */
 router.post(
   "/signup",
+  signupRateLimiter,
   validate(candidateSignupSchema),
   candidateController.signupCandidate,
 );
@@ -383,7 +388,10 @@ router.patch(
 // Resume
 const optionalResumeUpload = (req, res, next) => {
   if (req.is("multipart/form-data")) {
-    return uploadSingle("resume")(req, res, next);
+    return uploadRateLimiter(req, res, (err) => {
+      if (err) return next(err);
+      return uploadSingle("resume")(req, res, next);
+    });
   }
   next();
 };

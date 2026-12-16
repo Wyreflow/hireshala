@@ -1,5 +1,3 @@
-import mongoose from "mongoose";
-
 import { ROLES } from "../../../../constants/roles.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
 
@@ -11,6 +9,7 @@ import {
 import {
   generateManagerID,
   createManager as createManagerDocument,
+  deleteUserById,
   findAllManagersWithStats,
   getManagerStats as fetchManagerStats,
   getManagerWithAssignedHrs,
@@ -23,94 +22,83 @@ import {
   setHrTarget as setHrTargetRepo,
   getTargetHistory as getTargetHistoryRepo,
   getHrJobPosts as getHrJobPostsRepo,
+  getManagedOpportunityById as getManagedOpportunityByIdRepo,
 } from "../repositories/manager.repository.js";
 
 const createManager = async (data) => {
-  const session = await mongoose.startSession();
-
   try {
-    let managerResponse;
+    // 1. Check whether email already exists
+    const existingUser = await findUserByEmail(data.email);
 
-    await session.withTransaction(async () => {
-      // 1. Check whether email already exists
-      const existingUser = await findUserByEmail(
-        data.email,
-        session
+    if (existingUser) {
+      throw new ApiError(
+        409,
+        "An account with this email already exists",
+        "EMAIL_ALREADY_EXISTS"
       );
+    }
 
-      if (existingUser) {
-        throw new ApiError(
-          409,
-          "An account with this email already exists",
-          "EMAIL_ALREADY_EXISTS"
-        );
-      }
-
-      // 2. Generate unique Manager ID
-      const managerID = await generateManagerID(session);
-
-      // 3. Create User account
-      const user = await createUser(
-        {
-          email: data.email,
-          password: data.password,
-          role: ROLES.MANAGER,
-          provider: "LOCAL",
-          isEmailVerified: true,
-          isActive: (data.status || "active").toLowerCase() === "active",
-        },
-        session
-      );
-
-      // 4. Create Manager profile
-      const manager = await createManagerDocument(
-        {
-          userId: user._id,
-          managerID,
-          fullName: data.fullName || data.name,
-          mobileNumber: data.mobileNumber || data.mobile,
-          expiryDate: data.expiryDate && data.expiryDate !== "No expiry"
-            ? new Date(`${data.expiryDate}T00:00:00.000Z`)
-            : null,
-        },
-        session
-      );
-
-      // 5. Construct a safe response matching frontend structure
-      managerResponse = {
-        _id: manager._id,
-        userId: user._id,
-        id: manager.managerID,
-        managerID: manager.managerID,
-        name: manager.fullName,
-        fullName: manager.fullName,
-        email: user.email,
-        mobile: manager.mobileNumber,
-        mobileNumber: manager.mobileNumber,
-        status: user.isActive ? "Active" : "Inactive",
-        accountCreated: new Date(manager.createdAt).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
-        createdAt: manager.createdAt,
-        expiryDate: manager.expiryDate
-          ? new Date(manager.expiryDate).toLocaleDateString("en-GB", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
-          : "No expiry",
-        lastActive: "Active recently",
-        assignedHrs: 0,
-        totalApplications: "0",
-        today: "0",
-        thisMonth: "0",
-        thisYear: "0",
-      };
+    // 2. Create User account
+    const user = await createUser({
+      email: data.email,
+      password: data.password,
+      role: ROLES.MANAGER,
+      provider: "LOCAL",
+      isEmailVerified: true,
+      isActive: (data.status || "active").toLowerCase() === "active",
     });
 
-    return managerResponse;
+    // 3. Generate Manager ID and create Manager profile (clean up user on failure)
+    let manager;
+    try {
+      const managerID = await generateManagerID();
+
+      manager = await createManagerDocument({
+        userId: user._id,
+        managerID,
+        fullName: data.fullName || data.name,
+        mobileNumber: data.mobileNumber || data.mobile,
+        expiryDate: data.expiryDate && data.expiryDate !== "No expiry"
+          ? new Date(`${data.expiryDate}T00:00:00.000Z`)
+          : null,
+      });
+    } catch (profileError) {
+      await deleteUserById(user._id).catch(() => {});
+      throw profileError;
+    }
+
+    // 4. Construct a safe response matching frontend structure
+    return {
+      _id: manager._id,
+      userId: user._id,
+      id: manager.managerID,
+      managerID: manager.managerID,
+      name: manager.fullName,
+      fullName: manager.fullName,
+      email: user.email,
+      mobile: manager.mobileNumber,
+      mobileNumber: manager.mobileNumber,
+      status: user.isActive ? "Active" : "Inactive",
+      accountCreated: new Date(manager.createdAt).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }),
+      createdAt: manager.createdAt,
+      expiryDate: manager.expiryDate
+        ? new Date(manager.expiryDate).toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "No expiry",
+      lastActive: "Active recently",
+      assignedHrs: 0,
+      totalApplications: "0",
+      today: "0",
+      thisMonth: "0",
+      thisYear: "0",
+    };
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -125,8 +113,6 @@ const createManager = async (data) => {
     }
 
     throw error;
-  } finally {
-    await session.endSession();
   }
 };
 
@@ -207,6 +193,10 @@ const getHrJobPosts = async (hrId, options = {}) => {
   return getHrJobPostsRepo(hrId, options);
 };
 
+const getManagedOpportunityById = async (opportunityType, opportunityId, options = {}) => {
+  return getManagedOpportunityByIdRepo(opportunityType, opportunityId, options);
+};
+
 export default {
   createManager,
   getAllManagers,
@@ -221,4 +211,5 @@ export default {
   setHrTarget,
   getTargetHistory,
   getHrJobPosts,
+  getManagedOpportunityById,
 };

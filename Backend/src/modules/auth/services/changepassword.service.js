@@ -2,7 +2,8 @@
 
 
 import {
-    findUserByIdWithPassword
+    findUserByIdWithPassword,
+    updatePasswordAndClearToken,
 } from "../repositories/auth.repository.js";
 import { createNotification } from "../../notification/services/notification.service.js";
 import { NOTIFICATION_TYPES } from "../../notification/models/notification.model.js";
@@ -92,10 +93,10 @@ if(user.provider === "GOOGLE"){
 
 
 
-    user.password = newPassword;
-
-
-    await user.save();
+    await updatePasswordAndClearToken(
+        user,
+        newPassword
+    );
 
     await createNotification({
         recipient: user._id,

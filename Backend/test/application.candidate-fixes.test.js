@@ -1,12 +1,35 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
+process.env.FRONTEND_URL = "https://hireshala.example";
+
+const emailState = { messages: [], error: null };
+const loggerState = { errors: [] };
+const sendMail = async (message) => {
+  emailState.messages.push(message);
+  if (emailState.error) throw emailState.error;
+};
+const sendWelcomeEmail = async () => {};
+
+mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
+  namedExports: { sendMail, sendWelcomeEmail },
+  defaultExport: { sendMail, sendWelcomeEmail },
+});
+
+mock.module(new URL("../src/config/logger.config.js", import.meta.url).href, {
+  defaultExport: {
+    error: (...args) => loggerState.errors.push(args),
+    warn: () => {},
+    info: () => {},
+  },
+});
 
 const { default: Candidate } = await import(
   "../src/modules/candidate/models/candidate.model.js"
 );
+const { default: User } = await import("../src/modules/auth/models/user.model.js");
 const { default: Job } = await import("../src/modules/job/models/job.model.js");
 const { default: Internship } = await import(
   "../src/modules/internship/models/internship.model.js"
@@ -19,6 +42,9 @@ const { default: Notification } = await import(
 );
 const applicationRepository = await import(
   "../src/modules/application/repositories/application.repository.js"
+);
+const { default: paymentRepository } = await import(
+  "../src/modules/payment/repositories/payment.repository.js"
 );
 const { default: managedPaymentService } = await import(
   "../src/modules/managed-payment/services/managed-payment.service.js"
@@ -46,16 +72,24 @@ const queryResult = (value) => ({
 const createApplyMocks = ({ candidateProfile, job = null, internship = null }) => {
   const originals = {
     candidateFindOne: Candidate.findOne,
+    userFindById: User.findById,
     jobFindOne: Job.findOne,
     internshipFindOne: Internship.findOne,
     notificationCreate: Notification.create,
     findExistingApplication: applicationRepository.default.findExistingApplication,
     createApplication: applicationRepository.default.createApplication,
+    findSuccessfulPayment: paymentRepository.findSuccessfulPayment,
     assertPaymentCompleted: managedPaymentService.assertPaymentCompleted,
   };
   const calls = {};
+  emailState.messages = [];
+  emailState.error = null;
+  loggerState.errors = [];
 
   Candidate.findOne = async () => candidateProfile;
+  User.findById = () => ({
+    select: async () => ({ email: "student@example.com" }),
+  });
   Job.findOne = (filter) => {
     calls.jobFilter = filter;
     return queryResult(job);
@@ -73,27 +107,33 @@ const createApplyMocks = ({ candidateProfile, job = null, internship = null }) =
     calls.applicationData = data;
     return {
       _id: "application-id",
+      applicationCode: "APP-26-01",
       status: "APPLIED",
       ...data,
     };
   };
   managedPaymentService.assertPaymentCompleted = async () => {};
+  paymentRepository.findSuccessfulPayment = async () => null;
 
   return {
     calls,
     restore() {
       Candidate.findOne = originals.candidateFindOne;
+      User.findById = originals.userFindById;
       Job.findOne = originals.jobFindOne;
       Internship.findOne = originals.internshipFindOne;
       Notification.create = originals.notificationCreate;
       applicationRepository.default.findExistingApplication = originals.findExistingApplication;
       applicationRepository.default.createApplication = originals.createApplication;
+      paymentRepository.findSuccessfulPayment = originals.findSuccessfulPayment;
       managedPaymentService.assertPaymentCompleted = originals.assertPaymentCompleted;
     },
   };
 };
 
 const completeCandidateProfile = (overrides = {}) => ({
+  firstName: "Ria",
+  lastName: "Patel",
   profileCompletionPercentage: 80,
   resume: { url: "https://example.com/resume.pdf" },
   ...overrides,
@@ -113,7 +153,13 @@ const assertOpenJobQuery = (query, jobId) => {
 test("CAND-06: complete candidate profile proceeds to application creation", async () => {
   const mocks = createApplyMocks({
     candidateProfile: completeCandidateProfile(),
-    job: { _id: "job-id", applicationEndDate: new Date(Date.now() + 60_000) },
+    job: {
+      _id: "job-id",
+      title: "Software Engineer",
+      companyId: { organizationName: "Example Corp" },
+      postedByType: "RECRUITER",
+      applicationEndDate: new Date(Date.now() + 60_000),
+    },
   });
 
   try {
@@ -124,6 +170,16 @@ test("CAND-06: complete candidate profile proceeds to application creation", asy
 
     assert.equal(application._id, "application-id");
     assert.equal(mocks.calls.applicationData.candidateId, "candidate-id");
+    assert.equal(emailState.messages.length, 1);
+    assert.equal(emailState.messages[0].to, "student@example.com");
+    assert.match(emailState.messages[0].html, /Software Engineer/);
+    assert.match(emailState.messages[0].html, /Example Corp/);
+    assert.match(emailState.messages[0].html, /Application ID: APP-26-01/);
+    assert.match(emailState.messages[0].html, /this Job opportunity/);
+    assert.match(
+      emailState.messages[0].html,
+      /href="https:\/\/hireshala\.example\/student\/applications"/,
+    );
   } finally {
     mocks.restore();
   }
@@ -249,6 +305,33 @@ test("CAND: notification failure does not turn a saved application into a failed
   }
 });
 
+test("CAND: email delivery failure does not turn a saved application into a failed response", async () => {
+  const mocks = createApplyMocks({
+    candidateProfile: completeCandidateProfile(),
+    job: {
+      _id: "job-id",
+      title: "Premium Analyst",
+      companyId: { organizationName: "HireShala" },
+      postedByType: "MANAGED_BY_HIRESHALA",
+      isManaged: true,
+    },
+  });
+  emailState.error = new Error("SMTP unavailable");
+
+  try {
+    const application = await applicationService.applyForOpportunity("candidate-id", {
+      applicationType: "JOB",
+      jobId: "job-id",
+    });
+
+    assert.equal(application._id, "application-id");
+    assert.match(emailState.messages[0].html, /Hireshala Premium Opportunities/);
+    assert.equal(loggerState.errors.length, 1);
+  } finally {
+    mocks.restore();
+  }
+});
+
 test("CAND: invalid application IDs return a structured not-found error", async () => {
   let forwardedError;
 
@@ -268,7 +351,11 @@ test("CAND: invalid application IDs return a structured not-found error", async 
 test("CAND-07: internship applications keep their existing public availability check", async () => {
   const mocks = createApplyMocks({
     candidateProfile: completeCandidateProfile(),
-    internship: { _id: "internship-id" },
+    internship: {
+      _id: "internship-id",
+      title: "Product Design Intern",
+      companyId: { organizationName: "Example Studio" },
+    },
   });
 
   try {
@@ -282,6 +369,8 @@ test("CAND-07: internship applications keep their existing public availability c
     assert.equal(mocks.calls.internshipFilter.status, "PUBLISHED");
     assert.equal(mocks.calls.internshipFilter.isActive, true);
     assert.equal(mocks.calls.applicationData.internshipId, "internship-id");
+    assert.match(emailState.messages[0].html, /this Internship opportunity/);
+    assert.match(emailState.messages[0].html, /Product Design Intern/);
   } finally {
     mocks.restore();
   }
@@ -444,6 +533,125 @@ test("student applications populate jobId.status and internshipId.status in list
   } finally {
     Application.find = originals.applicationFind;
     Application.findOne = originals.applicationFindOne;
+    Application.countDocuments = originals.applicationCount;
+    Candidate.findOne = originals.candidateFindOne;
+  }
+});
+
+test("CAND-12: application summary counts managed job and internship applications under managedHiringApplications", async () => {
+  const originals = {
+    aggregate: Application.aggregate,
+  };
+  let seenPipeline;
+  const candidateId = "507f1f77bcf86cd799439011";
+
+  Application.aggregate = async (pipeline) => {
+    seenPipeline = pipeline;
+    return [
+      {
+        applicationType: "JOB",
+        job: { isManaged: false, postedByType: "POSTED_DIRECTLY_BY_COMPANY", badge: "Posted Directly by Company" },
+      },
+      {
+        applicationType: "JOB",
+        job: { isManaged: true, postedByType: "MANAGED_BY_HIRESHALA", badge: "Managed by Hireshala" },
+      },
+      {
+        applicationType: "INTERNSHIP",
+        internship: { isManaged: true, postedByType: "MANAGED_BY_HIRESHALA", badge: "Posted Directly by Company" },
+      },
+      {
+        applicationType: "INTERNSHIP",
+        internship: { isManaged: false, postedByType: "POSTED_DIRECTLY_BY_COMPANY", badge: "Posted Directly by Company" },
+      },
+      {
+        applicationType: "INTERNSHIP",
+        internship: { badge: "Managed by Hireshala" },
+      },
+    ];
+  };
+
+  try {
+    const emptySummary = await applicationService.getApplicationSummary("not-an-id");
+    assert.deepEqual(emptySummary, {
+      totalApplications: 0,
+      jobApplications: 0,
+      internshipApplications: 0,
+      managedHiringApplications: 0,
+    });
+
+    const summary = await applicationService.getApplicationSummary(candidateId);
+
+    assert.equal(String(seenPipeline[0].$match.candidateId), candidateId);
+    assert.equal(seenPipeline[1].$lookup.from, "jobs");
+    assert.equal(seenPipeline[2].$lookup.from, "internships");
+    assert.deepEqual(summary, {
+      totalApplications: 5,
+      jobApplications: 1,
+      internshipApplications: 1,
+      managedHiringApplications: 3,
+    });
+  } finally {
+    Application.aggregate = originals.aggregate;
+  }
+});
+
+test("CAND-12: getApplications populates managed opportunity fields and exposes isManaged flag", async () => {
+  const originals = {
+    applicationFind: Application.find,
+    applicationCount: Application.countDocuments,
+    candidateFindOne: Candidate.findOne,
+  };
+  const populateArgs = [];
+  Application.find = () => ({
+    sort() { return this; },
+    skip() { return this; },
+    limit() { return this; },
+    populate(arg) {
+      populateArgs.push(arg);
+      return this;
+    },
+    lean: async () => [
+      {
+        _id: "app-managed-job",
+        applicationType: "JOB",
+        jobId: {
+          _id: "job-1",
+          title: "Premium Engineer",
+          isManaged: true,
+          postedByType: "MANAGED_BY_HIRESHALA",
+          badge: "Managed by Hireshala",
+        },
+      },
+      {
+        _id: "app-direct-intern",
+        applicationType: "INTERNSHIP",
+        internshipId: {
+          _id: "int-1",
+          title: "Direct Intern",
+          isManaged: false,
+          postedByType: "POSTED_DIRECTLY_BY_COMPANY",
+        },
+      },
+    ],
+  });
+  Application.countDocuments = async () => 2;
+  Candidate.findOne = () => ({
+    select() { return this; },
+    lean: async () => null,
+  });
+
+  try {
+    const result = await applicationService.getApplications("candidate-id", undefined, 1, 100);
+
+    assert.match(populateArgs[1].select, /\bisManaged\b/);
+    assert.match(populateArgs[1].select, /\bpostedByType\b/);
+    assert.match(populateArgs[2].select, /\bisManaged\b/);
+    assert.match(populateArgs[2].select, /\bpostedByType\b/);
+    assert.equal(result.applications[0].isManaged, true);
+    assert.equal(result.applications[1].isManaged, false);
+  } finally {
+    Application.find = originals.applicationFind;
     Application.countDocuments = originals.applicationCount;
     Candidate.findOne = originals.candidateFindOne;
   }

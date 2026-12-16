@@ -11,6 +11,7 @@ import {
 } from "../validations/premium.validation.js";
 import { updatePersonalInformationSchema, corporateLaunchpadApplicationSchema } from "../validations/corporateLaunchpad.validation.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { requireCompletedCandidateProfile } from "../../../middlewares/requireCompletedCandidateProfile.middleware.js";
 import corporateLaunchpadController from "../controllers/corporateLaunchpad.controller.js";
 import { internshipProgramQuerySchema } from "../validations/internshipProgramQuery.validation.js"
 import { createInternshipProgramQuery } from "../controllers/internshipProgramQuery.controller.js";
@@ -250,6 +251,12 @@ router.post(
  */
 
 router.get(
+  "/internship-program/status",
+  authMiddleware,
+  internshipProgramPaymentController.getStatus
+);
+
+router.get(
   "/internship-program/payment/quote",
   authMiddleware,
   internshipProgramPaymentController.getQuote
@@ -258,6 +265,7 @@ router.get(
 router.post(
   "/internship-program/payment/order",
   authMiddleware,
+  requireCompletedCandidateProfile,
   internshipProgramPaymentController.createOrder
 );
 
@@ -282,6 +290,7 @@ router.get(
 router.post(
   "/corporate-launchpad/payment/order",
   authMiddleware,
+  requireCompletedCandidateProfile,
   corporateLaunchpadPaymentController.createOrder
 );
 

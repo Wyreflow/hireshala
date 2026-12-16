@@ -20,6 +20,10 @@ import { isManagedHiringRecruiter } from "../../recruiter/services/managedHiring
 import { storeRefreshToken } from "../../../utils/refreshTokenRedis.util.js";
 import User from "../models/user.model.js";
 import { getAccessBlockMessage } from "../../admin/recruiter-management/services/recruiter-access.service.js";
+import {
+  ACCOUNT_DELETED_CODE,
+  RECRUITER_DELETED_MESSAGE,
+} from "../../../constants/access.constant.js";
 import Manager from "../../admin/hrmanager-management/models/manager.model.js";
 
 const validateLocalCredentials = async (user, password) => {
@@ -28,10 +32,14 @@ const validateLocalCredentials = async (user, password) => {
   }
 
   if (!user.isActive) {
+    const accessMessage = await getAccessBlockMessage(user._id);
+    if (accessMessage === RECRUITER_DELETED_MESSAGE) {
+      throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
+    }
     // A recruiter closed by an admin is told why; anyone else gets the plain message.
     throw new ApiError(
       403,
-      (await getAccessBlockMessage(user._id)) || "Account is disabled",
+      accessMessage || "Account is disabled",
     );
   }
 
@@ -158,6 +166,13 @@ export const loginUser = async (data, requestMeta = {}) => {
   const user = await findUserByEmail(normalizedEmail);
   await validateLocalCredentials(user, password);
 
+  if (user.role === ROLES.RECRUITER) {
+    const accessMessage = await getAccessBlockMessage(user._id);
+    if (accessMessage === RECRUITER_DELETED_MESSAGE) {
+      throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
+    }
+  }
+
   // A sub-admin whose profile was disabled or has expired must not receive
   // tokens at all, even if the underlying user document is still active.
   let subAdminProfile = null;
@@ -181,7 +196,8 @@ export const loginUser = async (data, requestMeta = {}) => {
   const refreshToken = generateRefreshToken(user, session?._id);
 
   await persistRefreshToken(user._id, refreshToken, session);
-  await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } });
+  const loggedInAt = new Date();
+  await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
 
   const userResponse = {
     id: user._id,
@@ -189,6 +205,10 @@ export const loginUser = async (data, requestMeta = {}) => {
     role: user.role,
     isEmailVerified: user.isEmailVerified,
     isActive: user.isActive,
+    lastLogin: loggedInAt,
+    ...(session?.ipAddress && session.ipAddress !== "Unknown"
+      ? { lastLoginIp: session.ipAddress }
+      : {}),
   };
 
   if (user.role === ROLES.SUB_ADMIN) {

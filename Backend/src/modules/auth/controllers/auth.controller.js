@@ -21,6 +21,7 @@ import ApiError from "../../../utils/apiError.util.js";
 import asyncHandler from "../../../utils/asyncHandler.util.js";
 import { changePasswordService } from "../services/changepassword.service.js";
 import { changeEmailService } from "../services/changeemail.service.js";
+import { updateOwnProfileService } from "../services/updateprofile.service.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { getOtp } from "../../../utils/otpRedis.util.js";
 
@@ -67,6 +68,8 @@ export const sendOtpController = asyncHandler(async (req, res) => {
 // Login Controller
 // ===============================
 
+const omitRefreshToken = ({ refreshToken: _refreshToken, ...safePayload }) => safePayload;
+
 export const loginController = asyncHandler(async (req, res) => {
   const result = await loginUser(req.body, {
     ipAddress: req.ip,
@@ -84,7 +87,9 @@ export const loginController = asyncHandler(async (req, res) => {
     getCookieOptions(jwtConfig.refreshTokenExpiry),
   );
 
-  return res.status(200).json(new ApiResponse(200, result, "Login successful"));
+  return res
+    .status(200)
+    .json(new ApiResponse(200, omitRefreshToken(result), "Login successful"));
 });
 
 // ===============================
@@ -139,7 +144,9 @@ export const refreshTokenController = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, tokens, "Token refreshed successfully"));
+    .json(
+      new ApiResponse(200, omitRefreshToken(tokens), "Token refreshed successfully"),
+    );
 });
 
 // ===============================
@@ -207,6 +214,15 @@ export const getMeController = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, user, "User profile fetched successfully"));
 });
 
+
+export const updateOwnProfileController = asyncHandler(async (req, res) => {
+  const user = await updateOwnProfileService(req.user.id, req.body);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "Profile updated successfully"));
+});
+
 // ===============================
 //   Change Password Controller
 // ===============================
@@ -266,9 +282,7 @@ export const googleLoginController = asyncHandler(async (req, res) => {
   return res.status(200).json(
     new ApiResponse(
       200,
-
-      result,
-
+      omitRefreshToken(result),
       "Google login successful",
     ),
   );

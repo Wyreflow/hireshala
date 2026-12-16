@@ -1,5 +1,8 @@
 import { Router } from "express";
 import candidateManagementController from "../controllers/candidate-management.controller.js";
+import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
+import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 
 
 const router = Router();
@@ -442,6 +445,9 @@ router.get(
  */
 router.get(
   "/students/export",
+  authMiddleware,
+  adminMiddleware,
+  requireExportCsvPermission,
   candidateManagementController.getStudentsForExport,
 );
 

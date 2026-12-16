@@ -3,6 +3,7 @@ import PlatformSettings from "../models/platformSettingsGeneral.model.js"; // ad
 import AdminProfile from "../models/adminProfile.model.js"; // adjust path
 import ApiError from "../../../../utils/apiError.util.js"; // adjust path
 import env from "../../../../config/env.config.js"; // adjust path
+import logger from "../../../../config/logger.config.js";
 import { sendMail } from "../../../../services/email.service.js"; // adjust path
 
 const SETTINGS_KEY = "platform_settings";
@@ -33,8 +34,8 @@ export const getEmailSettings = async () => {
     const smtpSecure = env.SMTP_SECURE ? "TLS" : "NONE";
 
     const apiKey = env.SMTP_PASS || "";
-    const apiKeyLastFour = apiKey.slice(-4);
-    const apiKeyMasked = apiKey ? `SG.${"•".repeat(40)}${apiKeyLastFour}` : "Not configured";
+    const isSmtpPassConfigured = Boolean(apiKey);
+    const apiKeyMasked = isSmtpPassConfigured ? "••••••••••••••••" : "Not configured";
 
     // Sender identity — derived live from the single Admin's profile, not a stored field
     const adminProfile = await AdminProfile.findOne().populate("userId", "email");
@@ -55,24 +56,17 @@ export const getEmailSettings = async () => {
         smtpAuthenticated: settings.email?.smtpAuthenticated || false,
         smtpLastCheckedAt: settings.email?.smtpLastCheckedAt || null,
         senderIdentity: `${senderName} <${senderEmail}>`,
+        isSmtpPassConfigured,
         apiKeyMasked,
     };
 
 };
 
-export const revealApiKey = async () => {
-
-    const apiKey = env.SMTP_PASS;
-
-    if (!apiKey) {
-        throw new ApiError(404, "No API key is currently configured");
-    }
-
-    return { apiKey };
-
-};
-
 export const sendTestMail = async (adminEmail) => {
+
+    if (!adminEmail) {
+        throw new ApiError(400, "Admin email address is required");
+    }
 
     try {
         const result = await sendMail({
@@ -82,20 +76,33 @@ export const sendTestMail = async (adminEmail) => {
             text: "This is a test email confirming your SMTP relay is working correctly.",
         });
 
+        const smtpLastCheckedAt = new Date();
         await PlatformSettings.findOneAndUpdate(
             { key: SETTINGS_KEY },
             {
                 $set: {
                     "email.smtpAuthenticated": true,
-                    "email.smtpLastCheckedAt": new Date(),
+                    "email.smtpLastCheckedAt": smtpLastCheckedAt,
                 },
             },
             { upsert: true }
         );
 
-        return { success: true, message: "Test email sent successfully", result };
+        return {
+            success: true,
+            message: "Test email sent successfully",
+            messageId: result?.messageId || null,
+            smtpAuthenticated: true,
+            smtpLastCheckedAt,
+        };
 
     } catch (error) {
+
+        logger.error("Failed to send SMTP test email", {
+            code: error?.code || "SMTP_ERROR",
+            responseCode: error?.responseCode || null,
+            command: error?.command || null,
+        });
 
         await PlatformSettings.findOneAndUpdate(
             { key: SETTINGS_KEY },
@@ -108,7 +115,7 @@ export const sendTestMail = async (adminEmail) => {
             { upsert: true }
         );
 
-        throw new ApiError(400, `Failed to send test email: ${error.message}`);
+        throw new ApiError(400, "Failed to send test email. Please check your SMTP configuration.");
 
     }
 

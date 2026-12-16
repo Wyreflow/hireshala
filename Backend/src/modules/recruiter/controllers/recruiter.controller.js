@@ -252,10 +252,12 @@ export const getPlans = asyncHandler(async (req, res) => {
     );
   }
 
-  const [freePricing, paidPricing] = await Promise.all([
+  const [freePricing, jobPostingDoc, paidJobPostDoc] = await Promise.all([
     PricingModel.findOne({ key: "FREE_JOB_POST" }),
+    PricingModel.findOne({ key: "JOB_POSTING" }),
     PricingModel.findOne({ key: "PAID_JOB_POST" }),
   ]);
+  const paidPricing = jobPostingDoc || paidJobPostDoc || null;
 
   const { getEffectiveRecruiterPlan } = await import("../helper/recruiterPlan.helper.js");
   const effPlan = getEffectiveRecruiterPlan(recruiter, freePricing);
@@ -268,7 +270,11 @@ export const getPlans = asyncHandler(async (req, res) => {
 
   const starterPrice = paidPricing?.price ?? 2999;
   const starterVisibility = paidPricing?.visibilityDuration ?? 30;
-  const starterApps = paidPricing?.applicationsPerJob || "unlimited";
+  const isStarterUnlimited =
+    String(paidPricing?.applicationCapacity || "").trim().toLowerCase() === "unlimited";
+  const starterApps = isStarterUnlimited
+    ? "unlimited"
+    : (paidPricing?.applicationsPerJob || "unlimited");
 
   const plans = [
     {
@@ -283,7 +289,7 @@ export const getPlans = asyncHandler(async (req, res) => {
       features: [
         `${freePosts} job or internship posts per month`,
         `${freeVisibility}-day visibility per post`,
-        `Up to ${freeApps} applications per post`,
+        effPlan.isUnlimitedApplications ? "Unlimited applications per post" : `Up to ${freeApps} applications per post`,
         "Candidate profiles and applications",
         "Shortlisting and candidate status management",
         "Standard support",
@@ -378,10 +384,12 @@ export const getQuota = asyncHandler(async (req, res) => {
     );
   }
 
-  const [freePricing, paidPricing] = await Promise.all([
+  const [freePricing, jobPostingDoc, paidJobPostDoc] = await Promise.all([
     PricingModel.findOne({ key: "FREE_JOB_POST" }),
+    PricingModel.findOne({ key: "JOB_POSTING" }),
     PricingModel.findOne({ key: "PAID_JOB_POST" }),
   ]);
+  const paidPricing = jobPostingDoc || paidJobPostDoc || null;
 
   const { getEffectiveRecruiterPlan } = await import("../helper/recruiterPlan.helper.js");
   const effPlan = getEffectiveRecruiterPlan(recruiter, freePricing);

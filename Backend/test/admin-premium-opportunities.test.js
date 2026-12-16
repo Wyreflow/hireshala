@@ -1,0 +1,213 @@
+import test, { mock } from "node:test";
+import assert from "node:assert/strict";
+
+const now = new Date();
+const currentYear = now.getFullYear();
+const currentMonth = now.getMonth();
+const thisMonthDate = new Date(currentYear, currentMonth, 5, 10, 0, 0);
+const earlierThisYearDate = new Date(
+  currentYear,
+  currentMonth > 0 ? currentMonth - 1 : 0,
+  2,
+  10,
+  0,
+  0
+);
+const lastYearDate = new Date(currentYear - 1, 5, 10, 10, 0, 0);
+
+const sampleJobs = [
+  {
+    _id: "6b21751977ece1643f1adc79",
+    title: "Software Development Engineer",
+    isManaged: true,
+    status: "PUBLISHED",
+    createdAt: lastYearDate,
+    publishedAt: lastYearDate,
+    recruiterId: {
+      _id: "rec-1",
+      firstName: "Asha",
+      lastName: "Verma",
+      managedHiringHrId: "HR-101",
+      contactNumber: "9876543210",
+      companyEmail: "asha@acme.com",
+    },
+    companyId: { organizationName: "Acme" },
+    location: { city: "Bengaluru", country: "India" },
+    package: { minCTC: 800000, maxCTC: 1200000 },
+    numberOfOpenings: 2,
+    aboutTheRole: "Build APIs",
+  },
+  {
+    _id: "6b218987e9717486c8809784",
+    title: "Frontend Developer",
+    postingPlan: "PREMIUM",
+    status: "CLOSED",
+    createdAt: thisMonthDate,
+    publishedAt: thisMonthDate,
+    recruiterId: {
+      _id: "rec-2",
+      firstName: "Ravi",
+      lastName: "Kumar",
+      recruiterUniqueId: "EMS230",
+      contactNumber: "9857741236",
+      companyEmail: "ravi@acme.com",
+    },
+    companyId: { organizationName: "Acme" },
+    location: { city: "Pune", country: "India" },
+    package: { isNotDisclosed: true },
+    numberOfOpenings: 1,
+    aboutTheRole: "Build UI",
+  },
+  {
+    _id: "non-premium-job",
+    title: "Free Standard Job",
+    isManaged: false,
+    postingPlan: "FREE",
+    status: "PUBLISHED",
+    createdAt: thisMonthDate,
+    recruiterId: { _id: "rec-3", firstName: "Free", lastName: "User" },
+    companyId: { organizationName: "FreeCo" },
+  },
+];
+
+const sampleInternships = [
+  {
+    _id: "6b218042533f7617b9c60100",
+    title: "Data Science Intern",
+    postedByType: "MANAGED_BY_HIRESHALA",
+    status: "PUBLISHED",
+    createdAt: earlierThisYearDate,
+    publishedAt: earlierThisYearDate,
+    recruiterId: {
+      _id: "rec-4",
+      firstName: "Harleen",
+      lastName: "Keswani",
+      managedHiringHrId: "HR-1116",
+      contactNumber: "9479488300",
+      personalEmail: "harleen@gmail.com",
+    },
+    companyId: { organizationName: "Wyreflow" },
+    location: "Remote",
+    stipend: { min: 15000, max: 20000 },
+    numberOfOpenings: 3,
+    aboutRole: "Analyze data",
+  },
+];
+
+const makeChain = (rows) => ({
+  populate() {
+    return this;
+  },
+  lean: async () => rows,
+});
+
+mock.module(
+  new URL("../src/modules/job/models/job.model.js", import.meta.url).href,
+  {
+    defaultExport: { find: () => makeChain(sampleJobs) },
+    namedExports: {
+      JOB_STATUS: { PUBLISHED: "PUBLISHED" },
+      JOB_POSTED_BY_TYPES: { MANAGED_BY_HIRESHALA: "MANAGED_BY_HIRESHALA" },
+    },
+  }
+);
+
+mock.module(
+  new URL("../src/modules/internship/models/internship.model.js", import.meta.url).href,
+  {
+    defaultExport: { find: () => makeChain(sampleInternships) },
+    namedExports: {
+      INTERNSHIP_STATUS: { PUBLISHED: "PUBLISHED" },
+      INTERNSHIP_POSTED_BY_TYPES: { MANAGED_BY_HIRESHALA: "MANAGED_BY_HIRESHALA" },
+    },
+  }
+);
+
+mock.module(
+  new URL("../src/modules/application/models/application.model.js", import.meta.url).href,
+  {
+    defaultExport: {
+      aggregate: async () => [
+        {
+          _id: { opportunityId: "6b21751977ece1643f1adc79", date: "2026-01-01" },
+          count: 2,
+        },
+        {
+          _id: { opportunityId: "6b218987e9717486c8809784", date: "2026-01-02" },
+          count: 1,
+        },
+        {
+          _id: { opportunityId: "6b218042533f7617b9c60100", date: "2026-01-03" },
+          count: 5,
+        },
+      ],
+    },
+  }
+);
+
+mock.module(
+  new URL("../src/modules/interview/models/interview.model.js", import.meta.url).href,
+  {
+    defaultExport: {
+      aggregate: async () => [],
+    },
+  }
+);
+
+const { getPremiumOpportunitiesService } = await import(
+  "../src/modules/admin/premium-opportunities/premium-opportunities.service.js"
+);
+
+test("assigns sequential HSPO1, HSPO2, HSPO3 IDs and returns full All stats", async () => {
+  const result = await getPremiumOpportunitiesService({ type: "All" });
+
+  assert.equal(result.opportunities.length, 3);
+  assert.deepEqual(
+    result.opportunities.map((o) => o.jobId),
+    ["HSPO3", "HSPO2", "HSPO1"]
+  );
+  assert.equal(result.stats.totalOpportunities, 3);
+  assert.equal(result.stats.active, 2);
+  assert.equal(result.stats.inactive, 1);
+  assert.equal(result.stats.totalApplications, 8);
+});
+
+test("Jobs tab returns only premium jobs and job-specific KPI stats", async () => {
+  const result = await getPremiumOpportunitiesService({ type: "Job" });
+
+  assert.equal(result.opportunities.length, 2);
+  assert.ok(result.opportunities.every((o) => o.type === "Job"));
+  assert.deepEqual(
+    result.opportunities.map((o) => o.jobId),
+    ["HSPO3", "HSPO1"]
+  );
+  assert.equal(result.stats.totalOpportunities, 2);
+  assert.equal(result.stats.active, 1);
+  assert.equal(result.stats.inactive, 1);
+  assert.equal(result.stats.totalApplications, 3);
+  assert.equal(result.pagination.total, 2);
+});
+
+test("Internships tab returns only premium internships and internship-specific KPI stats", async () => {
+  const result = await getPremiumOpportunitiesService({ type: "Internship" });
+
+  assert.equal(result.opportunities.length, 1);
+  assert.equal(result.opportunities[0].type, "Internship");
+  assert.equal(result.opportunities[0].jobId, "HSPO2");
+  assert.equal(result.stats.totalOpportunities, 1);
+  assert.equal(result.stats.active, 1);
+  assert.equal(result.stats.inactive, 0);
+  assert.equal(result.stats.totalApplications, 5);
+  assert.equal(result.pagination.total, 1);
+});
+
+test("supports searching by HSPO ID and filtering by status", async () => {
+  const byId = await getPremiumOpportunitiesService({ search: "HSPO2" });
+  assert.equal(byId.opportunities.length, 1);
+  assert.equal(byId.opportunities[0].title || byId.opportunities[0].profile, "Data Science Intern");
+
+  const inactiveOnly = await getPremiumOpportunitiesService({ type: "Job", status: "Inactive" });
+  assert.equal(inactiveOnly.opportunities.length, 1);
+  assert.equal(inactiveOnly.opportunities[0].jobId, "HSPO3");
+  assert.equal(inactiveOnly.stats.totalOpportunities, 2);
+});

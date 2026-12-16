@@ -15,6 +15,33 @@ const getRefreshTokenKey = (userId) => {
   return `auth:refresh-token:${userId}`;
 };
 
+const getValidMemoryRecord = (userId) => {
+  const record = memoryTokens.get(userId);
+  if (!record || record.expiresAt <= Date.now()) {
+    memoryTokens.delete(userId);
+    return null;
+  }
+  return record;
+};
+
+const getMemoryTokenTtl = (userId) => {
+  const record = getValidMemoryRecord(userId);
+  if (!record) {
+    return -2;
+  }
+  return Math.max(0, Math.ceil((record.expiresAt - Date.now()) / 1000));
+};
+
+const setMemoryToken = (userId, refreshToken) => {
+  if (!env.REDIS_ENABLED) {
+    return;
+  }
+  memoryTokens.set(userId, {
+    token: refreshToken,
+    expiresAt: Date.now() + REFRESH_TOKEN_TTL * 1000,
+  });
+};
+
 /**
  * Store refresh token in Redis with in-memory fallback.
  */
@@ -25,9 +52,7 @@ export const storeRefreshToken = async (
   const redis = getRedisClient();
 
   if (!redis?.isOpen) {
-    if (env.REDIS_ENABLED) {
-      memoryTokens.set(userId, { token: refreshToken, expiresAt: Date.now() + REFRESH_TOKEN_TTL * 1000 });
-    }
+    setMemoryToken(userId, refreshToken);
     return;
   }
 
@@ -36,8 +61,8 @@ export const storeRefreshToken = async (
     await redis.set(key, refreshToken, {
       EX: REFRESH_TOKEN_TTL,
     });
-  } catch (err) {
-    memoryTokens.set(userId, { token: refreshToken, expiresAt: Date.now() + REFRESH_TOKEN_TTL * 1000 });
+  } catch {
+    setMemoryToken(userId, refreshToken);
   }
 };
 
@@ -51,20 +76,17 @@ export const getRefreshToken = async (userId) => {
     if (!env.REDIS_ENABLED) {
       return null;
     }
-    const record = memoryTokens.get(userId);
-    if (!record || record.expiresAt < Date.now()) {
-      memoryTokens.delete(userId);
-      return null;
-    }
-    return record.token;
+    return getValidMemoryRecord(userId)?.token ?? null;
   }
 
   try {
     const key = getRefreshTokenKey(userId);
     return await redis.get(key);
-  } catch (err) {
-    const record = memoryTokens.get(userId);
-    return record ? record.token : null;
+  } catch {
+    if (!env.REDIS_ENABLED) {
+      return null;
+    }
+    return getValidMemoryRecord(userId)?.token ?? null;
   }
 };
 
@@ -112,17 +134,24 @@ export const getRefreshTokenTtl = async (userId) => {
 
   if (!redis?.isOpen) {
     if (!env.REDIS_ENABLED) {
-      return true;
+      return -2;
     }
-    throw new ApiError(
-      503,
-      "Redis service is unavailable",
-    );
+    const fallbackTtl = getMemoryTokenTtl(userId);
+    if (fallbackTtl > 0) {
+      return fallbackTtl;
+    }
+    throw new ApiError(503, "Redis service is unavailable");
   }
 
-  const key = getRefreshTokenKey(userId);
-
-  return await redis.ttl(key);
+  try {
+    const key = getRefreshTokenKey(userId);
+    return await redis.ttl(key);
+  } catch {
+    if (!env.REDIS_ENABLED) {
+      return -2;
+    }
+    return getMemoryTokenTtl(userId);
+  }
 };
 
 export { REFRESH_TOKEN_TTL };

@@ -12,8 +12,13 @@ import { createNotification } from "../../notification/services/notification.ser
 import { NOTIFICATION_TYPES } from "../../notification/models/notification.model.js";
 import candidateService from "../../candidate/services/candidate.service.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
+import User from "../../auth/models/user.model.js";
 import managedPaymentService from "../../managed-payment/services/managed-payment.service.js";
 import logger from "../../../config/logger.config.js";
+import emailService from "../../../services/email.service.js";
+import applicationSubmittedTemplate from "../../../templates/emails/application-submitted.template.js";
+import paymentRepository from "../../payment/repositories/payment.repository.js";
+import { PAYMENT_MODULES } from "../../payment/models/payment.model.js";
 
 
 
@@ -132,6 +137,71 @@ function normalizeResumeData(data, candidateProfile) {
   return resumeData;
 }
 
+const sendApplicationConfirmationEmail = async ({
+  candidateId,
+  candidateProfile,
+  application,
+  applicationType,
+  targetOpportunity,
+}) => {
+  try {
+    const user = await User.findById(candidateId).select("email");
+    if (!user?.email) {
+      logger.warn("Skipped application confirmation email: candidate email not found", {
+        candidateId: String(candidateId),
+      });
+      return;
+    }
+
+    const isPremiumOpportunity =
+      String(targetOpportunity?.postedByType || "").toUpperCase() ===
+      "MANAGED_BY_HIRESHALA";
+    const opportunityType = isPremiumOpportunity
+      ? "Premium Opportunity"
+      : applicationType === "INTERNSHIP"
+        ? "Internship"
+        : "Job";
+    const companyName =
+      targetOpportunity?.companyId?.organizationName ||
+      targetOpportunity?.companyId?.name ||
+      "";
+    let premiumPayment = null;
+    if (isPremiumOpportunity) {
+      premiumPayment = await paymentRepository.findSuccessfulPayment({
+        userId: candidateId,
+        moduleType:
+          applicationType === "JOB"
+            ? PAYMENT_MODULES.JOB
+            : PAYMENT_MODULES.INTERNSHIP,
+        referenceId: targetOpportunity._id,
+      });
+    }
+    const template = applicationSubmittedTemplate({
+      studentName: [candidateProfile.firstName, candidateProfile.lastName]
+        .filter(Boolean)
+        .join(" "),
+      opportunityTitle: targetOpportunity?.title,
+      companyName,
+      opportunityType,
+      applicationCode: application.applicationCode,
+      isPremiumOpportunity,
+      premiumPayment,
+      jobId: String(targetOpportunity?._id || ""),
+    });
+
+    await emailService.sendMail({
+      to: user.email,
+      ...template,
+    });
+  } catch (error) {
+    logger.error("Failed to send application confirmation email", {
+      candidateId: String(candidateId),
+      applicationId: String(application?._id),
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+
 // Create Application
 const applyForOpportunity = async (
   candidateId,
@@ -228,6 +298,14 @@ const applyForOpportunity = async (
       message: error.message,
     });
   }
+
+  await sendApplicationConfirmationEmail({
+    candidateId,
+    candidateProfile,
+    application,
+    applicationType: data.applicationType,
+    targetOpportunity,
+  });
 
   return application;
 

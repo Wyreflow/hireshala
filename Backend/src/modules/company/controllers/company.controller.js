@@ -12,6 +12,7 @@ import {
   getAllCompanyLogosService,
   getHomepageLogosService,
   updateCompanyHomepageVisibilityService,
+  updateCompanyDirectoryVisibilityService,
   getWebsiteLogosService,
   createWebsiteLogoService,
   updateWebsiteLogoService,
@@ -280,6 +281,41 @@ export const updateCompanyHomepageVisibilityController = asyncHandler(
           200,
           company,
           "Company homepage visibility updated successfully.",
+        ),
+      );
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/*                 Update Company Directory Visibility (Admin)                */
+/* -------------------------------------------------------------------------- */
+
+export const updateCompanyDirectoryVisibilityController = asyncHandler(
+  async (req, res) => {
+    const companyId =
+      req.validatedParams?.id ||
+      req.validatedParams?.companyId ||
+      req.params.id ||
+      req.params.companyId;
+
+    const { showInDirectory } = req.validatedBody;
+    const adminId = req.user?.id || req.user?._id || null;
+
+    const company = await updateCompanyDirectoryVisibilityService(
+      companyId,
+      showInDirectory,
+      adminId,
+    );
+
+    return res
+      .status(200)
+      .json(
+        new ApiResponse(
+          200,
+          company,
+          showInDirectory
+            ? "Company added to directory list successfully."
+            : "Company removed from directory list successfully.",
         ),
       );
   },

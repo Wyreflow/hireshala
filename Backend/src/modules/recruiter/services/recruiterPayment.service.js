@@ -14,6 +14,10 @@ import Job, { JOB_STATUS } from "../../job/models/job.model.js";
 import Internship, { INTERNSHIP_STATUS } from "../../internship/models/internship.model.js";
 import ApiError from "../../../utils/apiError.util.js";
 import { isManagedHiringRecruiter } from "../services/managedHiringLimits.service.js";
+import {
+  notifyManagerOpportunityPosted,
+  shouldNotifyManagerOnOpportunitySubmit,
+} from "../../job/events/opportunity.events.js";
 
 /**
  * Get the dynamic Starter plan price from admin-managed pricing.
@@ -24,9 +28,15 @@ export const getStarterFee = async () => {
 
   try {
     pricing = await PricingModel.findOne({
-      key: { $in: ["PAID_JOB_POST", "JOB_POSTING"] },
+      key: "JOB_POSTING",
       isActive: true,
     }).lean();
+    if (!pricing) {
+      pricing = await PricingModel.findOne({
+        key: "PAID_JOB_POST",
+        isActive: true,
+      }).lean();
+    }
   } catch (error) {
     throw new ApiError(
       503,
@@ -41,9 +51,9 @@ export const getStarterFee = async () => {
     Number(pricing.price) <= 0
   ) {
     // Check without isActive filter just in case
-    pricing = await PricingModel.findOne({
-      key: { $in: ["PAID_JOB_POST", "JOB_POSTING"] },
-    }).lean();
+    pricing =
+      (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+      (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
   }
 
   if (
@@ -87,7 +97,7 @@ const findOpportunityForPayment = async (isJob, opportunityId) => {
  */
 const resolveOpportunity = async (userId, opportunityType, opportunityId) => {
   const recruiter = await Recruiter.findOne({ userId }).select(
-    "_id isAdminManaged isManagedHiringHr managedHiringHrId personalEmail companyEmail"
+    "_id manager firstName lastName isAdminManaged isManagedHiringHr managedHiringHrId personalEmail companyEmail"
   );
 
   if (!recruiter) {
@@ -202,6 +212,8 @@ export const verifyPayment = async ({
   opportunity.isPaid = true;
   opportunity.paymentId = verifiedPayment._id;
 
+  const previousStatus = opportunity.status;
+
   if (isAdminManaged) {
     opportunity.status = isJob ? JOB_STATUS.PUBLISHED : INTERNSHIP_STATUS.PUBLISHED;
     opportunity.publishedAt = new Date();
@@ -213,6 +225,16 @@ export const verifyPayment = async ({
   }
 
   await opportunity.save();
+
+  if (shouldNotifyManagerOnOpportunitySubmit(previousStatus, opportunity.status)) {
+    await notifyManagerOpportunityPosted({
+      recruiter,
+      recruiterId: recruiter._id,
+      opportunityType: isJob ? "JOB" : "INTERNSHIP",
+      opportunityId: opportunity._id,
+      title: opportunity.title || opportunity.jobTitle,
+    });
+  }
 
   return {
     success: true,

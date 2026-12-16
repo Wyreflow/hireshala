@@ -20,8 +20,26 @@ import User from "../models/user.model.js";
 
 import { ROLES } from "../../../constants/roles.constant.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
+import { sendWelcomeEmail } from "../../../services/email.service.js";
+import logger from "../../../config/logger.config.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+const sendSignupWelcomeEmail = async (user, firstName, lastName) => {
+  try {
+    const name = [firstName, lastName]
+      .filter((part) => typeof part === "string")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ");
+    await sendWelcomeEmail(user.email, name);
+  } catch (error) {
+    logger.error("Failed to send student welcome email", {
+      userId: String(user._id),
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
 
 const verifyGoogleToken = async (token) => {
   try {
@@ -100,6 +118,7 @@ const createGoogleCandidate = async (user, payload) => {
       preferences: {},
     });
 
+    await sendSignupWelcomeEmail(user, names.firstName, names.lastName);
     await createWelcomeNotification(user, { source: "google-signup", provider: "GOOGLE" });
     return names;
   } catch (error) {
@@ -126,6 +145,9 @@ export const googleLoginService = async (token) => {
   const payload = ticket.getPayload();
   const { sub, email } = payload;
   const { user, isNewUser } = await findOrCreateGoogleUser({ sub, email });
+  if (user.isActive === false) {
+    throw new ApiError(403, "Account is disabled", "ACCOUNT_DISABLED");
+  }
   const names = isNewUser
     ? await createGoogleCandidate(user, payload)
     : await getExistingCandidateNames(user._id);

@@ -1,12 +1,21 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
+const sendEnrollmentConfirmationEmail = async () => {};
+mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
+  namedExports: { sendEnrollmentConfirmationEmail },
+  defaultExport: { sendEnrollmentConfirmationEmail },
+});
+
 const { default: careerGuidanceService } = await import(
   "../src/modules/career-guidance/services/career-guidance.service.js"
 );
+const enrollmentEmailService = (
+  await import("../src/services/enrollment-email.service.js")
+).default;
 const careerGuidanceRepository = await import(
   "../src/modules/career-guidance/repositories/career-guidance.repository.js"
 );
@@ -35,6 +44,9 @@ const { default: PricingModel, PRICING_KEYS } = await import(
 const { default: paymentService } = await import(
   "../src/modules/payment/services/payment.service.js"
 );
+const paymentRepository = (
+  await import("../src/modules/payment/repositories/payment.repository.js")
+).default;
 const { default: env } = await import("../src/config/env.config.js");
 const {
   validateCreateTicket,
@@ -217,6 +229,76 @@ test("career guidance order creation rejects missing candidate, consultation, pl
     ),
     (error) => error.statusCode === 404,
   );
+});
+
+test("career guidance sends one confirmation after the first successful payment", async (t) => {
+  const paymentRecord = {
+    userId: USER_ID,
+    moduleType: "CareerGuidance",
+    paymentStatus: PAYMENT_STATUSES.PENDING,
+    referenceId: CONSULTATION_ID,
+  };
+  const sentEmails = [];
+
+  stub(t, Candidate, "findOne", async () => ({
+    _id: CANDIDATE_ID,
+    firstName: "Aditi",
+    lastName: "Sharma",
+  }));
+  stub(
+    t,
+    paymentRepository,
+    "findPaymentByOrderId",
+    async () => paymentRecord,
+  );
+  stub(
+    t,
+    careerGuidanceRepository.default,
+    "getConsultationDetailsById",
+    async () => ({ _id: CONSULTATION_ID }),
+  );
+  stub(t, paymentService, "verifyPayment", async () => ({
+    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    referenceId: CONSULTATION_ID,
+    razorpayOrderId: "order-career",
+    razorpayPaymentId: "payment-career",
+    paymentDate: new Date(),
+  }));
+  stub(
+    t,
+    careerGuidanceRepository.default,
+    "updatePaymentStatus",
+    async (_id, update) => ({
+      _id: CONSULTATION_ID,
+      planName: "3 Months",
+      planDuration: "3 Months",
+      planPrice: 599,
+      ...update,
+    }),
+  );
+  stub(
+    t,
+    enrollmentEmailService,
+    "sendEnrollmentConfirmationSafely",
+    async (data) => sentEmails.push(data),
+  );
+
+  const payload = {
+    razorpay_order_id: "order-career",
+    razorpay_payment_id: "payment-career",
+    razorpay_signature: "signature",
+  };
+  const firstResult = await careerGuidanceService.verifyPayment(payload, USER_ID);
+  assert.equal(firstResult.paymentStatus, PAYMENT_STATUSES.SUCCESS);
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].userId, USER_ID);
+  assert.equal(sentEmails[0].programName, "Career Support");
+  assert.equal(sentEmails[0].planName, "3 Months");
+  assert.equal(sentEmails[0].planDuration, "3 Months");
+
+  paymentRecord.paymentStatus = PAYMENT_STATUSES.SUCCESS;
+  await careerGuidanceService.verifyPayment(payload, USER_ID);
+  assert.equal(sentEmails.length, 1);
 });
 
 test("career guidance dashboard returns paid-plan activity and usage", async (t) => {

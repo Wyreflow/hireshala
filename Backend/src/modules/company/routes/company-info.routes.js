@@ -2,6 +2,7 @@ import express from "express";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { requireRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
 import { uploadSingle } from "../../../middlewares/upload.middleware.js";
+import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 import asyncHandler from "../../../utils/asyncHandler.util.js";
 import ApiResponse from "../../../utils/apiResponse.util.js";
 import ApiError from "../../../utils/apiError.util.js";
@@ -52,6 +53,7 @@ router.post(
   "/logo",
   authMiddleware,
   requireRecruiter,
+  uploadRateLimiter,
   uploadSingle("logo"),
   asyncHandler(async (req, res) => {
     if (!req.file) {
@@ -78,6 +80,7 @@ router.post(
   authMiddleware,
   requireRecruiter,
   validateCompanyParams,
+  uploadRateLimiter,
   uploadSingle("logo"),
   uploadCompanyLogoController
 );

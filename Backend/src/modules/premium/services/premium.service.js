@@ -6,6 +6,18 @@ import paymentRepository from "../../payment/repositories/payment.repository.js"
 import { PAYMENT_MODULES } from "../../payment/models/payment.model.js";
 import { ensureEnrollmentAtomic } from "./internshipProgramPayment.service.js";
 import logger from "../../../config/logger.config.js";
+import enrollmentEmailService from "../../../services/enrollment-email.service.js";
+
+const buildInternshipEnrollmentId = (userId, date = new Date()) => {
+  const parsedDate =
+    date instanceof Date ? date : date ? new Date(date) : new Date();
+  const year =
+    parsedDate instanceof Date && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.getFullYear()
+      : new Date().getFullYear();
+  const suffix = String(userId || "").slice(-6).toUpperCase();
+  return `HS-INT-${year}-${suffix || "000000"}`;
+};
 
 /* -------------------------------------------------------------------------- */
 /*                         GET PREMIUM APPLICATION                            */
@@ -172,7 +184,20 @@ const updatePremiumApplication = async (userId, action, data) => {
 
     if (paid) {
       try {
-        await ensureEnrollmentAtomic(candidate._id, savedApplication._id);
+        const enrollmentResult = await ensureEnrollmentAtomic(
+          candidate._id,
+          savedApplication._id,
+        );
+        if (enrollmentResult.linkStatus === "CREATED") {
+          await enrollmentEmailService.sendEnrollmentConfirmationSafely({
+            userId,
+            candidate,
+            programName: "Internship Program",
+            enrollmentId: buildInternshipEnrollmentId(userId, paid.paymentDate),
+            enrollmentDate: paid.paymentDate || new Date(),
+            amountPaid: paid.amount,
+          });
+        }
       } catch (enrollErr) {
         logger.error("Failed to ensure enrollment during application submission:", {
           candidateId: candidate._id,

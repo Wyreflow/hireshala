@@ -2,6 +2,9 @@
 
 import User from "../models/user.model.js";
 import OTP from "../models/otp.model.js";
+import Session from "../../admin/settings/models/session.model.js";
+import { deleteRefreshToken } from "../../../utils/refreshTokenRedis.util.js";
+import { emitSessionRevoked } from "../../../utils/sessionEvents.util.js";
 
 
 // ===============================
@@ -165,15 +168,28 @@ export const findOtpByEmailAndPurpose = async(
 
 // Update password
 
-export const updatePasswordAndClearToken = async(
-    user,
-    newPassword
-)=>{
+export const updatePasswordAndClearToken = async (user, newPassword) => {
+  user.password = newPassword;
+  const savedUser = await user.save();
 
-    user.password = newPassword;
+  const userId = savedUser?._id || user?._id;
+  if (userId) {
+    await Promise.all([
+      deleteRefreshToken(userId.toString()),
+      Session.updateMany(
+        { userId, isActive: true },
+        {
+          $set: {
+            isActive: false,
+            loggedOutAt: new Date(),
+          },
+        }
+      ),
+    ]);
+    emitSessionRevoked(userId.toString(), "PASSWORD_CHANGED");
+  }
 
-    return await user.save();
-
+  return savedUser;
 };
 
 // Find user by email without password

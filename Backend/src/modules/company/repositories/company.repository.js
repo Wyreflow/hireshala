@@ -163,9 +163,12 @@ export const findCompanyByRecruiterId = async (recruiterIdOrUserId) => {
           company = await Company.create({
             organizationName: rec.companyName || "HireShala Managed Hiring",
             industry: "Human Resources / Staffing",
+            companySize: "51-200",
             officialEmail: rec.personalEmail || "recruiter@hireshala.com",
             contactNumber: rec.contactNumber || "9876543210",
             location: "India",
+            headquartersLocation: "India",
+            fullAddress: "India",
             verificationStatus: "VERIFIED",
             createdBy: rec._id,
             createdByModel: "Recruiter",
@@ -381,6 +384,27 @@ export const updateCompanyHomepageVisibility = async (
   )
     .select("_id organizationName showOnWebsite updatedAt")
     .lean();
+};
+
+/*
+ * Update company directory / partner-list visibility (Admin).
+ */
+export const updateCompanyDirectoryVisibility = async (
+  companyId,
+  showInDirectory,
+) => {
+  return await Company.findByIdAndUpdate(
+    companyId,
+    {
+      $set: {
+        showInDirectory: Boolean(showInDirectory),
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  ).lean();
 };
 
 /* ========================================================================== */
@@ -1189,6 +1213,7 @@ export const getDirectoryCompanies = async ({
 } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {
@@ -1377,6 +1402,7 @@ export const getDirectoryCompaniesCount = async ({
 } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {
@@ -1414,6 +1440,7 @@ export const getNotListedCompanies = async ({
 } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {
@@ -1523,6 +1550,7 @@ export const getNotListedCompanies = async ({
 export const getNotListedCompaniesCount = async ({ search } = {}) => {
   const matchStage = {
     verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+    showInDirectory: { $ne: false },
   };
 
   if (search && search.trim()) {

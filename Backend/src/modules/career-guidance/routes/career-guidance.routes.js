@@ -1,6 +1,7 @@
 import express from "express";
 import careerGuidanceController from "../controllers/career-guidance.controller.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { requireCompletedCandidateProfile } from "../../../middlewares/requireCompletedCandidateProfile.middleware.js";
 import { requireAdminModulePermission } from "../../../middlewares/admin.middleware.js";
 import { requireGuidanceCandidate } from "../permissions/career-guidance.permissions.js";
 import {
@@ -53,6 +54,7 @@ router.post(
   "/consultation-details",
   authMiddleware,
   requireGuidanceCandidate,
+  requireCompletedCandidateProfile,
   validateCreateConsultation,
   careerGuidanceController.createConsultationDetails
 );
@@ -128,6 +130,7 @@ router.post(
   "/payment/order",
   authMiddleware,
   requireGuidanceCandidate,
+  requireCompletedCandidateProfile,
   validatePaymentOrder,
   careerGuidanceController.createPaymentOrder
 );

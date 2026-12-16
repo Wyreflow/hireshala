@@ -1,9 +1,40 @@
 import mongoose from "mongoose";
 import Application, { Status } from "../models/application.model.js";
+import Job from "../../job/models/job.model.js";
+import Internship from "../../internship/models/internship.model.js";
 import { generateApplicationCode } from "../utils/applicationCode.util.js";
 import Candidate from "../../candidate/models/candidate.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import ApiError from "../../../utils/apiError.util.js";
+
+/**
+ * Determine whether a Job or Internship document is a HireShala-managed
+ * (Premium Opportunity) listing.
+ */
+export const isManagedOpportunityDoc = (doc) => {
+  if (!doc || typeof doc !== "object") return false;
+  const postedByType = String(doc.postedByType || "").trim().toUpperCase();
+  if (doc.isManaged === true || postedByType.includes("MANAGED")) {
+    return true;
+  }
+  if (postedByType === "POSTED_DIRECTLY_BY_COMPANY") {
+    return false;
+  }
+  return String(doc.badge || "").toLowerCase().includes("managed");
+};
+
+const isManagedApplicationDoc = (app) => {
+  if (!app || typeof app !== "object") return false;
+  const type = String(app.applicationType || "").trim().toUpperCase();
+  if (app.isManaged === true || type === "MANAGED_HIRING") return true;
+  const opp =
+    type === "JOB"
+      ? app.job || app.jobId
+      : type === "INTERNSHIP"
+        ? app.internship || app.internshipId
+        : app.job || app.jobId || app.internship || app.internshipId;
+  return isManagedOpportunityDoc(opp);
+};
 
 // Create Application
 const createApplication = async (data) => {
@@ -109,7 +140,7 @@ const getCandidateApplications = async (
     .populate("candidateId", "firstName lastName email profilePicture")
   .populate({
     path: "jobId",
-    select: "title companyName location package companyId status isDeleted deletedAt deletedByRole",
+    select: "title companyName location package companyId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -117,7 +148,7 @@ const getCandidateApplications = async (
   })
   .populate({
     path: "internshipId",
-    select: "title companyName location stipend companyId status isDeleted deletedAt deletedByRole",
+    select: "title companyName location stipend companyId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
     populate: {
       path: "companyId",
       select: "organizationName logo",
@@ -140,6 +171,7 @@ const getCandidateApplications = async (
     const resumeObj = app.resume || defaultResume;
     return enrichApplicationOpportunityStatus({
       ...app,
+      isManaged: isManagedApplicationDoc(app),
       resume: app.resume || resumeObj,
       resumeId: app.resumeId || resumeObj,
     });
@@ -166,17 +198,116 @@ const getApplicationById = async (applicationId) => {
   })
     .populate({
       path: "jobId",
-      select: "title companyName companyId location package stipend aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
+      select: "title companyName companyId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
       populate: { path: "companyId", select: "organizationName logo" },
     })
     .populate({
       path: "internshipId",
-      select: "title companyName companyId location stipend aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
+      select: "title companyName companyId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
       populate: { path: "companyId", select: "organizationName logo" },
     })
     .lean();
 
   return enrichApplicationOpportunityStatus(application);
+};
+
+export const buildApplicationSummaryPipeline = (candidateId) => [
+  {
+    $match: {
+      candidateId: new mongoose.Types.ObjectId(candidateId),
+    },
+  },
+  {
+    $lookup: {
+      from: Job.collection.name,
+      let: { jobId: "$jobId" },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [
+                { $ne: ["$$jobId", null] },
+                { $eq: ["$_id", "$$jobId"] },
+              ],
+            },
+          },
+        },
+        { $project: { isManaged: 1, postedByType: 1, badge: 1 } },
+      ],
+      as: "jobDoc",
+    },
+  },
+  {
+    $lookup: {
+      from: Internship.collection.name,
+      let: { internshipId: "$internshipId" },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [
+                { $ne: ["$$internshipId", null] },
+                { $eq: ["$_id", "$$internshipId"] },
+              ],
+            },
+          },
+        },
+        { $project: { isManaged: 1, postedByType: 1, badge: 1 } },
+      ],
+      as: "internshipDoc",
+    },
+  },
+  {
+    $project: {
+      applicationType: 1,
+      job: { $arrayElemAt: ["$jobDoc", 0] },
+      internship: { $arrayElemAt: ["$internshipDoc", 0] },
+    },
+  },
+];
+
+export const summarizeCandidateApplications = (rows = []) => {
+  const summary = {
+    totalApplications: 0,
+    jobApplications: 0,
+    internshipApplications: 0,
+    managedHiringApplications: 0,
+  };
+
+  for (const row of rows || []) {
+    if (!row || typeof row !== "object") continue;
+    if ("totalApplications" in row && "managedHiringApplications" in row) {
+      summary.totalApplications += Number(row.totalApplications) || 0;
+      summary.jobApplications += Number(row.jobApplications) || 0;
+      summary.internshipApplications += Number(row.internshipApplications) || 0;
+      summary.managedHiringApplications += Number(row.managedHiringApplications) || 0;
+      continue;
+    }
+    if ("count" in row && "_id" in row && !("applicationType" in row)) {
+      const count = Number(row.count) || 0;
+      const groupType = String(row._id || "").trim().toUpperCase();
+      summary.totalApplications += count;
+      if (groupType === "JOB") summary.jobApplications += count;
+      else if (groupType === "INTERNSHIP") summary.internshipApplications += count;
+      else if (groupType === "MANAGED_HIRING" || groupType === "MANAGED") {
+        summary.managedHiringApplications += count;
+      }
+      continue;
+    }
+
+    const type = String(row.applicationType || "").trim().toUpperCase();
+    summary.totalApplications += 1;
+
+    if (isManagedApplicationDoc(row)) {
+      summary.managedHiringApplications += 1;
+    } else if (type === "JOB" || (!type && Boolean(row.job || row.jobId))) {
+      summary.jobApplications += 1;
+    } else if (type === "INTERNSHIP" || (!type && Boolean(row.internship || row.internshipId))) {
+      summary.internshipApplications += 1;
+    }
+  }
+
+  return summary;
 };
 
 // Application Summary
@@ -186,48 +317,15 @@ const getApplicationSummary = async (candidateId) => {
       totalApplications: 0,
       jobApplications: 0,
       internshipApplications: 0,
+      managedHiringApplications: 0,
     };
   }
 
-  const result = await Application.aggregate([
-    {
-      $match: {
-        candidateId: new mongoose.Types.ObjectId(candidateId),
-      },
-    },
+  const rows = await Application.aggregate(
+    buildApplicationSummaryPipeline(candidateId),
+  );
 
-    {
-      $group: {
-        _id: "$applicationType",
-
-        count: {
-          $sum: 1,
-        },
-      },
-    },
-  ]);
-
-  const summary = {
-    totalApplications: 0,
-
-    jobApplications: 0,
-
-    internshipApplications: 0,
-  };
-
-  result.forEach((item) => {
-    summary.totalApplications += item.count;
-
-    if (item._id === "JOB") {
-      summary.jobApplications = item.count;
-    }
-
-    if (item._id === "INTERNSHIP") {
-      summary.internshipApplications = item.count;
-    }
-  });
-
-  return summary;
+  return summarizeCandidateApplications(rows);
 };
 
 

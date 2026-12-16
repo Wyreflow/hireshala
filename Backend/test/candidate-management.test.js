@@ -2262,3 +2262,255 @@ test("candidateManagementService syncs admin totalExp edits into experience.work
     Application.find = originalApplicationFind;
   }
 });
+
+test("candidateManagementRepository resolves states cleanly without $or leakage, anchors state regexes, and wires lastLogin filters", async () => {
+  const originalAggregate = Candidate.aggregate;
+  const originalServiceGetStudents = candidateManagementService.getStudents;
+  const originalServiceExport = candidateManagementService.getStudentsForExport;
+
+  try {
+    let capturedPipeline = null;
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{ students: [], total: [{ count: 0 }] }];
+    };
+
+    await candidateManagementRepository.getStudents({
+      currentState: "Madhya Pradesh",
+      birthplaceState: "Bihar (East)",
+      collegeState: "Uttar Pradesh",
+      lastLoginStartDate: "2026-12-01",
+      lastLoginEndDate: "2026-12-16",
+      recentLogin: "7d",
+    });
+
+    const addFieldsStage = capturedPipeline.find((stage) => stage.$addFields);
+    assert.ok(addFieldsStage.$addFields.resolvedCurrentState);
+    assert.ok(addFieldsStage.$addFields.resolvedBirthplaceState);
+    assert.ok(addFieldsStage.$addFields.resolvedBirthplaceCity);
+    assert.ok(addFieldsStage.$addFields.resolvedCollegeState);
+
+    const matchStage = capturedPipeline.find((stage) => stage.$match && stage.$match.$and);
+    const andClauses = matchStage.$match.$and;
+
+    // 1. State filters match resolved fields with escaped, anchored exact regex (no $or fallback leakage)
+    const currentClause = andClauses.find((c) => Object.hasOwn(c, "resolvedCurrentState"));
+    const birthplaceClause = andClauses.find((c) => Object.hasOwn(c, "resolvedBirthplaceState"));
+    const collegeClause = andClauses.find((c) => Object.hasOwn(c, "resolvedCollegeState"));
+
+    assert.deepStrictEqual(currentClause.resolvedCurrentState, {
+      $regex: "^Madhya Pradesh$",
+      $options: "i",
+    });
+    assert.deepStrictEqual(birthplaceClause.resolvedBirthplaceState, {
+      $regex: "^Bihar \\(East\\)$",
+      $options: "i",
+    });
+    assert.deepStrictEqual(collegeClause.resolvedCollegeState, {
+      $regex: "^Uttar Pradesh$",
+      $options: "i",
+    });
+
+    // 2. Projection uses resolved fields and does not alias birthplace to currentAddress.city
+    const projectStage = capturedPipeline.find((stage) => stage.$project);
+    assert.notStrictEqual(projectStage.$project.birthplace, "$personal.currentAddress.city");
+    assert.ok(JSON.stringify(projectStage.$project.birthplaceState).includes("resolvedBirthplaceState"));
+    assert.ok(JSON.stringify(projectStage.$project.collegeState).includes("resolvedCollegeState"));
+    assert.ok(JSON.stringify(projectStage.$project.currentState).includes("resolvedCurrentState"));
+
+    // 3. Last login range + recentLogin window applied on user.lastLogin
+    const loginClause = andClauses.find((c) => Object.hasOwn(c, "user.lastLogin"));
+    assert.ok(loginClause["user.lastLogin"].$gte instanceof Date);
+    assert.ok(loginClause["user.lastLogin"].$lte instanceof Date);
+    assert.strictEqual(
+      loginClause["user.lastLogin"].$lte.toISOString(),
+      "2026-12-16T23:59:59.999Z",
+    );
+
+    // 4. recentLogin="never" builds null/missing check
+    await candidateManagementRepository.getStudents({ recentLogin: "never" });
+    const neverMatch = capturedPipeline.find((stage) => stage.$match && stage.$match.$and);
+    assert.ok(
+      neverMatch.$match.$and.some(
+        (c) => Array.isArray(c.$or) && c.$or.some((branch) => branch["user.lastLogin"] === null),
+      ),
+    );
+
+    // 5. Controller forwards lastLoginStartDate, lastLoginEndDate, and recentLogin to getStudents & getStudentsForExport
+    let capturedListArgs = null;
+    let capturedExportArgs = null;
+    candidateManagementService.getStudents = async (args) => {
+      capturedListArgs = args;
+      return { students: [], pagination: {} };
+    };
+    candidateManagementService.getStudentsForExport = async (args) => {
+      capturedExportArgs = args;
+      return [];
+    };
+
+    const res = {
+      statusCode: 200,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+
+    const query = {
+      lastLoginStartDate: "2026-12-01",
+      lastLoginEndDate: "2026-12-15",
+      recentLogin: "30d",
+      birthplaceState: "Bihar",
+    };
+
+    await candidateManagementController.getStudents({ query }, res, (err) => {
+      if (err) throw err;
+    });
+    assert.strictEqual(capturedListArgs.lastLoginStartDate, "2026-12-01");
+    assert.strictEqual(capturedListArgs.lastLoginEndDate, "2026-12-15");
+    assert.strictEqual(capturedListArgs.recentLogin, "30d");
+
+    await candidateManagementController.getStudentsForExport({ query }, res, (err) => {
+      if (err) throw err;
+    });
+    assert.strictEqual(capturedExportArgs.lastLoginStartDate, "2026-12-01");
+    assert.strictEqual(capturedExportArgs.lastLoginEndDate, "2026-12-15");
+    assert.strictEqual(capturedExportArgs.recentLogin, "30d");
+  } finally {
+    Candidate.aggregate = originalAggregate;
+    candidateManagementService.getStudents = originalServiceGetStudents;
+    candidateManagementService.getStudentsForExport = originalServiceExport;
+  }
+});
+
+test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and named DOBs, persists birthplaceState, and validates errors cleanly", async () => {
+  const originalFindById = Candidate.findById;
+  const originalUserFindById = User.findById;
+  const originalCareerGuidanceFindOne = CareerGuidance.findOne;
+  const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
+  const originalPaymentFind = Payment.find;
+  const originalApplicationFind = Application.find;
+
+  const mockCandidateDoc = {
+    _id: "507f1f77bcf86cd799439055",
+    userId: "507f1f77bcf86cd799439056",
+    firstName: "Asha",
+    lastName: "Rao",
+    personal: {
+      currentAddress: { city: "Pune", state: "Maharashtra" },
+      permanentAddress: { sameAsCurrent: true, address: { state: "Maharashtra" } },
+    },
+    academics: { higherEducation: { passingYear: 2024 } },
+    experience: {},
+    preferences: {},
+    async save() {},
+    toObject() {
+      return {
+        _id: this._id,
+        userId: { _id: this.userId, email: "asha@example.com" },
+        firstName: this.firstName,
+        lastName: this.lastName,
+        personal: this.personal,
+        academics: this.academics,
+        experience: this.experience,
+        preferences: this.preferences,
+      };
+    },
+  };
+
+  try {
+    Candidate.findById = () => ({
+      populate: async () => mockCandidateDoc,
+      then: (resolve) => Promise.resolve(mockCandidateDoc).then(resolve),
+    });
+    User.findById = async () => ({ _id: mockCandidateDoc.userId, email: "asha@example.com" });
+    CareerGuidance.findOne = () => ({ lean: async () => null });
+    InternshipEnrollment.findOne = () => ({ lean: async () => null });
+    Payment.find = () => ({ sort: () => ({ lean: async () => [] }) });
+    Application.find = () => ({
+      sort() { return this; },
+      populate() { return this; },
+      lean: async () => [],
+    });
+
+    const updated = await candidateManagementService.updateStudentProfile(mockCandidateDoc._id, {
+      dob: "14/03/2001",
+      birthplaceState: "Gujarat",
+      passingYear: "",
+    });
+    assert.strictEqual(updated.personal.dateOfBirth.toISOString(), "2001-03-14T00:00:00.000Z");
+    assert.strictEqual(updated.personal.permanentAddress.address.state, "Gujarat");
+    assert.strictEqual(updated.personal.permanentAddress.sameAsCurrent, false);
+    assert.strictEqual(updated.academics.higherEducation.passingYear, undefined);
+
+    const updatedNamedDob = await candidateManagementService.updateStudentProfile(mockCandidateDoc._id, {
+      dob: "05 Nov 1999",
+    });
+    assert.strictEqual(updatedNamedDob.personal.dateOfBirth.toISOString(), "1999-11-05T00:00:00.000Z");
+
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { name: "Single" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { firstName: "A" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "31/02/2001" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "15/13/2001" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "05 Foo 1999" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { dob: "not-a-date" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { passingYear: "1900" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+
+    const clearedDob = await candidateManagementService.updateStudentProfile(mockCandidateDoc._id, {
+      dob: "",
+    });
+    assert.strictEqual(clearedDob.personal.dateOfBirth, undefined);
+
+    // Mongoose ValidationError during save surfaces as 400 ApiError instead of 500
+    mockCandidateDoc.save = async () => {
+      const err = new Error("Validation failed");
+      err.name = "ValidationError";
+      err.errors = { lastName: { message: "Last name is shorter than minimum allowed length" } };
+      throw err;
+    };
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { currentCity: "Surat" }),
+      (err) => err instanceof ApiError && err.statusCode === 400
+    );
+
+    // Non-validation persistence errors are rethrown without masking
+    mockCandidateDoc.save = async () => {
+      throw new Error("Database connection lost");
+    };
+    await assert.rejects(
+      () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { currentCity: "Surat" }),
+      /Database connection lost/
+    );
+  } finally {
+    Candidate.findById = originalFindById;
+    User.findById = originalUserFindById;
+    CareerGuidance.findOne = originalCareerGuidanceFindOne;
+    InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
+    Payment.find = originalPaymentFind;
+    Application.find = originalApplicationFind;
+  }
+});

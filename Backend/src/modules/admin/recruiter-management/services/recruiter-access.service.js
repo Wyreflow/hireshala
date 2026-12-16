@@ -1,5 +1,12 @@
 import ApiError from "../../../../utils/apiError.util.js";
 import logger from "../../../../config/logger.config.js";
+import {
+  ACCOUNT_DELETED_CODE,
+  RECRUITER_DELETED_MESSAGE,
+  SUPPORT_CONTACT_HINT,
+} from "../../../../constants/access.constant.js";
+import { deleteRefreshToken } from "../../../../utils/refreshTokenRedis.util.js";
+import { emitSessionRevoked } from "../../../../utils/sessionEvents.util.js";
 import { createNotification } from "../../../notification/services/notification.service.js";
 import { NOTIFICATION_TYPES } from "../../../notification/models/notification.model.js";
 import { JOB_STATUS } from "../../../job/models/job.model.js";
@@ -39,7 +46,7 @@ const REASON_REQUIRED = new Set([
 const HIDES_POSTS = new Set([ACCESS_ACTIONS.BLOCK, ACCESS_ACTIONS.BLACKLIST]);
 const RESTORES_POSTS = new Set([ACCESS_ACTIONS.UNBLOCK, ACCESS_ACTIONS.UNBLACKLIST]);
 
-const SUPPORT_HINT = "Please contact the HireShala support team.";
+const SUPPORT_HINT = SUPPORT_CONTACT_HINT;
 
 const withReason = (reason) => (reason ? ` Reason: ${reason}.` : "");
 
@@ -52,7 +59,7 @@ export const buildAccessMessage = (status, reason) => {
     return `Your account has been permanently restricted by HireShala.${withReason(reason)} ${SUPPORT_HINT}`;
   }
   if (status === DELETED) {
-    return `This account has been removed. ${SUPPORT_HINT}`;
+    return RECRUITER_DELETED_MESSAGE;
   }
   return null;
 };
@@ -160,9 +167,14 @@ export const applyRecruiterAccessAction = async ({ recruiterId, action, reason, 
   await setUserActive(recruiter.userId, transition.to === ACTIVE);
   await applyPostChanges(action, recruiterId, hidden);
 
-  // A deleted recruiter must be able to sign up again with the same email.
+  // A deleted recruiter must be able to sign up again with the same email,
+  // and any active session or refresh token must be terminated immediately.
   if (deleting) {
     await releaseAccountEmails({ ...recruiter, _id: recruiterId }, releasedEmails);
+    if (recruiter.userId) {
+      await deleteRefreshToken(String(recruiter.userId));
+      emitSessionRevoked(String(recruiter.userId), ACCOUNT_DELETED_CODE);
+    }
   }
 
   if (transition.to === ACTIVE) {
@@ -224,9 +236,16 @@ export const getAccessBlockMessage = async (userId) => {
 
   return latest ? buildAccessMessage(latest.resultingStatus, latest.reason) : null;
 };
-/** Throws 401 if a Managed Hiring HR's portal access has expired so active sessions auto-logout. */
+/** Throws 403 if recruiter account was deleted, or 401 if Managed Hiring portal access has expired. */
 export const verifyRecruiterPortalExpiry = async (userId) => {
   const recruiter = await findRecruiterByUserId(userId);
+
+  if (recruiter) {
+    const latest = await findLatestAccessAction(recruiter._id);
+    if (latest?.resultingStatus === DELETED) {
+      throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
+    }
+  }
 
   if (recruiter?.portalExpiry) {
     const expiryDate = new Date(recruiter.portalExpiry);
