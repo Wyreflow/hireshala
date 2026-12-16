@@ -2170,6 +2170,7 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
 
 test("candidateManagementService syncs admin totalExp edits into experience.workingExperience/totalExperience and returns consistent detail profile", async () => {
   const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
   const originalUserFindById = User.findById;
   const originalCareerGuidanceFindOne = CareerGuidance.findOne;
   const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
@@ -2255,6 +2256,7 @@ test("candidateManagementService syncs admin totalExp edits into experience.work
     ]);
   } finally {
     Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
     User.findById = originalUserFindById;
     CareerGuidance.findOne = originalCareerGuidanceFindOne;
     InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
@@ -2388,6 +2390,7 @@ test("candidateManagementRepository resolves states cleanly without $or leakage,
 
 test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and named DOBs, persists birthplaceState, and validates errors cleanly", async () => {
   const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
   const originalUserFindById = User.findById;
   const originalCareerGuidanceFindOne = CareerGuidance.findOne;
   const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
@@ -2507,10 +2510,90 @@ test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and name
     );
   } finally {
     Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
     User.findById = originalUserFindById;
     CareerGuidance.findOne = originalCareerGuidanceFindOne;
     InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
     Payment.find = originalPaymentFind;
     Application.find = originalApplicationFind;
+  }
+});
+
+test("updateStudentProfile and createStudentManually validate 10-digit mobileNo", async () => {
+  const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
+  const originalUserFindById = User.findById;
+  const originalCareerGuidanceFindOne = CareerGuidance.findOne;
+  const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
+  const originalPaymentFind = Payment.find;
+  const originalApplicationFind = Application.find;
+  const originalUserFindOne = User.findOne;
+
+  const mockCandidateDoc = {
+    _id: "cand-mobile-1",
+    userId: "user-mobile-1",
+    firstName: "Asha",
+    lastName: "Rao",
+    personal: { contactNumber: "9876543210" },
+    academics: { higherEducation: {} },
+    experience: {},
+    preferences: {},
+    save: async () => mockCandidateDoc,
+  };
+
+  Candidate.findById = () => ({
+    populate: async () => mockCandidateDoc,
+  });
+  Candidate.findOne = async () => mockCandidateDoc;
+  User.findById = async () => ({ _id: "user-mobile-1", email: "asha@example.com", save: async () => ({}) });
+  const nullChain = { sort: () => nullChain, lean: async () => null };
+  const emptyListChain = { sort: () => emptyListChain, lean: async () => [] };
+  CareerGuidance.findOne = () => nullChain;
+  InternshipEnrollment.findOne = () => nullChain;
+  Payment.find = () => emptyListChain;
+  const appChain = { sort: () => appChain, populate: () => appChain, lean: async () => [] };
+  Application.find = () => appChain;
+  User.findOne = async () => null;
+
+  try {
+    for (const invalidMobile of ["123456789", "12345678901", "98ab765432", "abcdefghij"]) {
+      await assert.rejects(
+        () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { mobileNo: invalidMobile }),
+        (err) => err instanceof ApiError && err.statusCode === 400 && err.message === "Mobile number must be exactly 10 digits."
+      );
+      await assert.rejects(
+        () =>
+          candidateManagementService.createStudentManually({
+            email: "new@example.com",
+            firstName: "Asha",
+            lastName: "Rao",
+            contactNumber: invalidMobile,
+          }),
+        (err) => err instanceof ApiError && err.statusCode === 400 && err.message === "Mobile number must be exactly 10 digits."
+      );
+    }
+
+    await assert.doesNotReject(() =>
+      candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { mobileNo: "9123456789" })
+    );
+    assert.equal(mockCandidateDoc.personal.contactNumber, "9123456789");
+
+    await assert.doesNotReject(() =>
+      candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { mobileNo: "" })
+    );
+    assert.equal(mockCandidateDoc.personal.contactNumber, "");
+
+    await assert.doesNotReject(() =>
+      candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { gender: "Female" })
+    );
+  } finally {
+    Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
+    User.findById = originalUserFindById;
+    CareerGuidance.findOne = originalCareerGuidanceFindOne;
+    InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
+    Payment.find = originalPaymentFind;
+    Application.find = originalApplicationFind;
+    User.findOne = originalUserFindOne;
   }
 });

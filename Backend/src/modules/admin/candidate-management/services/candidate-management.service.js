@@ -1253,6 +1253,16 @@ const applyBirthplaceUpdate = (candidate, birthplaceState) => {
   }
 };
 
+const validateMobileNumber = (value) => {
+  if (value === undefined || value === null) return undefined;
+  const trimmed = String(value).trim();
+  if (trimmed === "") return "";
+  if (!/^\d{10}$/.test(trimmed)) {
+    throw new ApiError(400, "Mobile number must be exactly 10 digits.");
+  }
+  return trimmed;
+};
+
 const applyPersonalUpdates = (candidate, updateData) => {
   candidate.personal = candidate.personal || {};
   if (updateData.gender !== undefined) {
@@ -1262,7 +1272,7 @@ const applyPersonalUpdates = (candidate, updateData) => {
 
   const contactInput = updateData.mobileNo ?? updateData.contactNumber ?? updateData.phone;
   if (contactInput !== undefined) {
-    candidate.personal.contactNumber = String(contactInput).trim();
+    candidate.personal.contactNumber = validateMobileNumber(contactInput);
   }
 
   applyBirthplaceUpdate(candidate, updateData.birthplaceState);
@@ -1684,6 +1694,8 @@ const createStudentManually = async ({
     throw new ApiError(400, "Email, firstName, and lastName are required");
   }
 
+  const validatedContactNumber = validateMobileNumber(contactNumber);
+
   const cleanEmail = email.toLowerCase().trim();
   const existingUser = await User.findOne({ email: cleanEmail });
   if (existingUser) {
@@ -1703,7 +1715,7 @@ const createStudentManually = async ({
     firstName: firstName.trim(),
     lastName: lastName.trim(),
     personal: {
-      contactNumber: contactNumber?.trim() || "",
+      contactNumber: validatedContactNumber || "",
       gender: gender?.trim() || "",
     },
   });
