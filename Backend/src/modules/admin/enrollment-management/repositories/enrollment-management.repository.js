@@ -544,9 +544,12 @@ export const findEnrollments = async ({
     }).select("_id");
     let candidateIds = candidatesByName.map((c) => c._id);
 
-    // 2. Find users by email matching search
+    // 2. Find users by email or studentId matching search
     const users = await User.find({
-      email: { $regex: escapedSearch, $options: "i" },
+      $or: [
+        { email: { $regex: escapedSearch, $options: "i" } },
+        { studentId: { $regex: escapedSearch, $options: "i" } },
+      ],
     }).select("_id");
 
     if (users.length > 0) {
