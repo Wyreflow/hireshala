@@ -19,6 +19,7 @@ const FIELD_ERROR_MESSAGES = {
   phone: "Phone number must be exactly 10 digits",
   whatsapp: "Whatsapp number must be exactly 10 digits",
   linkedin: "Enter valid LinkedIn URL",
+  workLocation: "Work Location must contain valid alphabetic characters and cannot be numbers only",
 };
 
 const sanitizePhoneNumber = (value, maxLength) =>
@@ -418,6 +419,14 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
               className={getInputClass(errors.workLocation)}
               {...register("workLocation", {
                 required: FIELD_ERROR_MESSAGES.required("Work Location"),
+                validate: (value) => {
+                  const trimmed = (value || "").trim();
+                  if (!trimmed) return FIELD_ERROR_MESSAGES.required("Work Location");
+                  if (/^\d+$/.test(trimmed) || !/[a-zA-Z]/.test(trimmed)) {
+                    return FIELD_ERROR_MESSAGES.workLocation;
+                  }
+                  return true;
+                },
               })}
             />
             {errors.workLocation && (
