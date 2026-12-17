@@ -1,4 +1,6 @@
 import { z } from "zod";
+import User from "../modules/auth/models/user.model.js";
+import { PROTECTED_ROLES } from "../constants/roles.constant.js";
 
 export const RECRUITER_LISTING_STATUS_FILTERS = Object.freeze([
   "PUBLISHED",
@@ -12,6 +14,8 @@ export const RECRUITER_LISTING_STATUS_FILTERS = Object.freeze([
   "REJECTED",
   "PENDING_PAYMENT",
   "DELETED",
+  "DELETED_BY_RECRUITER",
+  "DELETED_BY_ADMIN",
 ]);
 
 const STATUS_ERROR_MESSAGE = `Invalid status. Allowed values: ${RECRUITER_LISTING_STATUS_FILTERS.join(", ")}, ALL`;
@@ -94,6 +98,31 @@ export const buildRecruiterStatusFilter = ({
   }
 
   return { status };
+};
+
+/**
+ * Applies recruiter-deleted vs admin-deleted filtering using the `deletedBy` User role.
+ */
+export const applyDeletedByRoleFilter = async (query, status) => {
+  if (status !== "DELETED_BY_ADMIN" && status !== "DELETED_BY_RECRUITER") {
+    return query;
+  }
+
+  const adminUsers = await User.find({
+    role: { $in: PROTECTED_ROLES },
+  })
+    .select("_id")
+    .lean();
+
+  const adminUserIds = adminUsers.map((u) => u._id);
+
+  query.status = "DELETED";
+  query.deletedBy =
+    status === "DELETED_BY_ADMIN"
+      ? { $in: adminUserIds }
+      : { $nin: adminUserIds };
+
+  return query;
 };
 
 /**

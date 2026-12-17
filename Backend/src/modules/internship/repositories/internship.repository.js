@@ -14,6 +14,7 @@ import logger from "../../../config/logger.config.js";
 import {
   buildRecruiterStatusFilter,
   applyRecruiterStatusFilter,
+  applyDeletedByRoleFilter,
 } from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
 
@@ -26,7 +27,7 @@ export const publicInternshipBaseSelect =
   "internshipId title companyId department category postedByType isManaged badge workMode location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
 
 // The owner's own views also carry the recruiter reference.
-const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt rejectionReason rejectedAt`;
+const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt deletedBy rejectionReason rejectedAt`;
 
 const detailFields = `
   aboutRole
@@ -172,6 +173,7 @@ const buildRecruiterInternshipQuery = async ({
     allStatuses: Object.values(INTERNSHIP_STATUS),
   });
   applyRecruiterStatusFilter(query, statusFilter);
+  await applyDeletedByRoleFilter(query, status);
 
   return query;
 };
@@ -187,10 +189,15 @@ export const populateCompany = (query) =>
   });
 
 const populateInternshipRelations = (query) =>
-  populateCompany(query).populate({
-    path: "recruiterId",
-    select: "firstName lastName userId companyName",
-  });
+  populateCompany(query)
+    .populate({
+      path: "recruiterId",
+      select: "firstName lastName userId companyName",
+    })
+    .populate({
+      path: "deletedBy",
+      select: "role",
+    });
 
 /* -------------------------------------------------------------------------- */
 /*                          Public Internship List                            */

@@ -5,6 +5,7 @@ import Application from "../../application/models/application.model.js";
 import {
   buildRecruiterStatusFilter,
   applyRecruiterStatusFilter,
+  applyDeletedByRoleFilter,
 } from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
 
@@ -90,6 +91,7 @@ const RecruiterJobBaseSelect = `
   isPaid
   deletionReason
   deletedAt
+  deletedBy
   rejectionReason
   rejectedAt
 `;
@@ -105,6 +107,7 @@ const RecruiterJobDetailSelect = `
   isPaid
   deletionReason
   deletedAt
+  deletedBy
   rejectionReason
   rejectedAt
 `;
@@ -216,7 +219,7 @@ const buildPublicJobSort = (sort, search) => {
 /*                        Build Recruiter Job Query                            */
 /* -------------------------------------------------------------------------- */
 
-const buildRecruiterJobQuery = ({
+const buildRecruiterJobQuery = async ({
   search,
   workMode,
   status,
@@ -238,6 +241,7 @@ const buildRecruiterJobQuery = ({
     allStatuses: Object.values(JOB_STATUS),
   });
   applyRecruiterStatusFilter(query, statusFilter);
+  await applyDeletedByRoleFilter(query, status);
 
   if (recruiterId) {
     query.recruiterId = recruiterId;
@@ -259,6 +263,10 @@ const populateJobRelations = (query) =>
     .populate({
       path: "recruiterId",
       select: "firstName lastName userId companyName",
+    })
+    .populate({
+      path: "deletedBy",
+      select: "role",
     });
 
 /* -------------------------------------------------------------------------- */
@@ -517,7 +525,7 @@ export const countRecruiterPostedJobs = async (
   recruiterId,
   { search, workMode, status } = {},
 ) => {
-  const query = buildRecruiterJobQuery({
+  const query = await buildRecruiterJobQuery({
     search,
     workMode,
     status,
@@ -607,7 +615,7 @@ export const findRecruiterPostedJobs = async (
   recruiterId,
   { page = 1, limit = 10, search, workMode, status } = {},
 ) => {
-  const query = buildRecruiterJobQuery({
+  const query = await buildRecruiterJobQuery({
     search,
     workMode,
     status,
