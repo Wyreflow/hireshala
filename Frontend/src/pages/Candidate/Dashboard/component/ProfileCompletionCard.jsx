@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../../../../components/Common_ui/Button/Button";
-import { CheckCircle, AlertCircle } from "lucide-react";
+import { CheckCircle, AlertCircle, X } from "lucide-react";
+
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 import { getCandidateDashboard } from "../../../../services/candidate/candidateServices";
 
 function ProfileBadgeItem({ label, completed, onClick }) {
@@ -14,15 +16,15 @@ function ProfileBadgeItem({ label, completed, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-0.5 h-[24px] sm:h-[26px] rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 ${bgClass}`}
+      className={`inline-flex items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 h-[20px] sm:h-[26px] rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 ${bgClass}`}
       title={completed ? `Completed: ${label} (Click to edit)` : `Incomplete: ${label} (Click to update)`}
     >
       {completed ? (
-        <CheckCircle size={12} className="text-emerald-600 shrink-0" />
+        <CheckCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
       ) : (
-        <AlertCircle size={12} className="text-[#BA1A1A] shrink-0" />
+        <AlertCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#BA1A1A] shrink-0" />
       )}
-      <span className={`text-[11px] sm:text-[12px] font-medium leading-none ${textClass}`}>
+      <span className={`text-[9.5px] sm:text-[12px] font-medium leading-none ${textClass}`}>
         {label}
       </span>
     </button>
@@ -236,6 +238,63 @@ export default function ProfileCompletionCard({
   const strokeDashoffset = circumference - (displayPercentage / 100) * circumference;
   const isComplete = profileCompleted || displayPercentage >= 100;
 
+  const [cycleState, setCycleState] = useState({
+    isMonthlyReminder: false,
+    isDismissedForCycle: false,
+  });
+
+  useEffect(() => {
+    try {
+      if (!isComplete) {
+        localStorage.removeItem("profileCompletedAt");
+        localStorage.removeItem("profileCardDismissedAt");
+        setCycleState({ isMonthlyReminder: false, isDismissedForCycle: false });
+        return;
+      }
+
+      const now = Date.now();
+      const completedAtRaw = localStorage.getItem("profileCompletedAt");
+      const dismissedAtRaw = localStorage.getItem("profileCardDismissedAt");
+
+      if (!completedAtRaw) {
+        localStorage.setItem("profileCompletedAt", String(now));
+      }
+
+      const completedAt = completedAtRaw ? Number(completedAtRaw) : now;
+      const dismissedAt = dismissedAtRaw ? Number(dismissedAtRaw) : null;
+
+      const monthlyDue = Number.isFinite(completedAt) && now - completedAt >= THIRTY_DAYS_MS;
+      const dismissedRecently =
+        dismissedAt !== null && Number.isFinite(dismissedAt) && now - dismissedAt < THIRTY_DAYS_MS;
+
+      setCycleState({
+        isMonthlyReminder: monthlyDue,
+        isDismissedForCycle: dismissedRecently,
+      });
+    } catch {
+      setCycleState({ isMonthlyReminder: false, isDismissedForCycle: false });
+    }
+  }, [isComplete]);
+
+  const { isMonthlyReminder, isDismissedForCycle } = cycleState;
+
+  const handleDismissCard = () => {
+    try {
+      const now = String(Date.now());
+      if (!localStorage.getItem("profileCompletedAt")) {
+        localStorage.setItem("profileCompletedAt", now);
+      }
+      localStorage.setItem("profileCardDismissedAt", now);
+    } catch {
+      // Ignore storage errors
+    }
+    setCycleState((prev) => ({ ...prev, isDismissedForCycle: true }));
+  };
+
+  if (isComplete && isDismissedForCycle) {
+    return null;
+  }
+
   const getDynamicTitle = () => {
     if (isComplete) {
       return "Profile Completed!";
@@ -258,12 +317,21 @@ export default function ProfileCompletionCard({
   };
 
   const getButtonText = () => {
-    return isComplete ? "View Profile" : "Update Now";
+    if (!isComplete) return "Update Now";
+    return isMonthlyReminder ? "Update Profile" : "View Profile";
   };
 
   const handleActionClick = () => {
     if (isComplete) {
-      localStorage.setItem("profileCompletedAt", String(Date.now()));
+      try {
+        const now = String(Date.now());
+        localStorage.setItem("profileCompletedAt", now);
+        if (isMonthlyReminder) {
+          localStorage.setItem("profileCardDismissedAt", now);
+        }
+      } catch {
+        // Ignore storage errors
+      }
       navigate("/student/profile");
       return;
     }
@@ -285,9 +353,20 @@ export default function ProfileCompletionCard({
 
   return (
     <div
-      className="bg-[#FFFFFF] rounded-[16px] border border-[#C3C6D5] shadow-[0px_1px_2px_0px_#0000000D] p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row items-center justify-between font-inter w-full relative overflow-hidden shrink-0 opacity-100 gap-4 lg:gap-6"
+      className="bg-[#FFFFFF] rounded-[16px] border border-[#C3C6D5] shadow-[0px_1px_2px_0px_#0000000D] p-3 sm:px-6 sm:py-4 mb-6 flex flex-col lg:flex-row items-center justify-between font-inter w-full relative overflow-hidden shrink-0 opacity-100 gap-2 sm:gap-4 lg:gap-6"
       style={{ transform: "rotate(0deg)" }}
     >
+      {isComplete && (
+        <button
+          type="button"
+          onClick={handleDismissCard}
+          aria-label="Close profile completion card"
+          title="Dismiss"
+          className="absolute top-2.5 right-2.5 z-20 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#FFDAD64D] hover:bg-[#FFDAD6] text-[#BA1A1A] border border-[#BA1A1A]/25 flex items-center justify-center cursor-pointer transition-colors"
+        >
+          <X className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
+        </button>
+      )}
       <div
         className="hidden md:block absolute rounded-full pointer-events-none z-0"
         style={{
@@ -301,8 +380,8 @@ export default function ProfileCompletionCard({
         }}
       />
 
-      <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-4 sm:gap-5 z-10 relative w-full lg:flex-1 min-w-0">
-        <div className="relative w-[84px] h-[84px] sm:w-[96px] sm:h-[96px] flex items-center justify-center shrink-0">
+      <div className="grid grid-cols-[60px_1fr] sm:flex sm:flex-row items-start sm:items-center text-left gap-x-3 gap-y-2 sm:gap-5 z-10 relative w-full lg:flex-1 min-w-0">
+        <div className="relative w-[60px] h-[60px] sm:w-[96px] sm:h-[96px] flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
           <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
             <circle
               cx="50"
@@ -325,20 +404,22 @@ export default function ProfileCompletionCard({
               style={{ transition: "stroke-dashoffset 1.5s ease-out" }}
             />
           </svg>
-          <div className="absolute flex items-center justify-center font-bold text-sm text-[#0A2665]">
+          <div className="absolute flex items-center justify-center font-bold text-xs sm:text-sm text-[#0A2665]">
             {displayPercentage}%
           </div>
         </div>
 
-        <div className="flex flex-col items-center sm:items-start w-full flex-1 min-w-0">
-          <h2 className="w-full text-[15px] sm:text-[16px] font-bold leading-[22px] text-[#121C28] mb-1 flex items-center justify-center sm:justify-start">
-            {getDynamicTitle()}
-          </h2>
-          <p className="w-full text-[12.5px] sm:text-[13.5px] font-medium leading-[18px] sm:leading-[20px] text-[#1F2630AD]">
-            {getDynamicDescription()}
-          </p>
+        <div className="contents sm:flex sm:flex-col sm:items-start sm:w-full sm:flex-1 sm:min-w-0">
+          <div className="flex flex-col items-start w-full min-w-0">
+            <h2 className="w-full text-[13.5px] sm:text-[16px] font-bold leading-[18px] sm:leading-[22px] text-[#121C28] mb-0.5 sm:mb-1 flex items-center justify-start">
+              {getDynamicTitle()}
+            </h2>
+            <p className="w-full text-[11px] sm:text-[13.5px] font-medium leading-[15px] sm:leading-[20px] text-[#1F2630AD]">
+              {getDynamicDescription()}
+            </p>
+          </div>
 
-          <div className="flex flex-wrap xl:flex-nowrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 mt-2.5 w-full">
+          <div className="col-span-2 flex flex-wrap xl:flex-nowrap items-center justify-start gap-1 sm:gap-2 mt-0.5 sm:mt-2.5 w-full">
             {badges.map((badge, index) => (
               <ProfileBadgeItem
                 key={`${badge.key || badge.label}-${index}`}
@@ -355,17 +436,17 @@ export default function ProfileCompletionCard({
         </div>
       </div>
 
-      <div className="mt-1 lg:mt-0 w-full lg:w-auto shrink-0 z-10 relative flex justify-center">
+      <div className="mt-0.5 lg:mt-0 w-full lg:w-auto shrink-0 z-10 relative flex justify-center">
         <Button
           variant="primary"
           onClick={handleActionClick}
-          className="w-full sm:w-[152px] h-[42px] sm:h-[46px] px-6 py-2.5 rounded-[12px] font-semibold text-white flex items-center justify-center cursor-pointer hover:shadow-[0_8px_20px_rgba(0,0,0,0.2)] hover:ring-2 hover:ring-white/90"
+          className="w-full sm:w-[152px] h-[36px] sm:h-[46px] px-5 sm:px-6 py-2 sm:py-2.5 rounded-[10px] sm:rounded-[12px] font-semibold text-white flex items-center justify-center cursor-pointer hover:shadow-[0_8px_20px_rgba(0,0,0,0.2)] hover:ring-2 hover:ring-white/90"
           style={{
             background: "linear-gradient(180deg, #003996 0%, #005DF6 100%)",
             transition: "all 300ms linear",
           }}
         >
-          <span className="text-[15px] sm:text-[16px] font-bold text-white text-center flex items-center justify-center">
+          <span className="text-[13px] sm:text-[16px] font-bold text-white text-center flex items-center justify-center">
             {getButtonText()}
           </span>
         </Button>

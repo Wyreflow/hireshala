@@ -220,7 +220,7 @@ export default function StudentPostLoginDashboard() {
       </div>
 
       {/* Separate Full-Width Stretched Container for Complete Your Profile Card */}
-      <div className="w-full mb-6">
+      <div className="w-full">
         <ProfileCompletionCard
           percentage={completionPercentage}
           dashboardData={dashboardData}
