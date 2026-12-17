@@ -457,7 +457,7 @@ export const updateJobService = async (jobId, updateData, user) => {
 export const deleteJobService = async (jobId, userId) => {
   const recruiter = await Recruiter.findOne({
     userId,
-  }).select("_id personalEmail companyEmail isAdminManaged isManagedHiringHr");
+  }).select("_id");
 
   if (!recruiter) {
     throw new ApiError(404, "Recruiter profile not found.");
@@ -473,16 +473,11 @@ export const deleteJobService = async (jobId, userId) => {
     throw new ApiError(404, "Job not found");
   }
 
-  const isManagedHr =
-    recruiter.isAdminManaged ||
-    recruiter.isManagedHiringHr ||
-    isManagedHiringRecruiter(recruiter, recruiter.personalEmail || recruiter.companyEmail);
-
   // Check recruiter owns the job
   const jobRecruiterId = job.recruiterId ? job.recruiterId.toString() : null;
   const isOwner = jobRecruiterId && jobRecruiterId === recruiter._id.toString();
 
-  if (!isOwner && !isManagedHr) {
+  if (!isOwner) {
     throw new ApiError(403, "You are not the owner of this job");
   }
 
