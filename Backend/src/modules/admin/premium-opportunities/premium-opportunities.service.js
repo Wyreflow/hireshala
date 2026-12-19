@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../job/models/job.model.js";
 import Internship, { INTERNSHIP_STATUS, INTERNSHIP_POSTED_BY_TYPES } from "../../internship/models/internship.model.js";
+import mongoose from "mongoose";
+import ApiError from "../../../utils/apiError.util.js";
+import { deleteAdminJobService } from "../job-management/services/job-management.service.js";
+import { deleteAdminInternshipService } from "../internship-list/services/internship-list.service.js";
 import Application from "../../application/models/application.model.js";
 import Interview from "../../interview/models/interview.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
@@ -122,9 +126,9 @@ const activeStatus = (record, type) => {
 const PREMIUM_RECRUITER_SELECT =
   "isManagedHiringHr isAdminManaged managedHiringHrId governmentIdType idProofType idNumber recruiterUniqueId employeeId firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo companyEmail personalEmail";
 const PREMIUM_JOB_SELECT =
-  "_id isManaged badge postedByType postingPlan plan status applicationEndDate publishedAt createdAt title location package numberOfOpenings aboutTheRole recruiterId companyId";
+  "_id isManaged badge postedByType postingPlan plan status isDeleted applicationEndDate publishedAt createdAt title location package numberOfOpenings aboutTheRole recruiterId companyId";
 const PREMIUM_INTERNSHIP_SELECT =
-  "_id isManaged badge postedByType postingPlan plan status applicationDeadline publishedAt createdAt title location stipend numberOfOpenings aboutRole recruiterId companyId";
+  "_id isManaged badge postedByType postingPlan plan status isDeleted applicationDeadline publishedAt createdAt title location stipend numberOfOpenings aboutRole recruiterId companyId";
 
 const withOptionalSelect = (query, fields) =>
   query && typeof query.select === "function" ? query.select(fields) : query;
@@ -158,9 +162,11 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
 
   const records = [];
   for (const job of jobs) {
+    if (job.status === JOB_STATUS.DELETED || job.isDeleted === true) continue;
     if (isPremiumRecord(job)) records.push({ type: "Job", record: job });
   }
   for (const internship of internships) {
+    if (internship.status === INTERNSHIP_STATUS.DELETED || internship.isDeleted === true) continue;
     if (isPremiumRecord(internship)) records.push({ type: "Internship", record: internship });
   }
 
@@ -329,4 +335,25 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
       totalPages: Math.max(Math.ceil(opportunities.length / limit), 1),
     },
   };
+};
+
+export const deletePremiumOpportunityService = async ({
+  type,
+  id,
+  reason,
+  adminUserId = null,
+}) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError(400, "Invalid opportunity ID");
+  }
+
+  const normalizedType = String(type || "").trim().toLowerCase();
+  if (normalizedType === "job" || normalizedType === "jobs") {
+    return await deleteAdminJobService(id, reason, adminUserId);
+  }
+  if (normalizedType === "internship" || normalizedType === "internships") {
+    return await deleteAdminInternshipService(id, reason, adminUserId);
+  }
+
+  throw new ApiError(400, "Invalid opportunity type. Expected 'job' or 'internship'.");
 };

@@ -14,6 +14,7 @@ import Payment, {
   PAYMENT_STATUSES,
 } from "../../../payment/models/payment.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { resolveProvisionedPassword } from "../../../../utils/passwordProvision.util.js";
 import {
   MAX_RESUME_BYTES,
   assertSafeExternalUrl,
@@ -1764,7 +1765,7 @@ const getStudentResumeStream = async (candidateId) => {
 /* MANUAL STUDENT CREATION BY ADMIN */
 const createStudentManually = async ({
   email,
-  password = "Password@123",
+  password,
   firstName,
   lastName,
   contactNumber,
@@ -1774,6 +1775,7 @@ const createStudentManually = async ({
     throw new ApiError(400, "Email, firstName, and lastName are required");
   }
 
+  const resolvedPassword = resolveProvisionedPassword(password, { minLength: 8 });
   const validatedContactNumber = validateMobileNumber(contactNumber);
 
   const cleanEmail = email.toLowerCase().trim();
@@ -1784,7 +1786,7 @@ const createStudentManually = async ({
 
   const user = await User.createStudentAccount({
     email: cleanEmail,
-    password,
+    password: resolvedPassword,
     role: "student",
     isEmailVerified: true,
     isActive: true,
