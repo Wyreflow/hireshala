@@ -1,4 +1,5 @@
 import multer from "multer";
+import { Readable } from "stream";
 import { randomUUID } from "node:crypto";
 import cloudinary, {
   isCloudinaryConfigured,
@@ -6,6 +7,11 @@ import cloudinary, {
 
 import env from "../config/env.config.js";
 import ApiError from "../utils/apiError.util.js";
+import {
+  assertValidCsvBuffer,
+  detectAllowedFileType,
+  getCloudinaryResourceType,
+} from "../services/upload.service.js";
 
 const allowedMimeTypes = new Set([
   "image/jpeg",
@@ -28,33 +34,58 @@ const fileFilter = (req, file, cb) => {
 
 const cloudinaryStorage = {
   _handleFile(req, file, cb) {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: env.CLOUDINARY_FOLDER,
-        public_id: `upload-${randomUUID()}`,
-        resource_type: "auto",
-      },
-      (error, result) => {
-        if (error) {
-          // Handle Cloudinary errors with proper error codes
-          if (error.status === 403 || error.http_code === 403) {
-            return cb(new ApiError(403, "Cloudinary authentication failed. Invalid API credentials.", "CLOUDINARY_AUTH_FAILED"));
-          }
-          if (error.status === 401 || error.http_code === 401) {
-            return cb(new ApiError(401, "Cloudinary authentication failed.", "CLOUDINARY_AUTH_FAILED"));
-          }
-          return cb(new ApiError(error.status || error.http_code || 500, error.message || "Cloudinary upload failed.", "CLOUDINARY_UPLOAD_FAILED"));
-        }
+    const chunks = [];
+    let settled = false;
 
-        cb(null, {
-          path: result.secure_url,
-          filename: result.public_id,
-          size: result.bytes,
-        });
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      cb(err);
+    };
+
+    file.stream.on("error", fail);
+    file.stream.on("data", (chunk) => chunks.push(chunk));
+    file.stream.on("end", () => {
+      if (settled) return;
+
+      let detected;
+      const buffer = Buffer.concat(chunks);
+      try {
+        detected = detectAllowedFileType(buffer, file.mimetype);
+      } catch (err) {
+        return fail(err);
       }
-    );
 
-    file.stream.pipe(uploadStream);
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: env.CLOUDINARY_FOLDER,
+          public_id: `upload-${randomUUID()}`,
+          resource_type: detected.resourceType,
+        },
+        (error, result) => {
+          if (settled) return;
+          if (error) {
+            // Handle Cloudinary errors with proper error codes
+            if (error.status === 403 || error.http_code === 403) {
+              return fail(new ApiError(403, "Cloudinary authentication failed. Invalid API credentials.", "CLOUDINARY_AUTH_FAILED"));
+            }
+            if (error.status === 401 || error.http_code === 401) {
+              return fail(new ApiError(401, "Cloudinary authentication failed.", "CLOUDINARY_AUTH_FAILED"));
+            }
+            return fail(new ApiError(error.status || error.http_code || 500, error.message || "Cloudinary upload failed.", "CLOUDINARY_UPLOAD_FAILED"));
+          }
+
+          settled = true;
+          cb(null, {
+            path: result.secure_url,
+            filename: result.public_id,
+            size: result.bytes,
+          });
+        }
+      );
+
+      Readable.from(buffer).pipe(uploadStream);
+    });
   },
 
   _removeFile(req, file, cb) {
@@ -63,7 +94,7 @@ const cloudinaryStorage = {
     cloudinary.uploader.destroy(
       file.filename,
       {
-        resource_type: file.mimetype === "application/pdf" ? "raw" : "image",
+        resource_type: getCloudinaryResourceType(file.mimetype),
       },
       cb
     );
@@ -126,10 +157,57 @@ const csvUpload = multer({
  * Controller:
  * req.file.buffer
  */
-export const uploadCSV = (fieldName = "file") => csvUpload.single(fieldName);
-export const uploadSingle = (fieldName = "file") => upload.single(fieldName);
+const validateUploadedBuffers = (req) => {
+  const files = [];
+  if (req.file) files.push(req.file);
+  if (Array.isArray(req.files)) {
+    files.push(...req.files);
+  } else if (req.files && typeof req.files === "object") {
+    for (const group of Object.values(req.files)) {
+      if (Array.isArray(group)) files.push(...group);
+    }
+  }
+  for (const file of files) {
+    if (file?.buffer) {
+      detectAllowedFileType(file.buffer, file.mimetype);
+    }
+  }
+};
+
+const withMagicByteCheck = (multerMiddleware) => (req, res, next) => {
+  multerMiddleware(req, res, (err) => {
+    if (err) return next(err);
+    try {
+      validateUploadedBuffers(req);
+      return next();
+    } catch (validationErr) {
+      return next(validationErr);
+    }
+  });
+};
+
+export const uploadCSV = (fieldName = "file") => {
+  const csvMiddleware = csvUpload.single(fieldName);
+  return (req, res, next) => {
+    csvMiddleware(req, res, (err) => {
+      if (err) return next(err);
+      try {
+        if (req.file?.buffer) {
+          assertValidCsvBuffer(req.file.buffer);
+        }
+        return next();
+      } catch (validationErr) {
+        return next(validationErr);
+      }
+    });
+  };
+};
+
+export const uploadSingle = (fieldName = "file") =>
+  withMagicByteCheck(upload.single(fieldName));
 export const uploadArray = (fieldName = "files", maxCount = 5) =>
-  upload.array(fieldName, maxCount);
-export const uploadFields = (fields) => upload.fields(fields);
+  withMagicByteCheck(upload.array(fieldName, maxCount));
+export const uploadFields = (fields) =>
+  withMagicByteCheck(upload.fields(fields));
 
 export default upload;
