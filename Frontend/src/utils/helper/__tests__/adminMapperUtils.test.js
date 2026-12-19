@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+﻿import { describe, it, expect } from 'vitest';
 import { buildOpportunityCsvHeaders, buildOpportunityTableColumns, exportOpportunityCsv, formatHrId, formatOpenings, lookup, pad, resolveAdminRecruiterId, resolveRecruiterDisplay, toDateOnly } from '../adminMapperUtils';
 
 describe('pad', () => {
@@ -201,6 +201,11 @@ describe('resolveRecruiterDisplay', () => {
     expect(resolveRecruiterDisplay({ recruiter: { role: 'Managed Recruiter' } }, 5, { checkRole: true })).toBe('-');
     expect(resolveRecruiterDisplay({}, 2, { checkRole: true })).toBe('-');
   });
+
+  it('never uses employeeId as recruiter ID', () => {
+    expect(resolveRecruiterDisplay({ recruiterId: 'HSR439011', employeeId: 'EMP-10' })).toBe('HSR439011');
+    expect(resolveRecruiterDisplay({ employeeId: 'EMP-10' })).toBe('-');
+  });
 });
 
 describe('formatHrId', () => {
@@ -213,7 +218,7 @@ describe('formatHrId', () => {
   });
 
   it('returns the fallback for missing IDs', () => {
-    expect(formatHrId('', { fallback: '—' })).toBe('—');
+    expect(formatHrId('', { fallback: '-' })).toBe('-');
   });
 });
 
@@ -223,9 +228,11 @@ describe('resolveAdminRecruiterId', () => {
     expect(resolveAdminRecruiterId({ recruiterId: '65f1234567890abcde00abcd' }, { managed: false })).toBe('HSR00ABCD');
   });
 
-  it('reads real backend identifiers and honors the fallback', () => {
-    expect(resolveAdminRecruiterId({ employeeId: 'EMP-10' }, { managed: true })).toBe('EMP-10');
+  it('reads real backend recruiter identifiers and never falls back to employeeId', () => {
     expect(resolveAdminRecruiterId({ recruiterId: 'EMS230' }, { managed: true })).toBe('EMS230');
-    expect(resolveAdminRecruiterId({}, { managed: true, fallback: '—' })).toBe('—');
+    expect(resolveAdminRecruiterId({ managedHiringHrId: 'HR-55', employeeId: 'EMP-10' }, { managed: true })).toBe('HR-0055');
+    expect(resolveAdminRecruiterId({ recruiterId: 'HSR439011', employeeId: 'EMP-10' }, { managed: false })).toBe('HSR439011');
+    expect(resolveAdminRecruiterId({ employeeId: 'EMP-10' }, { managed: true, fallback: '-' })).toBe('-');
+    expect(resolveAdminRecruiterId({}, { managed: true, fallback: '-' })).toBe('-');
   });
 });

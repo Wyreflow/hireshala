@@ -73,7 +73,8 @@ const LIVE_ROWS = [
     companyName: "Managed Co",
     companyType: "Enterprise",
     recruiterName: "Vikram Sen",
-    recruiterId: "507f1f77bcf86cd799439022",
+    recruiterId: "HSR439022",
+    managedHiringHrId: "HR-9022",
     profile: "Solutions Architect",
     freshersOrExperienced: "Only experienced",
     minExperience: "5+ Years",
@@ -97,7 +98,7 @@ const LIVE_ROWS = [
     recruiterMobile: "-",
     recruiterWhatsApp: "-",
     recruiterDesignation: "-",
-    employeeId: "-",
+    employeeId: "EMP-CHANGED",
     recruiterLocation: "Remote",
     companyEmail: "-",
     companyContact: "-",
@@ -158,7 +159,7 @@ describe("TotalVacancies live integration", () => {
     expect(screen.getByText("HR-9022")).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Job ID, company, recruiter..."), {
-      target: { value: "HSMR439022" },
+      target: { value: "HR-9022" },
     });
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
 
@@ -168,6 +169,7 @@ describe("TotalVacancies live integration", () => {
       screen.getByText("1. Basic Vacancy Information")
     ).toBeInTheDocument();
     expect(screen.getAllByText("HR-9022").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("EMP-CHANGED").length).toBeGreaterThan(0);
     expect(screen.queryByText("1986")).not.toBeInTheDocument();
     expect(screen.queryByText("+91 98765 21001")).not.toBeInTheDocument();
   });

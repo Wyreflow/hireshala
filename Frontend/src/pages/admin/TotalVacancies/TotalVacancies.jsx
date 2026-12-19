@@ -383,6 +383,7 @@ export default function TotalVacancies() {
       "Company Type",
       "Recruiter Name",
       "Recruiter ID",
+      "Employee ID",
       "Profile",
       "Freshers/Experienced",
       "Min Experience",
@@ -405,6 +406,7 @@ export default function TotalVacancies() {
       isPremiumOpportunityRecord(v)
         ? resolveAdminRecruiterId(v, { managed: true, fallback: "" })
         : resolveRecruiterDisplay(v),
+      v.employeeId || "-",
       v.profile,
       v.freshersOrExperienced,
       v.minExperience,

@@ -205,15 +205,23 @@ export const resolveAdminRecruiterId = (
   item,
   { managed = false, fallback = "-" } = {}
 ) => {
-  const rawId =
-    normalizeId(item?.recruiterId) ||
-    normalizeId(item?.recruiterID) ||
-    normalizeId(item?.hrId) ||
-    normalizeId(item?.employeeId) ||
-    normalizeId(item?.managedHiringHrId) ||
-    normalizeId(item?.recruiter?._id) ||
-    normalizeId(item?.recruiter?.id) ||
-    normalizeId(item?._id);
+  const rawId = managed
+    ? normalizeId(item?.managedHiringHrId) ||
+      normalizeId(item?.recruiter?.managedHiringHrId) ||
+      normalizeId(item?.recruiterUniqueId) ||
+      normalizeId(item?.recruiterId) ||
+      normalizeId(item?.recruiterID) ||
+      normalizeId(item?.recruiter?.recruiterUniqueId) ||
+      normalizeId(item?.recruiter?._id) ||
+      normalizeId(item?.recruiter?.id)
+    : normalizeId(item?.recruiterUniqueId) ||
+      normalizeId(item?.recruiterId) ||
+      normalizeId(item?.recruiterID) ||
+      normalizeId(item?.managedHiringHrId) ||
+      normalizeId(item?.recruiter?.recruiterUniqueId) ||
+      normalizeId(item?.recruiter?.managedHiringHrId) ||
+      normalizeId(item?.recruiter?._id) ||
+      normalizeId(item?.recruiter?.id);
   if (managed) return formatHrId(rawId, { fallback });
   return formatRecruiterId(rawId, { fallback });
 };
@@ -224,9 +232,13 @@ export const resolveAdminRecruiterId = (
 export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false } = {}) => {
   const managed = isManagedRecruiter(item, { checkRole });
   const rawId =
+    normalizeId(item?.recruiterUniqueId) ||
     normalizeId(item?.recruiterID) ||
     normalizeId(item?.recruiter?.id) ||
     normalizeId(item?.recruiterId) ||
+    normalizeId(item?.managedHiringHrId) ||
+    normalizeId(item?.recruiter?.recruiterUniqueId) ||
+    normalizeId(item?.recruiter?.managedHiringHrId) ||
     normalizeId(item?.recruiter?._id);
   return formatRecruiterId(rawId, { managed });
 };
