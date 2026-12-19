@@ -23,6 +23,7 @@ import PricingControls from "../pages/admin/PricingManagement/PricingManagement"
 import EditPricingModal from "../pages/admin/PricingManagement/components/EditPricingModal";
 import { initialPricingData, SECTION_FIELD_CONFIG } from "../pages/admin/PricingManagement/data/pricingControlsData";
 import { getAdminPricingModels, updateAdminPricingModel } from "../services/programPricing.service";
+import toast from "react-hot-toast";
 
 const models = [
   {
@@ -30,7 +31,7 @@ const models = [
     key: "INTERNSHIP_PROGRAM",
     name: "Premium Internship",
     price: 15000,
-    selectionTimeline: 30,
+    selectionTimeline: 100,
     description: "Internship details",
     disabledDescription: "Closed",
     isActive: true,
@@ -220,7 +221,7 @@ describe("EditPricingModal", () => {
 
   it("covers textarea, text and help-text fields", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<EditPricingModal section={{ ...initialPricingData.internshipProgram, isAvailable: true, programAmount: 5000, selectionTimeline: 30, programName: "Internship", description: "Details" }} isOpen onClose={vi.fn()} onSave={onSave} />);
+    render(<EditPricingModal section={{ ...initialPricingData.internshipProgram, isAvailable: true, programAmount: 5000, selectionTimeline: 100, programName: "Internship", description: "Details" }} isOpen onClose={vi.fn()} onSave={onSave} />);
     const textboxes = screen.getAllByRole("textbox");
     expect(textboxes.length).toBeGreaterThanOrEqual(2);
     fireEvent.change(textboxes[0], { target: { value: "New program" } });
@@ -251,5 +252,30 @@ describe("EditPricingModal", () => {
     rerender(<EditPricingModal section={section} isOpen onClose={onClose} onSave={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("rejects internship timelines below 100 days", () => {
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          selectionTimeline: 99,
+        }}
+        isOpen
+        onClose={onClose}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Selection guarantee must be at least 100 whole days."
+    );
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

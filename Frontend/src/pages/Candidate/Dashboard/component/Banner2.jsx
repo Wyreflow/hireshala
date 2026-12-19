@@ -22,7 +22,10 @@ const Banner2 = () => {
     ? internshipProgram.isActive !== false
     : true;
 
-  const timelineDays = internshipProgram?.selectionTimeline || 30;
+  const timelineDays = Math.max(
+    Number(internshipProgram?.selectionTimeline) || 0,
+    100
+  );
   const rawDuration = String(
     internshipProgram?.programDuration || "3 - Month"
   );

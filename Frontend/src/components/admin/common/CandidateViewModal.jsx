@@ -9,7 +9,10 @@ import {
   getStudentPaymentHistory,
 } from "../../../services/admin/candidate-management";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
-import { normalizePercentage } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
+import {
+  formatLastLogin,
+  normalizePercentage,
+} from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
 import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
 
 const formatInrAmount = (amount) =>
@@ -47,8 +50,26 @@ const formatDob = (dateOfBirth, fallbackDob) => {
   });
 };
 
+const extractRecordId = (val) =>
+  val && typeof val === "object" ? val._id || val.id || "" : val || "";
+
 const getCandidateIdentity = (record) =>
-  String(record?.candidateId || record?._id || record?.id || "");
+  String(
+    extractRecordId(record?.candidateId) ||
+      extractRecordId(record?.studentId) ||
+      extractRecordId(record?.candidate) ||
+      extractRecordId(record?.student) ||
+      record?._id ||
+      record?.id ||
+      extractRecordId(record?.userId) ||
+      (record?.uniqueId && record.uniqueId !== "N/A" ? record.uniqueId : "") ||
+      ""
+  );
+
+const shouldDeferToProfileFetch = (record, requireFullProfile) =>
+  Boolean(getCandidateIdentity(record)) &&
+  (Boolean(requireFullProfile) ||
+    (!record?.createdAt && !record?.collegeName && !record?.currentCity));
 
 const resolveNormalizedPercentage = (value, fallback) => {
   const normalized = normalizePercentage(value);
@@ -139,6 +160,16 @@ function normalizeProfileResponse(profile, fallback = {}) {
   const currentAddr = profile.personal?.currentAddress;
   const permanentState = profile.personal?.permanentAddress?.address?.state;
   const hasPrefs = Boolean(profile.preferences && typeof profile.preferences === "object");
+  const rawCreatedAt = profile.createdAt || userObj?.createdAt;
+  const rawLastLogin =
+    profile.lastLogin ||
+    profile.lastActivityAt ||
+    profile.lastActive ||
+    userObj?.lastLogin ||
+    userObj?.lastActivityAt ||
+    userObj?.lastActive;
+  const resolvedBlocked =
+    profile.isBlocked ?? userObj?.isBlocked ?? fallback.isBlocked;
 
   return {
     ...fallback,
@@ -218,6 +249,16 @@ function normalizeProfileResponse(profile, fallback = {}) {
       fallback.profileCompletionPercentage,
     profileCompleted:
       profile.profileCompleted ?? fallback.profileCompleted,
+    createdAt: rawCreatedAt
+      ? String(rawCreatedAt).slice(0, 10)
+      : fallback.createdAt,
+    lastLogin: rawLastLogin
+      ? formatLastLogin(rawLastLogin)
+      : fallback.lastLogin,
+    isBlocked:
+      resolvedBlocked !== undefined
+        ? Boolean(resolvedBlocked)
+        : fallback.isBlocked,
     programEnrollments: Array.isArray(profile.programEnrollments)
       ? profile.programEnrollments
       : fallback.programEnrollments || [],
@@ -1003,6 +1044,7 @@ function WorkExperienceResumeTab({
  */
 export const CandidateViewModal = memo(function CandidateViewModal({
   user,
+  requireFullProfile = false,
   onClose,
   onBlock,
   onDelete,
@@ -1044,6 +1086,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     Boolean(user?.candidateId || user?._id || user?.id)
   );
   const [applicationsError, setApplicationsError] = useState("");
+  const [profileLoadError, setProfileLoadError] = useState("");
+  const [profileLoading, setProfileLoading] = useState(() =>
+    shouldDeferToProfileFetch(user, requireFullProfile)
+  );
 
   const [isReplacingResume, setIsReplacingResume] = useState(false);
   const [resumeDraftUrl, setResumeDraftUrl] = useState("");
@@ -1083,35 +1129,50 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       setApplications(user.applications || []);
       setApplicationsLoading(Boolean(candidateIdentity));
       setApplicationsError("");
+      setProfileLoadError("");
+      setProfileLoading(shouldDeferToProfileFetch(user, requireFullProfile));
     }
   }
 
   const resolvedCandidateId =
-    candidateData?.candidateId || candidateData?._id || candidateData?.id;
+    getCandidateIdentity(candidateData) || candidateIdentity;
 
   useEffect(() => {
     if (!candidateIdentity) return;
 
     let cancelled = false;
+    const applyLoadFailure = (msg) => {
+      setProfileLoading(false);
+      setProfileLoadError(msg || "Failed to load full student profile details");
+      setProgramEnrollments([]);
+      setProgramEnrollmentsError(msg || "Failed to load program enrollments");
+      setProgramEnrollmentsLoading(false);
+      setPaidServices([]);
+      setPaidServicesError(msg || "Failed to load paid services");
+      setPaidServicesLoading(false);
+      setApplications([]);
+      setApplicationsError(msg || "Failed to load applications");
+      setApplicationsLoading(false);
+    };
+
     getStudentById(candidateIdentity)
       .then((res) => {
         if (cancelled) return;
         if (!res?.success) {
-          setProgramEnrollments([]);
-          setProgramEnrollmentsError(
-            res?.error?.message || "Failed to load program enrollments"
-          );
-          setProgramEnrollmentsLoading(false);
-          setPaidServices([]);
-          setPaidServicesError(res?.error?.message || "Failed to load paid services");
-          setPaidServicesLoading(false);
-          setApplications([]);
-          setApplicationsError(res?.error?.message || "Failed to load applications");
-          setApplicationsLoading(false);
+          applyLoadFailure(res?.error?.message || res?.message);
           return;
         }
         const fullProfile = res.data?.data;
         if (fullProfile) {
+          setProfileLoading(false);
+          setProfileLoadError("");
+          const profileBlocked =
+            fullProfile.isBlocked ??
+            fullProfile.userId?.isBlocked ??
+            (fullProfile.status === "Blocked");
+          if (profileBlocked !== undefined) {
+            setLocalBlocked(Boolean(profileBlocked));
+          }
           setCandidateData((prev) => normalizeProfileResponse(fullProfile, prev));
           const hasProgramEnrollments = Array.isArray(
             fullProfile.programEnrollments
@@ -1139,12 +1200,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
               : "Applications are unavailable in the profile response"
           );
         } else {
-          setProgramEnrollments([]);
-          setProgramEnrollmentsError("Failed to load program enrollments");
-          setPaidServices([]);
-          setPaidServicesError("Failed to load paid services");
-          setApplications([]);
-          setApplicationsError("Failed to load applications");
+          applyLoadFailure("Failed to load full student profile details");
         }
         setProgramEnrollmentsLoading(false);
         setPaidServicesLoading(false);
@@ -1153,17 +1209,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       .catch((err) => {
         if (!cancelled) {
           console.error("Failed to load student profile details:", err);
-          setProgramEnrollments([]);
-          setProgramEnrollmentsError(
-            err?.message || "Failed to load program enrollments"
-          );
-          setProgramEnrollmentsLoading(false);
-          setPaidServices([]);
-          setPaidServicesError(err?.message || "Failed to load paid services");
-          setPaidServicesLoading(false);
-          setApplications([]);
-          setApplicationsError(err?.message || "Failed to load applications");
-          setApplicationsLoading(false);
+          applyLoadFailure(err?.message);
         }
       });
 
@@ -1178,8 +1224,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     }
   }, [resumePreviewUrl]);
 
-  const paymentCandidateId =
-    user?.candidateId || user?._id || user?.id;
+  const paymentCandidateId = candidateIdentity || resolvedCandidateId;
 
   useEffect(() => {
     if (activeTab !== "Payment History" || !paymentCandidateId) {
@@ -1510,7 +1555,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   const state = candidateData.currentState || "N/A";
   const college = candidateData.collegeName || "N/A";
   const education =
-    candidateData.degree || "N/A";
+    candidateData.degree || candidateData.education || "N/A";
   const lookingFor =
     candidateData.opportunities ||
     candidateData.opportunity ||
@@ -1522,10 +1567,20 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     "N/A";
   const workMode = candidateData.workMode || candidateData.preferredWorkMode || "N/A";
   const passingYear = String(candidateData.passingYear || "N/A");
-  const accountCreated =
-    candidateData.createdAt || candidateData.createdDate || "N/A";
-  const lastLogin =
-    candidateData.lastLogin || candidateData.lastActive || "Never";
+  const rawAccountCreated =
+    candidateData.createdAt || candidateData.createdDate;
+  const accountCreated = rawAccountCreated
+    ? /^\d{4}-\d{2}-\d{2}T/.test(String(rawAccountCreated))
+      ? String(rawAccountCreated).slice(0, 10)
+      : rawAccountCreated
+    : "N/A";
+  const rawLastLoginVal =
+    candidateData.lastLogin || candidateData.lastActivityAt || candidateData.lastActive;
+  const lastLogin = rawLastLoginVal
+    ? /^\d{4}-\d{2}-\d{2}T/.test(String(rawLastLoginVal))
+      ? formatLastLogin(rawLastLoginVal)
+      : rawLastLoginVal
+    : "Never";
   const rawCompletion =
     candidateData.profileCompletionPercentage ?? candidateData.profilePercentage;
   const parsedCompletion = Number(rawCompletion);
@@ -1580,7 +1635,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-['Inter',sans-serif] animate-in fade-in duration-200">
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-6xl max-h-[92vh] overflow-hidden flex flex-col font-['Inter',sans-serif] animate-in zoom-in-95 duration-200">
+        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-6xl h-[92vh] overflow-hidden flex flex-col font-['Inter',sans-serif] animate-in zoom-in-95 duration-200">
 
           {/* ================= MODAL TOP HEADER ================= */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white shrink-0">
@@ -1599,6 +1654,70 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
           {/* ================= MODAL SCROLLABLE BODY ================= */}
           <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5 text-xs text-slate-600 bg-[#FAFBFD]/40">
+            {profileLoading ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="space-y-5 animate-pulse"
+              >
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs space-y-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                      <div className="w-14 h-14 rounded-full bg-slate-200 shrink-0" />
+                      <div className="space-y-2 pt-1">
+                        <div className="h-5 w-44 rounded bg-slate-200" />
+                        <div className="h-3 w-64 rounded bg-slate-100" />
+                        <div className="h-3 w-52 rounded bg-slate-100" />
+                      </div>
+                    </div>
+                    <p className="text-xs font-medium text-slate-400">
+                      Loading student profile details...
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-slate-100">
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((slot) => (
+                      <div key={slot} className="space-y-2">
+                        <div className="h-2.5 w-24 rounded bg-slate-100" />
+                        <div className="h-3.5 w-32 rounded bg-slate-200" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {[1, 2, 3, 4].map((card) => (
+                    <div key={card} className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-2xs space-y-2">
+                      <div className="h-2.5 w-28 rounded bg-slate-100" />
+                      <div className="h-4 w-20 rounded bg-slate-200" />
+                      <div className="h-2.5 w-32 rounded bg-slate-100" />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-col md:flex-row gap-5 items-start">
+                  <div className="w-full md:w-56 shrink-0 bg-white rounded-xl border border-slate-200/80 p-3 space-y-2.5">
+                    {[1, 2, 3, 4, 5, 6].map((tabSlot) => (
+                      <div key={tabSlot} className="h-8 rounded-lg bg-slate-100" />
+                    ))}
+                  </div>
+                  <div className="flex-1 w-full bg-white rounded-xl border border-slate-200/80 p-6 space-y-4">
+                    <div className="h-4 w-40 rounded bg-slate-200" />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {[1, 2, 3, 4, 5, 6].map((tile) => (
+                        <div key={tile} className="h-14 rounded-xl bg-slate-100" />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+            {profileLoadError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+              >
+                Unable to load full student details: {profileLoadError}
+              </div>
+            )}
 
             {/* TOP CARD: PROFILE HERO & QUICK DETAILS (Exact Match to Screenshot 8) */}
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs space-y-5">
@@ -2225,6 +2344,8 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
               </div>
             </div>
+              </>
+            )}
 
           </div>
         </div>

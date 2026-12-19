@@ -12,6 +12,7 @@ import {
   Hourglass,
 } from "lucide-react";
 import { getCorporateLaunchpadStatus } from "../../../../../services/candidate/corporateLaunchpadServices";
+import useProgramPricing from "../../../../../hooks/useProgramPricing";
 
 // One colour family per status: the edge, the icon tile and the badge.
 const STATUS_THEME = {
@@ -195,7 +196,7 @@ function FeeStat({ label, value, dot, valueClass }) {
   );
 }
 
-function FeeSummary({ fees }) {
+function FeeSummary({ fees, currentProgramFee }) {
   const percent = Math.min(100, Math.round((fees.paid / fees.total) * 100));
   const cleared = fees.remaining <= 0;
   const radius = 26;
@@ -204,60 +205,75 @@ function FeeSummary({ fees }) {
   return (
     <div
       aria-label="Program fee summary"
-      className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm transition-shadow duration-200 hover:shadow-md sm:flex-row sm:items-center sm:gap-5"
+      className="mb-4 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm transition-shadow duration-200 hover:shadow-md"
     >
-      <div
-        role="progressbar"
-        aria-label="Program fee paid"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="relative h-16 w-16 shrink-0"
-      >
-        <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
-          <circle cx="32" cy="32" r={radius} fill="none" strokeWidth="7" className="stroke-slate-100" />
-          <circle
-            cx="32"
-            cy="32"
-            r={radius}
-            fill="none"
-            strokeWidth="7"
-            strokeLinecap="round"
-            className={cleared ? "stroke-emerald-500" : "stroke-[#0052CC]"}
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - percent / 100)}
-            style={{ transition: "stroke-dashoffset 900ms cubic-bezier(.2,.8,.2,1)" }}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-medium text-slate-500">
+          Enrollment payment summary
+        </p>
+        {Number.isFinite(Number(currentProgramFee)) && Number(currentProgramFee) > 0 && (
+          <p className="text-xs font-medium text-slate-600">
+            Current published program fee:{" "}
+            <strong className="text-slate-900">{formatRupees(currentProgramFee)}</strong>
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+        <div
+          role="progressbar"
+          aria-label="Program fee paid"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="relative h-16 w-16 shrink-0"
+        >
+          <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
+            <circle cx="32" cy="32" r={radius} fill="none" strokeWidth="7" className="stroke-slate-100" />
+            <circle
+              cx="32"
+              cy="32"
+              r={radius}
+              fill="none"
+              strokeWidth="7"
+              strokeLinecap="round"
+              className={cleared ? "stroke-emerald-500" : "stroke-[#0052CC]"}
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - percent / 100)}
+              style={{ transition: "stroke-dashoffset 900ms cubic-bezier(.2,.8,.2,1)" }}
+            />
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-[13px] font-bold text-slate-800">
+            {percent}%
+          </span>
+        </div>
+
+        <div className="grid flex-1 grid-cols-3 divide-x divide-slate-200">
+          <FeeStat label="Amount Paid" value={formatRupees(fees.paid)} dot="bg-emerald-500" valueClass="text-emerald-600" />
+          <FeeStat
+            label="Remaining Amount"
+            value={formatRupees(fees.remaining)}
+            dot={cleared ? "bg-emerald-500" : "bg-amber-500"}
+            valueClass={cleared ? "text-emerald-600" : "text-amber-600"}
           />
-        </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[13px] font-bold text-slate-800">
-          {percent}%
+          <FeeStat label="Total Program Fee" value={formatRupees(fees.total)} dot="bg-slate-400" valueClass="text-slate-800" />
+        </div>
+
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-3 py-1 text-[11px] font-semibold ring-1 ring-inset sm:self-center ${
+            cleared ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-blue-50 text-[#0052CC] ring-blue-200"
+          }`}
+        >
+          {cleared ? <BadgeCheck size={13} /> : <Hourglass size={13} />}
+          {cleared ? "All dues cleared" : `${percent}% paid`}
         </span>
       </div>
-
-      <div className="grid flex-1 grid-cols-3 divide-x divide-slate-200">
-        <FeeStat label="Amount Paid" value={formatRupees(fees.paid)} dot="bg-emerald-500" valueClass="text-emerald-600" />
-        <FeeStat
-          label="Remaining Amount"
-          value={formatRupees(fees.remaining)}
-          dot={cleared ? "bg-emerald-500" : "bg-amber-500"}
-          valueClass={cleared ? "text-emerald-600" : "text-amber-600"}
-        />
-        <FeeStat label="Total Program Fee" value={formatRupees(fees.total)} dot="bg-slate-400" valueClass="text-slate-800" />
-      </div>
-
-      <span
-        className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-3 py-1 text-[11px] font-semibold ring-1 ring-inset sm:self-center ${
-          cleared ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-blue-50 text-[#0052CC] ring-blue-200"
-        }`}
-      >
-        {cleared ? <BadgeCheck size={13} /> : <Hourglass size={13} />}
-        {cleared ? "All dues cleared" : `${percent}% paid`}
-      </span>
     </div>
   );
 }
 
 export default function LaunchpadStatusCard({ onRegisteredChange }) {
+  const { corporateLaunchpad } = useProgramPricing();
   const [info, setInfo] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -431,7 +447,14 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
       </div>
 
       <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4 pl-6">
-        {info.fees && <FeeSummary fees={info.fees} />}
+        {info.fees && (
+          <FeeSummary
+            fees={info.fees}
+            currentProgramFee={
+              info.currentProgramFee ?? corporateLaunchpad?.price
+            }
+          />
+        )}
         <ol className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr">
           {steps.map((step, index) => {
             const next = steps[index + 1];

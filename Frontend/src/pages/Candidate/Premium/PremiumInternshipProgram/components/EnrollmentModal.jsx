@@ -70,7 +70,10 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
   };
 
-  const selectionTimeline = programData?.selectionTimeline || 30;
+  const selectionTimeline = Math.max(
+    Number(programData?.selectionTimeline) || 0,
+    100
+  );
   const profiles = useMemo(() => readProfiles(programData), [programData]);
   const selectedProfile = profiles.find((profile) => profile.name === form.profile);
   const profileFullName =

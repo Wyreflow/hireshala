@@ -370,6 +370,7 @@ export default function ApplicantsModal({
       {selectedCandidate && (
         <CandidateViewModal
           user={selectedCandidate}
+          requireFullProfile
           onClose={() => setSelectedCandidate(null)}
         />
       )}

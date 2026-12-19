@@ -5,7 +5,10 @@ export default function HowItWorks({ programData }) {
       ? `₹${Number(programData.price).toLocaleString("en-IN")}`
       : "₹10,000";
 
-  const selectionTimeline = programData?.selectionTimeline || 30;
+  const selectionTimeline = Math.max(
+    Number(programData?.selectionTimeline) || 0,
+    100
+  );
 
   const steps = [
     {

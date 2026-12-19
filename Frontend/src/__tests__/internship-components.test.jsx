@@ -28,7 +28,7 @@ import HowItWorks from "../pages/Candidate/Premium/PremiumInternshipProgram/comp
 const data = {
   name: "Premium Internship",
   price: 10000,
-  selectionTimeline: 45,
+  selectionTimeline: 100,
   isActive: true,
   description: "Industry experience",
 };
@@ -94,7 +94,7 @@ describe("Internship presentational components", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /Your 45-Day Internship Assurance/i,
+        name: /Your 100-Day Internship Assurance/i,
       })
     ).toBeInTheDocument();
 
@@ -102,7 +102,7 @@ describe("Internship presentational components", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /Your 30-Day Internship Assurance/i,
+        name: /Your 100-Day Internship Assurance/i,
       })
     ).toBeInTheDocument();
   });
@@ -117,13 +117,13 @@ describe("Internship presentational components", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText(/Selection Within 45 Days/i)
+      screen.getByText(/Selection Within 100 Days/i)
     ).toBeInTheDocument();
 
     rerender(<HowItWorks />);
 
     expect(
-      screen.getByText(/Selection Within 30 Days/i)
+      screen.getByText(/Selection Within 100 Days/i)
     ).toBeInTheDocument();
   });
 

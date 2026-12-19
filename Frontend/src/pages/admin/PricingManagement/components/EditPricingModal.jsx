@@ -284,6 +284,7 @@ function PricingField({ field, formData, onChange }) {
       <div className="relative">
         <input
           type={isNumber ? "number" : "text"}
+          min={isNumber ? field.min : undefined}
           disabled={disabled}
           value={formData[field.key] ?? ""}
           onChange={handleInputChange}
@@ -411,6 +412,15 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
   };
 
   const handleSave = async () => {
+    const selectionTimeline = Number(formData.selectionTimeline);
+    if (
+      formData.id === "internshipProgram" &&
+      (!Number.isInteger(selectionTimeline) || selectionTimeline < 100)
+    ) {
+      toast.error("Selection guarantee must be at least 100 whole days.");
+      return;
+    }
+
     if (formData.id === "careerSupport") {
       const badPlan = Object.entries(formData.plans || {}).find(([, plan]) => !isValidSessions(plan.sessions));
       if (badPlan) {
