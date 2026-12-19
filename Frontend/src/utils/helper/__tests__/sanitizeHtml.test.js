@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { sanitizeHtml } from "../sanitizeHtml";
 import { cleanText } from "../detailsDataHelper";
+import {
+  sanitizeHtml as sanitizePostingHtml,
+  cleanSingleText,
+  cleanArrayText,
+} from "../../../pages/recruiter/PostOpportunity/postingHelpers";
 
 describe("F-07: sanitizeHtml & cleanText XSS protection", () => {
   it("strips <script>, <iframe>, <svg onload>, and <img onerror> payloads", () => {
@@ -55,5 +60,28 @@ describe("F-07: sanitizeHtml & cleanText XSS protection", () => {
     const cleaned = cleanText('<p>Role</p><img src=x onerror="alert(1)">');
     expect(cleaned).toContain("<p>Role</p>");
     expect(cleaned).not.toMatch(/onerror/i);
+  });
+
+  it("postingHelpers.sanitizeHtml strips event handlers, SVG, and javascript: links via DOMPurify", () => {
+    expect(sanitizePostingHtml("")).toBe("");
+    expect(sanitizePostingHtml("<p></p>")).toBe("");
+    expect(sanitizePostingHtml("<p><br></p>")).toBe("");
+
+    const payload =
+      '<p onclick="alert(1)">Role</p>' +
+      '<img src="x" onerror="alert(2)">' +
+      '<svg onload="alert(3)"></svg>' +
+      '<a href="javascript:alert(4)">Apply</a>';
+
+    const cleaned = sanitizePostingHtml(payload);
+    expect(cleaned).toContain("<p>Role</p>");
+    expect(cleaned).not.toMatch(/onclick|onerror|onload|javascript:|<svg|<img/i);
+
+    expect(cleanSingleText('<p><strong>About</strong><script>alert(1)</script></p>')).toBe(
+      "<p><strong>About</strong></p>"
+    );
+    expect(cleanArrayText(['<p onfocus="alert(1)">Skill</p>', "<p></p>"], "Default")).toEqual([
+      "<p>Skill</p>",
+    ]);
   });
 });

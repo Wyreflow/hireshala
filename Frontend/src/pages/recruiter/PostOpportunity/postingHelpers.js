@@ -12,6 +12,7 @@ import {
   Car,
   TrendingUp,
 } from "lucide-react";
+import { sanitizeHtml as sanitizeDomHtml } from "../../../utils/helper/sanitizeHtml";
 
 // --- STATIC DROPDOWN & SELECTION CONSTANTS ---
 export { INDIAN_CITIES } from "../../Candidate/Onboarding/constants/onboarding";
@@ -241,9 +242,7 @@ export const sanitizeHtml = (htmlStr) => {
   if (!htmlStr || typeof htmlStr !== "string") return htmlStr || "";
   const trimmed = htmlStr.trim();
   if (trimmed === "<p></p>" || trimmed === "<p><br></p>") return "";
-  return trimmed
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "");
+  return sanitizeDomHtml(trimmed);
 };
 
 export const cleanSingleText = (htmlStr) => {
