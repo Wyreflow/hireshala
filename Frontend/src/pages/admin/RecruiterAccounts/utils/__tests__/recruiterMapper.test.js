@@ -58,7 +58,7 @@ describe('mapBackendRecruiter', () => {
     const r = mapBackendRecruiter(row());
     expect(r).toMatchObject({
       id: '64f0c0ffee0000000000abcd',
-      uniqueId: 'HSR00ABCD',
+      uniqueId: '',
       name: 'Asha Rao',
       company: 'Acme Corp',
       companyInitials: 'AC',
@@ -69,6 +69,12 @@ describe('mapBackendRecruiter', () => {
       lastLogin: 'Never',
     });
     expect(r.accountCreationDate).toMatch(/^2026-11-1[789]$/);
+  });
+
+  it('prioritizes canonical recruiterUniqueId as the Recruiter Accounts source of truth', () => {
+    expect(
+      mapBackendRecruiter(row({ recruiterUniqueId: 'HSR439022', recruiterId: 'OLD123' })).uniqueId
+    ).toBe('HSR439022');
   });
 
   it('uses explicit recruiterId and preserves standardized managed IDs', () => {

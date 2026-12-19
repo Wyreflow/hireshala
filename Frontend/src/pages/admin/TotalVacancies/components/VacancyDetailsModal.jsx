@@ -1,10 +1,6 @@
 import { memo } from "react";
 
-import {
-  isPremiumOpportunityRecord,
-  resolveAdminRecruiterId,
-  resolveRecruiterDisplay,
-} from "../../../../utils/helper/adminMapperUtils";
+import { resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
 
 import { FileText, X } from "lucide-react";
 
@@ -258,9 +254,7 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy, hideDescription = false
                     Recruiter ID
                   </span>
                   <p className="text-xs font-bold text-[#0F172A]">
-                    {isPremiumOpportunityRecord(vacancy)
-                      ? resolveAdminRecruiterId(vacancy, { managed: true, fallback: "—" })
-                      : resolveRecruiterDisplay(vacancy)}
+                    {resolveRecruiterDisplay(vacancy)}
                   </p>
                 </div>
                 <div>

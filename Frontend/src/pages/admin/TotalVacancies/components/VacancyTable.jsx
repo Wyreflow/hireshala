@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 import { ExternalLink } from "lucide-react";
 import AdminDataTable from "../../../../components/admin/common/AdminDataTable";
 import ExportButton from "../../../../components/admin/common/ExportButton";
-import { isPremiumOpportunityRecord, resolveAdminRecruiterId, resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
+import { resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
 import { resolvePublicJobUrl } from "../utils/jobUrl";
 
 const HEADER_CELL = "py-3 px-3.5";
@@ -89,10 +89,7 @@ const VacancyTable = ({
         label: "Recruiter ID",
         headerClassName: HEADER_CELL,
         cellClassName: "py-3.5 px-3.5 text-xs text-[#64748B] font-normal whitespace-nowrap",
-        render: (item) =>
-          isPremiumOpportunityRecord(item)
-            ? resolveAdminRecruiterId(item, { managed: true, fallback: "—" })
-            : resolveRecruiterDisplay(item),
+        render: (item) => resolveRecruiterDisplay(item),
       },
       {
         key: "profile",

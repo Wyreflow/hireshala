@@ -90,11 +90,11 @@ export const mapBackendRecruiter = (item) => {
   const id = String(item.id || item._id);
   const company = item.companyName || "";
   const email = item.companyEmail || item.personalEmail || "";
-  const explicitRecruiterId = item.recruiterId || item.recruiterCode || item.uniqueId || "";
+  const explicitRecruiterId = item.recruiterUniqueId || item.recruiterId || item.recruiterCode || item.uniqueId || "";
 
   return {
     id,
-    uniqueId: formatRecruiterId(explicitRecruiterId || id, {
+    uniqueId: formatRecruiterId(explicitRecruiterId, {
       managed: isManagedRecruiterAccount(item),
       fallback: "",
     }),

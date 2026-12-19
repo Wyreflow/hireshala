@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
-import { isPremiumOpportunityRecord, resolveAdminRecruiterId, resolveRecruiterDisplay } from "../../../utils/helper/adminMapperUtils";
+import { isPremiumOpportunityRecord, resolveRecruiterDisplay } from "../../../utils/helper/adminMapperUtils";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { getAdminVacancies, getAdminVacanciesSummary } from "../../../services/admin/admin-vacancies";
 import VacancyStatsCards from "./components/VacancyStatsCards";
@@ -184,16 +184,11 @@ export default function TotalVacancies() {
       if (search.trim()) {
         const query = search.toLowerCase().trim();
         const formattedRecruiterId = resolveRecruiterDisplay(item).toLowerCase();
-        const formattedAdminRecruiterId = resolveAdminRecruiterId(item, {
-          managed: isPremiumOpportunityRecord(item),
-          fallback: "",
-        }).toLowerCase();
         const matchesJobId = item.jobId?.toLowerCase().includes(query);
         const matchesCompany = item.companyName?.toLowerCase().includes(query);
         const matchesRecruiter = item.recruiterName?.toLowerCase().includes(query);
-        const matchesRecruiterId = item.recruiterId?.toLowerCase().includes(query);
+        const matchesRecruiterId = String(item.recruiterId || "").toLowerCase().includes(query);
         const matchesFormattedRecruiterId = formattedRecruiterId.includes(query);
-        const matchesFormattedAdminRecruiterId = formattedAdminRecruiterId.includes(query);
         const matchesProfile = item.profile?.toLowerCase().includes(query);
 
         if (
@@ -202,7 +197,6 @@ export default function TotalVacancies() {
           !matchesRecruiter &&
           !matchesRecruiterId &&
           !matchesFormattedRecruiterId &&
-          !matchesFormattedAdminRecruiterId &&
           !matchesProfile
         ) {
           return false;
@@ -403,9 +397,7 @@ export default function TotalVacancies() {
       v.companyName,
       v.companyType,
       v.recruiterName,
-      isPremiumOpportunityRecord(v)
-        ? resolveAdminRecruiterId(v, { managed: true, fallback: "" })
-        : resolveRecruiterDisplay(v),
+      resolveRecruiterDisplay(v),
       v.employeeId || "-",
       v.profile,
       v.freshersOrExperienced,

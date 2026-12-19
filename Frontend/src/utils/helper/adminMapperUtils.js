@@ -209,36 +209,39 @@ export const resolveAdminRecruiterId = (
     ? normalizeId(item?.managedHiringHrId) ||
       normalizeId(item?.recruiter?.managedHiringHrId) ||
       normalizeId(item?.recruiterUniqueId) ||
+      normalizeId(item?.recruiterCode) ||
+      normalizeId(item?.uniqueId) ||
       normalizeId(item?.recruiterId) ||
       normalizeId(item?.recruiterID) ||
-      normalizeId(item?.recruiter?.recruiterUniqueId) ||
-      normalizeId(item?.recruiter?._id) ||
-      normalizeId(item?.recruiter?.id)
+      normalizeId(item?.recruiter?.recruiterUniqueId)
     : normalizeId(item?.recruiterUniqueId) ||
+      normalizeId(item?.recruiterCode) ||
+      normalizeId(item?.uniqueId) ||
       normalizeId(item?.recruiterId) ||
       normalizeId(item?.recruiterID) ||
       normalizeId(item?.managedHiringHrId) ||
       normalizeId(item?.recruiter?.recruiterUniqueId) ||
-      normalizeId(item?.recruiter?.managedHiringHrId) ||
-      normalizeId(item?.recruiter?._id) ||
-      normalizeId(item?.recruiter?.id);
+      normalizeId(item?.recruiter?.managedHiringHrId);
   if (managed) return formatHrId(rawId, { fallback });
   return formatRecruiterId(rawId, { fallback });
 };
 
 /**
  * Determine the canonical recruiter ID for a job/internship/vacancy record.
+ * Uses the same recruiter ID source/formatting family as Recruiter Accounts
+ * (formatRecruiterId / HSR-HSMR), never employeeId or government ID.
  */
 export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false } = {}) => {
   const managed = isManagedRecruiter(item, { checkRole });
   const rawId =
     normalizeId(item?.recruiterUniqueId) ||
+    normalizeId(item?.recruiterCode) ||
+    normalizeId(item?.uniqueId) ||
     normalizeId(item?.recruiterID) ||
     normalizeId(item?.recruiter?.id) ||
     normalizeId(item?.recruiterId) ||
     normalizeId(item?.managedHiringHrId) ||
     normalizeId(item?.recruiter?.recruiterUniqueId) ||
-    normalizeId(item?.recruiter?.managedHiringHrId) ||
-    normalizeId(item?.recruiter?._id);
+    normalizeId(item?.recruiter?.managedHiringHrId);
   return formatRecruiterId(rawId, { managed });
 };
