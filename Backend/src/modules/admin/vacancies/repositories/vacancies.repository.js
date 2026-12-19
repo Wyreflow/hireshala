@@ -223,40 +223,39 @@ const buildRecruiterCompanyFields = (doc, locationText) => {
   const company = doc?.companyId && typeof doc.companyId === "object" ? doc.companyId : {};
   const recruiter = doc?.recruiterId && typeof doc.recruiterId === "object" ? doc.recruiterId : {};
 
-  const companyName = company.organizationName || recruiter.companyName || "—";
+  const companyName = company.organizationName || recruiter.companyName || "-";
   const recruiterName =
     [recruiter.firstName, recruiter.lastName].filter(Boolean).join(" ").trim() ||
     recruiter.companyName ||
-    "—";
+    "-";
   const safeIdNumber = sanitizeIdNumberForDisplay(
     recruiter.governmentIdType || recruiter.idProofType,
     recruiter.idNumber,
   );
   const recruiterId =
-    recruiter.employeeId ||
-    safeIdNumber ||
+    recruiter.recruiterUniqueId ||
     recruiter.managedHiringHrId ||
-    (recruiter._id ? String(recruiter._id) : "—");
+    (recruiter._id ? String(recruiter._id) : "-");
 
   return {
     companyName,
-    companyType: company.companyType || company.industry || "—",
+    companyType: company.companyType || company.industry || "-",
     recruiterName,
     recruiterId,
-    recruiterEmail: recruiter.personalEmail || doc.contactEmail || recruiter.companyEmail || "—",
-    recruiterMobile: recruiter.contactNumber || recruiter.contactNo || "—",
-    recruiterWhatsApp: recruiter.whatsappNumber || recruiter.whatsappNo || "—",
-    recruiterDesignation: recruiter.designation || "—",
-    employeeId: recruiter.employeeId || safeIdNumber || recruiter.managedHiringHrId || "—",
-    recruiterLocation: recruiter.workLocation || recruiter.location || locationText || "—",
-    companyEmail: company.officialEmail || recruiter.companyEmail || "—",
-    companyContact: company.contactNumber || recruiter.contactNo || "—",
+    recruiterEmail: recruiter.personalEmail || doc.contactEmail || recruiter.companyEmail || "-",
+    recruiterMobile: recruiter.contactNumber || recruiter.contactNo || "-",
+    recruiterWhatsApp: recruiter.whatsappNumber || recruiter.whatsappNo || "-",
+    recruiterDesignation: recruiter.designation || "-",
+    employeeId: recruiter.employeeId || safeIdNumber || recruiter.managedHiringHrId || "-",
+    recruiterLocation: recruiter.workLocation || recruiter.location || locationText || "-",
+    companyEmail: company.officialEmail || recruiter.companyEmail || "-",
+    companyContact: company.contactNumber || recruiter.contactNo || "-",
     companyWebsite: company.website || recruiter.website || "",
     companyLinkedIn: company.linkedin || recruiter.linkedinUrl || "",
     companyInstagram: company.instagram || "",
-    yearFounded: company.yearFounded || "—",
-    headquarters: company.headquartersLocation || company.location || "—",
-    companyAddress: company.fullAddress || company.location || "—",
+    yearFounded: company.yearFounded || "-",
+    headquarters: company.headquartersLocation || company.location || "-",
+    companyAddress: company.fullAddress || company.location || "-",
   };
 };
 
@@ -337,10 +336,13 @@ const fetchApplicationCountMap = async (jobIds, internshipIds) => {
 
 export const getVacanciesList = async (now = new Date()) => {
   const [jobs, internships] = await Promise.all([
-    Job.find(buildJobVacancyMatch(now)).populate("companyId").populate("recruiterId").lean(),
+    Job.find(buildJobVacancyMatch(now))
+      .populate("companyId")
+      .populate({ path: "recruiterId", select: "+recruiterUniqueId" })
+      .lean(),
     Internship.find(buildInternshipVacancyMatch(now))
       .populate("companyId")
-      .populate("recruiterId")
+      .populate({ path: "recruiterId", select: "+recruiterUniqueId" })
       .lean(),
   ]);
 
