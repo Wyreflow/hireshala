@@ -809,7 +809,7 @@ test("Time Cycle Snapshot: InternshipEnrollment validates enrolledDurationDays s
   }
 });
 
-test("Time Cycle Snapshot: captures Pricing Management selectionTimeline on enrollment and preserves existing snapshots across pricing changes", async () => {
+test("Time Cycle Snapshot: enforces the 100-day minimum and preserves existing snapshots across pricing changes", async () => {
   const origPricingFindOne = PricingModel.findOne;
   const origFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
 
@@ -853,31 +853,31 @@ test("Time Cycle Snapshot: captures Pricing Management selectionTimeline on enro
       return { value: { ...created }, lastErrorObject: { updatedExisting: false, upserted: created._id } };
     };
 
-    // 1. Student A enrolls while timeline is 65 days
+    // New enrollments use the minimum 100-day guarantee even if admin data is stale.
     const firstResult = await ensureEnrollmentAtomic(studentA);
     assert.equal(firstResult.linkStatus, "CREATED");
-    assert.equal(firstResult.enrollment.enrolledDurationDays, 65);
+    assert.equal(firstResult.enrollment.enrolledDurationDays, 100);
 
-    // 2. Admin changes Pricing Management timeline from 65 to 100
+    // Admin increases the configured timeline; existing enrollment snapshots are not shortened.
     configuredTimeline = 100;
 
-    // Repeated ensure/link for Student A preserves 65-day snapshot
+    // Repeated ensure/link for Student A preserves its 100-day snapshot.
     const linkResult = await ensureEnrollmentAtomic(studentA, appA);
     assert.equal(linkResult.linkStatus, "LINKED");
-    assert.equal(store.get(String(studentA)).enrolledDurationDays, 65);
+    assert.equal(store.get(String(studentA)).enrolledDurationDays, 100);
 
     // 3. New Student B enrolls after change and receives 100-day snapshot
     const secondResult = await ensureEnrollmentAtomic(studentB);
     assert.equal(secondResult.linkStatus, "CREATED");
     assert.equal(secondResult.enrollment.enrolledDurationDays, 100);
-    assert.equal(store.get(String(studentA)).enrolledDurationDays, 65);
+    assert.equal(store.get(String(studentA)).enrolledDurationDays, 100);
   } finally {
     PricingModel.findOne = origPricingFindOne;
     InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;
   }
 });
 
-test("Time Cycle Snapshot: missing, invalid, or failing Pricing Management timeline is handled safely without 30-day fallback", async () => {
+test("Time Cycle Snapshot: missing, invalid, or failing Pricing Management timeline uses the 100-day guarantee", async () => {
   const origPricingFindOne = PricingModel.findOne;
   const origFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
 
@@ -894,8 +894,8 @@ test("Time Cycle Snapshot: missing, invalid, or failing Pricing Management timel
       const res = await ensureEnrollmentAtomic(new mongoose.Types.ObjectId());
       assert.equal(
         res.enrollment.enrolledDurationDays,
-        null,
-        `Invalid timeline (${String(badTimeline)}) must yield null instead of hardcoded fallback`
+        100,
+        `Invalid timeline (${String(badTimeline)}) must use the 100-day guarantee`
       );
     }
 
@@ -910,7 +910,7 @@ test("Time Cycle Snapshot: missing, invalid, or failing Pricing Management timel
       lastErrorObject: { updatedExisting: false },
     });
     const failedRes = await ensureEnrollmentAtomic(new mongoose.Types.ObjectId());
-    assert.equal(failedRes.enrollment.enrolledDurationDays, null);
+    assert.equal(failedRes.enrollment.enrolledDurationDays, 100);
   } finally {
     PricingModel.findOne = origPricingFindOne;
     InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;

@@ -32,6 +32,7 @@ const buildInternshipEnrollmentId = (userId, date = new Date()) => {
 };
 
 const DAY_MS = 86_400_000;
+const MIN_SELECTION_TIMELINE_DAYS = 100;
 
 const STATUS_LABELS = Object.freeze({
   PENDING: "Waiting List",
@@ -101,9 +102,13 @@ const resolveSnapshotDurationDays = async (options = {}) => {
     const pricing = await PricingModel.findOne({
       key: PRICING_KEYS.INTERNSHIP_PROGRAM,
     }).lean();
-    return parseValidDurationDays(pricing?.selectionTimeline);
+    const configuredDays = parseValidDurationDays(pricing?.selectionTimeline);
+    return Math.max(
+      configuredDays || MIN_SELECTION_TIMELINE_DAYS,
+      MIN_SELECTION_TIMELINE_DAYS
+    );
   } catch {
-    return null;
+    return MIN_SELECTION_TIMELINE_DAYS;
   }
 };
 
@@ -333,7 +338,13 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     pricing = null;
   }
 
-  const commitmentDays = parseValidDurationDays(enrollment?.enrolledDurationDays);
+  const recordedCommitmentDays = parseValidDurationDays(
+    enrollment?.enrolledDurationDays
+  );
+  const commitmentDays = Math.max(
+    recordedCommitmentDays || MIN_SELECTION_TIMELINE_DAYS,
+    MIN_SELECTION_TIMELINE_DAYS
+  );
 
   const rawDate =
     payment.paymentDate || enrollment.createdAt || payment.createdAt || now;
@@ -375,6 +386,11 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     isExpired,
     amount: Number(payment.amount),
     currency: payment.currency || "INR",
+    currentProgramFee:
+      Number.isFinite(Number(pricing?.price)) && Number(pricing.price) > 0
+        ? Number(pricing.price)
+        : null,
+    currentProgramCurrency: pricing?.currency || "INR",
     paymentStatus: payment.paymentStatus,
     razorpayPaymentId: payment.razorpayPaymentId || null,
   };

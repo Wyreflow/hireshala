@@ -49,7 +49,13 @@ export const buildLaunchpadFees = ({ payment, enrollment }) => {
  * Every date comes from a real record (payment, application, enrollment). Nothing is
  * invented: a step with no record behind it has no date.
  */
-export const buildLaunchpadStatus = ({ payment, application, enrollment }) => {
+export const buildLaunchpadStatus = ({
+  payment,
+  application,
+  enrollment,
+  currentProgramFee,
+  currentProgramCurrency = "INR",
+}) => {
   const registered = Boolean(payment || enrollment);
   const rejected = application?.reviewStatus === "REJECTED";
   const approved =
@@ -109,6 +115,8 @@ export const buildLaunchpadStatus = ({ payment, application, enrollment }) => {
     selectedProfile: application?.selectedProfile || payment?.selectedProfile || null,
     selectedCandidateType:
       application?.selectedCandidateType || payment?.selectedCandidateType || null,
+    currentProgramFee: amountOf(currentProgramFee) || null,
+    currentProgramCurrency,
     status,
     fees: buildLaunchpadFees({ payment, enrollment }),
     history,

@@ -202,7 +202,7 @@ const pricingEditableFields = {
 
   selectionTimeline: z.number()
     .int("Selection timeline must be a whole number")
-    .min(1, "Selection timeline must be at least 1 day")
+    .min(100, "Selection timeline must be at least 100 days")
     .optional(),
 
   programDuration: z.number()

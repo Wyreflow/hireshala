@@ -689,6 +689,7 @@ export const deleteLaunchpadOfflinePayment = async (
 // internship
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MIN_SELECTION_TIMELINE_DAYS = 100;
 const IST_TIMEZONE = "Asia/Kolkata";
 const istDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: IST_TIMEZONE,
@@ -734,7 +735,7 @@ export const formatTimeCycleLabel = (remainingDays) =>
 /**
  * Computes remaining internship time-cycle countdown from the enrollment start
  * timestamp and saved duration snapshot using Asia/Kolkata (IST) calendar dates.
- * Never returns negative remaining days or invents a fallback duration.
+ * The 100-day guarantee also applies to legacy records with shorter or missing snapshots.
  */
 export const calculateInternshipTimeCycle = (
   enrollmentTimestamp,
@@ -799,43 +800,27 @@ const buildInternshipPaymentMap = async (candidateIds) => {
 };
 
 const resolveTimeCycleFields = (enrollment, paymentTimestamp, referenceNow) => {
-  const enrolledDurationDays = parseValidDurationDays(
+  const recordedDurationDays = parseValidDurationDays(
     enrollment?.enrolledDurationDays
   );
-
-  if (enrolledDurationDays !== null) {
-    const startTimestamp =
-      paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
-    const computedCycle = startTimestamp
-      ? calculateInternshipTimeCycle(
-          startTimestamp,
-          referenceNow,
-          enrolledDurationDays
-        )
-      : null;
-
-    return {
-      enrolledDurationDays,
-      remainingDays: computedCycle ? computedCycle.remainingDays : null,
-      timeCycle: computedCycle ? computedCycle.timeCycle : "Not recorded",
-    };
-  }
-
-  // Legacy records created before duration snapshots: preserve explicit positive seeded values,
-  // and never substitute a hardcoded duration or live Pricing Management timeline.
-  const legacyDays = parseValidDurationDays(enrollment?.timeCycle);
-  if (legacyDays !== null) {
-    return {
-      enrolledDurationDays: null,
-      remainingDays: legacyDays,
-      timeCycle: formatTimeCycleLabel(legacyDays),
-    };
-  }
+  const enrolledDurationDays = Math.max(
+    recordedDurationDays || MIN_SELECTION_TIMELINE_DAYS,
+    MIN_SELECTION_TIMELINE_DAYS
+  );
+  const startTimestamp =
+    paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
+  const computedCycle = startTimestamp
+    ? calculateInternshipTimeCycle(
+        startTimestamp,
+        referenceNow,
+        enrolledDurationDays
+      )
+    : null;
 
   return {
-    enrolledDurationDays: null,
-    remainingDays: null,
-    timeCycle: "Not recorded",
+    enrolledDurationDays,
+    remainingDays: computedCycle ? computedCycle.remainingDays : null,
+    timeCycle: computedCycle ? computedCycle.timeCycle : "Not recorded",
   };
 };
 
@@ -1488,7 +1473,7 @@ export const reconcileEnrollmentsService = async ({
         const result = await ensureEnrollmentAtomic(
           candidateId,
           applicationId,
-          { capturePricingSnapshot: false }
+          { enrolledDurationDays: MIN_SELECTION_TIMELINE_DAYS }
         );
 
         if (result.linkStatus === "CREATED") {
