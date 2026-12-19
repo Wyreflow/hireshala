@@ -4,7 +4,10 @@ import logger from "../../../config/logger.config.js";
 import { ROLES } from "../../../constants/roles.constant.js";
 
 import Company, { COMPANY_VERIFICATION_STATUS } from "../models/company.model.js";
-import { validateWebsiteLogoPayload } from "../utils/websiteLogo.validation.js";
+import {
+  resolveCompanyPayloadLogos,
+  validateWebsiteLogoPayload,
+} from "../utils/websiteLogo.validation.js";
 import { calculateCompanyCompletion } from "../../recruiter/helper/profileCompletion.helper.js";
 import { escapeRegExp } from "../../../utils/regex.util.js";
 import {
@@ -635,7 +638,9 @@ export const createCompanyService = async (companyData, recruiterId) => {
       return formatCompanyDetails(updated);
     }
 
-    const safePayload = pickKeys(withoutKeys(payload, PROTECTED_COMPANY_FIELDS), RECRUITER_CREATABLE_COMPANY_FIELDS);
+    const safePayload = await resolveCompanyPayloadLogos(
+      pickKeys(withoutKeys(payload, PROTECTED_COMPANY_FIELDS), RECRUITER_CREATABLE_COMPANY_FIELDS)
+    );
     const created = await createCompany({
       ...safePayload,
       verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
@@ -736,7 +741,9 @@ export const updateCompanyService = async (
     }
 
     const normalizedUpdate = normalizeCompanyPayload(updateData || {});
-    const allowedUpdate = pickKeys(normalizedUpdate, RECRUITER_CREATABLE_COMPANY_FIELDS);
+    const allowedUpdate = await resolveCompanyPayloadLogos(
+      pickKeys(normalizedUpdate, RECRUITER_CREATABLE_COMPANY_FIELDS)
+    );
 
     /*
      * Ownership verify hone ke baad allowlisted profile update.
@@ -917,11 +924,14 @@ export const promoteCompanyService = async (companyId, promotionData = {}, admin
       ""
     ).trim();
 
+    const resolvedPromotionLogo = await resolveCompanyPayloadLogos({
+      logo: (promotionData.logo || promotionData.companyIcon || company.logo || "").trim(),
+    });
     const updatePayload = {
       organizationName: targetName,
       website: (promotionData.website || promotionData.companyWebsite || company.website || "").trim(),
       companyType: (promotionData.companyType || company.companyType || "").trim(),
-      logo: (promotionData.logo || promotionData.companyIcon || company.logo || "").trim(),
+      logo: resolvedPromotionLogo.logo,
       industry: (promotionData.industry || company.industry || "Technology").trim(),
       location: (promotionData.location || company.location || "").trim(),
       verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
@@ -1231,7 +1241,8 @@ export const createWebsiteLogoService = async (data, adminId) => {
     if (!data.name && !data.organizationName) {
       throw new ApiError(400, "Company name is required.");
     }
-    const created = await createWebsiteLogoRepo(data, adminId);
+    const preparedData = await resolveCompanyPayloadLogos(data);
+    const created = await createWebsiteLogoRepo(preparedData, adminId);
     await invalidateCompanyLogoCaches();
     return created;
   } catch (error) {
@@ -1249,7 +1260,8 @@ export const updateWebsiteLogoService = async (id, data) => {
       throw new ApiError(400, `Invalid company ID: ${id}`);
     }
     validateWebsiteLogoPayload(data);
-    const updated = await updateWebsiteLogoRepo(id, data);
+    const preparedData = await resolveCompanyPayloadLogos(data);
+    const updated = await updateWebsiteLogoRepo(id, preparedData);
     if (!updated) {
       throw new ApiError(404, "Website logo record not found.");
     }
@@ -1447,17 +1459,19 @@ export const createAdminCompanyService = async (companyData, adminId) => {
       }
     }
 
+    const resolvedPayload = await resolveCompanyPayloadLogos(payload);
+
     /*
      * One record per company: if a company with this name already exists (verified or
      * pending), reuse it instead of storing a second one. Companies assigned to a
      * specific recruiter keep the existing behaviour.
      */
-    if (!payload.recruiterId) {
-      const existing = await findExistingCompanyByName(payload.organizationName);
+    if (!resolvedPayload.recruiterId) {
+      const existing = await findExistingCompanyByName(resolvedPayload.organizationName);
       if (existing) {
         // An admin may change a company's details (recruiters cannot once it is filled).
         // The stored company name is kept as it is.
-        const typed = withoutKeys(payload, [...PROTECTED_COMPANY_FIELDS, "organizationName"]);
+        const typed = withoutKeys(resolvedPayload, [...PROTECTED_COMPANY_FIELDS, "organizationName"]);
         const changes = Object.fromEntries(
           Object.entries(typed).filter(([, value]) => !isBlank(value)),
         );
@@ -1488,7 +1502,7 @@ export const createAdminCompanyService = async (companyData, adminId) => {
      * Isliye creator Admin hoga.
      */
     const created = await createAdminCompany({
-      ...payload,
+      ...resolvedPayload,
 
       createdBy: adminId,
       createdByModel: "Admin",

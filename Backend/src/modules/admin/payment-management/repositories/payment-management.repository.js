@@ -572,18 +572,16 @@ export const loadPaymentKpiStats = async ({ service, moduleType } = {}, now = ne
 
 /**
  * Loads lightweight SUCCESS records scoped by moduleType/paidAt directly from MongoDB
- * for collection trends and service breakdown without loading/enriching all rows.
+ * without loading or enriching User/Candidate/Recruiter/Job/Internship documents.
  */
-export const loadPaymentAnalyticsData = async (
-  { trendPeriod = "week", revenuePeriod = "year", service, moduleType } = {},
-  now = new Date()
-) => {
+export const loadConfirmedPaymentSummaries = async () => {
   if (!canUseLiveAggregation()) {
     const records = await loadLightweightPaymentRecords();
-    return {
-      trends: computeCollectionTrends(records, { period: trendPeriod, service, moduleType }, now),
-      revenueByService: computeRevenueByService(records, { period: revenuePeriod }, now),
-    };
+    return records.filter(
+      (row) =>
+        row?.rawStatus === PAYMENT_STATUSES.SUCCESS ||
+        String(row?.paymentStatus || "").toUpperCase() === PAYMENT_STATUSES.SUCCESS
+    );
   }
 
   const [onlineSuccess, offlineSuccess] = await Promise.all([
@@ -621,18 +619,34 @@ export const loadPaymentAnalyticsData = async (
     ]),
   ]);
 
-  const records = [...onlineSuccess, ...offlineSuccess].map((row) => {
+  return [...onlineSuccess, ...offlineSuccess].map((row) => {
     const paidAt = validDateOrNull(row.paidAt);
     return {
       moduleType: row.moduleType,
       serviceName: resolveServiceName(row.enrollmentType || row.moduleType),
       rawStatus: PAYMENT_STATUSES.SUCCESS,
+      paymentStatus: "Success",
       amount: Number(row.amount) || 0,
       dateRaw: toIsoDateKey(paidAt),
       paidAtIso: paidAt ? paidAt.toISOString() : null,
       paidAtMs: paidAt ? paidAt.getTime() : 0,
     };
   });
+};
+
+export const loadPaymentAnalyticsData = async (
+  { trendPeriod = "week", revenuePeriod = "year", service, moduleType } = {},
+  now = new Date()
+) => {
+  if (!canUseLiveAggregation()) {
+    const records = await loadLightweightPaymentRecords();
+    return {
+      trends: computeCollectionTrends(records, { period: trendPeriod, service, moduleType }, now),
+      revenueByService: computeRevenueByService(records, { period: revenuePeriod }, now),
+    };
+  }
+
+  const records = await loadConfirmedPaymentSummaries();
 
   return {
     trends: computeCollectionTrends(records, { period: trendPeriod, service, moduleType }, now),

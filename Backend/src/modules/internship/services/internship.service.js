@@ -799,6 +799,17 @@ export const closeExpiredInternshipsService = async () => {
       return null;
     }
 
+    if (result?.modifiedCount > 0) {
+      try {
+        await invalidatePublicListCache();
+      } catch (cacheError) {
+        logger.warn("Failed to invalidate public internship cache after closing expired", {
+          modifiedCount: result.modifiedCount,
+          message: cacheError.message,
+        });
+      }
+    }
+
     logger.info("Expired internships closed", {
       modifiedCount: result.modifiedCount,
     });
