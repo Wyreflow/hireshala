@@ -88,7 +88,7 @@ const formatListingItem = (item, isInternship) => {
     rawStatusUpper.includes("REJECT") ||
     rawStatusUpper === "REJECTED";
   const isDeletedStatus = rawStatusUpper === "DELETED";
-  const deleterRole = String(item.deletedBy?.role || "").toLowerCase();
+  const deleterRole = String(item.deletedBy?.role || item.deletedByRole || "").toLowerCase();
   const isDeletedByAdmin =
     isDeletedStatus && ["admin", "subadmin", "manager"].includes(deleterRole);
 

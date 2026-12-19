@@ -10,7 +10,10 @@ import OpportunityKpiCards from "./components/OpportunityKpiCards";
 import OpportunityFilters from "./components/OpportunityFilters";
 import OpportunityTable from "./components/OpportunityTable";
 import OpportunityDetailModal from "./components/OpportunityDetailModal";
-import { getPremiumOpportunities } from "../../../services/admin/premiumOpportunitiesService";
+import {
+  deletePremiumOpportunity,
+  getPremiumOpportunities,
+} from "../../../services/admin/premiumOpportunitiesService";
 
 const EMPTY_STATS = {
   totalOpportunities: 0,
@@ -61,6 +64,7 @@ export default function PremiumOpportunities() {
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
   const { routeId, openRouteId, closeRouteId } = useRouteModalId("premium-opportunities");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   useEffect(() => {
@@ -118,7 +122,7 @@ export default function PremiumOpportunities() {
     };
     void load();
     return () => { isActive = false; };
-  }, [activeTab, debouncedSearch, statusFilter, typeFilter, currentPage, rowsPerPage]);
+  }, [activeTab, debouncedSearch, statusFilter, typeFilter, currentPage, rowsPerPage, refreshKey]);
 
   const handleExportReport = useCallback(() => {
     if (!canCurrentUserExportCsv()) {
@@ -158,6 +162,22 @@ export default function PremiumOpportunities() {
     setSelectedOpportunity(null);
     closeRouteId();
   }, [closeRouteId]);
+
+  const handleDeletePost = useCallback(
+    async (opportunity, reason) => {
+      if (!opportunity?.id) return false;
+      const res = await deletePremiumOpportunity(opportunity.type, opportunity.id, reason);
+      if (!res?.success) {
+        toast.error(res?.message || "Failed to delete post");
+        return false;
+      }
+      setOpportunities((prev) => prev.filter((item) => item.id !== opportunity.id));
+      setRefreshKey((k) => k + 1);
+      toast.success(`${opportunity.type || "Opportunity"} post deleted successfully`);
+      return true;
+    },
+    []
+  );
 
   const routeMatchedOpportunity = useMemo(
     () =>
@@ -255,6 +275,7 @@ export default function PremiumOpportunities() {
         isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
         opportunity={activeOpportunity}
+        onDeletePost={handleDeletePost}
       />
     </div>
   );

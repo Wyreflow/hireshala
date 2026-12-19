@@ -17,3 +17,23 @@ export async function getPremiumOpportunities(params = {}) {
     return ApiResponseMessage.err(error);
   }
 }
+
+/**
+ * Soft-delete a premium opportunity (job or internship) with a mandatory reason.
+ * Endpoint: DELETE /api/v1/admin/premium-opportunities/:type/:id
+ */
+export async function deletePremiumOpportunity(type, id, reason) {
+  try {
+    const normalizedType = String(type || "").trim().toLowerCase();
+    const response = await PrivateApi.delete(
+      `/admin/premium-opportunities/${encodeURIComponent(normalizedType)}/${encodeURIComponent(id)}`,
+      {
+        data: { reason },
+        skipToast: true,
+      }
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    return ApiResponseMessage.err(error);
+  }
+}
