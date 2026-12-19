@@ -81,6 +81,7 @@ export const getRoleDashboard = (role) => {
     const verifiedUser = tokenStorage.getVerifiedUser();
     if (
       verifiedUser?.isManagedHiring ||
+      verifiedUser?.isManagedHiringHr ||
       verifiedUser?.isAdminManaged ||
       verifiedUser?.portalMode === "managed_hiring"
     ) {
