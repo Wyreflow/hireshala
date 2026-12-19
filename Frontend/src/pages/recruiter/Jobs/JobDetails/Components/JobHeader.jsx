@@ -18,6 +18,10 @@ const JobHeader = ({
   onBack = () => {},
   onDelete = () => {},
   deleteLabel = "Delete Job",
+  planLabel = "",
+  isPaidPlan = false,
+  applicationLimitLabel = "",
+  opportunityId = "",
 }) => {
   const displayTitle = title || "AI Full Stack Developer";
   const displayMode = mode || "Remote";
@@ -93,6 +97,30 @@ const JobHeader = ({
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 animate-pulse"></span>
                 </span>
                 <span>Active</span>
+              </span>
+            )}
+
+            {planLabel && (
+              <span
+                className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${
+                  isPaidPlan
+                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                    : "bg-slate-100 text-slate-700 border-slate-200"
+                }`}
+              >
+                {planLabel}
+              </span>
+            )}
+
+            {applicationLimitLabel && (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200">
+                Application Limit: {applicationLimitLabel}
+              </span>
+            )}
+
+            {opportunityId && (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                ID: {opportunityId}
               </span>
             )}
           </div>

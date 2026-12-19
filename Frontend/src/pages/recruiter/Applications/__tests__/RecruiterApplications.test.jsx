@@ -512,7 +512,7 @@ describe("Recruiter Applications mapping & rendering", () => {
       expect(screen.getAllByText("Experience: 2 months").length).toBeGreaterThan(0);
     });
 
-    it("keeps Shortlist visible for Applied candidates and keeps Reject and Select Candidate functional", async () => {
+    it("does not render Reject, Shortlist, or Select Candidate in CandidateProfilePanel for Applied candidates", async () => {
       const appliedCandidate = mapRecruiterApplication({
         _id: "app-applied",
         applicationType: "JOB",
@@ -543,30 +543,13 @@ describe("Recruiter Applications mapping & rendering", () => {
         />
       );
 
-      const shortlistBtn = screen.getByRole("button", { name: /^Shortlist$/i });
-      expect(shortlistBtn).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Reject$/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Select Candidate$/i })).toBeInTheDocument();
-
-      fireEvent.click(shortlistBtn);
-      await waitFor(() => {
-        expect(onUpdateStatus).toHaveBeenCalledWith(appliedCandidate, "SHORTLISTED", "Shortlisted");
-        expect(onClose).toHaveBeenCalledTimes(1);
-      });
-
-      fireEvent.click(screen.getByRole("button", { name: /^Reject$/i }));
-      await waitFor(() => {
-        expect(onUpdateStatus).toHaveBeenCalledWith(appliedCandidate, "REJECTED", "Rejected");
-      });
-
-      fireEvent.click(screen.getByRole("button", { name: /^Select Candidate$/i }));
-      await waitFor(() => {
-        expect(onUpdateStatus).toHaveBeenCalledWith(appliedCandidate, "ACCEPTED", "Selected");
-      });
+      expect(screen.queryByRole("button", { name: /^Shortlist$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Reject$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Select Candidate$/i })).not.toBeInTheDocument();
     });
 
     it.each(["Shortlisted", "SHORTLISTED", "shortlisted"])(
-      "hides Shortlist in CandidateProfilePanel when status is %s and preserves Reject and Select Candidate",
+      "does not render Reject, Shortlist, or Select Candidate in CandidateProfilePanel when status is %s",
       async (rawStatus) => {
         const shortlistedCandidate = {
           id: "app-shortlisted",
@@ -592,22 +575,9 @@ describe("Recruiter Applications mapping & rendering", () => {
         );
 
         expect(screen.queryByRole("button", { name: /^Shortlist$/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Reject$/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Select Candidate$/i })).not.toBeInTheDocument();
         expect(screen.getByText("Shortlisted")).toBeInTheDocument();
-
-        const rejectBtn = screen.getByRole("button", { name: /^Reject$/i });
-        const selectBtn = screen.getByRole("button", { name: /^Select Candidate$/i });
-        expect(rejectBtn).toBeInTheDocument();
-        expect(selectBtn).toBeInTheDocument();
-
-        fireEvent.click(rejectBtn);
-        await waitFor(() => {
-          expect(onUpdateStatus).toHaveBeenCalledWith(shortlistedCandidate, "REJECTED", "Rejected");
-        });
-
-        fireEvent.click(selectBtn);
-        await waitFor(() => {
-          expect(onUpdateStatus).toHaveBeenCalledWith(shortlistedCandidate, "ACCEPTED", "Selected");
-        });
       }
     );
 
@@ -707,8 +677,8 @@ describe("Recruiter Applications mapping & rendering", () => {
 
       const panel = screen.getByText("Candidate Application").closest("div").parentElement.parentElement;
       expect(within(panel).queryByRole("button", { name: /^Shortlist$/i })).not.toBeInTheDocument();
-      expect(within(panel).getByRole("button", { name: /^Reject$/i })).toBeInTheDocument();
-      expect(within(panel).getByRole("button", { name: /^Select Candidate$/i })).toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: /^Reject$/i })).not.toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: /^Select Candidate$/i })).not.toBeInTheDocument();
     });
 
     it("verifies Normal Recruiter Portal Candidate Applications table columns, email separation, Engineering removal, filters, and pagination", async () => {

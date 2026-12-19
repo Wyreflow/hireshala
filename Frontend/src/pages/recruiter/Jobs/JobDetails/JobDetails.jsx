@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 
 // Import local components
@@ -36,6 +36,7 @@ import {
   extractCompanyName,
 } from "../../../../utils/helper/detailsDataHelper";
 import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
+import usePostingQuota from "../../../../hooks/usePostingQuota";
 
 const getAllCandidatesCount = (job) => {
   if (Array.isArray(job.applications)) return job.applications.length;
@@ -148,6 +149,7 @@ const buildJobData = (job) => {
 const JobDetails = ({ jobDetails }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { id: paramId } = useParams();
   const basePath = location.pathname.startsWith('/premium-hr-recruiter')
     ? '/premium-hr-recruiter'
     : location.pathname.startsWith('/recruiter-manage-hiring')
@@ -159,12 +161,22 @@ const JobDetails = ({ jobDetails }) => {
   const [jobApplications, setJobApplications] = useState([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const { dismissedKeys, dismiss } = useDismissedBanners();
+  const { quota } = usePostingQuota();
 
   const searchParams = new URLSearchParams(location.search);
   const queryId = searchParams.get("id") || searchParams.get("jobId");
   const passedData = location.state?.jobData || location.state?.internshipData || jobDetails || {};
   const targetJobId =
-    queryId || location.state?.jobId || location.state?.internshipId || passedData?._id || passedData?.id;
+    paramId || queryId || location.state?.jobId || location.state?.internshipId || passedData?._id || passedData?.id;
+
+  useEffect(() => {
+    if (!paramId && !queryId && targetJobId) {
+      const cleanPath = location.pathname.replace(/\/+$/, "");
+      if (cleanPath.endsWith("/jobs/details") || cleanPath.endsWith("/internships/details")) {
+        navigate(`${cleanPath}/${targetJobId}`, { replace: true, state: location.state });
+      }
+    }
+  }, [paramId, queryId, targetJobId, location.pathname, location.state, navigate]);
 
   useEffect(() => {
     if (!targetJobId) return;
@@ -463,13 +475,19 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   const handleViewShortlisted = () => {
-    navigate(`${basePath}/shortlisted`, {
+    const targetUrl = targetJobId
+      ? `${basePath}/shortlisted/${targetJobId}`
+      : `${basePath}/shortlisted`;
+    navigate(targetUrl, {
       state: { jobId: targetJobId, role: data.title },
     });
   };
 
   const handleViewSelected = () => {
-    navigate(`${basePath}/selected`, {
+    const targetUrl = targetJobId
+      ? `${basePath}/selected/${targetJobId}`
+      : `${basePath}/selected`;
+    navigate(targetUrl, {
       state: { jobId: targetJobId, role: data.title },
     });
   };
@@ -479,6 +497,42 @@ const JobDetails = ({ jobDetails }) => {
       state: { filterStatus: "Rejected", jobId: targetJobId, role: data.title },
     });
   };
+
+  const planStr = String(
+    job?.postingPlan || job?.plan || job?.planType || ""
+  ).toLowerCase().trim();
+  const paymentStatusStr = String(job?.paymentStatus || "").toUpperCase().trim();
+  const isPaidPlan =
+    Boolean(job?.isPaid) ||
+    Boolean(job?.isPremium) ||
+    ["premium", "starter", "paid", "pro", "featured"].includes(planStr) ||
+    ["PAID", "COMPLETED", "SUCCESS", "PENDING_PAYMENT"].includes(paymentStatusStr) ||
+    jobStatus === "PENDING_PAYMENT";
+  const planLabel = isPaidPlan ? "Paid Plan" : "Free Plan";
+
+  const rawAppLimit =
+    job?.applicationLimit ??
+    job?.appsPerPost ??
+    job?.applicationsPerPost ??
+    job?.maxApplications ??
+    job?.applicationsLimit ??
+    job?.upToApplications;
+  const resolveLimitText = (val) => {
+    if (val == null || val === "") return null;
+    if (String(val).trim().toLowerCase() === "unlimited") return "Unlimited";
+    const num = Number(val);
+    return Number.isNaN(num) ? String(val) : String(num);
+  };
+  const applicationLimitLabel =
+    resolveLimitText(rawAppLimit) ??
+    (isPaidPlan ? "Unlimited" : resolveLimitText(quota?.appsPerPost) ?? "50");
+
+  const displayOpportunityId =
+    (isIntern
+      ? job?.internshipId || job?.jobId
+      : job?.jobId || job?.internshipId) ||
+    job?.displayId ||
+    "";
 
   return (
     <div className="flex flex-col gap-6 w-full font-inter">
@@ -503,6 +557,10 @@ const JobDetails = ({ jobDetails }) => {
           onBack={handleBack}
           onDelete={handleDelete}
           deleteLabel={isIntern ? "Delete Internship" : "Delete Job"}
+          planLabel={planLabel}
+          isPaidPlan={isPaidPlan}
+          applicationLimitLabel={applicationLimitLabel}
+          opportunityId={displayOpportunityId}
         />
 
         {isNoticeStatus && !dismissedKeys.has(detailNoticeKey) && (

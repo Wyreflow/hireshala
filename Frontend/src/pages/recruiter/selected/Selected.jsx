@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Eye, UserCheck } from "lucide-react";
 import {
@@ -14,6 +14,7 @@ import {
   RecruiterFilters,
   CandidateTable,
   mapRecruiterApplication,
+  matchesCandidateOpportunityId,
   normalizeStatus,
   toBackendStatus,
 } from "../common";
@@ -31,7 +32,9 @@ const SELECTED_STATUS_OPTIONS = [
 const EXTRA_SELECTED_STATUSES = ["NOT_JOINED", "OFFER_DECLINED"];
 
 const Selected = () => {
+  const { id: paramJobId } = useParams();
   const location = useLocation();
+  const activeJobId = String(paramJobId || location.state?.jobId || "").trim();
   const isNormalRecruiterPortal = !isManagedHiringPortalPath(location.pathname);
 
   const [candidates, setCandidates] = useState([]);
@@ -206,7 +209,10 @@ const Selected = () => {
         if (item.role !== activePosition) return false;
       }
 
-      // 4. Filter by Status (Normal Recruiter Portal only)
+      // 4. Filter by Job / Internship ID when opened via /selected/:id
+      if (!matchesCandidateOpportunityId(item, activeJobId)) return false;
+
+      // 5. Filter by Status (Normal Recruiter Portal only)
       if (isNormalRecruiterPortal && statusFilter !== "All") {
         const itemStatusCode = toBackendStatus(item.joiningStatus || item.status);
         if (itemStatusCode !== statusFilter) return false;
@@ -220,6 +226,7 @@ const Selected = () => {
     opportunityType,
     positionFilter,
     positionOptions,
+    activeJobId,
     statusFilter,
     isNormalRecruiterPortal,
   ]);
