@@ -11,6 +11,14 @@ import {
 } from "lucide-react";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
+const sanitizeCompanyIcon = (iconUrl) => {
+  if (!iconUrl || typeof iconUrl !== "string") return null;
+  const trimmed = iconUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("data:image/")) return trimmed;
+  return /hireshala/i.test(trimmed) ? null : trimmed;
+};
+
 export default function CompanyDetailsViewModal({
   isOpen,
   onClose,
@@ -33,7 +41,7 @@ export default function CompanyDetailsViewModal({
     setFormData({
       id: company.id,
       companyName: company.companyName || company.name || "",
-      companyIcon: company.companyIcon || null,
+      companyIcon: sanitizeCompanyIcon(company.companyIcon || company.logoUrl || company.logo),
       website: company.website || company.companyWebsite || "",
       companyType: company.companyType || "AI / Tech Startup",
       recruiterName: company.recruiterName || "",
@@ -136,7 +144,7 @@ export default function CompanyDetailsViewModal({
                     className="w-7 h-7 object-contain"
                   />
                 ) : (
-                  <Building2 size={22} className="text-[#165DF5]" />
+                  <Building2 size={22} className="text-slate-400" />
                 )}
               </div>
               <button

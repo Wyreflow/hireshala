@@ -281,4 +281,46 @@ describe("PartnerCompanies list removal workflow", () => {
     });
     expect(toast.success).toHaveBeenCalledWith("Company updated successfully!");
   });
+
+  it("shows default grey company icon instead of HireShala logo when a company has no uploaded icon", async () => {
+    h.getDirectoryCompanies.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          companies: [
+            {
+              _id: "507f1f77bcf86cd799439033",
+              organizationName: "HireShala Managed Hiring",
+              companyName: "HireShala Managed Hiring",
+              companyIcon: "/assets/hireshala_logo.svg",
+              website: "",
+              companyType: "MNC",
+              totalRecruiters: 2,
+              totalPost: 4,
+              totalSelections: 0,
+            },
+            {
+              _id: "507f1f77bcf86cd799439034",
+              organizationName: "Acme Custom Logo Ltd",
+              companyName: "Acme Custom Logo Ltd",
+              companyIcon: "https://cloudinary.com",
+              website: "https://acme.com",
+              companyType: "Startup",
+              totalRecruiters: 1,
+              totalPost: 2,
+              totalSelections: 1,
+            },
+          ],
+        },
+      },
+    });
+
+    render(<PartnerCompanies />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Company List" }));
+
+    expect(await screen.findByText("HireShala Managed Hiring")).toBeTruthy();
+    expect(screen.getByLabelText("HireShala Managed Hiring default icon")).toBeTruthy();
+    expect(screen.getByAltText("Acme Custom Logo Ltd")).toBeTruthy();
+  });
 });
