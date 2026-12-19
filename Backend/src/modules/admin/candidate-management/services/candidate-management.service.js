@@ -445,23 +445,128 @@ const getStudentsForExport = async ({
   });
 };
 
-/* TOGGLE STUDENT STATUS (BLOCK / UNBLOCK) */
-const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {}) => {
+const USER_PROFILE_SELECT =
+  "email role isActive isEmailVerified createdAt lastLogin studentId";
+
+const applyCandidateQueryOptions = (
+  query,
+  { selectFields = null, populateUser = false, lean = false } = {}
+) => {
+  if (!query) return null;
+  let resolvedQuery = query;
+  if (selectFields && typeof resolvedQuery.select === "function") {
+    resolvedQuery = resolvedQuery.select(selectFields);
+  }
+  if (populateUser && typeof resolvedQuery.populate === "function") {
+    resolvedQuery = resolvedQuery.populate("userId", USER_PROFILE_SELECT);
+  }
+  if (lean && typeof resolvedQuery.lean === "function") {
+    resolvedQuery = resolvedQuery.lean();
+  }
+  return resolvedQuery;
+};
+
+const findCandidateOrThrow = async (candidateId, selectOrOptions = null) => {
+  const options =
+    typeof selectOrOptions === "string"
+      ? { selectFields: selectOrOptions }
+      : selectOrOptions || {};
+  const rawId =
+    typeof candidateId === "string"
+      ? candidateId.trim()
+      : String(candidateId || "").trim();
+  if (!rawId) {
+    throw new ApiError(404, "Candidate profile not found");
+  }
+
+  const isValidObjectId = mongoose.Types.ObjectId.isValid(rawId);
+  const looksLikeStudentUniqueId = /^HS/i.test(rawId);
   let candidate = null;
-  if (mongoose.Types.ObjectId.isValid(candidateId)) {
-    candidate = await Candidate.findById(candidateId).select("userId firstName lastName");
+
+  if (isValidObjectId) {
+    candidate = await applyCandidateQueryOptions(
+      Candidate.findById(rawId),
+      options
+    );
+    if (!candidate) {
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ userId: rawId }),
+        options
+      );
+    }
+  } else if (
+    !looksLikeStudentUniqueId &&
+    options.populateUser &&
+    mongoose.connection?.readyState === 0
+  ) {
+    candidate = await applyCandidateQueryOptions(
+      Candidate.findById(rawId),
+      options
+    );
   }
-  if (!candidate) {
-    candidate = await Candidate.findOne({
-      $or: [
-        { userId: mongoose.Types.ObjectId.isValid(candidateId) ? candidateId : undefined },
-        { uniqueId: candidateId },
-      ].filter(Boolean),
-    }).select("userId firstName lastName");
+
+  if (!candidate && looksLikeStudentUniqueId) {
+    const uniqueCandidates = Array.from(new Set([rawId, rawId.toUpperCase()]));
+    const userQuery = User.findOne({ studentId: { $in: uniqueCandidates } });
+    const matchedUser = await (userQuery && typeof userQuery.select === "function"
+      ? userQuery.select("_id")
+      : userQuery);
+
+    if (matchedUser?._id) {
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ userId: matchedUser._id }),
+        options
+      );
+    }
+
+    if (!candidate) {
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ uniqueId: { $in: uniqueCandidates } }),
+        options
+      );
+    }
+
+    if (!candidate && /^HS([0-9a-f]{6})$/i.test(rawId)) {
+      const suffix = rawId.slice(2).toUpperCase();
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({
+          $expr: {
+            $eq: [
+              {
+                $toUpper: {
+                  $substrCP: [
+                    { $toString: { $ifNull: ["$userId", "$_id"] } },
+                    18,
+                    6,
+                  ],
+                },
+              },
+              suffix,
+            ],
+          },
+        }),
+        options
+      );
+    }
+  } else if (!candidate && !isValidObjectId) {
+    candidate = await applyCandidateQueryOptions(
+      Candidate.findOne({ uniqueId: rawId }),
+      options
+    );
   }
+
   if (!candidate) {
     throw new ApiError(404, "Candidate profile not found");
   }
+  return candidate;
+};
+
+/* TOGGLE STUDENT STATUS (BLOCK / UNBLOCK) */
+const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {}) => {
+  const candidate = await findCandidateOrThrow(
+    candidateId,
+    "userId firstName lastName"
+  );
 
   const user = await User.findById(candidate.userId);
   if (!user) {
@@ -493,21 +598,7 @@ const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {})
 
 /* DELETE STUDENT ACCOUNT */
 const deleteStudentAccount = async (candidateId) => {
-  let candidate = null;
-  if (mongoose.Types.ObjectId.isValid(candidateId)) {
-    candidate = await Candidate.findById(candidateId).select("userId");
-  }
-  if (!candidate) {
-    candidate = await Candidate.findOne({
-      $or: [
-        { userId: mongoose.Types.ObjectId.isValid(candidateId) ? candidateId : undefined },
-        { uniqueId: candidateId },
-      ].filter(Boolean),
-    }).select("userId");
-  }
-  if (!candidate) {
-    throw new ApiError(404, "Candidate profile not found");
-  }
+  const candidate = await findCandidateOrThrow(candidateId, "userId");
 
   await Promise.all([
     Candidate.findByIdAndDelete(candidate._id),
@@ -536,17 +627,10 @@ const getApplicationChannel = (opportunity) => {
 
 /* GET FULL CANDIDATE PROFILE */
 const getStudentFullProfile = async (candidateId) => {
-  const candidateQuery = Candidate.findById(candidateId).populate(
-    "userId",
-    "email role isActive isEmailVerified createdAt lastLogin studentId"
-  );
-  const candidate =
-    candidateQuery && typeof candidateQuery.lean === "function"
-      ? await candidateQuery.lean()
-      : await candidateQuery;
-  if (!candidate) {
-    throw new ApiError(404, "Candidate profile not found");
-  }
+  const candidate = await findCandidateOrThrow(candidateId, {
+    populateUser: true,
+    lean: true,
+  });
 
   const plain = typeof candidate.toObject === "function" ? candidate.toObject() : { ...candidate };
   const userId =
@@ -712,6 +796,20 @@ const getStudentFullProfile = async (candidateId) => {
     }
   }
 
+  const userAccount =
+    plain.userId && typeof plain.userId === "object" ? plain.userId : null;
+  const isActive = userAccount?.isActive !== false;
+  plain.isActive = isActive;
+  plain.isBlocked = !isActive;
+  plain.createdAt = plain.createdAt || userAccount?.createdAt || null;
+  plain.lastLogin = plain.lastLogin ?? userAccount?.lastLogin ?? null;
+  const activityDates = [plain.lastLogin, plain.updatedAt, plain.createdAt]
+    .map((value) => (value ? new Date(value) : null))
+    .filter((date) => date && !Number.isNaN(date.getTime()));
+  plain.lastActivityAt = activityDates.length
+    ? new Date(Math.max(...activityDates.map((d) => d.getTime())))
+    : null;
+
   const rawWorking =
     typeof plain.experience?.workingExperience === "string"
       ? plain.experience.workingExperience.trim()
@@ -758,28 +856,6 @@ const toBooleanFlag = (value) => {
   if (normalized === "yes" || normalized === "true") return true;
   if (normalized === "no" || normalized === "false") return false;
   return undefined;
-};
-
-const findCandidateOrThrow = async (candidateId, selectFields = null) => {
-  let candidate = null;
-  if (mongoose.Types.ObjectId.isValid(candidateId)) {
-    const query = Candidate.findById(candidateId);
-    candidate = selectFields ? await query.select(selectFields) : await query;
-  }
-  if (!candidate) {
-    const filter = {
-      $or: [
-        { userId: mongoose.Types.ObjectId.isValid(candidateId) ? candidateId : undefined },
-        { uniqueId: candidateId },
-      ].filter(Boolean),
-    };
-    const query = Candidate.findOne(filter);
-    candidate = selectFields ? await query.select(selectFields) : await query;
-  }
-  if (!candidate) {
-    throw new ApiError(404, "Candidate profile not found");
-  }
-  return candidate;
 };
 
 const CANDIDATE_REFERENCE_PAYMENT_MODULES = [

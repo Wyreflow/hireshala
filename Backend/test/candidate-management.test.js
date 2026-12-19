@@ -498,6 +498,7 @@ test("candidateManagementService.deleteStudentAccount deletes both candidate and
 test("candidateManagementService.getStudentFullProfile fetches populated candidate profile", async () => {
   const originals = {
     candidateFindById: Candidate.findById,
+    candidateFindOne: Candidate.findOne,
     applicationFind: Application.find,
     careerGuidanceFindOne: CareerGuidance.findOne,
     internshipEnrollmentFindOne: InternshipEnrollment.findOne,
@@ -505,6 +506,9 @@ test("candidateManagementService.getStudentFullProfile fetches populated candida
   };
   try {
     Candidate.findById = () => ({
+      populate: async () => null,
+    });
+    Candidate.findOne = () => ({
       populate: async () => null,
     });
 
@@ -677,6 +681,7 @@ test("candidateManagementService.getStudentFullProfile fetches populated candida
     assert.strictEqual(profile.paidServices[0].formattedAmount, "₹1,299");
   } finally {
     Candidate.findById = originals.candidateFindById;
+    Candidate.findOne = originals.candidateFindOne;
     Application.find = originals.applicationFind;
     CareerGuidance.findOne = originals.careerGuidanceFindOne;
     InternshipEnrollment.findOne = originals.internshipEnrollmentFindOne;
@@ -2516,6 +2521,160 @@ test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and name
     InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
     Payment.find = originalPaymentFind;
     Application.find = originalApplicationFind;
+  }
+});
+
+test("candidateManagementService.getStudentFullProfile resolves by Candidate _id, userId, and uniqueId cleanly", async () => {
+  const originals = {
+    candidateFindById: Candidate.findById,
+    candidateFindOne: Candidate.findOne,
+    userFindOne: User.findOne,
+    careerGuidanceFindOne: CareerGuidance.findOne,
+    internshipEnrollmentFindOne: InternshipEnrollment.findOne,
+    paymentFind: Payment.find,
+    applicationFind: Application.find,
+  };
+
+  try {
+    const candidateObjectId = new mongoose.Types.ObjectId();
+    const userObjectId = new mongoose.Types.ObjectId();
+    const studentId = `HS${userObjectId.toString().slice(-6).toUpperCase()}`;
+
+    const fullDoc = {
+      _id: candidateObjectId,
+      userId: {
+        _id: userObjectId,
+        email: "student@example.com",
+        studentId,
+        isActive: false,
+        createdAt: new Date("2026-10-01T08:00:00Z"),
+        lastLogin: new Date("2026-12-10T11:15:00Z"),
+      },
+      firstName: "Aarav",
+      lastName: "Mehta",
+      createdAt: new Date("2026-10-01T09:00:00Z"),
+      experience: {},
+      toObject() {
+        return {
+          _id: this._id,
+          userId: this.userId,
+          firstName: this.firstName,
+          lastName: this.lastName,
+          createdAt: this.createdAt,
+          experience: this.experience,
+        };
+      },
+    };
+
+    CareerGuidance.findOne = () => ({
+      lean: async () => ({
+        _id: "cg-1",
+        planName: "6 Months",
+        planPrice: 999,
+        paymentStatus: "SUCCESS",
+        bookingStatus: "ACTIVE",
+      }),
+    });
+    InternshipEnrollment.findOne = () => ({ lean: async () => null });
+    Payment.find = () => ({
+      sort: () => ({
+        lean: async () => [
+          {
+            _id: "pay-1",
+            moduleType: PAYMENT_MODULES.CAREER_GUIDANCE,
+            referenceId: "cg-1",
+            amount: 999,
+            paymentStatus: PAYMENT_STATUSES.SUCCESS,
+          },
+        ],
+      }),
+    });
+    Application.find = () => ({
+      sort() {
+        return this;
+      },
+      populate() {
+        return this;
+      },
+      lean: async () => [
+        {
+          _id: "app-1",
+          applicationCode: "APP-26-01",
+          applicationType: "JOB",
+          status: "APPLIED",
+          jobId: { title: "Backend Dev", companyId: { organizationName: "Acme" } },
+        },
+      ],
+    });
+
+    // 1. Lookup by Candidate _id
+    Candidate.findById = (id) => ({
+      populate: async () =>
+        String(id) === String(candidateObjectId) ? fullDoc : null,
+    });
+    Candidate.findOne = () => ({ populate: async () => null });
+    User.findOne = () => ({ select: async () => null });
+
+    const byCandidateId = await candidateManagementService.getStudentFullProfile(
+      String(candidateObjectId)
+    );
+    assert.strictEqual(String(byCandidateId._id), String(candidateObjectId));
+    assert.strictEqual(byCandidateId.uniqueId, studentId);
+    assert.strictEqual(byCandidateId.isActive, false);
+    assert.strictEqual(byCandidateId.isBlocked, true);
+    assert.deepStrictEqual(byCandidateId.createdAt, new Date("2026-10-01T09:00:00Z"));
+    assert.deepStrictEqual(byCandidateId.lastLogin, new Date("2026-12-10T11:15:00Z"));
+    assert.deepStrictEqual(byCandidateId.lastActivityAt, new Date("2026-12-10T11:15:00Z"));
+    assert.strictEqual(byCandidateId.programEnrollments.length, 1);
+    assert.strictEqual(byCandidateId.paidServices.length, 1);
+    assert.strictEqual(byCandidateId.applications.length, 1);
+
+    // 2. Lookup by User _id (userId)
+    Candidate.findById = () => ({ populate: async () => null });
+    Candidate.findOne = (filter) => ({
+      populate: async () =>
+        String(filter?.userId) === String(userObjectId) ? fullDoc : null,
+    });
+
+    const byUserId = await candidateManagementService.getStudentFullProfile(
+      String(userObjectId)
+    );
+    assert.strictEqual(String(byUserId._id), String(candidateObjectId));
+    assert.strictEqual(byUserId.applications.length, 1);
+
+    // 3. Lookup by uniqueId (User.studentId, case-insensitive)
+    User.findOne = (filter) => ({
+      select: async () =>
+        filter?.studentId?.$in?.includes(studentId) ? { _id: userObjectId } : null,
+    });
+
+    const byUniqueId = await candidateManagementService.getStudentFullProfile(
+      studentId.toLowerCase()
+    );
+    assert.strictEqual(String(byUniqueId._id), String(candidateObjectId));
+    assert.strictEqual(byUniqueId.uniqueId, studentId);
+    assert.strictEqual(byUniqueId.programEnrollments.length, 1);
+    assert.strictEqual(byUniqueId.paidServices.length, 1);
+    assert.strictEqual(byUniqueId.applications.length, 1);
+
+    // 4. Lookup by legacy HS<6-hex> fallback when User.studentId is absent
+    User.findOne = () => ({ select: async () => null });
+    Candidate.findOne = (filter) => ({
+      populate: async () => (filter?.$expr ? fullDoc : null),
+    });
+
+    const byLegacySuffix = await candidateManagementService.getStudentFullProfile(
+      studentId
+    );
+    assert.strictEqual(String(byLegacySuffix._id), String(candidateObjectId));
+  } finally {
+    Candidate.findById = originals.candidateFindById;
+    Candidate.findOne = originals.candidateFindOne;
+    User.findOne = originals.userFindOne;
+    CareerGuidance.findOne = originals.careerGuidanceFindOne;
+    InternshipEnrollment.findOne = originals.internshipEnrollmentFindOne;
+    Payment.find = originals.paymentFind;
+    Application.find = originals.applicationFind;
   }
 });
 

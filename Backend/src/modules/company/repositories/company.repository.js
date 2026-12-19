@@ -171,6 +171,7 @@ export const findCompanyByRecruiterId = async (recruiterIdOrUserId) => {
             headquartersLocation: "India",
             fullAddress: "India",
             verificationStatus: "VERIFIED",
+            showInDirectory: false,
             createdBy: rec._id,
             createdByModel: "Recruiter",
             recruiterId: rec._id,

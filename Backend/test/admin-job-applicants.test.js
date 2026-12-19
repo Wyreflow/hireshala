@@ -74,17 +74,26 @@ test("interview is completed only after it was scheduled and the application mov
 });
 
 test("mapJobApplicant builds the row from the real candidate profile", () => {
+  const candidateId = oid();
   const userId = oid();
   const application = {
     _id: oid(),
     status: "SELECTED",
     appliedAt: new Date("2026-11-20T10:00:00Z"),
     statusHistory: [{ status: "INTERVIEW_SCHEDULED" }],
-    candidateId: { _id: userId, email: "asha@example.com" },
+    candidateId: {
+      _id: userId,
+      email: "asha@example.com",
+      createdAt: new Date("2026-10-01T09:00:00Z"),
+      lastLogin: new Date("2026-11-25T14:30:00Z"),
+    },
   };
   const candidate = {
+    _id: candidateId,
+    userId,
     firstName: "Asha",
     lastName: "Rao",
+    createdAt: new Date("2026-10-02T10:00:00Z"),
     profileCompleted: true,
     profileCompletionPercentage: 92,
     personal: {
@@ -119,6 +128,8 @@ test("mapJobApplicant builds the row from the real candidate profile", () => {
   const row = mapJobApplicant(application, candidate, "SDE");
 
   assert.equal(row.id, String(application._id));
+  assert.equal(row.candidateId, String(candidateId));
+  assert.equal(row.userId, String(userId));
   assert.equal(row.uniqueId, `HS${String(userId).slice(-6).toUpperCase()}`);
   assert.equal(row.name, "Asha Rao");
   assert.equal(row.email, "asha@example.com");
@@ -141,6 +152,11 @@ test("mapJobApplicant builds the row from the real candidate profile", () => {
   assert.equal(row.skills, "Node, SQL");
   assert.equal(row.status, "Complete Profile");
   assert.equal(row.profilePercentage, 92);
+  assert.equal(row.profileCompletionPercentage, 92);
+  assert.equal(row.currentState, "Maharashtra");
+  assert.equal(row.collegeName, "COEP");
+  assert.deepEqual(row.createdAt, new Date("2026-10-02T10:00:00Z"));
+  assert.deepEqual(row.lastLogin, new Date("2026-11-25T14:30:00Z"));
 });
 
 test("mapJobApplicant never invents data when the profile is empty", () => {
@@ -199,13 +215,14 @@ test("service throws 404 when the job does not exist", async () => {
 
 test("service returns real applicants newest first, joined with candidate profiles", async () => {
   const userA = oid();
+  const candidateA = oid();
   const userB = oid();
   const calls = {};
   const applications = [
-    { _id: oid(), status: "APPLIED", candidateId: { _id: userA, email: "a@x.com" } },
+    { _id: oid(), status: "APPLIED", candidateId: { _id: userA, email: "a@x.com", studentId: "HS000111" } },
     { _id: oid(), status: "REJECTED", candidateId: { _id: userB, email: "b@x.com" } },
   ];
-  const candidates = [{ userId: userA, firstName: "Ann", lastName: "Ray" }];
+  const candidates = [{ _id: candidateA, userId: userA, firstName: "Ann", lastName: "Ray" }];
   let candidateFilter;
 
   const result = await withStubs(
@@ -225,7 +242,13 @@ test("service returns real applicants newest first, joined with candidate profil
   assert.deepEqual(calls.sort, { appliedAt: -1 });
   assert.deepEqual(candidateFilter, { userId: { $in: [userA, userB] } });
   assert.equal(result.applicants.length, 2);
+  assert.equal(result.applicants[0].candidateId, String(candidateA));
+  assert.equal(result.applicants[0].userId, String(userA));
+  assert.equal(result.applicants[0].uniqueId, "HS000111");
   assert.equal(result.applicants[0].name, "Ann Ray");
+  assert.equal(result.applicants[1].candidateId, null);
+  assert.equal(result.applicants[1].userId, String(userB));
+  assert.equal(result.applicants[1].uniqueId, `HS${String(userB).slice(-6).toUpperCase()}`);
   assert.equal(result.applicants[1].name, "Candidate");
   assert.deepEqual(result.summary, { total: 2, selected: 0, rejected: 1, pending: 1 });
 });

@@ -89,7 +89,7 @@ router.use("/jobs",
   JobManagementRouter
 );
 
-router.use("/internship-list",
+router.use(["/internship-list", "/internships"],
   authMiddleware,
   requireAdminModulePermission("internship-posted-list"),
   internshipListRoutes

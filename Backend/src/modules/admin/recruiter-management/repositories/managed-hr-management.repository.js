@@ -519,6 +519,7 @@ export const createManagedHrAccount = async (data = {}) => {
         headquartersLocation: "India",
         fullAddress: "India",
         verificationStatus: COMPANY_VERIFICATION_STATUS?.VERIFIED || "VERIFIED",
+        showInDirectory: false,
         createdBy: recruiter._id,
         createdByModel: "Recruiter",
         recruiterId: recruiter._id,
