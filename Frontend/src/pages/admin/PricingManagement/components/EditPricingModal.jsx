@@ -415,9 +415,9 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
     const selectionTimeline = Number(formData.selectionTimeline);
     if (
       formData.id === "internshipProgram" &&
-      (!Number.isInteger(selectionTimeline) || selectionTimeline < 100)
+      (!Number.isInteger(selectionTimeline) || selectionTimeline < 1)
     ) {
-      toast.error("Selection guarantee must be at least 100 whole days.");
+      toast.error("Enter a whole number of days greater than zero.");
       return;
     }
 

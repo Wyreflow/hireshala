@@ -13,7 +13,7 @@ export const SECTION_FIELD_CONFIG = {
   ],
   internshipProgram: [
     { key: "programAmount", label: "Program amount", type: "currency", prefix: "₹" },
-    { key: "selectionTimeline", label: "Selection timeline", type: "number", suffix: "days", min: 100, helpText: "The selection guarantee cannot be less than 100 days." },
+    { key: "selectionTimeline", label: "Selection timeline", type: "number", suffix: "days", min: 1, helpText: "Enter a whole number of days greater than zero." },
     { key: "programName", label: "Program name", type: "text", fullWidth: true },
     { key: "description", label: "Program details", type: "textarea", fullWidth: true },
   ],

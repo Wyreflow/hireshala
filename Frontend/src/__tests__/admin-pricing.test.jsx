@@ -128,6 +128,29 @@ describe("PricingControls", () => {
   ).not.toBeInTheDocument();
 });
 
+  it("retains a saved timeline when reopened and after loading pricing again", async () => {
+    const openEditor = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "edit internshipProgram" }));
+    };
+    updateAdminPricingModel.mockImplementationOnce(async (_, payload) => {
+      getAdminPricingModels.mockResolvedValueOnce([{ ...models[0], ...payload }, models[1]]);
+    });
+    const view = render(<PricingControls />);
+    await openEditor();
+    fireEvent.change(screen.getByDisplayValue("100"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+    expect(updateAdminPricingModel).toHaveBeenCalledWith(
+      "int-1", expect.objectContaining({ selectionTimeline: 20, price: 15000 })
+    );
+    await openEditor();
+    expect(screen.getByDisplayValue("20")).toBeInTheDocument();
+    view.unmount();
+    render(<PricingControls />);
+    await openEditor();
+    expect(screen.getByDisplayValue("20")).toBeInTheDocument();
+  });
+
   it("uses the same JOB_POSTING record as the dashboard when both pricing keys exist", async () => {
     getAdminPricingModels.mockResolvedValue([
       {
@@ -254,7 +277,19 @@ describe("EditPricingModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("rejects internship timelines below 100 days", () => {
+  it.each([1, 20, 30, 50, 99, 100])("saves a %i-day internship timeline", (days) => {
+    const onSave = vi.fn();
+    const section = { ...initialPricingData.internshipProgram, isAvailable: true };
+    const { container } = render(
+      <EditPricingModal section={section} isOpen onClose={vi.fn()} onSave={onSave} />
+    );
+    const input = container.querySelector('input[min="1"]');
+    fireEvent.change(input, { target: { value: String(days) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(Number(onSave.mock.calls[0][0].selectionTimeline)).toBe(days);
+  });
+
+  it.each([0, -1, 1.5, "", "abc"])("rejects invalid internship timeline %s", (selectionTimeline) => {
     const onSave = vi.fn();
     const onClose = vi.fn();
     render(
@@ -262,7 +297,7 @@ describe("EditPricingModal", () => {
         section={{
           ...initialPricingData.internshipProgram,
           isAvailable: true,
-          selectionTimeline: 99,
+          selectionTimeline,
         }}
         isOpen
         onClose={onClose}
@@ -273,7 +308,7 @@ describe("EditPricingModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(toast.error).toHaveBeenCalledWith(
-      "Selection guarantee must be at least 100 whole days."
+      "Enter a whole number of days greater than zero."
     );
     expect(onSave).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
