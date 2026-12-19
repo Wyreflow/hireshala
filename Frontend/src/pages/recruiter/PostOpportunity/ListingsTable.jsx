@@ -43,6 +43,24 @@ const ListingFilterSelect = ({ ariaLabel, value, onChange, icon, options }) => (
 const ITEMS_PER_PAGE = 10;
 
 // Shows a dash when the API does not return the number of openings.
+const resolveListingPlan = (item) => {
+  const raw = item?.rawJob || item || {};
+  const planStr = String(
+    item?.postingPlan || item?.plan || raw?.postingPlan || raw?.plan || raw?.planType || ""
+  ).toLowerCase().trim();
+  const paymentStatus = String(
+    item?.paymentStatus || raw?.paymentStatus || ""
+  ).toUpperCase().trim();
+  const isPaid =
+    Boolean(item?.isPaid ?? raw?.isPaid) ||
+    Boolean(item?.isPremium ?? raw?.isPremium) ||
+    ["premium", "starter", "paid", "pro", "featured"].includes(planStr) ||
+    ["PAID", "COMPLETED", "SUCCESS", "PENDING_PAYMENT"].includes(paymentStatus) ||
+    String(item?.rawStatus || raw?.status || "").toUpperCase() === "PENDING_PAYMENT";
+
+  return isPaid ? "Paid" : "Free";
+};
+
 const getOpeningsLabel = (openings) => {
   if (openings == null) return "Openings: —";
   const noun = Number(openings) === 1 ? "Opening" : "Openings";
@@ -605,6 +623,7 @@ const ListingsTable = ({
                 <th className="py-2 px-4 text-left whitespace-nowrap">JOB ID</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">POSITION</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">TYPE</th>
+                <th className="py-2 px-4 text-left whitespace-nowrap">PLAN</th>
                 {/* <th className="py-2 px-4 text-left whitespace-nowrap">Mobile NO.</th> */}
                 <th className="py-2 px-4 text-left whitespace-nowrap">LOCATION</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">MODE</th>
@@ -618,14 +637,14 @@ const ListingsTable = ({
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan="11" className="py-10 text-center text-slate-400">
+                  <td colSpan="12" className="py-10 text-center text-slate-400">
                     <Loader size="medium" text="Loading opportunities..." />
                   </td>
                 </tr>
               )}
               {!loading && paginatedListings.length === 0 && (
                 <tr>
-                  <td colSpan="11" className="py-10 text-center text-slate-400 text-xs font-medium">
+                  <td colSpan="12" className="py-10 text-center text-slate-400 text-xs font-medium">
                     No posted opportunities found.
                   </td>
                 </tr>
@@ -744,6 +763,25 @@ const ListingsTable = ({
                         >
                           {item.isInternship ? "Internship" : "Full Time"}
                         </span>
+                      </td>
+
+                      {/* PLAN (Paid / Free) */}
+                      <td className="py-2.5 px-4 whitespace-nowrap text-left">
+                        {(() => {
+                          const planLabel = resolveListingPlan(item);
+                          const isPaidPlan = planLabel === "Paid";
+                          return (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                                isPaidPlan
+                                  ? "bg-amber-50 text-amber-700 border-amber-200/70"
+                                  : "bg-slate-100 text-slate-700 border-slate-200/80"
+                              }`}
+                            >
+                              {planLabel}
+                            </span>
+                          );
+                        })()}
                       </td>
 
                      

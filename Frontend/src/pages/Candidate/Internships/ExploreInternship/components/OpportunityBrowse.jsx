@@ -636,12 +636,15 @@ export default function OpportunityBrowse({
     }
   }, [searchParams, paramId, type, navigate, selected, isPremiumSection]);
 
+  const hasAutoNavigatedRef = useRef(false);
+
   // 3. Set path param if none provided and selected item is ready
   useEffect(() => {
     if (!paramId && selected) {
       const targetId = selected?._id || selected?.id || selected?.slug;
       if (targetId) {
         const basePath = getBasePath(selected);
+        hasAutoNavigatedRef.current = true;
         navigate(`${basePath}/${targetId}`, { replace: true, state: { selectedSlug: targetId } });
       }
     }
@@ -694,6 +697,10 @@ export default function OpportunityBrowse({
 
   useEffect(() => {
     if (urlId) {
+      if (hasAutoNavigatedRef.current) {
+        hasAutoNavigatedRef.current = false;
+        return;
+      }
       setMobileTab("detail");
     }
   }, [urlId]);

@@ -212,7 +212,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   if (!item) {
     if (isEmpty) {
       return (
-        <div className="h-[calc(100vh-140px)] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
+        <div className="min-h-[320px] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
           {onBack && (
             <button
               type="button"
@@ -237,7 +237,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     }
 
     return (
-      <div className="h-[calc(100vh-140px)] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
+      <div className="min-h-[320px] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
         <Loader2 className="w-8 h-8 text-[#0046BD] animate-spin mb-3 stroke-[2.2]" />
         <h3 className="text-base font-bold text-slate-800 mb-1">
           {type === "job" ? "Loading Job Details..." : "Loading Internship Details..."}
@@ -337,7 +337,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   ].filter(Boolean);
 
   return (
-    <div className={`h-[calc(100vh-140px)] lg:h-full overflow-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
+    <div className={`h-auto lg:h-full lg:overflow-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
       ? "border-blue-200/90 shadow-[0_8px_30px_rgba(0,70,189,0.08)] ring-1 ring-blue-500/10"
       : "border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.04)]"
       }`}>
@@ -498,7 +498,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       </div>
 
       {/* ================= SCROLLABLE BODY ================= */}
-      <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-7 space-y-6">
+      <div className="min-w-0 lg:flex-1 lg:overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-7 space-y-6">
 
         {/* HireShala Managed Highlights Card (Clean, High-Trust, Professional) */}
 
