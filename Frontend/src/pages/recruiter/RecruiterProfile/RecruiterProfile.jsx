@@ -82,7 +82,13 @@ const formatStatusLabel = (status) => {
 };
 
 const mapRecruiterDetails = (data = {}) => ({
-  recruiterId: data._id || data.recruiterId || data.uniqueId || "",
+  recruiterId:
+    data.managedHiringHrId ||
+    data.uniqueId ||
+    data.recruiterUniqueId ||
+    data.recruiterId ||
+    data._id ||
+    "",
   role: data.role || "",
   accountType: formatStatusLabel(data.accountType) || "Recruiter",
   accountStatus: data.accountStatus || "",
