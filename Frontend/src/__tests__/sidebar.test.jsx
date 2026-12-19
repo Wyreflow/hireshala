@@ -33,6 +33,7 @@ describe("PostLoginSidebar", () => {
       </MemoryRouter>
     );
     expect(await screen.findByText("HS-123")).toBeInTheDocument();
+    expect(screen.queryByAltText("Hireshala")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /dashboard/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /premium opportunities/i })).toBeInTheDocument();
     expect(screen.getByText("Premium Program")).toBeInTheDocument();
@@ -80,6 +81,20 @@ describe("PostLoginSidebar", () => {
     fireEvent.click(screen.getByTitle("Copy Student ID"));
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("HS-123");
+  });
+
+  it("uses the compact recruiter-style navigation treatment on mobile", () => {
+    window.innerWidth = 500;
+    render(
+      <MemoryRouter initialEntries={["/student/dashboard"]}>
+        <PostLoginSidebar isOpen />
+      </MemoryRouter>
+    );
+
+    const dashboardLink = screen.getByRole("link", { name: /dashboard/i });
+    expect(dashboardLink.className).toContain("border-l-[3.5px]");
+    expect(dashboardLink.className).toContain("bg-gradient-to-r");
+    expect(screen.getByText("Navigation").parentElement).toHaveClass("hidden", "md:flex");
   });
 
   it("calls the provided onToggle callback and closes on mobile nav click", () => {

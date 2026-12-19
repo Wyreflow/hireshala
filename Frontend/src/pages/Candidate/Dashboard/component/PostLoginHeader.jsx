@@ -8,7 +8,7 @@ import { ChevronDown, Menu, LayoutDashboard } from "lucide-react";
 import { MailIcon, UserIcon, SettingsIcon, LogoutIcon } from "../../Onboarding/Components/Icons";
 import profileImg from "../../../../assets/images/male avatar.svg";
 import bellIcon from "../../../../assets/icons/bell.svg";
-import frame50Logo from "../../../../assets/icons/Frame 50.svg";
+import logoImg from "../../../../assets/icons/Company/hireshala_logo.svg";
 import NotificationDrawer from "../../Notifications/components/NotificationDrawer";
 import ContactSupport from "./ContactSupport";
 import LogoutModal from "../../../../components/Common_ui/Logout/LogoutModal";
@@ -110,70 +110,58 @@ export default function PostLoginHeader({
     : `${candidateFirstName || ""} ${candidateLastName || ""}`.trim() ||
       "Unavailable";
   const userEmail = profile.email;
-  const firstName = isProfileLoading
+  const studentId = isProfileLoading
     ? "Loading..."
-    : candidateFirstName || "Unavailable";
+    : profile.studentId || "Unavailable";
+  const displayUnreadCount = unreadCount > 99 ? "99+" : unreadCount;
 
   return (
     <header
-      className={`sticky top-0 z-30 w-full h-[64px] lg:h-[80px] ${isPremiumTheme ? "bg-[#06328A]" : "bg-[#012C95] lg:bg-[#F8F9FF]"
-        } border-b ${isPremiumTheme
-          ? "border-[#01247A] lg:border-[#1B3A8A]"
-          : "border-[#01247A] lg:border-[#C4C5D5]"
-        } shadow-[0px_2px_8px_0px_rgba(0,0,0,0.06)] flex items-center justify-center px-3 sm:px-8 lg:px-[48px] font-inter shrink-0 opacity-100 transition-all duration-200`}
+      className={`sticky top-0 z-40 flex h-[60px] w-full shrink-0 items-center justify-between border-b px-4 font-inter shadow-sm transition-all duration-200 md:h-[90px] lg:px-12 ${
+        isPremiumTheme
+          ? "border-[#1B3A8A] bg-[#06328A]"
+          : "border-[#002A6A] bg-[#012C95]"
+      }`}
     >
-      <div className="w-full flex items-center justify-between gap-3 lg:gap-6">
-        {/* Left side */}
-        <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
-          <button
-            type="button"
-            onClick={handleToggle}
-            className="lg:hidden text-white p-1 rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0 flex items-center justify-center"
-            aria-label="Toggle Navigation Menu"
-          >
-            <Menu size={24} className="text-white" />
-          </button>
+      <button
+        type="button"
+        onClick={handleToggle}
+        className="shrink-0 rounded-lg p-1 text-white transition-colors hover:bg-white/10 md:hidden"
+        aria-label="Toggle Navigation Menu"
+      >
+        <Menu size={28} />
+      </button>
 
-          <div className="flex items-center justify-center shrink-0">
-            <Link
-              to="/student/dashboard"
-              aria-label="Go to candidate dashboard"
-              className="lg:hidden flex items-center shrink-0"
-            >
-              <img
-                src={frame50Logo}
-                alt="Hireshala"
-                className="w-[175px] h-[41.48px] object-contain shrink-0"
-              />
-            </Link>
-            <h1
-              className={`hidden lg:flex h-[32px] text-[24px] font-bold leading-[32px] tracking-tight items-center whitespace-nowrap shrink-0 ${isPremiumTheme ? "text-white" : "text-[#002068]"
-                }`}
-            >
-              {headerTitle}
-            </h1>
-          </div>
+      <Link
+        to="/student/dashboard"
+        aria-label="Go to candidate dashboard"
+        className="absolute left-1/2 -translate-x-1/2 -ml-10 md:static md:translate-x-0 shrink-0"
+      >
+        <img
+          src={logoImg}
+          alt="Hireshala Logo"
+          className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-15"
+        />
+      </Link>
+      <h1 className="sr-only">{headerTitle}</h1>
 
-        </div>
-
-        {/* Right side */}
-        <div className="flex items-center gap-3 sm:gap-4 lg:gap-6 shrink-0">
+      <div className="flex shrink-0 items-center justify-end gap-2 md:gap-6">
           <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-              className="relative transition-all duration-200 cursor-pointer flex items-center justify-center p-1.5 rounded-[12px] hover:bg-white/10 lg:hover:bg-transparent shadow-sm active:scale-[0.98] shrink-0"
+              aria-label={`View notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
+              className="relative flex shrink-0 cursor-pointer items-center justify-center rounded-full p-2 transition-all duration-200 hover:bg-white/10 active:scale-[0.98]"
             >
               <img
                 src={bellIcon}
                 alt="Notifications"
-                className={`w-[21px] h-[25px] shrink-0 ${isPremiumTheme
-                  ? "brightness-0 invert"
-                  : "brightness-0 invert lg:brightness-100 lg:invert-0"
-                  }`}
+                className="h-6 w-5 shrink-0 object-contain brightness-0 invert"
               />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-[7px] h-[7px] bg-[#E02B2B] rounded-full border border-[#0B257E] lg:border-white" />
+                <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm">
+                  {displayUnreadCount}
+                </span>
               )}
             </button>
 
@@ -189,21 +177,32 @@ export default function PostLoginHeader({
               type="button"
               ref={buttonRef}
               onClick={toggleProfileDropdown}
-              className="relative z-10 flex items-center justify-between px-2 sm:px-3 w-[72px] lg:w-auto lg:min-w-[130px] h-[38px] lg:h-[51px] border border-white/20 lg:border-[#C3C6D5] rounded-full lg:rounded-[20px] bg-white/15 lg:bg-[#EEF4FF] hover:bg-white/25 lg:hover:bg-[#E4EDFF] transition-all duration-200 cursor-pointer shadow-sm active:scale-[0.98] gap-2 shrink-0"
+              aria-expanded={isProfileDropdownOpen}
+              aria-haspopup="menu"
+              aria-label="User profile menu"
+              className="relative z-10 flex h-[42px] shrink-0 cursor-pointer items-center justify-between gap-3 rounded-full border border-[#CBD5E1] bg-[#EEF4FF] px-3 shadow-sm transition-all duration-200 hover:bg-[#E4EDFF] active:scale-[0.98] md:h-[48px] md:min-w-[170px] md:max-w-[220px] md:rounded-[22px]"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <UserAvatar
                   src={profileImg}
-                  name={firstName || "Candidate"}
-                  className="w-[28px] h-[28px] lg:w-[32px] lg:h-[32px] rounded-full object-cover shrink-0"
+                  name={fullName}
+                  className="h-8 w-8 shrink-0 rounded-full object-cover shadow-2xs ring-2 ring-white/90 md:h-[34px] md:w-[34px]"
                 />
-                <span className="hidden lg:inline text-[16px] font-semibold text-[#31373F]">
-                  {firstName}
-                </span>
+                <div className="hidden min-w-0 flex-col justify-center text-left md:flex">
+                  <span className="truncate text-[13.5px] font-semibold leading-tight tracking-tight text-slate-900">
+                    {fullName}
+                  </span>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                    <span className="truncate font-mono text-[10px] font-medium leading-tight text-slate-500">
+                      {studentId}
+                    </span>
+                  </div>
+                </div>
               </div>
               <ChevronDown
                 size={16}
-                className={`text-white lg:text-[#4B5563] transition-transform duration-200 shrink-0 ${isProfileDropdownOpen ? "rotate-180" : ""}`}
+                className={`shrink-0 text-slate-600 transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180" : ""}`}
               />
             </button>
 
@@ -306,7 +305,6 @@ export default function PostLoginHeader({
               )}
           </div>
         </div>
-      </div>
 
       <ContactSupport
         isOpen={isContactOpen}

@@ -108,6 +108,12 @@ describe("PostLoginHeader", () => {
     expect(screen.getByRole("heading", { name: "My Jobs" })).toBeInTheDocument();
   });
 
+  it("uses the full-width blue brand header", async () => {
+    const { container } = await renderHeader();
+    expect(container.querySelector("header")).toHaveClass("bg-[#012C95]");
+    expect(screen.getByAltText("Hireshala Logo")).toBeInTheDocument();
+  });
+
   it("shows the Corporate Launchpad title and premium theme", async () => {
     const { container } = await renderHeader({}, "/student/corporate-launchpad");
     expect(screen.getByRole("heading", { name: "Corporate Launchpad" })).toBeInTheDocument();
@@ -147,7 +153,7 @@ describe("PostLoginHeader", () => {
 
   /* ── Profile identity ── */
 
-  it("shows candidate identity from the profile hook", async () => {
+  it("shows candidate identity in the profile trigger and menu", async () => {
     candidateProfileHookMock.useCandidateProfile.mockReturnValue({
       profile: {
         firstName: "Priya",
@@ -160,9 +166,13 @@ describe("PostLoginHeader", () => {
     const user = userEvent.setup();
     await renderHeader();
 
+    const profileTrigger = screen.getByRole("button", { name: "User profile menu" });
+    expect(profileTrigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(screen.getByText("U1")).toBeInTheDocument();
+
     await user.click(profileButton());
 
-    expect(screen.getByText("Priya S")).toBeInTheDocument();
+    expect(screen.getAllByText("Priya S").length).toBeGreaterThan(0);
     expect(screen.getByText("p@x.com")).toBeInTheDocument();
     expect(screen.getByText("ID: U1")).toBeInTheDocument();
   });
@@ -179,7 +189,7 @@ describe("PostLoginHeader", () => {
 
     await user.click(profileButton());
 
-    expect(screen.getByText("Loading profile...")).toBeInTheDocument();
+    expect(screen.getAllByText("Loading profile...").length).toBeGreaterThan(0);
     expect(screen.queryByText(/ID: STALE-ID/)).not.toBeInTheDocument();
     expect(screen.queryByText("Stale")).not.toBeInTheDocument();
   });
@@ -201,10 +211,24 @@ describe("PostLoginHeader", () => {
     ["data.data.unreadCount", { data: { data: { unreadCount: 2 } } }],
     ["data.count", { data: { count: 2 } }],
     ["data.unreadCount", { data: { unreadCount: 2 } }],
-  ])("shows the unread dot when the count is in %s", async (_label, payload) => {
+  ])("shows the unread badge when the count is in %s", async (_label, payload) => {
     servicesMock.getUnreadNotificationCount.mockResolvedValue({ success: true, ...payload });
     await renderHeader();
     await waitFor(() => expect(hasUnreadDot()).toBe(true));
+    expect(screen.getByText("2")).toBeInTheDocument();
+  });
+
+  it("caps a large notification badge and labels the unread count", async () => {
+    servicesMock.getUnreadNotificationCount.mockResolvedValue({
+      success: true,
+      data: { count: 120 },
+    });
+    await renderHeader();
+
+    await waitFor(() => expect(screen.getByText("99+")).toBeInTheDocument());
+    expect(
+      screen.getByRole("button", { name: "View notifications (120 unread)" })
+    ).toBeInTheDocument();
   });
 
   it("hides the unread dot when the count is zero", async () => {
