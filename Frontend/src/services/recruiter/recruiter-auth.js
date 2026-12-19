@@ -47,6 +47,8 @@ const denyRecruiterLogin = (message) => {
 async function recruiterLogin({ email, password, portalType = "recruiter" }) {
   try {
     let recruiterProfileCompleted = false;
+    let companyProfileCompleted = true;
+    let isManagedRecruiter = false;
     const response = await loginWithCredentials({ email, password });
 
     if (response.data?.data?.accessToken) {
@@ -85,6 +87,13 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
           const recruiter = profileResponse.data.data;
           recruiter.role = recruiter.role || detectedRole || "recruiter";
           recruiterProfileCompleted = Boolean(recruiter.profileCompleted);
+          isManagedRecruiter = Boolean(
+            recruiter.isManagedHiringHr || recruiter.isAdminManaged || recruiter.isManagedHiring
+          );
+          companyProfileCompleted = isManagedRecruiter
+            ? true
+            : Boolean(recruiter.companyId || recruiter.companyCompletion?.completed);
+          recruiter.companyProfileCompleted = companyProfileCompleted;
 
           // Store verified user data in memory and legacy storage
           tokenStorage.setVerifiedUser(recruiter);
@@ -157,6 +166,12 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
       }
     }
 
+    const needsProfileCompletion = Boolean(
+      !isManagedRecruiter && (!recruiterProfileCompleted || !companyProfileCompleted)
+    );
+    const nextOnboardingPath = !recruiterProfileCompleted
+      ? "/recruiter/info"
+      : "/recruiter/company-info";
     const isFirstLogin = Boolean(
       response.data?.data?.user?.isFirstLogin && !recruiterProfileCompleted
     );
@@ -164,6 +179,8 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
     return ApiResponseMessage.success({
       ...response.data,
       isFirstLogin,
+      needsProfileCompletion,
+      nextOnboardingPath,
     });
   } catch (err) {
     return ApiResponseMessage.err(err);

@@ -6,6 +6,7 @@ import {
 import { Menu } from "lucide-react";
 
 import logoImg from "../../../assets/icons/Company/hireshala_logo.svg";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 import NotificationBell from "./components/NotificationBell";
 import RecruiterProfileDropdown from "./components/RecruiterProfileDropdown";
@@ -39,6 +40,15 @@ export default function RecruiterNavbar({ toggleSidebar }) {
     handleSignOut,
   } = useRecruiterNavbar({ showNotifications: !isManagedPortal });
 
+  const verifiedUser = tokenStorage.getVerifiedUser();
+  const isOnboardingLocked =
+    !isManagedPortal &&
+    (verifiedUser?.profileCompleted === false ||
+      verifiedUser?.companyProfileCompleted === false ||
+      verifiedUser?.companyCompletion?.completed === false ||
+      recruiterInfo?.profileCompleted === false ||
+      recruiterInfo?.companyCompletion?.completed === false);
+
   return (
     <header
       className="sticky top-0 z-40 w-full h-[60px] md:h-[90px] border-b border-[#002A6A] shadow-sm flex items-center justify-between px-4 lg:px-12 font-inter shrink-0 bg-[#012C95]"
@@ -56,16 +66,29 @@ export default function RecruiterNavbar({ toggleSidebar }) {
       )}
 
       {/* Brand Logo */}
-      <Link
-        to={`${basePath}/dashboard`}
-        className="absolute left-1/2 -translate-x-1/2 -ml-10 md:static md:translate-x-0 shrink-0"
-      >
-        <img
-          src={logoImg}
-          alt="Hireshala Logo"
-          className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-16"
-        />
-      </Link>
+      {isOnboardingLocked ? (
+        <div
+          title="Complete your profile setup first"
+          className="absolute left-1/2 -translate-x-1/2 -ml-10 md:static md:translate-x-0 shrink-0 cursor-not-allowed select-none"
+        >
+          <img
+            src={logoImg}
+            alt="Hireshala Logo"
+            className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-16"
+          />
+        </div>
+      ) : (
+        <Link
+          to={`${basePath}/dashboard`}
+          className="absolute left-1/2 -translate-x-1/2 -ml-10 md:static md:translate-x-0 shrink-0"
+        >
+          <img
+            src={logoImg}
+            alt="Hireshala Logo"
+            className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-16"
+          />
+        </Link>
+      )}
 
       {/* Right side: Notifications & Profile Dropdown */}
       <div className="flex items-center justify-end gap-2 md:gap-6 shrink-0">
@@ -73,12 +96,14 @@ export default function RecruiterNavbar({ toggleSidebar }) {
           <NotificationBell
             unreadCount={unreadCount}
             onClick={openNotifications}
+            locked={isOnboardingLocked}
           />
         )}
 
         <ProfileDropdown
           recruiterInfo={recruiterInfo}
           onSignOutClick={openLogoutModal}
+          locked={isOnboardingLocked}
         />
       </div>
 

@@ -4,6 +4,7 @@ import RecruiterNavbar from "../../Navbar/RecruiterNavbar";
 import BackgroundDesign from "../recruiterInfo/BackgroundDesign";
 import CompanyForm from "./CompanyForm";
 import { CheckCircle2, Check } from "lucide-react";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 /**
  * CompanyInfo Page Component
@@ -24,6 +25,18 @@ const CompanyInfo = () => {
 
   const handleSuccess = (data) => {
     setSubmittedData(data);
+    const currentUser = tokenStorage.getVerifiedUser();
+    if (currentUser) {
+      tokenStorage.setVerifiedUser({
+        ...currentUser,
+        profileCompleted: true,
+        companyProfileCompleted: true,
+        companyCompletion: {
+          ...(currentUser.companyCompletion || {}),
+          completed: true,
+        },
+      });
+    }
     navigate(`${basePath}/dashboard`);
   };
 

@@ -138,6 +138,24 @@ export default function ProtectedRoute({
     if (isManagedPortalPath && !isManagedSession) {
       return <Navigate to="/recruiter/dashboard" replace />;
     }
+    if (isStandardRecruiterPath && !isManagedSession) {
+      const needsRecruiterInfo = verifiedUser?.profileCompleted === false;
+      const needsCompanyInfo =
+        !needsRecruiterInfo &&
+        (verifiedUser?.companyProfileCompleted === false ||
+          verifiedUser?.companyCompletion?.completed === false);
+
+      if (needsRecruiterInfo && location.pathname !== "/recruiter/info") {
+        return <Navigate to="/recruiter/info" replace />;
+      }
+      if (
+        needsCompanyInfo &&
+        location.pathname !== "/recruiter/company-info" &&
+        location.pathname !== "/recruiter/info"
+      ) {
+        return <Navigate to="/recruiter/company-info" replace />;
+      }
+    }
   }
 
   // 5. Sub-admins may only open mapped, explicitly granted admin sections.

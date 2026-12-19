@@ -9,6 +9,7 @@ import {
   isManagedHiringPortalPath,
 } from "../../../../utils/helper/recruiterBasePath";
 import { maskAadhaarNumber } from "../../../../utils/helper/governmentIdValidator";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 /**
  * RecruiterInfo Page
@@ -36,6 +37,13 @@ const RecruiterInfo = () => {
     if (isManagedPortal) {
       navigate(`${basePath}/profile`, { state: { recruiterData: safeData } });
       return;
+    }
+    const currentUser = tokenStorage.getVerifiedUser();
+    if (currentUser) {
+      tokenStorage.setVerifiedUser({
+        ...currentUser,
+        profileCompleted: true,
+      });
     }
     navigate(`${basePath}/company-info`, { state: { recruiterData: safeData } });
   };
