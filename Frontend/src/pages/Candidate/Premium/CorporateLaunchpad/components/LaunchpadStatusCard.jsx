@@ -424,12 +424,22 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
         </div>
 
         <div className="flex shrink-0 flex-row items-center gap-2.5 sm:flex-col sm:items-end sm:gap-1.5">
-          <span
-            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold ring-1 ring-inset ${theme.badge}`}
-          >
-            <span className={`h-2 w-2 rounded-full ${theme.dot}`} />
-            {info.status?.label}
-          </span>
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {code === "REJECTED" && info.rejectionReason && (
+              <span
+                title={info.rejectionReason}
+                className="max-w-xs truncate rounded-full bg-rose-50/80 px-3 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200/80"
+              >
+                Reason: {info.rejectionReason}
+              </span>
+            )}
+            <span
+              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold ring-1 ring-inset ${theme.badge}`}
+            >
+              <span className={`h-2 w-2 rounded-full ${theme.dot}`} />
+              {info.status?.label}
+            </span>
+          </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
             {doneCount} of {steps.length} steps done
             <button
