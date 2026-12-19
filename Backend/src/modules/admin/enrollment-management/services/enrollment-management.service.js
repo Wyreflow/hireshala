@@ -28,6 +28,99 @@ import PricingModel, { PRICING_KEYS } from "../../content-management/models/pric
 import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 import logger from "../../../../config/logger.config.js";
 import formatInternshipEnrollmentId from "../utils/internshipEnrollmentId.util.js";
+import { createNotification } from "../../../notification/services/notification.service.js";
+import { NOTIFICATION_TYPES } from "../../../notification/models/notification.model.js";
+
+const LAUNCHPAD_NOTIFICATION_ROUTE = "/student/corporate-launchpad";
+
+const buildLaunchpadNotificationPayload = ({
+  status,
+  rejectionReason = "",
+  enrollmentId = null,
+  selectedProfile = null,
+}) => {
+  const cleanReason = String(rejectionReason || "").trim();
+  const metadata = {
+    enrollmentId,
+    status,
+    selectedProfile,
+    actionUrl: LAUNCHPAD_NOTIFICATION_ROUTE,
+    ...(cleanReason ? { rejectionReason: cleanReason } : {}),
+  };
+
+  if (status === "REJECTED") {
+    return {
+      title: "Corporate Launchpad Application Not Approved",
+      message: cleanReason
+        ? `Your Corporate Launchpad registration was not approved. Reason: ${cleanReason}`.slice(0, 500)
+        : "Your Corporate Launchpad registration was not approved. You can reach out through Help & Enquiry.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_REJECTED,
+      metadata,
+    };
+  }
+
+  if (status === "ACCEPTED" || status === "ONGOING") {
+    return {
+      title: "Corporate Launchpad Registration Approved",
+      message: "Your Corporate Launchpad registration has been approved and your enrollment is now active.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_APPROVED,
+      metadata,
+    };
+  }
+
+  if (status === "COMPLETED") {
+    return {
+      title: "Corporate Launchpad Payment Completed",
+      message: "Your Corporate Launchpad program payment is complete.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  if (status === "ONBOARDED") {
+    return {
+      title: "Corporate Launchpad Enrollment Updated",
+      message: "Your Corporate Launchpad enrollment has been marked as onboarded.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  return null;
+};
+
+const notifyLaunchpadStudent = async ({
+  candidateId,
+  status,
+  rejectionReason = "",
+  enrollmentId = null,
+  selectedProfile = null,
+}) => {
+  if (!candidateId) return;
+  const payload = buildLaunchpadNotificationPayload({
+    status,
+    rejectionReason,
+    enrollmentId,
+    selectedProfile,
+  });
+  if (!payload) return;
+
+  try {
+    const candidate = await Candidate.findById(candidateId).select("userId").lean();
+    if (!candidate?.userId) return;
+
+    await createNotification({
+      recipient: candidate.userId,
+      ...payload,
+    });
+  } catch (error) {
+    logger.warn("Corporate Launchpad student notification failed", {
+      candidateId: String(candidateId),
+      status,
+      message: error.message,
+    });
+  }
+};
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
@@ -300,6 +393,7 @@ export const updateLaunchpadApplicationReviewStatus = async (
       reviewStatus
     );
 
+  let resolvedEnrollmentId = null;
   if (reviewStatus === "ACCEPTED") {
     // If enrollment already exists (created on payment), just activate it
     const existingEnrollment =
@@ -308,19 +402,31 @@ export const updateLaunchpadApplicationReviewStatus = async (
     if (existingEnrollment) {
       // Start the 60-day countdown from approval
       await enrollmentRepository.activateLaunchpadEnrollment(existingEnrollment._id);
+      resolvedEnrollmentId = existingEnrollment.enrollmentId || null;
     } else {
       // Legacy flow: create enrollment now
-      await createLaunchpadEnrollment(applicationId);
+      const created = await createLaunchpadEnrollment(applicationId);
+      resolvedEnrollmentId = created?.enrollmentId || null;
     }
   } else if (reviewStatus === "REJECTED") {
-    await enrollmentRepository.updateLaunchpadEnrollmentStatusByApplicationId(
-      applicationId,
-      {
-        status: "REJECTED",
-        rejectionReason: rejectionReason || "",
-      }
-    );
+    const updatedEnrollment =
+      await enrollmentRepository.updateLaunchpadEnrollmentStatusByApplicationId(
+        applicationId,
+        {
+          status: "REJECTED",
+          rejectionReason: rejectionReason || "",
+        }
+      );
+    resolvedEnrollmentId = updatedEnrollment?.enrollmentId || null;
   }
+
+  await notifyLaunchpadStudent({
+    candidateId: application.candidateId,
+    status: reviewStatus,
+    rejectionReason,
+    enrollmentId: resolvedEnrollmentId,
+    selectedProfile: application.selectedProfile || null,
+  });
 
   return updatedApplication;
 };
@@ -542,6 +648,15 @@ export const updateLaunchpadEnrollmentStatus = async (
   }
 
   await enrollmentRepository.updateLaunchpadEnrollmentById(doc._id, updateSet);
+
+  if (doc.status !== status || (status === "REJECTED" && rejectionReason && doc.rejectionReason !== rejectionReason)) {
+    await notifyLaunchpadStudent({
+      candidateId: doc.candidateId,
+      status,
+      rejectionReason,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+    });
+  }
 
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
