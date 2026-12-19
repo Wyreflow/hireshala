@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../job/models/job.model.js";
 import Internship, { INTERNSHIP_STATUS, INTERNSHIP_POSTED_BY_TYPES } from "../../internship/models/internship.model.js";
-import mongoose from "mongoose";
 import ApiError from "../../../utils/apiError.util.js";
 import { deleteAdminJobService } from "../job-management/services/job-management.service.js";
 import { deleteAdminInternshipService } from "../internship-list/services/internship-list.service.js";
