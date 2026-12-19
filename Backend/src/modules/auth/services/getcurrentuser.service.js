@@ -3,6 +3,7 @@ import ApiError from "../../../utils/apiError.util.js";
 import ROLES from "../../../constants/roles.constant.js";
 import SubAdminProfile from "../../admin/access-management/models/adminProfile.model.js";
 import Session from "../../admin/settings/models/session.model.js";
+import Recruiter from "../../recruiter/models/recruiter.model.js";
 
 const findLatestSessionIp = async (userId) => {
   const session = await Session.findOne({ userId })
@@ -44,6 +45,24 @@ export const getCurrentUser = async (userId) => {
     canExportCsv = Boolean(subAdminProfile?.canExportCsv);
   }
 
+  let recruiterProfileMeta = null;
+  if (user.role === ROLES.RECRUITER) {
+    const recruiterQuery = Recruiter.findOne({ userId: user._id });
+    const recruiter =
+      typeof recruiterQuery?.select === "function"
+        ? await recruiterQuery
+            .select("profileCompleted companyId isManagedHiringHr isAdminManaged")
+            .lean()
+        : await recruiterQuery.lean();
+
+    if (recruiter && !recruiter.isManagedHiringHr && !recruiter.isAdminManaged) {
+      recruiterProfileMeta = {
+        profileCompleted: Boolean(recruiter.profileCompleted),
+        companyProfileCompleted: Boolean(recruiter.companyId),
+      };
+    }
+  }
+
   return {
     id: user._id,
     email: user.email,
@@ -53,6 +72,7 @@ export const getCurrentUser = async (userId) => {
     lastLogin: user.lastLogin || null,
     ...(lastLoginIp ? { lastLoginIp } : {}),
     ...(canExportCsv !== undefined ? { canExportCsv } : {}),
+    ...(recruiterProfileMeta || {}),
     ...(subAdminProfile
       ? {
           fullName: subAdminProfile.fullName,
