@@ -12,6 +12,27 @@ const { updatePricingModelController } = await import(
   "../src/modules/admin/content-management/controllers/content-management.controller.js"
 );
 
+const { validateUpdatePricing } = await import(
+  "../src/modules/admin/content-management/validations/content-management.validation.js"
+);
+
+test("pricing API accepts only positive integer selection timelines", () => {
+  for (const selectionTimeline of [1, 20, 30, 50, 99, 100]) {
+    const req = { body: { selectionTimeline } };
+    validateUpdatePricing(req, {}, assert.ifError);
+    assert.equal(req.validatedBody.selectionTimeline, selectionTimeline);
+  }
+  for (const selectionTimeline of [0, -1, 1.5, "", "abc", "20", null, false]) {
+    const req = { body: { selectionTimeline } };
+    let error;
+    validateUpdatePricing(req, {}, (err) => { error = err; });
+    assert.equal(error?.statusCode, 400);
+  }
+  const launchpad = { body: { programDuration: 3 } };
+  validateUpdatePricing(launchpad, {}, assert.ifError);
+  assert.deepEqual(launchpad.validatedBody, launchpad.body);
+});
+
 // A fake Internship Program record that remembers what was saved.
 const fakeRecord = (profiles) => {
   const state = { record: { createdAt: new Date("2026-11-01"), profiles }, saves: 0 };
