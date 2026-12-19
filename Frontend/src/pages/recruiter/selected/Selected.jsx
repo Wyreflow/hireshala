@@ -1,10 +1,13 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Eye, UserCheck } from "lucide-react";
 import {
   getSelectedCandidates,
+  getRecruiterApplications,
   updateRecruiterApplicationStatus,
 } from "../../../services/recruiter/recruiter-candidate&interview";
+import { isManagedHiringPortalPath } from "../../../utils/helper/recruiterBasePath";
 import {
   RecruiterPageHeader,
   RecruiterStatsCards,
@@ -12,17 +15,32 @@ import {
   CandidateTable,
   mapRecruiterApplication,
   normalizeStatus,
+  toBackendStatus,
 } from "../common";
 import CandidateProfilePanel from "../Applications/CandidateProfilePanel";
 import JoiningModal from "./JoiningModal";
 
+const SELECTED_STATUS_OPTIONS = [
+  { value: "JOINING_PENDING", label: "Joining Pending" },
+  { value: "OFFER_ACCEPTED", label: "Offer Accepted" },
+  { value: "JOINED", label: "Joined" },
+  { value: "NOT_JOINED", label: "Not Joined" },
+  { value: "OFFER_DECLINED", label: "Offer Declined" },
+];
+
+const EXTRA_SELECTED_STATUSES = ["NOT_JOINED", "OFFER_DECLINED"];
+
 const Selected = () => {
+  const location = useLocation();
+  const isNormalRecruiterPortal = !isManagedHiringPortalPath(location.pathname);
+
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [opportunityType, setOpportunityType] = useState("All");
   const [positionFilter, setPositionFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
 
   // Profile Drawer state
   const [selectedCandidateForDrawer, setSelectedCandidateForDrawer] = useState(null);
@@ -43,17 +61,46 @@ const Selected = () => {
       setLoadError(null);
 
       try {
+        const extractApps = (response) => {
+          const payload = response?.data?.data || response?.data;
+          return (
+            payload?.selectedCandidates ||
+            payload?.applications ||
+            payload?.candidates ||
+            (Array.isArray(payload) ? payload : [])
+          );
+        };
+
         const res = await getSelectedCandidates({ limit: 100 });
         if (!isMounted) return;
 
-        const payload = res?.data?.data || res?.data;
-        const apps =
-          payload?.selectedCandidates ||
-          payload?.applications ||
-          payload?.candidates ||
-          (Array.isArray(payload) ? payload : []);
+        let apps = extractApps(res);
 
         if (res?.success && Array.isArray(apps)) {
+          if (isNormalRecruiterPortal) {
+            const extraResponses = await Promise.all(
+              EXTRA_SELECTED_STATUSES.map((statusCode) =>
+                getRecruiterApplications({ limit: 100, status: statusCode })
+              )
+            );
+            if (!isMounted) return;
+
+            const seenIds = new Set(
+              apps.map((item) => String(item?._id || item?.id || ""))
+            );
+            for (const extraRes of extraResponses) {
+              if (!extraRes?.success) continue;
+              const extraApps = extractApps(extraRes);
+              if (!Array.isArray(extraApps)) continue;
+              for (const item of extraApps) {
+                const key = String(item?._id || item?.id || "");
+                if (key && seenIds.has(key)) continue;
+                if (key) seenIds.add(key);
+                apps.push(item);
+              }
+            }
+          }
+
           const mapped = apps.map((item, idx) => ({
             ...mapRecruiterApplication(item, idx, "ACCEPTED"),
             joiningDate: item.joiningDate || item.expectedJoiningDate || "",
@@ -92,7 +139,7 @@ const Selected = () => {
     return () => {
       isMounted = false;
     };
-  }, [refreshTrigger]);
+  }, [refreshTrigger, isNormalRecruiterPortal]);
 
   // Summary stats cards
   const statsCards = useMemo(() => {
@@ -159,9 +206,23 @@ const Selected = () => {
         if (item.role !== activePosition) return false;
       }
 
+      // 4. Filter by Status (Normal Recruiter Portal only)
+      if (isNormalRecruiterPortal && statusFilter !== "All") {
+        const itemStatusCode = toBackendStatus(item.joiningStatus || item.status);
+        if (itemStatusCode !== statusFilter) return false;
+      }
+
       return true;
     });
-  }, [candidates, searchTerm, opportunityType, positionFilter, positionOptions]);
+  }, [
+    candidates,
+    searchTerm,
+    opportunityType,
+    positionFilter,
+    positionOptions,
+    statusFilter,
+    isNormalRecruiterPortal,
+  ]);
 
   // Handlers
   const handleViewProfile = useCallback((candidate) => {
@@ -274,6 +335,14 @@ const Selected = () => {
         position={positionFilter}
         onPositionChange={setPositionFilter}
         positionOptions={positionOptions}
+        {...(isNormalRecruiterPortal
+          ? {
+              status: statusFilter,
+              onStatusChange: setStatusFilter,
+              statusOptions: SELECTED_STATUS_OPTIONS,
+              allStatusLabel: "All Statuses",
+            }
+          : {})}
       />
 
       {loadError && (
