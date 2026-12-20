@@ -4,6 +4,11 @@ import mongoose from "mongoose";
 import env from "../../../../config/env.config.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import LaunchpadEnrollmentCounter from "../models/launchpadEnrollmentCounter.model.js";
+import {
+  LAUNCHPAD_TIME_CYCLE_MODES,
+  resolveLaunchpadCommitmentDays,
+  resolveLaunchpadRegistrationStartDate,
+} from "../models/launchpad-enrollment.model.js";
 import enrollmentRepository from "../repositories/enrollment-management.repository.js";
 import { Parser } from "json2csv";
 import {
@@ -209,8 +214,9 @@ export const createLaunchpadEnrollment = async (applicationId) => {
   const enrollmentId = await generateEnrollmentId();
 
   let totalFee;
+  let pricing = null;
   try {
-    const pricing = await PricingModel.findOne({
+    pricing = await PricingModel.findOne({
       key: PRICING_KEYS.CAREER_LAUNCHPAD,
     }).lean();
     if (Number.isFinite(Number(pricing?.price)) && Number(pricing.price) > 0) {
@@ -218,6 +224,18 @@ export const createLaunchpadEnrollment = async (applicationId) => {
     }
   } catch (_) {}
 
+  let payment = null;
+  try {
+    payment = await Payment.findOne({
+      referenceId: application.candidateId,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    })
+      .sort({ paymentDate: 1, createdAt: 1 })
+      .lean();
+  } catch (_) {}
+
+  const createdAt = new Date();
   const enrollmentData = {
     enrollmentId,
     candidateId: application.candidateId,
@@ -226,6 +244,13 @@ export const createLaunchpadEnrollment = async (applicationId) => {
     status: "PENDING",
     startDate: null,
     completedAt: null,
+    deploymentCommitmentDays: resolveLaunchpadCommitmentDays(pricing),
+    registrationStartDate: resolveLaunchpadRegistrationStartDate({
+      paymentDate: payment?.paymentDate,
+      createdAt,
+    }),
+    timeCycleMode: LAUNCHPAD_TIME_CYCLE_MODES.SNAPSHOT,
+    ...(!payment?.paymentDate ? { createdAt } : {}),
     ...(totalFee !== undefined ? { totalFee } : {}),
   };
 
@@ -400,7 +425,7 @@ export const updateLaunchpadApplicationReviewStatus = async (
       await enrollmentRepository.findEnrollmentByApplicationId(applicationId);
 
     if (existingEnrollment) {
-      // Start the 60-day countdown from approval
+      // Set Approved Date upon approval without touching any saved registration snapshot
       await enrollmentRepository.activateLaunchpadEnrollment(existingEnrollment._id);
       resolvedEnrollmentId = existingEnrollment.enrollmentId || null;
     } else {

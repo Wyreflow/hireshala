@@ -270,3 +270,43 @@ test("getPricingModelByIdController queries lean document by id and forwards 404
   assert.ok(missingErr);
   assert.equal(missingErr.statusCode, 404);
 });
+
+test("validateUpdatePricing and PricingModel accept any positive whole-number deploymentCommitment and reject zero, negative, or decimal values", () => {
+  for (const validDays of [1, 30, 60, 120, 365, 1000]) {
+    const req = { body: { deploymentCommitment: validDays } };
+    let nextErr = null;
+    validateUpdatePricing(req, {}, (err) => {
+      nextErr = err || null;
+    });
+    assert.equal(nextErr, null, `expected ${validDays} days to be valid`);
+    assert.equal(req.validatedBody.deploymentCommitment, validDays);
+
+    const modelDoc = new PricingModel({
+      key: PRICING_KEYS.CAREER_LAUNCHPAD,
+      name: "Career Launchpad",
+      description: "Program details",
+      deploymentCommitment: validDays,
+    });
+    const schemaErr = modelDoc.validateSync();
+    assert.equal(schemaErr, undefined, `expected schema to allow ${validDays} days`);
+  }
+
+  for (const invalidDays of [0, -1, -30, 12.5]) {
+    const req = { body: { deploymentCommitment: invalidDays } };
+    let nextErr = null;
+    validateUpdatePricing(req, {}, (err) => {
+      nextErr = err || null;
+    });
+    assert.ok(nextErr, `expected ${invalidDays} to fail request validation`);
+    assert.equal(nextErr.statusCode, 400);
+
+    const modelDoc = new PricingModel({
+      key: PRICING_KEYS.CAREER_LAUNCHPAD,
+      name: "Career Launchpad",
+      description: "Program details",
+      deploymentCommitment: invalidDays,
+    });
+    const schemaErr = modelDoc.validateSync();
+    assert.ok(schemaErr?.errors?.deploymentCommitment, `expected schema to reject ${invalidDays}`);
+  }
+});

@@ -1,5 +1,57 @@
 import mongoose from "mongoose";
 
+export const DEFAULT_DEPLOYMENT_COMMITMENT_DAYS = 60;
+
+export const LAUNCHPAD_TIME_CYCLE_MODES = Object.freeze({
+  LEGACY: "LEGACY",
+  SNAPSHOT: "SNAPSHOT",
+});
+
+/**
+ * Parse a positive integer commitment duration in days; returns null otherwise.
+ */
+export const parseValidCommitmentDays = (value) => {
+  if (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    typeof value === "boolean"
+  ) {
+    return null;
+  }
+  const numeric = Number(value);
+  return Number.isInteger(numeric) && numeric >= 1 ? numeric : null;
+};
+
+/**
+ * Resolve the commitment duration snapshot from a pricing config record.
+ */
+export const resolveLaunchpadCommitmentDays = (pricing) =>
+  parseValidCommitmentDays(pricing?.deploymentCommitment) ??
+  DEFAULT_DEPLOYMENT_COMMITMENT_DAYS;
+
+/**
+ * Resolve the canonical registration start date: Payment.paymentDate || LaunchpadEnrollment.createdAt.
+ */
+export const resolveLaunchpadRegistrationStartDate = ({
+  paymentDate,
+  createdAt,
+} = {}) => {
+  if (paymentDate) {
+    const parsedPaymentDate = new Date(paymentDate);
+    if (!Number.isNaN(parsedPaymentDate.getTime())) {
+      return parsedPaymentDate;
+    }
+  }
+  if (createdAt) {
+    const parsedCreatedAt = new Date(createdAt);
+    if (!Number.isNaN(parsedCreatedAt.getTime())) {
+      return parsedCreatedAt;
+    }
+  }
+  return new Date();
+};
+
 const launchpadPaymentEntrySchema = new mongoose.Schema(
   {
     date: {
@@ -119,6 +171,28 @@ const launchpadEnrollmentSchema = new mongoose.Schema(
 
     completedAt: {
       type: Date,
+      default: null,
+    },
+
+    deploymentCommitmentDays: {
+      type: Number,
+      min: 1,
+      default: null,
+      validate: {
+        validator: (value) =>
+          value === null || parseValidCommitmentDays(value) !== null,
+        message: "Deployment commitment days must be a whole number",
+      },
+    },
+
+    registrationStartDate: {
+      type: Date,
+      default: null,
+    },
+
+    timeCycleMode: {
+      type: String,
+      enum: [...Object.values(LAUNCHPAD_TIME_CYCLE_MODES), null],
       default: null,
     },
   },

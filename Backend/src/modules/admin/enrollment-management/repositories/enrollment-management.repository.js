@@ -340,6 +340,9 @@ const getLaunchpadEnrollments = async ({
               startDate: 1,
               completedAt: 1,
               createdAt: 1,
+              deploymentCommitmentDays: 1,
+              registrationStartDate: 1,
+              timeCycleMode: 1,
 
               firstName: "$candidate.firstName",
               lastName: "$candidate.lastName",
@@ -433,6 +436,9 @@ const findLaunchpadEnrollmentById = async (enrollmentId) => {
         startDate: 1,
         completedAt: 1,
         createdAt: 1,
+        deploymentCommitmentDays: 1,
+        registrationStartDate: 1,
+        timeCycleMode: 1,
 
         applicationId: 1,
         companyId: 1,
