@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && node scripts/prerender.js && node scripts/prerender-internships.js && node scripts/prerender-jobs.js",
+    "dev": "node init && vite",
+    "build": "node init && vite build && node scripts/prerender.js && node scripts/prerender-internships.js && node scripts/prerender-jobs.js",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run --coverage"
