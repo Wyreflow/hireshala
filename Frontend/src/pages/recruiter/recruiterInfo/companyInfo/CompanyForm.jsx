@@ -10,7 +10,7 @@ import {
 } from "../formConstants";
 import { companyInfo } from "../../../../services/recruiter/recruiter-profile";
 import { INITIAL_COMPANY_DIRECTORY } from "../../../admin/PartnerCompanies/data/mockCompanyDirectoryData";
-import { isCompanyFilled } from "./utils/companyLock";
+import { isCompanyLockedForRecruiter } from "./utils/companyLock";
 
 const sanitizePhoneNumber = (value, maxLength = 10) =>
   value.replace(/\D/g, "").slice(0, maxLength);
@@ -169,8 +169,12 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
         const rawData = response.data?.data;
         if (rawData && !Array.isArray(rawData)) {
           const apiData = rawData.company || rawData;
-          setIsLocked(isCompanyFilled(apiData));
-          setLockedFields(Array.isArray(apiData.lockedFields) ? apiData.lockedFields : []);
+          setIsLocked(isCompanyLockedForRecruiter(apiData));
+          setLockedFields(
+            isCompanyLockedForRecruiter(apiData) && Array.isArray(apiData.lockedFields)
+              ? apiData.lockedFields
+              : []
+          );
           const compName =
             apiData.organizationName ||
             apiData.companyName ||
@@ -346,8 +350,8 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
           role="status"
           className="mb-6 rounded-lg border border-[#FEDF89] bg-[#FFFAEB] px-4 py-3 text-sm text-[#93370D]"
         >
-          These company details are already filled in and can&apos;t be changed
-          here. Contact the HireShala admin if something needs to be updated.
+          Your company information is locked after admin approval and can&apos;t be
+          changed here. Contact the HireShala admin if something needs to be updated.
         </div>
       )}
 
@@ -890,7 +894,11 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
               </>
             ) : (
               <>
-                <span>{isLocked ? "Continue to Dashboard" : "Complete Profile"}</span>
+                <span>
+                  {isLocked
+                    ? "Continue to Dashboard"
+                    : "Complete Profile"}
+                </span>
                 <Check size={16} strokeWidth={2.5} aria-hidden="true" />
               </>
             )}

@@ -111,6 +111,12 @@ export const mapBackendRecruiter = (item) => {
     lastLogin: toDateTime(item.lastLogin),
     accountStatus: item.accountStatus || "under_review",
     profileCompleted: item.profileCompleted,
+    profileCompletionPercentage:
+      typeof item.profileCompletionPercentage === "number"
+        ? Math.max(0, Math.min(100, Math.round(item.profileCompletionPercentage)))
+        : item.profileCompleted
+          ? 100
+          : 0,
     designation: item.designation || "",
     location: item.location || "",
     companySize: item.companySize || "",

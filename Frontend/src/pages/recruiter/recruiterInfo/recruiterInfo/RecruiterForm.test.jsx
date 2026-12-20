@@ -146,6 +146,48 @@ describe("RecruiterForm government ID validation", () => {
     expect(alertSpy).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
+
+  it("allows submitting recruiter profile without government ID type or ID number", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    const { onSubmitSuccess } = await renderRecruiterForm(
+      { governmentIdType: "", idNumber: "" },
+      { isManagedPortal: true }
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /save & finish/i }));
+
+    await waitFor(() =>
+      expect(recruiterProfileInfo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          firstName: "Asha",
+          lastName: "Rao",
+          governmentIdType: "",
+          idNumber: "",
+        })
+      )
+    );
+    expect(onSubmitSuccess).toHaveBeenCalled();
+  });
+
+  it("shows rejection reason and Resubmit button when accountStatus is rejected", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    const { onSubmitSuccess } = await renderRecruiterForm(
+      {
+        accountStatus: "rejected",
+        rejectionReason: "Designation is unclear",
+        governmentIdType: "",
+        idNumber: "",
+      },
+      { isManagedPortal: false }
+    );
+
+    expect(screen.getByText(/Reason: Designation is unclear/i)).toBeInTheDocument();
+    const resubmitBtn = screen.getByRole("button", { name: /resubmit/i });
+    fireEvent.click(resubmitBtn);
+
+    await waitFor(() => expect(recruiterProfileInfo).toHaveBeenCalledTimes(1));
+    expect(onSubmitSuccess).toHaveBeenCalled();
+  });
 });
 
 describe("RecruiterForm workLocation validation", () => {

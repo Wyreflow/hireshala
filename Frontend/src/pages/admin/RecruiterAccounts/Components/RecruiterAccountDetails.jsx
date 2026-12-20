@@ -107,6 +107,7 @@ export default function RecruiterAccountDetails({
   onUpdateStatus,
   onAccessAction,
   onUpdateRecruiter,
+  onUpdateProfile,
   onUpdateCompany,
   onUpdatePlan,
   onDelete,
@@ -261,8 +262,26 @@ export default function RecruiterAccountDetails({
     setIsEditProfileOpen(true);
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (onUpdateProfile && recruiter?.id) {
+      const payload = {
+        firstName: profileForm.firstName,
+        lastName: profileForm.lastName,
+        personalEmail: profileForm.workEmail,
+        contactNumber: profileForm.phone,
+        whatsappNumber: profileForm.whatsapp,
+        designation: profileForm.designation,
+        employeeId: profileForm.employeeId,
+        workLocation: profileForm.location,
+        linkedinUrl: profileForm.linkedinUrl,
+      };
+      const result = await onUpdateProfile(recruiter.id, payload);
+      if (!result?.success) return;
+      setIsEditProfileOpen(false);
+      return;
+    }
+
     const updated = {
       ...recruiter,
       firstName: profileForm.firstName,

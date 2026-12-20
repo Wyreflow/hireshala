@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { buildOpportunityCsvHeaders, buildOpportunityTableColumns, exportOpportunityCsv, formatHrId, formatOpenings, lookup, pad, resolveAdminRecruiterId, resolveRecruiterDisplay, toDateOnly } from '../adminMapperUtils';
 
 describe('pad', () => {
@@ -213,6 +213,19 @@ describe('resolveRecruiterDisplay', () => {
     expect(resolveRecruiterDisplay({ id: '65f1234567890abcde001090' })).toBe('-');
     expect(resolveRecruiterDisplay({ recruiter: { _id: '65f1234567890abcde001090' } })).toBe('-');
     expect(resolveRecruiterDisplay({ recruiterId: 'HSR7002', employeeId: 'EMP-10', idNumber: 'AADHAAR-1' })).toBe('HSR7002');
+    expect(
+      resolveRecruiterDisplay({
+        uniqueId: 'HSPJ21',
+        recruiterID: '65f1234567890abcde001090',
+        recruiterUniqueId: 'HSR39A5C9',
+      })
+    ).toBe('HSR39A5C9');
+    expect(
+      resolveRecruiterDisplay({
+        uniqueId: 'HSPJ21',
+        recruiterID: '65f1234567890abcde001090',
+      })
+    ).toBe('HSR001090');
   });
 });
 

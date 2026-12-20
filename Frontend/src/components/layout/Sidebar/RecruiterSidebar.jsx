@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Copy,
   Settings,
+  X,
 } from 'lucide-react';
 import usePostingQuota from '../../../hooks/usePostingQuota';
 import { tokenStorage } from '../../../utils/helper/tokenStorage';
@@ -63,11 +64,27 @@ const RecruiterSidebar = ({ closeSidebar, isCollapsed = false, onToggleCollapse 
   return (
     <div
       className={`h-full bg-white border-r border-slate-200/80 overflow-y-auto overflow-x-hidden shrink-0 flex flex-col justify-between transition-all duration-300 ease-in-out ${
-        isCollapsed ? 'w-[74px]' : 'w-[280px] lg:w-[304px]'
+        isCollapsed ? 'w-[74px]' : 'w-full md:w-[280px] lg:w-[304px]'
       }`}
     >
       {/* Top Section */}
       <div>
+        {/* Mobile Drawer Header */}
+        {closeSidebar && (
+          <div className="px-4 py-3 flex md:hidden items-center justify-between border-b border-slate-100">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              Navigation
+            </span>
+            <button
+              type="button"
+              onClick={closeSidebar}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              aria-label="Close navigation menu"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
         {/* Toggle Collapse Button Header (Desktop only) */}
         {onToggleCollapse && (
           <div

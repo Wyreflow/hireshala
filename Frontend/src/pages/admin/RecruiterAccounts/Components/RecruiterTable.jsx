@@ -68,6 +68,9 @@ export default function RecruiterTable({
                 Account Creation Date
               </th>
               <th className="px-3 py-3">
+                Profile Completion
+              </th>
+              <th className="px-3 py-3">
                 Account Status
               </th>
               <th className="px-3 py-3">
@@ -81,7 +84,7 @@ export default function RecruiterTable({
           <tbody className="divide-y divide-slate-100">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={15} className="text-center py-12 text-slate-400 text-xs">
+                <td colSpan={16} className="text-center py-12 text-slate-400 text-xs">
                   No recruiter accounts match the selected filters.
                 </td>
               </tr>
@@ -168,6 +171,43 @@ export default function RecruiterTable({
                     {/* ACCOUNT CREATION DATE */}
                     <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap font-normal">
                       {r.accountCreationDate || r.dateOfJoining}
+                    </td>
+
+                    {/* PROFILE COMPLETION */}
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      {(() => {
+                        const pct =
+                          typeof r.profileCompletionPercentage === 'number'
+                            ? r.profileCompletionPercentage
+                            : r.profileCompleted
+                              ? 100
+                              : 0;
+                        const barColor =
+                          pct >= 100
+                            ? 'bg-emerald-500'
+                            : pct >= 50
+                              ? 'bg-amber-500'
+                              : 'bg-rose-500';
+                        const textColor =
+                          pct >= 100
+                            ? 'text-emerald-700'
+                            : pct >= 50
+                              ? 'text-amber-700'
+                              : 'text-rose-700';
+                        return (
+                          <div className="flex items-center gap-2 min-w-[92px]">
+                            <div className="w-14 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full ${barColor} rounded-full transition-all`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className={`text-[11px] font-semibold tabular-nums ${textColor}`}>
+                              {pct}%
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* ACCOUNT STATUS */}
