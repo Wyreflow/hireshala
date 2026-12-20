@@ -79,3 +79,32 @@ export const validateUpdateRecruiterCompany = parseRequestPart(
   updateRecruiterCompanySchema,
   "body"
 );
+
+const optionalProfileEmail = z
+  .string({ invalid_type_error: "Work email must be a string" })
+  .trim()
+  .max(254, "Work email cannot exceed 254 characters")
+  .refine(
+    (val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+    "Invalid work email"
+  )
+  .optional();
+
+export const updateRecruiterProfileSchema = z
+  .object({
+    firstName: optionalCompanyText("First name", 100),
+    lastName: optionalCompanyText("Last name", 100),
+    personalEmail: optionalProfileEmail,
+    contactNumber: optionalCompanyText("Phone number", 30),
+    whatsappNumber: optionalCompanyText("WhatsApp number", 30),
+    designation: optionalCompanyText("Designation", 150),
+    employeeId: optionalCompanyText("Employee ID", 100),
+    workLocation: optionalCompanyText("Work location", 200),
+    linkedinUrl: optionalSafeUrl("LinkedIn URL"),
+  })
+  .strict();
+
+export const validateUpdateRecruiterProfile = parseRequestPart(
+  updateRecruiterProfileSchema,
+  "body"
+);

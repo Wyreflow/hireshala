@@ -8,6 +8,7 @@ import PricingModel from "../../content-management/models/pricing-model.model.js
 
 export const findRecruiterWithLogin = async (recruiterId) =>
   Recruiter.findById(recruiterId)
+    .select("+recruiterUniqueId")
     .populate({ path: "userId", select: "email" })
     .lean();
 

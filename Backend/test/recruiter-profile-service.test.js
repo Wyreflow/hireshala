@@ -197,3 +197,38 @@ test("updateRecruiterProfile recalculates profileCompleted from all fields", asy
     Recruiter.findOneAndUpdate = originalUpdate;
   }
 });
+
+test("updateRecruiterProfile resets rejected recruiter back to under_review and clears rejectionReason", async () => {
+  const originalFindOne = Recruiter.findOne;
+  const originalUpdate = Recruiter.findOneAndUpdate;
+  let captured = null;
+
+  const rejectedDoc = {
+    ...recruiterData,
+    accountStatus: "rejected",
+    rejectionReason: "Fix designation",
+    companyId: null,
+  };
+
+  Recruiter.findOne = async () => ({
+    ...rejectedDoc,
+    toObject: () => ({ ...rejectedDoc }),
+  });
+  Recruiter.findOneAndUpdate = async (_filter, update) => {
+    captured = update.$set;
+    return { ...rejectedDoc, ...captured };
+  };
+
+  try {
+    const updated = await updateRecruiterProfile("user-id", {
+      designation: "Senior HR Manager",
+    });
+    assert.equal(captured.accountStatus, "under_review");
+    assert.equal(captured.rejectionReason, "");
+    assert.equal(updated.accountStatus, "under_review");
+    assert.equal(updated.rejectionReason, "");
+  } finally {
+    Recruiter.findOne = originalFindOne;
+    Recruiter.findOneAndUpdate = originalUpdate;
+  }
+});

@@ -147,7 +147,8 @@ export const getAdminInternships = async ({
     })
     .populate({
       path: "recruiterId",
-      select: "firstName lastName personalEmail contactNumber designation",
+      select:
+        "firstName lastName personalEmail contactNumber designation +recruiterUniqueId managedHiringHrId",
     })
     .select(
       [

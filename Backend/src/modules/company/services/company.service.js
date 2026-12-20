@@ -436,11 +436,19 @@ const isBlank = (value, field) => {
   return !value;
 };
 
+export const isCompanyLockedForRecruiter = (recruiter) => {
+  if (!recruiter || isManagedPremiumRecruiter(recruiter)) return false;
+  return String(recruiter.accountStatus || "").toLowerCase() === "approved";
+};
+
 /*
- * A company whose required details are all filled is locked: recruiters cannot change
- * it any more, only an admin can. Placeholder values do not count as filled.
+ * Company info is locked only after the recruiter is approved by Admin
+ * (or for non-creators viewing an already-locked approved state).
  */
-export const isCompanyDetailsLocked = (company) => {
+export const isCompanyDetailsLocked = (company, recruiter = null) => {
+  if (recruiter) {
+    return isCompanyLockedForRecruiter(recruiter);
+  }
   const effective = { ...(company?.toObject ? company.toObject() : company) };
   if (isBlank(effective.contactNumber, "contactNumber")) effective.contactNumber = "";
   return calculateCompanyCompletion(effective).completed;
@@ -460,36 +468,50 @@ const isCompanyCreator = (company, recruiter) =>
   String(company.createdBy) === String(recruiter?._id);
 
 /*
- * The details this recruiter may NOT change on their company screen. A recruiter who
- * did not create the company can only fill the empty fields, so every field that
- * already holds a real value is locked for them. The creator is not restricted here.
+ * Before Admin approval, no company fields are frozen/locked for the recruiter.
+ * Once approved by Admin, all company fields are locked for that recruiter.
  */
 export const getLockedCompanyFields = (company, recruiter) => {
-  if (!company || !recruiter || isCompanyCreator(company, recruiter) || isManagedPremiumRecruiter(recruiter)) return [];
+  if (!company || !recruiter || !isCompanyLockedForRecruiter(recruiter)) return [];
 
-  const filled = FILLABLE_COMPANY_FIELDS.filter((field) => !isBlank(company[field], field));
-
-  return ["organizationName", ...filled];
+  return [...RECRUITER_CREATABLE_COMPANY_FIELDS];
 };
 
 const findViewingRecruiter = async (recruiterIdOrUserId) => {
+  if (!recruiterIdOrUserId) return null;
   const { default: Recruiter } = await import("../../recruiter/models/recruiter.model.js");
 
-  return Recruiter.findOne({ userId: recruiterIdOrUserId }).select("_id isManagedHiringHr isAdminManaged managedHiringHrId").lean();
+  const isObjId = mongoose.Types.ObjectId.isValid(recruiterIdOrUserId);
+  if (!isObjId) return null;
+
+  let rec = await Recruiter.findOne({
+    userId: new mongoose.Types.ObjectId(recruiterIdOrUserId),
+  })
+    .select("_id accountStatus isManagedHiringHr isAdminManaged managedHiringHrId")
+    .lean();
+
+  if (!rec) {
+    rec = await Recruiter.findById(recruiterIdOrUserId)
+      .select("_id accountStatus isManagedHiringHr isAdminManaged managedHiringHrId")
+      .lean();
+  }
+  return rec;
 };
 
 /*
- * Save the details a recruiter typed for a company, following the lock rule:
- *  - filled company        -> nothing changes (admin only)
- *  - the recruiter who created it, still incomplete -> may complete and correct it
- *  - any other recruiter, still incomplete -> may only fill the empty fields
+ * Save the details a recruiter typed for a company:
+ *  - approved recruiter (not managed) -> locked (admin only)
+ *  - creator before approval          -> may complete and edit all allowed fields
+ *  - non-creator                      -> fills missing fields without overwriting existing
  * The verification status is never changed here.
  */
 export const applyRecruiterCompanyDetails = async (company, payload, recruiter) => {
-  if (isCompanyDetailsLocked(company)) return company;
+  if (isCompanyLockedForRecruiter(recruiter)) return company;
 
   if (isCompanyCreator(company, recruiter)) {
-    const details = withoutKeys(payload, PROTECTED_COMPANY_FIELDS);
+    const details = await resolveCompanyPayloadLogos(
+      pickKeys(withoutKeys(payload, PROTECTED_COMPANY_FIELDS), RECRUITER_CREATABLE_COMPANY_FIELDS)
+    );
     return (
       (await updateCompany(company._id, {
         ...details,
@@ -592,6 +614,14 @@ export const resolveUnlistedCompany = async ({ Recruiter, recruiter, payload, no
     return createAndLinkPendingCompany({ Recruiter, recruiter, payload, nameRegex });
   });
 
+const resubmitRejectedRecruiterIfNeeded = async (recruiter) => {
+  if (String(recruiter?.accountStatus || "").toLowerCase() !== "rejected") return;
+  const Recruiter = (await import("../../recruiter/models/recruiter.model.js")).default;
+  await Recruiter.findByIdAndUpdate(recruiter._id, {
+    $set: { accountStatus: "under_review", rejectionReason: "" },
+  });
+};
+
 export const createCompanyService = async (companyData, recruiterId) => {
   try {
     const Recruiter = (await import("../../recruiter/models/recruiter.model.js")).default;
@@ -608,33 +638,39 @@ export const createCompanyService = async (companyData, recruiterId) => {
     }
 
     const payload = normalizeCompanyPayload(companyData);
-    const selectedCompany = await getVerifiedSelectedCompany(payload);
 
-    if (selectedCompany) {
-      const targetName = (payload.organizationName || payload.companyName || "").trim();
-      const existingName = (selectedCompany.organizationName || "").trim();
-      const isMatch =
-        !targetName ||
-        normalizeCompanyName(targetName) === normalizeCompanyName(existingName);
-      if (isMatch) {
-        await linkRecruiterToCompany(Recruiter, recruiter._id, selectedCompany);
-        return formatCompanyDetails(
-          await applyRecruiterCompanyDetails(selectedCompany, payload, recruiter),
-        );
-      }
-      delete payload.companyId;
+    if (isCompanyLockedForRecruiter(recruiter)) {
+      throw new ApiError(
+        403,
+        "Your company information is locked after admin approval. Please contact the HireShala admin to change it.",
+        "COMPANY_LOCKED",
+      );
     }
 
-    if (payload.organizationName) {
-      const normalizedName = normalizeCompanyName(payload.organizationName);
-      if (normalizedName) {
-        return resolveUnlistedCompany({ Recruiter, recruiter, payload, normalizedName });
-      }
+    const hasCompanyFormDetails = Boolean(
+      payload.officialEmail ||
+        payload.contactNumber ||
+        payload.fullAddress ||
+        payload.headquartersLocation
+    );
+    if (payload.companyId && !hasCompanyFormDetails) {
+      const selectedCompany = await getVerifiedSelectedCompany(payload);
+      await linkRecruiterToCompany(Recruiter, recruiter._id, selectedCompany);
+      await resubmitRejectedRecruiterIfNeeded(recruiter);
+      return formatCompanyDetails(selectedCompany);
     }
 
-    const recruiterCompany = await findCompanyByRecruiterId(recruiter._id);
-    if (recruiterCompany?.verificationStatus === COMPANY_VERIFICATION_STATUS.PENDING) {
-      const updated = await applyRecruiterCompanyDetails(recruiterCompany, payload, recruiter);
+    // Option A: Each unapproved recruiter manages their own PENDING company submission
+    // without freezing or overwriting an existing verified directory company.
+    const existingCompany = await findCompanyByRecruiterId(recruiter._id);
+    if (
+      existingCompany &&
+      isCompanyCreator(existingCompany, recruiter) &&
+      existingCompany.verificationStatus !== COMPANY_VERIFICATION_STATUS.VERIFIED
+    ) {
+      const updated = await applyRecruiterCompanyDetails(existingCompany, payload, recruiter);
+      await linkRecruiterToCompany(Recruiter, recruiter._id, updated);
+      await resubmitRejectedRecruiterIfNeeded(recruiter);
       return formatCompanyDetails(updated);
     }
 
@@ -644,9 +680,43 @@ export const createCompanyService = async (companyData, recruiterId) => {
     const created = await createCompany({
       ...safePayload,
       verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+      showInDirectory: false,
       createdBy: recruiter._id,
       createdByModel: "Recruiter",
+      recruiterId: recruiter._id,
     });
+
+    let updatedRecruiter;
+    try {
+      updatedRecruiter = await linkRecruiterToCompany(
+        Recruiter,
+        recruiter._id,
+        created,
+        "Failed to link recruiter to newly created company",
+      );
+    } catch (err) {
+      const rollbackErrorMsg = await rollbackCompany(
+        created._id,
+        "Failed to rollback created company after recruiter update failure",
+      );
+      const suffix = rollbackErrorMsg
+        ? `. Critical: Rollback deletion of created company also failed (${rollbackErrorMsg}) - companyId: ${created._id}`
+        : "";
+      throw new ApiError(500, `${err.message}${suffix}`);
+    }
+
+    if (!updatedRecruiter) {
+      const rollbackErrorMsg = await rollbackCompany(
+        created._id,
+        "Failed to rollback created company after recruiter not found",
+      );
+      const suffix = rollbackErrorMsg
+        ? `. Critical: Rollback deletion also failed (${rollbackErrorMsg}) - companyId: ${created._id}`
+        : "";
+      throw new ApiError(500, `Failed to link recruiter to newly created company: Recruiter record not found${suffix}`);
+    }
+
+    await resubmitRejectedRecruiterIfNeeded(recruiter);
     return formatCompanyDetails(created);
   } catch (error) {
     logger.error("Failed to create company", {
@@ -661,9 +731,28 @@ export const getMyCompanyService = async (recruiterId) => {
   if (!company) return null;
 
   const recruiter = await findViewingRecruiter(recruiterId);
+  if (
+    recruiter &&
+    !isCompanyLockedForRecruiter(recruiter) &&
+    !isManagedPremiumRecruiter(recruiter)
+  ) {
+    const isCreator = isCompanyCreator(company, recruiter);
+    const isOwnedByAnotherRecruiter =
+      company.createdByModel === "Recruiter" &&
+      Boolean(company.createdBy) &&
+      String(company.createdBy) !== String(recruiter._id);
+    const isSharedVerified =
+      String(company.verificationStatus || "").toLowerCase() === "verified" &&
+      !isCreator;
+
+    if (isOwnedByAnotherRecruiter || isSharedVerified) {
+      return null;
+    }
+  }
 
   return {
     ...formatCompanyDetails(company),
+    isCompanyLocked: isCompanyLockedForRecruiter(recruiter),
     lockedFields: getLockedCompanyFields(company, recruiter),
   };
 };
@@ -681,8 +770,17 @@ export const getMyCompanyService = async (recruiterId) => {
 export const getCompanyByIdService = async (companyId, recruiterId) => {
   try {
     const company = await getCompanyOrThrow(companyId);
+    const recruiter = await findViewingRecruiter(recruiterId);
 
-    validateCompanyOwner(company, recruiterId);
+    if (isCompanyLockedForRecruiter(recruiter)) {
+      throw new ApiError(
+        403,
+        "Your company information is locked after admin approval. Please contact the HireShala admin to change it.",
+        "COMPANY_LOCKED",
+      );
+    }
+
+    validateCompanyOwner(company, recruiter?._id || recruiterId);
 
     return formatCompanyDetails(company);
   } catch (error) {
@@ -707,26 +805,34 @@ export const updateCompanyService = async (
   updateData,
 ) => {
   try {
-    /*
-     * Company exist karti hai ya nahi.
-     */
     const company = await getCompanyOrThrow(companyId);
 
-    /*
-     * Company current recruiter ki hai ya nahi.
-     */
-    validateCompanyOwner(company, recruiterId);
+    const recruiter = await findViewingRecruiter(recruiterId);
 
     /*
-     * A company whose required details are all filled is locked: not even the
-     * recruiter who created it may change it. Only an admin can.
+     * Once approved by Admin, company information is locked for that recruiter.
      */
-    if (isCompanyDetailsLocked(company)) {
+    if (isCompanyLockedForRecruiter(recruiter)) {
       throw new ApiError(
         403,
-        "This company's details are locked. Please contact the HireShala admin to change them.",
+        "Your company information is locked after admin approval. Please contact the HireShala admin to change it.",
         "COMPANY_LOCKED",
       );
+    }
+
+    const resolvedRecruiterId =
+      recruiter?._id &&
+      (String(recruiter._id) === String(recruiterId) ||
+        String(recruiter.userId) === String(recruiterId))
+        ? recruiter._id
+        : recruiterId;
+    const isOwner =
+      company.createdByModel === "Recruiter" &&
+      Boolean(company.createdBy) &&
+      String(company.createdBy) === String(resolvedRecruiterId);
+
+    if (!isOwner) {
+      throw new ApiError(403, "You are not authorized to access this company.");
     }
 
     const attemptedProtectedField = Object.keys(updateData || {}).find((key) =>
@@ -748,7 +854,9 @@ export const updateCompanyService = async (
     /*
      * Ownership verify hone ke baad allowlisted profile update.
      */
-    return await updateCompany(companyId, allowedUpdate);
+    const updated = await updateCompany(companyId, allowedUpdate);
+    await resubmitRejectedRecruiterIfNeeded(recruiter);
+    return updated;
   } catch (error) {
     logger.error("Failed to update company", {
       message: error.message,
@@ -777,8 +885,17 @@ export const uploadCompanyLogoService = async (
 ) => {
   try {
     const company = await getCompanyOrThrow(companyId);
+    const recruiter = await findViewingRecruiter(recruiterId);
 
-    validateCompanyOwner(company, recruiterId);
+    if (isCompanyLockedForRecruiter(recruiter)) {
+      throw new ApiError(
+        403,
+        "Your company information is locked after admin approval. Please contact the HireShala admin to change it.",
+        "COMPANY_LOCKED",
+      );
+    }
+
+    validateCompanyOwner(company, recruiter?._id || recruiterId);
 
     const updated = await updateCompany(companyId, {
       logo: logoUrl,

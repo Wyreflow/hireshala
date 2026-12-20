@@ -335,3 +335,36 @@ test("GET profile, Admin overview mapper, and Mongoose model transform always ma
     Company.findById = originalCompanyFindById;
   }
 });
+
+test("updateRecruiterProfile allows empty governmentIdType and idNumber (optional identity verification)", async () => {
+  const originalFindOne = Recruiter.findOne;
+  const originalUpdate = Recruiter.findOneAndUpdate;
+  let capturedSet = null;
+
+  Recruiter.findOne = async () => ({
+    ...baseRecruiter,
+    toObject: () => ({ ...baseRecruiter }),
+  });
+  Recruiter.findOneAndUpdate = async (_filter, update) => {
+    capturedSet = update.$set;
+    return { ...baseRecruiter, ...capturedSet };
+  };
+
+  try {
+    const updated = await updateRecruiterProfile("user-id", {
+      designation: "Talent Partner",
+      governmentIdType: "",
+      idNumber: "",
+    });
+
+    assert.equal(capturedSet.governmentIdType, "");
+    assert.equal(capturedSet.idProofType, "");
+    assert.equal(capturedSet.idNumber, "");
+    assert.equal(capturedSet.idNumberHash, "");
+    assert.equal(updated.designation, "Talent Partner");
+    assert.equal(updated.idNumber, "");
+  } finally {
+    Recruiter.findOne = originalFindOne;
+    Recruiter.findOneAndUpdate = originalUpdate;
+  }
+});

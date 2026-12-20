@@ -1,4 +1,5 @@
 import { Status } from "../../../application/models/application.model.js";
+import { buildPrefixedId } from "../../../auth/utils/student-id.util.js";
 import { toUniqueId } from "../../job-management/utils/job-applicants.utils.js";
 import { sanitizeIdNumberForDisplay } from "../../../recruiter/helper/governmentId.helper.js";
 
@@ -83,6 +84,9 @@ export const mapRecruiterProfile = (recruiter) => {
   const idProofType = text(recruiter.idProofType || recruiter.governmentIdType);
 
   return {
+    uniqueId:
+      text(recruiter.recruiterUniqueId) ||
+      (recruiter._id ? buildPrefixedId(recruiter._id, "HSR") : ""),
     firstName: text(recruiter.firstName),
     lastName: text(recruiter.lastName),
     designation: text(recruiter.designation),
@@ -96,6 +100,8 @@ export const mapRecruiterProfile = (recruiter) => {
     idProofType,
     idNumber: sanitizeIdNumberForDisplay(idProofType, text(recruiter.idNumber)),
     accountType: text(recruiter.accountType),
+    accountStatus: text(recruiter.accountStatus) || "under_review",
+    rejectionReason: text(recruiter.rejectionReason),
     joinedAt: recruiter.joiningDate || recruiter.createdAt || null,
   };
 };

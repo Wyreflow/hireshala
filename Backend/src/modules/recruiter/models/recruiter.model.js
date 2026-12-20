@@ -290,6 +290,12 @@ const recruiterSchema = new mongoose.Schema(
       index: true,
     },
 
+    rejectionReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     // ==========================================
     // PROFILE COMPLETION
     // ==========================================

@@ -170,15 +170,21 @@ if (dateRange === "30") {
   };
 }
 
+  const recruiterFindQuery = Recruiter.find(query);
+  if (typeof recruiterFindQuery.select === "function") {
+    recruiterFindQuery.select("+recruiterUniqueId");
+  }
+
   const [recruiters, totalRecords] = await Promise.all([
-    Recruiter.find(query)
+    recruiterFindQuery
       .populate({
         path: "userId",
         select: "email lastLogin",
       })
       .populate({
         path: "companyId",
-        select: "industry companySize website location headquartersLocation",
+        select:
+          "organizationName officialEmail contactNumber industry companySize website location headquartersLocation fullAddress createdBy createdByModel verificationStatus",
       })
       .sort({ createdAt: -1 })
       .skip(skip)

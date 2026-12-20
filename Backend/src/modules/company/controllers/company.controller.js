@@ -101,10 +101,29 @@ export const updateMyCompanyController = asyncHandler(async (req, res) => {
       .status(200)
       .json(new ApiResponse(200, created, "Company saved successfully."));
   }
-  const updated = await updateCompanyService(existingCompany._id, req.user.id, data);
-  return res
-    .status(200)
-    .json(new ApiResponse(200, updated, "Company updated successfully."));
+  const shouldCreateOwnedPending =
+    existingCompany.isCompanyLocked !== true &&
+    existingCompany.verificationStatus === "VERIFIED";
+  if (shouldCreateOwnedPending) {
+    const created = await createCompanyService(data, req.user.id);
+    return res
+      .status(200)
+      .json(new ApiResponse(200, created, "Company saved successfully."));
+  }
+  try {
+    const updated = await updateCompanyService(existingCompany._id, req.user.id, data);
+    return res
+      .status(200)
+      .json(new ApiResponse(200, updated, "Company updated successfully."));
+  } catch (err) {
+    if (err?.statusCode === 403 && err?.code !== "COMPANY_LOCKED" && err?.code !== "COMPANY_PROTECTED_FIELD") {
+      const created = await createCompanyService(data, req.user.id);
+      return res
+        .status(200)
+        .json(new ApiResponse(200, created, "Company saved successfully."));
+    }
+    throw err;
+  }
 });
 
 
