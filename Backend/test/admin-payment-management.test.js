@@ -446,3 +446,138 @@ test("payment-management services, controllers, validation, export CSV, and rece
   assert.ok(paths.includes("/stats"));
   assert.ok(paths.includes("/export"));
 });
+
+test("jobRole resolves independently for Launchpad, Internship Program, offline installments, and fallback services", () => {
+  const userId = new mongoose.Types.ObjectId();
+  const candId = new mongoose.Types.ObjectId();
+  const app1Id = new mongoose.Types.ObjectId();
+  const app2Id = new mongoose.Types.ObjectId();
+  const jobId = new mongoose.Types.ObjectId();
+  const internshipId = new mongoose.Types.ObjectId();
+  const premiumOppId = new mongoose.Types.ObjectId();
+
+  const lookups = {
+    usersById: new Map([[String(userId), { _id: userId, email: "multi@example.com" }]]),
+    candidatesByUserId: new Map([[String(userId), { _id: candId, userId, firstName: "Asha", lastName: "Rao" }]]),
+    candidatesById: new Map([[String(candId), { _id: candId, userId, firstName: "Asha", lastName: "Rao" }]]),
+    launchpadByCandidateId: new Map([
+      [String(candId), { _id: new mongoose.Types.ObjectId(), candidateId: candId, applicationId: app1Id }],
+    ]),
+    launchpadAppsById: new Map([
+      [String(app1Id), { _id: app1Id, selectedProfile: "Full-Stack Software Engineer" }],
+      [String(app2Id), { _id: app2Id, careerPreferences: { preferredJobRole: "Backend Engineer / SDE-1" } }],
+    ]),
+    opportunitiesById: new Map([
+      [String(jobId), { _id: jobId, title: "Frontend React Developer" }],
+      [String(internshipId), { _id: internshipId, title: "Product Design Intern" }],
+      [String(premiumOppId), { _id: premiumOppId, title: "AI Systems Engineer" }],
+    ]),
+  };
+
+  const launchpadOnline = normalizeOnlinePayment(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      referenceId: candId,
+      amount: 10000,
+      paymentStatus: "SUCCESS",
+      razorpayOrderId: "order_lp_1",
+      selectedProfile: "Full-Stack Software Engineer",
+    },
+    lookups
+  );
+  assert.equal(launchpadOnline.jobRole, "Full-Stack Software Engineer");
+
+  const launchpadOnlineMissingProfile = normalizeOnlinePayment(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      referenceId: candId,
+      amount: 10000,
+      paymentStatus: "SUCCESS",
+      razorpayOrderId: "order_lp_missing",
+    },
+    lookups
+  );
+  assert.equal(launchpadOnlineMissingProfile.jobRole, "—");
+
+  const internshipOnline = normalizeOnlinePayment(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+      referenceId: candId,
+      amount: 5000,
+      paymentStatus: "SUCCESS",
+      razorpayOrderId: "order_int_1",
+      selectedProfile: "Data Analytics & Business Intelligence",
+    },
+    lookups
+  );
+  assert.equal(internshipOnline.jobRole, "Data Analytics & Business Intelligence");
+
+  const jobPayment = normalizeOnlinePayment(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      moduleType: PAYMENT_MODULES.JOB,
+      referenceId: jobId,
+      amount: 199,
+      paymentStatus: "SUCCESS",
+      razorpayOrderId: "order_job_1",
+    },
+    lookups
+  );
+  assert.equal(jobPayment.jobRole, "Frontend React Developer");
+
+  const internshipPayment = normalizeOnlinePayment(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      moduleType: PAYMENT_MODULES.INTERNSHIP,
+      referenceId: internshipId,
+      amount: 199,
+      paymentStatus: "SUCCESS",
+      razorpayOrderId: "order_internship_1",
+    },
+    lookups
+  );
+  assert.equal(internshipPayment.jobRole, "Product Design Intern");
+
+  const premiumOpportunityPayment = normalizeOnlinePayment(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      moduleType: PAYMENT_MODULES.PREMIUM_OPPORTUNITY,
+      referenceId: premiumOppId,
+      amount: 299,
+      paymentStatus: "SUCCESS",
+      razorpayOrderId: "order_prem_opp_1",
+    },
+    lookups
+  );
+  assert.equal(premiumOpportunityPayment.jobRole, "AI Systems Engineer");
+
+  const offlineInstallment = normalizeOfflineLaunchpadEntry(
+    { _id: new mongoose.Types.ObjectId(), candidateId: candId, applicationId: app2Id },
+    { _id: new mongoose.Types.ObjectId(), amount: 50000, reference: "OFF-2" },
+    lookups
+  );
+  assert.equal(offlineInstallment.jobRole, "Backend Engineer / SDE-1");
+
+  const careerGuidance = normalizeOnlinePayment(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      moduleType: PAYMENT_MODULES.CAREER_GUIDANCE,
+      referenceId: new mongoose.Types.ObjectId(),
+      amount: 349,
+      paymentStatus: "SUCCESS",
+      razorpayOrderId: "order_cg_1",
+    },
+    lookups
+  );
+  assert.equal(careerGuidance.jobRole, "—");
+});
