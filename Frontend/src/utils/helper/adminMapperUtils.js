@@ -233,15 +233,20 @@ export const resolveAdminRecruiterId = (
  */
 export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false } = {}) => {
   const managed = isManagedRecruiter(item, { checkRole });
+  const candidateUniqueId = normalizeId(item?.uniqueId);
+  const nonOpportunityUniqueId =
+    candidateUniqueId && !/^HSP[JIO]/i.test(candidateUniqueId)
+      ? candidateUniqueId
+      : "";
   const rawId =
     normalizeId(item?.recruiterUniqueId) ||
     normalizeId(item?.recruiterCode) ||
-    normalizeId(item?.uniqueId) ||
     normalizeId(item?.recruiterID) ||
     normalizeId(item?.recruiter?.id) ||
     normalizeId(item?.recruiterId) ||
     normalizeId(item?.managedHiringHrId) ||
     normalizeId(item?.recruiter?.recruiterUniqueId) ||
-    normalizeId(item?.recruiter?.managedHiringHrId);
+    normalizeId(item?.recruiter?.managedHiringHrId) ||
+    nonOpportunityUniqueId;
   return formatRecruiterId(rawId, { managed });
 };

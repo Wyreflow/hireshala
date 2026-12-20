@@ -92,6 +92,7 @@ const mapRecruiterDetails = (data = {}) => ({
   role: data.role || "",
   accountType: formatStatusLabel(data.accountType) || "Recruiter",
   accountStatus: data.accountStatus || "",
+  rejectionReason: data.rejectionReason || "",
   isCompanyVerified: Boolean(data.isCompanyVerified),
   isManagedHiring: Boolean(
     data.isManagedHiring ||
@@ -225,6 +226,24 @@ const RecruiterProfile = () => {
     };
 
     void fetchData();
+
+    let lastSyncAt = Date.now();
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncAt < 5000) return;
+      lastSyncAt = now;
+      void fetchData();
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
   }, [isManagedPortal]);
 
   const handleEditRecruiterDetails = () => {
@@ -247,6 +266,10 @@ const RecruiterProfile = () => {
   const recruiter = profileData.recruiterDetails;
   const company = profileData.companyDetails;
   const isManagedRecruiter = isManagedPortal || recruiter.isManagedHiring;
+  const isCompanyLocked = Boolean(
+    !isManagedRecruiter &&
+      String(recruiter.accountStatus || "").toLowerCase() === "approved"
+  );
   const isVerified =
     recruiter.accountStatus === "approved" ||
     recruiter.isCompanyVerified ||
@@ -318,11 +341,14 @@ const RecruiterProfile = () => {
                 <ProfileVerificationCard
                   recruiterCompletion={recruiter.profileCompletion}
                   companyCompletion={recruiter.companyCompletion}
+                  accountStatus={recruiter.accountStatus}
+                  rejectionReason={recruiter.rejectionReason}
                   accountStatusLabel={accountStatusLabel}
                   verificationLabel={verificationLabel}
                   canPostOpportunities={recruiter.canPostOpportunities}
                   onEditRecruiter={handleEditRecruiterDetails}
-                  onEditCompany={handleEditCompanyDetails}
+                  onEditCompany={isCompanyLocked ? undefined : handleEditCompanyDetails}
+                  onUpdateDetails={handleEditRecruiterDetails}
                 />
               )}
             </div>
@@ -332,7 +358,7 @@ const RecruiterProfile = () => {
               {!isManagedRecruiter && (
                 <CompanyDetails
                   data={profileData.companyDetails}
-                  onEdit={handleEditCompanyDetails}
+                  onEdit={isCompanyLocked ? undefined : handleEditCompanyDetails}
                 />
               )}
 

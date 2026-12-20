@@ -91,8 +91,12 @@ export const mapBackendJob = (job) => {
     openings: job.numberOfOpenings ?? job.openings ?? null,
     additionalInfo: job.additionalInfo || "",
     recruiterID: String(recruiter._id || job.recruiterId || ""),
+    recruiterUniqueId: recruiter.recruiterUniqueId || "",
+    managedHiringHrId: recruiter.managedHiringHrId || "",
     recruiter: {
       id: String(recruiter._id || ""),
+      recruiterUniqueId: recruiter.recruiterUniqueId || "",
+      managedHiringHrId: recruiter.managedHiringHrId || "",
       name: recruiterName || recruiter.companyName || "",
       role: recruiter.designation || "",
       email: recruiter.personalEmail || job.contactEmail || "",

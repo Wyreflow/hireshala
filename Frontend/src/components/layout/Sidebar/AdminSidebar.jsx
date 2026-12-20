@@ -1,6 +1,6 @@
 import { memo, useRef, useEffect, useState, useCallback } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import {
   ADMIN_DASHBOARD_NAV,
   ADMIN_SETTINGS_NAV,
@@ -166,6 +166,23 @@ const AdminSidebar = ({ closeSidebar }) => {
       ref={sidebarRef}
       className="w-full lg:w-[310px] h-full bg-white border-r border-slate-200 overflow-y-auto custom-scrollbar shrink-0 flex flex-col select-none"
     >
+      {/* Mobile Drawer Header */}
+      {closeSidebar && (
+        <div className="px-4 py-3 flex lg:hidden items-center justify-between border-b border-slate-100">
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Navigation
+          </span>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            aria-label="Close navigation menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
       {/* Top Dashboard Link */}
       {canSeeModule(ADMIN_DASHBOARD_NAV.id) && (
       <div className="px-4 pt-4 pb-3">

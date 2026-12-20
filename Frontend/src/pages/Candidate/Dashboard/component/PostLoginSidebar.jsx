@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Copy,
   Check,
+  X,
 } from "lucide-react";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
@@ -339,8 +340,8 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
   ];
 
   const asideClass = `fixed lg:static top-0 left-0 h-screen lg:h-full overflow-y-auto no-scrollbar ${isPremiumTheme ? "bg-[#06328A] border-[#1B3A8A]" : "bg-white border-slate-200/80"
-    } flex flex-col justify-between z-40 shrink-0 border-r transition-all duration-300 ${open
-      ? "translate-x-0 w-[280px] sm:w-[304px] shadow-2xl"
+    } flex flex-col justify-between z-50 lg:z-40 shrink-0 border-r transition-all duration-300 ${open
+      ? "translate-x-0 w-[280px] max-w-[85vw] sm:w-[304px] shadow-2xl"
       : "-translate-x-full lg:translate-x-0 w-0 lg:w-[80px] opacity-0 lg:opacity-100 pointer-events-none lg:pointer-events-auto"
     }`;
 
@@ -348,14 +349,42 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     <>
       {open && (
         <div
+          role="presentation"
           onClick={toggle}
-          className="fixed inset-0 bg-black/50 z-30 lg:hidden transition-opacity duration-300"
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 lg:hidden transition-opacity duration-300"
           aria-hidden="true"
         />
       )}
 
       <aside className={asideClass}>
         <div className="w-full">
+          {open && (
+            <div
+              className={`px-4 py-3 flex md:hidden items-center justify-between border-b ${
+                isPremiumTheme ? "border-[#1B3A8A] bg-[#06328A]" : "border-slate-100 bg-white"
+              }`}
+            >
+              <span
+                className={`text-xs font-bold uppercase tracking-wider ${
+                  isPremiumTheme ? "text-white/75" : "text-slate-500"
+                }`}
+              >
+                Menu
+              </span>
+              <button
+                type="button"
+                onClick={toggle}
+                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                  isPremiumTheme
+                    ? "text-white/80 hover:text-white hover:bg-white/10"
+                    : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                }`}
+                aria-label="Close navigation menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
           <SidebarHeader open={open} isPremiumTheme={isPremiumTheme} toggle={toggle} />
 
           <nav className={`flex flex-col gap-1.5 py-4 ${open ? "w-full px-2.5" : "w-full items-center"}`}>

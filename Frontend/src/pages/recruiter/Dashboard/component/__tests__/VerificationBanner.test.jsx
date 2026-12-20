@@ -64,6 +64,47 @@ describe("VerificationBanner", () => {
     expect(screen.queryByText(/100% filled in correctly/i)).toBeNull();
   });
 
+  it("shows live completion percentage and wait-for-approval comment when 100% complete", async () => {
+    recruiterProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          accountStatus: "under_review",
+          profileCompletion: { completed: true, percentage: 100, incomplete: [] },
+          companyCompletion: { completed: true, percentage: 100, incomplete: [] },
+        },
+      },
+    });
+
+    render(<VerificationBanner />);
+
+    expect(await screen.findByText("100% Complete")).toBeTruthy();
+    expect(
+      screen.getByText(/You have completed 100% of your profile\. Verification is currently being conducted by the HireShala team/i)
+    ).toBeTruthy();
+  });
+
+  it("shows live partial completion percentage and remaining fields when incomplete", async () => {
+    recruiterProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          accountStatus: "under_review",
+          profileCompletion: { completed: false, percentage: 80, incomplete: ["Designation"] },
+          companyCompletion: { completed: false, percentage: 100, incomplete: [] },
+        },
+      },
+    });
+
+    render(<VerificationBanner />);
+
+    expect(await screen.findByText("90% Complete")).toBeTruthy();
+    expect(
+      screen.getByText(/You have completed 90% of your profile\./i)
+    ).toBeTruthy();
+    expect(screen.getByText(/Remaining: Designation/i)).toBeTruthy();
+  });
+
   it("shows the on-hold state", async () => {
     recruiterProfile.mockResolvedValue(profileResponse("on_hold"));
 
@@ -73,13 +114,26 @@ describe("VerificationBanner", () => {
     expect(screen.getByText("On hold")).toBeTruthy();
   });
 
-  it("shows the rejected state", async () => {
-    recruiterProfile.mockResolvedValue(profileResponse("rejected"));
+  it("shows the rejected state with exact reason and Update Details button", async () => {
+    recruiterProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          accountStatus: "rejected",
+          rejectionReason: "Please upload valid company details",
+        },
+      },
+    });
 
     render(<VerificationBanner />);
 
     expect(await screen.findByText("Profile Verification Rejected")).toBeTruthy();
-    expect(screen.getByText("Rejected")).toBeTruthy();
+    expect(screen.getByText("REJECTED")).toBeTruthy();
+    expect(screen.getByText(/Reason:/i)).toBeTruthy();
+    expect(
+      screen.getByText(/Please upload valid company details/i)
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /update details/i })).toBeTruthy();
   });
 
   it("treats an unrecognised legacy status as under review", async () => {

@@ -50,20 +50,16 @@ export default function AdminLayout() {
       {/* Mobile Sidebar Overlay */}
       {isMobileSidebarOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          
           {/* Backdrop */}
-          <button
-            type="button"
-            className="fixed inset-0 w-full h-full bg-black/50 cursor-default"
+          <div
+            role="presentation"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] transition-opacity"
             onClick={closeSidebar}
-            aria-label="Close sidebar overlay"
           />
 
           {/* Sidebar Drawer */}
-          <div className="relative z-10 w-[304px] h-full bg-white shadow-xl animate-in slide-in-from-left duration-300">
-            <AdminSidebar
-              closeSidebar={closeSidebar}
-            />
+          <div className="relative z-10 w-[280px] max-w-[85vw] h-full bg-white shadow-2xl flex flex-col">
+            <AdminSidebar closeSidebar={closeSidebar} />
           </div>
         </div>
       )}

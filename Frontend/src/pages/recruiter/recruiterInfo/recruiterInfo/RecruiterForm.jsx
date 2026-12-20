@@ -51,6 +51,8 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   const [isApiSubmitting, setIsApiSubmitting] = useState(false);
   const [showIdNumber, setShowIdNumber] = useState(false);
   const [initialIdNumber, setInitialIdNumber] = useState("");
+  const [accountStatus, setAccountStatus] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
   const selectedIdType = useWatch({ control, name: "governmentIdType" });
   const idMeta = getGovernmentIdMeta(selectedIdType);
 
@@ -65,6 +67,8 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
 
         if (response.data?.data) {
           const apiData = response.data.data;
+          setAccountStatus(String(apiData.accountStatus || "").toLowerCase());
+          setRejectionReason(String(apiData.rejectionReason || "").trim());
           const formData = {
             firstName: apiData.firstName || "",
             lastName: apiData.lastName || "",
@@ -129,6 +133,8 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         data.idNumber
       );
       const apiPayload = {
+        firstName: data.firstName,
+        lastName: data.lastName,
         personalEmail: data.personalEmail,
         contactNumber: data.contactNo,
         whatsappNumber: data.whatsappNo || data.contactNo,
@@ -214,6 +220,17 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
 
       {/* Blue progress bar accent */}
       <div className="h-[3px] w-64 sm:w-80 bg-[#155EEF] rounded-full mt-3.5 mb-7" />
+
+      {accountStatus === "rejected" && (
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50/70 p-4 text-xs sm:text-sm text-red-800">
+          <p className="font-semibold text-red-900">Profile Rejected — Update &amp; Resubmit</p>
+          <p className="mt-1">
+            {rejectionReason
+              ? `Reason: ${rejectionReason}`
+              : "Please review and correct your details, then click Resubmit for verification."}
+          </p>
+        </div>
+      )}
 
       {/* ================= SECTION 01: PERSONAL INFORMATION ================= */}
       <div>
@@ -502,7 +519,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
               htmlFor="governmentIdType"
               className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
             >
-              GOVERNMENT ID TYPE <span className="text-red-500 font-bold ml-0.5">*</span>
+              GOVERNMENT ID TYPE <span className="text-[#94A3B8] font-medium normal-case ml-1">(Optional)</span>
             </label>
               <select
                 id="governmentIdType"
@@ -510,7 +527,13 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                 aria-invalid={Boolean(errors.governmentIdType)}
                 className={`${getInputClass(errors.governmentIdType)} cursor-pointer`}
                 {...register("governmentIdType", {
-                  required: FIELD_ERROR_MESSAGES.required("Government ID Type"),
+                  validate: (value, formValues) => {
+                    const hasIdNumber = Boolean(String(formValues?.idNumber || "").trim());
+                    if (!value && hasIdNumber) {
+                      return "Select a valid government ID type";
+                    }
+                    return true;
+                  },
                   onChange: () => {
                     clearErrors("idNumber");
                     if (getValues("idNumber")) {
@@ -539,7 +562,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
               htmlFor="idNumber"
               className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
             >
-              ID NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
+              ID NUMBER <span className="text-[#94A3B8] font-medium normal-case ml-1">(Optional)</span>
             </label>
             <div className="relative flex items-center">
               <input
@@ -551,12 +574,15 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                 aria-invalid={Boolean(errors.idNumber)}
                 className={`${getInputClass(errors.idNumber)} pr-10`}
                 {...register("idNumber", {
-                  required: FIELD_ERROR_MESSAGES.required("ID Number"),
-                  validate: (value, formValues) =>
-                    validateGovernmentId(formValues?.governmentIdType, value, {
+                  validate: (value, formValues) => {
+                    const hasIdType = Boolean(String(formValues?.governmentIdType || "").trim());
+                    const hasIdNumber = Boolean(String(value || "").trim());
+                    if (!hasIdType && !hasIdNumber) return true;
+                    return validateGovernmentId(formValues?.governmentIdType, value, {
                       allowMaskedAadhaar:
                         !dirtyFields.idNumber && isMaskedAadhaar(initialIdNumber),
-                    }),
+                    });
+                  },
                   onChange: (event) => {
                     const formatted = formatGovernmentIdInput(
                       getValues("governmentIdType"),
@@ -564,6 +590,9 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                     );
                     if (formatted !== event.target.value) {
                       event.target.value = formatted;
+                    }
+                    if (!event.target.value.trim()) {
+                      clearErrors("governmentIdType");
                     }
                   },
                 })}
@@ -614,7 +643,13 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             </>
           ) : (
             <>
-              <span>{isManagedPortal ? "Save & Finish" : "Save & Continue"}</span>
+              <span>
+                {accountStatus === "rejected"
+                  ? "Resubmit"
+                  : isManagedPortal
+                    ? "Save & Finish"
+                    : "Save & Continue"}
+              </span>
               <ArrowRight size={18} aria-hidden="true" />
             </>
           )}

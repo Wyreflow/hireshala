@@ -69,14 +69,13 @@ export default function RecruiterLayout() {
       {isMobileSidebarOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           {/* Backdrop */}
-          <button
-            type="button"
-            className="fixed inset-0 w-full h-full bg-black/50 transition-opacity cursor-default"
+          <div
+            role="presentation"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] transition-opacity"
             onClick={() => setIsMobileSidebarOpen(false)}
-            aria-label="Close sidebar overlay"
           />
           {/* Sidebar Drawer */}
-          <div className="relative w-[280px] h-full bg-white shadow-xl animate-in slide-in-from-left duration-300">
+          <div className="relative z-10 w-[280px] max-w-[85vw] h-full bg-white shadow-2xl flex flex-col">
             <RecruiterSidebar
               closeSidebar={() => setIsMobileSidebarOpen(false)}
               isCollapsed={false}
