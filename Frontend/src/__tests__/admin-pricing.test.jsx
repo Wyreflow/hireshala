@@ -313,4 +313,65 @@ describe("EditPricingModal", () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it.each([30, 60, 120, 365, 1000])(
+    "saves any positive whole-number Corporate Launchpad deployment commitment (%i days) without a fixed max",
+    async (days) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      const onClose = vi.fn();
+      const launchpadSection = {
+        ...initialPricingData.corporateLaunchpad,
+        isAvailable: true,
+        totalAmount: 120000,
+        programDuration: 12,
+      };
+      render(
+        <EditPricingModal section={launchpadSection} isOpen onClose={onClose} onSave={onSave} />
+      );
+
+      const spinbuttons = screen.getAllByRole("spinbutton");
+      const commitmentInput = spinbuttons.find((el) => el.value === "60");
+      expect(commitmentInput).toBeTruthy();
+
+      fireEvent.change(commitmentInput, { target: { value: String(days) } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledWith(
+          expect.objectContaining({ deploymentCommitment: days })
+        );
+        expect(onClose).toHaveBeenCalled();
+      });
+    }
+  );
+
+  it.each([0, -1, -30, 1.5, ""])(
+    "rejects invalid Corporate Launchpad deployment commitment (%s)",
+    (deploymentCommitment) => {
+      const onSave = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <EditPricingModal
+          section={{
+            ...initialPricingData.corporateLaunchpad,
+            isAvailable: true,
+            totalAmount: 120000,
+            programDuration: 12,
+            deploymentCommitment,
+          }}
+          isOpen
+          onClose={onClose}
+          onSave={onSave}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(toast.error).toHaveBeenCalledWith(
+        "Enter a whole number of days greater than zero."
+      );
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    }
+  );
 });

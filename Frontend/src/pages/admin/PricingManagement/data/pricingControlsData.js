@@ -22,7 +22,7 @@ export const SECTION_FIELD_CONFIG = {
   { key: "programDuration", label: "Program duration", type: "number", suffix: "months" },
   { key: "registrationCharge", label: "Registration charge", type: "currency", prefix: "₹" },
   { key: "candidateWaitlist", label: "Candidate waitlist", type: "number", suffix: "candidates" },
-  { key: "deploymentCommitment", label: "Deployment commitment", type: "number", suffix: "days" },
+  { key: "deploymentCommitment", label: "Deployment commitment", type: "number", suffix: "days", min: 1, helpText: "Enter a whole number of days greater than zero." },
   { key: "candidateType", label: "Candidate type", type: "candidateTypes", fullWidth: true, helpText: "Tick who can register. Candidates only see the options you tick." },
   { key: "programName", label: "Program name", type: "text", fullWidth: true },
   { key: "description", label: "Program details", type: "textarea", fullWidth: true },

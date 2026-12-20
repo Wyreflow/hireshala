@@ -412,13 +412,25 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
   };
 
   const handleSave = async () => {
-    const selectionTimeline = Number(formData.selectionTimeline);
-    if (
-      formData.id === "internshipProgram" &&
-      (!Number.isInteger(selectionTimeline) || selectionTimeline < 1)
-    ) {
-      toast.error("Enter a whole number of days greater than zero.");
-      return;
+    const timelineField =
+      formData.id === "internshipProgram"
+        ? "selectionTimeline"
+        : formData.id === "corporateLaunchpad"
+          ? "deploymentCommitment"
+          : null;
+    if (timelineField) {
+      const rawValue = formData[timelineField];
+      const days = Number(rawValue);
+      if (
+        rawValue === "" ||
+        rawValue === null ||
+        typeof rawValue === "boolean" ||
+        !Number.isInteger(days) ||
+        days < 1
+      ) {
+        toast.error("Enter a whole number of days greater than zero.");
+        return;
+      }
     }
 
     if (formData.id === "careerSupport") {

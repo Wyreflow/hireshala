@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mapBackendToStudent } from "../data/launchpadHelpers";
+import { computeTimeCycleDisplay, mapBackendToStudent } from "../data/launchpadHelpers";
 
 // A row shaped like what the backend sends now: the payment fields the enrollments screen
 // was built around, plus the profile the candidate chose when registering.
@@ -92,5 +92,97 @@ describe("the rest of the enrollment row still works alongside it", () => {
     );
 
     expect(student.currentStatus).toBe("Rejected");
+  });
+});
+
+describe("snapshot-based vs legacy Time Cycle calculations", () => {
+  it("tracks each new snapshot enrollment independently using saved registrationStartDate and deploymentCommitmentDays", () => {
+    const refDate = new Date("2026-12-20T12:00:00.000Z");
+
+    const studentA = mapBackendToStudent(
+      row({
+        enrollmentId: "LPE-2026-0101",
+        status: "PENDING",
+        createdAt: "2026-12-10T08:00:00.000Z",
+        startDate: "2026-12-15T08:00:00.000Z",
+        deploymentCommitmentDays: 30,
+        registrationStartDate: "2026-12-10",
+        timeCycleMode: "SNAPSHOT",
+      })
+    );
+    const studentB = mapBackendToStudent(
+      row({
+        enrollmentId: "LPE-2026-0102",
+        status: "ONGOING",
+        createdAt: "2026-12-10T08:00:00.000Z",
+        startDate: "2026-12-18T08:00:00.000Z",
+        deploymentCommitmentDays: 60,
+        registrationStartDate: "2026-12-10",
+        timeCycleMode: "SNAPSHOT",
+      })
+    );
+    const studentC = mapBackendToStudent(
+      row({
+        enrollmentId: "LPE-2026-0103",
+        status: "COMPLETED",
+        createdAt: "2026-12-10T08:00:00.000Z",
+        completedAt: "2026-12-16T08:00:00.000Z",
+        deploymentCommitmentDays: 120,
+        registrationStartDate: "2026-12-10",
+        timeCycleMode: "SNAPSHOT",
+      })
+    );
+
+    expect(studentA.isSnapshotTimeCycle).toBe(true);
+    expect(computeTimeCycleDisplay(studentA, studentA.currentStatus, refDate).label).toBe("20 days left");
+    expect(computeTimeCycleDisplay(studentB, studentB.currentStatus, refDate).label).toBe("50 days left");
+    expect(computeTimeCycleDisplay(studentC, studentC.currentStatus, refDate).label).toBe("110 days left");
+  });
+
+  it("never restarts countdown on approval, payment completion, or onboarding updates and renders Completed, Onboarded, and Rejected correctly", () => {
+    const refDate = new Date("2026-12-20T12:00:00.000Z");
+    const baseSnapshot = mapBackendToStudent(
+      row({
+        status: "PENDING",
+        registrationStartDate: "2026-12-15",
+        deploymentCommitmentDays: 30,
+        timeCycleMode: "SNAPSHOT",
+        startDate: "2026-12-19T10:00:00.000Z",
+        completedAt: "2026-12-19T14:00:00.000Z",
+      })
+    );
+
+    // Not Approved, Approved/Payment Due, Payment Completed all use the exact same registrationStartDate
+    expect(computeTimeCycleDisplay(baseSnapshot, "Not Approved", refDate).label).toBe("25 days left");
+    expect(computeTimeCycleDisplay(baseSnapshot, "Approved/Payment Due", refDate).label).toBe("25 days left");
+    expect(computeTimeCycleDisplay(baseSnapshot, "Payment Completed", refDate).label).toBe("25 days left");
+
+    // Rejected -> "—", Onboarded -> "Onboarded"
+    expect(computeTimeCycleDisplay(baseSnapshot, "Rejected", refDate).label).toBe("—");
+    expect(computeTimeCycleDisplay(baseSnapshot, "Onboarded", refDate).label).toBe("Onboarded");
+
+    // Expired commitment -> "Completed"
+    const expiredDate = new Date("2027-01-14T12:00:00.000Z");
+    expect(computeTimeCycleDisplay(baseSnapshot, "Approved/Payment Due", expiredDate).label).toBe("Completed");
+    expect(computeTimeCycleDisplay(baseSnapshot, "Payment Completed", new Date("2027-01-20T12:00:00.000Z")).label).toBe("Completed");
+  });
+
+  it("preserves legacy Time Cycle calculation and behavior without alteration", () => {
+    const refDate = new Date("2026-12-20T12:00:00.000Z");
+    const legacyRow = mapBackendToStudent(
+      row({
+        status: "ONGOING",
+        createdAt: "2026-11-01T10:00:00.000Z",
+        startDate: "2026-12-10T10:00:00.000Z",
+      })
+    );
+
+    expect(legacyRow.isSnapshotTimeCycle).toBe(false);
+    expect(legacyRow.timeCycleMode).toBe("LEGACY");
+    expect(computeTimeCycleDisplay(legacyRow, "Not Approved", refDate).label).toBe("—");
+    expect(computeTimeCycleDisplay(legacyRow, "Approved/Payment Due", refDate).label).toBe("50 days left");
+    expect(computeTimeCycleDisplay(legacyRow, "Payment Completed", refDate).label).toBe("Completed");
+    expect(computeTimeCycleDisplay(legacyRow, "Onboarded", refDate).label).toBe("Onboarded");
+    expect(computeTimeCycleDisplay(legacyRow, "Rejected", refDate).label).toBe("—");
   });
 });
