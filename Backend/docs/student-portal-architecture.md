@@ -133,7 +133,7 @@ The frontend API client base is `VITE_BASE_URL` (default `http://localhost:5000/
 
 | Frontend page or action | Backend API endpoint(s) called |
 | --- | --- |
-| Candidate sign-up / sign-in (outside protected `/student/*`) | `POST /candidate/signup`; `POST /auth/login` or `/auth/google`; OTP flows use `POST /auth/send-otp` and `/auth/verify-otp` |
+| Candidate sign-up / sign-in (outside protected `/student/*`) | `POST /candidate/signup`; `POST /auth/login` or `/auth/google`; OTP flows use `POST /auth/send-otp` and `/auth/verify-otp`. Registration OTP emails use `src/templates/emails/student-registration-otp.template.js` with the candidate profile name and shared registration email layout. |
 | Dashboard | `GET /candidate/dashboard`; profile-backed student identity uses `GET /candidate/profile`; application widgets use `GET /applications/summary` |
 | Job browse/detail | `GET /jobs` with query filters; `GET /jobs/:id`; optional discovery endpoints include `GET /jobs/filters`, `/jobs/suggestions`, and `/jobs/:id/similar` when the relevant page/service requests them |
 | Internship browse/detail | `GET /internship` with query filters; `GET /internship/:id`; optional discovery endpoints include `/internship/filters`, `/internship/suggestions`, `/internship/trending`, `/internship/closing-soon`, and `/internship/:id/similar` |

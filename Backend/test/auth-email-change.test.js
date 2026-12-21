@@ -16,6 +16,10 @@ const resetState = () => {
   state.storedOtps = [];
   state.deletedOtps = [];
   state.sentEmails = [];
+  state.recruiterProfile = null;
+  state.recruiterProfileLookups = [];
+  state.candidateProfile = null;
+  state.candidateProfileLookups = [];
   state.sendEmailError = null;
   state.deleteOtpError = null;
   state.updateEmailError = null;
@@ -52,6 +56,29 @@ mock.module(new URL("../src/modules/auth/repositories/auth.repository.js", impor
   },
 });
 
+mock.module(new URL("../src/modules/recruiter/repositories/recruiter.repository.js", import.meta.url).href, {
+  namedExports: {
+    findRecruiterByUserId: async (userId) => {
+      state.recruiterProfileLookups.push(userId);
+      return state.recruiterProfile;
+    },
+  },
+});
+
+const findCandidateByUserId = async (userId) => {
+  state.candidateProfileLookups.push(userId);
+  return state.candidateProfile;
+};
+mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.js", import.meta.url).href, {
+  namedExports: {
+    findCandidateByUserId,
+  },
+  defaultExport: {
+    createCandidate: async () => state.candidateProfile,
+    findCandidateByUserId,
+  },
+});
+
 mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
   namedExports: {
     consumeVerifiedOtps: async (pairs) => {
@@ -83,8 +110,8 @@ mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
   namedExports: {
     sendMail: async () => true,
     sendWelcomeEmail: async () => true,
-    sendOtpEmail: async (email, otp) => {
-      state.sentEmails.push({ email, otp });
+    sendOtpEmail: async (email, otp, expiryMinutes, registrationDetails) => {
+      state.sentEmails.push({ email, otp, expiryMinutes, registrationDetails });
       if (state.sendEmailError) throw state.sendEmailError;
     },
   },
@@ -250,6 +277,58 @@ test("registration OTP requests reject already-verified emails and allow unverif
   );
   assert.equal(errors[0].statusCode, 409);
   assert.equal(errors[0].message, "Email already exists");
+});
+
+test("recruiter registration OTP includes the recruiter's name and company details", async () => {
+  const recruiterUser = {
+    _id: "recruiter-user-id",
+    role: "recruiter",
+    isEmailVerified: false,
+  };
+  state.usersByEmail.set("recruiter@example.com", recruiterUser);
+  state.recruiterProfile = {
+    firstName: "Asha",
+    companyName: "Acme & Co.",
+  };
+
+  await sendOtp({
+    email: "recruiter@example.com",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+
+  assert.deepEqual(state.recruiterProfileLookups, ["recruiter-user-id"]);
+  assert.deepEqual(state.sentEmails[0].registrationDetails, {
+    type: "recruiter",
+    firstName: "Asha",
+    companyName: "Acme & Co.",
+  });
+  assert.equal(state.sentEmails[0].expiryMinutes, 10);
+  assert.match(state.sentEmails[0].otp, /^\d{6}$/);
+});
+
+test("student registration OTP includes the student's full name", async () => {
+  state.usersByEmail.set("student@example.com", {
+    _id: "student-user-id",
+    role: "candidate",
+    isEmailVerified: false,
+  });
+  state.candidateProfile = {
+    firstName: "Asha",
+    lastName: "Rao",
+  };
+
+  await sendOtp({
+    email: "student@example.com",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+
+  assert.deepEqual(state.candidateProfileLookups, ["student-user-id"]);
+  assert.deepEqual(state.sentEmails[0].registrationDetails, {
+    type: "student",
+    studentName: "Asha Rao",
+  });
+  assert.equal(state.sentEmails[0].expiryMinutes, 10);
+  assert.match(state.sentEmails[0].otp, /^\d{6}$/);
 });
 
 test("email change OTP schemas require an email and accept the current-email purpose", () => {

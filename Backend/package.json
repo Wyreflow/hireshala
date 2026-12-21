@@ -55,5 +55,10 @@
   "overrides": {
     "glob": "^15.0.8",
     "minimatch": "^11.0.18"
+  },
+  "allowScripts": {
+    "@scarf/scarf": false,
+    "bcrypt": true,
+    "unrs-resolver@1.12.2": true
   }
 }

@@ -5,7 +5,10 @@ import logger from "../../../config/logger.config.js";
 
 import { generateOTP } from "../../../utils/generateOtp.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
+import { ROLES } from "../../../constants/roles.constant.js";
 import { sendOtpEmail } from "../../../services/email.service.js";
+import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
+import { findRecruiterByUserId } from "../../recruiter/repositories/recruiter.repository.js";
 
 import {
   findUserByEmailWithoutPassword,
@@ -49,6 +52,50 @@ const validateOtpRequest = (purpose, user) => {
   throwIfEmailAlreadyRegistered(purpose, user);
 };
 
+const getRegistrationEmailDetails = async (user, purpose) => {
+  if (purpose !== OTP_PURPOSE.REGISTER || !user) {
+    return null;
+  }
+
+  if (user.role === ROLES.RECRUITER) {
+    const recruiter = await findRecruiterByUserId(user._id);
+    if (!recruiter?.firstName?.trim() || !recruiter?.companyName?.trim()) {
+      throw new ApiError(
+        409,
+        "Recruiter profile details are required before requesting a registration OTP.",
+      );
+    }
+
+    return {
+      type: "recruiter",
+      firstName: recruiter.firstName,
+      companyName: recruiter.companyName,
+    };
+  }
+
+  if ([ROLES.CANDIDATE, ROLES.STUDENT].includes(user.role)) {
+    const candidate = await findCandidateByUserId(user._id);
+    const studentName = [candidate?.firstName, candidate?.lastName]
+      .filter((name) => typeof name === "string" && name.trim())
+      .map((name) => name.trim())
+      .join(" ");
+
+    if (!studentName) {
+      throw new ApiError(
+        409,
+        "Student profile details are required before requesting a registration OTP.",
+      );
+    }
+
+    return {
+      type: "student",
+      studentName,
+    };
+  }
+
+  return null;
+};
+
 const logPhoneOtp = (purpose) => {
   logger.info("[SMS MOCK] Phone OTP generated successfully", { purpose });
 };
@@ -75,7 +122,14 @@ const sendEmailChangeOtp = async (identifier, otp, purpose, expiryMinutes) => {
   logger.info("OTP sent successfully", { purpose });
 };
 
-const deliverOtp = async ({ identifier, isPhoneOtp, otp, purpose, expiryMinutes }) => {
+const deliverOtp = async ({
+  identifier,
+  isPhoneOtp,
+  otp,
+  purpose,
+  expiryMinutes,
+  registrationDetails,
+}) => {
   if (isPhoneOtp) {
     logPhoneOtp(purpose);
     return;
@@ -86,7 +140,7 @@ const deliverOtp = async ({ identifier, isPhoneOtp, otp, purpose, expiryMinutes 
     return;
   }
 
-  sendOtpEmail(identifier, otp, expiryMinutes).catch((error) => {
+  sendOtpEmail(identifier, otp, expiryMinutes, registrationDetails).catch((error) => {
     logger.error("Failed to send OTP email in background", {
       purpose,
       error: error.message,
@@ -109,6 +163,7 @@ export const sendOtp = async ({ email, phone, purpose }) => {
       ? null
       : await findUserByEmailWithoutPassword(identifier);
     validateOtpRequest(purpose, user);
+    const registrationDetails = await getRegistrationEmailDetails(user, purpose);
 
     const otp = generateOTP();
     const otpHash = await bcrypt.hash(otp, 10);
@@ -122,7 +177,14 @@ export const sendOtp = async ({ email, phone, purpose }) => {
     });
 
     const expiryMinutes = purpose === OTP_PURPOSE.REGISTER ? 10 : 5;
-    await deliverOtp({ identifier, isPhoneOtp, otp, purpose, expiryMinutes });
+    await deliverOtp({
+      identifier,
+      isPhoneOtp,
+      otp,
+      purpose,
+      expiryMinutes,
+      registrationDetails,
+    });
 
     return true;
   } catch (error) {
