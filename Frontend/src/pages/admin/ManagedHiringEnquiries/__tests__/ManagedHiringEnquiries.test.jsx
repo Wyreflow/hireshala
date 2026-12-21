@@ -31,6 +31,12 @@ vi.mock("react-hot-toast", () => ({ default: h.toast }));
 vi.mock("../constants", () => ({
   CANDIDATE_TYPE_LABELS: { FRESHER: "Fresher", EXPERIENCED: "Experienced" },
   EXPERIENCE_LABELS: { FRESHER: "Fresher", ONE_TO_THREE: "1-3 years" },
+  HIRING_MODEL_LABELS: {
+    PERMANENT_RECRUITMENT: "Permanent Recruitment – 12%",
+    BULK_HIRING: "Bulk Hiring – ₹6,000 per joining",
+    EXECUTIVE_SEARCH: "Executive Search – 20%",
+    RPO: "RPO – Custom Pricing",
+  },
   HIRING_TYPE_LABELS: { FULL_TIME: "Full Time", INTERNSHIP: "Internship" },
   STATUS_LABELS: { NEW: "New", CONTACTED: "Contacted", CLOSED: "Closed" },
   TIMELINE_LABELS: { IMMEDIATE: "Immediate", ONE_MONTH: "Within 1 month" },
@@ -168,6 +174,24 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 describe("CompanyEnquiries (Managed Hiring)", () => {
   describe("initial load & mapping", () => {
+    it("maps free-text experienceRequired verbatim and maps hiringModel separately from hiringType", async () => {
+      const custom = raw("custom", {
+        hiring: {
+          hiringType: ["FULL_TIME"],
+          hiringModel: "EXECUTIVE_SEARCH",
+          experienceRequired: "3 years in React.js",
+        },
+      });
+      await loadWith([custom]);
+
+      expect(captured.table.enquiries[0]).toMatchObject({
+        hiringType: "Full Time",
+        hiringModelEnum: "EXECUTIVE_SEARCH",
+        hiringModel: "Executive Search – 20%",
+        experienceRequired: "3 years in React.js",
+      });
+    });
+
     it("shows loading first, then maps and displays enquiries", async () => {
       h.getAll.mockResolvedValue(ok([A]));
       render(<CompanyEnquiries />);
@@ -755,12 +779,14 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
 
       const [filename, headers, rows] = h.exportToCsv.mock.calls[0];
       expect(filename).toBe("managed-hiring-enquiries-2026-06-15.csv");
-      expect(headers).toHaveLength(20);
+      expect(headers).toHaveLength(21);
+      expect(headers[11]).toBe("Hiring Model");
       expect(rows).toHaveLength(3);
       expect(rows[0][0]).toBe(1);
       expect(rows[0][1]).toBe("Co a");
-      expect(rows[0][18]).toBe("New");
-      expect(rows[0][19]).toBe("Notes");
+      expect(rows[0][11]).toBe("—");
+      expect(rows[0][19]).toBe("New");
+      expect(rows[0][20]).toBe("Notes");
       expect(h.toast.success).toHaveBeenCalledWith(
         "Managed hiring enquiries exported successfully"
       );
@@ -774,8 +800,8 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       await exportCsv();
       await waitFor(() => expect(h.exportToCsv).toHaveBeenCalled());
       const row = h.exportToCsv.mock.calls[0][2][0];
-      expect(row[18]).toBe("WEIRD");
-      expect(row[19]).toBe("");
+      expect(row[19]).toBe("WEIRD");
+      expect(row[20]).toBe("");
     });
 
     it("sends the active status filter to the API", async () => {

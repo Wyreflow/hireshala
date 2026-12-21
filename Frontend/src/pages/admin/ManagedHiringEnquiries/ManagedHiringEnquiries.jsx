@@ -13,6 +13,7 @@ import {
 import {
   CANDIDATE_TYPE_LABELS,
   EXPERIENCE_LABELS,
+  HIRING_MODEL_LABELS,
   HIRING_TYPE_LABELS,
   STATUS_LABELS,
   TIMELINE_LABELS,
@@ -80,9 +81,10 @@ const toArray = (value) => {
   return value ? [value] : [];
 };
 
-const labelFor = (value, labels, fallback = "—") => {
+const labelFor = (value, labels, fallback = "—", formatUnknown = true) => {
   if (!value) return fallback;
-  return labels[value] || String(value).replaceAll("_", " ");
+  if (labels && labels[value]) return labels[value];
+  return formatUnknown ? String(value).replaceAll("_", " ") : String(value);
 };
 
 const toDateParts = (value) => {
@@ -126,6 +128,8 @@ const mapEnquiry = (raw = {}) => {
       hiringTypeEnums
         .map((type) => labelFor(type, HIRING_TYPE_LABELS))
         .join(", ") || "—",
+    hiringModelEnum: hiring.hiringModel || "",
+    hiringModel: labelFor(hiring.hiringModel, HIRING_MODEL_LABELS),
     jobRole: hiring.jobRole || "—",
     openings: hiring.numberOfOpenings ?? "—",
     jobLocationEnums,
@@ -138,7 +142,9 @@ const mapEnquiry = (raw = {}) => {
         .join(", ") || "—",
     experienceRequired: labelFor(
       hiring.experienceRequired,
-      EXPERIENCE_LABELS
+      EXPERIENCE_LABELS,
+      "—",
+      false
     ),
     salaryRange: hiring.salaryRange || "—",
     timeline: labelFor(
@@ -633,6 +639,7 @@ export default function CompanyEnquiries() {
         "Country",
         "Enquiry Date",
         "Hiring Type",
+        "Hiring Model",
         "Candidate Type",
         "Job Role",
         "No. of Openings",
@@ -656,6 +663,7 @@ export default function CompanyEnquiries() {
         enquiry.country,
         enquiry.enquiryDate,
         enquiry.hiringType,
+        enquiry.hiringModel || "—",
         enquiry.candidateType,
         enquiry.jobRole,
         enquiry.openings,

@@ -152,6 +152,9 @@ export default function CompanyEnquiriesTable({
                 Hiring Type
               </th>
               <th className="py-3 px-3 whitespace-nowrap">
+                Hiring Model
+              </th>
+              <th className="py-3 px-3 whitespace-nowrap">
                 Candidate Type
               </th>
               <th className="py-3 px-3 whitespace-nowrap">
@@ -185,7 +188,7 @@ export default function CompanyEnquiriesTable({
             {isLoading ? (
               <tr>
                 <td
-                  colSpan={18}
+                  colSpan={19}
                   className="py-12 text-center text-slate-500 text-xs sm:text-sm"
                 >
                   <span className="inline-flex items-center gap-2">
@@ -200,7 +203,7 @@ export default function CompanyEnquiriesTable({
             ) : error ? (
               <tr>
                 <td
-                  colSpan={18}
+                  colSpan={19}
                   className="py-12 text-center text-xs sm:text-sm"
                 >
                   <p className="text-rose-600 font-medium">{error}</p>
@@ -218,7 +221,7 @@ export default function CompanyEnquiriesTable({
             ) : enquiries.length === 0 ? (
               <tr>
                 <td
-                  colSpan={18}
+                  colSpan={19}
                   className="py-12 text-center text-slate-400 text-xs sm:text-sm"
                 >
                   {emptyMessage}
@@ -301,6 +304,11 @@ export default function CompanyEnquiriesTable({
                   {/* HIRING TYPE */}
                   <td className="px-3 py-2.5 whitespace-nowrap">
                     {renderHiringTypes(row)}
+                  </td>
+
+                  {/* HIRING MODEL */}
+                  <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap font-normal">
+                    {row.hiringModel || "—"}
                   </td>
 
                   {/* CANDIDATE TYPE */}

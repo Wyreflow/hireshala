@@ -96,10 +96,11 @@ const rawEnquiry = {
   },
   hiring: {
     hiringType: ["FULL_TIME"],
+    hiringModel: "PERMANENT_RECRUITMENT",
     jobRole: "Engineer",
     numberOfOpenings: 5,
     jobLocation: ["REMOTE"],
-    experienceRequired: "2-5_YEARS",
+    experienceRequired: "3 years in React.js",
     salaryRange: "10-15 LPA",
     expectedTimeline: "WITHIN_30_DAYS",
     jobDetails: "Hiring engineers",
@@ -119,11 +120,12 @@ const row = {
   enquiryDate: "20-11-2026",
   hiringTypes: ["Full-time"],
   hiringType: "Full-time",
+  hiringModel: "Permanent Recruitment – 12%",
   candidateType: "Fresher",
   jobRole: "Engineer",
   openings: 5,
   jobLocation: "Remote",
-  experienceRequired: "2–5 years",
+  experienceRequired: "3 years in React.js",
   salaryRange: "10-15 LPA",
   timeline: "Within 30 days",
   status: "NEW",
@@ -270,6 +272,8 @@ describe("managed hiring detail modal", () => {
     );
 
     expect(screen.getAllByText("Acme Corp").length).toBeGreaterThan(0);
+    expect(screen.getByText("Permanent Recruitment – 12%")).toBeInTheDocument();
+    expect(screen.getByText("3 years in React.js")).toBeInTheDocument();
     expect(screen.getByText("acme.test")).toBeInTheDocument();
     expect(screen.getByText("Details unavailable")).toBeInTheDocument();
 

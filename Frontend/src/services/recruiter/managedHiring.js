@@ -1,6 +1,7 @@
 
 import API from "../../utils/api";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
+import { HIRING_MODEL_VALUE_BY_LABEL } from "../../constants/managedHiring";
 
 const mapValues = (value, mapping) => {
   const values = Array.isArray(value)
@@ -34,13 +35,6 @@ export async function submitManagedHiring(payload) {
       Hybrid: "HYBRID",
     };
 
-    const experienceMap = {
-      "Fresher (0 Years)": "FRESHER",
-      "1-2 Years": "1-2_YEARS",
-      "2-5 Years": "2-5_YEARS",
-      "5+ Years": "5_PLUS_YEARS",
-    };
-
     const timelineMap = {
       "Immediate (Within 7 Days)": "WITHIN_7_DAYS",
       "Within 15 Days": "WITHIN_15_DAYS",
@@ -57,11 +51,13 @@ export async function submitManagedHiring(payload) {
       ...payload,
       companyWebsite: normalizedWebsite,
       hiringType: mapValues(payload.hiringType, hiringTypeMap),
+      hiringModel:
+        HIRING_MODEL_VALUE_BY_LABEL[payload.hiringModel] ||
+        payload.hiringModel ||
+        "",
       candidateType: mapValues(payload.candidateType, candidateTypeMap),
       jobLocation: mapValues(payload.jobLocation, jobLocationMap),
-      experienceRequired:
-        experienceMap[payload.experienceRequired] ||
-        payload.experienceRequired,
+      experienceRequired: String(payload.experienceRequired ?? "").trim(),
       expectedHiringTimeline:
         timelineMap[payload.expectedHiringTimeline] ||
         payload.expectedHiringTimeline,

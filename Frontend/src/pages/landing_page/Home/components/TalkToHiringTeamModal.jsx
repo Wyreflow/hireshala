@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { X, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { submitManagedHiring } from "../../../../services/recruiter/managedHiring";
+import { HIRING_MODEL_OPTIONS } from "../../../../constants/managedHiring";
 import Select from "../../../../components/Common_ui/Select/Select";
 import MultiSelect from "../../../../components/Common_ui/Select/MultiSelect";
 
@@ -16,6 +17,7 @@ const INITIAL_FORM = {
   country: "",
   jobRole: "",
   hiringType: [],
+  hiringModel: "",
   candidateType: [],
   numberOfOpenings: "",
   jobLocation: [],
@@ -158,6 +160,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     if (isMultiEmpty(f.jobLocation)) errs.jobLocation = "Please select at least one location type";
     if (!f.salaryRange.trim()) errs.salaryRange = "Salary / Stipend Range is required";
     if (!f.hiringTimeline) errs.hiringTimeline = "Please select expected hiring timeline";
+    if (!f.hiringModel) errs.hiringModel = "Please select a hiring model";
 
     if (!f.jobDetails.trim()) {
   errs.jobDetails = "Hiring Requirement / Job Details are required";
@@ -204,9 +207,10 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
         jobLocation: Array.isArray(formData.jobLocation)
           ? formData.jobLocation.join(", ")
           : (formData.jobLocation || ""),
-        experienceRequired: formData.experienceRequired || "Fresher (0 Years)",
+        experienceRequired: (formData.experienceRequired || "").trim(),
         salaryRange: (formData.salaryRange || "").trim(),
         expectedHiringTimeline: formData.hiringTimeline || "Within 30 Days",
+        hiringModel: formData.hiringModel || "",
         hiringRequirement: (formData.jobDetails || "").trim(),
       };
 
@@ -311,9 +315,10 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                 <MultiSelect label="Candidate Type" placeholder="Select candidate type" required options={["Fresher", "Experienced", "Both"]} selectedValues={formData.candidateType} error={errors.candidateType} onToggle={(opt) => handleChipToggle("candidateType", opt)} searchable={false} />
                 <InputField label="Number of Openings" name="numberOfOpenings" placeholder="e.g. 10" required value={formData.numberOfOpenings} error={errors.numberOfOpenings} onChange={handleChange} />
                 <MultiSelect label="Job Location" placeholder="Select job location" required options={["On-site", "Remote", "Hybrid"]} selectedValues={formData.jobLocation} error={errors.jobLocation} onToggle={(opt) => handleChipToggle("jobLocation", opt)} searchable={false} />
-                <Select label="Experience Required" name="experienceRequired" options={["Fresher (0 Years)", "1-2 Years", "2-5 Years", "5+ Years"]} value={formData.experienceRequired} error={errors.experienceRequired} onChange={(val) => handleChange({ target: { name: "experienceRequired", value: val } })} placeholder="Select experience required" searchable={false} />
+                <InputField label="Experience Required" name="experienceRequired" placeholder="e.g. 2–5 years" value={formData.experienceRequired} error={errors.experienceRequired} onChange={handleChange} maxLength={100} />
                 <InputField label="Salary / Stipend Range" name="salaryRange" placeholder="e.g. ₹20,000–₹30,000 / month" required value={formData.salaryRange} error={errors.salaryRange} onChange={handleChange} />
                 <Select label="Expected Hiring Timeline" name="hiringTimeline" required options={["Immediate (Within 7 Days)", "Within 15 Days", "Within 30 Days", "More than 30 Days"]} value={formData.hiringTimeline} error={errors.hiringTimeline} onChange={(val) => handleChange({ target: { name: "hiringTimeline", value: val } })} placeholder="Select expected hiring timeline" searchable={false} />
+                <Select label="Hiring Model" name="hiringModel" required options={HIRING_MODEL_OPTIONS} value={formData.hiringModel} error={errors.hiringModel} onChange={(val) => handleChange({ target: { name: "hiringModel", value: val } })} placeholder="Select hiring model" searchable={false} className="sm:col-span-2" />
 
                 {/* Textarea */}
                 <div className="sm:col-span-2">
