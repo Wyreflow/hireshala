@@ -34,17 +34,26 @@ const formatRecruiterTicket = (t, index) => {
     .filter(Boolean)
     .join(" ");
 
+  const recruiterObj =
+    t.recruiterId && typeof t.recruiterId === "object" ? t.recruiterId : null;
   const rawRecruiterId =
-    t.recruiterId?._id ||
+    recruiterObj?._id ||
     (typeof t.recruiterId === "string" ? t.recruiterId : "");
-  const recruiterUniqueId = rawRecruiterId
-    ? `HSR${String(rawRecruiterId).slice(-6).toUpperCase()}`
-    : t.ticketNumber || `HSR-TKT${index + 1}`;
+  const resolvedRecruiterId =
+    recruiterObj?.uniqueId ||
+    recruiterObj?.recruiterUniqueId ||
+    (rawRecruiterId ? `HSR${String(rawRecruiterId).slice(-6).toUpperCase()}` : "—");
+  const resolvedTicketId =
+    t.ticketNumber ||
+    t.ticketId ||
+    (t._id ? `TKT-${String(t._id).slice(-6).toUpperCase()}` : `HSR-TKT${index + 1}`);
 
   return {
     id: t._id,
     sNo: index + 1,
-    uniqueId: recruiterUniqueId,
+    ticketId: resolvedTicketId,
+    recruiterId: resolvedRecruiterId,
+    uniqueId: resolvedRecruiterId,
     recruiterName:
       fullName || t.recruiterId?.name || t.recruiterId?.fullName || "Recruiter",
     companyName: t.recruiterId?.companyName || "—",
@@ -159,7 +168,8 @@ export default function RecruiterEnquiries() {
       // General Search Filter
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase().trim();
-        const matchesId = item.uniqueId?.toLowerCase().includes(term);
+        const matchesTicketId = item.ticketId?.toLowerCase().includes(term);
+        const matchesRecruiterId = (item.recruiterId || item.uniqueId)?.toLowerCase().includes(term);
         const matchesName = item.recruiterName?.toLowerCase().includes(term);
         const matchesCompany = item.companyName?.toLowerCase().includes(term);
         const matchesEmail = item.email?.toLowerCase().includes(term);
@@ -168,7 +178,8 @@ export default function RecruiterEnquiries() {
         const matchesCategory = item.category?.toLowerCase().includes(term);
 
         if (
-          !matchesId &&
+          !matchesTicketId &&
+          !matchesRecruiterId &&
           !matchesName &&
           !matchesCompany &&
           !matchesEmail &&
@@ -270,7 +281,7 @@ export default function RecruiterEnquiries() {
         const res = await updateTicketStatus(id, backendStatus);
         if (res?.success) {
           toast.success(
-            `Enquiry ${currentItem.uniqueId} marked as ${nextStatus}`
+            `Enquiry ${currentItem.ticketId || currentItem.recruiterId || currentItem.uniqueId} marked as ${nextStatus}`
           );
         } else {
           toast.error(res?.message || "Failed to update status on server");
@@ -297,6 +308,7 @@ export default function RecruiterEnquiries() {
       "S.No",
       "Ticket ID",
       "Recruiter Name",
+      "Recruiter ID",
       "Company Name",
       "Email",
       "Mobile",
@@ -308,8 +320,9 @@ export default function RecruiterEnquiries() {
     ];
     const rows = filteredEnquiries.map((e, idx) => [
       idx + 1,
-      e.uniqueId || "",
+      e.ticketId || "",
       e.recruiterName || "",
+      e.recruiterId || e.uniqueId || "",
       e.companyName || "",
       e.email || "",
       e.mobile || "",

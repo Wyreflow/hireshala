@@ -1,10 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import RecruiterEnquiriesTable from '../components/RecruiterEnquiriesTable';
+import RecruiterEnquiryModal from '../components/RecruiterEnquiryModal';
 
 const mockEnquiry = {
   id: 'enq-1',
-  uniqueId: 'ENQ-001',
+  ticketId: 'TKT-2026-001',
+  recruiterId: 'HSR000111',
+  uniqueId: 'HSR000111',
   recruiterName: 'John Doe',
   companyName: 'Acme Corp',
   email: 'john@acme.com',
@@ -44,7 +47,13 @@ describe('RecruiterEnquiriesTable', () => {
       />
     );
 
-    expect(screen.getByText('ENQ-001')).toBeTruthy();
+    const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
+    expect(headers.slice(0, 4)).toEqual(['S.No.', 'Ticket ID', 'Recruiter Name', 'Recruiter ID']);
+    expect(screen.queryByText('Unique ID')).toBeNull();
+    const ticketCell = screen.getByText('TKT-2026-001');
+    expect(ticketCell.className).toContain('font-bold');
+    expect(ticketCell.className).toContain('text-[#2563EB]');
+    expect(screen.getByText('HSR000111')).toBeTruthy();
     expect(screen.getByText('John Doe')).toBeTruthy();
     expect(screen.getByText('Acme Corp')).toBeTruthy();
     expect(screen.getByText('Job Posting')).toBeTruthy();
@@ -52,6 +61,20 @@ describe('RecruiterEnquiriesTable', () => {
     const viewBtn = screen.getByText('View Details');
     fireEvent.click(viewBtn);
     expect(handleViewDetails).toHaveBeenCalledWith(mockEnquiry);
+  });
+
+  it('shows Ticket ID and Recruiter ID in the enquiry details modal', () => {
+    render(
+      <RecruiterEnquiryModal
+        isOpen
+        onClose={vi.fn()}
+        enquiry={mockEnquiry}
+        onToggleStatus={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('TKT-2026-001')).toBeTruthy();
+    expect(screen.getByText('Recruiter ID: HSR000111')).toBeTruthy();
   });
 
   it('handles default props without crashing', () => {

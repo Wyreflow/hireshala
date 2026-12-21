@@ -2,6 +2,30 @@ import { memo } from "react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
 
+const TABLE_HEADERS = [
+  { label: "S.No.", className: "py-3 px-3.5 w-14" },
+  { label: "Ticket ID" },
+  { label: "Recruiter Name" },
+  { label: "Recruiter ID" },
+  { label: "Company Name" },
+  { label: "Email ID" },
+  { label: "Mobile No." },
+  { label: "Designation" },
+  { label: "Enquiry Date" },
+  { label: "Category" },
+  { label: "Subject" },
+  { label: "Status" },
+  { label: "Action", className: "py-3 px-3.5 text-right pr-5" },
+];
+
+const getLeadCells = (item, displayIndex) => [
+  { key: "sNo", value: displayIndex, className: "text-[#334155] font-normal" },
+  { key: "ticketId", value: item.ticketId || "—", className: "font-bold text-[#2563EB] whitespace-nowrap" },
+  { key: "recruiterName", value: item.recruiterName, className: "font-normal text-[#0F172A]" },
+  { key: "recruiterId", value: item.recruiterId || item.uniqueId || "—", className: "font-normal text-[#0F172A] whitespace-nowrap" },
+  { key: "companyName", value: item.companyName, className: "font-normal text-[#334155]" },
+];
+
 const RecruiterEnquiriesTable = ({
   enquiries = [],
   totalItems = 0,
@@ -30,7 +54,7 @@ const RecruiterEnquiriesTable = ({
     if (isLoading) {
       return (
         <tr>
-          <td colSpan={12} className="py-12 text-center text-xs text-[#94A3B8]">
+          <td colSpan={13} className="py-12 text-center text-xs text-[#94A3B8]">
             <div className="flex items-center justify-center gap-2">
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
               <span>Loading recruiter enquiries...</span>
@@ -43,7 +67,7 @@ const RecruiterEnquiriesTable = ({
     if (enquiries.length === 0) {
       return (
         <tr>
-          <td colSpan={12} className="py-12 text-center text-xs text-[#94A3B8]">
+          <td colSpan={13} className="py-12 text-center text-xs text-[#94A3B8]">
             No recruiter enquiries found matching your criteria.
           </td>
         </tr>
@@ -61,25 +85,11 @@ const RecruiterEnquiriesTable = ({
               key={item.id || item.uniqueId || index}
               className="hover:bg-slate-50/50 transition-colors"
             >
-              {/* S.No */}
-              <td className="py-3 px-3.5 text-xs text-[#334155] font-normal">
-                {displayIndex}
-              </td>
-
-              {/* Unique ID */}
-              <td className="py-3 px-3.5 text-xs font-normal text-[#0F172A]">
-                {item.uniqueId}
-              </td>
-
-              {/* Recruiter Name */}
-              <td className="py-3 px-3.5 text-xs font-normal text-[#0F172A]">
-                {item.recruiterName}
-              </td>
-
-              {/* Company Name */}
-              <td className="py-3 px-3.5 text-xs font-normal text-[#334155]">
-                {item.companyName}
-              </td>
+              {getLeadCells(item, displayIndex).map((cell) => (
+                <td key={cell.key} className={`py-3 px-3.5 text-xs ${cell.className}`}>
+                  {cell.value}
+                </td>
+              ))}
 
               {/* Email ID */}
               <td className="py-3 px-3.5 text-xs font-normal text-[#64748B]">
@@ -179,18 +189,11 @@ const RecruiterEnquiriesTable = ({
         <table className="w-full text-left border-collapse min-w-[1250px]">
           <thead>
             <tr className="bg-white border-b border-[#F1F5F9] text-[11px] font-semibold text-[#475569] uppercase tracking-wider select-none">
-              <th className="py-3 px-3.5 w-14">S.No.</th>
-              <th className="py-3 px-3.5">Unique ID</th>
-              <th className="py-3 px-3.5">Recruiter Name</th>
-              <th className="py-3 px-3.5">Company Name</th>
-              <th className="py-3 px-3.5">Email ID</th>
-              <th className="py-3 px-3.5">Mobile No.</th>
-              <th className="py-3 px-3.5">Designation</th>
-              <th className="py-3 px-3.5">Enquiry Date</th>
-              <th className="py-3 px-3.5">Category</th>
-              <th className="py-3 px-3.5">Subject</th>
-              <th className="py-3 px-3.5">Status</th>
-              <th className="py-3 px-3.5 text-right pr-5">Action</th>
+              {TABLE_HEADERS.map((col) => (
+                <th key={col.label} className={col.className || "py-3 px-3.5"}>
+                  {col.label}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F1F5F9]">
