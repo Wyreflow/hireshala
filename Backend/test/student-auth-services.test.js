@@ -103,26 +103,29 @@ mock.module(new URL("../src/modules/auth/models/user.model.js", import.meta.url)
   },
 });
 
-mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.js", import.meta.url).href, {
-  defaultExport: {
-    createCandidate: async (candidate) => {
-      state.candidateCreates.push(candidate);
-      if (state.candidateError) throw state.candidateError;
-      return candidate;
-    },
-    findCandidateByUserId: async () => {
-      if (state.findCandidateError) throw state.findCandidateError;
-      return state.candidate;
-    },
-    createCandidateProfile: async (candidate) => candidate,
-    findByUserId: async () => null,
-    getProfile: async () => null,
-    updateSection: async () => null,
-    updateProfileStatus: async () => null,
-    updateResume: async () => null,
-    removeResume: async () => null,
-    getDashboardData: async () => null,
+const candidateRepoStub = {
+  createCandidate: async (candidate) => {
+    state.candidateCreates.push(candidate);
+    if (state.candidateError) throw state.candidateError;
+    return candidate;
   },
+  findCandidateByUserId: async () => {
+    if (state.findCandidateError) throw state.findCandidateError;
+    return state.candidate;
+  },
+  createCandidateProfile: async (candidate) => candidate,
+  findByUserId: async () => null,
+  getProfile: async () => null,
+  updateSection: async () => null,
+  updateProfileStatus: async () => null,
+  updateResume: async () => null,
+  removeResume: async () => null,
+  getDashboardData: async () => null,
+};
+
+mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.js", import.meta.url).href, {
+  defaultExport: candidateRepoStub,
+  namedExports: candidateRepoStub,
 });
 
 mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
