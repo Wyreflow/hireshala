@@ -34,6 +34,27 @@ vi.mock("react-hot-toast", () => ({
 import MyProfile from "../MyProfile";
 import WorkExperience from "../../Onboarding/steps/WorkExperience";
 
+const buildExperienceBlock = (workingExperience) => ({
+  workingExperience,
+  totalExperience: workingExperience,
+  hasInternshipExperience: false,
+  internshipExperiences: [],
+  hasFullTimeExperience: false,
+  fullTimeExperiences: [],
+});
+
+const renderWorkExperienceFromProfile = () =>
+  render(
+    <MemoryRouter
+      initialEntries={[{ pathname: "/work-experience", state: { from: "/profile" } }]}
+    >
+      <Routes>
+        <Route path="/work-experience" element={<WorkExperience />} />
+        <Route path="/student/profile" element={<div>Student Profile Page</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
 describe("Student Profile & WorkExperience synchronization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -94,17 +115,19 @@ describe("Student Profile & WorkExperience synchronization", () => {
     expect(await screen.findByText("Do you have Internship Experience?")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Fresher" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Experienced" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Student" })).not.toBeChecked();
 
     const internshipRadios = document.querySelectorAll('input[name="internship"]');
-    const fulltimeRadios = document.querySelectorAll('input[name="fulltime"]');
+    expect(internshipRadios).toHaveLength(2);
     expect(internshipRadios[1]).toBeChecked();
-    expect(fulltimeRadios[1]).toBeChecked();
     expect(screen.queryByText("Years of Experience")).not.toBeInTheDocument();
 
     fireEvent.click(internshipRadios[0]);
     expect(screen.getByLabelText("Company / Organization Name")).toBeInTheDocument();
-    fireEvent.click(fulltimeRadios[0]);
-    expect(screen.getAllByLabelText("Company / Organization Name")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Student" }));
+    expect(screen.getByRole("radio", { name: "Student" })).toBeChecked();
+    expect(screen.getByText("Do you have Internship Experience?")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "Experienced" }));
     expect(screen.getByText("Years of Experience")).toBeInTheDocument();
@@ -117,20 +140,40 @@ describe("Student Profile & WorkExperience synchronization", () => {
     expect(screen.getByLabelText("Currently Working")).toBeInTheDocument();
   });
 
+  it("submits College student workingExperience when Student is selected and restores Student on reload", async () => {
+    mockGetCandidateProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: { experience: buildExperienceBlock("College student") },
+      },
+    });
+    mockUpdateCandidateExperience.mockResolvedValue({
+      success: true,
+      data: { profileCompletionPercentage: 100 },
+    });
+
+    renderWorkExperienceFromProfile();
+
+    await waitFor(() => {
+      expect(screen.getByRole("radio", { name: "Student" })).toBeChecked();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateCandidateExperience).toHaveBeenCalledWith(
+        buildExperienceBlock("College student")
+      );
+    });
+
+    expect(await screen.findByText("Student Profile Page")).toBeInTheDocument();
+  });
+
   it("commits pending full-time experience entry on Save & Continue and returns to /student/profile", async () => {
     mockGetCandidateProfile.mockResolvedValue({
       success: true,
       data: {
-        data: {
-          experience: {
-            workingExperience: "1 year",
-            totalExperience: "1 year",
-            hasInternshipExperience: false,
-            internshipExperiences: [],
-            hasFullTimeExperience: false,
-            fullTimeExperiences: [],
-          },
-        },
+        data: { experience: buildExperienceBlock("1 year") },
       },
     });
     mockUpdateCandidateExperience.mockResolvedValue({
@@ -138,16 +181,7 @@ describe("Student Profile & WorkExperience synchronization", () => {
       data: { profileCompletionPercentage: 80 },
     });
 
-    render(
-      <MemoryRouter
-        initialEntries={[{ pathname: "/work-experience", state: { from: "/profile" } }]}
-      >
-        <Routes>
-          <Route path="/work-experience" element={<WorkExperience />} />
-          <Route path="/student/profile" element={<div>Student Profile Page</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderWorkExperienceFromProfile();
 
     expect(await screen.findByText("0–1 Years")).toBeInTheDocument();
 

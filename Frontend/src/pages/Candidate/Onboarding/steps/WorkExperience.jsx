@@ -57,14 +57,24 @@ const ExperienceChoice = ({
   </div>
 );
 
-const isFresherExperience = (value) => {
-  if (!value) return true;
+const NON_EXPERIENCED_LABELS = {
+  fresher: "Fresher",
+  student: "College student",
+};
+
+const resolveCandidateType = (value) => {
+  if (!value) return "fresher";
   const normalizedValue = String(value).trim().toLowerCase();
-  return (
+  if (normalizedValue.includes("student") || normalizedValue.includes("college")) {
+    return "student";
+  }
+  if (
     normalizedValue.includes("fresher") ||
-    normalizedValue.includes("college student") ||
     ["0", "0 years", "0-1 years"].includes(normalizedValue)
-  );
+  ) {
+    return "fresher";
+  }
+  return "experienced";
 };
 
 const WorkExperience = () => {
@@ -79,16 +89,18 @@ const WorkExperience = () => {
   );
 
   const savedWorkingExperience = savedExperienceData?.workingExperience || "";
-  const initialCandidateType =
-    savedExperienceData?.candidateType ||
-    (isFresherExperience(savedWorkingExperience) ? "fresher" : "experienced");
+  const initialCandidateType = ["fresher", "experienced", "student"].includes(
+    savedExperienceData?.candidateType
+  )
+    ? savedExperienceData.candidateType
+    : resolveCandidateType(savedWorkingExperience);
   const [candidateType, setCandidateType] = useState(initialCandidateType);
 
   // =========================================================
   // WORKING EXPERIENCE DROPDOWN
   // =========================================================
   const [workingExperience, setWorkingExperience] = useState(() =>
-    initialCandidateType === "fresher"
+    initialCandidateType !== "experienced"
       ? ""
       : normalizeWorkingExperience(savedWorkingExperience)
   );
@@ -151,10 +163,12 @@ const WorkExperience = () => {
             "";
 
           if (isMounted) {
-            const isFresher = isFresherExperience(savedWorkingExp);
-            setCandidateType(isFresher ? "fresher" : "experienced");
+            const resolvedType = resolveCandidateType(savedWorkingExp);
+            setCandidateType(resolvedType);
             setWorkingExperience(
-              isFresher ? "" : normalizeWorkingExperience(savedWorkingExp),
+              resolvedType === "experienced"
+                ? normalizeWorkingExperience(savedWorkingExp)
+                : "",
             );
           }
 
@@ -269,18 +283,7 @@ const WorkExperience = () => {
       setInternshipError("");
     }
 
-    if (hasWorkExperience === null) {
-      setWorkExperienceError("Please select Yes or No.");
-      valid = false;
-    } else if (hasWorkExperience === true && resolvedExperiences.length === 0) {
-      setWorkExperienceError(
-        "Please add at least one full-time work experience.",
-      );
-      valid = false;
-    } else {
-      setWorkExperienceError("");
-    }
-
+    setWorkExperienceError("");
     return valid;
   };
 
@@ -288,15 +291,15 @@ const WorkExperience = () => {
   // SAVE + CONTINUE
   // =========================================================
   const onSubmit = async () => {
+    const isNonExperienced =
+      candidateType === "fresher" || candidateType === "student";
+
     const internshipCommit =
-      candidateType === "fresher" &&
-      hasInternship === true &&
-      internshipCommitRef.current
+      isNonExperienced && hasInternship === true && internshipCommitRef.current
         ? internshipCommitRef.current()
         : { ok: true, items: internships };
     const fullTimeCommit =
-      (candidateType === "experienced" || hasWorkExperience === true) &&
-      fullTimeCommitRef.current
+      candidateType === "experienced" && fullTimeCommitRef.current
         ? fullTimeCommitRef.current()
         : { ok: true, items: experiences };
 
@@ -305,15 +308,13 @@ const WorkExperience = () => {
     }
 
     const resolvedInternships =
-      candidateType === "fresher" && hasInternship === true
+      isNonExperienced && hasInternship === true
         ? internshipCommit.items
         : candidateType === "experienced"
           ? internships
           : [];
     const resolvedExperiences =
-      candidateType === "experienced" || hasWorkExperience === true
-        ? fullTimeCommit.items
-        : [];
+      candidateType === "experienced" ? fullTimeCommit.items : [];
 
     const isValid = validateForm(resolvedInternships, resolvedExperiences);
     if (!isValid) return;
@@ -355,18 +356,18 @@ const WorkExperience = () => {
       };
     };
 
+    const resolvedWorkingExperience =
+      NON_EXPERIENCED_LABELS[candidateType] || workingExperience;
+
     const experienceData = {
-      workingExperience:
-        candidateType === "fresher" ? "Fresher" : workingExperience,
-      totalExperience:
-        candidateType === "fresher" ? "Fresher" : workingExperience,
+      workingExperience: resolvedWorkingExperience,
+      totalExperience: resolvedWorkingExperience,
       hasInternshipExperience:
         candidateType === "experienced"
           ? resolvedInternships.length > 0
           : hasInternship === true,
       internshipExperiences: resolvedInternships.map(transformExperience),
-      hasFullTimeExperience:
-        candidateType === "experienced" || hasWorkExperience === true,
+      hasFullTimeExperience: candidateType === "experienced",
       fullTimeExperiences: resolvedExperiences.map(transformExperience),
     };
 
@@ -379,15 +380,20 @@ const WorkExperience = () => {
       message: "Work experience updated successfully!",
       callback: (data) => {
         formDataStorage.save("workExperience", {
-          workingExperience,
+          workingExperience: resolvedWorkingExperience,
           candidateType,
-          hasInternship,
-          hasWorkExperience,
+          hasInternship:
+            candidateType === "experienced"
+              ? resolvedInternships.length > 0
+              : hasInternship,
+          hasWorkExperience: candidateType === "experienced",
           internships: resolvedInternships,
           experiences: resolvedExperiences,
         });
         const updatedPercentage =
-          data?.profileCompletionPercentage || percentage;
+          data?.profileCompletionPercentage ??
+          data?.data?.profileCompletionPercentage ??
+          percentage;
         setPercentage(updatedPercentage);
         navigate(
           location.state?.from === "/profile"
