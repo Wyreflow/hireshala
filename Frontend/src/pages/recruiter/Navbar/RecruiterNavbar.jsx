@@ -10,7 +10,6 @@ import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 import NotificationBell from "./components/NotificationBell";
 import RecruiterProfileDropdown from "./components/RecruiterProfileDropdown";
-import ManagedRecruiterProfileDropdown from "../../recruiter-manage-hiring/Navbar/components/RecruiterProfileDropdown";
 import NotificationDrawer from "../Notifications/components/NotificationDrawer";
 import LogoutModal from "../../../components/Common_ui/Logout/LogoutModal";
 import { useRecruiterNavbar } from "./hooks/useRecruiterNavbar";
@@ -25,9 +24,6 @@ export default function RecruiterNavbar({ toggleSidebar }) {
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
   const isManagedPortal = isManagedHiringPortalPath(location.pathname);
-  const ProfileDropdown = isManagedPortal
-    ? ManagedRecruiterProfileDropdown
-    : RecruiterProfileDropdown;
   const {
     recruiterInfo,
     unreadCount,
@@ -40,7 +36,7 @@ export default function RecruiterNavbar({ toggleSidebar }) {
     handleSignOut,
   } = useRecruiterNavbar({ showNotifications: !isManagedPortal });
 
-  const verifiedUser = tokenStorage.getVerifiedUser();
+  const verifiedUser = isManagedPortal ? null : tokenStorage.getVerifiedUser?.();
   const isOnboardingLocked =
     !isManagedPortal &&
     (verifiedUser?.profileCompleted === false ||
@@ -100,7 +96,7 @@ export default function RecruiterNavbar({ toggleSidebar }) {
           />
         )}
 
-        <ProfileDropdown
+        <RecruiterProfileDropdown
           recruiterInfo={recruiterInfo}
           onSignOutClick={openLogoutModal}
           locked={isOnboardingLocked}
@@ -112,7 +108,11 @@ export default function RecruiterNavbar({ toggleSidebar }) {
         isOpen={isLogoutModalOpen}
         onClose={closeLogoutModal}
         onConfirm={handleSignOut}
-        panelName="the Recruiter portal"
+        panelName={
+          isManagedPortal
+            ? "the Recruiter Manage Hiring portal"
+            : "the Recruiter portal"
+        }
       />
 
       {!isManagedPortal && (

@@ -114,15 +114,16 @@ const RouterAwareUpdateButton = ({ onAfterClick }) => {
   );
 };
 
-const VerificationBanner = () => {
+const VerificationBanner = ({ initialStatus = null }) => {
   // null until the real status is known, so a wrong state is never flashed.
-  const [accountStatus, setAccountStatus] = useState(null);
+  const [accountStatus, setAccountStatus] = useState(initialStatus);
   const [rejectionReason, setRejectionReason] = useState("");
   const [completion, setCompletion] = useState(null);
   const { dismissedKeys, dismiss } = useDismissedBanners();
   const inRouter = useInRouterContext();
 
   useEffect(() => {
+    if (initialStatus !== null) return undefined;
     let isActive = true;
 
     const load = async () => {
@@ -153,7 +154,7 @@ const VerificationBanner = () => {
       window.removeEventListener("focus", handleSync);
       document.removeEventListener("visibilitychange", handleSync);
     };
-  }, []);
+  }, [initialStatus]);
 
   if (accountStatus === null) return null;
 

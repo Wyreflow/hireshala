@@ -1,6 +1,9 @@
-import { useEffect, useState, useCallback, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
+import { useState, useCallback, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
 import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import VerificationPending from "./VerificationPending";
@@ -21,6 +24,7 @@ import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
+  getItemTimestamp,
   extractModerationFields,
 } from "../Dashboard/component/dashboardHelpers";
 import { useMountedRef } from "../../../hooks/useMountedRef";
@@ -122,7 +126,12 @@ const formatListingItem = (item, isInternship) => {
     jobId: item.jobId || null,
     internshipId: item.internshipId || null,
 
-    jobTitle: item.title || item.jobTitle || item.roleTitle || "Untitled Opportunity",
+    jobTitle:
+      item.title ||
+      item.jobTitle ||
+      item.internshipTitle ||
+      item.roleTitle ||
+      "Untitled Opportunity",
     openings,
     department,
     location,
@@ -202,8 +211,8 @@ const processListingResult = (result) => {
 
 const PostOpportunity = ({ listType = "all" }) => {
   const location = useLocation();
-  const navigate = useNavigate();
   const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("All");
@@ -265,6 +274,10 @@ const PostOpportunity = ({ listType = "all" }) => {
         totalPagesCount = Math.max(totalPagesCount, pages);
         combinedListings.push(...formatted);
       });
+
+      combinedListings.sort(
+        (a, b) => getItemTimestamp(b.rawJob) - getItemTimestamp(a.rawJob)
+      );
 
       if (combinedListings.length === 0) {
         setListings([]);
@@ -335,16 +348,18 @@ const PostOpportunity = ({ listType = "all" }) => {
   return (
     <div className="flex flex-col gap-6 w-full">
       <OpportunityModerationBanners items={listings} basePath={basePath} />
-      <VerificationPending
-        underReviewCount={
-          listings.filter(
-            (item) =>
-              item.status === "Under Review" ||
-              item.status === "Recheck" ||
-              item.status === "Recheck / Need improvement"
-          ).length
-        }
-      />
+      {!isManagedPortal && (
+        <VerificationPending
+          underReviewCount={
+            listings.filter(
+              (item) =>
+                item.status === "Under Review" ||
+                item.status === "Recheck" ||
+                item.status === "Recheck / Need improvement"
+            ).length
+          }
+        />
+      )}
       <ListingsTable
         listings={listings}
         loading={loading}

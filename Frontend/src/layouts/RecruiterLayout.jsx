@@ -4,16 +4,19 @@ import RecruiterNavbar from "../pages/recruiter/Navbar/RecruiterNavbar";
 import RecruiterSidebar from "../components/layout/Sidebar/RecruiterSidebar";
 import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
 import RouteErrorBoundary from "../components/Common_ui/RouteErrorBoundary";
+import { isManagedHiringPortalPath } from "../utils/helper/recruiterBasePath";
 
-const SIDEBAR_COLLAPSED_KEY = "Hireshala_recruiter_sidebar_collapsed";
-
-export default function RecruiterLayout() {
+export default function RecruiterLayout({ isManagedHiring } = {}) {
   const location = useLocation();
+  const isManagedPortal = isManagedHiring ?? isManagedHiringPortalPath(location.pathname);
+  const sidebarCollapsedKey = isManagedPortal
+    ? "Hireshala_recruiter_manage_hiring_sidebar_collapsed"
+    : "Hireshala_recruiter_sidebar_collapsed";
   const mainRef = useRef(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+      return localStorage.getItem(sidebarCollapsedKey) === "true";
     }
     return false;
   });
@@ -26,9 +29,9 @@ export default function RecruiterLayout() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isCollapsed));
+      localStorage.setItem(sidebarCollapsedKey, String(isCollapsed));
     }
-  }, [isCollapsed]);
+  }, [isCollapsed, sidebarCollapsedKey]);
 
   const toggleCollapse = () => {
     setIsCollapsed((prev) => !prev);
@@ -55,6 +58,7 @@ export default function RecruiterLayout() {
           <RecruiterSidebar
             isCollapsed={isCollapsed}
             onToggleCollapse={toggleCollapse}
+            isManagedHiring={isManagedPortal}
           />
         </div>
 
@@ -63,7 +67,7 @@ export default function RecruiterLayout() {
           <RouteErrorBoundary
             resetKey={location.pathname}
             fullScreen={false}
-            scope="RecruiterPortal"
+            scope={isManagedPortal ? "RecruiterManageHiringPortal" : "RecruiterPortal"}
           >
             <SuspenseOutlet
               context={{ isSidebarCollapsed: isCollapsed, toggleSidebar: toggleCollapse }}
@@ -86,6 +90,7 @@ export default function RecruiterLayout() {
             <RecruiterSidebar
               closeSidebar={() => setIsMobileSidebarOpen(false)}
               isCollapsed={false}
+              isManagedHiring={isManagedPortal}
             />
           </div>
         </div>
