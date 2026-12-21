@@ -1,4 +1,5 @@
 import { memo, useState, useEffect, useRef } from "react";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { X, ExternalLink, Pencil, UploadCloud, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -1050,6 +1051,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   onDelete,
   onUpdateUser,
 }) {
+  const scheduleTimeout = useSafeTimeout();
   const [activeTab, setActiveTab] = useState("Overview");
   const candidateIdentity = getCandidateIdentity(user);
   const [prevUserRef, setPrevUserRef] = useState(user);
@@ -1521,7 +1523,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setTimeout(() => {
+      scheduleTimeout(() => {
         URL.revokeObjectURL(blobUrl);
       }, 60000);
     } else {

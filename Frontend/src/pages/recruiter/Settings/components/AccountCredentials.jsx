@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { Eye, EyeOff, KeyRound, ShieldCheck, Copy, Check } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -47,6 +48,7 @@ const passwordSchema = z
   );
 
 const AccountCredentials = () => {
+  const scheduleTimeout = useSafeTimeout();
   const [copied, setCopied] = useState(false);
   const recruiterInfo = tokenStorage.getRecruiterSignupInfo();
   const recruiterId = tokenStorage.getRecruiterUniqueId();
@@ -59,7 +61,7 @@ const AccountCredentials = () => {
     if (recruiterId) {
       void navigator.clipboard.writeText(recruiterId);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      scheduleTimeout(() => setCopied(false), 2000);
     }
   };
 

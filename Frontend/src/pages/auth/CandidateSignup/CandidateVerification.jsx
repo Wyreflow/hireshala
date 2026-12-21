@@ -1,4 +1,5 @@
 import { useNavigate, useLocation } from "react-router-dom";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { useEffect, useRef, useState } from "react";
 import { Clock, ChevronLeft } from "lucide-react";
 import toast from "react-hot-toast";
@@ -43,6 +44,7 @@ function OtpInput({
 }
 
 export default function CandidateVerification() {
+  const scheduleTimeout = useSafeTimeout();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -124,7 +126,7 @@ export default function CandidateVerification() {
     setOtp(arr);
     const firstEmpty = arr.indexOf("");
     const focusIndex = firstEmpty === -1 ? OTP_LENGTH - 1 : firstEmpty;
-    setTimeout(() => inputRefs.current[focusIndex]?.focus(), 0);
+    scheduleTimeout(() => inputRefs.current[focusIndex]?.focus(), 0);
   };
 
   const handleResend = async () => {

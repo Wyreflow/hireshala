@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { X, CheckCircle2 } from "lucide-react";
 
 const getInitialCompanyForm = (enquiry) => ({
@@ -16,6 +17,7 @@ const getInitialCompanyForm = (enquiry) => ({
 });
 
 export default function CompanyEditModal({ isOpen, onClose, enquiry, onSave }) {
+  const scheduleTimeout = useSafeTimeout();
   const [prevEnquiryId, setPrevEnquiryId] = useState(null);
   const [formData, setFormData] = useState(() => getInitialCompanyForm(enquiry));
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -36,7 +38,7 @@ export default function CompanyEditModal({ isOpen, onClose, enquiry, onSave }) {
     e.preventDefault();
     onSave(enquiry.id, formData);
     setSavedSuccess(true);
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setSavedSuccess(false);
       onClose();
     }, 600);

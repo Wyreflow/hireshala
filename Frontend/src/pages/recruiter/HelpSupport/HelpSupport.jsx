@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { Plus, Search, X, ChevronDown, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { getTickets } from "../../../services/candidate/recruiter-support-tickets";
@@ -22,6 +23,7 @@ const CATEGORY_LABELS = CATEGORIES.reduce((acc, c) => {
 }, {});
 
 export default function HelpSupport() {
+  const scheduleTimeout = useSafeTimeout();
   const [tickets, setTickets] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -150,7 +152,7 @@ export default function HelpSupport() {
     window.open(gmailUrl, "_blank", "noopener,noreferrer");
 
     // Fallback: Trigger native desktop mail app as well
-    setTimeout(() => {
+    scheduleTimeout(() => {
       window.location.href = mailtoUrl;
     }, 100);
   };

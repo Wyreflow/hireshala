@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -269,6 +270,7 @@ export default function PartnerWithHireshalaForm({
   isSubmitted: controlledIsSubmitted,
   setIsSubmitted: controlledSetIsSubmitted,
 }) {
+  const scheduleTimeout = useSafeTimeout();
   const [internalIsSubmitted, setInternalIsSubmitted] = useState(false);
 
   const isSubmitted =
@@ -432,7 +434,7 @@ export default function PartnerWithHireshalaForm({
               onClick={() => {
                 reset();
                 setIsSubmitted(false);
-                setTimeout(() => {
+                scheduleTimeout(() => {
                   formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }, 50);
               }}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutGrid,
@@ -22,6 +23,7 @@ import { tokenStorage } from '../../../utils/helper/tokenStorage';
 import { isManagedHiringPortalPath } from '../../../utils/helper/recruiterBasePath';
 
 const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar }) => {
+  const scheduleTimeout = useSafeTimeout();
   const navigate = useNavigate();
   const quota = usePostingQuota();
   const [copiedId, setCopiedId] = useState(false);
@@ -33,7 +35,7 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar }) => {
     if (recruiterId) {
       void navigator.clipboard.writeText(recruiterId);
       setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 2000);
+      scheduleTimeout(() => setCopiedId(false), 2000);
     }
   };
 

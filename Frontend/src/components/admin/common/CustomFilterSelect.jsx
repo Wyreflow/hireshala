@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { ChevronDown, Search, Check, X } from "lucide-react";
 
 /**
@@ -17,6 +18,7 @@ const CustomFilterSelect = ({
   className = "",
   disabled = false,
 }) => {
+  const scheduleTimeout = useSafeTimeout();
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const dropdownRef = useRef(null);
@@ -58,7 +60,7 @@ const CustomFilterSelect = ({
   // Focus search input on open
   useEffect(() => {
     if (isOpen && searchInputRef.current) {
-      setTimeout(() => {
+      scheduleTimeout(() => {
         searchInputRef.current?.focus();
       }, 50);
     }

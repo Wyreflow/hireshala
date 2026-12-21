@@ -75,18 +75,25 @@ const MentorshipSpotlight = () => {
   useEffect(() => {
     if (currentSlide !== slides.length) return;
 
+    let raf1 = null;
+    let raf2 = null;
+
     const timer = setTimeout(() => {
       setIsTransitioning(false);
       setCurrentSlide(0);
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
           setIsTransitioning(true);
         });
       });
     }, 1000);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (raf1 !== null) cancelAnimationFrame(raf1);
+      if (raf2 !== null) cancelAnimationFrame(raf2);
+    };
   }, [currentSlide]);
 
   return (

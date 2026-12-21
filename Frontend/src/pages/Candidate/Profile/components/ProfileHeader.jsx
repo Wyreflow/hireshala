@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { Copy, Check, ShieldCheck } from "lucide-react";
 
 const ProfileHeader = ({ profileData }) => {
+  const scheduleTimeout = useSafeTimeout();
   const [copied, setCopied] = useState(false);
   const studentId = profileData?.studentId || "";
 
@@ -9,7 +11,7 @@ const ProfileHeader = ({ profileData }) => {
     if (studentId) {
       void navigator.clipboard.writeText(studentId);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      scheduleTimeout(() => setCopied(false), 2000);
     }
   };
 

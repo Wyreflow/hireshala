@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useSafeTimeout } from "../hooks/useSafeTimeout";
 import { createPortal } from "react-dom";
 import { X, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { reqEnq } from "../services/recruiter/recruiter-enq";
 
 export default function ManagedHiringModal({ isOpen, onClose }) {
+  const scheduleTimeout = useSafeTimeout();
   const [formData, setFormData] = useState({
     recruiterFullName: "",
     designation: "",
@@ -103,7 +105,7 @@ export default function ManagedHiringModal({ isOpen, onClose }) {
         });
         
         // Close modal after short delay
-        setTimeout(() => {
+        scheduleTimeout(() => {
           onClose();
         }, 1500);
       } else {

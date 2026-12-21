@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import {
   ClipboardList,
   UserRound,
@@ -22,6 +23,7 @@ import {
 import { loadRazorpay } from "../../../../utils/helper/loadRazorpay";
 
 const ConsultationForm = ({ selectedPlan, onSuccess, onPriceChanged }) => {
+  const scheduleTimeout = useSafeTimeout();
   const [formData, setFormData] = useState({
     fullName: "",
     mobile: "",
@@ -255,7 +257,7 @@ const handlePayment = async () => {
       },
       handler: (razorpayResponse) => {
         setShowPopup(true);
-        window.setTimeout(() => {
+        scheduleTimeout(() => {
           void navigateToDashboard(razorpayResponse).catch((error) => {
             console.error("Career Support payment handler failed:", error);
             setPaymentError(

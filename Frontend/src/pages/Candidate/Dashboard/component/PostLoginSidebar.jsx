@@ -1,4 +1,5 @@
 import React from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -207,6 +208,7 @@ function PremiumProgramSection({
 /* --- MAIN COMPONENT --- */
 
 export default function PostLoginSidebar({ isOpen, onToggle }) {
+  const scheduleTimeout = useSafeTimeout();
   const location = useLocation();
   const path = location.pathname;
 
@@ -288,7 +290,7 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     if (studentId) {
       void navigator.clipboard.writeText(studentId);
       setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 2000);
+      scheduleTimeout(() => setCopiedId(false), 2000);
     }
   };
 
