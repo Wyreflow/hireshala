@@ -4,6 +4,7 @@ import PrivateApi from "../../../utils/privateApi";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import {
   safeSetItem,
+  safeSetStoredUser,
   clearAuthStorage,
   clearCandidateAuthStorage,
   clearFormPersistenceStorage,
@@ -79,7 +80,7 @@ function syncStoredUserProfile(profileObj, percentage) {
     if (profileObj?.firstName && profileObj?.lastName) {
       userObj.name = `${profileObj.firstName} ${profileObj.lastName}`.trim();
     }
-    safeSetItem("user", JSON.stringify(userObj));
+    safeSetStoredUser(userObj);
   } catch {
     // Ignore storage sync errors
   }
@@ -223,7 +224,7 @@ async function initializeCandidateSession(
       safeSetItem("userType", provider);
     }
     tokenStorage.setVerifiedUser(incomingUser);
-    safeSetItem("user", JSON.stringify(incomingUser));
+    safeSetStoredUser(incomingUser);
     tokenStorage.setCandidateSignupInfo(
       incomingUser.firstName || incomingUser.name?.split(" ")[0] || "",
       incomingUser.lastName ||

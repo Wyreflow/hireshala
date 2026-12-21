@@ -16,7 +16,7 @@ import { useLogout } from "../../../hooks/useLogout";
 import { ADMIN_SIDEBAR_PAGE_TITLES } from "../../../constants/adminNavigation";
 import { normalizeRole } from "../../../utils/helper/roleUtils";
 import PrivateApi from "../../../utils/privateApi";
-import { safeSetItem } from "../../../utils/helper/storageHelper";
+import { safeSetStoredUser } from "../../../utils/helper/storageHelper";
 import { listSubAdmins } from "../../../services/admin/sub-admin.service";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import {
@@ -180,7 +180,7 @@ export default function AdminHeader({ toggleSidebar }) {
         fullName: fullName || currentUser.fullName,
       };
       tokenStorage.setVerifiedUser(mergedUser);
-      safeSetItem("user", JSON.stringify(mergedUser));
+      safeSetStoredUser(mergedUser);
       setGrantedModuleIds(getGrantedFrontendModuleIds(mergedUser));
       if (fullName) {
         setProfileName(fullName);

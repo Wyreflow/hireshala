@@ -3,6 +3,7 @@ import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 import {
   clearAuthStorage,
   safeSetItem,
+  safeSetStoredUser,
 } from "../../utils/helper/storageHelper";
 import PrivateApi from "../../utils/privateApi";
 import { tokenStorage } from "../../utils/helper/tokenStorage";
@@ -95,9 +96,9 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
             : Boolean(recruiter.companyId || recruiter.companyCompletion?.completed);
           recruiter.companyProfileCompleted = companyProfileCompleted;
 
-          // Store verified user data in memory and legacy storage
+          // Store verified user data in memory and minimized metadata in storage
           tokenStorage.setVerifiedUser(recruiter);
-          safeSetItem("user", JSON.stringify(recruiter));
+          safeSetStoredUser(recruiter);
 
           // Store recruiter info
           const recruiterEmail = recruiter.email || recruiter.corporateEmail || email || "";

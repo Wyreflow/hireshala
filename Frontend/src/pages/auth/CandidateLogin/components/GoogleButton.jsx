@@ -7,7 +7,7 @@ import {
   googleLoginHandler,
 } from "../../../../services/candidate/candidate-auth/candidate-authentication";
 
-import { safeSetItem } from "../../../../utils/helper/storageHelper";
+import { safeSetItem, safeSetStoredUser } from "../../../../utils/helper/storageHelper";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import { handleCandidateLoginRedirect } from "../../../../utils/helper/candidateLoginRedirect";
 import Google from "../../../../assets/svg/Google";
@@ -73,7 +73,7 @@ export default function GoogleButton({
             avatar: user.picture || user.avatar || defaultAvatar,
           };
 
-          safeSetItem("user", JSON.stringify(userData));
+          safeSetStoredUser(userData);
           safeSetItem("userRole", userRole);
           safeSetItem("userType", provider);
           tokenStorage.setCandidateSignupInfo(fName, lName, user.email || "");

@@ -2,6 +2,7 @@ import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 import {
   clearAuthStorage,
   safeSetItem,
+  safeSetStoredUser,
 } from "../../utils/helper/storageHelper";
 import PrivateApi from "../../utils/privateApi";
 import { tokenStorage } from "../../utils/helper/tokenStorage";
@@ -65,7 +66,7 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
       isManagedHiring: true,
       portalMode: "managed_hiring",
     });
-    safeSetItem("user", JSON.stringify(recruiter));
+    safeSetStoredUser(recruiter);
     safeSetItem("recruiterPortalMode", "managed_hiring");
 
     tokenStorage.setRecruiterSignupInfo?.(
@@ -133,7 +134,7 @@ export async function adminLogin({ email, password }) {
         role: detectedRole || "admin",
       };
       tokenStorage.setVerifiedUser(userData);
-      safeSetItem("user", JSON.stringify(userData));
+      safeSetStoredUser(userData);
 
       return ApiResponseMessage.success(response.data);
     }

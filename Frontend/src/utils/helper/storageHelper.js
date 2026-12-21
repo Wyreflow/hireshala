@@ -33,7 +33,10 @@ export const AUTH_STORAGE_KEYS = [
   "candidate-signup-info",
   "pendingCandidateSignup",
   "recruiterPortalMode",
-  "managedHiringLocalSession"
+  "managedHiringLocalSession",
+  "candidate_personal_info",
+  "managed_hiring_hr_accounts",
+  "recruiterFormData"
 ];
 
 const CANDIDATE_AUTH_STORAGE_KEYS = [
@@ -249,3 +252,99 @@ export const formDataStorage = {
     }
   }
 };
+
+const MINIMAL_STORED_USER_KEYS = [
+  "id",
+  "_id",
+  "candidateId",
+  "studentId",
+  "recruiterId",
+  "managerID",
+  "uniqueId",
+  "recruiterUniqueId",
+  "role",
+  "type",
+  "provider",
+  "authProvider",
+  "hasPassword",
+  "name",
+  "fullName",
+  "firstName",
+  "lastName",
+  "email",
+  "corporateEmail",
+  "avatar",
+  "profileCompleted",
+  "companyProfileCompleted",
+  "profileCompletionPercentage",
+  "completionPercentage",
+  "accountStatus",
+  "isManagedHiring",
+  "isManagedHiringHr",
+  "isAdminManaged",
+  "portalMode",
+  "companyId",
+  "companyName",
+  "organizationName",
+  "permissions",
+  "canExportCsv",
+  "isActive",
+  "expiryDate",
+];
+
+/**
+ * Strip sensitive PII and large nested profile blobs before persisting user
+ * metadata to localStorage, retaining only session, display, and RBAC fields.
+ * Keep the full verified object in in-memory tokenStorage when needed.
+ */
+export function toMinimalStoredUser(user) {
+  if (!user || typeof user !== "object" || Array.isArray(user)) {
+    return null;
+  }
+
+  const minimal = {};
+  for (const key of MINIMAL_STORED_USER_KEYS) {
+    if (user[key] === undefined) continue;
+    if (key === "role" && user.role && typeof user.role === "object") {
+      const sanitizedRole = {};
+      if (user.role.id !== undefined) sanitizedRole.id = user.role.id;
+      if (user.role._id !== undefined) sanitizedRole._id = user.role._id;
+      if (user.role.name !== undefined) sanitizedRole.name = user.role.name;
+      minimal.role = sanitizedRole;
+    } else {
+      minimal[key] = user[key];
+    }
+  }
+
+  if (user.companyCompletion !== undefined) {
+    if (
+      user.companyCompletion &&
+      typeof user.companyCompletion === "object" &&
+      !Array.isArray(user.companyCompletion)
+    ) {
+      const completion = {};
+      if (user.companyCompletion.completed !== undefined) {
+        completion.completed = Boolean(user.companyCompletion.completed);
+      }
+      if (user.companyCompletion.percentage !== undefined) {
+        completion.percentage = user.companyCompletion.percentage;
+      }
+      if (Object.keys(completion).length > 0) {
+        minimal.companyCompletion = completion;
+      }
+    } else if (typeof user.companyCompletion !== "object") {
+      minimal.companyCompletion = user.companyCompletion;
+    }
+  }
+
+  return minimal;
+}
+
+/**
+ * Persist minimized non-sensitive user metadata to localStorage["user"].
+ */
+export function safeSetStoredUser(user) {
+  const minimalUser = toMinimalStoredUser(user);
+  if (!minimalUser) return false;
+  return safeSetItem("user", JSON.stringify(minimalUser));
+}

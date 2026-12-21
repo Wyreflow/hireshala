@@ -8,7 +8,7 @@ import {
   getRecruiterBasePath,
   isManagedHiringPortalPath,
 } from "../../../../utils/helper/recruiterBasePath";
-import { maskAadhaarNumber } from "../../../../utils/helper/governmentIdValidator";
+import { maskGovernmentIdNumber } from "../../../../utils/helper/governmentIdValidator";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 /**
@@ -26,8 +26,14 @@ const RecruiterInfo = () => {
 
   const handleSuccess = (data) => {
     const safeData =
-      data && String(data.governmentIdType || "").toLowerCase().includes("aadhaar")
-        ? { ...data, idNumber: maskAadhaarNumber(data.idNumber) }
+      data && data.idNumber
+        ? {
+            ...data,
+            idNumber: maskGovernmentIdNumber(
+              data.governmentIdType || data.idProofType,
+              data.idNumber
+            ),
+          }
         : data;
     try {
       sessionStorage.setItem("recruiterFormData", JSON.stringify(safeData));

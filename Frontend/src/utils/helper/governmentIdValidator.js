@@ -83,6 +83,31 @@ export const maskAadhaarNumber = (value) => {
   return trimmed;
 };
 
+/**
+ * Mask any government ID value before client-side session persistence.
+ * Aadhaar uses spaced 4-4-4 masking; other IDs retain at most the trailing characters.
+ */
+export const maskGovernmentIdNumber = (idType, value) => {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+
+  if (String(idType || "").toLowerCase().includes("aadhaar")) {
+    const aadhaarMasked = maskAadhaarNumber(trimmed);
+    if (isMaskedAadhaar(aadhaarMasked)) {
+      return aadhaarMasked;
+    }
+  }
+
+  const compact = trimmed.replace(/\s+/g, "");
+  if (compact.length <= 2) {
+    return "X".repeat(compact.length);
+  }
+  if (compact.length <= 4) {
+    return `${"X".repeat(compact.length - 2)}${compact.slice(-2)}`;
+  }
+  return `${"X".repeat(compact.length - 4)}${compact.slice(-4)}`;
+};
+
 export const formatGovernmentIdInput = (idType, value) => {
   const str = String(value ?? "");
   const key = resolveRuleKey(idType);
