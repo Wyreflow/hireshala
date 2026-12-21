@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
 import { isRequestCanceled } from "../../../../utils/error/errorHandler";
 
@@ -100,16 +103,33 @@ const buildDashboardStats = (opportunities, appStats, dashboardStats) => ({
   deletedOpportunities: dashboardStats?.deletedOpportunities ?? 0,
 });
 
-const RecruiterDashboard = () => {
+const StandardRecruiterQuotaBanner = ({ basePath }) => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const basePath = getRecruiterBasePath(location.pathname);
   const postingQuota = usePostingQuota();
   const { paidJobPost } = useProgramPricing();
 
   const dynamicPaidPrice = paidJobPost?.price
     ? `₹${Number(paidJobPost.price).toLocaleString("en-IN")}`
     : postingQuota.paidPrice || "₹2,999";
+
+  return (
+    <FreePlanUsageCard
+      used={postingQuota.used}
+      total={postingQuota.total}
+      paidPrice={dynamicPaidPrice}
+      planType={postingQuota.planType}
+      isQuotaDisabled={postingQuota.isQuotaDisabled}
+      disabledNote={postingQuota.disabledNote}
+      onPaidPostClick={() => navigate(`${basePath}/post-job`, { state: { plan: "starter" } })}
+    />
+  );
+};
+
+const RecruiterDashboard = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
 
   // Opportunities are sourced from the backend only
   const [opportunities, setOpportunities] = useState([]);
@@ -161,7 +181,9 @@ const RecruiterDashboard = () => {
         getRecruiterPostedJobs({ limit: 20 }, { signal: controller.signal }),
         getRecruiterPostedInternships({ limit: 20 }, { signal: controller.signal }),
         getRecruiterApplicationStats({}, { signal: controller.signal }),
-        RecruiterDashboardStats({ signal: controller.signal }),
+        isManagedPortal
+          ? Promise.resolve(null)
+          : RecruiterDashboardStats({ signal: controller.signal }),
       ]);
       if (!mountedRef.current || controller.signal.aborted || requestId !== requestIdRef.current) {
         return;
@@ -210,7 +232,7 @@ const RecruiterDashboard = () => {
         setIsRefreshing(false);
       }
     }
-  }, []);
+  }, [isManagedPortal]);
 
   const syncDashboard = useCallback(
     (opts) => fetchDashboardData(false, opts),
@@ -389,25 +411,17 @@ const RecruiterDashboard = () => {
         isRefreshing={isRefreshing}
       />
 
-      {/* 2. Enterprise Verification Banner */}
-      <VerificationBanner />
+      {/* 2. Enterprise Verification Banner (Standard Recruiter Portal only) */}
+      {!isManagedPortal && <VerificationBanner />}
 
       {/* Admin-deleted and rejected posts banners with reasons */}
       <OpportunityModerationBanners items={opportunities} basePath={basePath} />
 
-      {/* 3. Top 4 Stats Cards */}
+      {/* 3. Top Stats Cards */}
       <DashboardStats stats={stats} loading={loading} />
 
-      {/* 4. Free Plan Monthly Usage Banner */}
-      <FreePlanUsageCard
-        used={postingQuota.used}
-        total={postingQuota.total}
-        paidPrice={dynamicPaidPrice}
-        planType={postingQuota.planType}
-        isQuotaDisabled={postingQuota.isQuotaDisabled}
-        disabledNote={postingQuota.disabledNote}
-        onPaidPostClick={() => navigate(`${basePath}/post-job`, { state: { plan: "starter" } })}
-      />
+      {/* 4. Free Plan Monthly Usage Banner (Excluded in Manage Hiring portal) */}
+      {!isManagedPortal && <StandardRecruiterQuotaBanner basePath={basePath} />}
 
       {/* 5. Recent Jobs & Internships List (Full Width Clean Layout) */}
       <div id="recent-opportunities-section">

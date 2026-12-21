@@ -34,6 +34,7 @@ vi.mock("../../../../hooks/useLogout", () => ({
 vi.mock("../../../../utils/helper/tokenStorage", () => ({
   tokenStorage: {
     getToken: () => "header.payload.signature",
+    getVerifiedUser: () => null,
     getRecruiterUniqueId: () => "HSR-101",
     getRecruiterSignupInfo: () => ({
       firstName: "Priya",

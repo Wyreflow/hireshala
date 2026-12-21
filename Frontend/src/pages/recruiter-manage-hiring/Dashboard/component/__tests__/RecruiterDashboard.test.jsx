@@ -34,20 +34,20 @@ vi.mock("../../../../../services/recruiter/recruiter-candidate&interview", () =>
 
 let recent;
 let header;
-vi.mock("../DashboardHeader", () => ({
+vi.mock("../../../../recruiter/Dashboard/component/DashboardHeader", () => ({
   default: (props) => {
     header = props;
     return null;
   },
 }));
-vi.mock("../DashboardStats", () => ({ default: () => null }));
-vi.mock("../RecentOpportunities", () => ({
+vi.mock("../../../../recruiter/Dashboard/component/DashboardStats", () => ({ default: () => null }));
+vi.mock("../../../../recruiter/Dashboard/component/RecentOpportunities", () => ({
   default: (props) => {
     recent = props;
     return null;
   },
 }));
-vi.mock("../ConfirmationModal", () => ({ default: () => null }));
+vi.mock("../../../../recruiter/Dashboard/component/ConfirmationModal", () => ({ default: () => null }));
 
 const ok = (data) => ({ success: true, data });
 const deferred = () => {
