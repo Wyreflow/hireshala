@@ -20,16 +20,14 @@ export default function OpportunityHero({ type = "internship", title, subtitle }
           <img 
             src={discoverOpportunityBanner} 
             alt={altText} 
-            className="hidden sm:block w-full h-auto object-cover object-left"
-          />
+            className="hidden sm:block w-full h-auto object-cover object-left" loading="lazy" decoding="async" />
           
           {/* Mobile HTML Banner for Jobs */}
           <div className="sm:hidden relative w-full h-[150px] px-5 flex flex-col justify-center text-white overflow-hidden pb-8">
             <img 
               src={discoverMobileBg} 
               alt="" 
-              className="absolute inset-0 w-full h-full object-cover object-right z-0 pointer-events-none"
-            />
+              className="absolute inset-0 w-full h-full object-cover object-right z-0 pointer-events-none" loading="lazy" decoding="async" />
             <div className="relative z-10">
               <h1 className="font-inter text-[17px] font-bold leading-tight mb-1.5 tracking-wide pr-4">
                 {title || (
@@ -50,16 +48,14 @@ export default function OpportunityHero({ type = "internship", title, subtitle }
           <img 
             src={explorOpportunityBanner} 
             alt={altText} 
-            className="hidden sm:block w-full h-auto object-cover object-left"
-          />
+            className="hidden sm:block w-full h-auto object-cover object-left" loading="lazy" decoding="async" />
           
           {/* Mobile HTML Banner for Internships */}
           <div className="sm:hidden relative w-full min-h-[160px] px-5 pt-5 pb-8 flex flex-col justify-center text-white overflow-hidden bg-[#0047C0]">
             <img 
               src={mobileBanner} 
               alt="" 
-              className="absolute inset-0 w-full h-full object-cover object-right z-0 pointer-events-none"
-            />
+              className="absolute inset-0 w-full h-full object-cover object-right z-0 pointer-events-none" loading="lazy" decoding="async" />
             <div className="relative z-10 max-w-[280px]">
               <h1 className="font-inter text-[18px] font-bold leading-tight mb-2 tracking-normal text-white">
                 {title || (

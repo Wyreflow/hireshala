@@ -7,7 +7,6 @@ import RecruiterEnquiriesStats from "./components/RecruiterEnquiriesStats";
 import RecruiterEnquiriesFilter from "./components/RecruiterEnquiriesFilter";
 import RecruiterEnquiriesTable from "./components/RecruiterEnquiriesTable";
 import RecruiterEnquiryModal from "./components/RecruiterEnquiryModal";
-import { INITIAL_RECRUITER_ENQUIRIES } from "./data/mockRecruiterEnquiries";
 import {
   fetchRecruiterEnquiryTickets,
   updateTicketStatus,
@@ -115,11 +114,10 @@ export default function RecruiterEnquiries() {
         }
       }
 
-      // If backend returns empty array and initial mock is available, fall back
-      setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
+      setEnquiries([]);
     } catch (err) {
       console.warn("Failed to fetch live recruiter enquiries:", err);
-      setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
+      setEnquiries([]);
     } finally {
       setIsLoading(false);
     }

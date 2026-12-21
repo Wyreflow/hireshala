@@ -186,8 +186,7 @@ export default function RecruiterProfileDropdown({
                         <img
                           src={item.icon}
                           alt=""
-                          className="w-4 h-4 object-contain shrink-0 grayscale"
-                        />
+                          className="w-4 h-4 object-contain shrink-0 grayscale" loading="lazy" decoding="async" width="16" height="16" />
                       )}
                       {item.iconLucide && (
                         <item.iconLucide size={16} className="text-slate-400 shrink-0" />
@@ -212,8 +211,7 @@ export default function RecruiterProfileDropdown({
                         <img
                           src={item.icon}
                           alt=""
-                          className="w-4 h-4 object-contain shrink-0"
-                        />
+                          className="w-4 h-4 object-contain shrink-0" loading="lazy" decoding="async" width="16" height="16" />
                       )}
                       {item.iconLucide && (
                         <item.iconLucide size={16} className="text-[#003996] shrink-0" />

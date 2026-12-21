@@ -25,7 +25,7 @@ export function TextField({ label, placeholder, type = "text", icon = null, clas
       <div className="relative">
         <input id={id} type={isLink ? "text" : type} placeholder={placeholder} disabled={disabled} {...props}
           className={`w-full ${height} px-3 ${isLink ? "pr-10" : ""} py-2.5 rounded-lg border ${borderClass} ${disabled ? "bg-[#F1F5F9] text-[#94A3B8] cursor-not-allowed" : "bg-white text-[#6B7280]"} text-[14px] font-inter focus:outline-none focus:ring-2 ${ringClass}`} />
-        {icon && <img src={icon} alt="" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4" />}
+        {icon && <img src={icon} alt="" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4" loading="lazy" decoding="async" width="16" height="16" />}
       </div>
       {error && <p className="font-inter font-normal text-[12px] leading-4 text-[#DC2626]">{error}</p>}
     </div>

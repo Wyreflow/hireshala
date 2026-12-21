@@ -73,7 +73,7 @@ const AudienceSection = ({
                 >
                   <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-[#EBF2FD] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-200">
                     {typeof card.icon === "string" ? (
-                      <img src={card.icon} alt={card.title} className="w-6 h-6 sm:w-8 sm:h-8 object-contain" />
+                      <img src={card.icon} alt={card.title} className="w-6 h-6 sm:w-8 sm:h-8 object-contain" loading="lazy" decoding="async" />
                     ) : (
                       CardIcon && <CardIcon className="w-6 h-6 sm:w-8 sm:h-8 text-[#D4A42F] shrink-0 stroke-[2.5]" />
                     )}

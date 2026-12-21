@@ -137,8 +137,7 @@ export default function ShareApplyModal({
           <img
             src={resolvedLogo}
             alt={resolvedCompany}
-            className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0 object-contain border border-slate-100 shadow-2xs"
-          />
+            className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0 object-contain border border-slate-100 shadow-2xs" loading="lazy" decoding="async" />
         ) : (
           <CompanyLogo
             company={resolvedCompany}

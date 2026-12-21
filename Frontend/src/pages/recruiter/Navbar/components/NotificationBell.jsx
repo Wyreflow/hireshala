@@ -27,8 +27,7 @@ export default function NotificationBell({ unreadCount = 0, onClick, locked = fa
       <img
         src={bellIcon}
         alt="Notifications"
-        className="w-5 h-6 brightness-0 invert object-contain"
-      />
+        className="w-5 h-6 brightness-0 invert object-contain" loading="lazy" decoding="async" />
       {locked ? (
         <span
           aria-hidden="true"

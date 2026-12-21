@@ -242,8 +242,7 @@ const OpportunityCard = memo(function OpportunityCard({
              src={jobIcon}
              loading="lazy"
              className="h-4 w-4 shrink-0 object-contain"
-             alt="Duration/Experience"
-          />
+             alt="Duration/Experience" decoding="async" />
 
           <span
             className="
@@ -267,8 +266,7 @@ const OpportunityCard = memo(function OpportunityCard({
             src={locationIcon}
             loading="lazy"
             className="h-4 w-4 shrink-0 object-contain"
-            alt="Location"
-          />
+            alt="Location" decoding="async" />
 
           <span
             title={`Location: ${cleanLocation}`}
@@ -293,8 +291,7 @@ const OpportunityCard = memo(function OpportunityCard({
             src={rsIcon}
             loading="lazy"
             className="h-4 w-4 shrink-0 object-contain"
-            alt="Stipend/Package"
-          />
+            alt="Stipend/Package" decoding="async" />
 
           <span
             className="

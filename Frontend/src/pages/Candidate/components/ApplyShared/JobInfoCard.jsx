@@ -127,7 +127,7 @@ const JobInfoCard = ({ data = {}, metrics = [] }) => {
         <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
           {/* Company Logo */}
           <div className="w-[54px] h-[54px] sm:w-[68px] sm:h-[68px] rounded-xl sm:rounded-2xl shrink-0 overflow-hidden flex items-center justify-center bg-white  border border-gray-100 shadow-2xs">
-            <img
+            <img loading="lazy" decoding="async"
               src={companyLogoSrc}
               alt={company || "Company"}
               className="h-full w-full object-contain"

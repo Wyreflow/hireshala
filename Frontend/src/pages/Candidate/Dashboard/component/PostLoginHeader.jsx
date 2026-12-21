@@ -140,8 +140,7 @@ export default function PostLoginHeader({
         <img
           src={logoImg}
           alt="Hireshala Logo"
-          className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-15"
-        />
+          className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-15" loading="lazy" decoding="async" />
       </Link>
       <h1 className="sr-only">{headerTitle}</h1>
 
@@ -156,8 +155,7 @@ export default function PostLoginHeader({
               <img
                 src={bellIcon}
                 alt="Notifications"
-                className="h-6 w-5 shrink-0 object-contain brightness-0 invert"
-              />
+                className="h-6 w-5 shrink-0 object-contain brightness-0 invert" loading="lazy" decoding="async" />
               {unreadCount > 0 && (
                 <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm">
                   {displayUnreadCount}
@@ -257,7 +255,7 @@ export default function PostLoginHeader({
                               {item.IconComponent ? (
                                 <item.IconComponent className="w-[22px] h-[22px] shrink-0 text-[#2D3748]" />
                               ) : (
-                                <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} />
+                                <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} loading="lazy" decoding="async" />
                               )}
                               <span>{item.label}</span>
                             </Link>
@@ -277,7 +275,7 @@ export default function PostLoginHeader({
                             {item.IconComponent ? (
                               <item.IconComponent className="w-[22px] h-[22px] shrink-0 text-[#2D3748]" />
                             ) : (
-                              <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} />
+                              <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} loading="lazy" decoding="async" />
                             )}
                             <span>{item.label}</span>
                           </button>

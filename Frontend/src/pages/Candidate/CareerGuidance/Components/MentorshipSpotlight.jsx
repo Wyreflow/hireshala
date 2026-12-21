@@ -195,8 +195,7 @@ const MentorshipSpotlight = () => {
                       lg:h-[215px]
 
                       xl:h-[240px]
-                    "
-                  />
+                    " loading="lazy" decoding="async" />
                 </div>
               )}
 

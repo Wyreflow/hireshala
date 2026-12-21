@@ -73,7 +73,7 @@ export default function LogoAvatar({
       className={`flex items-center justify-center overflow-hidden shrink-0 rounded-2xl bg-white border border-slate-200/80 p-1.5 shadow-sm ${className}`}
       style={{ width: size, height: size, ...style }}
     >
-      <img
+      <img loading="lazy" decoding="async"
         src={finalSrc}
         alt={`${item?.company || "Company"} logo`}
         className="w-full h-full object-contain rounded-xl"

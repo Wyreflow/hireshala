@@ -466,8 +466,7 @@ export default function NotificationDrawer({
           <img
             src={HireshalaLogo}
             alt="Hireshala"
-            className="w-[145px] sm:w-[165px] h-[36px] object-contain shrink-0"
-          />
+            className="w-[145px] sm:w-[165px] h-[36px] object-contain shrink-0" loading="lazy" decoding="async" />
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
@@ -480,8 +479,7 @@ export default function NotificationDrawer({
             <img
               src={bellIcon}
               alt="Notifications"
-              className="w-[18px] h-[21px] brightness-0 invert"
-            />
+              className="w-[18px] h-[21px] brightness-0 invert" loading="lazy" decoding="async" />
             {unreadCount > 0 && (
               <span className="absolute top-1 right-1 w-[7px] h-[7px] bg-[#E02B2B] rounded-full border border-[#012C95]" />
             )}
@@ -594,8 +592,7 @@ export default function NotificationDrawer({
             className="
               w-[21px]
               h-[25px]
-            "
-          />
+            " loading="lazy" decoding="async" />
         </button>
       </div>
 

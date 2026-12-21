@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import VerificationPending from "./VerificationPending";
 import OpportunityModerationBanners from "../common/OpportunityModerationBanners";
 import ListingsTable from "./ListingsTable";
@@ -22,7 +23,8 @@ import {
   parseFieldString,
   extractModerationFields,
 } from "../Dashboard/component/dashboardHelpers";
-import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
+import { useMountedRef } from "../../../hooks/useMountedRef";
+import { useVisibilityOpportunitySync } from "../../../hooks/useVisibilityOpportunitySync";
 
 const STATUS_FILTER_MAP = {
   "Under Review": "UNDER_REVIEW",
@@ -209,7 +211,18 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
+  const mountedRef = useMountedRef();
+  const requestIdRef = useRef(0);
+  const silentInFlightRef = useRef(false);
+
   const fetchJobs = useCallback(async ({ silent = false } = {}) => {
+    if (silent && silentInFlightRef.current) return;
+    if (silent) {
+      silentInFlightRef.current = true;
+    }
+
+    const requestId = ++requestIdRef.current;
+
     if (!silent) {
       setLoading(true);
     }
@@ -239,6 +252,9 @@ const PostOpportunity = ({ listType = "all" }) => {
       }
 
       const results = await Promise.all(promises);
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       const combinedListings = [];
       let totalCount = 0;
       let totalPagesCount = 1;
@@ -259,38 +275,24 @@ const PostOpportunity = ({ listType = "all" }) => {
       }
 
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error("Error fetching recruiter listings:", err);
       setListings([]);
       setPagination({ total: 0, totalPages: 1 });
       toast.error("Failed to load your listings. Please try again.");
     } finally {
-      setLoading(false);
+      if (silent) {
+        silentInFlightRef.current = false;
+      }
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [currentPage, statusFilter, opportunityTypeFilter, listType]);
 
-  useEffect(() => {
-    fetchJobs();
-
-    const unsubscribe = subscribeOpportunityRemoved(() => {
-      void fetchJobs({ silent: true });
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void fetchJobs({ silent: true });
-      }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    return () => {
-      unsubscribe();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-      }
-    };
-  }, [fetchJobs]);
+  useVisibilityOpportunitySync(fetchJobs);
 
   const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus) => {
     const isIntern = isInternshipItem || listType === "internships";

@@ -58,8 +58,7 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
               <img
                 src={MainLogo}
                 alt="Hireshala"
-                className="w-48 sm:w-56 h-auto object-contain"
-              />
+                className="w-48 sm:w-56 h-auto object-contain" loading="lazy" decoding="async" />
             </Link>
           </div>
 
@@ -130,8 +129,7 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
               <img
                 src={MainLogo}
                 alt="Hireshala"
-                className="w-56 xl:w-64 h-auto object-contain"
-              />
+                className="w-56 xl:w-64 h-auto object-contain" loading="lazy" decoding="async" />
             </Link>
           </div>
 
@@ -202,7 +200,7 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
         <div className="flex flex-col relative w-full overflow-hidden text-white bg-gradient-to-br from-[#0A56D8] via-[#004AC6] to-[#003AA3] px-6 pt-8 pb-14 lg:hidden">
           <div className="absolute -top-24 -left-24 w-[20rem] h-[20rem] rounded-full border-[1.5rem] border-white/10 pointer-events-none" />
           <div className="flex flex-col items-center justify-center text-center">
-            <img src={HireshalaLogo} alt="Hireshala" className="w-56 object-contain" />
+            <img src={HireshalaLogo} alt="Hireshala" className="w-56 object-contain" loading="lazy" decoding="async" />
             <div className="flex items-center justify-center gap-1.5 mt-1">
               <span className="w-3 h-[1px] bg-[#4DA7FB] opacity-80"></span>
               <p className="text-[9px] font-bold uppercase text-white tracking-[0.2em]">
@@ -220,7 +218,7 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
             {recruiterFeatures.map(({ icon, label }) => (
               <div key={label} className="flex items-center gap-3 text-xs font-semibold text-white/95">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 backdrop-blur-sm">
-                  <img src={icon} alt="" className="h-4 w-4 object-contain" />
+                  <img src={icon} alt="" className="h-4 w-4 object-contain" loading="lazy" decoding="async" />
                 </div>
                 <span>{label}</span>
               </div>
@@ -237,8 +235,7 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
               <img
                 src={HireshalaLogo}
                 alt="Hireshala"
-                className="w-72 object-contain"
-              />
+                className="w-72 object-contain" loading="lazy" decoding="async" />
               <div className="flex items-center justify-center gap-1 mt-1">
                 <span className="w-4 h-[1px] bg-[#4DA7FB] opacity-80"></span>
                 <p className="text-[0.49rem] font-semibold uppercase text-white tracking-[0.25rem] leading-none whitespace-nowrap">
@@ -260,7 +257,7 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
               {recruiterFeatures.map(({ icon, label }) => (
                 <div key={label} className="flex items-center gap-5">
                   <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center">
-                    <img src={icon} alt={label} className="w-5 h-5 object-contain" />
+                    <img src={icon} alt={label} className="w-5 h-5 object-contain" loading="lazy" decoding="async" width="20" height="20" />
                   </div>
                   <span className="text-white text-sm xl:text-[15px] font-medium">
                     {label}
@@ -277,11 +274,11 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
   return (
     <>
       <div className="flex relative w-full lg:hidden bg-[#004AC6]">
-        <img src={RecruiterMobileLeftPanel} alt="Hireshala Mobile Background" className="w-full h-auto object-cover" />
+        <img src={RecruiterMobileLeftPanel} alt="Hireshala Mobile Background" className="w-full h-auto object-cover" loading="lazy" decoding="async" />
       </div>
 
       <div className="hidden lg:flex relative w-1/2 min-w-0 bg-white items-center justify-center overflow-hidden">
-        <img src={RecruiterLeftPanel} alt="Recruiter Background" className="w-full h-full object-cover" />
+        <img src={RecruiterLeftPanel} alt="Recruiter Background" className="w-full h-full object-cover" loading="lazy" decoding="async" />
       </div>
     </>
   );

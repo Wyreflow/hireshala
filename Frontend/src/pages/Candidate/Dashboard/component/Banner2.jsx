@@ -62,8 +62,7 @@ const Banner2 = () => {
       <img
         src={decorativeElements}
         alt=""
-        className="absolute top-0 right-0 w-[140px] md:hidden h-auto pointer-events-none select-none z-0 opacity-80"
-      />
+        className="absolute top-0 right-0 w-[140px] md:hidden h-auto pointer-events-none select-none z-0 opacity-80" loading="lazy" decoding="async" />
 
       {/* Localized Bottom-Left Blue Glow (Matching Figma) */}
       <div className="absolute -bottom-10 -left-10 w-[260px] md:w-[450px] h-[220px] md:h-[300px] pointer-events-none select-none z-0 rounded-full bg-[#004AE7]/35 blur-[45px]" />
@@ -91,13 +90,11 @@ const Banner2 = () => {
                 <img
                   src={mobileBannerIcon}
                   alt=""
-                  className="w-4 h-4 md:hidden object-contain"
-                />
+                  className="w-4 h-4 md:hidden object-contain" loading="lazy" decoding="async" width="16" height="16" />
                 <img
                   src={groupIcon}
                   alt=""
-                  className="hidden md:block w-full h-full object-contain"
-                />
+                  className="hidden md:block w-full h-full object-contain" loading="lazy" decoding="async" />
               </div>
               <div className="min-w-0">
                 <p className="font-inter font-bold md:font-medium text-[11px] md:text-[12px] lg:text-[13.5px] leading-[15px] lg:leading-[18px] text-white whitespace-nowrap">
@@ -115,13 +112,11 @@ const Banner2 = () => {
                 <img
                   src={bannerMobileIcon2}
                   alt=""
-                  className="w-4 h-4 md:hidden object-contain"
-                />
+                  className="w-4 h-4 md:hidden object-contain" loading="lazy" decoding="async" width="16" height="16" />
                 <img
                   src={vectorIcon}
                   alt=""
-                  className="hidden md:block w-full h-full object-contain"
-                />
+                  className="hidden md:block w-full h-full object-contain" loading="lazy" decoding="async" />
               </div>
               <div className="min-w-0">
                 <p className="font-inter font-bold md:font-medium text-[11px] md:text-[12px] lg:text-[13.5px] leading-[15px] lg:leading-[18px] text-white whitespace-nowrap">

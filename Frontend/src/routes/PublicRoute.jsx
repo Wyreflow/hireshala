@@ -7,6 +7,7 @@ import { isTokenValid, getUserRole, getRoleDashboard } from "./authUtils";
 import { FullscreenSuspenseOutlet } from "../components/Common_ui/SuspenseOutlet";
 import { tokenStorage } from "../utils/helper/tokenStorage";
 import { isManagerRole, normalizeRole } from "../utils/helper/roleUtils";
+import Home from "../pages/landing_page/Home/Home";
 
 const CollageTpo = lazy(() => import("../pages/landing_page/collage&tpo/CollageTpo"));
 const GrievanceRedressal = lazy(() => import("../pages/landing_page/GrievanceRedressal/GrievanceRedressal"));
@@ -59,8 +60,7 @@ const PublicRouteGuard = ({ element, targetType = "dashboard", allowAdmin = fals
   return redirectPath ? <Navigate to={redirectPath} replace /> : element;
 };
 
-// 1. Lazy Loaded Landing Page Components
-const Home = lazy(() => import("../pages/landing_page/Home/Home"));
+// 1. Landing Page Components (Home eager-loaded to avoid initial Suspense spinner)
 const InternshipList = lazy(
   () => import("../pages/landing_page/Internships/InternshipList"),
 );

@@ -141,8 +141,7 @@ export default function CompanyDetailsViewModal({
                   <img
                     src={formData.companyIcon}
                     alt={formData.companyName}
-                    className="w-7 h-7 object-contain"
-                  />
+                    className="w-7 h-7 object-contain" loading="lazy" decoding="async" />
                 ) : (
                   <Building2 size={22} className="text-slate-400" />
                 )}
@@ -236,8 +235,7 @@ export default function CompanyDetailsViewModal({
                       <img
                         src={formData.companyIcon}
                         alt="Company Icon Preview"
-                        className="w-8 h-8 object-contain"
-                      />
+                        className="w-8 h-8 object-contain" loading="lazy" decoding="async" width="32" height="32" />
                     ) : (
                       <Building2 size={22} className="text-blue-500" />
                     )}

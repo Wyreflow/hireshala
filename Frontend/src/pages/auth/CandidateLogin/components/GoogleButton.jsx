@@ -11,7 +11,7 @@ import { safeSetItem } from "../../../../utils/helper/storageHelper";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import { handleCandidateLoginRedirect } from "../../../../utils/helper/candidateLoginRedirect";
 import Google from "../../../../assets/svg/Google";
-import defaultAvatar from "../../../../assets/images/avatar.png";
+import defaultAvatar from "../../../../assets/images/avatar.webp";
 
 export default function GoogleButton({
   className = "",

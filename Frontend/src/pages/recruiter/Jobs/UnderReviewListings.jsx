@@ -55,7 +55,7 @@ const ActionMenuPopup = ({ isOpen, onClose, onEdit, onDelete, isEditable = false
           className="w-full h-[40px] px-2 flex items-center gap-3 rounded-[6px] cursor-pointer hover:bg-red-50"
         >
           <div className="w-[22px] h-[22px] flex items-center justify-center shrink-0">
-            <img src={deleteBinIcon} alt="Delete" className="w-[24px] h-[24px] object-contain scale-110" />
+            <img src={deleteBinIcon} alt="Delete" className="w-[24px] h-[24px] object-contain scale-110" loading="lazy" decoding="async" width="24" height="24" />
           </div>
           <span className="w-[44px] h-[20px] font-inter font-semibold text-[14px] leading-[20px] tracking-normal text-[#334155] inline-flex items-center">
             Delete
@@ -127,7 +127,7 @@ const TableRow = ({ item, index, isActiveMenu, onToggleMenu, onCloseMenu, onDele
             }}
             className="w-[36px] h-[36px] cursor-pointer flex items-center justify-center hover:bg-slate-100 rounded-full"
           >
-            <img src={threeDotsIcon} alt="Options" className="w-[20px] h-[20px] object-contain shrink-0" />
+            <img src={threeDotsIcon} alt="Options" className="w-[20px] h-[20px] object-contain shrink-0" loading="lazy" decoding="async" width="20" height="20" />
           </button>
         </div>
 
@@ -269,7 +269,7 @@ export default function UnderReviewListings({ listType = "jobs" }) {
           onClick={() => void navigate(listType === "internships" ? `${basePath}/internships` : `${basePath}/jobs`)} 
           className="h-9 px-3 rounded-lg border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer text-xs font-medium transition-colors"
         >
-          <img src={blueLeftArrow} alt="Back" className="w-3.5 h-3.5 object-contain" />
+          <img src={blueLeftArrow} alt="Back" className="w-3.5 h-3.5 object-contain" loading="lazy" decoding="async" />
           <span>Back</span>
         </button>
       </div>

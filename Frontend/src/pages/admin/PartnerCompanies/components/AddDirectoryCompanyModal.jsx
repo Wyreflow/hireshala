@@ -165,8 +165,7 @@ export default function AddDirectoryCompanyModal({
                   <img
                     src={iconUrl}
                     alt="Company Icon Preview"
-                    className="w-full h-full object-contain p-1"
-                  />
+                    className="w-full h-full object-contain p-1" loading="lazy" decoding="async" />
                 ) : (
                   <Building2 size={24} className="text-slate-300" />
                 )}

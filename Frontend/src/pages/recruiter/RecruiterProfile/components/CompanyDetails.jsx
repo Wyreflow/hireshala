@@ -35,8 +35,7 @@ const CompanyDetails = ({ data, onEdit }) => {
               <img
                 src={logoSrc}
                 alt={data.organizationName || "Company Logo"}
-                className="w-full h-full object-contain"
-              />
+                className="w-full h-full object-contain" loading="lazy" decoding="async" />
             ) : (
               <span className="font-bold text-slate-800 text-lg uppercase">
                 {companyInitial}
@@ -189,8 +188,7 @@ const CompanyDetails = ({ data, onEdit }) => {
                 <img
                   src={logoSrc}
                   alt="Company Logo"
-                  className="max-h-full max-w-full object-contain"
-                />
+                  className="max-h-full max-w-full object-contain" loading="lazy" decoding="async" />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-slate-400">
                   <ImageIcon size={48} strokeWidth={1.5} />

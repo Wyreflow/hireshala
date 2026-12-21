@@ -9,7 +9,7 @@ export default function UserAvatar({
   fallbackColor = "fff",
 }) {
   return (
-    <img
+    <img loading="lazy" decoding="async"
       src={src}
       alt={`${name} Profile`}
       className={className}

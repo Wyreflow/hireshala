@@ -1,5 +1,15 @@
+import axios from "axios";
 import toast from "react-hot-toast";
 import HTTP_STATUS_MESSAGES from "./StatusMessage";
+
+export function isRequestCanceled(error) {
+  if (!error) return false;
+  return (
+    (typeof axios?.isCancel === "function" && axios.isCancel(error)) ||
+    error?.code === "ERR_CANCELED" ||
+    error?.name === "AbortError"
+  );
+}
 
 /**
  * Global API Error Handler
@@ -55,6 +65,10 @@ function extractErrorMessage(error) {
   return null;
 }
 function determineErrorMessage(error) {
+  if (isRequestCanceled(error)) {
+    return null;
+  }
+
   // If this error is an auth failure generated when token is missing/expired,
   // do not trigger a generic network error toast.
   if (isAuthError(error)) {
@@ -99,6 +113,16 @@ function determineErrorMessage(error) {
   return "An unexpected error occurred. Please try again.";
 }
 export function handleApiError(error, options = {}) {
+  if (isRequestCanceled(error)) {
+    return {
+      message: null,
+      status: undefined,
+      code: error?.code,
+      canceled: true,
+      originalError: error,
+    };
+  }
+
   const { showToast = true, customMessage = null, logError = true } = options;
 
   // Determine the message to display

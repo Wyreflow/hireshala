@@ -136,8 +136,7 @@ const LogoUploadField = ({ register, errors, setValue, watch }) => {
             <img
               src={preview}
               alt="Logo Preview"
-              className="w-7 h-7 rounded object-cover border border-slate-200 shrink-0"
-            />
+              className="w-7 h-7 rounded object-cover border border-slate-200 shrink-0" loading="lazy" decoding="async" />
           ) : null}
           <span
             className={`truncate text-[14px] ${

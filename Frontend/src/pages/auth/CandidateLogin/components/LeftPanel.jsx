@@ -11,8 +11,7 @@ export default function LeftPanel({
         <img
           src={leftPanelMobileSvg}
           alt="Hireshala Mobile Panel"
-          className="w-full h-auto object-cover block"
-        />
+          className="w-full h-auto object-cover block" loading="lazy" decoding="async" />
       </div>
 
       <aside
@@ -23,8 +22,7 @@ export default function LeftPanel({
           src={leftPanelSvg}
           alt="Hireshala Left Panel"
           className="absolute inset-0 w-full h-full block"
-          style={{ objectFit: "fill" }}
-        />
+          style={{ objectFit: "fill" }} loading="lazy" decoding="async" />
       </aside>
     </>
   );

@@ -21,7 +21,7 @@ function CompanyDirectoryIcon({ iconUrl, companyName }) {
   return (
     <div className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200/90 bg-slate-50/70 p-1 shadow-2xs">
       {showCustomIcon ? (
-        <img
+        <img loading="lazy" decoding="async"
           src={iconUrl}
           alt={companyName}
           onError={() => setHasError(true)}

@@ -50,8 +50,7 @@ if (!displayTitle) {
           <img
             src={blueTick}
             alt="Under Review"
-            className="w-[140px] h-[135px] sm:w-[170px] sm:h-[165px] object-contain"
-          />
+            className="w-[140px] h-[135px] sm:w-[170px] sm:h-[165px] object-contain" loading="lazy" decoding="async" />
         </div>
 
         {/* Heading */}
@@ -106,8 +105,7 @@ if (!displayTitle) {
                   src={new1}
                   alt="Status Icon"
                   className="w-4 h-4 sm:w-6 sm:h-6 object-contain"
-                  style={{ mixBlendMode: 'multiply' }}
-                />
+                  style={{ mixBlendMode: 'multiply' }} loading="lazy" decoding="async" />
               )}
             </div>
             <div className="min-w-0 flex-1">
@@ -139,8 +137,7 @@ if (!displayTitle) {
                   src={new2}
                   alt="Visibility Icon"
                   className="w-4 h-4 sm:w-6 sm:h-6 object-contain"
-                  style={{ mixBlendMode: 'multiply' }}
-                />
+                  style={{ mixBlendMode: 'multiply' }} loading="lazy" decoding="async" />
               )}
             </div>
             <div className="min-w-0 flex-1">

@@ -74,8 +74,7 @@ const Banner1 = () => {
         <img
           src={rectangle63Mobile}
           alt="Corporate Launchpad Background Vector"
-          className="w-[300px] sm:w-[340px] md:w-[640px] h-full object-cover object-left opacity-100"
-        />
+          className="w-[300px] sm:w-[340px] md:w-[640px] h-full object-cover object-left opacity-100" loading="lazy" decoding="async" />
       </picture>
 
       {/* Dark Blue Curved Shape (Rectangle 62) */}
@@ -84,8 +83,7 @@ const Banner1 = () => {
         <img
           src={rectangle62Mobile}
           alt="Dark Blue Background Accent"
-          className="w-[105px] md:w-[281px] h-[134px] md:h-[225px] opacity-100"
-        />
+          className="w-[105px] md:w-[281px] h-[134px] md:h-[225px] opacity-100" loading="lazy" decoding="async" />
       </picture>
 
       {/* Banner 1 Glowing Right Vector Graphic */}
@@ -93,8 +91,7 @@ const Banner1 = () => {
         src={banner1Effect}
         alt=""
         aria-hidden="true"
-        className="hidden md:block absolute inset-y-0 right-0 h-full w-auto pointer-events-none select-none z-20"
-      />
+        className="hidden md:block absolute inset-y-0 right-0 h-full w-auto pointer-events-none select-none z-20" loading="lazy" decoding="async" />
 
       {/* Decorative Dot Grid Pattern */}
       <div className="hidden sm:grid absolute top-3 right-3 pointer-events-none z-30 grid-cols-6 lg:grid-cols-7 gap-x-2 lg:gap-x-3 gap-y-1.5 lg:gap-y-2.5">
@@ -167,8 +164,7 @@ const Banner1 = () => {
                   <img
                     src={item.icon}
                     alt={item.alt}
-                    className="w-3.5 h-3.5 lg:w-4 lg:h-4 object-contain"
-                  />
+                    className="w-3.5 h-3.5 lg:w-4 lg:h-4 object-contain" loading="lazy" decoding="async" />
                 </div>
                 <div className="flex flex-col justify-center text-white font-inter min-w-0">
                   <span className="font-medium text-[11px] lg:text-[12px] leading-[14px] lg:leading-[15px] text-white">

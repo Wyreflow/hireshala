@@ -624,8 +624,7 @@ export default function RecruiterSignup() {
                               <img
                                 src={c.companyIcon}
                                 alt={c.companyName}
-                                className="w-5 h-5 object-contain shrink-0"
-                              />
+                                className="w-5 h-5 object-contain shrink-0" loading="lazy" decoding="async" width="20" height="20" />
                             ) : (
                               <span
                                 className={`text-[10px] px-2 py-0.5 rounded font-normal ${

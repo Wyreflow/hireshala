@@ -1,6 +1,6 @@
 import axios from "axios";
 import getTokenForPrivateApi from "./helper/getTokenForPrivateApi";
-import { handleApiError, isAuthError } from "./error/errorHandler";
+import { handleApiError, isAuthError, isRequestCanceled } from "./error/errorHandler";
 import { clearAuthStorage } from "./helper/storageHelper";
 import { normalizeRole, isManagerRole } from "./helper/roleUtils";
 import { ADMIN_LOGIN_ROUTE } from "./helper/recruiterBasePath";
@@ -195,6 +195,10 @@ PrivateApi.interceptors.response.use(
     return response;
   },
   async (error) => {
+    if (isRequestCanceled?.(error)) {
+      throw error;
+    }
+
     const originalConfig = error.config || {};
     const errCode = error.response?.data?.code;
     const errMsg = error.response?.data?.message || error?.message;

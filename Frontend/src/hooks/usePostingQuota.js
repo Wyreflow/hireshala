@@ -4,6 +4,7 @@ import {
   getRecruiterPlans,
 } from "../services/recruiter/recruiter-profile";
 import * as programPricingHook from "./useProgramPricing";
+import { useAbortableRequest } from "./useAbortableRequest";
 
 const pickNumber = (...candidates) => {
   for (const value of candidates) {
@@ -173,12 +174,18 @@ export const usePostingQuota = () => {
     error: false,
   });
 
+  const { start, abort } = useAbortableRequest();
+
   const fetchQuota = useCallback(async () => {
+    const req = start();
+
     try {
       const [quotaRes, plansRes] = await Promise.allSettled([
-        getRecruiterQuota(),
-        getRecruiterPlans(),
+        getRecruiterQuota({ signal: req.signal }),
+        getRecruiterPlans({ signal: req.signal }),
       ]);
+
+      if (!req.isCurrent()) return;
 
       const next = {
         total: 0,
@@ -211,21 +218,28 @@ export const usePostingQuota = () => {
 
       setQuota(next);
     } catch (err) {
+      if (req.shouldIgnoreError(err)) return;
       console.warn("Could not load recruiter quota from backend:", err);
       setQuota((prev) => ({ ...prev, loading: false, error: true }));
     }
-  }, []);
+  }, [start]);
 
   useEffect(() => {
     fetchQuota();
+    let unsubscribePricing;
     if (
       Object.hasOwn(programPricingHook, "subscribeToPricingUpdates") &&
       typeof programPricingHook.subscribeToPricingUpdates === "function"
     ) {
-      return programPricingHook.subscribeToPricingUpdates(fetchQuota);
+      unsubscribePricing = programPricingHook.subscribeToPricingUpdates(fetchQuota);
     }
-    return undefined;
-  }, [fetchQuota]);
+    return () => {
+      abort();
+      if (typeof unsubscribePricing === "function") {
+        unsubscribePricing();
+      }
+    };
+  }, [fetchQuota, abort]);
 
   return {
     ...quota,

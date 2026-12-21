@@ -154,8 +154,7 @@ export default function RecruiterEmailVerification() {
         <img
           src={VerifySvg}
           alt="Recruiter Email Verification Banner"
-          className="w-full h-full object-cover"
-        />
+          className="w-full h-full object-cover" loading="lazy" decoding="async" />
       </div>
 
       {/* Mobile Top Header Banner */}
@@ -163,8 +162,7 @@ export default function RecruiterEmailVerification() {
         <img
           src={VerifySvg}
           alt="Recruiter Email Verification Banner"
-          className="w-full h-auto object-cover"
-        />
+          className="w-full h-auto object-cover" loading="lazy" decoding="async" />
       </div>
 
       {/* Right White Form Section - Exactly 50% width on Desktop */}

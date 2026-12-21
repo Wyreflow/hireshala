@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
+import { isRequestCanceled } from "../../../../utils/error/errorHandler";
 
 import {
   getRecruiterPostedJobs,
@@ -25,7 +26,8 @@ import RecentOpportunities from "./RecentOpportunities";
 import ConfirmationModal from "./ConfirmationModal";
 import usePostingQuota from "../../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
-import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
+import { useMountedRef } from "../../../../hooks/useMountedRef";
+import { useVisibilityOpportunitySync } from "../../../../hooks/useVisibilityOpportunitySync";
 
 import {
   parseLocationString,
@@ -127,7 +129,27 @@ const RecruiterDashboard = () => {
   const [isModalLoading, setIsModalLoading] = useState(false);
 
   // Fetch real recruiter data
+  const mountedRef = useMountedRef();
+  const controllerRef = useRef(null);
+  const requestIdRef = useRef(0);
+  const silentInFlightRef = useRef(false);
+
+  useEffect(() => () => {
+    controllerRef.current?.abort();
+  }, []);
+
   const fetchDashboardData = useCallback(async (isManual = false, { silent = false } = {}) => {
+    if (silent && silentInFlightRef.current) return;
+    if (silent) {
+      silentInFlightRef.current = true;
+    } else {
+      controllerRef.current?.abort();
+    }
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
+
     try {
       if (isManual) {
         setIsRefreshing(true);
@@ -136,11 +158,14 @@ const RecruiterDashboard = () => {
       }
 
       const results = await Promise.allSettled([
-        getRecruiterPostedJobs({ limit: 20 }),
-        getRecruiterPostedInternships({ limit: 20 }),
-        getRecruiterApplicationStats(),
-        RecruiterDashboardStats(),
+        getRecruiterPostedJobs({ limit: 20 }, { signal: controller.signal }),
+        getRecruiterPostedInternships({ limit: 20 }, { signal: controller.signal }),
+        getRecruiterApplicationStats({}, { signal: controller.signal }),
+        RecruiterDashboardStats({ signal: controller.signal }),
       ]);
+      if (!mountedRef.current || controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
       const jobs = extractList(results[0], "jobs");
       const internships = extractList(results[1], "internships");
       const opportunities = [
@@ -161,6 +186,9 @@ const RecruiterDashboard = () => {
         toast.success("Dashboard data updated");
       }
     } catch (error) {
+      if (isRequestCanceled(error) || controller.signal.aborted || !mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error("Dashboard fetch error:", error);
       setOpportunities([]);
       setStats({
@@ -174,35 +202,22 @@ const RecruiterDashboard = () => {
         toast.error("Failed to refresh data");
       }
     } finally {
-      setLoading(false);
-      setIsRefreshing(false);
+      if (silent) {
+        silentInFlightRef.current = false;
+      }
+      if (mountedRef.current && !controller.signal.aborted && requestId === requestIdRef.current) {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async load
-    void fetchDashboardData(false);
+  const syncDashboard = useCallback(
+    (opts) => fetchDashboardData(false, opts),
+    [fetchDashboardData]
+  );
 
-    const unsubscribe = subscribeOpportunityRemoved(() => {
-      void fetchDashboardData(false, { silent: true });
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void fetchDashboardData(false, { silent: true });
-      }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    return () => {
-      unsubscribe();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-      }
-    };
-  }, [fetchDashboardData]);
+  useVisibilityOpportunitySync(syncDashboard);
 
   // Handlers
   const handleApplicationsClick = useCallback(
