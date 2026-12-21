@@ -9,6 +9,10 @@ import Interview from "../../interview/models/interview.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import { sanitizeIdNumberForDisplay } from "../../recruiter/helper/governmentId.helper.js";
 import { buildSafeRegex } from "../../../utils/regex.util.js";
+import {
+  buildPremiumOpportunityIdMap,
+  isPremiumRecord,
+} from "./premium-opportunities.helpers.js";
 
 const normalizeTypeFilter = (value) => {
   const normalized = String(value || "").trim().toLowerCase();
@@ -32,20 +36,7 @@ const getTimestamp = (value) => {
   return Number.isNaN(ms) ? 0 : ms;
 };
 
-export const isPremiumRecord = (record) => {
-  const recruiter = record.recruiterId && typeof record.recruiterId === "object" ? record.recruiterId : {};
-  return (
-    record.isManaged === true ||
-    recruiter.isManagedHiringHr === true ||
-    recruiter.isAdminManaged === true ||
-    Boolean(recruiter.managedHiringHrId) ||
-    record.badge === "Managed by Hireshala" ||
-    record.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
-    record.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
-    String(record.postingPlan || "").toUpperCase() === "PREMIUM" ||
-    String(record.plan || "").toUpperCase() === "PREMIUM"
-  );
-};
+export { isPremiumRecord };
 
 export const buildPremiumOpportunityMongoFilter = (managedRecruiterIds = []) => {
   const orClauses = [
@@ -230,17 +221,9 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
     });
   }
 
-  // Assign deterministic sequential display IDs (HSPO1, HSPO2, ...) oldest-first
-  // so IDs remain stable regardless of tab, filter, sort, or page.
-  const orderedRecords = [...records].sort((a, b) => {
-    const timeDiff =
-      getTimestamp(a.record.createdAt || a.record.publishedAt) -
-      getTimestamp(b.record.createdAt || b.record.publishedAt);
-    if (timeDiff !== 0) return timeDiff;
-    return String(a.record._id || "").localeCompare(String(b.record._id || ""));
-  });
+  const premiumOpportunityIds = buildPremiumOpportunityIdMap(records);
 
-  const allOpportunities = orderedRecords.map(({ type, record }, index) => {
+  const allOpportunities = records.map(({ type, record }) => {
     const recruiter = record.recruiterId || {};
     const company = record.companyId || {};
     const app = applicationMap.get(String(record._id)) || { total: 0, today: 0, month: 0 };
@@ -249,7 +232,7 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
 
     return {
       id: String(record._id),
-      jobId: `HSPO${index + 1}`,
+      jobId: premiumOpportunityIds.get(String(record._id)),
       profile: record.title,
       type,
       recruiterName: `${recruiter.firstName || ""} ${recruiter.lastName || ""}`.trim() || recruiter.companyName || "Recruiter",
