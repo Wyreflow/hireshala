@@ -53,6 +53,7 @@ import {
   mapWorkModeToBackend,
   mapWorkModeToFrontend,
   cleanSingleText,
+  hasRichTextContent,
   cleanArrayText,
   formatDeadlineDate,
   INDIAN_CITIES,
@@ -201,6 +202,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -315,6 +317,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     Boolean(formData.ctcMin) &&
     Boolean(formData.ctcMax) &&
     Number(formData.ctcMax) <= Number(formData.ctcMin);
+  const aboutRoleError =
+    showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
+      ? "About the Role is required."
+      : "";
+  const rolesRespError =
+    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
+      ? "Roles and Responsibility is required."
+      : "";
 
   // Input Handlers
   const handleInputChange = (field, value) => {
@@ -514,11 +524,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Maximum CTC must be greater than Minimum CTC.");
       return false;
     }
-    if (!cleanSingleText(formData.aboutRole)) {
+    if (!hasRichTextContent(formData.aboutRole)) {
       toast.error("Please provide information in 'About the Role'.");
       return false;
     }
-    if (!cleanSingleText(formData.rolesResp)) {
+    if (!hasRichTextContent(formData.rolesResp)) {
       toast.error("Please list 'Roles & Responsibilities'.");
       return false;
     }
@@ -539,6 +549,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowRequiredTextErrors(true);
     if (!validateJobForm()) return;
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
@@ -724,6 +735,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
           <form
             id="post-job-form"
             onSubmit={handleSubmit}
+            onInvalidCapture={() => setShowRequiredTextErrors(true)}
             className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 md:p-8 shadow-sm space-y-10"
           >
             {/* ================= SECTION 01: BASIC DETAILS ================= */}
@@ -980,6 +992,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                     onChange={(val) => handleInputChange("aboutRole", val)}
                     placeholder="Describe the job role, the team, project scope, and company vision..."
                     maxLength={4000}
+                    required
+                    error={aboutRoleError}
                   />
                 </div>
 
@@ -991,6 +1005,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                     onChange={(val) => handleInputChange("rolesResp", val)}
                     placeholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
                     maxLength={4000}
+                    required
+                    error={rolesRespError}
                   />
                 </div>
               </div>

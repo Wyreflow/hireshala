@@ -14,6 +14,8 @@ const RichTextArea = ({
   onChange,
   placeholder = 'Description...',
   maxLength = 4000,
+  required = false,
+  error = '',
 }) => {
   const inputId = useId();
 
@@ -39,6 +41,8 @@ const RichTextArea = ({
     editorProps: {
       attributes: {
         id: inputId,
+        'aria-label': label,
+        'aria-required': required ? 'true' : 'false',
         className: 'relative w-full min-h-[110px] px-3.5 py-3 text-xs text-slate-800 whitespace-pre-wrap focus:outline-none [&_p]:m-0',
       },
       handlePaste(view, event) {
@@ -84,6 +88,26 @@ const RichTextArea = ({
     }
   }, [value, editor]);
 
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const attributes = {
+      ...editor.options.editorProps.attributes,
+      'aria-invalid': error ? 'true' : 'false',
+    };
+    if (error) {
+      attributes['aria-describedby'] = `${inputId}-error`;
+    } else {
+      delete attributes['aria-describedby'];
+    }
+
+    editor.setOptions({
+      editorProps: {
+        ...editor.options.editorProps,
+        attributes,
+      },
+    });
+  }, [editor, error, inputId]);
+
   const toggleFormat = useCallback(
     (action) => {
       if (editor) {
@@ -126,7 +150,7 @@ const RichTextArea = ({
           {label} <span className="text-red-500">*</span>
         </label>
       )}
-      <div className="border border-[#D1D5DB] rounded-xl overflow-hidden bg-white hover:border-[#9CA3AF] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 transition-all [&_.ProseMirror]:outline-none [&_.ProseMirror]:border-none [&_.ProseMirror-focused]:outline-none [&_.ProseMirror_ul]:list-disc [&_.ProseMirror_ul]:pl-5 [&_.ProseMirror_ul]:my-1.5 [&_.ProseMirror_ol]:list-decimal [&_.ProseMirror_ol]:pl-5 [&_.ProseMirror_ol]:my-1.5 [&_.ProseMirror_li]:my-0.5 [&_.ProseMirror_strong]:font-bold [&_.ProseMirror_b]:font-bold [&_.ProseMirror_em]:italic [&_.ProseMirror_i]:italic [&_.ProseMirror_u]:underline [&_.ProseMirror_[style*='text-align:_center']]:text-center [&_.ProseMirror_[style*='text-align:center']]:text-center [&_.ProseMirror_[style*='text-align:_right']]:text-right [&_.ProseMirror_[style*='text-align:right']]:text-right">
+      <div className={`border rounded-xl overflow-hidden bg-white hover:border-[#9CA3AF] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 transition-all [&_.ProseMirror]:outline-none [&_.ProseMirror]:border-none [&_.ProseMirror-focused]:outline-none [&_.ProseMirror_ul]:list-disc [&_.ProseMirror_ul]:pl-5 [&_.ProseMirror_ul]:my-1.5 [&_.ProseMirror_ol]:list-decimal [&_.ProseMirror_ol]:pl-5 [&_.ProseMirror_li]:my-0.5 [&_.ProseMirror_strong]:font-bold [&_.ProseMirror_b]:font-bold [&_.ProseMirror_em]:italic [&_.ProseMirror_i]:italic [&_.ProseMirror_u]:underline [&_.ProseMirror_[style*='text-align:_center']]:text-center [&_.ProseMirror_[style*='text-align:center']]:text-center [&_.ProseMirror_[style*='text-align:_right']]:text-right [&_.ProseMirror_[style*='text-align:right']]:text-right ${error ? 'border-red-500' : 'border-[#D1D5DB]'}`}>
         {/* Toolbar */}
         <div className="flex items-center gap-1 px-2.5 py-1 border-b border-slate-100 bg-[#F8FAFC] text-gray-500 text-xs select-none flex-wrap">
           <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => toggleFormat((chain) => chain.toggleBold())} className={getButtonClass(editor.isActive('bold'))} title="Bold" aria-label="Toggle Bold">
@@ -165,6 +189,11 @@ const RichTextArea = ({
           </span>
         </div>
       </div>
+      {error && (
+        <p id={`${inputId}-error`} role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
     </div>
   );
 };

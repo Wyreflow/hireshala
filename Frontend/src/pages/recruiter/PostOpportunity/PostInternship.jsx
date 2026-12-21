@@ -50,6 +50,7 @@ import {
   safeParse,
   parseLocationString,
   cleanSingleText,
+  hasRichTextContent,
   formatDeadlineDate,
   INDIAN_CITIES,
   MAX_OPENINGS,
@@ -286,6 +287,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   });
   const [perks, setPerks] = useState(initialPerksState);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
   const [isOtherDuration, setIsOtherDuration] = useState(false);
   const [customDuration, setCustomDuration] = useState('');
 
@@ -374,6 +376,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     Boolean(formData.stipendMin) &&
     Boolean(formData.stipendMax) &&
     Number(formData.stipendMax) < Number(formData.stipendMin);
+  const aboutRoleError =
+    showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
+      ? 'About the Internship is required.'
+      : '';
+  const rolesRespError =
+    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
+      ? 'Roles & Responsibilities is required.'
+      : '';
 
   const validateStipend = (minStr, maxStr, type) => {
     if (type !== 'Paid') {
@@ -485,11 +495,11 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error(openingsError);
       return false;
     }
-    if (!cleanSingleText(formData.aboutRole)) {
+    if (!hasRichTextContent(formData.aboutRole)) {
       toast.error('Please provide information in "About the Internship".');
       return false;
     }
-    if (!cleanSingleText(formData.rolesResp)) {
+    if (!hasRichTextContent(formData.rolesResp)) {
       toast.error('Please list "Roles & Responsibilities".');
       return false;
     }
@@ -514,6 +524,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowRequiredTextErrors(true);
     if (!validateInternshipForm()) return;
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
@@ -708,6 +719,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
           <form
             id="post-internship-form"
             onSubmit={handleSubmit}
+            onInvalidCapture={() => setShowRequiredTextErrors(true)}
             className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 md:p-8 shadow-sm space-y-10"
           >
             {/* ================= SECTION 01: BASIC DETAILS ================= */}
@@ -961,6 +973,8 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                     onChange={(val) => handleInputChange('aboutRole', val)}
                     placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
                     maxLength={2000}
+                    required
+                    error={aboutRoleError}
                   />
                 </div>
 
@@ -972,6 +986,8 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                     onChange={(val) => handleInputChange('rolesResp', val)}
                     placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
                     maxLength={2000}
+                    required
+                    error={rolesRespError}
                   />
                 </div>
               </div>

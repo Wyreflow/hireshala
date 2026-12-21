@@ -90,4 +90,20 @@ describe("VacancyDetailsModal Job Description", () => {
       screen.queryByText("No job description available")
     ).not.toBeInTheDocument();
   });
+
+  it("renders rich job description markup safely", () => {
+    render(
+      <VacancyDetailsModal
+        isOpen
+        onClose={vi.fn()}
+        vacancy={{
+          ...baseVacancy,
+          description: "<p>Build <strong>APIs</strong></p><script>window.bad()</script>",
+        }}
+      />
+    );
+
+    expect(screen.getByText("APIs").tagName).toBe("STRONG");
+    expect(screen.queryByText("window.bad()")).not.toBeInTheDocument();
+  });
 });

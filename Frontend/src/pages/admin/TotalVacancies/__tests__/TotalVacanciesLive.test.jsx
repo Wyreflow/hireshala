@@ -168,6 +168,7 @@ describe("TotalVacancies live integration", () => {
     expect(
       screen.getByText("1. Basic Vacancy Information")
     ).toBeInTheDocument();
+    expect(screen.getByText("Managed premium role")).toBeInTheDocument();
     expect(screen.getAllByText("HSR439022").length).toBeGreaterThan(1);
     expect(screen.getAllByText("EMP-CHANGED").length).toBeGreaterThan(0);
     expect(screen.queryByText("1986")).not.toBeInTheDocument();

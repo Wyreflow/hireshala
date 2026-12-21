@@ -250,6 +250,14 @@ export const cleanSingleText = (htmlStr) => {
   return sanitizeHtml(htmlStr);
 };
 
+export const hasRichTextContent = (htmlStr) => {
+  const cleaned = cleanSingleText(htmlStr);
+  return cleaned
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .trim().length > 0;
+};
+
 export const cleanArrayText = (val, defaultVal) => {
   if (!val) return [defaultVal];
   if (Array.isArray(val)) {
