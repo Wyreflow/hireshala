@@ -11,6 +11,10 @@ import { resetPasswordService } from "../services/resetpassword.service.js";
 import { getCurrentUser } from "../services/getcurrentuser.service.js";
 import { googleLoginService } from "../services/google.service.js";
 import {
+  sendCandidateLoginOtpService,
+  verifyCandidateLoginOtpService,
+} from "../services/candidateOtpLogin.service.js";
+import {
   getCookieOptions,
   getClearCookieOptions,
 } from "../../../utils/cookie.util.js";
@@ -302,4 +306,35 @@ export const googleLoginController = asyncHandler(async (req, res) => {
       "Google login successful",
     ),
   );
+});
+
+// ===============================
+//   Candidate Email OTP Login
+// ===============================
+
+export const sendCandidateLoginOtpController = asyncHandler(async (req, res) => {
+  const result = await sendCandidateLoginOtpService(req.body);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, null, result.message));
+});
+
+export const verifyCandidateLoginOtpController = asyncHandler(async (req, res) => {
+  const result = await verifyCandidateLoginOtpService(req.body);
+
+  res.cookie(
+    "accessToken",
+    result.accessToken,
+    getCookieOptions(jwtConfig.accessTokenExpiry),
+  );
+  res.cookie(
+    "refreshToken",
+    result.refreshToken,
+    getCookieOptions(jwtConfig.refreshTokenExpiry),
+  );
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, omitRefreshToken(result), "Login successful"));
 });
