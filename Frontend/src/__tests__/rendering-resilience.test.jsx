@@ -99,7 +99,7 @@ describe("Frontend rendering resilience & startup waterfall fixes", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByTestId("public-route")).toBeInTheDocument();
+    expect(await screen.findByTestId("public-route")).toBeInTheDocument();
 
     await act(async () => {
       resolveHydration({ success: false });

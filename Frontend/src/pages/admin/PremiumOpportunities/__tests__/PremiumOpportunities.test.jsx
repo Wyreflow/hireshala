@@ -183,8 +183,9 @@ describe("PremiumOpportunities", () => {
     render(<PremiumOpportunities />);
     const row = await screen.findByText("Frontend Engineer");
     fireEvent.click(row);
-    expect((await screen.findAllByText("JOB-1")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole("button", { name: /close/i })[0]);
+    const closeButtons = await screen.findAllByRole("button", { name: /close/i });
+    expect(screen.getAllByText("JOB-1").length).toBeGreaterThan(1);
+    fireEvent.click(closeButtons[0]);
     await waitFor(() => expect(screen.getAllByText("JOB-1").length).toBe(1));
   });
 

@@ -413,18 +413,20 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
         type={type}
       />
 
-      <Suspense fallback={null}>
-        <ShareApplyModal
-          item={opportunity}
-          title={title}
-          company={company}
-          logo={opportunity?.logo || opportunity?.companyLogo}
-          badge={badge}
-          shareUrl={shareUrl}
-          isOpen={isShareApplyModalOpen}
-          onClose={() => setIsShareApplyModalOpen(false)}
-        />
-      </Suspense>
+      {isShareApplyModalOpen && (
+        <Suspense fallback={null}>
+          <ShareApplyModal
+            item={opportunity}
+            title={title}
+            company={company}
+            logo={opportunity?.logo || opportunity?.companyLogo}
+            badge={badge}
+            shareUrl={shareUrl}
+            isOpen={isShareApplyModalOpen}
+            onClose={() => setIsShareApplyModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

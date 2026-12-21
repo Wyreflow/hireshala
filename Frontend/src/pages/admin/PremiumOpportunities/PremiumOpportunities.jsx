@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import { Download } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
@@ -9,11 +9,12 @@ import OpportunityTabs from "./components/OpportunityTabs";
 import OpportunityKpiCards from "./components/OpportunityKpiCards";
 import OpportunityFilters from "./components/OpportunityFilters";
 import OpportunityTable from "./components/OpportunityTable";
-import OpportunityDetailModal from "./components/OpportunityDetailModal";
 import {
   deletePremiumOpportunity,
   getPremiumOpportunities,
 } from "../../../services/admin/premiumOpportunitiesService";
+
+const OpportunityDetailModal = lazy(() => import("./components/OpportunityDetailModal"));
 
 const EMPTY_STATS = {
   totalOpportunities: 0,
@@ -271,12 +272,16 @@ export default function PremiumOpportunities() {
         />
       </div>
 
-      <OpportunityDetailModal
-        isOpen={effectiveModalOpen}
-        onClose={handleCloseModal}
-        opportunity={activeOpportunity}
-        onDeletePost={handleDeletePost}
-      />
+      {effectiveModalOpen && (
+        <Suspense fallback={null}>
+          <OpportunityDetailModal
+            isOpen={effectiveModalOpen}
+            onClose={handleCloseModal}
+            opportunity={activeOpportunity}
+            onDeletePost={handleDeletePost}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

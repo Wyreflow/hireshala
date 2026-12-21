@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Briefcase,
@@ -20,8 +20,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import RecruiterNavbar from "../Navbar/RecruiterNavbar";
-import RichTextArea from './components/RichTextArea';
 import CustomSelect from './components/CustomSelect';
+
+const RichTextArea = lazy(() => import('./components/RichTextArea'));
 import BackButton from './components/BackButton';
 import PageHeader from './components/PageHeader';
 import PostingPlanSelector from './components/PostingPlanSelector';
@@ -967,28 +968,40 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
               <div className="space-y-6">
                 {/* About the Internship * */}
                 <div>
-                  <RichTextArea
-                    label="About the Internship"
-                    value={formData.aboutRole}
-                    onChange={(val) => handleInputChange('aboutRole', val)}
-                    placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
-                    maxLength={2000}
-                    required
-                    error={aboutRoleError}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="About the Internship"
+                      value={formData.aboutRole}
+                      onChange={(val) => handleInputChange('aboutRole', val)}
+                      placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
+                      maxLength={2000}
+                      required
+                      error={aboutRoleError}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Roles & Responsibilities * */}
                 <div>
-                  <RichTextArea
-                    label="Roles & Responsibilities"
-                    value={formData.rolesResp}
-                    onChange={(val) => handleInputChange('rolesResp', val)}
-                    placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
-                    maxLength={2000}
-                    required
-                    error={rolesRespError}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="Roles & Responsibilities"
+                      value={formData.rolesResp}
+                      onChange={(val) => handleInputChange('rolesResp', val)}
+                      placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
+                      maxLength={2000}
+                      required
+                      error={rolesRespError}
+                    />
+                  </Suspense>
                 </div>
               </div>
             </section>

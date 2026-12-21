@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CompanyLogo from '../../../../features/internships/components/CompanyLogo';
-import ConfirmManagedHiringModal from '../../../../components/Common_ui/Modal/ConfirmManagedHiringModal';
 import { formatPackageStr, cleanText, formatArrayText } from '../../../../utils/helper/detailsDataHelper';
+
+const ConfirmManagedHiringModal = lazy(() =>
+  import('../../../../components/Common_ui/Modal/ConfirmManagedHiringModal'),
+);
 import { tokenStorage } from '../../../../utils/helper/tokenStorage';
 import { getPublicJobById } from '../../../../services/jobs/publicJobService';
 import { getPublicInternshipById } from '../../../../services/internship/publicInternshipService';
@@ -1602,29 +1605,33 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
       </div>
 
-      <ConfirmManagedHiringModal
-        isOpen={isConfirmManagedOpen}
-        onClose={() => setIsConfirmManagedOpen(false)}
-        opportunity={fullData || opportunity}
-        opportunityType={isJob ? "JOB" : "INTERNSHIP"}
-        onConfirmSuccess={(oppItem) => {
-          onClose?.();
-          const token = tokenStorage.getToken();
-          if (token) {
-            const applyPath = isJob
-              ? "/student/opportunities/explore-job/apply"
-              : "/student/opportunities/explore-opprtunity/apply";
-            void navigate(applyPath, {
-              state: { selectedSlug: oppItem?._id || oppItem?.id || oppItem?.slug, jobData: oppItem, internshipData: oppItem }
-            });
-          } else {
-            const explorePath = isJob
-              ? `/jobs/${oppItem?.slug || oppItem?._id || oppItem?.id}`
-              : `/internships/${oppItem?.slug || oppItem?._id || oppItem?.id}`;
-            void navigate("/candidate-login", { state: { from: explorePath } });
-          }
-        }}
-      />
+      {isConfirmManagedOpen && (
+        <Suspense fallback={null}>
+          <ConfirmManagedHiringModal
+            isOpen={isConfirmManagedOpen}
+            onClose={() => setIsConfirmManagedOpen(false)}
+            opportunity={fullData || opportunity}
+            opportunityType={isJob ? "JOB" : "INTERNSHIP"}
+            onConfirmSuccess={(oppItem) => {
+              onClose?.();
+              const token = tokenStorage.getToken();
+              if (token) {
+                const applyPath = isJob
+                  ? "/student/opportunities/explore-job/apply"
+                  : "/student/opportunities/explore-opprtunity/apply";
+                void navigate(applyPath, {
+                  state: { selectedSlug: oppItem?._id || oppItem?.id || oppItem?.slug, jobData: oppItem, internshipData: oppItem }
+                });
+              } else {
+                const explorePath = isJob
+                  ? `/jobs/${oppItem?.slug || oppItem?._id || oppItem?.id}`
+                  : `/internships/${oppItem?.slug || oppItem?._id || oppItem?.id}`;
+                void navigate("/candidate-login", { state: { from: explorePath } });
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -1,6 +1,5 @@
 import { lazy, useEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
-import PublicRoute from "./routes/PublicRoute";
 import { Toaster } from "react-hot-toast";
 import ScrollToTop from "./components/Common_ui/ScrollToTop";
 import Loader from "./components/Common_ui/Loader/Loader";
@@ -12,7 +11,8 @@ import {
   hydrateSessionFromCookie,
 } from "./utils/helper/getTokenForPrivateApi";
 
-// Lazy-loaded Portal Routers (Code Splitting & Performance Optimization)
+// Lazy-loaded Portal & Public Routers (Code Splitting & Performance Optimization)
+const PublicRoute = lazy(() => import("./routes/PublicRoute"));
 const RecruiterRoute = lazy(() => import("./routes/RecruiterRoute"));
 const RecruiterManageHiringRoute = lazy(() => import("./routes/RecruiterManageHiringRoute"));
 const HrManagerRoute = lazy(() => import("./routes/HrManagerRoute"));
@@ -142,7 +142,7 @@ function App() {
           <Route path="/my-profile" element={<Navigate to="/student/profile" replace />} />
           <Route path="/opportunities/explore-opprtunity" element={<Navigate to="/student/opportunities/internship" replace />} />
           <Route path="/opportunities/explore-job" element={<Navigate to="/student/opportunities/job" replace />} />
-          <Route path="/*" element={<PublicRoute />} />
+          <Route path="/*" element={withFullscreenSuspense(<PublicRoute />)} />
         </Routes>
       </RouteErrorBoundary>
 

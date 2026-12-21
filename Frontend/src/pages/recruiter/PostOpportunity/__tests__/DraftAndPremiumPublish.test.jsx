@@ -137,16 +137,17 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     };
   });
 
-  it("shows required errors for empty job description fields when publishing is attempted", () => {
+  it("shows required errors for empty job description fields when publishing is attempted", async () => {
     render(
       <MemoryRouter>
         <PostJob />
       </MemoryRouter>
     );
 
+    await screen.findByLabelText("About the Role");
     fireEvent.click(screen.getByRole("button", { name: /Publish Job/i }));
 
-    expect(screen.getByText("About the Role is required.")).toBeInTheDocument();
+    expect(await screen.findByText("About the Role is required.")).toBeInTheDocument();
     expect(screen.getByText("Roles and Responsibility is required.")).toBeInTheDocument();
     expect(h.createJob).not.toHaveBeenCalled();
 
@@ -157,16 +158,17 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     expect(screen.getByText("Roles and Responsibility is required.")).toBeInTheDocument();
   });
 
-  it("shows required errors for empty internship description fields when publishing is attempted", () => {
+  it("shows required errors for empty internship description fields when publishing is attempted", async () => {
     render(
       <MemoryRouter>
         <PostInternship />
       </MemoryRouter>
     );
 
+    await screen.findByLabelText("About the Internship");
     fireEvent.click(screen.getByRole("button", { name: /Publish Internship/i }));
 
-    expect(screen.getByText("About the Internship is required.")).toBeInTheDocument();
+    expect(await screen.findByText("About the Internship is required.")).toBeInTheDocument();
     expect(screen.getByText("Roles & Responsibilities is required.")).toBeInTheDocument();
     expect(h.createInternship).not.toHaveBeenCalled();
 

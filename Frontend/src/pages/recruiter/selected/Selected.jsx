@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Eye, UserCheck } from "lucide-react";
@@ -19,7 +19,8 @@ import {
   toBackendStatus,
 } from "../common";
 import CandidateProfilePanel from "../Applications/CandidateProfilePanel";
-import JoiningModal from "./JoiningModal";
+
+const JoiningModal = lazy(() => import("./JoiningModal"));
 
 const SELECTED_STATUS_OPTIONS = [
   { value: "JOINING_PENDING", label: "Joining Pending" },
@@ -414,15 +415,19 @@ const Selected = () => {
       />
 
       {/* Candidate Joining Details Modal */}
-      <JoiningModal
-        isOpen={isJoiningModalOpen}
-        onClose={() => {
-          setIsJoiningModalOpen(false);
-          setJoiningCandidate(null);
-        }}
-        candidate={joiningCandidate}
-        onConfirmJoining={handleConfirmJoining}
-      />
+      {isJoiningModalOpen && (
+        <Suspense fallback={null}>
+          <JoiningModal
+            isOpen={isJoiningModalOpen}
+            onClose={() => {
+              setIsJoiningModalOpen(false);
+              setJoiningCandidate(null);
+            }}
+            candidate={joiningCandidate}
+            onConfirmJoining={handleConfirmJoining}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

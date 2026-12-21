@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { Route, Routes, Navigate } from "react-router-dom";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 
 import PublicLayout from "../layouts/PublicLayout";
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
@@ -132,7 +133,8 @@ const CareerPreferences = lazy(
 
 const PublicRoute = () => {
   return (
-    <Routes>
+    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || "missing_client_id"}>
+      <Routes>
       {/* ================= SECTION 1: PUBLIC LANDING PAGES ================= */}
       <Route element={<PublicLayout />}>
           <Route
@@ -262,7 +264,8 @@ const PublicRoute = () => {
           {/* ================= SECTION 4: 404 NOT FOUND ROUTE ================= */}
           <Route path="*" element={<NotFound />} />
         </Route>
-    </Routes>
+      </Routes>
+    </GoogleOAuthProvider>
   );
 };
 

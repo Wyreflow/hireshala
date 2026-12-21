@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
 import {
   BadgeCheck,
@@ -26,9 +26,14 @@ import {
 } from "lucide-react";
 import LogoAvatar from "./LogoAvatar";
 import { safeExternalUrl } from "../../../../../utils/security/safeExternalUrl";
-import ShareApplyModal from "../../../../../components/Common_ui/Modal/ShareApplyModal";
-import ConfirmManagedHiringModal from "../../../../../components/Common_ui/Modal/ConfirmManagedHiringModal";
 import PremiumOpportunityBanner from "../../../../../components/cards/OpportunityCard/PremiumOpportunityBanner";
+
+const ShareApplyModal = lazy(() =>
+  import("../../../../../components/Common_ui/Modal/ShareApplyModal"),
+);
+const ConfirmManagedHiringModal = lazy(() =>
+  import("../../../../../components/Common_ui/Modal/ConfirmManagedHiringModal"),
+);
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getCandidateApplications } from "../../../../../services/candidate/applicationServices";
 import {
@@ -883,36 +888,44 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       </div >
 
       {/* Modals */}
-      <ShareApplyModal
-        item={item}
-        title={positionTitle}
-        company={item?.company || item?.companyId?.companyName || item?.companyName}
-        logo={item?.logo || item?.companyLogo}
-        badge={isManagedRole ? "Managed by HireShala" : (item?.badge || "Posted Directly by Company")}
-        shareUrl={
-          typeof window !== "undefined" && currentId
-            ? `${window.location.origin}${shareBasePath}/${currentId}`
-            : (typeof window !== "undefined" ? window.location.href : "")
-        }
-        isOpen={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
-      />
+      {isShareModalOpen && (
+        <Suspense fallback={null}>
+          <ShareApplyModal
+            item={item}
+            title={positionTitle}
+            company={item?.company || item?.companyId?.companyName || item?.companyName}
+            logo={item?.logo || item?.companyLogo}
+            badge={isManagedRole ? "Managed by HireShala" : (item?.badge || "Posted Directly by Company")}
+            shareUrl={
+              typeof window !== "undefined" && currentId
+                ? `${window.location.origin}${shareBasePath}/${currentId}`
+                : (typeof window !== "undefined" ? window.location.href : "")
+            }
+            isOpen={isShareModalOpen}
+            onClose={() => setIsShareModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      < ConfirmManagedHiringModal
-        isOpen={isConfirmManagedOpen}
-        onClose={() => setIsConfirmManagedOpen(false)}
-        opportunity={item}
-        opportunityType={isJob ? "JOB" : "INTERNSHIP"}
-        onConfirmSuccess={(oppItem) => {
-          navigate(applyPath, {
-            state: {
-              selectedSlug: oppItem?.slug || oppItem?._id || oppItem?.id,
-              jobData: oppItem,
-              internshipData: oppItem,
-            },
-          });
-        }}
-      />
+      {isConfirmManagedOpen && (
+        <Suspense fallback={null}>
+          <ConfirmManagedHiringModal
+            isOpen={isConfirmManagedOpen}
+            onClose={() => setIsConfirmManagedOpen(false)}
+            opportunity={item}
+            opportunityType={isJob ? "JOB" : "INTERNSHIP"}
+            onConfirmSuccess={(oppItem) => {
+              navigate(applyPath, {
+                state: {
+                  selectedSlug: oppItem?.slug || oppItem?._id || oppItem?.id,
+                  jobData: oppItem,
+                  internshipData: oppItem,
+                },
+              });
+            }}
+          />
+        </Suspense>
+      )}
     </div >
   );
 }
