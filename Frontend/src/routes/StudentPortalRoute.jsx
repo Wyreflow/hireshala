@@ -28,6 +28,7 @@ const PlaceholderBlankPage = lazy(
 const StudentInternshipList = lazy(
   () => import("../pages/Candidate/Internships/StudentInternshipList"),
 );
+const NotFound = lazy(() => import("../components/NotFound/NotFound"));
 const ManagedHiring = lazy(
   () => import("../pages/Candidate/managedhiring/ManagedHiring"),
 );
@@ -375,7 +376,7 @@ export default function StudentPortalRoute() {
               path="placeholder"
               element={<PlaceholderBlankPage pageName="placeholder" />}
             />
-            <Route path="*" element={<Navigate to="/student/dashboard" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
     </Routes>
