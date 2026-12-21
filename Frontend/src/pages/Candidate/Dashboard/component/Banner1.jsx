@@ -3,7 +3,7 @@ import BannerCTA from "./BannerCTA";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 
-import banner1Effect from "../../../../assets/icons/banner_1_effect.svg";
+import banner1Effect from "../../../../assets/webp/banner_1_effect.webp";
 import rectangle62 from "../../../../assets/icons/Rectangle 62.svg";
 import rectangle62Mobile from "../../../../assets/icons/Rectangle 62 (1).svg";
 import rectangle63 from "../../../../assets/icons/Rectangle 63.svg";

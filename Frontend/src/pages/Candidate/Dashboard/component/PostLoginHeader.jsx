@@ -8,7 +8,7 @@ import { ChevronDown, Menu, LayoutDashboard } from "lucide-react";
 import { MailIcon, UserIcon, SettingsIcon, LogoutIcon } from "../../Onboarding/Components/Icons";
 import profileImg from "../../../../assets/images/male avatar.svg";
 import bellIcon from "../../../../assets/icons/bell.svg";
-import logoImg from "../../../../assets/icons/Company/hireshala_logo.svg";
+import logoImg from "../../../../assets/webp/hireshala_logo.webp";
 import NotificationDrawer from "../../Notifications/components/NotificationDrawer";
 import ContactSupport from "./ContactSupport";
 import LogoutModal from "../../../../components/Common_ui/Logout/LogoutModal";

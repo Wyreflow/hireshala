@@ -11,7 +11,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
-import logoImg from "../../../assets/icons/Company/hireshala_logo.svg";
+import logoImg from "../../../assets/webp/hireshala_logo.webp";
 import { useLogout } from "../../../hooks/useLogout";
 import { ADMIN_SIDEBAR_PAGE_TITLES } from "../../../constants/adminNavigation";
 import { normalizeRole } from "../../../utils/helper/roleUtils";

@@ -6,8 +6,8 @@ import HireshalaLogo from "../../../assets/icons/logo.webp";
 import ShieldIcon from "../../../assets/icons/shieldIcon.svg";
 import RocketIcon from "../../../assets/icons/rocketIcon.svg";
 import ContainerIcon from "../../../assets/icons/containerIcon.svg";
-import RecruiterLeftPanel from "../../../assets/icons/recruiter_left.svg";
-import RecruiterMobileLeftPanel from "../../../assets/icons/recruiter_mobile.svg";
+import RecruiterLeftPanel from "../../../assets/webp/recruiter_left.webp";
+import RecruiterMobileLeftPanel from "../../../assets/webp/recruiter_mobile.webp";
 
 export const registrationFeatures = [
   {

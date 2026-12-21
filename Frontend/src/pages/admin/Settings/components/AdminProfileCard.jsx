@@ -1,5 +1,5 @@
 import { User, Mail, Phone, Lock, Key } from "lucide-react";
-import HireshalaLogo from "../../../../assets/icons/Company/hireshala.svg";
+import HireshalaLogo from "../../../../assets/webp/hireshala_icon.webp";
 
 const AdminProfileCard = ({ profile, onChangePassword }) => {
   return (

@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { Menu } from "lucide-react";
 
-import logoImg from "../../../assets/icons/Company/hireshala_logo.svg";
+import logoImg from "../../../assets/webp/hireshala_logo.webp";
 
 import RecruiterProfileDropdown from "./components/RecruiterProfileDropdown";
 import LogoutModal from "../../../components/Common_ui/Logout/LogoutModal";

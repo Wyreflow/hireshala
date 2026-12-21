@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
-import careerGuidanceImg from "../../../../assets/icons/carrer-guidance.svg";
+import careerGuidanceImg from "../../../../assets/webp/career-guidance.webp";
 
 const slides = [
   {

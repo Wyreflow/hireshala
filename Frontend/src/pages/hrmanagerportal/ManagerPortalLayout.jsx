@@ -26,7 +26,7 @@ import {
 import UserAvatar from '../../components/Common_ui/Avatar/UserAvatar';
 import { clearAuthStorage } from '../../utils/helper/storageHelper';
 import { tokenStorage } from '../../utils/helper/tokenStorage';
-import hireshalaLogo from '../../assets/icons/Company/hireshala_logo.svg';
+import hireshalaLogo from '../../assets/webp/hireshala_logo.webp';
 import bellIcon from '../../assets/icons/bell.svg';
 import profileImg from '../../assets/images/male avatar.svg';
 

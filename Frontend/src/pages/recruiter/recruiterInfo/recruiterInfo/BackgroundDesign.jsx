@@ -1,4 +1,4 @@
-import bgImage from "../../../../assets/images/logo/cd51ff6674d44e06f3d92673edc80c050d41877c.webp";
+import bgImage from "../../../../assets/webp/onboarding_bg.webp";
 
 /**
  * BackgroundDesign Component

@@ -1,8 +1,8 @@
 import  { memo, useMemo } from "react";
-import HireshalaIcon from "../../../assets/images/logo/correct_hireshala_logo.svg";
+import HireshalaIcon from "../../../assets/webp/correct_hireshala_logo.webp";
 import microsoftIcon from "../../../assets/icons/Company/microsoft_border.svg";
 import swiggyIcon from "../../../assets/images/logo/swiggy_correct_logo.svg";
-import tcsIcon from "../../../assets/images/logo/tcs_correct_logo.svg";
+import tcsIcon from "../../../assets/webp/tcs_correct_logo.webp";
 import googleIcon from "../../../assets/images/logo/google-icon-logo-svgrepo-com 1.svg";
 import amazonIcon from "../../../assets/images/logo/amazon.svg";
 import flipkartIcon from "../../../assets/images/logo/flipkart.svg";

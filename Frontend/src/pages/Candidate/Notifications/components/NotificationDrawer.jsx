@@ -6,7 +6,7 @@ import { ChevronDown, Menu, CheckCheck, Loader2 } from "lucide-react";
 
 import profileImg from "../../../../assets/images/male avatar.svg";
 import bellIcon from "../../../../assets/icons/bell.svg";
-import HireshalaLogo from "../../../../assets/images/Hireshala_Logo.svg";
+import HireshalaLogo from "../../../../assets/webp/hireshala_logo_alt.webp";
 import NotificationCard from "./NotificationCard.jsx";
 import UserAvatar from "../../../../components/Common_ui/Avatar/UserAvatar";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";

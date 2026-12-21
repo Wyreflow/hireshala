@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 
-import VerifySvg from "../../../assets/icons/verify.svg";
+import VerifySvg from "../../../assets/webp/verify.webp";
 import OtpInputGroup from "../components/OtpInputGroup";
 import { useOtp } from "../hooks/useOtp";
 import { setAuthMeta } from "../utils/authValidators";
