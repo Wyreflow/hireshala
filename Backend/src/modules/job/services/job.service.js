@@ -439,6 +439,14 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
       isExpiredForRecruiter,
     );
 
+    if (
+      !isAdminManaged &&
+      currentStatus === JOB_STATUS.RECHECK &&
+      safeUpdateData.status !== JOB_STATUS.DRAFT
+    ) {
+      safeUpdateData.status = JOB_STATUS.UNDER_REVIEW;
+    }
+
     if (isExpiredForRecruiter && safeUpdateData.status !== JOB_STATUS.CLOSED) {
       const nextDeadline =
         safeUpdateData.applicationEndDate !== undefined
