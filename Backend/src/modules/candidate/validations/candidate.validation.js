@@ -164,14 +164,11 @@ export const experienceUpdateSchema = z.preprocess(
   },
   z
     .object({
-      candidateType: z.enum(["student", "fresher", "experienced"]).optional(),
       workingExperience: z.union([z.string().trim().max(100), z.null()]).optional(),
       totalExperience: z.union([z.string().trim().max(100), z.null()]).optional(),
       totalExp: z.union([z.string().trim().max(100), z.null()]).optional(),
       hasInternshipExperience: z.boolean().optional(),
       internshipExperiences: z.array(experienceItemSchema).optional(),
-      studentExperiences: z.array(experienceItemSchema).optional(),
-      fresherExperiences: z.array(experienceItemSchema).optional(),
       hasFullTimeExperience: z.boolean().optional(),
       fullTimeExperiences: z.array(experienceItemSchema).optional(),
     })
