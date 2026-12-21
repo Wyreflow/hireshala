@@ -12,6 +12,7 @@ const ManagerDashboard = lazy(
 const ManagerOpportunityDetails = lazy(
   () => import("../pages/hrmanagerportal/ManagerOpportunityDetails")
 );
+const NotFound = lazy(() => import("../components/NotFound/NotFound"));
 
 export default function ManagedHiringPortalRoute() {
   return (
@@ -46,7 +47,7 @@ export default function ManagedHiringPortalRoute() {
         >
           <Route index element={<ManagerDashboard />} />
           <Route path="opportunities/:type/:id" element={<ManagerOpportunityDetails />} />
-          <Route path="*" element={<ManagerDashboard />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
     </Routes>
