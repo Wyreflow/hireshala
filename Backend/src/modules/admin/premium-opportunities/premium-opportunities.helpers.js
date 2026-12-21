@@ -1,6 +1,64 @@
 import { JOB_POSTED_BY_TYPES } from "../../job/models/job.model.js";
 import { INTERNSHIP_POSTED_BY_TYPES } from "../../internship/models/internship.model.js";
 
+const decodeHtmlEntities = (value) => {
+  const namedEntities = {
+    amp: "&",
+    apos: "'",
+    gt: ">",
+    lt: "<",
+    nbsp: " ",
+    quot: '"',
+  };
+
+  return value.replace(
+    /&(#(?:x[\da-f]{1,6}|\d{1,7})|amp|apos|gt|lt|nbsp|quot);/gi,
+    (entity, value) => {
+      if (!value.startsWith("#")) {
+        return namedEntities[value.toLowerCase()] || entity;
+      }
+
+      const isHex = value[1].toLowerCase() === "x";
+      const codePoint = Number.parseInt(
+        value.slice(isHex ? 2 : 1),
+        isHex ? 16 : 10
+      );
+      if (
+        !Number.isInteger(codePoint) ||
+        codePoint <= 0 ||
+        codePoint > 0x10ffff ||
+        (codePoint >= 0xd800 && codePoint <= 0xdfff)
+      ) {
+        return entity;
+      }
+      return String.fromCodePoint(codePoint);
+    }
+  );
+};
+
+export const htmlToPlainText = (value) => {
+  if (typeof value !== "string" || !value) return "";
+
+  const text = value
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<li\b[^>]*>/gi, "\n- ")
+    .replace(/<\/li\s*>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(
+      /<\/?(?:address|article|aside|blockquote|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|main|nav|ol|p|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi,
+      "\n"
+    )
+    .replace(/<[^>]*>/g, " ");
+
+  return decodeHtmlEntities(text)
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t\f\v]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+};
+
 export const isPremiumRecord = (record) => {
   const recruiter =
     record.recruiterId && typeof record.recruiterId === "object"

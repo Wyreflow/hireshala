@@ -35,7 +35,8 @@ const sampleJobs = [
     location: { city: "Bengaluru", country: "India" },
     package: { minCTC: 800000, maxCTC: 1200000 },
     numberOfOpenings: 2,
-    aboutTheRole: "Build APIs",
+    aboutTheRole:
+      "<p>Build <strong>robust</strong> APIs &amp; systems</p><ul><li>Own services</li><li>Write tests</li></ul>",
   },
   {
     _id: "6b218987e9717486c8809784",
@@ -90,7 +91,7 @@ const sampleInternships = [
     location: "Remote",
     stipend: { min: 15000, max: 20000 },
     numberOfOpenings: 3,
-    aboutRole: "Analyze data",
+    aboutRole: "Analyze <em>data</em> &amp; report findings",
   },
 ];
 
@@ -141,6 +142,22 @@ mock.module(
           count: 5,
         },
       ],
+    },
+    namedExports: {
+      Status: {
+        APPLIED: "APPLIED",
+        UNDER_REVIEW: "UNDER_REVIEW",
+        INTERVIEW_SCHEDULED: "INTERVIEW_SCHEDULED",
+        SELECTED: "SELECTED",
+        ACCEPTED: "ACCEPTED",
+        OFFER_ACCEPTED: "OFFER_ACCEPTED",
+        JOINING_PENDING: "JOINING_PENDING",
+        JOINED: "JOINED",
+        REJECTED: "REJECTED",
+        WITHDRAWN: "WITHDRAWN",
+        OFFER_DECLINED: "OFFER_DECLINED",
+        NOT_JOINED: "NOT_JOINED",
+      },
     },
   }
 );
@@ -210,4 +227,20 @@ test("supports searching by HSPO ID and filtering by status", async () => {
   assert.equal(inactiveOnly.opportunities.length, 1);
   assert.equal(inactiveOnly.opportunities[0].jobId, "HSPO3");
   assert.equal(inactiveOnly.stats.totalOpportunities, 2);
+});
+
+test("returns premium opportunity descriptions as readable plain text", async () => {
+  const result = await getPremiumOpportunitiesService({ type: "All" });
+  const job = result.opportunities.find(
+    (opportunity) => opportunity.profile === "Software Development Engineer"
+  );
+  const internship = result.opportunities.find(
+    (opportunity) => opportunity.type === "Internship"
+  );
+
+  assert.equal(
+    job.description,
+    "Build robust APIs & systems\n- Own services\n- Write tests"
+  );
+  assert.equal(internship.description, "Analyze data & report findings");
 });
