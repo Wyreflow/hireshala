@@ -329,6 +329,7 @@ const RecruiterProfile = () => {
             <div className="lg:col-span-7 flex flex-col gap-6">
               <RecruiterDetails
                 data={profileData.recruiterDetails}
+                isManagedRecruiter={isManagedRecruiter}
               />
 
               {!isManagedRecruiter && (
