@@ -140,10 +140,13 @@ const normalizeExperienceSummary = (exp = {}, legacyCandidate = {}) => {
 
   return {
     ...exp,
+    candidateType: exp.candidateType || "",
     workingExperience: rawWorking || resolvedExp,
     totalExperience: rawTotal || resolvedExp,
     hasInternshipExperience: Boolean(exp.hasInternshipExperience),
     internshipExperiences: Array.isArray(exp.internshipExperiences) ? exp.internshipExperiences : [],
+    studentExperiences: Array.isArray(exp.studentExperiences) ? exp.studentExperiences : [],
+    fresherExperiences: Array.isArray(exp.fresherExperiences) ? exp.fresherExperiences : [],
     hasFullTimeExperience: Boolean(exp.hasFullTimeExperience),
     fullTimeExperiences: Array.isArray(exp.fullTimeExperiences) ? exp.fullTimeExperiences : [],
   };
@@ -300,6 +303,14 @@ export const updateCandidateSection = async (userId, section, data) => {
       Array.isArray(data.internshipExperiences)
     ) {
       data.internshipExperiences = normalizeExperienceItems(data.internshipExperiences);
+    }
+
+    if (Array.isArray(data.studentExperiences)) {
+      data.studentExperiences = normalizeExperienceItems(data.studentExperiences);
+    }
+
+    if (Array.isArray(data.fresherExperiences)) {
+      data.fresherExperiences = normalizeExperienceItems(data.fresherExperiences);
     }
 
     // Convert ISO date strings to Date objects and clear endDate when currentlyWorking is true

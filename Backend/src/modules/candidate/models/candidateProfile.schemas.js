@@ -245,6 +245,12 @@ const experienceItemSchema = new Schema(
 
 const experienceSchema = new Schema(
   {
+    candidateType: {
+      type: String,
+      enum: ["student", "fresher", "experienced"],
+      trim: true,
+    },
+
     workingExperience: {
       type: String,
       trim: true,
@@ -263,6 +269,16 @@ const experienceSchema = new Schema(
     },
 
     internshipExperiences: {
+      type: [experienceItemSchema],
+      default: [],
+    },
+
+    studentExperiences: {
+      type: [experienceItemSchema],
+      default: [],
+    },
+
+    fresherExperiences: {
       type: [experienceItemSchema],
       default: [],
     },

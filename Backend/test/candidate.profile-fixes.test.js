@@ -105,6 +105,32 @@ test("candidate with a true experience flag and no entries remains incomplete", 
   );
 });
 
+test("experience completion uses only the selected candidate category", () => {
+  const categories = [
+    ["student", "studentExperiences", "fresherExperiences"],
+    ["fresher", "fresherExperiences", "studentExperiences"],
+    ["experienced", "fullTimeExperiences", "studentExperiences"],
+  ];
+
+  for (const [candidateType, activeField, otherField] of categories) {
+    const experience = {
+      candidateType,
+      [activeField]: [],
+      [otherField]: [{ companyName: "Other", jobTitle: "Other role" }],
+    };
+    assert.equal(
+      getSectionStatus({ experience }).experience,
+      false,
+      `${candidateType} should not count another category's entries`,
+    );
+
+    experience[activeField] = [
+      { companyName: "Selected", jobTitle: "Selected role" },
+    ];
+    assert.equal(getSectionStatus({ experience }).experience, true);
+  }
+});
+
 test("candidate profile returns the persisted student ID from the populated user", async () => {
   const originalGetProfile = candidateRepository.getProfile;
   const originalFindOneAndUpdate = User.findOneAndUpdate;
@@ -595,8 +621,11 @@ const { experienceUpdateSchema } = await import(
 
 test("Candidate schema defines experience.workingExperience and experience.totalExperience as String paths", () => {
   const expSchema = Candidate.schema.path("experience").schema;
+  assert.equal(expSchema.path("candidateType")?.instance, "String");
   assert.equal(expSchema.path("workingExperience")?.instance, "String");
   assert.equal(expSchema.path("totalExperience")?.instance, "String");
+  assert.equal(expSchema.path("studentExperiences")?.instance, "Array");
+  assert.equal(expSchema.path("fresherExperiences")?.instance, "Array");
 
   const doc = new Candidate({
     userId: "507f1f77bcf86cd799439011",
@@ -615,14 +644,20 @@ test("Candidate schema defines experience.workingExperience and experience.total
 
 test("experienceUpdateSchema accepts workingExperience and totalExperience", () => {
   const parsed = experienceUpdateSchema.parse({
+    candidateType: "student",
     workingExperience: " 2-3 yrs ",
     totalExperience: "2-3 yrs",
+    studentExperiences: [{ companyName: "Campus", jobTitle: "Volunteer" }],
+    fresherExperiences: [{ companyName: "Startup", jobTitle: "Trainee" }],
     hasFullTimeExperience: true,
     fullTimeExperiences: [{ companyName: "Acme", jobTitle: "Engineer" }],
   });
 
+  assert.equal(parsed.candidateType, "student");
   assert.equal(parsed.workingExperience, "2-3 yrs");
   assert.equal(parsed.totalExperience, "2-3 yrs");
+  assert.equal(parsed.studentExperiences.length, 1);
+  assert.equal(parsed.fresherExperiences.length, 1);
 
   const parsedNullable = experienceUpdateSchema.parse({
     workingExperience: null,
@@ -704,7 +739,24 @@ test("updateCandidateSection for experience persists synced workingExperience/to
       "507f1f77bcf86cd799439055",
       "experience",
       {
+        candidateType: "experienced",
         workingExperience: "2-3 yrs",
+        studentExperiences: [
+          {
+            companyName: "Campus",
+            jobTitle: "Volunteer",
+            startDate: "2021-01-01",
+            currentlyWorking: false,
+          },
+        ],
+        fresherExperiences: [
+          {
+            companyName: "Startup",
+            jobTitle: "Trainee",
+            startDate: "2022-01-01",
+            currentlyWorking: true,
+          },
+        ],
         hasFullTimeExperience: true,
         fullTimeExperiences: [
           {
@@ -718,8 +770,11 @@ test("updateCandidateSection for experience persists synced workingExperience/to
       },
     );
 
+    assert.equal(updated.experience.candidateType, "experienced");
     assert.equal(updated.experience.workingExperience, "2-3 yrs");
     assert.equal(updated.experience.totalExperience, "2-3 yrs");
+    assert.equal(updated.experience.studentExperiences.length, 1);
+    assert.equal(updated.experience.fresherExperiences.length, 1);
     assert.equal(updated.experience.fullTimeExperiences[0].currentlyWorking, true);
     assert.equal(updated.experience.fullTimeExperiences[0].endDate, null);
     assert.equal(updated.profileCompletionPercentage, 20);
@@ -736,6 +791,8 @@ test("updateCandidateSection for experience persists synced workingExperience/to
     assert.deepEqual(fetched.experience.internshipExperiences, []);
     assert.equal(fetched.experience.hasFullTimeExperience, true);
     assert.equal(fetched.experience.fullTimeExperiences.length, 1);
+    assert.equal(fetched.experience.studentExperiences.length, 1);
+    assert.equal(fetched.experience.fresherExperiences.length, 1);
   } finally {
     Candidate.findOne = originalFindOne;
     Candidate.findOneAndUpdate = originalFindOneAndUpdate;

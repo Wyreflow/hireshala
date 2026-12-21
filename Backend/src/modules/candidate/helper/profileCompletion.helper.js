@@ -54,6 +54,21 @@ const isAcademicsComplete = (academics) => {
 const isExperienceComplete = (experience) => {
   if (!experience) return false;
 
+  if (experience.candidateType === "student") {
+    return Array.isArray(experience.studentExperiences) &&
+      experience.studentExperiences.length > 0;
+  }
+
+  if (experience.candidateType === "fresher") {
+    return Array.isArray(experience.fresherExperiences) &&
+      experience.fresherExperiences.length > 0;
+  }
+
+  if (experience.candidateType === "experienced") {
+    return Array.isArray(experience.fullTimeExperiences) &&
+      experience.fullTimeExperiences.length > 0;
+  }
+
   // Handle new format (multiple experience types)
   if (experience.hasInternshipExperience !== undefined || experience.hasFullTimeExperience !== undefined) {
     // Both false flags represent a completed section only when the candidate explicitly saved experience summary (e.g. Fresher).
