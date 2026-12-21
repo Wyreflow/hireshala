@@ -292,11 +292,15 @@ const RecruiterProfile = () => {
             ? "View and manage your recruiter account information."
             : "View and manage your recruiter account and company information."
         }
-        action={{
-          onClick: handleEditRecruiterDetails,
-          label: "Edit Profile",
-          icon: Pencil,
-        }}
+        action={
+          isManagedRecruiter
+            ? undefined
+            : {
+                onClick: handleEditRecruiterDetails,
+                label: "Edit Profile",
+                icon: Pencil,
+              }
+        }
       />
 
       {/* Error Message */}
@@ -320,7 +324,7 @@ const RecruiterProfile = () => {
             verificationLabel={verificationLabel}
             isVerified={isVerified}
             showVerification={!isManagedRecruiter}
-            onEdit={handleEditRecruiterDetails}
+            onEdit={isManagedRecruiter ? undefined : handleEditRecruiterDetails}
           />
 
           {/* 2-Column Grid Layout */}
