@@ -328,6 +328,10 @@ export default function RecruiterAccountStatus() {
     const applyCompany = (rec) => ({
       ...rec,
       company: saved.name ?? rec.company,
+      isCompanyListed:
+        typeof saved.isListed === 'boolean'
+          ? saved.isListed
+          : (rec.isCompanyListed ?? null),
       officialEmail: saved.officialEmail ?? rec.officialEmail,
       companyContactNumber: saved.contactNumber ?? rec.companyContactNumber,
       companyWhatsapp: saved.whatsappNumber ?? rec.companyWhatsapp,

@@ -971,7 +971,30 @@ export default function RecruiterAccountDetails({
             <div className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-xs pt-2 border-t border-slate-100">
               <div>
                 <p className="text-slate-400 text-[11px] font-normal">Company Name</p>
-                <p className="font-medium text-slate-700 mt-0.5">{show(recruiter.company)}</p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <p className="font-medium text-slate-700">{show(recruiter.company)}</p>
+                  {recruiter.company && typeof recruiter.isCompanyListed === 'boolean' && (
+                    <span
+                      title={
+                        recruiter.isCompanyListed
+                          ? 'Listed in Partner Companies'
+                          : 'Not listed in Partner Companies'
+                      }
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                        recruiter.isCompanyListed
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                          : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          recruiter.isCompanyListed ? 'bg-emerald-500' : 'bg-amber-500'
+                        }`}
+                      />
+                      {recruiter.isCompanyListed ? 'Listed' : 'Not Listed'}
+                    </span>
+                  )}
+                </div>
               </div>
               <div>
                 <p className="text-slate-400 text-[11px] font-normal">Official Email</p>

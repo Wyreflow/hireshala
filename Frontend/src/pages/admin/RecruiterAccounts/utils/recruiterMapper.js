@@ -201,6 +201,10 @@ export const mergeRecruiterOverview = (recruiter, overview) => {
     accountType: profile.accountType || "",
     accountCreationDate: toDateOnly(profile.joinedAt) || recruiter.accountCreationDate,
     company: company.name || recruiter.company,
+    isCompanyListed:
+      typeof company.isListed === "boolean"
+        ? company.isListed
+        : (recruiter.isCompanyListed ?? null),
     officialEmail: company.officialEmail || recruiter.officialEmail || "",
     companyContactNumber: company.contactNumber || "",
     companyWhatsapp: company.whatsappNumber || "",

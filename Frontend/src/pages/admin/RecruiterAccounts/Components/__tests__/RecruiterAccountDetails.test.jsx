@@ -613,4 +613,26 @@ describe('RecruiterAccountDetails - dynamic Plan Limits & company persistence', 
     expect(onUpdateRecruiter.mock.calls[0][0].plan.planType).toBe('Custom');
     expect(screen.getByText('Custom Plan Limits')).toBeInTheDocument();
   });
+
+  it('shows Listed or Not Listed badge beside Company Name based on Partner Companies status', () => {
+    const { rerender } = renderPage(fullRecruiter({ isCompanyListed: true }));
+    expect(screen.getByText('Listed')).toBeInTheDocument();
+
+    rerender(
+      <RecruiterAccountDetails
+        recruiter={fullRecruiter({ isCompanyListed: false })}
+        onBack={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Not Listed')).toBeInTheDocument();
+
+    rerender(
+      <RecruiterAccountDetails
+        recruiter={fullRecruiter({ isCompanyListed: null })}
+        onBack={vi.fn()}
+      />
+    );
+    expect(screen.queryByText('Listed')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not Listed')).not.toBeInTheDocument();
+  });
 });

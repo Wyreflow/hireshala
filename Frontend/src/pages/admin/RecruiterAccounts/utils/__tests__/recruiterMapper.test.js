@@ -316,4 +316,11 @@ describe('access state in the recruiter list', () => {
     const kept = mergeRecruiterOverview(mapBackendRecruiter(row({ accessStatus: 'blacklisted' })), {});
     expect(kept.accessState).toBe('blacklisted');
   });
+
+  it('maps company.isListed into isCompanyListed during mergeRecruiterOverview', () => {
+    const base = mapBackendRecruiter(row());
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp', isListed: true } }).isCompanyListed).toBe(true);
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp', isListed: false } }).isCompanyListed).toBe(false);
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp' } }).isCompanyListed).toBeNull();
+  });
 });
