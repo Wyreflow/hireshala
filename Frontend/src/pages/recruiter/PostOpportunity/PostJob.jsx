@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Briefcase,
@@ -195,6 +195,9 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const postingQuota = usePostingQuota();
   const { freeJobPost, paidJobPost } = useProgramPricing();
   const [editingJobId, setEditingJobId] = useState(null);
+  const [isRecheckEdit, setIsRecheckEdit] = useState(false);
+  const [recheckReason, setRecheckReason] = useState("");
+  const hasUserEditedRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [activeTab, setActiveTab] = useState("jobs");
@@ -248,7 +251,21 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       const initial = getInitialJobData(sourceItem);
       if (!initial) return;
 
+      const rawStatus = String(sourceItem?.rawStatus || sourceItem?.status || "")
+        .toUpperCase()
+        .replace(/[-_]/g, " ");
+      const isRecheck =
+        rawStatus === "RECHECK" ||
+        rawStatus === "RECHECK REQUIRED" ||
+        rawStatus === "RECHECK / NEED IMPROVEMENT";
+
       setEditingJobId(initial.editingJobId);
+      setIsRecheckEdit(isRecheck);
+      setRecheckReason(
+        isRecheck
+          ? sourceItem?.recheckReason || sourceItem?.rawJob?.recheckReason || sourceItem?.rejectionReason || ""
+          : ""
+      );
       setFormData(initial.formData);
       setCtcToggle(initial.ctcToggle);
       setPostingPlan(initial.postingPlan);
@@ -269,15 +286,24 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       setSelectedBenefits(benMap);
     };
 
+    hasUserEditedRef.current = false;
     const editItem = location.state?.editItem;
     const editIdFromQuery = new URLSearchParams(location.search || "").get("edit");
     const targetEditId = editItem?._id || editItem?.id || editIdFromQuery;
 
     if (editItem) {
       const statusStr = String(editItem.status || editItem.rawStatus || "").toUpperCase().replace(/[-_]/g, " ");
-      const isAllowedToEdit = ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr);
+      const isAllowedToEdit = [
+        "DRAFT",
+        "REJECT",
+        "REJECTED",
+        "PENDING PAYMENT",
+        "RECHECK",
+        "RECHECK REQUIRED",
+        "RECHECK / NEED IMPROVEMENT",
+      ].includes(statusStr);
       if (statusStr && !isAllowedToEdit) {
-        toast.error("Only draft or rejected listings can be edited.");
+        toast.error("Only draft, rejected, or recheck listings can be edited.");
         void navigate(isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs", { replace: true });
         return;
       }
@@ -295,11 +321,22 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     if (targetEditId) {
       Promise.resolve(getRecruiterPostedJobById(targetEditId))
         .then((res) => {
-          if (!isActive || !res?.success) return;
+          if (!isActive || hasUserEditedRef.current || !res?.success) return;
           const fetchedJob = res.data?.data || res.data;
           if (!fetchedJob || typeof fetchedJob !== "object") return;
           const statusStr = String(fetchedJob.status || "").toUpperCase().replace(/[-_]/g, " ");
-          if (statusStr && !["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr)) {
+          if (
+            statusStr &&
+            ![
+              "DRAFT",
+              "REJECT",
+              "REJECTED",
+              "PENDING PAYMENT",
+              "RECHECK",
+              "RECHECK REQUIRED",
+              "RECHECK / NEED IMPROVEMENT",
+            ].includes(statusStr)
+          ) {
             return;
           }
           applyJobData(fetchedJob);
@@ -329,6 +366,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   // Input Handlers
   const handleInputChange = (field, value) => {
+    hasUserEditedRef.current = true;
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -338,6 +376,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const handleBenefitToggle = (key) => {
+    hasUserEditedRef.current = true;
     setSelectedBenefits((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
@@ -345,12 +384,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const addSkill = (skill) => {
     const sanitized = skill.replace(/\d/g, "").trim();
     if (sanitized && !skills.includes(sanitized)) {
+      hasUserEditedRef.current = true;
       setSkills([...skills, sanitized]);
       setSkillInput("");
     }
   };
 
   const removeSkill = (skillToRemove) => {
+    hasUserEditedRef.current = true;
     setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
   };
 
@@ -358,11 +399,13 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const addHighlight = (highlight) => {
     const trimmed = highlight.trim();
     if (trimmed && !hiringHighlights.includes(trimmed)) {
+      hasUserEditedRef.current = true;
       setHiringHighlights([...hiringHighlights, trimmed]);
     }
   };
 
   const removeHighlight = (highlightToRemove) => {
+    hasUserEditedRef.current = true;
     setHiringHighlights(hiringHighlights.filter((h) => h !== highlightToRemove));
   };
 
@@ -552,6 +595,26 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     e.preventDefault();
     setShowRequiredTextErrors(true);
     if (!validateJobForm()) return;
+    if (isRecheckEdit && editingJobId) {
+      if (isSubmitting || isSavingDraft) return;
+      setIsSubmitting(true);
+      try {
+        const payload = buildJobPayload("UNDER_REVIEW", postingPlan);
+        const res = await saveJobOpportunity(editingJobId, payload);
+        if (res.success) {
+          toast.success("Job updated and resubmitted for review!");
+          setIsModalOpen(true);
+        } else {
+          const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
+          toast.error(firstErr || res.message || res.error?.message || "Failed to resubmit job.");
+        }
+      } catch (err) {
+        toast.error("An unexpected error occurred: " + err.message);
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
       return;
@@ -733,6 +796,26 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
           />
 
           {/* ---------------- MAIN FORM CARD ---------------- */}
+          {isRecheckEdit && (
+            <div
+              data-testid="post-job-recheck-banner"
+              className="mb-5 rounded-xl border border-amber-300 bg-amber-50/90 px-5 py-4 text-sm text-[#92400E] shadow-2xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                  RECHECK REQUIRED
+                </span>
+                <p className="font-semibold">
+                  Admin requested improvements before approval
+                </p>
+              </div>
+              <p className="mt-1.5 text-xs sm:text-sm text-amber-900">
+                <span className="font-semibold">Reason:</span>{" "}
+                {recheckReason || "Needs improvement before approval."}
+              </p>
+            </div>
+          )}
+
           <form
             id="post-job-form"
             onSubmit={handleSubmit}
@@ -1239,6 +1322,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               isSavingDraft={isSavingDraft}
               isSubmitting={isSubmitting}
               showSummary={false}
+              submitLabel={isRecheckEdit ? "Update & Resubmit" : undefined}
             />
           </form>
         </main>

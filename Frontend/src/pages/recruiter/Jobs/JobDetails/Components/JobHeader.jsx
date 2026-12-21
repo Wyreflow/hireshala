@@ -76,7 +76,7 @@ const JobHeader = ({
               </span>
             ) : isRecheck ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-[#FEF3C7] text-[#92400E] border-amber-200">
-                Recheck
+                RECHECK REQUIRED
               </span>
             ) : isRejected ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">

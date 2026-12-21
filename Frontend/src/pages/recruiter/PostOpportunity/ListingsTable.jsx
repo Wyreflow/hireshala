@@ -133,7 +133,7 @@ const matchesListingStatus = (item, selectedStatus) => {
 };
 
 const LISTING_BADGE_MAP = {
-  recheck: { label: "Recheck", pill: "bg-[#FEF3C7] text-[#92400E] border-amber-200", dot: "bg-amber-500" },
+  recheck: { label: "RECHECK REQUIRED", pill: "bg-[#FEF3C7] text-[#92400E] border-amber-200", dot: "bg-amber-500" },
   underReview: { label: "Under Review", pill: "bg-amber-50 text-amber-700 border-amber-200/60", dot: "bg-amber-500" },
   pendingPayment: { label: "Pending Payment", pill: "bg-orange-50 text-orange-700 border-orange-200/60", dot: "bg-orange-500" },
   draft: { label: "Draft", pill: "bg-slate-100 text-slate-700 border-slate-200/60", dot: "bg-slate-400" },
@@ -843,6 +843,17 @@ const ListingsTable = ({
                       {/* ACTIONS */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-center">
                         <div className="inline-flex items-center gap-1">
+                          {isRecheck && (
+                            <button
+                              type="button"
+                              onClick={() => handleEditListing(item)}
+                              className="h-7 px-2.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[#92400E] text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              title="Update details & resubmit for review"
+                            >
+                              <Edit3 className="size-3" />
+                              <span>Update &amp; Resubmit</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleViewApplications(item)}
@@ -909,7 +920,7 @@ const ListingsTable = ({
                                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors text-left cursor-pointer"
                                   >
                                     <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                                    <span>Edit</span>
+                                    <span>{isRecheck ? "Update & Resubmit" : "Edit"}</span>
                                   </button>
                                 )}
 

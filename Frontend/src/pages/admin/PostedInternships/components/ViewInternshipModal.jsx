@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { normalizeResponsibilities } from '../../../../components/Common_ui/RichTextContent';
 import OpportunityViewModal from '../../../../components/admin/common/OpportunityViewModal';
 import { getExpiredDeadlineNote } from '../../../../components/admin/common/opportunityStatusTabs';
+import { resolveRecruiterDisplay } from '../../../../utils/helper/adminMapperUtils';
 
 export default function ViewInternshipModal({
   isOpen,
@@ -29,13 +30,7 @@ export default function ViewInternshipModal({
   const company = internship.company || 'Company';
   const postedDate = internship.postedDate || '28 Oct 2026';
   const recruiterName = internship.recruiterName || 'Recruiter';
-  const isManaged = Boolean(
-    internship.isManaged ||
-    internship.isManagedRecruiter ||
-    internship.recruiter?.isManaged ||
-    (internship.recruiterID && String(internship.recruiterID).toUpperCase().includes('HSMR'))
-  );
-  const recruiterID = internship.recruiterID || internship.recruiter?.id || (isManaged ? 'HSMR01' : 'HSR01');
+  const recruiterID = resolveRecruiterDisplay(internship, undefined, { checkRole: true });
   const duration = internship.duration || '3 months';
   const formatLoc = (loc) => {
     if (!loc) return 'Remote';

@@ -249,7 +249,7 @@ const JobDetails = ({ jobDetails }) => {
         titleCls: "text-[#92400E]",
         bodyCls: "text-amber-800",
         closeCls: "text-amber-600 hover:bg-amber-100/80 hover:text-amber-900",
-        heading: `This ${isIntern ? "internship" : "job"} post needs improvement (Recheck by Admin)`,
+        heading: `RECHECK REQUIRED — This ${isIntern ? "internship" : "job"} post needs improvement`,
         label: "Improvement comment:",
         reason:
           job.recheckReason ||
@@ -576,6 +576,20 @@ const JobDetails = ({ jobDetails }) => {
                 <span className="font-semibold">{noticeTheme.label}</span>{" "}
                 {noticeTheme.reason}
               </p>
+              {isRecheck && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      isIntern ? `${basePath}/post-internship` : `${basePath}/post-job`,
+                      { state: { editItem: job } }
+                    )
+                  }
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#92400E] hover:bg-amber-100/70 transition-colors cursor-pointer shadow-2xs"
+                >
+                  <span>Update &amp; Resubmit</span>
+                </button>
+              )}
             </div>
             <BannerCloseButton
               onClick={() => dismiss(detailNoticeKey)}

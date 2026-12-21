@@ -88,12 +88,12 @@ export default function OpportunityModalFooter({
 
   return (
     <>
-      <div className="shrink-0 p-4 sm:p-5 border-t border-slate-100 bg-white flex flex-wrap items-center justify-between gap-3 z-10">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="shrink-0 px-5 py-3.5 border-t border-slate-200/80 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3 z-10">
+        <div className="flex flex-wrap items-center gap-2">
           {isExpired && (
             <span
               data-testid="footer-expired-notice"
-              className="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold"
+              className="inline-flex items-center px-3 py-1.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold"
             >
               {expiredMessage || `This ${entityLabel} is already expired`}
             </span>
@@ -103,7 +103,7 @@ export default function OpportunityModalFooter({
               type="button"
               disabled={isUpdating}
               onClick={() => handleUpdateStatus('Live')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <span>✓ Approve / Live</span>
             </button>
@@ -113,7 +113,7 @@ export default function OpportunityModalFooter({
               type="button"
               disabled={isUpdating}
               onClick={() => setIsRejectModalOpen(true)}
-              className="px-4 py-2 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Reject
             </button>
@@ -123,7 +123,7 @@ export default function OpportunityModalFooter({
               type="button"
               disabled={isUpdating}
               onClick={() => setIsRecheckModalOpen(true)}
-              className="px-4 py-2 rounded-lg bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-amber-200 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-md bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-amber-300/80 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Recheck / Need improvement
             </button>
@@ -136,7 +136,7 @@ export default function OpportunityModalFooter({
               type="button"
               disabled={isUpdating}
               onClick={() => setIsDeleteModalOpen(true)}
-              className="px-4 py-2 rounded-lg bg-[#E2E8F0] hover:bg-rose-100 hover:text-rose-700 text-slate-700 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-md bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-slate-700 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Delete post
             </button>
