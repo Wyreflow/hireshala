@@ -47,6 +47,7 @@ export default defineConfig({
 
   build: {
     chunkSizeWarningLimit: 1000,
+    assetsInlineLimit: 2048,
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, ExternalLink, Building2, Loader2 } from 'lucide-react';
-import companyLogo from '../../../assets/webp/company_logo.webp';
+import companyLogo from '../../../assets/webp/correct_hireshala_logo.webp';
 import { getHrJobPosts } from '../../../services/admin/managerManagementService';
 import { safeExternalUrl } from '../../../utils/security/safeExternalUrl';
 
