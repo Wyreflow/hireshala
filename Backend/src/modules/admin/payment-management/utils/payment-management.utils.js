@@ -254,6 +254,23 @@ export const resolveServiceExpiry = ({ moduleType, paidAt, careerGuidance, launc
   return "—";
 };
 
+const resolvePaymentJobRole = (payment, { opportunity } = {}) => {
+  if (
+    payment?.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD ||
+    payment?.moduleType === PAYMENT_MODULES.INTERNSHIP_PROGRAM
+  ) {
+    return pickFirstNonEmpty(payment.selectedProfile) || "—";
+  }
+  if (
+    payment?.moduleType === PAYMENT_MODULES.JOB ||
+    payment?.moduleType === PAYMENT_MODULES.INTERNSHIP ||
+    payment?.moduleType === PAYMENT_MODULES.PREMIUM_OPPORTUNITY
+  ) {
+    return pickFirstNonEmpty(payment.selectedProfile, opportunity?.title) || "—";
+  }
+  return "—";
+};
+
 /**
  * Normalizes a Payment collection record with enriched User/Candidate/Recruiter/Service metadata.
  */
@@ -322,6 +339,7 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
     transactionId:
       pickFirstNonEmpty(payment.transactionId, payment.razorpayPaymentId, payment.razorpayOrderId) || "—",
     serviceName,
+    jobRole: resolvePaymentJobRole(payment, { opportunity }),
     enrollmentType: serviceName,
     moduleType: payment.moduleType,
     amount,
@@ -354,6 +372,9 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
 export const normalizeOfflineLaunchpadEntry = (enrollment, entry, lookups = {}) => {
   const candidate = lookups.candidatesById?.get(String(enrollment.candidateId || ""));
   const user = candidate ? lookups.usersById?.get(String(candidate.userId || "")) : null;
+  const launchpadApp = enrollment?.applicationId
+    ? lookups.launchpadAppsById?.get(String(enrollment.applicationId))
+    : null;
   const paidAt = validDateOrNull(entry.date) || validDateOrNull(entry.createdAt) || validDateOrNull(enrollment.createdAt);
   const rawStatus = normalizePaymentStatus(entry.verification || PAYMENT_STATUSES.SUCCESS);
   const amount = Number(entry.amount) || 0;
@@ -377,6 +398,11 @@ export const normalizeOfflineLaunchpadEntry = (enrollment, entry, lookups = {}) 
       ) || "—",
     transactionId: pickFirstNonEmpty(entry.reference) || "—",
     serviceName: "Corporate Launchpad",
+    jobRole:
+      pickFirstNonEmpty(
+        launchpadApp?.selectedProfile,
+        launchpadApp?.careerPreferences?.preferredJobRole
+      ) || "—",
     enrollmentType: "Corporate Launchpad",
     moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
     amount,
