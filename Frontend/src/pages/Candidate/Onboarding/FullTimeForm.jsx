@@ -11,18 +11,15 @@ const FullTimeForm = ({
   setExperiences,
   commitPendingRef,
   startCollapsed = false,
-  title = "Full-Time Work Experience",
-  idPrefix = "fulltime",
-  addButtonText = "+ Add Experience",
 }) => {
   return (
     <BaseExperienceForm
-      title={title}
+      title="Full-Time Work Experience"
       items={experiences}
       setItems={setExperiences}
-      idPrefix={idPrefix}
+      idPrefix="fulltime"
       updateButtonText="+ Update Experience"
-      addButtonText={addButtonText}
+      addButtonText="+ Add Experience"
       commitPendingRef={commitPendingRef}
       startCollapsed={startCollapsed}
     />

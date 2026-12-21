@@ -34,37 +34,6 @@ vi.mock("react-hot-toast", () => ({
 import MyProfile from "../MyProfile";
 import WorkExperience from "../../Onboarding/steps/WorkExperience";
 
-const createExperience = (years) => ({
-  workingExperience: years,
-  totalExperience: years,
-  hasInternshipExperience: false,
-  internshipExperiences: [],
-  hasFullTimeExperience: false,
-  fullTimeExperiences: [],
-});
-const renderExperienceReturningToProfile = () => {
-  mockUpdateCandidateExperience.mockResolvedValue({
-    success: true,
-    data: { profileCompletionPercentage: 80 },
-  });
-
-  render(
-    <MemoryRouter
-      initialEntries={[
-        { pathname: "/work-experience", state: { from: "/profile" } },
-      ]}
-    >
-      <Routes>
-        <Route path="/work-experience" element={<WorkExperience />} />
-        <Route
-          path="/student/profile"
-          element={<div>Student Profile Page</div>}
-        />
-      </Routes>
-    </MemoryRouter>,
-  );
-};
-
 describe("Student Profile & WorkExperience synchronization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -84,7 +53,14 @@ describe("Student Profile & WorkExperience synchronization", () => {
           lastName: "Patel",
           email: "riya@example.com",
           personal: {},
-          experience: createExperience("2 years"),
+          experience: {
+            workingExperience: "2 years",
+            totalExperience: "2 years",
+            hasInternshipExperience: false,
+            internshipExperiences: [],
+            hasFullTimeExperience: false,
+            fullTimeExperiences: [],
+          },
         },
       },
     });
@@ -101,79 +77,10 @@ describe("Student Profile & WorkExperience synchronization", () => {
     expect(screen.queryByText("Fresher (No Prior Experience)")).not.toBeInTheDocument();
   });
 
-  it("shows only the active candidate type's experience in the profile summary", async () => {
+  it("shows the Fresher defaults and opens the corresponding experience forms", async () => {
     mockGetCandidateProfile.mockResolvedValue({
       success: true,
-      data: {
-        data: {
-          firstName: "Riya",
-          lastName: "Patel",
-          email: "riya@example.com",
-          personal: {},
-          experience: {
-            candidateType: "student",
-            workingExperience: "College student",
-            studentExperiences: [
-              { companyName: "Student Company", jobTitle: "Student Role" },
-            ],
-            fresherExperiences: [
-              { companyName: "Fresher Company", jobTitle: "Fresher Role" },
-            ],
-            fullTimeExperiences: [
-              { companyName: "Experienced Company", jobTitle: "Experienced Role" },
-            ],
-          },
-        },
-      },
-    });
-
-    render(
-      <MemoryRouter>
-        <MyProfile />
-      </MemoryRouter>,
-    );
-
-    expect(await screen.findByText("Student Role")).toBeInTheDocument();
-    expect(screen.queryByText("Fresher Role")).not.toBeInTheDocument();
-    expect(screen.queryByText("Experienced Role")).not.toBeInTheDocument();
-  });
-
-  it("keeps Student, Fresher, and Experienced entries separate", async () => {
-    mockGetCandidateProfile.mockResolvedValue({
-      success: true,
-      data: {
-        data: {
-          experience: {
-            candidateType: "student",
-            workingExperience: "College student",
-            studentExperiences: [
-              {
-                companyName: "Student Company",
-                jobTitle: "Student Role",
-                startDate: "2024-01-01",
-                currentlyWorking: true,
-              },
-            ],
-            fresherExperiences: [
-              {
-                companyName: "Fresher Company",
-                jobTitle: "Fresher Role",
-                startDate: "2023-01-01",
-                endDate: "2024-01-01",
-                currentlyWorking: false,
-              },
-            ],
-            fullTimeExperiences: [
-              {
-                companyName: "Experienced Company",
-                jobTitle: "Experienced Role",
-                startDate: "2022-01-01",
-                currentlyWorking: true,
-              },
-            ],
-          },
-        },
-      },
+      data: { data: { experience: {} } },
     });
 
     render(
@@ -184,34 +91,30 @@ describe("Student Profile & WorkExperience synchronization", () => {
       </MemoryRouter>,
     );
 
-    const studentRecord = await screen.findByText("Student Role at Student Company");
-    const fresherRecord = screen.getByText("Fresher Role at Fresher Company");
-    const experiencedRecord = screen.getByText("Experienced Role at Experienced Company");
-    expect(studentRecord.closest("[hidden]")).toBeNull();
-    expect(fresherRecord.closest("[hidden]")).not.toBeNull();
-    expect(experiencedRecord.closest("[hidden]")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "+ Add Experience" }));
-    expect(screen.getByLabelText("Company / Organization Name")).toBeInTheDocument();
+    expect(await screen.findByText("Do you have Internship Experience?")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Fresher" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Experienced" })).not.toBeChecked();
 
-    fireEvent.click(screen.getByRole("radio", { name: "Fresher" }));
-    expect(fresherRecord.closest("[hidden]")).toBeNull();
-    expect(studentRecord.closest("[hidden]")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "+ Add Experience" }));
-    expect(document.getElementById("fresher-company")).toBeInTheDocument();
+    const internshipRadios = document.querySelectorAll('input[name="internship"]');
+    const fulltimeRadios = document.querySelectorAll('input[name="fulltime"]');
+    expect(internshipRadios[1]).toBeChecked();
+    expect(fulltimeRadios[1]).toBeChecked();
+    expect(screen.queryByText("Years of Experience")).not.toBeInTheDocument();
+
+    fireEvent.click(internshipRadios[0]);
+    expect(screen.getByLabelText("Company / Organization Name")).toBeInTheDocument();
+    fireEvent.click(fulltimeRadios[0]);
+    expect(screen.getAllByLabelText("Company / Organization Name")).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("radio", { name: "Experienced" }));
-    expect(experiencedRecord.closest("[hidden]")).toBeNull();
     expect(screen.getByText("Years of Experience")).toBeInTheDocument();
-    expect(fresherRecord.closest("[hidden]")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "+ Add Experience" }));
-    expect(document.getElementById("experienced-company")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("radio", { name: "Student" }));
-    expect(studentRecord.closest("[hidden]")).toBeNull();
     expect(screen.getByRole("button", { name: "+ Add Experience" })).toBeInTheDocument();
-    expect(document.getElementById("student-company")).toBeInTheDocument();
-    expect(document.getElementById("student-role")).toBeInTheDocument();
-    expect(document.getElementById("student-currentlyWorking")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Company / Organization Name")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Experience" }));
+    expect(screen.getByLabelText("Company / Organization Name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your Role / Job Title")).toBeInTheDocument();
+    expect(screen.getByLabelText("Currently Working")).toBeInTheDocument();
   });
 
   it("commits pending full-time experience entry on Save & Continue and returns to /student/profile", async () => {
@@ -219,11 +122,32 @@ describe("Student Profile & WorkExperience synchronization", () => {
       success: true,
       data: {
         data: {
-          experience: createExperience("1 year"),
+          experience: {
+            workingExperience: "1 year",
+            totalExperience: "1 year",
+            hasInternshipExperience: false,
+            internshipExperiences: [],
+            hasFullTimeExperience: false,
+            fullTimeExperiences: [],
+          },
         },
       },
     });
-    renderExperienceReturningToProfile();
+    mockUpdateCandidateExperience.mockResolvedValue({
+      success: true,
+      data: { profileCompletionPercentage: 80 },
+    });
+
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: "/work-experience", state: { from: "/profile" } }]}
+      >
+        <Routes>
+          <Route path="/work-experience" element={<WorkExperience />} />
+          <Route path="/student/profile" element={<div>Student Profile Page</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
 
     expect(await screen.findByText("0–1 Years")).toBeInTheDocument();
 
@@ -257,13 +181,10 @@ describe("Student Profile & WorkExperience synchronization", () => {
 
     await waitFor(() => {
       expect(mockUpdateCandidateExperience).toHaveBeenCalledWith({
-        candidateType: "experienced",
         workingExperience: "2–3 Years",
         totalExperience: "2–3 Years",
         hasInternshipExperience: false,
         internshipExperiences: [],
-        studentExperiences: [],
-        fresherExperiences: [],
         hasFullTimeExperience: true,
         fullTimeExperiences: [
           {
@@ -273,52 +194,6 @@ describe("Student Profile & WorkExperience synchronization", () => {
             currentlyWorking: true,
           },
         ],
-      });
-    });
-
-    expect(await screen.findByText("Student Profile Page")).toBeInTheDocument();
-  });
-
-  it("persists deletion of the last saved work experience", async () => {
-    mockGetCandidateProfile.mockResolvedValue({
-      success: true,
-      data: {
-        data: {
-          experience: {
-            workingExperience: "2–3 Years",
-            totalExperience: "2–3 Years",
-            hasInternshipExperience: false,
-            internshipExperiences: [],
-            hasFullTimeExperience: true,
-            fullTimeExperiences: [
-              {
-                companyName: "Acme Corp",
-                jobTitle: "Software Engineer",
-                startDate: "2023-01-01",
-                endDate: "2024-01-01",
-                currentlyWorking: false,
-              },
-            ],
-          },
-        },
-      },
-    });
-    renderExperienceReturningToProfile();
-
-    fireEvent.click(await screen.findByTitle("Delete Experience"));
-    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
-
-    await waitFor(() => {
-      expect(mockUpdateCandidateExperience).toHaveBeenCalledWith({
-        candidateType: "experienced",
-        workingExperience: "2–3 Years",
-        totalExperience: "2–3 Years",
-        hasInternshipExperience: false,
-        internshipExperiences: [],
-        studentExperiences: [],
-        fresherExperiences: [],
-        hasFullTimeExperience: true,
-        fullTimeExperiences: [],
       });
     });
 

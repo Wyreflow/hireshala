@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BriefcaseBusiness } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import InternshipForm from "../InternshipForm";
 import FullTimeForm from "../FullTimeForm";
 import Stepper from "../Components/Stepper";
 import Header from "../Components/Header";
@@ -13,38 +14,64 @@ import { updateCandidateExperience, getCandidateProfile } from "../../../../serv
 import { formDataStorage } from "../../../../utils/helper/storageHelper";
 import { WORKING_EXPERIENCE_OPTIONS, normalizeWorkingExperience } from "../constants/onboarding";
 
-const CANDIDATE_TYPES = [
-  { value: "student", label: "Student" },
-  { value: "fresher", label: "Fresher" },
-  { value: "experienced", label: "Experienced" },
-];
+const ExperienceChoice = ({
+  question,
+  radioName,
+  hasChoice,
+  onChange,
+  error,
+  children,
+}) => (
+  <div className={radioName === "fulltime" ? "mt-8" : ""}>
+    <p className="mb-2 text-sm font-medium text-[#343A46]">{question}</p>
 
-const resolveCandidateType = (candidateType, workingExperience) => {
-  const savedType = String(candidateType || "").trim().toLowerCase();
-  if (CANDIDATE_TYPES.some((option) => option.value === savedType)) {
-    return savedType;
-  }
+    <div className="flex items-center gap-8">
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name={radioName}
+          checked={hasChoice === true}
+          onChange={() => onChange(true)}
+          className="h-4 w-4 accent-[#155EEF]"
+        />
+        Yes
+      </label>
 
-  const savedExperience = String(workingExperience || "").trim().toLowerCase();
-  if (savedExperience.includes("student") || savedExperience.includes("college")) {
-    return "student";
-  }
-  if (
-    !savedExperience ||
-    savedExperience.includes("fresher") ||
-    ["0", "0 years", "0-1 years"].includes(savedExperience)
-  ) {
-    return "fresher";
-  }
-  return "experienced";
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name={radioName}
+          checked={hasChoice === false}
+          onChange={() => onChange(false)}
+          className="h-4 w-4 accent-[#155EEF]"
+        />
+        No
+      </label>
+    </div>
+
+    {error && (
+      <p className="mt-1.5 text-xs font-medium text-red-600">{error}</p>
+    )}
+
+    {hasChoice === true && <div className="mt-5">{children}</div>}
+  </div>
+);
+
+const isFresherExperience = (value) => {
+  if (!value) return true;
+  const normalizedValue = String(value).trim().toLowerCase();
+  return (
+    normalizedValue.includes("fresher") ||
+    normalizedValue.includes("college student") ||
+    ["0", "0 years", "0-1 years"].includes(normalizedValue)
+  );
 };
 
 const WorkExperience = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const studentCommitRef = useRef(null);
-  const fresherCommitRef = useRef(null);
-  const experiencedCommitRef = useRef(null);
+  const internshipCommitRef = useRef(null);
+  const fullTimeCommitRef = useRef(null);
   const { percentage, setPercentage } = useProfilePercentage();
   const { isLoading, handleSubmit } = useSubmitHandler();
   const [savedExperienceData] = useState(() =>
@@ -52,61 +79,46 @@ const WorkExperience = () => {
   );
 
   const savedWorkingExperience = savedExperienceData?.workingExperience || "";
-  const initialCandidateType = resolveCandidateType(
-    savedExperienceData?.candidateType,
-    savedWorkingExperience,
-  );
+  const initialCandidateType =
+    savedExperienceData?.candidateType ||
+    (isFresherExperience(savedWorkingExperience) ? "fresher" : "experienced");
   const [candidateType, setCandidateType] = useState(initialCandidateType);
 
+  // =========================================================
+  // WORKING EXPERIENCE DROPDOWN
+  // =========================================================
   const [workingExperience, setWorkingExperience] = useState(() =>
-    initialCandidateType !== "experienced"
+    initialCandidateType === "fresher"
       ? ""
       : normalizeWorkingExperience(savedWorkingExperience)
   );
   const [workingExperienceError, setWorkingExperienceError] = useState("");
-  const [legacyInternships, setLegacyInternships] = useState(() =>
+
+  // =========================================================
+  // INTERNSHIP EXPERIENCE
+  // =========================================================
+  const [hasInternship, setHasInternship] = useState(
+    savedExperienceData?.hasInternship ?? false
+  );
+  const [internshipError, setInternshipError] = useState("");
+  const [internships, setInternships] = useState(() =>
     Array.isArray(savedExperienceData?.internships)
       ? savedExperienceData.internships
       : []
   );
-  const [studentExperiences, setStudentExperiences] = useState(() =>
-    Array.isArray(savedExperienceData?.studentExperiences)
-      ? savedExperienceData.studentExperiences
-      : initialCandidateType === "student"
-        ? savedExperienceData?.internships || []
-        : []
+
+  // =========================================================
+  // FULL TIME EXPERIENCE
+  // =========================================================
+  const [hasWorkExperience, setHasWorkExperience] = useState(
+    savedExperienceData?.hasWorkExperience ?? false
   );
-  const [fresherExperiences, setFresherExperiences] = useState(() =>
-    Array.isArray(savedExperienceData?.fresherExperiences)
-      ? savedExperienceData.fresherExperiences
-      : initialCandidateType === "fresher"
-        ? savedExperienceData?.internships || []
-        : []
-  );
+  const [workExperienceError, setWorkExperienceError] = useState("");
   const [experiences, setExperiences] = useState(() =>
     Array.isArray(savedExperienceData?.experiences)
       ? savedExperienceData.experiences
       : []
   );
-  const [hasPreviouslySavedExperiences, setHasPreviouslySavedExperiences] = useState({
-    student:
-      (Array.isArray(savedExperienceData?.studentExperiences) &&
-        savedExperienceData.studentExperiences.length > 0) ||
-      (initialCandidateType === "student" &&
-        Array.isArray(savedExperienceData?.internships) &&
-        savedExperienceData.internships.length > 0),
-    fresher:
-      (Array.isArray(savedExperienceData?.fresherExperiences) &&
-        savedExperienceData.fresherExperiences.length > 0) ||
-      (initialCandidateType === "fresher" &&
-        Array.isArray(savedExperienceData?.internships) &&
-        savedExperienceData.internships.length > 0),
-    experienced:
-      savedExperienceData?.hasWorkExperience === true ||
-      (Array.isArray(savedExperienceData?.experiences) &&
-        savedExperienceData.experiences.length > 0),
-  });
-  const [experienceError, setExperienceError] = useState("");
 
   // =========================================================
   // LOAD SAVED DATA
@@ -128,7 +140,8 @@ const WorkExperience = () => {
         if (res?.success && isMounted) {
           const c = res.data?.data || res.data || {};
           const expObj = c.experience || {};
-          const backendWorkingExperience =
+
+          const savedWorkingExp =
             expObj.workingExperience ||
             expObj.totalExperience ||
             expObj.experienceLevel ||
@@ -136,75 +149,52 @@ const WorkExperience = () => {
             c.workingExperience ||
             c.totalExperience ||
             "";
-          const resolvedType = resolveCandidateType(
-            expObj.candidateType ||
-              (!backendWorkingExperience
-                ? savedExperienceData?.candidateType
-                : undefined),
-            backendWorkingExperience || savedWorkingExperience,
-          );
-          const rawInternships = Array.isArray(expObj.internshipExperiences)
-            ? expObj.internshipExperiences
-            : Array.isArray(expObj.internships)
-              ? expObj.internships
-              : [];
-          const rawStudents = Array.isArray(expObj.studentExperiences)
-            ? expObj.studentExperiences
-            : [];
-          const rawFreshers = Array.isArray(expObj.fresherExperiences)
-            ? expObj.fresherExperiences
-            : [];
-          const rawFullTimes = Array.isArray(expObj.fullTimeExperiences)
-            ? expObj.fullTimeExperiences
-            : Array.isArray(expObj.experiences)
-              ? expObj.experiences
-              : [];
-          const legacyStudentExperiences =
-            resolvedType === "student" ? rawInternships : [];
-          const legacyFresherExperiences =
-            resolvedType === "fresher" ? rawInternships : [];
-          const resolvedStudents =
-            rawStudents.length > 0
-              ? rawStudents
-              : legacyStudentExperiences.length > 0
-                ? legacyStudentExperiences
-                : savedExperienceData?.studentExperiences || [];
-          const resolvedFreshers =
-            rawFreshers.length > 0
-              ? rawFreshers
-              : legacyFresherExperiences.length > 0
-                ? legacyFresherExperiences
-                : savedExperienceData?.fresherExperiences || [];
-          const resolvedFullTimes =
-            rawFullTimes.length > 0
-              ? rawFullTimes
-              : savedExperienceData?.experiences || [];
 
-          setCandidateType(resolvedType);
-          setWorkingExperience(
-            resolvedType === "experienced"
-              ? normalizeWorkingExperience(
-                  backendWorkingExperience || savedWorkingExperience,
-                )
-              : "",
-          );
-          setLegacyInternships(rawInternships.map(mapExpFromBackend));
-          setStudentExperiences(resolvedStudents.map(mapExpFromBackend));
-          setFresherExperiences(resolvedFreshers.map(mapExpFromBackend));
-          setExperiences(resolvedFullTimes.map(mapExpFromBackend));
-          setHasPreviouslySavedExperiences({
-            student:
-              resolvedStudents.length > 0 ||
-              (resolvedType === "student" &&
-                expObj.hasInternshipExperience === true),
-            fresher:
-              resolvedFreshers.length > 0 ||
-              (resolvedType === "fresher" &&
-                expObj.hasInternshipExperience === true),
-            experienced:
-              resolvedFullTimes.length > 0 ||
-              expObj.hasFullTimeExperience === true,
-          });
+          if (isMounted) {
+            const isFresher = isFresherExperience(savedWorkingExp);
+            setCandidateType(isFresher ? "fresher" : "experienced");
+            setWorkingExperience(
+              isFresher ? "" : normalizeWorkingExperience(savedWorkingExp),
+            );
+          }
+
+          const rawInternships = expObj.internshipExperiences || expObj.internships || [];
+          const rawFullTimes = expObj.fullTimeExperiences || expObj.experiences || [];
+
+          const hasIntern =
+            expObj.hasInternshipExperience !== undefined
+              ? Boolean(expObj.hasInternshipExperience)
+              : rawInternships.length > 0
+              ? true
+              : null;
+
+          const hasWork =
+            expObj.hasFullTimeExperience !== undefined
+              ? Boolean(expObj.hasFullTimeExperience)
+              : rawFullTimes.length > 0
+              ? true
+              : null;
+
+          if (hasIntern !== null) setHasInternship(hasIntern);
+          if (hasWork !== null) setHasWorkExperience(hasWork);
+
+          if (hasIntern === false) {
+            setInternships([]);
+          } else if (
+            rawInternships.length > 0 ||
+            expObj.hasInternshipExperience !== undefined
+          ) {
+            setInternships(rawInternships.map(mapExpFromBackend));
+          }
+
+          if (hasWork === false) {
+            setExperiences([]);
+          } else if (
+            rawFullTimes.length > 0 ||
+            expObj.hasFullTimeExperience !== undefined
+          ) {
+            setExperiences(rawFullTimes.map(mapExpFromBackend));
+          }
         }
       } catch (err) {
         console.error("Failed to load candidate work experience:", err);
@@ -216,7 +206,7 @@ const WorkExperience = () => {
     return () => {
       isMounted = false;
     };
-  }, [savedExperienceData, savedWorkingExperience]);
+  }, []);
 
   // =========================================================
   // AUTO-SAVE TO LOCALSTORAGE
@@ -224,41 +214,71 @@ const WorkExperience = () => {
   useFormAutoSave("workExperience", {
     candidateType,
     workingExperience,
-    internships: legacyInternships,
-    studentExperiences,
-    fresherExperiences,
+    hasInternship,
+    hasWorkExperience,
+    internships,
     experiences,
   });
 
-  const activeExperiences = {
-    student: studentExperiences,
-    fresher: fresherExperiences,
-    experienced: experiences,
-  }[candidateType];
-  const activeCommitRef = {
-    student: studentCommitRef,
-    fresher: fresherCommitRef,
-    experienced: experiencedCommitRef,
-  }[candidateType];
+  // =========================================================
+  // INTERNSHIP YES / NO
+  // =========================================================
+  const handleInternshipChange = (value) => {
+    setHasInternship(value);
+    setInternshipError("");
 
-  const validateForm = (resolvedExperiences) => {
+    if (!value) {
+      setInternships([]);
+    }
+  };
+
+  // =========================================================
+  // VALIDATE
+  // =========================================================
+  const validateForm = (
+    resolvedInternships = internships,
+    resolvedExperiences = experiences,
+  ) => {
     let valid = true;
 
     if (candidateType === "experienced" && !workingExperience) {
-      setWorkingExperienceError("Please select years of experience.");
+      setWorkingExperienceError("Please select working experience.");
       valid = false;
     } else {
       setWorkingExperienceError("");
     }
 
-    if (
-      resolvedExperiences.length === 0 &&
-      !hasPreviouslySavedExperiences[candidateType]
-    ) {
-      setExperienceError(`Please add at least one ${candidateType} experience.`);
+    if (candidateType === "experienced") {
+      if (resolvedExperiences.length === 0) {
+        setWorkExperienceError("Please add at least one work experience.");
+        valid = false;
+      } else {
+        setWorkExperienceError("");
+      }
+      setInternshipError("");
+      return valid;
+    }
+
+    if (hasInternship === null) {
+      setInternshipError("Please select Yes or No.");
+      valid = false;
+    } else if (hasInternship === true && resolvedInternships.length === 0) {
+      setInternshipError("Please add at least one internship experience.");
       valid = false;
     } else {
-      setExperienceError("");
+      setInternshipError("");
+    }
+
+    if (hasWorkExperience === null) {
+      setWorkExperienceError("Please select Yes or No.");
+      valid = false;
+    } else if (hasWorkExperience === true && resolvedExperiences.length === 0) {
+      setWorkExperienceError(
+        "Please add at least one full-time work experience.",
+      );
+      valid = false;
+    } else {
+      setWorkExperienceError("");
     }
 
     return valid;
@@ -268,26 +288,35 @@ const WorkExperience = () => {
   // SAVE + CONTINUE
   // =========================================================
   const onSubmit = async () => {
-    const activeCommit = activeCommitRef.current
-      ? activeCommitRef.current()
-      : { ok: true, items: activeExperiences };
-    if (!activeCommit.ok) {
+    const internshipCommit =
+      candidateType === "fresher" &&
+      hasInternship === true &&
+      internshipCommitRef.current
+        ? internshipCommitRef.current()
+        : { ok: true, items: internships };
+    const fullTimeCommit =
+      (candidateType === "experienced" || hasWorkExperience === true) &&
+      fullTimeCommitRef.current
+        ? fullTimeCommitRef.current()
+        : { ok: true, items: experiences };
+
+    if (!internshipCommit.ok || !fullTimeCommit.ok) {
       return;
     }
 
-    const resolvedStudentExperiences =
-      candidateType === "student" ? activeCommit.items : studentExperiences;
-    const resolvedFresherExperiences =
-      candidateType === "fresher" ? activeCommit.items : fresherExperiences;
-    const resolvedWorkExperiences =
-      candidateType === "experienced" ? activeCommit.items : experiences;
-    const resolvedActiveExperiences = {
-      student: resolvedStudentExperiences,
-      fresher: resolvedFresherExperiences,
-      experienced: resolvedWorkExperiences,
-    }[candidateType];
+    const resolvedInternships =
+      candidateType === "fresher" && hasInternship === true
+        ? internshipCommit.items
+        : candidateType === "experienced"
+          ? internships
+          : [];
+    const resolvedExperiences =
+      candidateType === "experienced" || hasWorkExperience === true
+        ? fullTimeCommit.items
+        : [];
 
-    if (!validateForm(resolvedActiveExperiences)) return;
+    const isValid = validateForm(resolvedInternships, resolvedExperiences);
+    if (!isValid) return;
 
     const parseDate = (dateString) => {
       if (
@@ -326,27 +355,19 @@ const WorkExperience = () => {
       };
     };
 
-    const workingExperienceSummary =
-      candidateType === "experienced"
-        ? workingExperience
-        : candidateType === "student"
-          ? "College student"
-          : "Fresher";
-    const internshipsForLegacyClients =
-      candidateType === "experienced"
-        ? legacyInternships
-        : resolvedActiveExperiences;
     const experienceData = {
-      candidateType,
-      workingExperience: workingExperienceSummary,
-      totalExperience: workingExperienceSummary,
-      hasInternshipExperience: internshipsForLegacyClients.length > 0,
-      internshipExperiences: internshipsForLegacyClients.map(transformExperience),
-      studentExperiences: resolvedStudentExperiences.map(transformExperience),
-      fresherExperiences: resolvedFresherExperiences.map(transformExperience),
+      workingExperience:
+        candidateType === "fresher" ? "Fresher" : workingExperience,
+      totalExperience:
+        candidateType === "fresher" ? "Fresher" : workingExperience,
+      hasInternshipExperience:
+        candidateType === "experienced"
+          ? resolvedInternships.length > 0
+          : hasInternship === true,
+      internshipExperiences: resolvedInternships.map(transformExperience),
       hasFullTimeExperience:
-        candidateType === "experienced" || resolvedWorkExperiences.length > 0,
-      fullTimeExperiences: resolvedWorkExperiences.map(transformExperience),
+        candidateType === "experienced" || hasWorkExperience === true,
+      fullTimeExperiences: resolvedExperiences.map(transformExperience),
     };
 
     console.log(
@@ -358,15 +379,12 @@ const WorkExperience = () => {
       message: "Work experience updated successfully!",
       callback: (data) => {
         formDataStorage.save("workExperience", {
-          workingExperience: workingExperienceSummary,
+          workingExperience,
           candidateType,
-          hasInternship: internshipsForLegacyClients.length > 0,
-          hasWorkExperience:
-            candidateType === "experienced" || resolvedWorkExperiences.length > 0,
-          internships: internshipsForLegacyClients,
-          studentExperiences: resolvedStudentExperiences,
-          fresherExperiences: resolvedFresherExperiences,
-          experiences: resolvedWorkExperiences,
+          hasInternship,
+          hasWorkExperience,
+          internships: resolvedInternships,
+          experiences: resolvedExperiences,
         });
         const updatedPercentage =
           data?.profileCompletionPercentage || percentage;
@@ -410,7 +428,11 @@ const WorkExperience = () => {
           {/* CANDIDATE EXPERIENCE TYPE */}
           <div className="mb-8">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {CANDIDATE_TYPES.map((option) => (
+              {[
+                { value: "fresher", label: "Fresher" },
+                { value: "experienced", label: "Experienced" },
+                { value: 'student' , label:"Student"},
+              ].map((option) => (
                 <label
                   key={option.value}
                   className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium transition ${
@@ -427,7 +449,8 @@ const WorkExperience = () => {
                     onChange={() => {
                       setCandidateType(option.value);
                       setWorkingExperienceError("");
-                      setExperienceError("");
+                      setInternshipError("");
+                      setWorkExperienceError("");
                     }}
                     className="h-4 w-4 accent-[#155EEF]"
                   />
@@ -436,71 +459,51 @@ const WorkExperience = () => {
               ))}
             </div>
           </div>
-
-          {candidateType === "experienced" && (
-            <div className="mb-6">
-              <Select
-                label="Years of Experience"
-                value={workingExperience}
-                onChange={(val) => {
-                  setWorkingExperience(val);
-                  setWorkingExperienceError("");
-                }}
-                options={WORKING_EXPERIENCE_OPTIONS}
-                placeholder="Select years of experience"
-                error={workingExperienceError}
-                labelClassName="text-sm font-medium text-[#343A46]"
+          {candidateType === "fresher" || candidateType === 'student' ? (
+            <>
+              <ExperienceChoice
+                question="Do you have Internship Experience?"
+                radioName="internship"
+                hasChoice={hasInternship}
+                onChange={handleInternshipChange}
+                error={internshipError}
+              >
+                <InternshipForm
+                  internships={internships}
+                  setInternships={setInternships}
+                  commitPendingRef={internshipCommitRef}
+                />
+              </ExperienceChoice>
+            </>
+          ) : (
+            <>
+              <div className="mb-6">
+                <Select
+                  label="Years of Experience"
+                  value={workingExperience}
+                  onChange={(val) => {
+                    setWorkingExperience(val);
+                    setWorkingExperienceError("");
+                  }}
+                  options={WORKING_EXPERIENCE_OPTIONS}
+                  placeholder="Select years of experience"
+                  error={workingExperienceError}
+                  labelClassName="text-sm font-medium text-[#343A46]"
+                />
+              </div>
+              <FullTimeForm
+                experiences={experiences}
+                setExperiences={setExperiences}
+                commitPendingRef={fullTimeCommitRef}
+                startCollapsed
               />
-            </div>
+              {workExperienceError && (
+                <p className="mt-2 text-xs font-medium text-red-600">
+                  {workExperienceError}
+                </p>
+              )}
+            </>
           )}
-
-          <div className="mt-5" hidden={candidateType !== "student"}>
-            <FullTimeForm
-              experiences={studentExperiences}
-              setExperiences={setStudentExperiences}
-              commitPendingRef={studentCommitRef}
-              startCollapsed
-              title="Student Experience"
-              idPrefix="student"
-            />
-            {candidateType === "student" && experienceError && (
-              <p className="mt-2 text-xs font-medium text-red-600">
-                {experienceError}
-              </p>
-            )}
-          </div>
-
-          <div className="mt-5" hidden={candidateType !== "fresher"}>
-            <FullTimeForm
-              experiences={fresherExperiences}
-              setExperiences={setFresherExperiences}
-              commitPendingRef={fresherCommitRef}
-              startCollapsed
-              title="Fresher Experience"
-              idPrefix="fresher"
-            />
-            {candidateType === "fresher" && experienceError && (
-              <p className="mt-2 text-xs font-medium text-red-600">
-                {experienceError}
-              </p>
-            )}
-          </div>
-
-          <div className="mt-5" hidden={candidateType !== "experienced"}>
-            <FullTimeForm
-              experiences={experiences}
-              setExperiences={setExperiences}
-              commitPendingRef={experiencedCommitRef}
-              startCollapsed
-              title="Work Experience"
-              idPrefix="experienced"
-            />
-            {candidateType === "experienced" && experienceError && (
-              <p className="mt-2 text-xs font-medium text-red-600">
-                {experienceError}
-              </p>
-            )}
-          </div>
 
           {/* SAVE & CONTINUE */}
           <SaveAndContinue
