@@ -1,10 +1,11 @@
 import mongoose from "mongoose";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
-import Company from "../../../company/models/company.model.js";
+import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/company.model.js";
 import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import PricingModel from "../../content-management/models/pricing-model.model.js";
+import { escapeRegExp } from "../../../../utils/regex.util.js";
 
 export const findRecruiterWithLogin = async (recruiterId) =>
   Recruiter.findById(recruiterId)
@@ -20,6 +21,30 @@ export const findRecruiterCompany = async (recruiter) => {
   }
 
   return Company.findOne({ recruiterId: recruiter._id }).lean();
+};
+
+/** Checks whether any verified Partner Companies directory entry matches `companyName`. */
+export const findListedPartnerCompanyByName = async (companyName) => {
+  const normalized = typeof companyName === "string" ? companyName.trim().replace(/\s+/g, " ") : "";
+  if (!normalized) return null;
+
+  const canQuery =
+    mongoose.connection.readyState === 1 ||
+    Company.findOne !== mongoose.Model.findOne;
+  if (!canQuery) return null;
+
+  const escapedWords = normalized
+    .slice(0, 200)
+    .split(" ")
+    .map((word) => escapeRegExp(word));
+
+  return Company.findOne({
+    organizationName: { $regex: new RegExp(`^${escapedWords.join(String.raw`\s+`)}$`, "i") },
+    verificationStatus: COMPANY_VERIFICATION_STATUS.VERIFIED,
+    showInDirectory: { $ne: false },
+  })
+    .select("verificationStatus showInDirectory")
+    .lean();
 };
 
 export const findRecruiterJobs = async (recruiterId) =>

@@ -517,6 +517,44 @@ test("updateRecruiterCompanyService isolates shared/legacy company into a recrui
       assert.equal(createdPayload.showInDirectory, false);
       assert.equal(String(recADoc.companyId), String(isolatedCompanyId));
       assert.equal(result.company.officialEmail, "recA@a1.com");
+      assert.equal(result.company.isListed, false);
+    }
+  );
+});
+
+test("getRecruiterOverviewService marks company.isListed true only for listed Partner Companies", async () => {
+  const recruiterId = oid();
+  const companyId = oid();
+
+  await withStubs(
+    overviewStubs({
+      recruiter: { _id: recruiterId, firstName: "A", lastName: "B", companyName: "Wyreflow", companyId },
+      company: { _id: companyId, organizationName: "Wyreflow", verificationStatus: "VERIFIED", showInDirectory: true },
+      jobs: [],
+      internships: [],
+      count: 0,
+      hired: [],
+      candidates: [],
+    }),
+    async () => {
+      const overview = await getRecruiterOverviewService(String(recruiterId));
+      assert.equal(overview.company.isListed, true);
+    }
+  );
+
+  await withStubs(
+    overviewStubs({
+      recruiter: { _id: recruiterId, firstName: "A", lastName: "B", companyName: "Wyreflow", companyId },
+      company: { _id: companyId, organizationName: "Wyreflow", verificationStatus: "PENDING", showInDirectory: true },
+      jobs: [],
+      internships: [],
+      count: 0,
+      hired: [],
+      candidates: [],
+    }),
+    async () => {
+      const overview = await getRecruiterOverviewService(String(recruiterId));
+      assert.equal(overview.company.isListed, false);
     }
   );
 });

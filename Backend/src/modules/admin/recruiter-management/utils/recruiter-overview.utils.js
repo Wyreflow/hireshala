@@ -106,12 +106,25 @@ export const mapRecruiterProfile = (recruiter) => {
   };
 };
 
+/** Whether a Company document is listed in the Partner Companies directory. */
+export const isCompanyListedInPartnerDirectory = (company) =>
+  Boolean(
+    company &&
+      String(company.verificationStatus || "").toUpperCase() === "VERIFIED" &&
+      company.showInDirectory !== false
+  );
+
 /** Company details from the company record, falling back to what the recruiter entered. */
-export const mapRecruiterCompany = (company, recruiter) => {
+export const mapRecruiterCompany = (company, recruiter, { isListed = null } = {}) => {
   const record = company || {};
+  const resolvedListed =
+    typeof isListed === "boolean"
+      ? isListed
+      : isCompanyListedInPartnerDirectory(company);
 
   return {
     name: text(record.organizationName || recruiter.companyName),
+    isListed: resolvedListed,
     logo: text(record.logo),
     officialEmail: text(record.officialEmail || recruiter.companyEmail),
     contactNumber: text(record.contactNumber),

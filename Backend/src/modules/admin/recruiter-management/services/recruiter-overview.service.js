@@ -6,6 +6,7 @@ import { getAccessSummaries } from "./recruiter-access.service.js";
 import {
   findRecruiterWithLogin,
   findRecruiterCompany,
+  findListedPartnerCompanyByName,
   findRecruiterJobs,
   findRecruiterInternships,
   findFreeJobPricing,
@@ -16,6 +17,7 @@ import { mapRecruiterToPlanDto } from "../repositories/recruiter-plan.repository
 import {
   HIRED_STATUSES,
   isPaidPost,
+  isCompanyListedInPartnerDirectory,
   buildRecruiterStats,
   mapHiredCandidate,
   mapRecruiterProfile,
@@ -70,6 +72,16 @@ const summarizePostingCounts = (jobs, internships, now) => {
   return counts;
 };
 
+const resolvePartnerListingStatus = async (company, recruiter) => {
+  if (isCompanyListedInPartnerDirectory(company)) {
+    return true;
+  }
+  const companyName = company?.organizationName || recruiter?.companyName;
+  if (!companyName) return false;
+  const listedMatch = await findListedPartnerCompanyByName(companyName);
+  return isCompanyListedInPartnerDirectory(listedMatch);
+};
+
 /**
  * Everything the admin Recruiter Account Details page shows that is not in the
  * recruiter list: full profile, company, post and application counts, and the
@@ -88,6 +100,8 @@ export const getRecruiterOverviewService = async (recruiterId) => {
     findRecruiterInternships(recruiterId),
     findFreeJobPricing(),
   ]);
+
+  const isListed = await resolvePartnerListingStatus(company, recruiter);
 
   const postIds = {
     jobIds: jobs.map((job) => job._id),
@@ -112,7 +126,7 @@ export const getRecruiterOverviewService = async (recruiterId) => {
   return {
     access,
     profile: mapRecruiterProfile(recruiter),
-    company: mapRecruiterCompany(company, recruiter),
+    company: mapRecruiterCompany(company, recruiter, { isListed }),
     plan: mapRecruiterToPlanDto(recruiter, postingCounts, freePricing, now),
     stats: buildRecruiterStats({
       jobs,
@@ -251,8 +265,10 @@ export const updateRecruiterCompanyService = async (recruiterId, payload = {}) =
   }
   await recruiter.save();
 
+  const isListed = await resolvePartnerListingStatus(updatedCompany, recruiter);
+
   return {
-    company: mapRecruiterCompany(updatedCompany, recruiter.toObject()),
+    company: mapRecruiterCompany(updatedCompany, recruiter.toObject(), { isListed }),
   };
 };
 
