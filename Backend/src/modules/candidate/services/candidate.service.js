@@ -215,6 +215,14 @@ const getCandidateProfile = async (userId) => {
     };
   }
 
+  const completion = calculateProfileCompletion(candidateObj);
+  candidateObj.profileCompletionPercentage = completion.percentage;
+  candidateObj.profileCompleted = completion.incomplete.length === 0;
+  candidateObj.sections = {
+    completed: completion.completed,
+    incomplete: completion.incomplete,
+  };
+
   return candidateObj;
 };
 
