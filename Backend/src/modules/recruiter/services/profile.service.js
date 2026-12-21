@@ -109,6 +109,12 @@ export const updateRecruiterProfile = async (
   }
 
 
+  const isManagedHr = Boolean(
+    recruiter.isManagedHiringHr ||
+      recruiter.isAdminManaged ||
+      recruiter.managedHiringHrId
+  );
+
   const normalizedData = {
     ...profileData,
     contactNumber: profileData.contactNumber || profileData.contactNo,
@@ -122,14 +128,25 @@ export const updateRecruiterProfile = async (
     normalizedData.rejectionReason = "";
   }
 
-  Object.assign(
-    normalizedData,
-    resolveGovernmentIdUpdate({
-      incomingIdType: profileData.governmentIdType ?? profileData.idProofType,
-      incomingIdNumber: profileData.idNumber,
-      existingRecruiter: recruiter,
-    }),
-  );
+  if (isManagedHr) {
+    delete normalizedData.employeeId;
+    delete normalizedData.linkedinUrl;
+    delete normalizedData.linkedInUrl;
+    delete normalizedData.workLocation;
+    delete normalizedData.governmentIdType;
+    delete normalizedData.idProofType;
+    delete normalizedData.idNumber;
+    delete normalizedData.idNumberHash;
+  } else {
+    Object.assign(
+      normalizedData,
+      resolveGovernmentIdUpdate({
+        incomingIdType: profileData.governmentIdType ?? profileData.idProofType,
+        incomingIdNumber: profileData.idNumber,
+        existingRecruiter: recruiter,
+      }),
+    );
+  }
 
   if (profileData.companyId !== undefined && profileData.companyId !== null && profileData.companyId !== "") {
     if (!mongoose.Types.ObjectId.isValid(profileData.companyId)) {

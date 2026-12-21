@@ -49,8 +49,21 @@ export const COMPANY_COMPLETION_FIELDS = [
   { label: "Full company address", keys: ["fullAddress"] },
 ];
 
-export const calculateRecruiterCompletion = (recruiter) =>
-  calculateCompletion(recruiter, RECRUITER_COMPLETION_FIELDS);
+export const calculateRecruiterCompletion = (recruiter, options = {}) => {
+  const isManagedHr =
+    typeof options.isManagedHr === "boolean"
+      ? options.isManagedHr
+      : isManagedHiringRecruiter(
+          recruiter,
+          recruiter?.personalEmail || recruiter?.companyEmail || ""
+        );
+  const fields = isManagedHr
+    ? RECRUITER_COMPLETION_FIELDS.filter(
+        ({ label }) => label !== "Work location"
+      )
+    : RECRUITER_COMPLETION_FIELDS;
+  return calculateCompletion(recruiter, fields);
+};
 
 export const calculateCompanyCompletion = (company) =>
   calculateCompletion(company, COMPANY_COMPLETION_FIELDS);
@@ -59,11 +72,13 @@ export const calculateCompanyCompletion = (company) =>
  * Single source of truth for "can this recruiter post an opportunity?"
  */
 export const getPostingEligibility = (recruiter, company) => {
-  const recruiterCompletion = calculateRecruiterCompletion(recruiter);
   const isManagedHr = isManagedHiringRecruiter(
     recruiter,
     recruiter?.personalEmail || recruiter?.companyEmail || ""
   );
+  const recruiterCompletion = calculateRecruiterCompletion(recruiter, {
+    isManagedHr,
+  });
   const companyCompletion = isManagedHr
     ? { completed: true, percentage: 100, incomplete: [] }
     : calculateCompanyCompletion(company);
