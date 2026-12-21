@@ -36,28 +36,56 @@ const ProfessionalSummary = ({ profileData }) => {
     profileData?.fullTimeExperiences ||
     [];
 
-  const internships = rawInternships.map((item) => ({
-    ...item,
-    typeLabel: "Internship",
-  }));
-
-  const fullTimes = rawFullTimes.map((item) => ({
-    ...item,
-    typeLabel: "Full Time",
-  }));
-
-  const allExperiences = [...internships, ...fullTimes];
+  const candidateType = expObj.candidateType;
+  const categorizedExperiences =
+    candidateType === "student"
+      ? expObj.studentExperiences?.length
+        ? expObj.studentExperiences
+        : rawInternships
+      : candidateType === "fresher"
+        ? expObj.fresherExperiences?.length
+          ? expObj.fresherExperiences
+          : rawInternships
+        : candidateType === "experienced"
+          ? rawFullTimes
+          : null;
+  const allExperiences = categorizedExperiences
+    ? categorizedExperiences.map((item) => ({
+        ...item,
+        typeLabel:
+          candidateType === "student"
+            ? "Student Experience"
+            : candidateType === "fresher"
+              ? "Fresher Experience"
+              : "Full Time",
+      }))
+    : [
+        ...rawInternships.map((item) => ({ ...item, typeLabel: "Internship" })),
+        ...rawFullTimes.map((item) => ({ ...item, typeLabel: "Full Time" })),
+      ];
 
   const isFresherWorkingExp =
     !workingExperience ||
     ["fresher", "college student"].includes(String(workingExperience).trim().toLowerCase());
 
-  const hasExperience =
-    expObj.hasInternshipExperience ||
-    expObj.hasFullTimeExperience ||
-    expObj.hasExperience ||
-    allExperiences.length > 0 ||
-    !isFresherWorkingExp;
+  const hasExperience = candidateType
+    ? allExperiences.length > 0 ||
+      (candidateType === "experienced"
+        ? expObj.hasFullTimeExperience
+        : expObj.hasInternshipExperience)
+    : expObj.hasInternshipExperience ||
+      expObj.hasFullTimeExperience ||
+      expObj.hasExperience ||
+      allExperiences.length > 0 ||
+      !isFresherWorkingExp;
+  const emptyExperienceMessage =
+    candidateType === "student"
+      ? "No student experience added"
+      : candidateType === "fresher"
+        ? "Fresher (No Prior Experience)"
+        : hasExperience
+          ? "No experience entries added"
+          : "Fresher (No Prior Experience)";
 
   return (
     <CandidateProfileSection
@@ -140,7 +168,7 @@ const ProfessionalSummary = ({ profileData }) => {
         ) : (
           <div className="p-3 sm:p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
             <p className="text-[13px] font-semibold text-[#334155]">
-              {hasExperience ? "No experience entries added" : "Fresher (No Prior Experience)"}
+              {emptyExperienceMessage}
             </p>
             <p className="text-[11px] sm:text-[12px] text-[#64748B] mt-0.5">
               Add your internships or job experience to stand out to employers.
