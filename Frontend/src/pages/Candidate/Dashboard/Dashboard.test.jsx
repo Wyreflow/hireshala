@@ -14,10 +14,6 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-vi.mock("../../../hooks/useTokenValidation", () => ({
-  useTokenValidation: vi.fn(),
-}));
-
 vi.mock("./component/ProfileCompletionCard", () => ({
   default: ({ percentage }) => (
     <div data-testid="profile-card">Profile {percentage}</div>

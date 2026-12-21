@@ -1,13 +1,15 @@
 import { useState, useCallback, Suspense } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AdminNavigationContext } from "../components/admin/common/useRouteModalId";
 
 import AdminHeader from "../components/layout/TopHeader/AdminHeader";
 import AdminSidebar from "../components/layout/Sidebar/AdminSidebar";
 import Loader from "../components/Common_ui/Loader/Loader";
+import RouteErrorBoundary from "../components/Common_ui/RouteErrorBoundary";
 
 export default function AdminLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const toggleSidebar = useCallback(() => {
@@ -33,17 +35,23 @@ export default function AdminLayout() {
 
         {/* Main Content Area */}
         <main className="flex-1 w-full h-full p-4 md:p-6 overflow-y-auto bg-[#F5F8FD] overflow-x-hidden font-['Inter',sans-serif] text-slate-800">
-          <Suspense
-            fallback={
-              <div className="flex h-full w-full items-center justify-center min-h-[350px]">
-                <Loader />
-              </div>
-            }
+          <RouteErrorBoundary
+            resetKey={location.pathname}
+            fullScreen={false}
+            scope="AdminPortal"
           >
-            <AdminNavigationContext.Provider value={navigate}>
-              <Outlet />
-            </AdminNavigationContext.Provider>
-          </Suspense>
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center min-h-[350px]">
+                  <Loader />
+                </div>
+              }
+            >
+              <AdminNavigationContext.Provider value={navigate}>
+                <Outlet />
+              </AdminNavigationContext.Provider>
+            </Suspense>
+          </RouteErrorBoundary>
         </main>
       </div>
 

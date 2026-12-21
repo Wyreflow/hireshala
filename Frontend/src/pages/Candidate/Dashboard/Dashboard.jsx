@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { useTokenValidation } from "../../../hooks/useTokenValidation";
 import ProfileCompletionCard from "./component/ProfileCompletionCard";
 import AnimatedPromoBanner from "./component/AnimatedPromoBanner";
 import OpportunityCard from "../../../components/cards/OpportunityCard/OpportunityCard";
@@ -147,8 +146,6 @@ function CardCarouselSection({
 export default function StudentPostLoginDashboard() {
   const context = useOutletContext();
   const isSidebarOpen = context?.isSidebarOpen ?? true;
-  // Validate token on component mount
-  useTokenValidation();
 
   const { allJobs, isLoading: jobsLoading, error: jobsError } = useJobs();
   const { allInternships, isLoading: internshipsLoading, error: internshipsError } = useInternships();

@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import RecruiterNavbar from "../pages/recruiter/Navbar/RecruiterNavbar";
 import RecruiterSidebar from "../components/layout/Sidebar/RecruiterSidebar";
 import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
+import RouteErrorBoundary from "../components/Common_ui/RouteErrorBoundary";
 
 const SIDEBAR_COLLAPSED_KEY = "Hireshala_recruiter_sidebar_collapsed";
 
@@ -59,9 +60,15 @@ export default function RecruiterLayout() {
 
         {/* Main Content Area */}
         <main ref={mainRef} className="flex-1 w-full h-full p-4 md:p-6 overflow-y-auto">
-          <SuspenseOutlet
-            context={{ isSidebarCollapsed: isCollapsed, toggleSidebar: toggleCollapse }}
-          />
+          <RouteErrorBoundary
+            resetKey={location.pathname}
+            fullScreen={false}
+            scope="RecruiterPortal"
+          >
+            <SuspenseOutlet
+              context={{ isSidebarCollapsed: isCollapsed, toggleSidebar: toggleCollapse }}
+            />
+          </RouteErrorBoundary>
         </main>
       </div>
 
