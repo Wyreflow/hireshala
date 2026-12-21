@@ -22,10 +22,11 @@ export const submitManagedHiringRequestService = async (data) => {
     hiring: {
       jobRole: data.jobRole,
       hiringType: data.hiringType,
+      hiringModel: data.hiringModel,
       candidateType: data.candidateType,
       numberOfOpenings: data.numberOfOpenings,
       jobLocation: data.jobLocation,
-      experienceRequired: data.experienceRequired,
+      experienceRequired: data.experienceRequired ?? "",
       salaryRange: data.salaryRange,
       expectedTimeline: data.expectedHiringTimeline,
       jobDetails: data.hiringRequirement,

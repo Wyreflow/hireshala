@@ -8,6 +8,13 @@ export const MANAGED_HIRING_STATUS = {
   CANCELLED: "CANCELLED",
 };
 
+export const MANAGED_HIRING_MODELS = Object.freeze({
+  PERMANENT_RECRUITMENT: "PERMANENT_RECRUITMENT",
+  BULK_HIRING: "BULK_HIRING",
+  EXECUTIVE_SEARCH: "EXECUTIVE_SEARCH",
+  RPO: "RPO",
+});
+
 const managedHiringRequestSchema = new mongoose.Schema(
   {
     company: {
@@ -73,6 +80,11 @@ const managedHiringRequestSchema = new mongoose.Schema(
         },
       },
 
+      hiringModel: {
+        type: String,
+        enum: Object.values(MANAGED_HIRING_MODELS),
+      },
+
       candidateType: {
         type: [{
           type: String,
@@ -109,8 +121,9 @@ const managedHiringRequestSchema = new mongoose.Schema(
 
       experienceRequired: {
         type: String,
-        enum: ["FRESHER", "1-2_YEARS", "2-5_YEARS", "5_PLUS_YEARS"],
-        required: true,
+        trim: true,
+        maxlength: 100,
+        default: "",
       },
 
       salaryRange: {

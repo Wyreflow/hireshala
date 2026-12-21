@@ -64,9 +64,9 @@ const router = express.Router();
  *               - candidateType
  *               - numberOfOpenings
  *               - jobLocation
- *               - experienceRequired
  *               - salaryRange
  *               - expectedHiringTimeline
+ *               - hiringModel
  *               - hiringRequirement
  *             properties:
  *               companyName:
@@ -112,12 +112,14 @@ const router = express.Router();
  *                   enum: [ONSITE, HYBRID, REMOTE]
  *               experienceRequired:
  *                 type: string
- *                 enum: [FRESHER, "1-2_YEARS", "2-5_YEARS", "5_PLUS_YEARS"]
  *               salaryRange:
  *                 type: string
  *               expectedHiringTimeline:
  *                 type: string
  *                 enum: [WITHIN_7_DAYS, WITHIN_15_DAYS, WITHIN_30_DAYS, MORE_THAN_30_DAYS]
+ *               hiringModel:
+ *                 type: string
+ *                 enum: [PERMANENT_RECRUITMENT, BULK_HIRING, EXECUTIVE_SEARCH, RPO]
  *               hiringRequirement:
  *                 type: string
  *     responses:

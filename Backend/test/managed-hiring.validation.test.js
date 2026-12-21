@@ -4,6 +4,13 @@ import assert from "node:assert/strict";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
+import {
+  MANAGED_HIRING_MODELS,
+  default as ManagedHiringRequest,
+} from "../src/modules/managedHiring/models/managed-hiring.model.js";
+const { submitManagedHiringRequestService } = await import(
+  "../src/modules/managedHiring/services/managed-hiring.service.js"
+);
 const {
   validateCreateManagedHiring,
   validateManagedHiringQuery,
@@ -22,6 +29,7 @@ const validPayload = {
   country: "India",
   jobRole: "MERN Stack Developer",
   hiringType: ["FULL_TIME", "INTERNSHIP"],
+  hiringModel: "PERMANENT_RECRUITMENT",
   candidateType: ["EXPERIENCED", "BOTH"],
   numberOfOpenings: "5",
   jobLocation: ["HYBRID", "REMOTE"],
@@ -110,4 +118,97 @@ test("managed hiring status validation rejects invalid status", async () => {
   const err = await run(validateManagedHiringStatus, req);
   assert.ok(err);
   assert.equal(err.statusCode, 400);
+});
+
+test("create managed hiring accepts free-text experienceRequired and optional empty value", async () => {
+  const samples = [
+    "Fresher",
+    "0",
+    "1",
+    "2",
+    "3",
+    "5+",
+    "0–1 years",
+    "2–5 years",
+    "3 years in React.js",
+    "5 years of experience",
+    "",
+  ];
+
+  for (const exp of samples) {
+    const req = { body: { ...validPayload, experienceRequired: exp } };
+    const err = await run(validateCreateManagedHiring, req);
+    assert.equal(err, undefined, `Expected experience "${exp}" to be valid`);
+    assert.equal(req.validatedBody.experienceRequired, exp);
+  }
+
+  const { experienceRequired: _omitted, ...withoutExp } = validPayload;
+  const omittedReq = { body: withoutExp };
+  const omittedErr = await run(validateCreateManagedHiring, omittedReq);
+  assert.equal(omittedErr, undefined);
+  assert.equal(omittedReq.validatedBody.experienceRequired, "");
+});
+
+test("create managed hiring validates required hiringModel enum values", async () => {
+  for (const model of Object.values(MANAGED_HIRING_MODELS)) {
+    const req = { body: { ...validPayload, hiringModel: model } };
+    const err = await run(validateCreateManagedHiring, req);
+    assert.equal(err, undefined, `Expected hiringModel "${model}" to pass`);
+    assert.equal(req.validatedBody.hiringModel, model);
+  }
+
+  const { hiringModel: _missing, ...withoutModel } = validPayload;
+  for (const badBody of [
+    withoutModel,
+    { ...validPayload, hiringModel: "" },
+    { ...validPayload, hiringModel: "INVALID_MODEL" },
+  ]) {
+    const req = { body: badBody };
+    const err = await run(validateCreateManagedHiring, req);
+    assert.ok(err);
+    assert.equal(err.statusCode, 400);
+  }
+});
+
+test("ManagedHiringRequest model and service persist free-text experienceRequired, separate hiringModel, and stay compatible with legacy records", async () => {
+  const origCreate = ManagedHiringRequest.create;
+  let capturedDoc = null;
+  ManagedHiringRequest.create = async (doc) => {
+    capturedDoc = doc;
+    return { _id: "507f1f77bcf86cd799439011", ...doc };
+  };
+
+  try {
+    await submitManagedHiringRequestService({
+      ...validPayload,
+      experienceRequired: "3 years in React.js",
+      hiringModel: "BULK_HIRING",
+    });
+
+    assert.equal(capturedDoc.hiring.experienceRequired, "3 years in React.js");
+    assert.equal(capturedDoc.hiring.hiringModel, "BULK_HIRING");
+    assert.deepEqual(capturedDoc.hiring.hiringType, ["FULL_TIME", "INTERNSHIP"]);
+
+    const newModelDoc = new ManagedHiringRequest(capturedDoc);
+    assert.equal(newModelDoc.validateSync(), undefined);
+
+    const legacyDoc = new ManagedHiringRequest({
+      company: capturedDoc.company,
+      hiring: {
+        jobRole: "Backend Engineer",
+        hiringType: ["FULL_TIME"],
+        candidateType: ["EXPERIENCED"],
+        jobLocation: ["REMOTE"],
+        numberOfOpenings: 2,
+        experienceRequired: "2-5_YEARS",
+        salaryRange: "10-12 LPA",
+        expectedTimeline: "WITHIN_30_DAYS",
+        jobDetails: "Existing legacy record without hiringModel",
+      },
+      status: "NEW",
+    });
+    assert.equal(legacyDoc.validateSync(), undefined);
+  } finally {
+    ManagedHiringRequest.create = origCreate;
+  }
 });
