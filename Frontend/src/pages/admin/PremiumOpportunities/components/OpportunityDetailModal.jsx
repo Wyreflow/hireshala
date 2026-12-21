@@ -3,6 +3,33 @@ import { Trash2, X } from "lucide-react";
 import DeletePostModal from "../../../../components/admin/common/DeletePostModal";
 import { resolveAdminRecruiterId } from "../../../../utils/helper/adminMapperUtils";
 
+const formatDescription = (description) => {
+  if (!description) return "—";
+
+  return String(description)
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(?:p|div|li|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(x[\da-f]+|\d+);/gi, (entity, code) => {
+      const codePoint = code[0].toLowerCase() === "x"
+        ? Number.parseInt(code.slice(1), 16)
+        : Number.parseInt(code, 10);
+      return codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
+        ? String.fromCodePoint(codePoint)
+        : entity;
+    })
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+};
+
 const OpportunityDetailModal = ({ isOpen, onClose, opportunity, onDeletePost }) => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -94,9 +121,9 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, onDeletePost }) 
               </div>
               <div className="sm:col-span-3 min-w-0">
                 <span className="block text-[11px] font-medium text-[#64748B] mb-1">Job Description</span>
-                <p className="text-xs text-[#475569] leading-relaxed wrap-anywhere">
-                  {opportunity.description || "—"}
-                </p>
+                <div className="text-xs text-[#475569] leading-relaxed wrap-anywhere whitespace-pre-line">
+                  {formatDescription(opportunity.description)}
+                </div>
               </div>
             </div>
           </div>
