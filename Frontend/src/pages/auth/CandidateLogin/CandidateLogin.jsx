@@ -9,7 +9,13 @@ import AuthDivider from "./components/AuthDivider";
 import BackButton from "./components/BackButton";
 import PrimaryButton from "./components/PrimaryButton";
 import ForgotPassword from "../ForgotPassword/ForgotPassword";
-import { candidateLogin } from "../../../services/candidate/candidate-auth/candidate-authentication";
+import OtpInputGroup from "../components/OtpInputGroup";
+import { useOtp } from "../hooks/useOtp";
+import {
+  candidateLogin,
+  sendCandidateLoginOtp,
+  verifyCandidateLoginOtp,
+} from "../../../services/candidate/candidate-auth/candidate-authentication";
 import {
   validateEmail,
   validatePassword,
@@ -21,11 +27,31 @@ const EMAIL_MAX = 100;
 const PASSWORD_MAX = 50;
 
 function CandidateLogin() {
+  const [loginMode, setLoginMode] = useState("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpError, setOtpError] = useState("");
+
+  const {
+    otp,
+    inputRefs,
+    otpExpiry,
+    setOtpExpiry,
+    resendCountdown,
+    setResendCountdown,
+    focusedIndex,
+    setFocusedIndex,
+    handleChange: handleOtpInputChange,
+    handleKeyDown: handleOtpKeyDown,
+    handlePaste: handleOtpPaste,
+    formatTime,
+    resetOtp,
+    isComplete: isOtpComplete,
+  } = useOtp({ length: 6, initialExpiry: 300, initialResend: 60 });
 
   const [errors, setErrors] = useState({
     email: "",
@@ -85,6 +111,108 @@ function CandidateLogin() {
     }));
   };
 
+  const handleModeChange = (mode) => {
+    if (mode === loginMode) return;
+    setLoginMode(mode);
+    setErrors({ email: "", password: "" });
+    setOtpError("");
+    if (mode === "password") {
+      setOtpSent(false);
+      resetOtp();
+    }
+  };
+
+  const handleSendOtp = async (e) => {
+    if (e) e.preventDefault();
+
+    const emailErr = validateEmail(email, { maxLength: EMAIL_MAX });
+    setTouched((prev) => ({ ...prev, email: true }));
+    setErrors((prev) => ({ ...prev, email: emailErr }));
+    setOtpError("");
+
+    if (emailErr) return;
+
+    setIsSubmitting(true);
+    try {
+      const response = await sendCandidateLoginOtp({ email });
+      if (response.success) {
+        setOtpSent(true);
+        resetOtp();
+        setOtpExpiry(300);
+        setResendCountdown(60);
+        toast.success(
+          response.message || "OTP sent! Please check your email.",
+        );
+      } else {
+        const msg =
+          response.message || "Failed to send OTP. Please try again.";
+        setErrors((prev) => ({ ...prev, email: msg }));
+        toast.error(msg);
+      }
+    } catch (error) {
+      handleError(error, { showToast: true });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCountdown > 0 || isSubmitting) return;
+    await handleSendOtp();
+  };
+
+  const handleChangeOtpEmail = () => {
+    setOtpSent(false);
+    setOtpError("");
+    resetOtp();
+    setOtpExpiry(300);
+    setResendCountdown(60);
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+
+    const emailErr = validateEmail(email, { maxLength: EMAIL_MAX });
+    if (emailErr) {
+      setErrors((prev) => ({ ...prev, email: emailErr }));
+      return;
+    }
+
+    const code = otp.join("");
+    if (code.length !== 6) {
+      setOtpError("Please enter the 6-digit OTP.");
+      return;
+    }
+
+    if (otpExpiry <= 0) {
+      setOtpError("OTP has expired. Please request a new one.");
+      toast.error("OTP has expired. Please request a new one.");
+      return;
+    }
+
+    setOtpError("");
+    setIsSubmitting(true);
+    try {
+      const response = await verifyCandidateLoginOtp({ email, otp: code });
+      if (response.success) {
+        toast.success("Login successful!");
+        await handleCandidateLoginRedirect(navigate, response);
+      } else {
+        handleError(response.originalError || new Error(response.message), {
+          showToast: false,
+        });
+        const msg =
+          response.message || "Invalid or expired OTP. Please try again.";
+        setOtpError(msg);
+        toast.error(msg);
+      }
+    } catch (error) {
+      handleError(error, { showToast: true });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -110,7 +238,7 @@ function CandidateLogin() {
         await handleCandidateLoginRedirect(navigate, response);
       } else {
         // Use the hook to handle errors programmatically
-        const errorInfo = handleError(
+        handleError(
           response.originalError || new Error(response.message),
           {
             showToast: false, // Suppress automatic toast to handle manually
@@ -148,7 +276,7 @@ function CandidateLogin() {
       }
     } catch (error) {
       // Handle API errors from the catch block
-      const errorInfo = handleError(error, {
+      handleError(error, {
         showToast: true, // Show error automatically
       });
     } finally {
@@ -181,70 +309,205 @@ function CandidateLogin() {
             Login to explore new opportunities at Hireshala platform.
           </p>
 
-          <form
-            onSubmit={handleSubmit}
-            className="flex flex-col gap-2.5 lg:gap-4"
+          <div
+            role="tablist"
+            aria-label="Login method"
+            className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
           >
-            <AuthInput
-              id="email"
-              label="EMAIL ADDRESS"
-              icon={Mail}
-              type="email"
-              value={email}
-              onChange={handleEmailChange}
-              onBlur={handleEmailBlur}
-              error={errors.email}
-              placeholder="Enter Your Email"
-              autoComplete="email"
-              maxLength={EMAIL_MAX}
-            />
+            <button
+              type="button"
+              role="tab"
+              aria-selected={loginMode === "password"}
+              onClick={() => handleModeChange("password")}
+              className={`rounded-lg py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                loginMode === "password"
+                  ? "bg-white text-[#004AC6] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Login with Password
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={loginMode === "otp"}
+              onClick={() => handleModeChange("otp")}
+              className={`rounded-lg py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                loginMode === "otp"
+                  ? "bg-white text-[#004AC6] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Login with OTP
+            </button>
+          </div>
 
-            <div className="flex flex-col gap-1">
+          {loginMode === "password" ? (
+            <form
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-2.5 lg:gap-4"
+            >
               <AuthInput
-                id="password"
-                label="PASSWORD"
-                icon={Lock}
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={handlePasswordChange}
-                onBlur={handlePasswordBlur}
-                error={errors.password}
-                placeholder="Enter Your Password"
-                autoComplete="current-password"
-                maxLength={PASSWORD_MAX}
-                rightElement={
+                id="email"
+                label="EMAIL ADDRESS"
+                icon={Mail}
+                type="email"
+                value={email}
+                onChange={handleEmailChange}
+                onBlur={handleEmailBlur}
+                error={errors.email}
+                placeholder="Enter Your Email"
+                autoComplete="email"
+                maxLength={EMAIL_MAX}
+              />
+
+              <div className="flex flex-col gap-1">
+                <AuthInput
+                  id="password"
+                  label="PASSWORD"
+                  icon={Lock}
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={handlePasswordChange}
+                  onBlur={handlePasswordBlur}
+                  error={errors.password}
+                  placeholder="Enter Your Password"
+                  autoComplete="current-password"
+                  maxLength={PASSWORD_MAX}
+                  rightElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      className="flex items-center text-[#94A3B8] hover:text-[#334155] transition-colors p-1 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  }
+                />
+                <div className="flex justify-end pt-0.5">
                   <button
                     type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    className="flex items-center text-[#94A3B8] hover:text-[#334155] transition-colors p-1 cursor-pointer"
+                    onClick={() => setShowForgotPassword(true)}
+                    className="text-[11px] font-semibold text-[#2563EB] hover:text-[#1d46b0] hover:underline transition-colors cursor-pointer font-inter uppercase tracking-wider"
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    FORGOT PASSWORD?
                   </button>
-                }
+                </div>
+              </div>
+
+              <PrimaryButton
+                className="mt-1 lg:mt-3"
+                gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
+                disabled={isSubmitting}
+                loading={isSubmitting}
+              >
+                Log In
+              </PrimaryButton>
+            </form>
+          ) : !otpSent ? (
+            <form
+              onSubmit={handleSendOtp}
+              className="flex flex-col gap-2.5 lg:gap-4"
+            >
+              <AuthInput
+                id="email"
+                label="EMAIL ADDRESS"
+                icon={Mail}
+                type="email"
+                value={email}
+                onChange={handleEmailChange}
+                onBlur={handleEmailBlur}
+                error={errors.email}
+                placeholder="Enter Your Email"
+                autoComplete="email"
+                maxLength={EMAIL_MAX}
               />
-              <div className="flex justify-end pt-0.5">
+
+              <PrimaryButton
+                className="mt-1 lg:mt-3"
+                gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
+                disabled={isSubmitting}
+                loading={isSubmitting}
+              >
+                Send OTP
+              </PrimaryButton>
+            </form>
+          ) : (
+            <form
+              onSubmit={handleVerifyOtp}
+              className="flex flex-col gap-3 lg:gap-4"
+            >
+              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs sm:text-sm text-slate-600 border border-slate-200">
+                <span className="truncate">
+                  OTP sent to <strong className="text-slate-900">{email}</strong>
+                </span>
                 <button
                   type="button"
-                  onClick={() => setShowForgotPassword(true)}
-                  className="text-[11px] font-semibold text-[#2563EB] hover:text-[#1d46b0] hover:underline transition-colors cursor-pointer font-inter uppercase tracking-wider"
+                  onClick={handleChangeOtpEmail}
+                  className="ml-2 shrink-0 font-semibold text-[#2563EB] hover:underline cursor-pointer"
                 >
-                  FORGOT PASSWORD?
+                  Change Email
                 </button>
               </div>
-            </div>
 
-            <PrimaryButton
-              className="mt-1 lg:mt-3"
-              gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
-              disabled={isSubmitting}
-              loading={isSubmitting}
-            >
-              Log In
-            </PrimaryButton>
-          </form>
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  ENTER 6-DIGIT OTP
+                </label>
+                <OtpInputGroup
+                  otp={otp}
+                  inputRefs={inputRefs}
+                  handleChange={(idx, val) => {
+                    setOtpError("");
+                    handleOtpInputChange(idx, val);
+                  }}
+                  handleKeyDown={handleOtpKeyDown}
+                  handlePaste={(e) => {
+                    setOtpError("");
+                    handleOtpPaste(e);
+                  }}
+                  focusedIndex={focusedIndex}
+                  setFocusedIndex={setFocusedIndex}
+                  disabled={isSubmitting}
+                />
+                {otpError && (
+                  <p role="alert" className="text-xs font-medium text-red-600 text-center">
+                    {otpError}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span>
+                  {otpExpiry > 0
+                    ? `Expires in ${formatTime(otpExpiry)}`
+                    : "OTP expired"}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={resendCountdown > 0 || isSubmitting}
+                  className="font-semibold text-[#2563EB] hover:underline disabled:text-slate-400 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {resendCountdown > 0
+                    ? `Resend OTP in ${resendCountdown}s`
+                    : "Resend OTP"}
+                </button>
+              </div>
+
+              <PrimaryButton
+                className="mt-1 lg:mt-2"
+                gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
+                disabled={isSubmitting || !isOtpComplete || otpExpiry <= 0}
+                loading={isSubmitting}
+              >
+                Verify OTP & Login
+              </PrimaryButton>
+            </form>
+          )}
 
           <AuthDivider text="OR" className="my-3 lg:my-4" />
 

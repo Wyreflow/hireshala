@@ -6,6 +6,15 @@ import { MemoryRouter } from "react-router-dom";
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 const mockPost = vi.fn();
+const mockNavigate = vi.fn();
+
+vi.mock("react-router-dom", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
 
 vi.mock("react-hot-toast", () => ({
   default: {
@@ -27,10 +36,14 @@ vi.mock("../../../utils/api", async (importOriginal) => {
 
 import CandidateLogin from "../CandidateLogin/CandidateLogin";
 import API from "../../../utils/api";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 describe("CandidateLogin single error toast", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPost.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -74,5 +87,130 @@ describe("CandidateLogin single error toast", () => {
       { email: "google.user@gmail.com", password: "Password@123" },
       { suppressErrorToast: true },
     );
+  });
+
+  it("selects Login with Password by default and keeps Google login visible in both modes", () => {
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    const passwordTab = screen.getByRole("tab", { name: "Login with Password" });
+    const otpTab = screen.getByRole("tab", { name: "Login with OTP" });
+    expect(passwordTab).toHaveAttribute("aria-selected", "true");
+    expect(otpTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByTestId("google-login")).toBeInTheDocument();
+
+    fireEvent.click(otpTab);
+    expect(otpTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Send OTP" })).toBeInTheDocument();
+    expect(screen.getByTestId("google-login")).toBeInTheDocument();
+  });
+
+  it("completes Email OTP login flow, sends OTP, and supports Change Email", async () => {
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        success: true,
+        message: "If an eligible candidate account exists for this email, an OTP has been sent.",
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Login with OTP" }));
+    fireEvent.change(screen.getByPlaceholderText("Enter Your Email"), {
+      target: { value: "Student@Example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send OTP" }));
+
+    await waitFor(() => {
+      expect(mockPost).toHaveBeenCalledWith(
+        "/auth/candidate/login-otp/send",
+        { email: "student@example.com" },
+        { suppressErrorToast: true },
+      );
+    });
+
+    expect(screen.getByLabelText("OTP digit 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Resend OTP in/i })).toBeDisabled();
+
+    // Change Email resets back to email entry step
+    fireEvent.click(screen.getByRole("button", { name: "Change Email" }));
+    expect(screen.getByRole("button", { name: "Send OTP" })).toBeInTheDocument();
+  });
+
+  it("verifies 6-digit OTP, initializes candidate session, redirects, and shows invalid OTP errors", async () => {
+    const payload = btoa(JSON.stringify({ sub: "cand-2", role: "student" }));
+    const jwt = `header.${payload}.signature`;
+
+    mockPost
+      .mockResolvedValueOnce({
+        data: { success: true, message: "OTP sent" },
+      })
+      .mockRejectedValueOnce({
+        response: { data: { message: "Invalid OTP" } },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            accessToken: jwt,
+            profileCompletionPercentage: 85,
+            user: {
+              _id: "cand-2",
+              email: "asha@example.com",
+              firstName: "Asha",
+              lastName: "Rao",
+              role: "student",
+              profileCompletionPercentage: 85,
+            },
+          },
+        },
+      });
+
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Login with OTP" }));
+    fireEvent.change(screen.getByPlaceholderText("Enter Your Email"), {
+      target: { value: "asha@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send OTP" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("OTP digit 1")).toBeInTheDocument();
+    });
+
+    const digits = ["1", "2", "3", "4", "5", "6"];
+    digits.forEach((d, idx) => {
+      fireEvent.change(screen.getByLabelText(`OTP digit ${idx + 1}`), {
+        target: { value: d },
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Verify OTP & Login" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Invalid OTP");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Verify OTP & Login" }));
+    await waitFor(() => {
+      expect(mockPost).toHaveBeenCalledWith(
+        "/auth/candidate/login-otp/verify",
+        { email: "asha@example.com", otp: "123456" },
+        { suppressErrorToast: true },
+      );
+      expect(tokenStorage.getToken()).toBe(jwt);
+      expect(mockNavigate).toHaveBeenCalledWith("/student/dashboard");
+    });
   });
 });
