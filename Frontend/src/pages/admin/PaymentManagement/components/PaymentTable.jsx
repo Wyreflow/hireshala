@@ -205,7 +205,7 @@ const PaymentTable = ({
     if (isLoading) {
       return (
         <tr>
-          <td colSpan={14} className="py-10 text-center text-slate-400 font-normal">
+          <td colSpan={15} className="py-10 text-center text-slate-400 font-normal">
             Loading payment transactions...
           </td>
         </tr>
@@ -215,7 +215,7 @@ const PaymentTable = ({
     if (loadError) {
       return (
         <tr>
-          <td colSpan={14} className="py-10 text-center text-rose-600 font-normal">
+          <td colSpan={15} className="py-10 text-center text-rose-600 font-normal">
             <div className="inline-flex items-center gap-2">
               <AlertCircle className="w-4 h-4" />
               <span>{loadError}</span>
@@ -235,7 +235,7 @@ const PaymentTable = ({
     if (transactions.length === 0) {
       return (
         <tr>
-          <td colSpan={14} className="py-10 text-center text-slate-400 font-normal">
+          <td colSpan={15} className="py-10 text-center text-slate-400 font-normal">
             No transactions found matching your filters.
           </td>
         </tr>
@@ -267,6 +267,9 @@ const PaymentTable = ({
         </td>
         <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-normal">
           {item.serviceName || item.enrollmentType || "—"}
+        </td>
+        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-normal">
+          {item.jobRole || "—"}
         </td>
         <td className="py-2.5 px-3 font-medium text-slate-700 whitespace-nowrap">
           {item.formattedAmount || `₹${Number(item.amount || 0).toLocaleString("en-IN")}`}
@@ -456,6 +459,7 @@ const PaymentTable = ({
                 <th className="py-3 px-3 whitespace-nowrap">Mobile No</th>
                 <th className="py-3 px-3 whitespace-nowrap">Transaction ID</th>
                 <th className="py-3 px-3 whitespace-nowrap">Service Name</th>
+                <th className="py-3 px-3 whitespace-nowrap">Role / Job Role</th>
                 <th className="py-3 px-3 whitespace-nowrap">Amount</th>
                 <th className="py-3 px-3 whitespace-nowrap">Payment Method</th>
                 <th className="py-3 px-3 whitespace-nowrap">UTR No</th>
