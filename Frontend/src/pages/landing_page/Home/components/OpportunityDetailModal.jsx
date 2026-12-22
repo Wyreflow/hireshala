@@ -1018,8 +1018,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             "
           >
 
-            {/* About */}
-            <div className="space-y-2 pt-1 sm:pt-2 min-w-0">
+            {isJob && <div className="space-y-2 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
 
@@ -1055,7 +1054,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 </p>
               )}
 
-            </div>
+            </div>}
 
             {/* Responsibilities */}
             <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
