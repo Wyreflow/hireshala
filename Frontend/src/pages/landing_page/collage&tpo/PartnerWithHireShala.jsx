@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Plus,
+  X,
 } from "lucide-react";
 
 /* =========================================================
@@ -243,6 +245,89 @@ const FieldError = ({ message }) => {
   );
 };
 
+const TagMultiSelect = ({
+  options,
+  selected,
+  onToggle,
+  emptyPlaceholder = "Tap options below to add",
+}) => {
+  const remaining = options.filter((item) => !selected.includes(item));
+
+  return (
+    <div>
+      {/* Mobile View: Tag Box + Quick-Select Chips */}
+      <div className="sm:hidden">
+        <div className="min-h-[44px] rounded-[8px] border border-[#d1d5db] bg-[#f8fafc] px-2.5 py-2 flex flex-wrap items-center gap-1.5">
+          {selected.length === 0 ? (
+            <span className="px-1 text-[12px] text-[#94a3b8]">
+              {emptyPlaceholder}
+            </span>
+          ) : (
+            selected.map((item) => (
+              <span
+                key={item}
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#bfdbfe] bg-[#eff6ff] px-2.5 py-1 text-[12px] font-semibold text-[#1d4ed8]"
+              >
+                <span>{item}</span>
+                <button
+                  type="button"
+                  onClick={() => onToggle(item)}
+                  aria-label={`Remove ${item}`}
+                  className="rounded-full p-0.5 text-[#3b82f6] transition hover:bg-[#dbeafe] hover:text-[#1e40af] cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))
+          )}
+        </div>
+
+        {remaining.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {remaining.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => onToggle(item)}
+                className="inline-flex items-center gap-1 rounded-[7px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#334155] transition hover:border-[#93c5fd] hover:bg-[#f8faff] hover:text-[#1d4ed8] cursor-pointer"
+              >
+                <Plus className="h-3 w-3 text-[#64748b]" />
+                <span>{item}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop / Larger Screen View: 2-Column Checkbox Grid */}
+      <div className="hidden sm:grid sm:grid-cols-2 sm:gap-[10px]">
+        {options.map((item) => {
+          const isSelected = selected.includes(item);
+
+          return (
+            <label
+              key={item}
+              className={`flex items-center gap-[9px] rounded-[7px] border p-[11px] text-[12px] font-medium cursor-pointer transition select-none ${
+                isSelected
+                  ? "border-[#2563eb] bg-[#f8faff] text-[#172033]"
+                  : "border-[#e2e8f0] bg-white text-[#172033] hover:border-[#93b4f8] hover:bg-[#f8faff]"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggle(item)}
+                className="h-[15px] w-[15px] shrink-0 accent-[#2563eb] cursor-pointer"
+              />
+              <span>{item}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 /* =========================================================
    CUSTOM STATE SELECTOR UI
 ========================================================= */
@@ -452,22 +537,22 @@ export default function PartnerWithHireshalaForm({
   ========================================================= */
 
   return (
-    <div ref={formRef} className="min-h-screen bg-[#f5f7fb] px-3 py-6 sm:px-[18px] sm:py-10 text-[#172033] leading-relaxed">
+    <div ref={formRef} className="w-full text-[#172033] leading-relaxed">
       <div className="mx-auto max-w-[850px]">
 
         {/* =================================================
             HEADER
         ================================================= */}
 
-        <header className="mb-[28px] text-center">
-          <div className="mb-[22px] text-[25px] font-extrabold text-[#2563eb]">
-            Hire<span className="text-[#172033]">Shala</span>
+        <header className="mb-4 text-center lg:text-left">
+          <div className="mb-1 text-[20px] font-extrabold text-[#2563eb]">
+            Hire<span className="text-[#172033]">shala</span>
           </div>
-          <h1 className="mb-[9px] text-[22px] font-bold text-[#172033] sm:text-[27px]">
+          <h2 className="mb-1 text-[20px] font-bold text-[#172033] sm:text-[24px]">
             College Partnership Enquiry
-          </h1>
+          </h2>
 
-          <p className="mx-auto max-w-[600px] text-[14px] text-[#64748b]">
+          <p className="text-[13px] text-[#64748b]">
             Connect your institution with industry opportunities,
             campus hiring, internships, corporate workshops and training programs.
           </p>
@@ -576,37 +661,14 @@ export default function PartnerWithHireshalaForm({
                     <span className="text-[#dc2626]">*</span>
                   </span>
 
-                  <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
-                    {AVAILABLE_COURSES.map((course) => {
-                      const isSelected =
-                        selectedCourses.includes(course);
-
-                      return (
-                        <label
-                          key={course}
-                          className={`flex items-center gap-[9px] rounded-[7px] border p-[11px] text-[12px] font-medium cursor-pointer transition select-none ${
-                            isSelected
-                              ? "border-[#2563eb] bg-[#f8faff] text-[#172033]"
-                              : "border-[#e2e8f0] bg-white text-[#172033] hover:border-[#93b4f8] hover:bg-[#f8faff]"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() =>
-                              toggleSelection(
-                                course,
-                                "courses",
-                                selectedCourses
-                              )
-                            }
-                            className="h-[15px] w-[15px] shrink-0 accent-[#2563eb] cursor-pointer"
-                          />
-                          <span>{course}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                  <TagMultiSelect
+                    options={AVAILABLE_COURSES}
+                    selected={selectedCourses}
+                    onToggle={(course) =>
+                      toggleSelection(course, "courses", selectedCourses)
+                    }
+                    emptyPlaceholder="Tap courses below to select"
+                  />
                   <p className="mt-1.5 text-[11px] text-[#64748b]">Select at least one course.</p>
 
                   <FieldError
@@ -996,39 +1058,18 @@ export default function PartnerWithHireshalaForm({
                   <span className="text-[#dc2626]">*</span>
                 </span>
 
-                <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
-                  {AVAILABLE_REQUIREMENTS.map((requirement) => {
-                    const isSelected =
-                      selectedRequirements.includes(
-                        requirement
-                      );
-
-                    return (
-                      <label
-                        key={requirement}
-                        className={`flex items-center gap-[9px] rounded-[7px] border p-[11px] text-[12px] font-medium cursor-pointer transition select-none ${
-                          isSelected
-                            ? "border-[#2563eb] bg-[#f8faff] text-[#172033]"
-                            : "border-[#e2e8f0] bg-white text-[#172033] hover:border-[#93b4f8] hover:bg-[#f8faff]"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() =>
-                            toggleSelection(
-                              requirement,
-                              "requirements",
-                              selectedRequirements
-                            )
-                          }
-                          className="h-[15px] w-[15px] shrink-0 accent-[#2563eb] cursor-pointer"
-                        />
-                        <span>{requirement}</span>
-                      </label>
-                    );
-                  })}
-                </div>
+                <TagMultiSelect
+                  options={AVAILABLE_REQUIREMENTS}
+                  selected={selectedRequirements}
+                  onToggle={(requirement) =>
+                    toggleSelection(
+                      requirement,
+                      "requirements",
+                      selectedRequirements
+                    )
+                  }
+                  emptyPlaceholder="Tap collaboration interests below to select"
+                />
                 <p className="mt-1.5 text-[11px] text-[#64748b]">Select at least one collaboration interest.</p>
 
                 <FieldError
