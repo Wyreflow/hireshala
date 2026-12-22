@@ -11,7 +11,6 @@ const SORTABLE_COLUMNS = [
   { key: "mobile", label: "Mobile No." },
   { key: "enrollmentDate", label: "Enrollment Date" },
   { key: "timeCycle", label: "Time Cycle" },
-  { key: "internshipProfile", label: "Internship Profile" },
   { key: "selectedProfile", label: "Role" },
   { key: "status", label: "Status" },
 ];
@@ -101,7 +100,7 @@ export default function EnrollInternshipTable({
     if (isLoading) {
       return (
         <tr>
-          <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
+          <td colSpan={SORTABLE_COLUMNS.length + 1} className="py-12 text-center text-slate-400 text-xs">
             <div className="flex items-center justify-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
               <span>Loading enrollments...</span>
@@ -114,7 +113,7 @@ export default function EnrollInternshipTable({
     if (candidates.length === 0) {
       return (
         <tr>
-          <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
+          <td colSpan={SORTABLE_COLUMNS.length + 1} className="py-12 text-center text-slate-400 text-xs">
             No enrolled candidates found matching your criteria.
           </td>
         </tr>
@@ -183,11 +182,6 @@ export default function EnrollInternshipTable({
                 {row.timeCycle || "—"}
               </span>
             )}
-          </td>
-
-          {/* INTERNSHIP PROFILE */}
-          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap truncate max-w-[200px]">
-            {row.internshipProfile || "Internship Program"}
           </td>
 
           {/* ROLE: the profile the student picked when enrolling */}

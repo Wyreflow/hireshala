@@ -589,7 +589,7 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     expect(screen.getByText("CustomState")).toBeInTheDocument();
     expect(screen.getAllByText("Close").length).toBeGreaterThanOrEqual(2);
 
-    // Column header sorting across S.No., Name, Student ID, Enrollment ID, Email ID, Mobile No., Enrollment Date, Time Cycle, Internship Profile, Status
+    // Column header sorting across the enrollment table columns.
     const tableHeaders = [
       "Name",
       "Name",
@@ -600,7 +600,6 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
       "Enrollment ID",
       "Email ID",
       "Mobile No.",
-      "Internship Profile",
       "Status",
     ];
     for (const headerLabel of tableHeaders) {
@@ -639,6 +638,9 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Export/i }));
     expect(exportToCsv).toHaveBeenCalledTimes(1);
+    const [, headers, rows] = exportToCsv.mock.calls[0];
+    expect(headers).not.toContain("Internship Profile");
+    expect(rows[0]).not.toContain("Full Stack Development");
     expect(toast.success).toHaveBeenCalledWith("Enrollments exported successfully");
 
     // Empty state export shows error toast

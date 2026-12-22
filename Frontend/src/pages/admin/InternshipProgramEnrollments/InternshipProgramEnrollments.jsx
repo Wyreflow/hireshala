@@ -173,7 +173,6 @@ const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
     candidate.mobile || candidate.phone || "",
     candidate.enrollmentDate || "",
     cycleValue,
-    candidate.internshipProfile || "",
     candidate.selectedProfile || "",
     candidate.status || "",
   ];
@@ -434,7 +433,6 @@ export default function EnrollInternshipProgram() {
       "Mobile No.",
       "Enrollment Date",
       "Time Cycle",
-      "Internship Profile",
       "Role",
       "Status",
     ];

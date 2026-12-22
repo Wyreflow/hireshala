@@ -58,13 +58,13 @@ describe("Internship enrollments Role column", () => {
     expect(within(second).getAllByText("—").length).toBeGreaterThan(0);
   });
 
-  it("keeps Enrollment ID, Name, and Student ID in the requested column order", () => {
+  it("keeps Enrollment ID, Name, and Student ID in the requested column order without an internship profile column", () => {
     renderTable();
 
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent.trim());
     expect(headers.slice(0, 4)).toEqual(["S.No.", "Enrollment ID", "Name", "Student ID"]);
-    expect(screen.getByText("Internship Profile")).toBeInTheDocument();
-    expect(screen.getByText("PREMIUM_INTERNSHIP_PROGRAM")).toBeInTheDocument();
+    expect(headers).not.toContain("Internship Profile");
+    expect(screen.queryByText("PREMIUM_INTERNSHIP_PROGRAM")).not.toBeInTheDocument();
   });
 
   it("sorts by role when the Role header is clicked", () => {
