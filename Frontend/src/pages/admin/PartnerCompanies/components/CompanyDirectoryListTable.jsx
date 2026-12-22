@@ -3,7 +3,7 @@ import { ExternalLink, Building2, Search, ChevronDown, Plus } from "lucide-react
 import AdminDataTable from "../../../../components/admin/common/AdminDataTable";
 import ExportButton from "../../../../components/admin/common/ExportButton";
 import ViewButton from "../../../../components/admin/common/ViewButton";
-import { useAdminPagination } from "../../../../components/admin/common/useAdminPagination";
+import { usePagination } from "../../../../components/admin/common/usePagination";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 const isCustomCompanyIcon = (iconUrl) => {
@@ -45,7 +45,7 @@ export default function CompanyDirectoryListTable({
   onViewCompany,
   onExport,
 }) {
-  const { startIndex, currentRecords, paginationProps } = useAdminPagination(
+  const { startIndex, currentRecords, paginationProps } = usePagination(
     companies,
     [companies, searchTerm, companyTypeFilter],
   );

@@ -1,66 +1,11 @@
-import HireshalaLogo from "../../../../assets/webp/correct_hireshala_logo.webp";
-import swiggyLogo from "../../../../assets/images/logo/swiggy_correct_logo.svg";
-import paytmLogo from "../../../../assets/images/logo/paytm.svg";
-import tcsLogo from "../../../../assets/webp/tcs_correct_logo.webp";
-import zomatoLogo from "../../../../assets/images/logo/zoomato.svg";
-import microsoftLogo from "../../../../assets/icons/Company/microsoft.svg";
-import googleLogo from "../../../../assets/images/logo/google-icon-logo-svgrepo-com 1.svg";
-import amazonLogo from "../../../../assets/images/logo/amazon.svg";
-import flipkartLogo from "../../../../assets/images/logo/flipkart.svg";
-import infosysLogo from "../../../../assets/images/logo/infosys.svg";
-import phonepeLogo from "../../../../assets/images/logo/phonepe.svg";
-import accentureLogo from "../../../../assets/images/logo/accenture.svg";
-import deloitteLogo from "../../../../assets/images/logo/delloite.svg";
-import credLogo from "../../../../assets/images/logo/cred.svg";
 import { formatLocation } from "../../../../utils/helper/opportunityFormatter";
+import { resolveCompanyLogo as resolveSharedCompanyLogo } from "../../../../utils/helper/companyLogoMapper";
 
-const logoMap = {
-  "Hireshala partner": HireshalaLogo,
-  Hireshala: HireshalaLogo,
-  microsoft: microsoftLogo,
-  google: googleLogo,
-  amazon: amazonLogo,
-  flipkart: flipkartLogo,
-  infosys: infosysLogo,
-  phonepe: phonepeLogo,
-  accenture: accentureLogo,
-  deloitte: deloitteLogo,
-  delloite: deloitteLogo,
-  cred: credLogo,
-  swiggy: swiggyLogo,
-  paytm: paytmLogo,
-  "tata consultancy services": tcsLogo,
-  tcs: tcsLogo,
-  zomato: zomatoLogo,
-};
-
-const extractUrl = (val) => {
-  if (!val) return null;
-  if (typeof val === "string" && val.trim()) return val.trim();
-  if (typeof val === "object") return val.url || val.secure_url || val.src || null;
-  return null;
-};
-
-const resolveCompanyLogo = (data) => {
-  const logoProp =
-    extractUrl(data?.logo) ||
-    extractUrl(data?.companyLogo) ||
-    extractUrl(data?.companyId?.logo) ||
-    extractUrl(data?.companyId?.companyLogo) ||
-    extractUrl(data?.companyId?.logoUrl) ||
-    extractUrl(data?.rawJob?.companyLogo) ||
-    extractUrl(data?.rawJob?.logo) ||
-    extractUrl(data?.rawJob?.companyId?.logo) ||
-    extractUrl(data?.rawJob?.companyId?.companyLogo);
-  const companyName = data?.company;
-  if (logoProp) return logoProp;
-  if (!companyName) return HireshalaLogo;
-  const name = companyName.trim().toLowerCase();
-  for (const [key, val] of Object.entries(logoMap)) {
-    if (name.includes(key)) return val;
-  }
-  return HireshalaLogo;
-};
+const resolveCompanyLogo = (data) =>
+  resolveSharedCompanyLogo(
+    { company: data?.company, item: data },
+    { fallback: "hireshala" }
+  ).src;
 
 const resolveWorkModeText = (data) => {
   const raw =

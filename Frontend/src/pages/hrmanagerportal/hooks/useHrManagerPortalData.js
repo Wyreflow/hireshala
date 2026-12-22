@@ -53,7 +53,7 @@ const applyDashboardData = (data, selectedHrId, setters) => {
   if (data.manager) setManagerProfile(data.manager);
 };
 
-export function useManagedHiringData() {
+export function useHrManagerPortalData() {
   const [hrList, setHrList] = useState(INITIAL_HR_DATA);
   const [targetHistory, setTargetHistory] = useState(INITIAL_TARGET_HISTORY);
   const [reportPeriod, setReportPeriod] = useState('This month');
