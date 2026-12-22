@@ -62,8 +62,9 @@ const fillRequiredFields = () => {
     target: { value: "4" },
   });
 
-  fireEvent.click(screen.getByText("Select job location"));
-  fireEvent.click(screen.getByText("Remote"));
+  fireEvent.change(screen.getByLabelText(/Job Location/i), {
+    target: { value: "Remote" },
+  });
 
   fireEvent.change(screen.getByLabelText(/Salary \/ Stipend Range/i), {
     target: { value: "8-12 LPA" },
@@ -116,6 +117,47 @@ describe("TalkToHiringTeamModal", () => {
     expect(screen.getByText("Bulk Hiring – ₹6,000 per joining")).toBeInTheDocument();
     expect(screen.getByText("Executive Search – 20%")).toBeInTheDocument();
     expect(screen.getByText("RPO – Custom Pricing")).toBeInTheDocument();
+
+    const locationInput = screen.getByLabelText(/Job Location/i);
+    expect(locationInput.tagName).toBe("INPUT");
+    expect(locationInput).toHaveAttribute("type", "text");
+    expect(locationInput).toHaveAttribute("placeholder", "e.g. Pune/hybrid");
+
+    for (const sample of ["Pune", "Hybrid", "Remote", "Pune/hybrid", "Bangalore/Hybrid", "Mumbai"]) {
+      fireEvent.change(locationInput, { target: { value: sample } });
+      expect(locationInput).toHaveValue(sample);
+    }
+  });
+
+  it("rejects empty and whitespace-only Job Location and preserves trimmed custom values on submit", async () => {
+    render(<TalkToHiringTeamModal isOpen onClose={vi.fn()} />);
+
+    fillRequiredFields();
+    fireEvent.click(screen.getByRole("button", { name: /Hiring Model/i }));
+    fireEvent.click(screen.getByText("Bulk Hiring – ₹6,000 per joining"));
+
+    // Blank / whitespace-only Job Location should fail required validation
+    fireEvent.change(screen.getByLabelText(/Job Location/i), {
+      target: { value: "   " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Submit Hiring Requirement/i }));
+    expect(screen.getByText("Job Location is required")).toBeInTheDocument();
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+
+    // Custom Job Location with surrounding spaces should trim cleanly without splitting or enum conversion
+    fireEvent.change(screen.getByLabelText(/Job Location/i), {
+      target: { value: "  Pune/hybrid  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Submit Hiring Requirement/i }));
+
+    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalledTimes(1));
+
+    expect(mocks.apiPost).toHaveBeenCalledWith(
+      "/managed-hiring",
+      expect.objectContaining({
+        jobLocation: ["Pune/hybrid"],
+      })
+    );
   });
 
   it("requires Hiring Model while keeping Experience Required optional and submits separate hiringModel, hiringType, and free-text experienceRequired", async () => {

@@ -107,6 +107,9 @@ const mapEnquiry = (raw = {}) => {
   const candidateTypeEnums = toArray(hiring.candidateType);
   const { isoDate, enquiryDate } = toDateParts(raw.createdAt);
   const status = raw.status || "NEW";
+  const formattedLocations = jobLocationEnums.map((location) =>
+    labelFor(location, WORK_LOCATION_LABELS, "—", false)
+  );
 
   return {
     id: raw._id || raw.id,
@@ -133,13 +136,8 @@ const mapEnquiry = (raw = {}) => {
     jobRole: hiring.jobRole || "—",
     openings: hiring.numberOfOpenings ?? "—",
     jobLocationEnums,
-    jobLocations: jobLocationEnums.map((location) =>
-      labelFor(location, WORK_LOCATION_LABELS)
-    ),
-    jobLocation:
-      jobLocationEnums
-        .map((location) => labelFor(location, WORK_LOCATION_LABELS))
-        .join(", ") || "—",
+    jobLocations: formattedLocations,
+    jobLocation: formattedLocations.join(", ") || "—",
     experienceRequired: labelFor(
       hiring.experienceRequired,
       EXPERIENCE_LABELS,
@@ -277,6 +275,23 @@ export default function CompanyEnquiries() {
     () => hasActiveClientFilters(filters),
     [filters]
   );
+
+  const jobLocationOptions = useMemo(() => {
+    const baseOptions = Object.entries(WORK_LOCATION_LABELS);
+    const seen = new Set(Object.keys(WORK_LOCATION_LABELS));
+    const customOptions = [];
+
+    for (const item of enquiries) {
+      for (const location of item.jobLocationEnums || []) {
+        if (location && !seen.has(location)) {
+          seen.add(location);
+          customOptions.push([location, location]);
+        }
+      }
+    }
+
+    return [...baseOptions, ...customOptions];
+  }, [enquiries]);
 
   const clientFilteredEnquiries = useMemo(() => {
     if (!usingClientFilters) return enquiries;
@@ -707,6 +722,7 @@ export default function CompanyEnquiries() {
         filters={filters}
         onChangeFilter={handleFilterChange}
         onResetFilters={handleResetFilters}
+        jobLocationOptions={jobLocationOptions}
       />
 
       {/* TABLE SECTION */}

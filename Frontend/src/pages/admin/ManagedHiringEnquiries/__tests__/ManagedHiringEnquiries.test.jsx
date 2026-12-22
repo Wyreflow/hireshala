@@ -174,11 +174,12 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 describe("CompanyEnquiries (Managed Hiring)", () => {
   describe("initial load & mapping", () => {
-    it("maps free-text experienceRequired verbatim and maps hiringModel separately from hiringType", async () => {
+    it("maps free-text experienceRequired and custom jobLocation verbatim while preserving legacy location labels", async () => {
       const custom = raw("custom", {
         hiring: {
           hiringType: ["FULL_TIME"],
           hiringModel: "EXECUTIVE_SEARCH",
+          jobLocation: ["Pune/hybrid", "Pune_hybrid", "REMOTE"],
           experienceRequired: "3 years in React.js",
         },
       });
@@ -188,8 +189,11 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
         hiringType: "Full Time",
         hiringModelEnum: "EXECUTIVE_SEARCH",
         hiringModel: "Executive Search – 20%",
+        jobLocation: "Pune/hybrid, Pune_hybrid, Remote",
         experienceRequired: "3 years in React.js",
       });
+
+      expect(captured.filter.jobLocationOptions).toContainEqual(["Pune/hybrid", "Pune/hybrid"]);
     });
 
     it("shows loading first, then maps and displays enquiries", async () => {
@@ -791,6 +795,16 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
         "Managed hiring enquiries exported successfully"
       );
       await waitFor(() => expect(captured.table.isExporting).toBe(false));
+    });
+
+    it("preserves custom jobLocation values in CSV export", async () => {
+      h.getAll.mockResolvedValueOnce(
+        ok([raw("custom-loc", { hiring: { jobLocation: ["Pune/hybrid"] } })])
+      );
+      await exportCsv();
+      await waitFor(() => expect(h.exportToCsv).toHaveBeenCalled());
+      const exportedRow = h.exportToCsv.mock.calls[0][2][0];
+      expect(exportedRow[15]).toBe("Pune/hybrid");
     });
 
     it("falls back to the raw status and empty notes", async () => {

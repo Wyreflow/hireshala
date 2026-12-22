@@ -14,6 +14,14 @@ const mapValues = (value, mapping) => {
   return values.map((item) => mapping[item] || item);
 };
 
+const normalizeJobLocation = (value) => {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item ?? "").trim()).filter(Boolean);
+  }
+  const trimmed = String(value ?? "").trim();
+  return trimmed ? [trimmed] : [];
+};
+
 export async function submitManagedHiring(payload) {
   try {
     const hiringTypeMap = {
@@ -27,12 +35,6 @@ export async function submitManagedHiring(payload) {
       Fresher: "FRESHER",
       Experienced: "EXPERIENCED",
       Both: "BOTH",
-    };
-
-    const jobLocationMap = {
-      "On-site": "ONSITE",
-      Remote: "REMOTE",
-      Hybrid: "HYBRID",
     };
 
     const timelineMap = {
@@ -56,7 +58,7 @@ export async function submitManagedHiring(payload) {
         payload.hiringModel ||
         "",
       candidateType: mapValues(payload.candidateType, candidateTypeMap),
-      jobLocation: mapValues(payload.jobLocation, jobLocationMap),
+      jobLocation: normalizeJobLocation(payload.jobLocation),
       experienceRequired: String(payload.experienceRequired ?? "").trim(),
       expectedHiringTimeline:
         timelineMap[payload.expectedHiringTimeline] ||

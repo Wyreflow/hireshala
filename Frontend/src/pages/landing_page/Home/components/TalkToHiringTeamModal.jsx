@@ -20,7 +20,7 @@ const INITIAL_FORM = {
   hiringModel: "",
   candidateType: [],
   numberOfOpenings: "",
-  jobLocation: [],
+  jobLocation: "",
   experienceRequired: "",
   salaryRange: "",
   hiringTimeline: "",
@@ -157,7 +157,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     const openingsStr = String(f.numberOfOpenings || "").trim();
     if (!openingsStr) errs.numberOfOpenings = "Number of Openings is required";
 
-    if (isMultiEmpty(f.jobLocation)) errs.jobLocation = "Please select at least one location type";
+    if (!String(f.jobLocation || "").trim()) errs.jobLocation = "Job Location is required";
     if (!f.salaryRange.trim()) errs.salaryRange = "Salary / Stipend Range is required";
     if (!f.hiringTimeline) errs.hiringTimeline = "Please select expected hiring timeline";
     if (!f.hiringModel) errs.hiringModel = "Please select a hiring model";
@@ -204,9 +204,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
           ? formData.candidateType.join(", ")
           : (formData.candidateType || ""),
         numberOfOpenings: Number(formData.numberOfOpenings) || 1,
-        jobLocation: Array.isArray(formData.jobLocation)
-          ? formData.jobLocation.join(", ")
-          : (formData.jobLocation || ""),
+        jobLocation: String(formData.jobLocation || "").trim(),
         experienceRequired: (formData.experienceRequired || "").trim(),
         salaryRange: (formData.salaryRange || "").trim(),
         expectedHiringTimeline: formData.hiringTimeline || "Within 30 Days",
@@ -314,7 +312,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                 <MultiSelect label="Hiring Type" placeholder="Select hiring type" required options={["Full-time", "Internship", "Contract", "Part-time"]} selectedValues={formData.hiringType} error={errors.hiringType} onToggle={(opt) => handleChipToggle("hiringType", opt)} searchable={false} />
                 <MultiSelect label="Candidate Type" placeholder="Select candidate type" required options={["Fresher", "Experienced", "Both"]} selectedValues={formData.candidateType} error={errors.candidateType} onToggle={(opt) => handleChipToggle("candidateType", opt)} searchable={false} />
                 <InputField label="Number of Openings" name="numberOfOpenings" placeholder="e.g. 10" required value={formData.numberOfOpenings} error={errors.numberOfOpenings} onChange={handleChange} />
-                <MultiSelect label="Job Location" placeholder="Select job location" required options={["On-site", "Remote", "Hybrid"]} selectedValues={formData.jobLocation} error={errors.jobLocation} onToggle={(opt) => handleChipToggle("jobLocation", opt)} searchable={false} />
+                <InputField label="Job Location" name="jobLocation" placeholder="e.g. Pune/hybrid" required value={formData.jobLocation} error={errors.jobLocation} onChange={handleChange} />
                 <InputField label="Experience Required" name="experienceRequired" placeholder="e.g. 2–5 years" value={formData.experienceRequired} error={errors.experienceRequired} onChange={handleChange} maxLength={100} />
                 <InputField label="Salary / Stipend Range" name="salaryRange" placeholder="e.g. ₹20,000–₹30,000 / month" required value={formData.salaryRange} error={errors.salaryRange} onChange={handleChange} />
                 <Select label="Expected Hiring Timeline" name="hiringTimeline" required options={["Immediate (Within 7 Days)", "Within 15 Days", "Within 30 Days", "More than 30 Days"]} value={formData.hiringTimeline} error={errors.hiringTimeline} onChange={(val) => handleChange({ target: { name: "hiringTimeline", value: val } })} placeholder="Select expected hiring timeline" searchable={false} />

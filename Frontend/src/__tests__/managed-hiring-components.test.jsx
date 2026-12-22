@@ -99,7 +99,7 @@ const rawEnquiry = {
     hiringModel: "PERMANENT_RECRUITMENT",
     jobRole: "Engineer",
     numberOfOpenings: 5,
-    jobLocation: ["REMOTE"],
+    jobLocation: ["Pune/hybrid"],
     experienceRequired: "3 years in React.js",
     salaryRange: "10-15 LPA",
     expectedTimeline: "WITHIN_30_DAYS",
@@ -124,7 +124,7 @@ const row = {
   candidateType: "Fresher",
   jobRole: "Engineer",
   openings: 5,
-  jobLocation: "Remote",
+  jobLocation: "Pune/hybrid",
   experienceRequired: "3 years in React.js",
   salaryRange: "10-15 LPA",
   timeline: "Within 30 days",
@@ -273,6 +273,7 @@ describe("managed hiring detail modal", () => {
 
     expect(screen.getAllByText("Acme Corp").length).toBeGreaterThan(0);
     expect(screen.getByText("Permanent Recruitment – 12%")).toBeInTheDocument();
+    expect(screen.getByText("Pune/hybrid")).toBeInTheDocument();
     expect(screen.getByText("3 years in React.js")).toBeInTheDocument();
     expect(screen.getByText("acme.test")).toBeInTheDocument();
     expect(screen.getByText("Details unavailable")).toBeInTheDocument();
@@ -305,6 +306,7 @@ describe("managed hiring enquiries page", () => {
 
     expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
     expect(screen.getAllByText("Full-time").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("table")).getByText("Pune/hybrid")).toBeInTheDocument();
     expect(
       screen.getByText(
         (_, node) =>
