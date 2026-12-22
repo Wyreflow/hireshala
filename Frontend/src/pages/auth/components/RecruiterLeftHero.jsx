@@ -197,10 +197,10 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
   if (variant === "gradient") {
     return (
       <>
-        <div className="flex flex-col relative w-full overflow-hidden text-white bg-gradient-to-br from-[#0A56D8] via-[#004AC6] to-[#003AA3] px-6 pt-8 pb-14 lg:hidden">
+        <div className="flex flex-col relative w-full overflow-hidden text-white bg-gradient-to-br from-[#0A56D8] via-[#004AC6] to-[#003AA3] px-8 pt-8 pb-14 lg:hidden">
           <div className="absolute -top-24 -left-24 w-[20rem] h-[20rem] rounded-full border-[1.5rem] border-white/10 pointer-events-none" />
-          <div className="flex flex-col items-center justify-center text-center">
-            <img src={HireshalaLogo} alt="Hireshala" className="w-56 object-contain" loading="lazy" decoding="async" />
+          <div className="mx-auto flex w-full max-w-[340px] flex-col items-start justify-center text-left">
+            <img src={HireshalaLogo} alt="Hireshala" className="w-36 object-contain" loading="lazy" decoding="async" />
             <div className="flex items-center justify-center gap-1.5 mt-1">
               <span className="w-3 h-[1px] bg-[#4DA7FB] opacity-80"></span>
               <p className="text-[9px] font-bold uppercase text-white tracking-[0.2em]">
@@ -210,11 +210,15 @@ export default function RecruiterLeftHero({ variant = "registration" }) {
             </div>
           </div>
 
-          <h1 className="mt-5 text-xl font-bold text-center leading-snug text-white">
+          <h1 className="mx-auto mt-5 w-full max-w-[340px] text-left text-base font-bold leading-snug text-white">
             Hire the next generation of talent.
           </h1>
 
-          <div className="mt-5 flex flex-col gap-2.5 max-w-[340px] mx-auto">
+          <p className="mx-auto mt-2.5 w-full max-w-[340px] text-left text-xs leading-relaxed text-white/80">
+            Post jobs, manage applications, and connect with qualified candidates all from one platform.
+          </p>
+
+          <div className="mx-auto mt-5 flex w-full max-w-[340px] flex-col gap-2.5">
             {recruiterFeatures.map(({ icon, label }) => (
               <div key={label} className="flex items-center gap-3 text-xs font-semibold text-white/95">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 backdrop-blur-sm">

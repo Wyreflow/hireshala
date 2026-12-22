@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 
-import VerifySvg from "../../../assets/webp/verify.webp";
 import OtpInputGroup from "../components/OtpInputGroup";
+import RecruiterLeftHero from "../components/RecruiterLeftHero";
 import { useOtp } from "../hooks/useOtp";
 import { setAuthMeta } from "../utils/authValidators";
 import {
@@ -146,28 +146,13 @@ export default function RecruiterEmailVerification() {
 
   return (
     <div
-      className="flex h-screen max-h-screen w-full flex-col bg-white lg:flex-row overflow-hidden"
+      className="flex min-h-dvh min-h-screen w-full flex-col overflow-x-hidden bg-[#004AC6] lg:h-screen lg:max-h-screen lg:flex-row lg:bg-white lg:overflow-hidden"
       style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
     >
-      {/* Left Blue Section with verify.svg Banner - Exactly 50% width on Desktop */}
-      <div className="hidden lg:flex relative w-1/2 h-full min-w-0 bg-[#004AC6] items-center justify-center overflow-hidden">
-        <img
-          src={VerifySvg}
-          alt="Recruiter Email Verification Banner"
-          className="w-full h-full object-cover" loading="lazy" decoding="async" />
-      </div>
+      <RecruiterLeftHero variant="gradient" />
 
-      {/* Mobile Top Header Banner */}
-      <div className="flex relative w-full lg:hidden bg-[#004AC6] items-center justify-center overflow-hidden">
-        <img
-          src={VerifySvg}
-          alt="Recruiter Email Verification Banner"
-          className="w-full h-auto object-cover" loading="lazy" decoding="async" />
-      </div>
-
-      {/* Right White Form Section - Exactly 50% width on Desktop */}
-      <div className="flex w-full lg:w-1/2 h-full items-center justify-center p-6 lg:p-12 overflow-y-auto">
-        <div className="w-full max-w-[460px] rounded-t-[32px] sm:rounded-t-[40px] bg-white p-6 sm:p-9 shadow-lg border border-slate-100 relative z-10 lg:mt-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none lg:border-none text-center space-y-3">
+      <main className="-mt-6 relative z-10 flex w-full flex-1 items-center justify-center overflow-visible bg-white px-0 py-0 sm:-mt-8 lg:mt-0 lg:overflow-y-auto lg:px-12 lg:py-10">
+        <div className="relative z-10 w-full max-w-[460px] space-y-3 rounded-t-[32px] border border-slate-100 bg-white p-6 text-center shadow-lg sm:rounded-t-[40px] sm:p-9 lg:rounded-none lg:border-none lg:bg-transparent lg:p-0 lg:shadow-none">
           <h1 className="text-2xl sm:text-[30px] font-bold text-[#101828] leading-tight">
             Verify Your Email
           </h1>
@@ -250,7 +235,7 @@ export default function RecruiterEmailVerification() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
