@@ -50,13 +50,12 @@ describe("Resources policy pages", () => {
     render(<TermsAndServices />);
 
     expect(
-      screen.getByRole("heading", { name: /terms of services/i })
+      screen.getByRole("heading", { name: /terms and conditions/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/1\. acceptance of terms/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /hello@hireshala\.com/i })).toHaveAttribute(
-      "href",
-      "mailto:hello@hireshala.com"
-    );
+    expect(screen.getByText(/1\. introduction/i)).toBeInTheDocument();
+    const supportLinks = screen.getAllByRole("link", { name: /support@hireshala\.com/i });
+    expect(supportLinks.length).toBeGreaterThan(0);
+    expect(supportLinks[0]).toHaveAttribute("href", "mailto:support@hireshala.com");
   });
 
   it("renders Resources links as underlined links in Footer mobile and desktop views", () => {
@@ -116,7 +115,7 @@ describe("Resources policy pages", () => {
       </MemoryRouter>
     );
     expect(
-      await screen.findByRole("heading", { name: /terms of services/i })
+      await screen.findByRole("heading", { name: /terms and conditions/i })
     ).toBeInTheDocument();
   });
 });

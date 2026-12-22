@@ -161,12 +161,12 @@ describe("ConsultationForm full coverage", () => {
   it("pre-fills full name, mobile, and email from candidate profile", async () => {
     render(<ConsultationForm />);
 
-    // Allow async profile fetch to complete
-    await waitFor(() => expect(getCandidateProfile).toHaveBeenCalled());
-
-    expect(screen.getByPlaceholderText("Enter your full name")).toHaveValue(
-      "John Doe"
-    );
+    // Allow async profile fetch and form prefill to complete
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Enter your full name")).toHaveValue(
+        "John Doe"
+      );
+    });
     expect(screen.getByPlaceholderText("Enter your mobile number")).toHaveValue(
       "9876543210"
     );
