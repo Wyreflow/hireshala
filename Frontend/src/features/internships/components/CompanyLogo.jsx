@@ -1,3 +1,6 @@
+import { memo, useMemo, useState } from "react";
+import { Building2 } from "lucide-react";
+import HireshalaIcon from "../../../assets/images/logo/correct_hireshala_logo.svg";
 import  { memo, useMemo } from "react";
 import HireshalaIcon from "../../../assets/webp/correct_hireshala_logo.webp";
 import microsoftIcon from "../../../assets/icons/Company/microsoft_border.svg";
@@ -22,6 +25,7 @@ const extractUrl = (val) => {
 };
 
 const CompanyLogo = memo(function CompanyLogo({ company, logo, item, className = "w-14 h-14 sm:w-16 sm:h-16" }) {
+  const [failedIcon, setFailedIcon] = useState(null);
   const { selectedIcon, altText } = useMemo(() => {
     const directLogo =
       extractUrl(logo) ||
@@ -47,6 +51,7 @@ const CompanyLogo = memo(function CompanyLogo({ company, logo, item, className =
 
     const compName = company ? company.toLowerCase().trim() : "";
 
+    if (compName.includes("hireshala")) return { selectedIcon: HireshalaIcon, altText: company };
     if (compName.includes("microsoft")) return { selectedIcon: microsoftIcon, altText: "Microsoft" };
     if (compName.includes("tcs") || compName.includes("tata consultancy")) return { selectedIcon: tcsIcon, altText: "TCS" };
     if (compName.includes("swiggy")) return { selectedIcon: swiggyIcon, altText: "Swiggy" };
@@ -61,21 +66,27 @@ const CompanyLogo = memo(function CompanyLogo({ company, logo, item, className =
     if (compName.includes("zomato")) return { selectedIcon: zomatoIcon, altText: "Zomato" };
     if (compName.includes("paytm")) return { selectedIcon: paytmIcon, altText: "Paytm" };
 
-    return { selectedIcon: HireshalaIcon, altText: company || "Hireshala" };
+    return { selectedIcon: null, altText: company || "Company" };
   }, [company, logo, item]);
 
   return (
     <div className={`rounded-2xl overflow-hidden flex items-center justify-center bg-white border border-slate-200/80 p-1.5 shadow-sm shrink-0 ${className}`}>
-      <img
-        src={selectedIcon}
-        alt={altText}
-        loading="lazy"
-        className="w-full h-full object-contain rounded-xl"
-        onError={(e) => {
-          e.currentTarget.onerror = null;
-          e.currentTarget.src = HireshalaIcon;
-        }}
-      />
+      {!selectedIcon || failedIcon === selectedIcon ? (
+        <Building2
+          role="img"
+          aria-label={`${altText} logo placeholder`}
+          className="h-full w-full text-slate-300"
+          strokeWidth={2.2}
+        />
+      ) : (
+        <img
+          src={selectedIcon}
+          alt={altText}
+          loading="lazy"
+          className="w-full h-full object-contain rounded-xl"
+          onError={() => setFailedIcon(selectedIcon)}
+        />
+      )}
     </div>
   );
 });

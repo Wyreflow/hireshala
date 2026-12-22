@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { Building2 } from "lucide-react";
+import HireshalaLogo from "../../../../../assets/images/logo/correct_hireshala_logo.svg";
 import HireshalaLogo from "../../../../../assets/webp/correct_hireshala_logo.webp";
 import swiggyLogo from "../../../../../assets/images/logo/swiggy_correct_logo.svg";
 import paytmLogo from "../../../../../assets/images/logo/paytm.svg";
@@ -39,6 +42,7 @@ export default function LogoAvatar({
   className = "",
   style = {},
 }) {
+  const [failedLogo, setFailedLogo] = useState(null);
   const companyName = item?.company?.trim().toLowerCase();
   const extractUrl = (val) => {
     if (!val) return null;
@@ -59,20 +63,33 @@ export default function LogoAvatar({
 
   if (!logoSrc && companyName) {
     for (const [key, val] of Object.entries(logoMap)) {
-      if (companyName.includes(key)) {
+      if (companyName.includes(key.toLowerCase())) {
         logoSrc = val;
         break;
       }
     }
   }
 
-  const finalSrc = logoSrc || HireshalaLogo;
-
   return (
     <div
       className={`flex items-center justify-center overflow-hidden shrink-0 rounded-2xl bg-white border border-slate-200/80 p-1.5 shadow-sm ${className}`}
       style={{ width: size, height: size, ...style }}
     >
+      {!logoSrc || failedLogo === logoSrc ? (
+        <Building2
+          role="img"
+          aria-label={`${item?.company || "Company"} logo placeholder`}
+          className="h-full w-full text-slate-300"
+          strokeWidth={2.2}
+        />
+      ) : (
+        <img
+          src={logoSrc}
+          alt={`${item?.company || "Company"} logo`}
+          className="w-full h-full object-contain rounded-xl"
+          onError={() => setFailedLogo(logoSrc)}
+        />
+      )}
       <img loading="lazy" decoding="async"
         src={finalSrc}
         alt={`${item?.company || "Company"} logo`}
