@@ -129,11 +129,13 @@ const managedHiringShape = {
 
   jobLocation: z
     .array(
-      z.enum(Object.values(MANAGED_JOB_LOCATION), {
-        error: "Please select a valid job location",
-      }),
+      z
+        .string({ error: "Please enter a valid job location" })
+        .trim()
+        .min(1, "Job location is required")
+        .max(150, "Job location cannot exceed 150 characters"),
     )
-    .min(1, "Select at least one job location"),
+    .min(1, "Job location is required"),
 
   numberOfOpenings: z
     .union([

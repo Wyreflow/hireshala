@@ -100,12 +100,15 @@ const managedHiringRequestSchema = new mongoose.Schema(
       jobLocation: {
         type: [{
           type: String,
-          enum: ["ONSITE", "HYBRID", "REMOTE"],
+          trim: true,
         }],
         required: true,
         validate: {
-          validator: (values) => values.length > 0,
-          message: "Select at least one job location",
+          validator: (values) =>
+            Array.isArray(values) &&
+            values.length > 0 &&
+            values.every((value) => typeof value === "string" && value.trim().length > 0),
+          message: "Job location is required",
         },
       },
 

@@ -170,7 +170,34 @@ test("create managed hiring validates required hiringModel enum values", async (
   }
 });
 
-test("ManagedHiringRequest model and service persist free-text experienceRequired, separate hiringModel, and stay compatible with legacy records", async () => {
+test("create managed hiring accepts custom jobLocation strings, trims whitespace, rejects empty/whitespace values, and supports legacy enums", async () => {
+  for (const location of ["Pune/hybrid", "Bangalore/Hybrid", "Pune", "Remote", "ONSITE"]) {
+    const req = { body: { ...validPayload, jobLocation: [location] } };
+    const err = await run(validateCreateManagedHiring, req);
+    assert.equal(err, undefined, `Expected jobLocation "${location}" to pass`);
+    assert.deepEqual(req.validatedBody.jobLocation, [location]);
+  }
+
+  const trimmedReq = { body: { ...validPayload, jobLocation: ["  Pune/hybrid  "] } };
+  const trimmedErr = await run(validateCreateManagedHiring, trimmedReq);
+  assert.equal(trimmedErr, undefined);
+  assert.deepEqual(trimmedReq.validatedBody.jobLocation, ["Pune/hybrid"]);
+
+  const { jobLocation: _missing, ...withoutLocation } = validPayload;
+  for (const badBody of [
+    withoutLocation,
+    { ...validPayload, jobLocation: [] },
+    { ...validPayload, jobLocation: [""] },
+    { ...validPayload, jobLocation: ["   "] },
+  ]) {
+    const req = { body: badBody };
+    const err = await run(validateCreateManagedHiring, req);
+    assert.ok(err);
+    assert.equal(err.statusCode, 400);
+  }
+});
+
+test("ManagedHiringRequest model and service persist free-text experienceRequired, custom jobLocation, separate hiringModel, and stay compatible with legacy records", async () => {
   const origCreate = ManagedHiringRequest.create;
   let capturedDoc = null;
   ManagedHiringRequest.create = async (doc) => {
@@ -181,16 +208,27 @@ test("ManagedHiringRequest model and service persist free-text experienceRequire
   try {
     await submitManagedHiringRequestService({
       ...validPayload,
+      jobLocation: ["Pune/hybrid"],
       experienceRequired: "3 years in React.js",
       hiringModel: "BULK_HIRING",
     });
 
+    assert.deepEqual(capturedDoc.hiring.jobLocation, ["Pune/hybrid"]);
     assert.equal(capturedDoc.hiring.experienceRequired, "3 years in React.js");
     assert.equal(capturedDoc.hiring.hiringModel, "BULK_HIRING");
     assert.deepEqual(capturedDoc.hiring.hiringType, ["FULL_TIME", "INTERNSHIP"]);
 
     const newModelDoc = new ManagedHiringRequest(capturedDoc);
     assert.equal(newModelDoc.validateSync(), undefined);
+
+    const blankLocationDoc = new ManagedHiringRequest({
+      ...capturedDoc,
+      hiring: {
+        ...capturedDoc.hiring,
+        jobLocation: ["   "],
+      },
+    });
+    assert.ok(blankLocationDoc.validateSync());
 
     const legacyDoc = new ManagedHiringRequest({
       company: capturedDoc.company,
