@@ -20,6 +20,8 @@ import {
 
 import notificationsMock from "../notificationData.js";
 
+const MAX_STUDENT_NOTIFICATIONS = 5;
+
 function formatNotificationTime(dateStr) {
   if (!dateStr) return "Just now";
   const diff = (Date.now() - new Date(dateStr).getTime()) / 1000;
@@ -159,7 +161,7 @@ function applyFallbackNotifications(
   setTotalCount
 ) {
   const dataToUse = customNotifications || notificationsMock;
-  const formattedMock = dataToUse.map((item) => ({
+  const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
     ...item,
     unread: item.unread ?? true,
   }));
@@ -241,7 +243,10 @@ export default function NotificationDrawer({
         const rawData = extractRawNotificationData(res);
 
         if (res?.success && Array.isArray(rawData)) {
-          const formatted = formatRawNotifications(rawData);
+          const formatted = formatRawNotifications(rawData).slice(
+            0,
+            MAX_STUDENT_NOTIFICATIONS,
+          );
           setNotifications(formatted);
 
           const paginationTotal = res.data?.data?.pagination?.total;
@@ -291,7 +296,7 @@ export default function NotificationDrawer({
 
     if (!isApiDriven) {
       const dataToUse = customNotifications || notificationsMock;
-      const formattedMock = dataToUse.map((item) => ({
+      const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
         ...item,
         unread: item.unread ?? true,
       }));
