@@ -36,12 +36,18 @@ test("candidateManagementRepository.getAccountStats returns proper lifetime and 
   const CorporateLaunchpad = (await import("../src/modules/premium/models/corporateLaunchpadApplication.model.js")).default;
   const CareerGuidance = (await import("../src/modules/career-guidance/models/career-guidance.model.js")).default;
 
+  const originalUserFind = User.find;
   const originalCandidateCount = Candidate.countDocuments;
   const originalInternshipCount = InternshipProgram.countDocuments;
   const originalCorporateCount = CorporateLaunchpad.countDocuments;
   const originalCareerCount = CareerGuidance.countDocuments;
 
   try {
+    User.find = () => ({
+      select: () => ({
+        lean: async () => [{ _id: new mongoose.Types.ObjectId() }],
+      }),
+    });
     Candidate.countDocuments = async (filter) => {
       if (filter && filter.profileCompleted === true) return 3998;
       if (filter && filter.profileCompleted === false) return 892;
@@ -65,6 +71,7 @@ test("candidateManagementRepository.getAccountStats returns proper lifetime and 
     assert.strictEqual(stats.newCandidates, 142);
     assert.strictEqual(stats.internshipProgram, 50);
   } finally {
+    User.find = originalUserFind;
     Candidate.countDocuments = originalCandidateCount;
     InternshipProgram.countDocuments = originalInternshipCount;
     CorporateLaunchpad.countDocuments = originalCorporateCount;
