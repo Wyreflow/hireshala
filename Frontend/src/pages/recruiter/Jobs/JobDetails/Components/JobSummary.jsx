@@ -126,10 +126,19 @@ const JobSummary = ({
   // Requirements & Eligibility list/text
   const hasRequirements = requirements && requirements.length > 0;
   const hasEligibility = eligibility && eligibility.length > 0;
+  const seenRequirements = new Set();
   const combinedReqEligibility = [
     ...(hasRequirements ? requirements : []),
     ...(hasEligibility ? eligibility : []),
-  ];
+  ].filter((item) => {
+    const key =
+      typeof item === "string"
+        ? item.trim().replace(/\s+/g, " ").toLowerCase()
+        : item;
+    if (seenRequirements.has(key)) return false;
+    seenRequirements.add(key);
+    return true;
+  });
 
   const defaultReqEligibilityText =
     "Applicants should have relevant development skills, a willingness to learn, and the ability to work collaboratively.";
