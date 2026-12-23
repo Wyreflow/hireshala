@@ -17,7 +17,14 @@ export const createNotificationServices = ({
   createNotification: async (notificationData) => {
     try {
       const notification = await repository.createNotification(notificationData);
-      await repository.pruneStudentNotifications(notification.recipient);
+      try {
+        await repository.pruneStudentNotifications(notification.recipient);
+      } catch (pruneError) {
+        serviceLogger.warn?.("Failed to prune student notifications", {
+          recipient: notification.recipient,
+          message: pruneError.message,
+        });
+      }
 
       emitCreated(notification);
 
