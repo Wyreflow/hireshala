@@ -6,6 +6,9 @@ import ROLES from "../../../constants/roles.constant.js";
 import {
   findUserForPasswordReset,
 } from "../repositories/auth.repository.js";
+import { ROLES } from "../../../constants/roles.constant.js";
+import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
+import { findRecruiterByUserId } from "../../recruiter/repositories/recruiter.repository.js";
 
 import { sendMail } from "../../../services/email.service.js";
 import { generateOTP } from "../../../utils/generateOtp.js";
@@ -18,6 +21,23 @@ import {
   deleteOtp,
 } from "../../../utils/otpRedis.util.js";
 
+const getPasswordResetName = async (user) => {
+  if (user.role === ROLES.RECRUITER) {
+    const recruiter = await findRecruiterByUserId(user._id);
+    return recruiter?.firstName?.trim() || "there";
+  }
+
+  if ([ROLES.CANDIDATE, ROLES.STUDENT].includes(user.role)) {
+    const candidate = await findCandidateByUserId(user._id);
+    const name = [candidate?.firstName, candidate?.lastName]
+      .filter((part) => typeof part === "string" && part.trim())
+      .map((part) => part.trim())
+      .join(" ");
+    return name || "there";
+  }
+
+  return "there";
+};
 const CANDIDATE_ROLES = new Set([ROLES.STUDENT, ROLES.CANDIDATE]);
 
 export const forgotPasswordService = async (email) => {
@@ -53,6 +73,8 @@ export const forgotPasswordService = async (email) => {
     }
   }
 
+  const name = await getPasswordResetName(user);
+
   // Generate OTP
   const otp = generateOTP();
 
@@ -75,7 +97,7 @@ export const forgotPasswordService = async (email) => {
   });
 
   // Prepare email template
-  const emailData = passwordResetTemplate(otp);
+  const emailData = passwordResetTemplate(otp, name);
 
   // Send email
   await sendMail({
