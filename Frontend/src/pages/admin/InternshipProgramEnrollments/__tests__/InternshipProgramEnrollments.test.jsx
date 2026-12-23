@@ -604,15 +604,15 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
       fireEvent.click(screen.getByText(headerLabel));
     }
 
-    // Verify Time Cycle dropdown toggles to Newest and closes on outside click
-    const timeCycleButton = screen.getByRole("button", { name: "Oldest" });
+    // Verify Time Cycle dropdown toggles to Oldest and closes on outside click
+    const timeCycleButton = screen.getByRole("button", { name: "Newest" });
     fireEvent.click(timeCycleButton);
-    expect(screen.getByRole("button", { name: "Newest" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Oldest" })).toBeInTheDocument();
     fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole("button", { name: "Newest" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Oldest" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Oldest" }));
     fireEvent.click(screen.getByRole("button", { name: "Newest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oldest" }));
 
     // Search and clear search button
     const searchInput = screen.getByPlaceholderText(/search/i);
@@ -625,7 +625,7 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     fireEvent.click(screen.getByTestId("clear-dates"));
     fireEvent.click(screen.getByRole("button", { name: /Reset/i }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Oldest" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Newest" })).toBeInTheDocument();
     });
   });
 
@@ -791,7 +791,9 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     expect(screen.getByText("30 Days")).toBeInTheDocument();
     expect(screen.getByText("Close")).toBeInTheDocument();
 
-    // Default Oldest sort puts most overdue (-5 Days) first and closed ("Selected") last
+    // Switch to Oldest sort: puts most overdue (-5 Days) first and closed ("Selected") last
+    fireEvent.click(screen.getByRole("button", { name: "Newest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oldest" }));
     const rows = screen.getAllByRole("row").slice(1);
     expect(within(rows[0]).getByText("Overdue Candidate")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Due Today Candidate")).toBeInTheDocument();
@@ -918,7 +920,9 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     // Non-numeric "Not recorded" must not be styled as urgent rose
     expect(screen.getByText("Not recorded").className).not.toContain("bg-rose-50");
 
-    // Default Oldest sort orders numeric remainingDays ascending (55 < 100 < 1200) before Not recorded
+    // Switch to Oldest sort: orders numeric remainingDays ascending (55 < 100 < 1200) before Not recorded
+    fireEvent.click(screen.getByRole("button", { name: "Newest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oldest" }));
     const rows = screen.getAllByRole("row").slice(1);
     expect(within(rows[0]).getByText("Student A 65-Day")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Anjali Yadav")).toBeInTheDocument();

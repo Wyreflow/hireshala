@@ -193,6 +193,12 @@ export default function CandidateDetailModal({
               <p className="text-xs text-slate-700">
                 <strong className="text-slate-900">Batch / Passing Year:</strong> {candidate.yearOfPassing || "—"}
               </p>
+              <p className="text-xs text-slate-700">
+                <strong className="text-slate-900">Qualification:</strong> {candidate.qualification || candidate.course || "—"}
+              </p>
+              <p className="text-xs text-slate-700">
+                <strong className="text-slate-900">Joining Availability:</strong> {candidate.joiningAvailability || candidate.joining || "—"}
+              </p>
             </div>
           </div>
 
