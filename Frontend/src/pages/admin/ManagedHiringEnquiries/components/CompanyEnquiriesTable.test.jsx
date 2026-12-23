@@ -77,7 +77,7 @@ describe("CompanyEnquiriesTable", () => {
     render(<CompanyEnquiriesTable isLoading={true} enquiries={[]} />);
     const loadingText = screen.getByText(/Loading managed hiring enquiries/i);
     expect(loadingText).toBeInTheDocument();
-    expect(loadingText.closest("td")).toHaveAttribute("colspan", "19");
+    expect(loadingText.closest("td")).toHaveAttribute("colspan", "20");
   });
 
   it("renders error state and triggers retry callback", () => {
@@ -92,7 +92,7 @@ describe("CompanyEnquiriesTable", () => {
 
     const errText = screen.getByText("Failed to load enquiries");
     expect(errText).toBeInTheDocument();
-    expect(errText.closest("td")).toHaveAttribute("colspan", "19");
+    expect(errText.closest("td")).toHaveAttribute("colspan", "20");
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
@@ -109,7 +109,7 @@ describe("CompanyEnquiriesTable", () => {
       "No managed hiring enquiries match your current filters."
     );
     expect(emptyText).toBeInTheDocument();
-    expect(emptyText.closest("td")).toHaveAttribute("colspan", "19");
+    expect(emptyText.closest("td")).toHaveAttribute("colspan", "20");
   });
 
   it("renders enquiry rows, badges, fallback values, and handles actions", () => {
@@ -147,7 +147,10 @@ describe("CompanyEnquiriesTable", () => {
       .getAllByRole("columnheader")
       .map((cell) => cell.textContent?.trim());
     expect(headers.indexOf("Hiring Model")).toBe(headers.indexOf("Hiring Type") + 1);
-    expect(headers).toHaveLength(19);
+    expect(headers.indexOf("Status")).toBe(headers.indexOf("Pending Days") + 1);
+    expect(headers).toHaveLength(20);
+
+    fireEvent.click(screen.getByRole("columnheader", { name: /Pending Days/i }));
 
     const statusSelect = screen.getByLabelText(
       "Update status for Wyreflow Technologies"

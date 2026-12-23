@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import EnquiryModule from '../../../components/admin/enquiry/EnquiryModule';
 import {
+  calculatePendingDays,
+  extractServerEnquiryRecord,
+} from '../../../utils/helper/enquiryPendingDays';
+import {
   getContactUsEnquiries,
   updateContactUsEnquiryStatus,
 } from '../../../services/admin/contactUsEnquiryService';
@@ -40,6 +44,10 @@ const mapBackendToEnquiry = (item, index) => {
     subject: item.supportSubject || item.querySummary || 'General Inquiry',
     enquiryDate: item.createdAt ? formatEnquiryDate(item.createdAt) : '—',
     rawDate: item.createdAt ? item.createdAt.split('T')[0] : '',
+    createdAt: item.createdAt || '',
+    updatedAt: item.updatedAt || '',
+    resolvedAt: item.resolvedAt || null,
+    pendingDays: calculatePendingDays(item),
     status: isResolved ? 'Resolved' : 'Pending',
     description: item.messageDescription || item.querySummary || 'No description provided.',
     _raw: item,
@@ -94,11 +102,13 @@ export default function ContactUsEnquiries() {
         const res = await updateContactUsEnquiryStatus(item.uniqueId, backendStatus);
         if (res?.success) {
           toast.success(`Enquiry status updated to ${newStatus}`);
+          return extractServerEnquiryRecord(res);
         }
       } catch (err) {
         console.error('Failed to update enquiry status in backend:', err);
       }
     }
+    return null;
   };
 
   const moduleKey = useMemo(

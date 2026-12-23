@@ -16,6 +16,7 @@ const mockEnquiry = {
   enquiryDate: '23 Nov 2026',
   category: 'Job Posting',
   subject: 'Cannot post job',
+  pendingDays: 3,
   status: 'Pending',
   message: 'Details about the issue',
 };
@@ -37,18 +38,26 @@ describe('RecruiterEnquiriesTable', () => {
 
   it('renders enquiries properly when provided', () => {
     const handleViewDetails = vi.fn();
+    const handleSort = vi.fn();
     render(
       <RecruiterEnquiriesTable
         enquiries={[mockEnquiry]}
         totalItems={1}
         currentPage={1}
         rowsPerPage={10}
+        onPendingDaysSortChange={handleSort}
         onViewDetails={handleViewDetails}
       />
     );
 
     const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
     expect(headers.slice(0, 4)).toEqual(['S.No.', 'Ticket ID', 'Recruiter Name', 'Recruiter ID']);
+    const pendingIdx = headers.indexOf('Pending Days');
+    expect(pendingIdx).toBeGreaterThan(-1);
+    expect(headers[pendingIdx + 1]).toBe('Status');
+    expect(screen.getByText('3 Days')).toBeTruthy();
+    fireEvent.click(screen.getByRole('columnheader', { name: /Pending Days/i }));
+    expect(handleSort).toHaveBeenCalledWith('asc');
     expect(screen.queryByText('Unique ID')).toBeNull();
     const ticketCell = screen.getByText('TKT-2026-001');
     expect(ticketCell.className).toContain('font-bold');

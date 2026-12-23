@@ -1,6 +1,9 @@
 import { memo } from "react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
+import PendingDaysCell from "../../../../components/admin/enquiry/PendingDaysCell";
+import PendingDaysHeader from "../../../../components/admin/enquiry/PendingDaysHeader";
+import { PENDING_DAYS_SORT_VALUES } from "../../../../utils/helper/enquiryPendingDays";
 
 const TABLE_HEADERS = [
   { label: "S.No.", className: "py-3 px-3.5 w-14" },
@@ -14,6 +17,7 @@ const TABLE_HEADERS = [
   { label: "Enquiry Date" },
   { label: "Category" },
   { label: "Subject" },
+  { label: "Pending Days", className: "py-3 px-3.5 text-center" },
   { label: "Status" },
   { label: "Action", className: "py-3 px-3.5 text-right pr-5" },
 ];
@@ -34,6 +38,8 @@ const RecruiterEnquiriesTable = ({
   isLoading = false,
   onPageChange,
   onRowsPerPageChange,
+  pendingDaysSort = PENDING_DAYS_SORT_VALUES.DEFAULT,
+  onPendingDaysSortChange,
   onViewDetails,
   onExport,
 }) => {
@@ -54,7 +60,7 @@ const RecruiterEnquiriesTable = ({
     if (isLoading) {
       return (
         <tr>
-          <td colSpan={13} className="py-12 text-center text-xs text-[#94A3B8]">
+          <td colSpan={14} className="py-12 text-center text-xs text-[#94A3B8]">
             <div className="flex items-center justify-center gap-2">
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
               <span>Loading recruiter enquiries...</span>
@@ -67,7 +73,7 @@ const RecruiterEnquiriesTable = ({
     if (enquiries.length === 0) {
       return (
         <tr>
-          <td colSpan={13} className="py-12 text-center text-xs text-[#94A3B8]">
+          <td colSpan={14} className="py-12 text-center text-xs text-[#94A3B8]">
             No recruiter enquiries found matching your criteria.
           </td>
         </tr>
@@ -131,6 +137,12 @@ const RecruiterEnquiriesTable = ({
                 </span>
               </td>
 
+              {/* Pending Days */}
+              <PendingDaysCell
+                record={item}
+                className="py-3 px-3.5 text-xs text-center whitespace-nowrap"
+              />
+
               {/* Status */}
               <td className="py-3 px-3.5 whitespace-nowrap">
                 <span
@@ -189,11 +201,20 @@ const RecruiterEnquiriesTable = ({
         <table className="w-full text-left border-collapse min-w-[1250px]">
           <thead>
             <tr className="bg-white border-b border-[#F1F5F9] text-[11px] font-semibold text-[#475569] uppercase tracking-wider select-none">
-              {TABLE_HEADERS.map((col) => (
-                <th key={col.label} className={col.className || "py-3 px-3.5"}>
-                  {col.label}
-                </th>
-              ))}
+              {TABLE_HEADERS.map((col) =>
+                col.label === "Pending Days" ? (
+                  <PendingDaysHeader
+                    key={col.label}
+                    sortOrder={pendingDaysSort}
+                    onSortChange={onPendingDaysSortChange}
+                    className={col.className}
+                  />
+                ) : (
+                  <th key={col.label} className={col.className || "py-3 px-3.5"}>
+                    {col.label}
+                  </th>
+                )
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F1F5F9]">

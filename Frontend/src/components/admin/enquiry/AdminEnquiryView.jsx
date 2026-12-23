@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import EnquiryModule from './EnquiryModule';
 import PrivateApi from '../../../utils/privateApi';
 import toast from 'react-hot-toast';
+import { extractServerEnquiryRecord } from '../../../utils/helper/enquiryPendingDays';
 
 export default function AdminEnquiryView({
   endpoint,
@@ -51,9 +52,10 @@ export default function AdminEnquiryView({
     const statusId = enquiry.statusId || enquiry.id;
     const apiStatus = status.toUpperCase().replace(/\s+/g, '_');
     try {
-      await PrivateApi.patch(`${endpoint}/${encodeURIComponent(statusId)}/status`, {
+      const response = await PrivateApi.patch(`${endpoint}/${encodeURIComponent(statusId)}/status`, {
         status: apiStatus,
       });
+      return extractServerEnquiryRecord(response);
     } catch (error) {
       toast.error('Unable to update enquiry status. Please try again.');
       throw error;
@@ -78,7 +80,7 @@ export default function AdminEnquiryView({
       searchPlaceholder={searchPlaceholder}
       onStatusChange={async (id, status) => {
         const enquiry = enquiries.find((item) => item.id === id);
-        if (enquiry) await updateEnquiryStatus(enquiry, status);
+        return enquiry ? updateEnquiryStatus(enquiry, status) : null;
       }}
     />
   );
