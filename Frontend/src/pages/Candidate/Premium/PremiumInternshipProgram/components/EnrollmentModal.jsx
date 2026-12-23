@@ -17,7 +17,37 @@ import {
 } from "../../../../../hooks/usePurchaseProfileGate";
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 
-const CANDIDATE_TYPES = ["Student", "Fresher"];
+const CANDIDATE_TYPES = [
+  "Student",
+  "Fresher",
+  "College Student",
+  "Recent Graduate",
+  "Working Professional",
+];
+
+const QUALIFICATION_OPTIONS = [
+  "B.Tech / B.E.",
+  "BCA",
+  "MCA",
+  "BBA",
+  "MBA",
+  "B.Sc.",
+  "M.Sc.",
+  "B.Com.",
+  "M.Com.",
+  "BA / MA",
+  "Diploma",
+  "Other",
+];
+
+const JOINING_OPTIONS = [
+  "Immediately",
+  "Within 15 Days",
+  "Within 1 Month",
+  "Within 2 Months",
+  "Within 3 Months",
+  "After 3 Months",
+];
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const EMAIL_PATTERN = /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/;
 
@@ -70,6 +100,8 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     mobile: null,
     email: null,
     candidateType: "",
+    qualification: "",
+    joiningAvailability: "",
     profile: "",
     agreed: false,
   });
@@ -289,9 +321,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     });
 
   return (
-  <div
-    className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
-  >
+  <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
     <button
       type="button"
       aria-label="Close enrollment modal"
@@ -301,212 +331,317 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     />
     <dialog
       open
-      className="relative z-10 m-0 w-full max-w-3xl max-h-[92vh] overflow-y-auto border-0 bg-white p-0 rounded-[24px] sm:rounded-[28px] shadow-[0_25px_70px_rgba(0,18,60,0.25)]"
+      className="relative z-10 m-0 w-full max-w-[650px] max-h-[92vh] overflow-y-auto overflow-x-hidden no-scrollbar border border-[#e2e8f0] bg-white p-0 rounded-[14px] shadow-[0_8px_28px_rgba(15,23,42,0.12)] font-['Inter',Arial,sans-serif] text-[#172033]"
       aria-labelledby="enrollment-title"
     >
       {/* Header */}
-      <div className="relative bg-[#0A3A8F] text-white px-5 sm:px-8 py-5 sm:py-6">
-        <h2 id="enrollment-title" className="font-bold text-xl sm:text-2xl pr-24">
+      <div className="relative bg-[#eff6ff] border-b border-[#dbeafe] px-5 sm:px-[28px] py-5 sm:py-[24px]">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[21px] font-extrabold text-[#2563eb] tracking-tight">
+            Hireshala
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="rounded-[8px] border border-[#bfdbfe] bg-white hover:bg-[#f8faff] px-3.5 py-1.5 text-xs font-semibold text-[#1e40af] disabled:opacity-50 cursor-pointer transition"
+          >
+            Close
+          </button>
+        </div>
+        <h2
+          id="enrollment-title"
+          className="mt-3.5 mb-1.5 text-[21px] sm:text-[23px] font-bold text-[#172033] leading-snug"
+        >
           Internship Program Enrollment
         </h2>
-        <p className="mt-1 text-xs sm:text-sm text-blue-100 pr-24">
-          {formattedPrice} One-Time Program Service Charge — Guaranteed 8-week
-          structured internship
+        <p className="m-0 text-[13px] text-[#64748b] leading-[1.6]">
+          Complete your details to enroll in our guaranteed 8-week structured
+          internship program with live industry projects.
         </p>
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={isSubmitting}
-          className="absolute top-4 right-4 sm:top-5 sm:right-6 rounded-full bg-white/15 hover:bg-white/25 px-4 py-1.5 text-sm font-semibold disabled:opacity-50 cursor-pointer"
-        >
-          Close
-        </button>
       </div>
 
-      {/* Charge strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#EEF4FF] px-5 sm:px-8 py-3 text-xs sm:text-sm">
-        <span className="font-bold text-[#0052CC]">
-          Program Service Charge: {formattedPrice} (One-Time)
-        </span>
-        <span className="text-slate-600">
-          100% refundable if not selected within {selectionTimeline} days*
-        </span>
-      </div>
-
-      {/* Form */}
-      <div className="px-5 sm:px-8 py-5 sm:py-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="fullName" className="block text-sm font-semibold text-slate-800 mb-1.5">
-            Full Name <span className="text-red-500">*</span>
-          </label>
-          <input
-            id="fullName"
-            name="fullName"
-            value={fullName}
-            onChange={handleChange}
-            required
-            aria-invalid={Boolean(errors.fullName)}
-            maxLength={120}
-            placeholder="Enter your full name"
-            className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100"
-          />
-          {errors.fullName && <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>}
+      {/* Form Content */}
+      <div className="px-5 sm:px-[28px] py-5 sm:py-[25px]">
+        <div className="text-[15px] font-bold text-[#172033] mb-[18px]">
+          Candidate Details
         </div>
 
-        <div>
-          <label htmlFor="mobile" className="block text-sm font-semibold text-slate-800 mb-1.5">
-            Mobile No <span className="text-red-500">*</span>
-          </label>
-          <div className="flex h-12 rounded-xl border border-slate-200 overflow-hidden focus-within:border-[#0052CC] focus-within:ring-2 focus-within:ring-blue-100">
-            <span className="flex items-center px-4 bg-slate-50 text-sm font-semibold border-r border-slate-200">
-              +91
-            </span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[17px]">
+          {/* Full Name (full width) */}
+          <div className="sm:col-span-2 min-w-0">
+            <label
+              htmlFor="fullName"
+              className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+            >
+              Full Name <span className="text-[#dc2626]">*</span>
+            </label>
             <input
-              id="mobile"
-              type="tel"
-              name="mobile"
-              value={mobile}
+              id="fullName"
+              name="fullName"
+              value={fullName}
               onChange={handleChange}
               required
-              aria-invalid={Boolean(errors.mobile)}
-              inputMode="numeric"
-              maxLength={10}
-              placeholder="10-digit mobile number"
-              className="flex-1 min-w-0 px-4 text-sm outline-none"
+              aria-invalid={Boolean(errors.fullName)}
+              maxLength={120}
+              placeholder="Enter your full name"
+              className="w-full h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white px-[12px] text-[13px] text-[#172033] outline-none transition focus:border-[#2563eb] focus:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]"
             />
+            {errors.fullName && (
+              <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>
+            )}
           </div>
-          {errors.mobile && <p className="mt-1 text-xs text-red-600">{errors.mobile}</p>}
-        </div>
 
-        <div>
-          <label htmlFor="email" className="block text-sm font-semibold text-slate-800 mb-1.5">
-            Email ID <span className="text-red-500">*</span>
-          </label>
-          <input
-            id="email"
-            type="email"
-            name="email"
-            value={email}
-            onChange={handleChange}
-            required
-            aria-invalid={Boolean(errors.email)}
-            maxLength={254}
-            placeholder="you@example.com"
-            className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100"
-          />
-          {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
-        </div>
+          {/* Mobile No */}
+          <div className="min-w-0">
+            <label
+              htmlFor="mobile"
+              className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+            >
+              Mobile No <span className="text-[#dc2626]">*</span>
+            </label>
+            <div className="flex h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white overflow-hidden focus-within:border-[#2563eb] focus-within:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]">
+              <span className="flex items-center px-3 bg-[#f8fafc] text-[13px] font-semibold text-[#475569] border-r border-[#dbe2ea]">
+                +91
+              </span>
+              <input
+                id="mobile"
+                type="tel"
+                name="mobile"
+                value={mobile}
+                onChange={handleChange}
+                required
+                aria-invalid={Boolean(errors.mobile)}
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="10-digit mobile number"
+                className="flex-1 min-w-0 px-[12px] text-[13px] text-[#172033] outline-none"
+              />
+            </div>
+            {errors.mobile && (
+              <p className="mt-1 text-xs text-red-600">{errors.mobile}</p>
+            )}
+          </div>
 
-        <div>
-          <label htmlFor="candidateType" className="block text-sm font-semibold text-slate-800 mb-1.5">
-            Candidate Type <span className="text-red-500">*</span>
-          </label>
-          <select
-            id="candidateType"
-            name="candidateType"
-            value={form.candidateType}
-            onChange={handleChange}
-            required
-            aria-invalid={Boolean(errors.candidateType)}
-            className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] bg-white"
-          >
-            <option value="">Select candidate type</option>
-            {CANDIDATE_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-          {errors.candidateType && <p className="mt-1 text-xs text-red-600">{errors.candidateType}</p>}
-        </div>
+          {/* Email ID */}
+          <div className="min-w-0">
+            <label
+              htmlFor="email"
+              className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+            >
+              Email ID <span className="text-[#dc2626]">*</span>
+            </label>
+            <input
+              id="email"
+              type="email"
+              name="email"
+              value={email}
+              onChange={handleChange}
+              required
+              aria-invalid={Boolean(errors.email)}
+              maxLength={254}
+              placeholder="you@example.com"
+              className="w-full h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white px-[12px] text-[13px] text-[#172033] outline-none transition focus:border-[#2563eb] focus:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]"
+            />
+            {errors.email && (
+              <p className="mt-1 text-xs text-red-600">{errors.email}</p>
+            )}
+          </div>
 
-        {profiles.length > 0 && (
-          <div className="sm:col-span-2">
-            <label htmlFor="profile" className="block text-sm font-semibold text-slate-800 mb-1.5">
-              Profile <span className="text-red-500">*</span>
+          {/* Candidate Type */}
+          <div className="min-w-0">
+            <label
+              htmlFor="candidateType"
+              className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+            >
+              Candidate Type <span className="text-[#dc2626]">*</span>
             </label>
             <select
-              id="profile"
-              name="profile"
-              value={form.profile}
+              id="candidateType"
+              name="candidateType"
+              value={form.candidateType}
               onChange={handleChange}
               required
-              aria-invalid={Boolean(errors.profile)}
-              className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] bg-white"
+              aria-invalid={Boolean(errors.candidateType)}
+              className="w-full h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white px-[12px] text-[13px] text-[#172033] outline-none transition focus:border-[#2563eb] focus:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]"
             >
-              <option value="">Choose an internship profile to view track details</option>
-              {profiles.map((profile) => (
-                <option key={profile.name} value={profile.name}>
-                  {profile.name}
+              <option value="">Select candidate type</option>
+              {CANDIDATE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
                 </option>
               ))}
             </select>
-            {errors.profile && <p className="mt-1 text-xs text-red-600">{errors.profile}</p>}
-          </div>
-        )}
-
-        {selectedProfile && (
-          <div className="sm:col-span-2 bg-[#F8FAFC] border border-slate-200 border-l-[3px] border-l-[#0B2E7A] rounded-r-2xl rounded-l-md px-4 sm:px-5 py-4 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
-                {selectedProfile.name}
-              </h3>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {buildProfilePills(selectedProfile).map((tag, index) => (
-                  <span
-                    key={tag}
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight ${
-                      index === 0
-                        ? "bg-[#0B2E7A] text-white"
-                        : "bg-blue-100/80 text-[#0B2E7A] border border-blue-200/80"
-                    }`}
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {selectedProfile.description && (
-              <p className="text-[13px] text-slate-600 leading-relaxed whitespace-pre-line">
-                {selectedProfile.description}
+            {errors.candidateType && (
+              <p className="mt-1 text-xs text-red-600">
+                {errors.candidateType}
               </p>
             )}
           </div>
-        )}
 
-        <label className="sm:col-span-2 flex items-start gap-3 text-sm text-slate-600 cursor-pointer">
+          {/* Qualification / Course */}
+          <div className="min-w-0">
+            <label
+              htmlFor="qualification"
+              className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+            >
+              Qualification / Course
+            </label>
+            <select
+              id="qualification"
+              name="qualification"
+              value={form.qualification}
+              onChange={handleChange}
+              className="w-full h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white px-[12px] text-[13px] text-[#172033] outline-none transition focus:border-[#2563eb] focus:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]"
+            >
+              <option value="">Select qualification</option>
+              {QUALIFICATION_OPTIONS.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Admin-managed Profiles */}
+          {profiles.length > 0 && (
+            <div className="sm:col-span-2 min-w-0">
+              <label
+                htmlFor="profile"
+                className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+              >
+                Preferred Internship Domain / Profile{" "}
+                <span className="text-[#dc2626]">*</span>
+              </label>
+              <select
+                id="profile"
+                name="profile"
+                value={form.profile}
+                onChange={handleChange}
+                required
+                aria-invalid={Boolean(errors.profile)}
+                className="w-full h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white px-[12px] text-[13px] text-[#172033] outline-none transition focus:border-[#2563eb] focus:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]"
+              >
+                <option value="">
+                  Choose an internship profile to view track details
+                </option>
+                {profiles.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+              {errors.profile && (
+                <p className="mt-1 text-xs text-red-600">{errors.profile}</p>
+              )}
+            </div>
+          )}
+
+          {selectedProfile && (
+            <div className="sm:col-span-2 bg-[#f8fafc] border border-[#e2e8f0] border-l-[3px] border-l-[#2563eb] rounded-r-[10px] rounded-l-[4px] px-4 py-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#172033]">
+                  {selectedProfile.name}
+                </h3>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {buildProfilePills(selectedProfile).map((tag, index) => (
+                    <span
+                      key={tag}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        index === 0
+                          ? "bg-[#2563eb] text-white"
+                          : "bg-[#eff6ff] text-[#1e40af] border border-[#bfdbfe]"
+                      }`}
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {selectedProfile.description && (
+                <p className="text-[12.5px] text-[#475569] leading-relaxed whitespace-pre-line">
+                  {selectedProfile.description}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* When Can You Join */}
+          <div className="sm:col-span-2 min-w-0">
+            <label
+              htmlFor="joiningAvailability"
+              className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+            >
+              When Can You Join?
+            </label>
+            <select
+              id="joiningAvailability"
+              name="joiningAvailability"
+              value={form.joiningAvailability}
+              onChange={handleChange}
+              className="w-full h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white px-[12px] text-[13px] text-[#172033] outline-none transition focus:border-[#2563eb] focus:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]"
+            >
+              <option value="">Select joining availability</option>
+              {JOINING_OPTIONS.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Dynamic Fee Box */}
+        <div className="mt-[25px] p-[18px] bg-[#eff6ff] border border-[#bfdbfe] rounded-[10px]">
+          <div className="flex justify-between items-center gap-2.5">
+            <div>
+              <div className="text-[14px] font-bold text-[#172033]">
+                Program Service Charge
+              </div>
+              <div className="text-[12px] text-[#64748b] mt-[5px]">
+                One-time enrollment fee
+              </div>
+            </div>
+            <div className="text-[25px] font-extrabold text-[#1e40af]">
+              {formattedPrice}
+            </div>
+          </div>
+
+          <div className="mt-[13px] pt-[12px] border-t border-[#dbeafe] text-[#334155] text-[12px] leading-[1.6]">
+            <strong>{selectionTimeline}-Day Selection Guarantee</strong>
+            <br />
+            100% refund if not selected within {selectionTimeline} days, subject
+            to the applicable program terms and eligibility conditions.
+          </div>
+        </div>
+
+        {/* Terms */}
+        <label className="flex items-start gap-[9px] mt-[20px] text-[12px] text-[#475569] leading-[1.6] cursor-pointer">
           <input
             type="checkbox"
             name="agreed"
             checked={form.agreed}
             onChange={handleChange}
-            className="mt-1 h-4 w-4 shrink-0"
+            className="mt-[2px] h-[15px] w-[15px] shrink-0 accent-[#2563eb] cursor-pointer"
           />
           <span>
             I agree to the Internship Program{" "}
-            <b className="text-slate-900">Terms &amp; Conditions</b> and understand
-            that the <b className="text-slate-900">{formattedPrice}</b> one-time
-            program service charge includes the {selectionTimeline}-Day Selection
-            Guarantee.
+            <b className="text-[#172033]">Terms &amp; Conditions</b> and
+            understand the{" "}
+            <b className="text-[#172033]">{formattedPrice}</b> program service
+            charge and {selectionTimeline}-Day Selection Guarantee, including its
+            applicable conditions.
           </span>
         </label>
-      </div>
 
-      {/* Footer */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100 px-5 sm:px-8 py-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {formattedPrice} one-time program service charge
-          </p>
-          <p className="text-2xl font-extrabold text-slate-900">{formattedPrice}</p>
-        </div>
-        <div className="flex gap-3">
+        {/* Actions */}
+        <div className="flex flex-col-reverse sm:flex-row gap-[10px] mt-[23px]">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="h-12 px-6 rounded-xl border border-slate-200 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            className="h-[45px] w-full sm:w-auto px-[20px] rounded-[8px] bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#334155] text-[13px] font-bold disabled:opacity-50 cursor-pointer transition"
           >
             Cancel
           </button>
@@ -514,7 +649,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             type="button"
             onClick={handlePayment}
             disabled={isSubmitting || isCheckingProfile || !form.agreed}
-            className="h-12 flex-1 sm:flex-none px-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0052CC] hover:bg-[#0041a8] text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            className="h-[45px] w-full sm:flex-1 px-[20px] inline-flex items-center justify-center gap-2 rounded-[8px] bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-[13px] font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer transition"
           >
             {isSubmitting ? (
               <>
@@ -528,6 +663,11 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               </>
             )}
           </button>
+        </div>
+
+        <div className="text-center text-[11px] text-[#94a3b8] leading-[1.6] mt-[16px]">
+          Your details will be used for enrollment verification and internship
+          opportunity processing.
         </div>
       </div>
 

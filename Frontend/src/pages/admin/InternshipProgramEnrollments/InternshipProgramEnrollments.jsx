@@ -174,6 +174,8 @@ const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
     candidate.enrollmentDate || "",
     cycleValue,
     candidate.selectedProfile || "",
+    candidate.qualification || candidate.course || "",
+    candidate.joiningAvailability || candidate.joining || "",
     candidate.status || "",
   ];
 };
@@ -190,7 +192,7 @@ export default function EnrollInternshipProgram() {
   const [search, setSearch] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [timeCycle, setTimeCycle] = useState("Oldest");
+  const [timeCycle, setTimeCycle] = useState("Newest");
 
   // Table state
   const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
@@ -403,7 +405,7 @@ export default function EnrollInternshipProgram() {
     setSearch("");
     setStartDate("");
     setEndDate("");
-    setTimeCycle("Oldest");
+    setTimeCycle("Newest");
     setRowsPerPage(5);
     setCurrentPage(1);
     setSortConfig({ key: null, direction: "asc" });
@@ -434,6 +436,8 @@ export default function EnrollInternshipProgram() {
       "Enrollment Date",
       "Time Cycle",
       "Role",
+      "Qualification",
+      "Joining",
       "Status",
     ];
 
