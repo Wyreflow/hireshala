@@ -100,6 +100,21 @@ export const updateGuidanceStatusService = async (id, bookingStatus) => {
   return updatedRequest;
 };
 
+export const getGuidanceExportCursorService = (query = {}, { batchSize = 200 } = {}) => {
+  const filterQuery = buildGuidanceQuery(query);
+  const baseQuery = CareerGuidance.find(filterQuery)
+    .sort({ createdAt: -1 })
+    .select(
+      "fullName emailAddress mobileNumber bookingDate scheduledTime bookingStatus callingDate goalsAndChallenges"
+    )
+    .lean();
+
+  if (typeof baseQuery.cursor === "function") {
+    return baseQuery.cursor({ batchSize });
+  }
+  return baseQuery;
+};
+
 export const createGuidanceRequestService = async (data) => {
   const sanitized = pickAllowedFields(data, ALLOWED_CREATE_GUIDANCE_FIELDS);
   const newRequest = await CareerGuidance.create({

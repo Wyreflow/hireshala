@@ -14,7 +14,9 @@ import {
     changePasswordController,
     changeEmailController,
     updateOwnProfileController,
-    googleLoginController
+    googleLoginController,
+    sendCandidateLoginOtpController,
+    verifyCandidateLoginOtpController
 } from "../controllers/auth.controller.js";
 import { subscribeSessionEventsController } from "../../../utils/sessionEvents.util.js";
 
@@ -51,6 +53,10 @@ import {
 import {
     googleLoginSchema
 } from "../validations/google.validation.js";
+import {
+    sendCandidateLoginOtpSchema,
+    verifyCandidateLoginOtpSchema
+} from "../validations/candidateOtpLogin.validation.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 
 const authenticateChangeEmailOtp = (req, res, next) => {
@@ -749,6 +755,20 @@ router.post(
     googleLoginRateLimiter,
     validate(googleLoginSchema),
     googleLoginController
+);
+
+router.post(
+    "/candidate/login-otp/send",
+    otpRateLimiter,
+    validate(sendCandidateLoginOtpSchema),
+    sendCandidateLoginOtpController
+);
+
+router.post(
+    "/candidate/login-otp/verify",
+    otpVerifyRateLimiter,
+    validate(verifyCandidateLoginOtpSchema),
+    verifyCandidateLoginOtpController
 );
 
 router.get("/session-events", subscribeSessionEventsController);

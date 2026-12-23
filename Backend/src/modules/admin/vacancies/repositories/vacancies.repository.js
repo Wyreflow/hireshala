@@ -223,40 +223,39 @@ const buildRecruiterCompanyFields = (doc, locationText) => {
   const company = doc?.companyId && typeof doc.companyId === "object" ? doc.companyId : {};
   const recruiter = doc?.recruiterId && typeof doc.recruiterId === "object" ? doc.recruiterId : {};
 
-  const companyName = company.organizationName || recruiter.companyName || "—";
+  const companyName = company.organizationName || recruiter.companyName || "-";
   const recruiterName =
     [recruiter.firstName, recruiter.lastName].filter(Boolean).join(" ").trim() ||
     recruiter.companyName ||
-    "—";
+    "-";
   const safeIdNumber = sanitizeIdNumberForDisplay(
     recruiter.governmentIdType || recruiter.idProofType,
     recruiter.idNumber,
   );
   const recruiterId =
-    recruiter.employeeId ||
-    safeIdNumber ||
+    recruiter.recruiterUniqueId ||
     recruiter.managedHiringHrId ||
-    (recruiter._id ? String(recruiter._id) : "—");
+    (recruiter._id ? String(recruiter._id) : "-");
 
   return {
     companyName,
-    companyType: company.companyType || company.industry || "—",
+    companyType: company.companyType || company.industry || "-",
     recruiterName,
     recruiterId,
-    recruiterEmail: recruiter.personalEmail || doc.contactEmail || recruiter.companyEmail || "—",
-    recruiterMobile: recruiter.contactNumber || recruiter.contactNo || "—",
-    recruiterWhatsApp: recruiter.whatsappNumber || recruiter.whatsappNo || "—",
-    recruiterDesignation: recruiter.designation || "—",
-    employeeId: recruiter.employeeId || safeIdNumber || recruiter.managedHiringHrId || "—",
-    recruiterLocation: recruiter.workLocation || recruiter.location || locationText || "—",
-    companyEmail: company.officialEmail || recruiter.companyEmail || "—",
-    companyContact: company.contactNumber || recruiter.contactNo || "—",
+    recruiterEmail: recruiter.personalEmail || doc.contactEmail || recruiter.companyEmail || "-",
+    recruiterMobile: recruiter.contactNumber || recruiter.contactNo || "-",
+    recruiterWhatsApp: recruiter.whatsappNumber || recruiter.whatsappNo || "-",
+    recruiterDesignation: recruiter.designation || "-",
+    employeeId: recruiter.employeeId || safeIdNumber || recruiter.managedHiringHrId || "-",
+    recruiterLocation: recruiter.workLocation || recruiter.location || locationText || "-",
+    companyEmail: company.officialEmail || recruiter.companyEmail || "-",
+    companyContact: company.contactNumber || recruiter.contactNo || "-",
     companyWebsite: company.website || recruiter.website || "",
     companyLinkedIn: company.linkedin || recruiter.linkedinUrl || "",
     companyInstagram: company.instagram || "",
-    yearFounded: company.yearFounded || "—",
-    headquarters: company.headquartersLocation || company.location || "—",
-    companyAddress: company.fullAddress || company.location || "—",
+    yearFounded: company.yearFounded || "-",
+    headquarters: company.headquartersLocation || company.location || "-",
+    companyAddress: company.fullAddress || company.location || "-",
   };
 };
 
@@ -338,7 +337,7 @@ const fetchApplicationCountMap = async (jobIds, internshipIds) => {
 const VACANCY_COMPANY_SELECT =
   "organizationName companyType industry officialEmail contactNumber website linkedin instagram yearFounded headquartersLocation location fullAddress";
 const VACANCY_RECRUITER_SELECT =
-  "isManagedHiringHr isAdminManaged managedHiringHrId companyName firstName lastName governmentIdType idProofType idNumber employeeId personalEmail companyEmail contactNumber contactNo whatsappNumber whatsappNo designation workLocation location website linkedinUrl";
+  "isManagedHiringHr isAdminManaged managedHiringHrId +recruiterUniqueId companyName firstName lastName governmentIdType idProofType idNumber employeeId personalEmail companyEmail contactNumber contactNo whatsappNumber whatsappNo designation workLocation location website linkedinUrl";
 const VACANCY_JOB_SELECT =
   "_id slug jobId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode eligibility requirements skills contactEmail package applicationEndDate aboutTheRole preferredQualifications companyId recruiterId";
 const VACANCY_INTERNSHIP_SELECT =

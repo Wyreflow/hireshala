@@ -1,12 +1,12 @@
 import {
   loadAllEnrichedPayments,
+  loadPaginatedEnrichedPayments,
+  loadPaymentKpiStats,
+  loadPaymentAnalyticsData,
   findEnrichedPaymentById,
 } from "../repositories/payment-management.repository.js";
 import {
   matchesPaymentFilters,
-  computePaymentKpiStats,
-  computeCollectionTrends,
-  computeRevenueByService,
   formatPaymentReceiptText,
 } from "../utils/payment-management.utils.js";
 import ApiError from "../../../../utils/apiError.util.js";
@@ -20,6 +20,7 @@ const CSV_HEADERS = [
   "Mobile No",
   "Transaction ID",
   "Service Name",
+  "Role / Job Role",
   "Amount",
   "Payment Method",
   "UTR No",
@@ -42,24 +43,22 @@ const escapeCsvValue = (val) => {
  * Get dashboard stats scoped optionally by service/moduleType.
  */
 export const getStatsService = async ({ service, moduleType } = {}) => {
-  const allPayments = await loadAllEnrichedPayments();
-  return computePaymentKpiStats(allPayments, { service, moduleType });
+  return await loadPaymentKpiStats({ service, moduleType });
 };
 
 /**
  * Get overall payment summary KPIs across all services.
  */
 export const getPaymentSummaryService = async () => {
-  const allPayments = await loadAllEnrichedPayments();
-  return computePaymentKpiStats(allPayments);
+  return await loadPaymentKpiStats({});
 };
 
 /**
  * Get real collection trend buckets ("today", "week", "month", "year").
  */
 export const getPaymentTrendsService = async ({ period = "week", service, moduleType } = {}) => {
-  const allPayments = await loadAllEnrichedPayments();
-  return computeCollectionTrends(allPayments, { period, service, moduleType });
+  const { trends } = await loadPaymentAnalyticsData({ trendPeriod: period, service, moduleType });
+  return trends;
 };
 
 /**
@@ -71,11 +70,7 @@ export const getPaymentAnalyticsService = async ({
   service,
   moduleType,
 } = {}) => {
-  const allPayments = await loadAllEnrichedPayments();
-  return {
-    trends: computeCollectionTrends(allPayments, { period: trendPeriod, service, moduleType }),
-    revenueByService: computeRevenueByService(allPayments, { period: revenuePeriod }),
-  };
+  return await loadPaymentAnalyticsData({ trendPeriod, revenuePeriod, service, moduleType });
 };
 
 /**
@@ -91,28 +86,16 @@ export const getPaymentsService = async ({
   page = 1,
   limit = 10,
 } = {}) => {
-  const allPayments = await loadAllEnrichedPayments();
-  const filtered = allPayments.filter((row) =>
-    matchesPaymentFilters(row, { search, status, service, moduleType, startDate, endDate })
-  );
-
-  const totalRecords = filtered.length;
-  const totalPages = Math.max(1, Math.ceil(totalRecords / limit));
-  const offset = (page - 1) * limit;
-  const paged = filtered.slice(offset, offset + limit).map((row, idx) => ({
-    ...row,
-    sNo: offset + idx + 1,
-  }));
-
-  return {
-    payments: paged,
-    pagination: {
-      currentPage: page,
-      limit,
-      totalRecords,
-      totalPages,
-    },
-  };
+  return await loadPaginatedEnrichedPayments({
+    search,
+    status,
+    service,
+    moduleType,
+    startDate,
+    endDate,
+    page,
+    limit,
+  });
 };
 
 /**
@@ -154,6 +137,7 @@ export const exportPaymentsCsvService = async ({
       row.mobile,
       row.transactionId,
       row.serviceName,
+      row.jobRole || "—",
       row.formattedAmount,
       row.paymentMethod,
       row.utrNo,

@@ -142,31 +142,41 @@ const recruiterSchema = new mongoose.Schema(
     workLocation: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
     },
 
     governmentIdType: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
     },
 
     idProofType: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
     },
 
     idNumber: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
     },
 
     idNumberHash: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
       select: false,
     },
 
@@ -288,6 +298,12 @@ const recruiterSchema = new mongoose.Schema(
       ],
       default: "under_review",
       index: true,
+    },
+
+    rejectionReason: {
+      type: String,
+      trim: true,
+      default: "",
     },
 
     // ==========================================

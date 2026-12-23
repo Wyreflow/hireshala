@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Candidate from "../../../candidate/models/candidate.model.js";
+import User from "../../../auth/models/user.model.js";
 import InternshipProgram from "../../../premium/models/premiumApplication.model.js";
 import CorporateLaunchpad from "../../../premium/models/corporateLaunchpadApplication.model.js";
 import CareerGuidance from "../../../career-guidance/models/career-guidance.model.js";
@@ -35,6 +36,13 @@ const getAccountStats = async (dateFilter = {}) => {
   const yearStart = new Date(now.getFullYear(), 0, 1);
   const yearEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
 
+  const verifiedUsers = await User.find({ isEmailVerified: true })
+    .select("_id")
+    .lean();
+  const verifiedUserIds = (verifiedUsers || []).map((u) => u._id);
+  const hasVerifiedUsers = verifiedUserIds.length > 0;
+  const verifiedCandidateScope = { userId: { $in: verifiedUserIds } };
+
   const [
     totalAccounts,
     accountsCreatedToday,
@@ -46,24 +54,44 @@ const getAccountStats = async (dateFilter = {}) => {
     corporateLaunchpad,
     careerGuidance,
   ] = await Promise.all([
-    Candidate.countDocuments(dateFilter),
-    Candidate.countDocuments({
-      createdAt: { $gte: todayStart, $lte: todayEnd },
-    }),
-    Candidate.countDocuments({
-      createdAt: { $gte: monthStart, $lte: monthEnd },
-    }),
-    Candidate.countDocuments({
-      createdAt: { $gte: yearStart, $lte: yearEnd },
-    }),
-    Candidate.countDocuments({
-      ...dateFilter,
-      profileCompleted: true,
-    }),
-    Candidate.countDocuments({
-      ...dateFilter,
-      profileCompleted: false,
-    }),
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...dateFilter,
+          ...verifiedCandidateScope,
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...verifiedCandidateScope,
+          createdAt: { $gte: todayStart, $lte: todayEnd },
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...verifiedCandidateScope,
+          createdAt: { $gte: monthStart, $lte: monthEnd },
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...verifiedCandidateScope,
+          createdAt: { $gte: yearStart, $lte: yearEnd },
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...dateFilter,
+          ...verifiedCandidateScope,
+          profileCompleted: true,
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...dateFilter,
+          ...verifiedCandidateScope,
+          profileCompleted: false,
+        })
+      : 0,
     InternshipProgram.countDocuments(dateFilter),
     CorporateLaunchpad.countDocuments(dateFilter),
     CareerGuidance.countDocuments(dateFilter),
@@ -105,6 +133,22 @@ const getStudentAnalytics = async (dateFilter = {}) => {
 
   const pipeline = [
     ...(Object.keys(safeDateFilter).length > 0 ? [{ $match: safeDateFilter }] : []),
+    {
+      $lookup: {
+        from: "users",
+        localField: "userId",
+        foreignField: "_id",
+        as: "user",
+      },
+    },
+    {
+      $unwind: "$user",
+    },
+    {
+      $match: {
+        "user.isEmailVerified": true,
+      },
+    },
     {
       $facet: {
         registrationsByMonth: [
@@ -733,6 +777,11 @@ const buildStudentPipeline = (filters = {}) => {
       $unwind: {
         path: "$user",
         preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $match: {
+        "user.isEmailVerified": true,
       },
     },
     {

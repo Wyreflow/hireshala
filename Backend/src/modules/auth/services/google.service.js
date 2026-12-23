@@ -14,9 +14,15 @@ import {
 } from "../../../utils/jwt.util.js";
 
 import ApiError from "../../../utils/apiError.util.js";
-
-import { storeRefreshToken } from "../../../utils/refreshTokenRedis.util.js";
 import User from "../models/user.model.js";
+import {
+  assertSubAdminLoginAllowed,
+  attachManagerLoginMeta,
+  attachRecruiterLoginMeta,
+  createAdminSession,
+  persistRefreshToken,
+  throwDisabledAccountError,
+} from "./login.service.js";
 
 import { ROLES } from "../../../constants/roles.constant.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
@@ -64,6 +70,9 @@ const saveGoogleLink = async (user, googleId) => {
 const findOrCreateGoogleUser = async ({ sub, email }) => {
   let user = await findUserByGoogleId(sub);
   if (user) {
+    if (user.isActive === false) {
+      await throwDisabledAccountError(user);
+    }
     if ([ROLES.STUDENT, ROLES.CANDIDATE].includes(user.role) && !user.studentId) {
       user = await User.saveStudentAccount(user);
     }
@@ -71,10 +80,15 @@ const findOrCreateGoogleUser = async ({ sub, email }) => {
   }
 
   user = await findUserByEmail(email);
-  if (user?.provider === "LOCAL") {
-    await saveGoogleLink(user, sub);
+  if (user) {
+    if (user.isActive === false) {
+      await throwDisabledAccountError(user);
+    }
+    if (user.provider === "LOCAL") {
+      await saveGoogleLink(user, sub);
+    }
+    return { user, isNewUser: false };
   }
-  if (user) return { user, isNewUser: false };
 
   return {
     user: await createGoogleUser({
@@ -140,35 +154,56 @@ const getExistingCandidateNames = async (userId) => {
   }
 };
 
-export const googleLoginService = async (token) => {
+export const googleLoginService = async (token, requestMeta = {}) => {
   const ticket = await verifyGoogleToken(token);
   const payload = ticket.getPayload();
-  const { sub, email } = payload;
-  const { user, isNewUser } = await findOrCreateGoogleUser({ sub, email });
-  if (user.isActive === false) {
-    throw new ApiError(403, "Account is disabled", "ACCOUNT_DISABLED");
+  if (!payload?.email || payload.email_verified !== true) {
+    throw new ApiError(403, "Google email is not verified", "EMAIL_NOT_VERIFIED");
   }
+
+  const { sub, email } = payload;
+  const normalizedEmail = String(email).toLowerCase().trim();
+  const { user, isNewUser } = await findOrCreateGoogleUser({ sub, email: normalizedEmail });
+  if (user.isActive === false) {
+    await throwDisabledAccountError(user);
+  }
+
+  const subAdminProfile = await assertSubAdminLoginAllowed(user);
+  const userResponse = {
+    id: user._id,
+    email: user.email,
+    role: user.role,
+    provider: user.provider,
+  };
+  if (user.role === ROLES.SUB_ADMIN) {
+    userResponse.canExportCsv = Boolean(subAdminProfile?.canExportCsv);
+    if (subAdminProfile) {
+      userResponse.fullName = subAdminProfile.fullName;
+      userResponse.permissions = subAdminProfile.permissions || [];
+      userResponse.expiryDate = subAdminProfile.expiryDate || null;
+    }
+  }
+  await attachRecruiterLoginMeta(user, normalizedEmail, userResponse);
+  await attachManagerLoginMeta(user, userResponse);
+
   const names = isNewUser
     ? await createGoogleCandidate(user, payload)
     : await getExistingCandidateNames(user._id);
 
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
+  userResponse.firstName = names.firstName;
+  userResponse.lastName = names.lastName;
+
+  const session = await createAdminSession(user, requestMeta);
+  const accessToken = generateAccessToken(user, session?._id);
+  const refreshToken = generateRefreshToken(user, session?._id);
 
   await Promise.all([
-    storeRefreshToken(user._id.toString(), refreshToken),
+    persistRefreshToken(user._id, refreshToken, session),
     User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } }),
   ]);
 
   return {
-    user: {
-      id: user._id,
-      email: user.email,
-      role: user.role,
-      provider: user.provider,
-      firstName: names.firstName,
-      lastName: names.lastName,
-    },
+    user: userResponse,
     accessToken,
     refreshToken,
   };

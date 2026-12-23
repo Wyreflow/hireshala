@@ -1,9 +1,19 @@
+import mongoose from "mongoose";
 import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../job/models/job.model.js";
 import Internship, { INTERNSHIP_STATUS, INTERNSHIP_POSTED_BY_TYPES } from "../../internship/models/internship.model.js";
+import ApiError from "../../../utils/apiError.util.js";
+import { deleteAdminJobService } from "../job-management/services/job-management.service.js";
+import { deleteAdminInternshipService } from "../internship-list/services/internship-list.service.js";
 import Application from "../../application/models/application.model.js";
 import Interview from "../../interview/models/interview.model.js";
+import Recruiter from "../../recruiter/models/recruiter.model.js";
 import { sanitizeIdNumberForDisplay } from "../../recruiter/helper/governmentId.helper.js";
 import { buildSafeRegex } from "../../../utils/regex.util.js";
+import {
+  buildPremiumOpportunityIdMap,
+  htmlToPlainText,
+  isPremiumRecord,
+} from "./premium-opportunities.helpers.js";
 
 const normalizeTypeFilter = (value) => {
   const normalized = String(value || "").trim().toLowerCase();
@@ -27,20 +37,25 @@ const getTimestamp = (value) => {
   return Number.isNaN(ms) ? 0 : ms;
 };
 
-const isPremiumRecord = (record) => {
-  const recruiter = record.recruiterId && typeof record.recruiterId === "object" ? record.recruiterId : {};
-  return (
-    record.isManaged === true ||
-    recruiter.isManagedHiringHr === true ||
-    recruiter.isAdminManaged === true ||
-    Boolean(recruiter.managedHiringHrId) ||
-    record.badge === "Managed by Hireshala" ||
-    record.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
-    record.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
-    String(record.postingPlan || "").toUpperCase() === "PREMIUM" ||
-    String(record.plan || "").toUpperCase() === "PREMIUM"
-  );
+export { isPremiumRecord };
+
+export const buildPremiumOpportunityMongoFilter = (managedRecruiterIds = []) => {
+  const orClauses = [
+    { isManaged: true },
+    { badge: "Managed by Hireshala" },
+    { postedByType: JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+    { postedByType: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+    { postingPlan: { $regex: /^PREMIUM$/i } },
+    { plan: { $regex: /^PREMIUM$/i } },
+  ];
+  if (Array.isArray(managedRecruiterIds) && managedRecruiterIds.length > 0) {
+    orClauses.push({ recruiterId: { $in: managedRecruiterIds } });
+  }
+  return { $or: orClauses };
 };
+
+const canUseLivePremiumFilter = () =>
+  mongoose.connection?.readyState === 1 && !Job.find?.mock && !Internship.find?.mock;
 
 const recruiterDisplayId = (recruiter) => {
   const safeIdNumber = sanitizeIdNumberForDisplay(
@@ -102,20 +117,35 @@ const activeStatus = (record, type) => {
 const PREMIUM_RECRUITER_SELECT =
   "isManagedHiringHr isAdminManaged managedHiringHrId governmentIdType idProofType idNumber recruiterUniqueId employeeId firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo companyEmail personalEmail";
 const PREMIUM_JOB_SELECT =
-  "_id isManaged badge postedByType postingPlan plan status applicationEndDate publishedAt createdAt title location package numberOfOpenings aboutTheRole recruiterId companyId";
+  "_id isManaged badge postedByType postingPlan plan status isDeleted applicationEndDate publishedAt createdAt title location package numberOfOpenings aboutTheRole recruiterId companyId";
 const PREMIUM_INTERNSHIP_SELECT =
-  "_id isManaged badge postedByType postingPlan plan status applicationDeadline publishedAt createdAt title location stipend numberOfOpenings aboutRole recruiterId companyId";
+  "_id isManaged badge postedByType postingPlan plan status isDeleted applicationDeadline publishedAt createdAt title location stipend numberOfOpenings aboutRole recruiterId companyId";
 
 const withOptionalSelect = (query, fields) =>
   query && typeof query.select === "function" ? query.select(fields) : query;
 
 export const getPremiumOpportunitiesService = async (query = {}) => {
+  let opportunityFilter = {};
+  if (canUseLivePremiumFilter()) {
+    const managedRecruiters = await Recruiter.find({
+      $or: [
+        { isManagedHiringHr: true },
+        { isAdminManaged: true },
+        { managedHiringHrId: { $exists: true, $nin: [null, "", false, 0] } },
+      ],
+    })
+      .select("_id")
+      .lean();
+    const managedRecruiterIds = managedRecruiters.map((r) => r._id).filter(Boolean);
+    opportunityFilter = buildPremiumOpportunityMongoFilter(managedRecruiterIds);
+  }
+
   const [jobs, internships] = await Promise.all([
-    withOptionalSelect(Job.find({}), PREMIUM_JOB_SELECT)
+    withOptionalSelect(Job.find(opportunityFilter), PREMIUM_JOB_SELECT)
       .populate("recruiterId", PREMIUM_RECRUITER_SELECT)
       .populate("companyId", "organizationName")
       .lean(),
-    withOptionalSelect(Internship.find({}), PREMIUM_INTERNSHIP_SELECT)
+    withOptionalSelect(Internship.find(opportunityFilter), PREMIUM_INTERNSHIP_SELECT)
       .populate("recruiterId", PREMIUM_RECRUITER_SELECT)
       .populate("companyId", "organizationName")
       .lean(),
@@ -123,9 +153,11 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
 
   const records = [];
   for (const job of jobs) {
+    if (job.status === JOB_STATUS.DELETED || job.isDeleted === true) continue;
     if (isPremiumRecord(job)) records.push({ type: "Job", record: job });
   }
   for (const internship of internships) {
+    if (internship.status === INTERNSHIP_STATUS.DELETED || internship.isDeleted === true) continue;
     if (isPremiumRecord(internship)) records.push({ type: "Internship", record: internship });
   }
 
@@ -190,17 +222,9 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
     });
   }
 
-  // Assign deterministic sequential display IDs (HSPO1, HSPO2, ...) oldest-first
-  // so IDs remain stable regardless of tab, filter, sort, or page.
-  const orderedRecords = [...records].sort((a, b) => {
-    const timeDiff =
-      getTimestamp(a.record.createdAt || a.record.publishedAt) -
-      getTimestamp(b.record.createdAt || b.record.publishedAt);
-    if (timeDiff !== 0) return timeDiff;
-    return String(a.record._id || "").localeCompare(String(b.record._id || ""));
-  });
+  const premiumOpportunityIds = buildPremiumOpportunityIdMap(records);
 
-  const allOpportunities = orderedRecords.map(({ type, record }, index) => {
+  const allOpportunities = records.map(({ type, record }) => {
     const recruiter = record.recruiterId || {};
     const company = record.companyId || {};
     const app = applicationMap.get(String(record._id)) || { total: 0, today: 0, month: 0 };
@@ -209,7 +233,7 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
 
     return {
       id: String(record._id),
-      jobId: `HSPO${index + 1}`,
+      jobId: premiumOpportunityIds.get(String(record._id)),
       profile: record.title,
       type,
       recruiterName: `${recruiter.firstName || ""} ${recruiter.lastName || ""}`.trim() || recruiter.companyName || "Recruiter",
@@ -232,7 +256,9 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
           ? "Not disclosed"
           : `${record.package?.minCTC || 0}${record.package?.maxCTC ? ` - ${record.package.maxCTC}` : ""}`,
       openings: record.numberOfOpenings || 0,
-      description: type === "Job" ? record.aboutTheRole || "" : record.aboutRole || "",
+      description: htmlToPlainText(
+        type === "Job" ? record.aboutTheRole || "" : record.aboutRole || ""
+      ),
     };
   });
 
@@ -294,4 +320,25 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
       totalPages: Math.max(Math.ceil(opportunities.length / limit), 1),
     },
   };
+};
+
+export const deletePremiumOpportunityService = async ({
+  type,
+  id,
+  reason,
+  adminUserId = null,
+}) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError(400, "Invalid opportunity ID");
+  }
+
+  const normalizedType = String(type || "").trim().toLowerCase();
+  if (normalizedType === "job" || normalizedType === "jobs") {
+    return await deleteAdminJobService(id, reason, adminUserId);
+  }
+  if (normalizedType === "internship" || normalizedType === "internships") {
+    return await deleteAdminInternshipService(id, reason, adminUserId);
+  }
+
+  throw new ApiError(400, "Invalid opportunity type. Expected 'job' or 'internship'.");
 };

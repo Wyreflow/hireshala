@@ -103,6 +103,11 @@ mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
       state.storedOtps.push(otp);
       return true;
     },
+    consumeOtp: async () => null,
+    acquireOtpResendCooldown: async () => true,
+    releaseOtpResendCooldown: async () => true,
+    OTP_RESEND_COOLDOWN_SECONDS: 60,
+    MAX_OTP_ATTEMPTS: 5,
   },
 });
 

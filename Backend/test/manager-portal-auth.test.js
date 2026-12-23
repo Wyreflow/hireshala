@@ -195,7 +195,18 @@ test("loginUser handles credential errors, admin session, recruiter, and manager
     User.findOne = () => ({ select: async () => makeUser({ role: ROLES.CANDIDATE }) });
     const candRes = await loginUser({ email: "cand@hireshala.com", password: "Password@123" });
     assert.equal(candRes.user.role, ROLES.CANDIDATE);
+    assert.equal("isFirstLogin" in candRes.user, false);
     assert.ok(candRes.accessToken);
+
+    // 7b. Standard recruiter first login vs subsequent login
+    Recruiter.findOne = () => ({ lean: async () => null });
+    User.findOne = () => ({ select: async () => makeUser({ role: ROLES.RECRUITER, lastLogin: null }) });
+    const firstRecRes = await loginUser({ email: "newrec@hireshala.com", password: "Password@123" });
+    assert.equal(firstRecRes.user.isFirstLogin, true);
+
+    User.findOne = () => ({ select: async () => makeUser({ role: ROLES.RECRUITER, lastLogin: new Date("2026-01-01T00:00:00.000Z") }) });
+    const repeatRecRes = await loginUser({ email: "newrec@hireshala.com", password: "Password@123" });
+    assert.equal(repeatRecRes.user.isFirstLogin, false);
 
     // 8. Managed hiring recruiter: active, rejected (403), expired (403), non-managed
     User.findOne = () => ({ select: async () => makeUser({ role: ROLES.RECRUITER }) });

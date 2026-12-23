@@ -16,7 +16,7 @@ const connectDB = async () => {
     logger.info(`✅ MongoDB Connected: ${connection.connection.host}`);
     await seedEmailSettingsFromEnv(); // Seed email settings from environment variables  
     await seedPricingModels(); // Ensure all pricing keys (FREE_JOB_POST, PAID_JOB_POST, etc.) exist
-    await saveAdmin(); // Ensure default admin account exists on startup
+    await saveAdmin(); // Seed initial admin only when explicit env credentials are configured
   } catch (error) {
      logger.error("❌ MongoDB Connection Error");
      logger.error(error.message);

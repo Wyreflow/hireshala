@@ -1,4 +1,5 @@
  import ApiError from "../../../utils/apiError.util.js";
+import ROLES from "../../../constants/roles.constant.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 
 import {
@@ -8,8 +9,10 @@ import {
 
 import {
   getOtp,
-  deleteOtp,
+  consumeVerifiedOtps,
 } from "../../../utils/otpRedis.util.js";
+
+const CANDIDATE_ROLES = new Set([ROLES.STUDENT, ROLES.CANDIDATE]);
 
 export const resetPasswordService = async ({
   email,
@@ -27,12 +30,20 @@ export const resetPasswordService = async ({
     );
   }
 
-  // Prevent Google users from resetting password
+  // Allow eligible Google-authenticated candidate accounts; block non-candidate Google accounts.
   if (user.provider === "GOOGLE") {
-    throw new ApiError(
-      400,
-      "Google account cannot reset password.",
-    );
+    if (!CANDIDATE_ROLES.has(user.role)) {
+      throw new ApiError(
+        400,
+        "Google account cannot reset password.",
+      );
+    }
+    if (!user.isActive) {
+      throw new ApiError(403, "Account is disabled");
+    }
+    if (!user.isEmailVerified) {
+      throw new ApiError(403, "Please verify your email first");
+    }
   }
 
   // Get reset OTP from Redis
@@ -57,12 +68,25 @@ export const resetPasswordService = async ({
   }
 
 
-  // NEW: new password must not be the same as the current password
-  const isSamePassword = await user.comparePassword(newPassword);
-  if (isSamePassword) {
+  // Only compare against existing password when one is already set
+  if (user.password) {
+    const isSamePassword = await user.comparePassword(newPassword);
+    if (isSamePassword) {
+      throw new ApiError(
+        400,
+        "New password cannot be the same as the previous password",
+      );
+    }
+  }
+
+  // Atomically consume the verified reset OTP to prevent replay and concurrent resets
+  const consumed = await consumeVerifiedOtps([
+    { email, purpose: OTP_PURPOSE.FORGOT_PASSWORD },
+  ]);
+  if (!consumed) {
     throw new ApiError(
       400,
-      "New password cannot be the same as the previous password",
+      "Reset OTP not found or expired",
     );
   }
 
@@ -70,12 +94,6 @@ export const resetPasswordService = async ({
   await updatePasswordAndClearToken(
     user,
     newPassword,
-  );
-
-  // Delete reset OTP from Redis
-  await deleteOtp(
-    email,
-    OTP_PURPOSE.FORGOT_PASSWORD,
   );
 
   return true;

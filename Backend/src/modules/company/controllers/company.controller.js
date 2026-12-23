@@ -101,10 +101,29 @@ export const updateMyCompanyController = asyncHandler(async (req, res) => {
       .status(200)
       .json(new ApiResponse(200, created, "Company saved successfully."));
   }
-  const updated = await updateCompanyService(existingCompany._id, req.user.id, data);
-  return res
-    .status(200)
-    .json(new ApiResponse(200, updated, "Company updated successfully."));
+  const shouldCreateOwnedPending =
+    existingCompany.isCompanyLocked !== true &&
+    existingCompany.verificationStatus === "VERIFIED";
+  if (shouldCreateOwnedPending) {
+    const created = await createCompanyService(data, req.user.id);
+    return res
+      .status(200)
+      .json(new ApiResponse(200, created, "Company saved successfully."));
+  }
+  try {
+    const updated = await updateCompanyService(existingCompany._id, req.user.id, data);
+    return res
+      .status(200)
+      .json(new ApiResponse(200, updated, "Company updated successfully."));
+  } catch (err) {
+    if (err?.statusCode === 403 && err?.code !== "COMPANY_LOCKED" && err?.code !== "COMPANY_PROTECTED_FIELD") {
+      const created = await createCompanyService(data, req.user.id);
+      return res
+        .status(200)
+        .json(new ApiResponse(200, created, "Company saved successfully."));
+    }
+    throw err;
+  }
 });
 
 
@@ -244,6 +263,8 @@ export const getAllCompanyLogosController = asyncHandler(async (req, res) => {
 export const getHomepageLogosController = asyncHandler(async (req, res) => {
   const companies = await getHomepageLogosService();
 
+  res.set("Cache-Control", "no-store");
+
   return res
     .status(200)
     .json(
@@ -327,6 +348,7 @@ export const updateCompanyDirectoryVisibilityController = asyncHandler(
 
 export const getWebsiteLogosController = asyncHandler(async (req, res) => {
   const companies = await getWebsiteLogosService();
+  res.set("Cache-Control", "no-store");
   return res.status(200).json(
     new ApiResponse(200, companies, "Website logos fetched successfully.")
   );

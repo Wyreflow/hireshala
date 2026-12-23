@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import PricingModel from "../content-management/models/pricing-model.model.js";
 import ApiError from "../../../utils/apiError.util.js";
+import { invalidatePricingCache } from "../../../utils/responseCache.util.js";
 
 export const MAX_PROFILES = 30;
 /**
@@ -35,6 +36,7 @@ export const createProfileService = (KEY, label) => {
 
   const saveProfiles = async (profiles) => {
     await PricingModel.updateOne({ key: KEY }, { $set: { profiles } });
+    await invalidatePricingCache();
   };
 
   const loadProfiles = async ({ required = false } = {}) => {

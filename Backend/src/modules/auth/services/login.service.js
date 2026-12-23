@@ -26,28 +26,33 @@ import {
 } from "../../../constants/access.constant.js";
 import Manager from "../../admin/hrmanager-management/models/manager.model.js";
 
+export const throwDisabledAccountError = async (user) => {
+  const accessMessage = await getAccessBlockMessage(user._id);
+  if (accessMessage === RECRUITER_DELETED_MESSAGE) {
+    throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
+  }
+  // A recruiter closed by an admin is told why; anyone else gets the plain message.
+  throw new ApiError(
+    403,
+    accessMessage || "Account is disabled",
+    accessMessage ? undefined : "ACCOUNT_DISABLED",
+  );
+};
+
 const validateLocalCredentials = async (user, password) => {
   if (!user) {
     throw new ApiError(401, "Invalid email or password");
   }
 
   if (!user.isActive) {
-    const accessMessage = await getAccessBlockMessage(user._id);
-    if (accessMessage === RECRUITER_DELETED_MESSAGE) {
-      throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
-    }
-    // A recruiter closed by an admin is told why; anyone else gets the plain message.
-    throw new ApiError(
-      403,
-      accessMessage || "Account is disabled",
-    );
+    await throwDisabledAccountError(user);
   }
 
   if (!user.isEmailVerified) {
     throw new ApiError(403, "Please verify your email first");
   }
 
-  if (user.provider !== "LOCAL") {
+  if (user.provider !== "LOCAL" && !user.password) {
     throw new ApiError(400, "Please login using Google");
   }
 
@@ -57,7 +62,7 @@ const validateLocalCredentials = async (user, password) => {
   }
 };
 
-const createAdminSession = async (user, { ipAddress, userAgent } = {}) => {
+export const createAdminSession = async (user, { ipAddress, userAgent } = {}) => {
   if (user.role !== ROLES.ADMIN && user.role !== ROLES.SUB_ADMIN) {
     return null;
   }
@@ -82,7 +87,7 @@ const createAdminSession = async (user, { ipAddress, userAgent } = {}) => {
   });
 };
 
-const persistRefreshToken = async (userId, refreshToken, session) => {
+export const persistRefreshToken = async (userId, refreshToken, session) => {
   if (session) {
     // Keep existing MongoDB behavior. Store HASH, not raw refresh token.
     session.refreshTokenHash = crypto
@@ -114,9 +119,14 @@ const validateManagedRecruiterAccess = (recruiter) => {
   }
 };
 
-const attachRecruiterLoginMeta = async (user, normalizedEmail, userResponse) => {
+export const attachRecruiterLoginMeta = async (user, normalizedEmail, userResponse = {}) => {
   if (user.role !== ROLES.RECRUITER) {
     return;
+  }
+
+  const accessMessage = await getAccessBlockMessage(user._id);
+  if (accessMessage === RECRUITER_DELETED_MESSAGE) {
+    throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
   }
 
   const recruiter = await Recruiter.findOne({
@@ -136,7 +146,7 @@ const attachRecruiterLoginMeta = async (user, normalizedEmail, userResponse) => 
   userResponse.jobPostingLimit = recruiter?.jobPostingLimit ?? 25;
 };
 
-const attachManagerLoginMeta = async (user, userResponse) => {
+export const attachManagerLoginMeta = async (user, userResponse = {}) => {
   if (user.role !== ROLES.MANAGER) {
     return;
   }
@@ -159,6 +169,25 @@ const attachManagerLoginMeta = async (user, userResponse) => {
   }
 };
 
+export const assertSubAdminLoginAllowed = async (user) => {
+  if (user.role !== ROLES.SUB_ADMIN) {
+    return null;
+  }
+  const subAdminProfile = await SubAdminProfile.findOne({ user: user._id })
+    .select("canExportCsv permissions expiryDate fullName isActive")
+    .lean();
+  if (subAdminProfile && !subAdminProfile.isActive) {
+    throw new ApiError(403, "Sub-admin account is disabled");
+  }
+  if (
+    subAdminProfile?.expiryDate &&
+    new Date(subAdminProfile.expiryDate) <= new Date()
+  ) {
+    throw new ApiError(403, "Sub-admin account has expired");
+  }
+  return subAdminProfile;
+};
+
 export const loginUser = async (data, requestMeta = {}) => {
   const { email, password } = data;
   const normalizedEmail = email.toLowerCase().trim();
@@ -166,36 +195,16 @@ export const loginUser = async (data, requestMeta = {}) => {
   const user = await findUserByEmail(normalizedEmail);
   await validateLocalCredentials(user, password);
 
-  if (user.role === ROLES.RECRUITER) {
-    const accessMessage = await getAccessBlockMessage(user._id);
-    if (accessMessage === RECRUITER_DELETED_MESSAGE) {
-      throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
-    }
-  }
-
   // A sub-admin whose profile was disabled or has expired must not receive
   // tokens at all, even if the underlying user document is still active.
-  let subAdminProfile = null;
-  if (user.role === ROLES.SUB_ADMIN) {
-    subAdminProfile = await SubAdminProfile.findOne({ user: user._id })
-      .select("canExportCsv permissions expiryDate fullName isActive")
-      .lean();
-    if (subAdminProfile && !subAdminProfile.isActive) {
-      throw new ApiError(403, "Sub-admin account is disabled");
-    }
-    if (
-      subAdminProfile?.expiryDate &&
-      new Date(subAdminProfile.expiryDate) <= new Date()
-    ) {
-      throw new ApiError(403, "Sub-admin account has expired");
-    }
-  }
+  const subAdminProfile = await assertSubAdminLoginAllowed(user);
 
   const session = await createAdminSession(user, requestMeta);
   const accessToken = generateAccessToken(user, session?._id);
   const refreshToken = generateRefreshToken(user, session?._id);
 
   await persistRefreshToken(user._id, refreshToken, session);
+  const isFirstLogin = !user.lastLogin;
   const loggedInAt = new Date();
   await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
 
@@ -206,6 +215,7 @@ export const loginUser = async (data, requestMeta = {}) => {
     isEmailVerified: user.isEmailVerified,
     isActive: user.isActive,
     lastLogin: loggedInAt,
+    ...(user.role === ROLES.RECRUITER ? { isFirstLogin } : {}),
     ...(session?.ipAddress && session.ipAddress !== "Unknown"
       ? { lastLoginIp: session.ipAddress }
       : {}),

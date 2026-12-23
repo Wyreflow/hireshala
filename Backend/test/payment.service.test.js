@@ -29,12 +29,22 @@ test("paymentService.createPaymentOrder creates simulated order when live gatewa
       currency: "INR",
       moduleType: PAYMENT_MODULES.JOB,
       referenceId: new mongoose.Types.ObjectId(),
+      payerName: "Aarav Kumar",
+      payerEmail: "aarav@example.com",
+      payerMobile: "9876543210",
+      selectedProfile: "Cloud Engineering",
+      selectedCandidateType: "Student",
     });
 
     assert.ok(order.id.startsWith("order_"));
     assert.strictEqual(order.amount, 29900);
     assert.strictEqual(capturedData.amount, 299);
     assert.strictEqual(capturedData.paymentStatus, PAYMENT_STATUSES.PENDING);
+    assert.strictEqual(capturedData.payerName, "Aarav Kumar");
+    assert.strictEqual(capturedData.payerEmail, "aarav@example.com");
+    assert.strictEqual(capturedData.payerMobile, "9876543210");
+    assert.strictEqual(capturedData.selectedProfile, "Cloud Engineering");
+    assert.strictEqual(capturedData.selectedCandidateType, "Student");
   } finally {
     if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = prevNodeEnv;

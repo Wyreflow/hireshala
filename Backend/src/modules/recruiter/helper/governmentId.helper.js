@@ -185,7 +185,40 @@ export const resolveGovernmentIdUpdate = ({
 }) => {
   const existingIdType =
     existingRecruiter?.governmentIdType || existingRecruiter?.idProofType || "";
-  const effectiveIdType = incomingIdType || existingIdType;
+  const trimmedIncomingType =
+    typeof incomingIdType === "string" ? incomingIdType.trim() : "";
+  const trimmedIncomingNumber =
+    typeof incomingIdNumber === "string" ? incomingIdNumber.trim() : "";
+
+  // Identity verification is optional: allow omitting or clearing both fields.
+  if (
+    incomingIdType !== undefined &&
+    trimmedIncomingType === "" &&
+    (incomingIdNumber === undefined || trimmedIncomingNumber === "")
+  ) {
+    return {
+      governmentIdType: "",
+      idProofType: "",
+      idNumber: "",
+      idNumberHash: "",
+    };
+  }
+
+  if (
+    incomingIdType === undefined &&
+    incomingIdNumber !== undefined &&
+    trimmedIncomingNumber === "" &&
+    !existingIdType
+  ) {
+    return {
+      governmentIdType: "",
+      idProofType: "",
+      idNumber: "",
+      idNumberHash: "",
+    };
+  }
+
+  const effectiveIdType = trimmedIncomingType || existingIdType;
   const updates = {};
 
   if (incomingIdType !== undefined) {
@@ -195,8 +228,8 @@ export const resolveGovernmentIdUpdate = ({
         { field: "governmentIdType", message: msg },
       ]);
     }
-    updates.governmentIdType = incomingIdType.trim();
-    updates.idProofType = incomingIdType.trim();
+    updates.governmentIdType = trimmedIncomingType;
+    updates.idProofType = trimmedIncomingType;
   }
 
   if (incomingIdNumber !== undefined) {

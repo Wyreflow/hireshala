@@ -10,13 +10,16 @@ import { buildSafeRegex } from "../../../../utils/regex.util.js";
 
 export const updateRecruiterStatus = async (
   recruiterId,
-  status
+  status,
+  reason = ""
 ) => {
+  const cleanReason = status === "rejected" ? String(reason || "").trim() : "";
   return await Recruiter.findByIdAndUpdate(
     recruiterId,
     {
       $set: {
         accountStatus: status,
+        rejectionReason: cleanReason,
       },
     },
     {

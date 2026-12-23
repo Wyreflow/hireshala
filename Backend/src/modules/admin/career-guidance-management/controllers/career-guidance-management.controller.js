@@ -1,3 +1,4 @@
+import { EOL } from "node:os";
 import asyncHandler from "../../../../utils/asyncHandler.util.js";
 import ApiResponse from "../../../../utils/apiResponse.util.js";
 import {
@@ -6,8 +7,12 @@ import {
   getGuidanceRequestByIdService,
   updateGuidanceStatusService,
   createGuidanceRequestService,
+  getGuidanceExportCursorService,
 } from "../services/career-guidance-management.service.js";
-import { convertToCSV } from "../utils/career-guidance-management.utils.js";
+import {
+  formatGuidanceCsvChunk,
+  GUIDANCE_CSV_FIELDS,
+} from "../utils/career-guidance-management.utils.js";
 import {
   getCareerSupportTicketsService,
   updateCareerSupportTicketStatusService,
@@ -43,14 +48,107 @@ export const updateGuidanceStatusController = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, updatedRequest, "Guidance request status updated successfully"));
 });
 
-export const exportGuidanceRequestsController = asyncHandler(async (req, res) => {
-  const query = { ...(req.validatedQuery || req.query), page: 1, limit: 1000000 };
-  const { data } = await getAllGuidanceRequestsService(query);
-  const csv = convertToCSV(data);
+const EXPORT_BATCH_SIZE = 200;
 
-  res.setHeader("Content-Type", "text/csv");
-  res.attachment(`career-guidance-${Date.now()}.csv`);
-  return res.status(200).send(csv);
+const writeChunkWithBackpressure = (res, chunk) =>
+  new Promise((resolve, reject) => {
+    if (res.destroyed || res.writableEnded) {
+      reject(new Error("Response stream closed"));
+      return;
+    }
+    const onError = (err) => reject(err);
+    res.once("error", onError);
+    const ok = res.write(chunk);
+    res.off("error", onError);
+    if (ok) {
+      resolve();
+      return;
+    }
+    res.once("drain", () => {
+      res.off("error", onError);
+      resolve();
+    });
+  });
+
+export const exportGuidanceRequestsController = asyncHandler(async (req, res) => {
+  const query = req.validatedQuery || req.query;
+  const cursorOrPromise = getGuidanceExportCursorService(query, {
+    batchSize: EXPORT_BATCH_SIZE,
+  });
+
+  let closed = false;
+  const onClose = () => {
+    closed = true;
+    if (cursorOrPromise && typeof cursorOrPromise.close === "function") {
+      Promise.resolve(cursorOrPromise.close()).catch(() => {});
+    }
+  };
+  req.on?.("close", onClose);
+
+  let headersSent = false;
+  let totalExported = 0;
+  let batch = [];
+
+  const flushBatch = async (docs) => {
+    if (closed || docs.length === 0) return;
+    const isFirst = !headersSent;
+    if (!headersSent) {
+      res.setHeader("Content-Type", "text/csv");
+      res.attachment(`career-guidance-${Date.now()}.csv`);
+      res.status(200);
+      headersSent = true;
+    }
+    const csvChunk = formatGuidanceCsvChunk(docs, totalExported, isFirst);
+    await writeChunkWithBackpressure(res, isFirst ? csvChunk : `${EOL}${csvChunk}`);
+    totalExported += docs.length;
+  };
+
+  try {
+    if (cursorOrPromise && typeof cursorOrPromise[Symbol.asyncIterator] === "function") {
+      for await (const doc of cursorOrPromise) {
+        if (closed) break;
+        batch.push(doc);
+        if (batch.length >= EXPORT_BATCH_SIZE) {
+          const toFlush = batch;
+          batch = [];
+          await flushBatch(toFlush);
+        }
+      }
+      if (!closed && batch.length > 0) {
+        await flushBatch(batch);
+      }
+    } else {
+      const docs = (await cursorOrPromise) || [];
+      for (let i = 0; i < docs.length && !closed; i += EXPORT_BATCH_SIZE) {
+        await flushBatch(docs.slice(i, i + EXPORT_BATCH_SIZE));
+      }
+    }
+
+    if (!closed && !headersSent) {
+      const emptyCsv = formatGuidanceCsvChunk([], 0, true);
+      res.setHeader("Content-Type", "text/csv");
+      res.attachment(`career-guidance-${Date.now()}.csv`);
+      return res.status(200).send(emptyCsv || GUIDANCE_CSV_FIELDS.map((f) => `"${f}"`).join(","));
+    }
+
+    if (!closed && !res.writableEnded) {
+      res.end();
+    }
+    return undefined;
+  } catch (err) {
+    if (!headersSent) {
+      throw err;
+    }
+    if (!res.destroyed && !res.writableEnded) {
+      res.destroy(err);
+    }
+    return undefined;
+  } finally {
+    req.off?.("close", onClose);
+    if (cursorOrPromise && typeof cursorOrPromise.close === "function") {
+      Promise.resolve(cursorOrPromise.close()).catch(() => {});
+    }
+  }
 });
 
 export const getCareerSupportEnrollmentsController = asyncHandler(async (req, res) => {

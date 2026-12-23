@@ -37,15 +37,52 @@ export const getRecruiterProfile = async (userId) => {
   const company = recruiter.companyId
     ? await Company.findById(recruiter.companyId).lean()
     : null;
-  const eligibility = getPostingEligibility(recruiter, company);
 
   const recruiterObj = sanitizeRecruiterGovernmentId(recruiter);
   delete recruiterObj.recruiterUniqueId;
+  const uniqueId =
+    recruiter.recruiterUniqueId ||
+    buildPrefixedId(recruiter._id, "HSR");
+  const isManagedHr = Boolean(
+    recruiter.isManagedHiringHr ||
+      recruiter.isAdminManaged ||
+      recruiter.managedHiringHrId
+  );
+  const isCompanyLocked = Boolean(
+    !isManagedHr &&
+      String(recruiter.accountStatus || "").toLowerCase() === "approved"
+  );
+  const isCompanyCreator = Boolean(
+    company &&
+      company.createdByModel === "Recruiter" &&
+      company.createdBy &&
+      String(company.createdBy) === String(recruiter._id)
+  );
+  const isOwnedByAnotherRecruiter = Boolean(
+    company &&
+      company.createdByModel === "Recruiter" &&
+      company.createdBy &&
+      String(company.createdBy) !== String(recruiter._id)
+  );
+  const isSharedVerifiedDirectoryCompany = Boolean(
+    company &&
+      String(company.verificationStatus || "").toLowerCase() === "verified" &&
+      !isCompanyCreator
+  );
+  const visibleCompany =
+    company &&
+    (isCompanyLocked ||
+      isManagedHr ||
+      (!isOwnedByAnotherRecruiter && !isSharedVerifiedDirectoryCompany))
+      ? company
+      : null;
+  const eligibility = getPostingEligibility(recruiter, visibleCompany);
+
   return {
     ...recruiterObj,
-    uniqueId:
-      recruiter.recruiterUniqueId ||
-      buildPrefixedId(recruiter._id, "HSR"),
+    recruiterId: recruiter.managedHiringHrId || uniqueId,
+    uniqueId,
+    isCompanyLocked,
     profileCompletion: eligibility.recruiterCompletion,
     companyCompletion: eligibility.companyCompletion,
     canPostOpportunities: eligibility.canPost,
@@ -72,6 +109,12 @@ export const updateRecruiterProfile = async (
   }
 
 
+  const isManagedHr = Boolean(
+    recruiter.isManagedHiringHr ||
+      recruiter.isAdminManaged ||
+      recruiter.managedHiringHrId
+  );
+
   const normalizedData = {
     ...profileData,
     contactNumber: profileData.contactNumber || profileData.contactNo,
@@ -80,14 +123,30 @@ export const updateRecruiterProfile = async (
     profileCompleted: true,
   };
 
-  Object.assign(
-    normalizedData,
-    resolveGovernmentIdUpdate({
-      incomingIdType: profileData.governmentIdType ?? profileData.idProofType,
-      incomingIdNumber: profileData.idNumber,
-      existingRecruiter: recruiter,
-    }),
-  );
+  if (String(recruiter.accountStatus || "").toLowerCase() === "rejected") {
+    normalizedData.accountStatus = "under_review";
+    normalizedData.rejectionReason = "";
+  }
+
+  if (isManagedHr) {
+    delete normalizedData.employeeId;
+    delete normalizedData.linkedinUrl;
+    delete normalizedData.linkedInUrl;
+    delete normalizedData.workLocation;
+    delete normalizedData.governmentIdType;
+    delete normalizedData.idProofType;
+    delete normalizedData.idNumber;
+    delete normalizedData.idNumberHash;
+  } else {
+    Object.assign(
+      normalizedData,
+      resolveGovernmentIdUpdate({
+        incomingIdType: profileData.governmentIdType ?? profileData.idProofType,
+        incomingIdNumber: profileData.idNumber,
+        existingRecruiter: recruiter,
+      }),
+    );
+  }
 
   if (profileData.companyId !== undefined && profileData.companyId !== null && profileData.companyId !== "") {
     if (!mongoose.Types.ObjectId.isValid(profileData.companyId)) {
@@ -124,7 +183,12 @@ export const updateRecruiterProfile = async (
     normalizedData.companyName = company.organizationName;
   } else if (profileData.companyId === null) {
     normalizedData.companyId = null;
-  } else if (profileData.companyName && typeof profileData.companyName === "string" && profileData.companyName.trim()) {
+  } else if (
+    !recruiter.companyId &&
+    profileData.companyName &&
+    typeof profileData.companyName === "string" &&
+    profileData.companyName.trim()
+  ) {
     try {
       const unlistedName = profileData.companyName.trim();
       const { normalizeCompanyName } = await import("../../company/services/company.service.js");

@@ -50,7 +50,8 @@ export const updateRecruiterStatusController = asyncHandler(
     const recruiter =
       await updateRecruiterStatusService(
         recruiterId,
-        status
+        status,
+        reason
       );
 
     if (!recruiter) {

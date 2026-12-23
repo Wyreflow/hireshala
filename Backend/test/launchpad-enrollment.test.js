@@ -71,6 +71,7 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
   const origFindOrder = paymentRepository.findPaymentByOrderId;
   const origVerify = paymentService.verifyPayment;
   const origCandFindOne = Candidate.findOne;
+  const origCandFindById = Candidate.findById;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
   const origAppInsertOne = CorporateLaunchpadApplication.collection.insertOne;
   const origAppFindById = CorporateLaunchpadApplication.findById;
@@ -147,6 +148,7 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
     paymentRepository.findPaymentByOrderId = origFindOrder;
     paymentService.verifyPayment = origVerify;
     Candidate.findOne = origCandFindOne;
+    Candidate.findById = origCandFindById;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
     CorporateLaunchpadApplication.collection.insertOne = origAppInsertOne;
     CorporateLaunchpadApplication.findById = origAppFindById;
@@ -161,6 +163,7 @@ test("corporateLaunchpadPaymentService.verifyPayment locks admin PricingModel pr
   const origFindOrder = paymentRepository.findPaymentByOrderId;
   const origVerify = paymentService.verifyPayment;
   const origCandFindOne = Candidate.findOne;
+  const origCandFindById = Candidate.findById;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
   const origAppInsertOne = CorporateLaunchpadApplication.collection.insertOne;
   const origAppFindById = CorporateLaunchpadApplication.findById;
@@ -240,6 +243,7 @@ test("corporateLaunchpadPaymentService.verifyPayment locks admin PricingModel pr
     paymentRepository.findPaymentByOrderId = origFindOrder;
     paymentService.verifyPayment = origVerify;
     Candidate.findOne = origCandFindOne;
+    Candidate.findById = origCandFindById;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
     CorporateLaunchpadApplication.collection.insertOne = origAppInsertOne;
     CorporateLaunchpadApplication.findById = origAppFindById;
@@ -255,6 +259,7 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
   const origFindOrder = paymentRepository.findPaymentByOrderId;
   const origVerify = paymentService.verifyPayment;
   const origCandFindOne = Candidate.findOne;
+  const origCandFindById = Candidate.findById;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
   const origSendEnrollmentEmail =
@@ -327,6 +332,7 @@ test("corporateLaunchpadPaymentService.verifyPayment handles idempotent retry, d
     paymentRepository.findPaymentByOrderId = origFindOrder;
     paymentService.verifyPayment = origVerify;
     Candidate.findOne = origCandFindOne;
+    Candidate.findById = origCandFindById;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
     LaunchpadEnrollment.findOne = origEnrollFindOne;
     enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEnrollmentEmail;
@@ -1040,5 +1046,252 @@ test("Corporate Launchpad list and profile pipelines and enrichLaunchpadEnrollme
     assert.strictEqual(fromCandidateFallback.candidate.studentId, "HS-STU-0099");
   } finally {
     LaunchpadEnrollment.aggregate = origAggregate;
+  }
+});
+
+test("Corporate Launchpad saves immutable per-enrollment commitment & registrationStartDate snapshots and isolates existing/legacy records", async () => {
+  const origFindOrder = paymentRepository.findPaymentByOrderId;
+  const origVerify = paymentService.verifyPayment;
+  const origCandFindOne = Candidate.findOne;
+  const origCandFindById = Candidate.findById;
+  const origAppFindOne = CorporateLaunchpadApplication.findOne;
+  const origAppInsertOne = CorporateLaunchpadApplication.collection.insertOne;
+  const origAppFindById = CorporateLaunchpadApplication.findById;
+  const origEnrollFindOne = LaunchpadEnrollment.findOne;
+  const origEnrollCreate = LaunchpadEnrollment.create;
+  const origCounterUpdate = LaunchpadEnrollmentCounter.findOneAndUpdate;
+  const origPricingFindOne = PricingModel.findOne;
+  const origFindSuccess = paymentRepository.findSuccessfulPayment;
+  const origAgg = LaunchpadEnrollment.aggregate;
+  const origFindDoc = enrollmentRepository.findLaunchpadEnrollmentDocById;
+  const origFindById = enrollmentRepository.findLaunchpadEnrollmentById;
+  const origUpdateById = enrollmentRepository.updateLaunchpadEnrollmentById;
+  const origUpdateReview = enrollmentRepository.updateApplicationReviewStatus;
+  const origSendEmail = enrollmentEmailService.sendEnrollmentConfirmationSafely;
+
+  try {
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = async () => {};
+    paymentRepository.findSuccessfulPayment = async () => null;
+
+    let currentCommitment = 30;
+    PricingModel.findOne = () => ({
+      lean: async () => ({
+        key: "CAREER_LAUNCHPAD",
+        price: 120000,
+        registrationCharge: 1000,
+        currency: "INR",
+        deploymentCommitment: currentCommitment,
+      }),
+    });
+
+    const userA = new mongoose.Types.ObjectId();
+    const candA = new mongoose.Types.ObjectId();
+    const appA = new mongoose.Types.ObjectId();
+    const payDateA = new Date("2026-12-01T09:15:00.000Z");
+
+    const enrollmentsStore = new Map();
+    let seqCounter = 10;
+
+    Candidate.findOne = async (q) => ({
+      _id: String(q.userId) === String(userA) ? candA : new mongoose.Types.ObjectId(),
+      userId: q.userId,
+    });
+    Candidate.findById = () => ({
+      select: () => ({
+        lean: async () => null,
+      }),
+    });
+
+    const quoteA = await corporateLaunchpadPaymentService.getPaymentQuote(userA);
+    assert.strictEqual(quoteA.deploymentCommitment, 30);
+
+    CorporateLaunchpadApplication.findOne = async ({ candidateId }) =>
+      String(candidateId) === String(candA) ? null : { _id: new mongoose.Types.ObjectId(), candidateId, applicationStatus: "SUBMITTED" };
+    CorporateLaunchpadApplication.collection.insertOne = async () => ({ insertedId: appA });
+    CorporateLaunchpadApplication.findById = async () => ({
+      _id: appA,
+      candidateId: candA,
+      applicationStatus: "SUBMITTED",
+    });
+
+    LaunchpadEnrollmentCounter.findOneAndUpdate = async () => ({ sequence: ++seqCounter });
+    LaunchpadEnrollment.findOne = async ({ applicationId }) =>
+      enrollmentsStore.get(String(applicationId)) || null;
+    LaunchpadEnrollment.create = async (data) => {
+      const saved = { ...data, _id: new mongoose.Types.ObjectId(), createdAt: data.createdAt || new Date() };
+      enrollmentsStore.set(String(data.applicationId), saved);
+      return saved;
+    };
+
+    // Student A registers when admin pricing = 30 days
+    paymentRepository.findPaymentByOrderId = async () => ({
+      userId: userA,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      paymentStatus: PAYMENT_STATUSES.PENDING,
+      razorpayOrderId: "order_A",
+      amount: 1000,
+    });
+    paymentService.verifyPayment = async () => ({
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+      razorpayOrderId: "order_A",
+      razorpayPaymentId: "pay_A",
+      paymentDate: payDateA,
+      amount: 1000,
+      createdAt: new Date("2026-11-30T00:00:00.000Z"),
+    });
+
+    await corporateLaunchpadPaymentService.verifyPayment(userA, {
+      razorpay_order_id: "order_A",
+      razorpay_payment_id: "pay_A",
+      razorpay_signature: "sig_A",
+    });
+
+    const enrollA = enrollmentsStore.get(String(appA));
+    assert.strictEqual(enrollA.deploymentCommitmentDays, 30);
+    assert.strictEqual(enrollA.timeCycleMode, "SNAPSHOT");
+    assert.strictEqual(new Date(enrollA.registrationStartDate).toISOString(), payDateA.toISOString());
+
+    // Admin updates global setting to 60 days; Student B registers without paymentDate -> uses createdAt
+    currentCommitment = 60;
+    const quoteB = await corporateLaunchpadPaymentService.getPaymentQuote(new mongoose.Types.ObjectId());
+    assert.strictEqual(quoteB.deploymentCommitment, 60);
+
+    const userB = new mongoose.Types.ObjectId();
+    const candB = new mongoose.Types.ObjectId();
+    const appB = new mongoose.Types.ObjectId();
+    Candidate.findOne = async () => ({ _id: candB, userId: userB });
+    CorporateLaunchpadApplication.findOne = async () => ({ _id: appB, candidateId: candB, applicationStatus: "SUBMITTED" });
+    paymentRepository.findPaymentByOrderId = async () => ({
+      userId: userB,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      paymentStatus: PAYMENT_STATUSES.PENDING,
+      razorpayOrderId: "order_B",
+      amount: 1000,
+    });
+    paymentService.verifyPayment = async () => ({
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+      razorpayOrderId: "order_B",
+      razorpayPaymentId: "pay_B",
+      paymentDate: null,
+      amount: 1000,
+      createdAt: new Date("2026-12-05T00:00:00.000Z"),
+    });
+
+    await corporateLaunchpadPaymentService.verifyPayment(userB, {
+      razorpay_order_id: "order_B",
+      razorpay_payment_id: "pay_B",
+      razorpay_signature: "sig_B",
+    });
+
+    const enrollB = enrollmentsStore.get(String(appB));
+    assert.strictEqual(enrollB.deploymentCommitmentDays, 60);
+    assert.strictEqual(enrollB.timeCycleMode, "SNAPSHOT");
+    assert.strictEqual(
+      new Date(enrollB.registrationStartDate).toISOString(),
+      new Date(enrollB.createdAt).toISOString()
+    );
+    assert.strictEqual(enrollA.deploymentCommitmentDays, 30, "Student A must retain 30-day snapshot");
+
+    // Admin updates global setting to 120 days + duplicate verification retry for Student A must NOT alter snapshot
+    currentCommitment = 120;
+    Candidate.findOne = async () => ({ _id: candA, userId: userA });
+    CorporateLaunchpadApplication.findOne = async () => ({ _id: appA, candidateId: candA, applicationStatus: "SUBMITTED" });
+    paymentRepository.findPaymentByOrderId = async () => ({
+      userId: userA,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+      razorpayOrderId: "order_A",
+      razorpayPaymentId: "pay_A",
+      paymentDate: new Date("2026-12-10T00:00:00.000Z"),
+    });
+
+    await corporateLaunchpadPaymentService.verifyPayment(userA, {
+      razorpay_order_id: "order_A",
+      razorpay_payment_id: "pay_A",
+      razorpay_signature: "sig_A",
+    });
+
+    assert.strictEqual(enrollA.deploymentCommitmentDays, 30);
+    assert.strictEqual(new Date(enrollA.registrationStartDate).toISOString(), payDateA.toISOString());
+    assert.strictEqual(enrollB.deploymentCommitmentDays, 60);
+
+    // Status transitions (ONGOING, COMPLETED, ONBOARDED, PENDING) and offline payments never overwrite snapshot fields
+    const docA = {
+      ...enrollA,
+      payments: [{ _id: new mongoose.Types.ObjectId(), amount: 1000, isOffline: false }],
+      async save() { return this; },
+    };
+    enrollmentRepository.findLaunchpadEnrollmentDocById = async () => docA;
+    enrollmentRepository.updateLaunchpadEnrollmentById = async (_id, set) => {
+      Object.assign(docA, set);
+      return docA;
+    };
+    enrollmentRepository.updateApplicationReviewStatus = async () => ({ _id: appA, reviewStatus: "ACCEPTED" });
+    enrollmentRepository.findLaunchpadEnrollmentById = async () => ({ ...docA });
+
+    await updateLaunchpadEnrollmentStatus(docA.enrollmentId, { status: "ONGOING" });
+    await recordLaunchpadOfflinePayment(docA.enrollmentId, {
+      amount: 119000,
+      date: "2026-12-12",
+      mode: "UPI / QR",
+      account: "Company UPI",
+    });
+    await updateLaunchpadEnrollmentStatus(docA.enrollmentId, { status: "ONBOARDED" });
+
+    assert.strictEqual(docA.deploymentCommitmentDays, 30);
+    assert.strictEqual(docA.timeCycleMode, "SNAPSHOT");
+    assert.strictEqual(new Date(docA.registrationStartDate).toISOString(), payDateA.toISOString());
+
+    // Repository projections include snapshot metadata while keeping legacy records unchanged
+    enrollmentRepository.findLaunchpadEnrollmentById = origFindById;
+    const capturedPipelines = [];
+    LaunchpadEnrollment.aggregate = async (pipeline) => {
+      capturedPipelines.push(pipeline);
+      if (pipeline.some((stage) => stage.$facet)) {
+        return [{ data: [docA], total: [{ count: 1 }] }];
+      }
+      return [docA];
+    };
+    await enrollmentRepository.getLaunchpadEnrollments({ page: 1, limit: 10, sortBy: "createdAt", sortOrder: "desc" });
+    await enrollmentRepository.findLaunchpadEnrollmentById(docA.enrollmentId);
+    const listProject = capturedPipelines[0].find((s) => s.$facet).$facet.data.find((s) => s.$project).$project;
+    const detailProject = capturedPipelines[1].find((s) => s.$project).$project;
+    assert.strictEqual(listProject.deploymentCommitmentDays, 1);
+    assert.strictEqual(listProject.registrationStartDate, 1);
+    assert.strictEqual(listProject.timeCycleMode, 1);
+    assert.strictEqual(detailProject.deploymentCommitmentDays, 1);
+    assert.strictEqual(detailProject.registrationStartDate, 1);
+    assert.strictEqual(detailProject.timeCycleMode, 1);
+
+    // Legacy enrollment without snapshot fields stays untagged by enrichLaunchpadEnrollment
+    const legacyEnriched = enrichLaunchpadEnrollment({
+      enrollmentId: "LPE-2026-0001",
+      status: "ONGOING",
+      startDate: "2026-11-26T00:00:00.000Z",
+      createdAt: "2026-11-25T00:00:00.000Z",
+      payments: [],
+    });
+    assert.strictEqual(legacyEnriched.deploymentCommitmentDays, undefined);
+    assert.strictEqual(legacyEnriched.registrationStartDate, undefined);
+    assert.strictEqual(legacyEnriched.timeCycleMode, undefined);
+  } finally {
+    paymentRepository.findPaymentByOrderId = origFindOrder;
+    paymentService.verifyPayment = origVerify;
+    Candidate.findOne = origCandFindOne;
+    Candidate.findById = origCandFindById;
+    CorporateLaunchpadApplication.findOne = origAppFindOne;
+    CorporateLaunchpadApplication.collection.insertOne = origAppInsertOne;
+    CorporateLaunchpadApplication.findById = origAppFindById;
+    LaunchpadEnrollment.findOne = origEnrollFindOne;
+    LaunchpadEnrollment.create = origEnrollCreate;
+    LaunchpadEnrollmentCounter.findOneAndUpdate = origCounterUpdate;
+    PricingModel.findOne = origPricingFindOne;
+    paymentRepository.findSuccessfulPayment = origFindSuccess;
+    LaunchpadEnrollment.aggregate = origAgg;
+    enrollmentRepository.findLaunchpadEnrollmentDocById = origFindDoc;
+    enrollmentRepository.findLaunchpadEnrollmentById = origFindById;
+    enrollmentRepository.updateLaunchpadEnrollmentById = origUpdateById;
+    enrollmentRepository.updateApplicationReviewStatus = origUpdateReview;
+    enrollmentEmailService.sendEnrollmentConfirmationSafely = origSendEmail;
   }
 });

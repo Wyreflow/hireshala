@@ -12,7 +12,12 @@ import PricingModel, {
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
 import CorporateLaunchpadApplication from "../models/corporateLaunchpadApplication.model.js";
-import LaunchpadEnrollment from "../../admin/enrollment-management/models/launchpad-enrollment.model.js";
+import LaunchpadEnrollment, {
+  LAUNCHPAD_TIME_CYCLE_MODES,
+  parseValidCommitmentDays,
+  resolveLaunchpadCommitmentDays,
+  resolveLaunchpadRegistrationStartDate,
+} from "../../admin/enrollment-management/models/launchpad-enrollment.model.js";
 import LaunchpadEnrollmentCounter from "../../admin/enrollment-management/models/launchpadEnrollmentCounter.model.js";
 import Payment from "../../payment/models/payment.model.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
@@ -91,6 +96,7 @@ const getCorporateLaunchpadFee = async () => {
     amount,
     remainingFee: Math.max(0, programPrice - amount),
     currency: pricing.currency || "INR",
+    deploymentCommitment: resolveLaunchpadCommitmentDays(pricing),
   };
 };
 
@@ -301,12 +307,30 @@ const autoCreateEnrollmentOnPayment = async (
   const existing = await LaunchpadEnrollment.findOne({ applicationId: application._id });
   if (existing) return existing;
 
-  // 3. Resolve current admin-configured program fee before creating the enrollment
-  //    so the student's totalFee is locked to the price at the time of enrollment.
-  let fee = { programFee: 0 };
+  // 3. Resolve current admin-configured program fee and deployment commitment
+  //    before creating the enrollment so the student's values are locked at registration.
+  let fee = { programFee: 0, deploymentCommitment: null };
   try {
     fee = await getCorporateLaunchpadFee();
-  } catch (_) {}
+  } catch (_) {
+    try {
+      const pricing = await PricingModel.findOne({
+        key: PRICING_KEYS.CAREER_LAUNCHPAD,
+      }).lean();
+      if (pricing) {
+        fee.deploymentCommitment = resolveLaunchpadCommitmentDays(pricing);
+      }
+    } catch (_) {}
+  }
+
+  const deploymentCommitmentDays =
+    parseValidCommitmentDays(fee?.deploymentCommitment) ??
+    resolveLaunchpadCommitmentDays(null);
+  const createdAt = new Date();
+  const registrationStartDate = resolveLaunchpadRegistrationStartDate({
+    paymentDate: paymentRecord?.paymentDate,
+    createdAt,
+  });
 
   // 4. Create the enrollment (status = PENDING — admin will approve)
   const enrollmentId = await generateEnrollmentId();
@@ -318,7 +342,13 @@ const autoCreateEnrollmentOnPayment = async (
     status: "PENDING",
     startDate: null,
     completedAt: null,
+    deploymentCommitmentDays,
+    registrationStartDate,
+    timeCycleMode: LAUNCHPAD_TIME_CYCLE_MODES.SNAPSHOT,
   };
+  if (!paymentRecord?.paymentDate) {
+    enrollmentPayload.createdAt = createdAt;
+  }
   if (Number.isFinite(Number(fee?.programFee)) && Number(fee.programFee) > 0) {
     enrollmentPayload.totalFee = Number(fee.programFee);
   }
@@ -329,7 +359,7 @@ const autoCreateEnrollmentOnPayment = async (
     candidate: candidateProfile,
     programName: "Corporate Launchpad",
     enrollmentId: enrollment.enrollmentId,
-    registrationDate: paymentRecord?.paymentDate || new Date(),
+    registrationDate: registrationStartDate,
     amountPaid: paymentRecord?.amount || 0,
     totalFee: fee.programFee,
     remainingAmount: Math.max(

@@ -280,6 +280,8 @@ export const getPlans = asyncHandler(async (req, res) => {
       price: 0,
       currency: "INR",
       billingPeriod: "monthly",
+      isActive: freePricing?.isActive !== false,
+      disabledDescription: freePricing?.disabledDescription || "",
       postsPerMonth: freePosts,
       visibilityDays: freeVisibility,
       applicationsPerPost: freeApps,
@@ -298,6 +300,8 @@ export const getPlans = asyncHandler(async (req, res) => {
       price: starterPrice,
       currency: "INR",
       billingPeriod: "per_post",
+      isActive: paidPricing?.isActive !== false,
+      disabledDescription: paidPricing?.disabledDescription || "",
       postsPerMonth: "unlimited",
       visibilityDays: starterVisibility,
       applicationsPerPost: starterApps,
@@ -406,6 +410,12 @@ export const getQuota = asyncHandler(async (req, res) => {
     planType: effPlan.planType,
     isQuotaDisabled: effPlan.isQuotaDisabled,
     disabledNote: effPlan.disabledNote,
+    isPaidServiceAvailable: paidPricing?.isActive !== false,
+    paidDisabledNote:
+      paidPricing?.isActive === false
+        ? paidPricing?.disabledDescription ||
+          "Starter job posting is currently unavailable."
+        : "",
     paidPrice: paidPriceStr,
     premiumPrice: paidPriceStr,
     month: now.getMonth(),

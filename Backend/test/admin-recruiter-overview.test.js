@@ -12,10 +12,17 @@ const { default: Internship } = await import("../src/modules/internship/models/i
 const { default: Application } = await import("../src/modules/application/models/application.model.js");
 const { default: Candidate } = await import("../src/modules/candidate/models/candidate.model.js");
 const { default: RecruiterAccessAction } = await import("../src/modules/admin/recruiter-management/models/recruiter-access-action.model.js");
-const { getRecruiterOverviewService } = await import(
+const {
+  getRecruiterOverviewService,
+  updateRecruiterCompanyService,
+  updateRecruiterProfileService,
+} = await import(
   "../src/modules/admin/recruiter-management/services/recruiter-overview.service.js"
 );
-const { getRecruiterOverviewController } = await import(
+const {
+  getRecruiterOverviewController,
+  updateRecruiterProfileController,
+} = await import(
   "../src/modules/admin/recruiter-management/controllers/recruiter-overview.controller.js"
 );
 const {
@@ -373,4 +380,181 @@ test("the controller returns the overview with a 200", async () => {
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.data.profile.firstName, "Sam");
   });
+});
+
+test("updateRecruiterProfileService and controller persist admin edits to that recruiter", async () => {
+  const recruiterId = oid();
+  let saved = false;
+  const recruiterDoc = {
+    _id: recruiterId,
+    firstName: "Old",
+    lastName: "Name",
+    personalEmail: "old@example.com",
+    contactNumber: "1111111111",
+    whatsappNumber: "1111111111",
+    designation: "HR",
+    employeeId: "EMP1",
+    workLocation: "Pune",
+    linkedinUrl: "",
+    userId: { email: "login@example.com" },
+    async save() {
+      saved = true;
+    },
+    toObject() {
+      return { ...this };
+    },
+  };
+
+  await withStubs(
+    [[Recruiter, "findById", () => ({ populate: async () => recruiterDoc })]],
+    async () => {
+      const res = {
+        statusCode: 0,
+        body: null,
+        status(code) {
+          this.statusCode = code;
+          return this;
+        },
+        json(payload) {
+          this.body = payload;
+          return this;
+        },
+      };
+      let error;
+      await updateRecruiterProfileController(
+        {
+          params: { recruiterId: String(recruiterId) },
+          validatedBody: {
+            firstName: "New",
+            lastName: "Recruiter",
+            personalEmail: "new@example.com",
+            contactNumber: "9876543210",
+            whatsappNumber: "9876543211",
+            designation: "Lead HR",
+            employeeId: "EMP99",
+            workLocation: "Bengaluru",
+            linkedinUrl: "https://linkedin.com/in/new-recruiter",
+          },
+        },
+        res,
+        (e) => {
+          error = e;
+        }
+      );
+
+      assert.equal(error, undefined);
+      assert.equal(saved, true);
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.data.profile.firstName, "New");
+      assert.equal(res.body.data.profile.workLocation, "Bengaluru");
+      assert.equal(recruiterDoc.contactNo, "9876543210");
+      assert.equal(recruiterDoc.whatsappNo, "9876543211");
+      assert.equal(recruiterDoc.location, "Bengaluru");
+    }
+  );
+});
+
+test("updateRecruiterCompanyService isolates shared/legacy company into a recruiter-specific record without mutating the shared company", async () => {
+  const recAId = oid();
+  const sharedCompanyId = oid();
+  const isolatedCompanyId = oid();
+  let sharedMutated = false;
+  let createdPayload = null;
+
+  const recADoc = {
+    _id: recAId,
+    companyId: sharedCompanyId,
+    companyName: "A1",
+    accountStatus: "approved",
+    async save() {},
+    toObject() {
+      return { ...this };
+    },
+  };
+
+  const sharedCompany = {
+    _id: sharedCompanyId,
+    organizationName: "A1",
+    officialEmail: "old@a1.com",
+    contactNumber: "9999999999",
+    location: "Pune",
+    verificationStatus: "verified",
+    createdBy: oid(),
+    createdByModel: "Recruiter",
+  };
+
+  await withStubs(
+    [
+      [Recruiter, "findById", async () => recADoc],
+      [Company, "findById", () => query(sharedCompany)],
+      [Recruiter, "exists", async () => ({ _id: oid() })],
+      [
+        Company,
+        "findByIdAndUpdate",
+        async () => {
+          sharedMutated = true;
+          return sharedCompany;
+        },
+      ],
+      [
+        Company,
+        "create",
+        async (doc) => {
+          createdPayload = doc;
+          return { ...doc, _id: isolatedCompanyId };
+        },
+      ],
+    ],
+    async () => {
+      const result = await updateRecruiterCompanyService(String(recAId), {
+        organizationName: "A1",
+        officialEmail: "recA@a1.com",
+      });
+
+      assert.equal(sharedMutated, false);
+      assert.equal(createdPayload.officialEmail, "recA@a1.com");
+      assert.equal(String(createdPayload.createdBy), String(recAId));
+      assert.equal(createdPayload.showInDirectory, false);
+      assert.equal(String(recADoc.companyId), String(isolatedCompanyId));
+      assert.equal(result.company.officialEmail, "recA@a1.com");
+      assert.equal(result.company.isListed, false);
+    }
+  );
+});
+
+test("getRecruiterOverviewService marks company.isListed true only for listed Partner Companies", async () => {
+  const recruiterId = oid();
+  const companyId = oid();
+
+  await withStubs(
+    overviewStubs({
+      recruiter: { _id: recruiterId, firstName: "A", lastName: "B", companyName: "Wyreflow", companyId },
+      company: { _id: companyId, organizationName: "Wyreflow", verificationStatus: "VERIFIED", showInDirectory: true },
+      jobs: [],
+      internships: [],
+      count: 0,
+      hired: [],
+      candidates: [],
+    }),
+    async () => {
+      const overview = await getRecruiterOverviewService(String(recruiterId));
+      assert.equal(overview.company.isListed, true);
+    }
+  );
+
+  await withStubs(
+    overviewStubs({
+      recruiter: { _id: recruiterId, firstName: "A", lastName: "B", companyName: "Wyreflow", companyId },
+      company: { _id: companyId, organizationName: "Wyreflow", verificationStatus: "PENDING", showInDirectory: true },
+      jobs: [],
+      internships: [],
+      count: 0,
+      hired: [],
+      candidates: [],
+    }),
+    async () => {
+      const overview = await getRecruiterOverviewService(String(recruiterId));
+      assert.equal(overview.company.isListed, false);
+    }
+  );
 });

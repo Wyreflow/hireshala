@@ -10,6 +10,7 @@ const {
   formatDateReadable,
   getEffectiveRecruiterPlan,
   assertMonthlyFreeLimitNotReached,
+  assertStarterServiceAvailable,
 } = await import("../src/modules/recruiter/helper/recruiterPlan.helper.js");
 
 const { updateRecruiterPlanSchema } = await import(
@@ -273,6 +274,29 @@ test("assertMonthlyFreeLimitNotReached enforces disabled, expired, and numeric l
         usedCount: 5,
       }),
     /Monthly free posting limit reached/
+  );
+
+  await assert.rejects(
+    () =>
+      assertMonthlyFreeLimitNotReached({
+        recruiter: { planConfig: { planType: "Default" } },
+        freePricing: { isActive: false, disabledDescription: "Free paused by admin" },
+        usedCount: 0,
+      }),
+    /Free paused by admin/
+  );
+
+  await assert.rejects(
+    () =>
+      assertStarterServiceAvailable({
+        findOne: ({ key }) => ({
+          lean: async () =>
+            key === "PAID_JOB_POST"
+              ? { key: "PAID_JOB_POST", isActive: false, disabledDescription: "Starter paused by admin" }
+              : null,
+        }),
+      }),
+    (err) => err.statusCode === 403 && err.code === "SERVICE_UNAVAILABLE"
   );
 });
 

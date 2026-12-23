@@ -4,6 +4,7 @@ import PricingModel, { PRICING_KEYS } from "../models/pricing-model.model.js";
 import ApiResponse from "../../../../utils/apiResponse.util.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import asyncHandler from "../../../../utils/asyncHandler.util.js";
+import { invalidatePricingCache } from "../../../../utils/responseCache.util.js";
 
 /* =========================================================================
    STATISTICS
@@ -231,6 +232,7 @@ export const getPricingModelByIdController = asyncHandler(async (req, res) => {
 
 export const createPricingModelController = asyncHandler(async (req, res) => {
   const newPricingModel = await PricingModel.create(req.validatedBody);
+  await invalidatePricingCache();
 
   return res.status(201).json(
     new ApiResponse(201, newPricingModel, "Pricing model created successfully.")
@@ -257,6 +259,8 @@ export const updatePricingModelController = asyncHandler(async (req, res) => {
   if (!updatedPricing) {
     throw new ApiError(404, "Pricing model not found");
   }
+
+  await invalidatePricingCache();
 
   return res.status(200).json(
     new ApiResponse(200, updatedPricing, "Pricing model updated successfully.")
