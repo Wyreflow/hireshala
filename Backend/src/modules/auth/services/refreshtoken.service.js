@@ -14,6 +14,7 @@ import {
   getRefreshToken,
   storeRefreshToken,
   deleteRefreshToken,
+  isRefreshTokenRevoked,
 } from "../../../utils/refreshTokenRedis.util.js";
 
 import ROLES from "../../../constants/roles.constant.js";
@@ -128,10 +129,33 @@ const handleAdminRefreshToken = async (
 /**
  * Verify regular user refresh token and generate new tokens.
  */
-const handleUserRefreshToken = async (user, refreshToken) => {
-  const storedRefreshToken = await getRefreshToken(
-    user._id.toString(),
+const handleUserRefreshToken = async (user, refreshToken, decoded) => {
+  const userId = user._id.toString();
+  const persistentSession = [ROLES.STUDENT, ROLES.CANDIDATE].includes(
+    user.role,
   );
+  const storedRefreshToken = await getRefreshToken(userId);
+
+  if (persistentSession) {
+    if (await isRefreshTokenRevoked(userId, decoded?.iat)) {
+      throw new ApiError(
+        401,
+        "Refresh token expired or not found",
+        "REFRESH_TOKEN_INVALID",
+      );
+    }
+
+    const newAccessToken = generateAccessToken(user);
+    if (!storedRefreshToken || storedRefreshToken === refreshToken) {
+      await storeRefreshToken(userId, refreshToken, { persistent: true });
+    }
+
+    return {
+      accessToken: newAccessToken,
+      refreshToken,
+      persistentSession: true,
+    };
+  }
 
   if (!storedRefreshToken) {
     throw new ApiError(
@@ -142,7 +166,7 @@ const handleUserRefreshToken = async (user, refreshToken) => {
   }
 
   if (storedRefreshToken !== refreshToken) {
-    await deleteRefreshToken(user._id.toString());
+    await deleteRefreshToken(userId);
     throw new ApiError(
       401,
       "Invalid refresh token",
@@ -153,17 +177,14 @@ const handleUserRefreshToken = async (user, refreshToken) => {
   const newAccessToken = generateAccessToken(user);
   const newRefreshToken = generateRefreshToken(user);
 
-  const persistentSession = [ROLES.STUDENT, ROLES.CANDIDATE].includes(
-    user.role,
-  );
-  await storeRefreshToken(user._id.toString(), newRefreshToken, {
-    persistent: persistentSession,
+  await storeRefreshToken(userId, newRefreshToken, {
+    persistent: false,
   });
 
   return {
     accessToken: newAccessToken,
     refreshToken: newRefreshToken,
-    persistentSession,
+    persistentSession: false,
   };
 };
 
@@ -242,6 +263,16 @@ export const refreshTokenService = async (refreshToken) => {
       throw error;
     }
   }
+  if (user.passwordChangedAt && decoded?.iat) {
+    const changedAtSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+    if (decoded.iat < changedAtSec) {
+      throw new ApiError(
+        401,
+        "Password was recently changed. Please log in again.",
+        "PASSWORD_CHANGED",
+      );
+    }
+  }
   if (
     user.role === ROLES.ADMIN ||
     user.role === ROLES.SUB_ADMIN
@@ -253,5 +284,5 @@ export const refreshTokenService = async (refreshToken) => {
     );
   }
 
-  return handleUserRefreshToken(user, refreshToken);
+  return handleUserRefreshToken(user, refreshToken, decoded);
 };

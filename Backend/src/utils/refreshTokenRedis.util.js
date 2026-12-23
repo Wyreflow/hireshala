@@ -4,6 +4,7 @@ import env from "../config/env.config.js";
 
 const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days
 const memoryTokens = new Map();
+const memoryRevokedAt = new Map();
 
 /**
  * Generate Redis key for a user's refresh token.
@@ -13,6 +14,10 @@ const memoryTokens = new Map();
  */
 const getRefreshTokenKey = (userId) => {
   return `auth:refresh-token:${userId}`;
+};
+
+const getRefreshRevokedKey = (userId) => {
+  return `auth:refresh-revoked:${userId}`;
 };
 
 const getValidMemoryRecord = (userId) => {
@@ -53,6 +58,7 @@ export const storeRefreshToken = async (
   refreshToken,
   { persistent = false } = {},
 ) => {
+  memoryRevokedAt.delete(userId);
   const redis = getRedisClient();
 
   if (!redis?.isOpen) {
@@ -68,6 +74,9 @@ export const storeRefreshToken = async (
       await redis.set(key, refreshToken, {
         EX: REFRESH_TOKEN_TTL,
       });
+    }
+    if (typeof redis.del === "function") {
+      await redis.del(getRefreshRevokedKey(userId)).catch(() => {});
     }
   } catch {
     setMemoryToken(userId, refreshToken, { persistent });
@@ -109,6 +118,45 @@ export const deleteRefreshToken = async (userId) => {
   } catch (err) {
     // Ignore error
   }
+};
+
+export const revokeUserRefreshTokens = async (userId) => {
+  const revokedAtSec = Math.floor(Date.now() / 1000);
+  memoryRevokedAt.set(userId, revokedAtSec);
+  await deleteRefreshToken(userId);
+
+  const redis = getRedisClient();
+  if (!redis?.isOpen) {
+    return;
+  }
+
+  try {
+    await redis.set(getRefreshRevokedKey(userId), String(revokedAtSec));
+  } catch {
+    // Ignore error and retain in-memory revocation timestamp
+  }
+};
+
+export const isRefreshTokenRevoked = async (userId, issuedAtSec) => {
+  if (typeof issuedAtSec !== "number" || !Number.isFinite(issuedAtSec)) {
+    return false;
+  }
+
+  let revokedAtSec = memoryRevokedAt.get(userId) ?? null;
+  const redis = getRedisClient();
+  if (redis?.isOpen) {
+    try {
+      const raw = await redis.get(getRefreshRevokedKey(userId));
+      const parsed = raw !== null ? Number(raw) : NaN;
+      if (Number.isFinite(parsed)) {
+        revokedAtSec = revokedAtSec !== null ? Math.max(revokedAtSec, parsed) : parsed;
+      }
+    } catch {
+      // Fall back to in-memory revocation timestamp
+    }
+  }
+
+  return revokedAtSec !== null && issuedAtSec <= revokedAtSec;
 };
 
 /**
