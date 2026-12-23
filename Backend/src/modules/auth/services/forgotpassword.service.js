@@ -30,7 +30,14 @@ export const forgotPasswordService = async (email) => {
     throw new ApiError(404, "Email is not registered");
   }
 
-  // Allow eligible Google-authenticated candidate accounts; block non-candidate Google accounts.
+  if (user.isActive === false) {
+    throw new ApiError(
+      403,
+      "Your account has been disabled. Please contact support.",
+    );
+  }
+
+  // Prevent Google users from resetting password
   if (user.provider === "GOOGLE") {
     if (!CANDIDATE_ROLES.has(user.role)) {
       throw new ApiError(
