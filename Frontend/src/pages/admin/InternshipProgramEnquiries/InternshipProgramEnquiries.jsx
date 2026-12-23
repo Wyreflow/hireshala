@@ -35,6 +35,7 @@ const parseAdditionalDetails = (text) => {
 const formatEnquiries = (enquiries) => enquiries.map((enquiry, index) => {
   const createdAt = enquiry.createdAt ? new Date(enquiry.createdAt) : null;
   const parsed = parseAdditionalDetails(enquiry.messageDescription);
+  const hasStructuredDetails = Object.keys(parsed).length > 0;
 
   return {
     id: enquiry._id,
@@ -64,7 +65,11 @@ const formatEnquiries = (enquiries) => enquiries.map((enquiry, index) => {
     resolvedAt: enquiry.resolvedAt || null,
     pendingDays: calculatePendingDays(enquiry),
     status: displayStatus(enquiry.status),
-    description: parsed['Question'] || enquiry.messageDescription || enquiry.querySummary || '',
+    description:
+      parsed['Question'] ||
+      (hasStructuredDetails
+        ? 'N/A'
+        : enquiry.messageDescription || enquiry.querySummary || 'N/A'),
   };
 });
 
