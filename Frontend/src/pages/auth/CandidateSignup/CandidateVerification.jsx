@@ -115,7 +115,7 @@ export default function CandidateVerification() {
     };
 
     void sendInitialOtp();
-  }, [email, location?.state?.fromSignup]);
+  }, [email, location?.state?.fromSignup, setOtpExpiry, setResendCountdown]);
 
   const handlePaste = (e) => {
     e.preventDefault();

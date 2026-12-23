@@ -78,7 +78,7 @@ const renderRecruiterForm = async (profileOverrides = {}, props = {}) => {
   return { onSubmitSuccess };
 };
 
-const changeIdAndSubmit = (idType, idNumber, buttonLabel = /save & finish/i) => {
+const changeIdAndSubmit = (idType, idNumber, buttonLabel = /save & continue/i) => {
   fireEvent.change(screen.getByLabelText(/government id type/i), {
     target: { value: idType },
   });
@@ -98,7 +98,7 @@ describe("RecruiterForm government ID validation", () => {
 
   it("blocks submission for invalid Aadhaar format and submits normalized Aadhaar masked in callback", async () => {
     recruiterProfileInfo.mockResolvedValue({ success: true });
-    const { onSubmitSuccess } = await renderRecruiterForm({}, { isManagedPortal: true });
+    const { onSubmitSuccess } = await renderRecruiterForm({}, { isManagedPortal: false });
 
     changeIdAndSubmit("Aadhaar Card", "034567890124");
     expect(
@@ -123,12 +123,12 @@ describe("RecruiterForm government ID validation", () => {
   it("auto-uppercases PAN input, allows masked Aadhaar prefill, and shows backend field errors inline", async () => {
     const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
     recruiterProfileInfo.mockResolvedValueOnce({ success: true });
-    await renderRecruiterForm({ idNumber: "XXXX XXXX 0124" }, { isManagedPortal: true });
+    await renderRecruiterForm({ idNumber: "XXXX XXXX 0124" }, { isManagedPortal: false });
 
     changeIdAndSubmit("Aadhaar Card", undefined);
     await waitFor(() => expect(recruiterProfileInfo).toHaveBeenCalledTimes(1));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /save & finish/i })).toBeEnabled()
+      expect(screen.getByRole("button", { name: /save & continue/i })).toBeEnabled()
     );
 
     recruiterProfileInfo.mockResolvedValueOnce({
@@ -151,10 +151,10 @@ describe("RecruiterForm government ID validation", () => {
     recruiterProfileInfo.mockResolvedValue({ success: true });
     const { onSubmitSuccess } = await renderRecruiterForm(
       { governmentIdType: "", idNumber: "" },
-      { isManagedPortal: true }
+      { isManagedPortal: false }
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /save & finish/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
 
     await waitFor(() =>
       expect(recruiterProfileInfo).toHaveBeenCalledWith(
@@ -199,11 +199,13 @@ describe("RecruiterForm workLocation validation", () => {
   it("rejects numeric-only values in Work Location", async () => {
     mockGet.mockResolvedValue({ data: { data: {} } });
 
-    render(<RecruiterForm isManagedPortal />);
+    render(<RecruiterForm isManagedPortal={false} />);
 
-    const workLocationInput = screen.getByLabelText(/work location/i);
+    const workLocationInput = await screen.findByLabelText(/work location/i);
+    fireEvent.focus(workLocationInput);
     fireEvent.change(workLocationInput, { target: { value: "123456" } });
     fireEvent.blur(workLocationInput);
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
 
     expect(
       await screen.findByText(/work location must contain valid alphabetic characters/i)

@@ -27,7 +27,13 @@ describe("internshipProgramPayment service", () => {
 
     expect(postMock).toHaveBeenCalledWith(
       "/premium/internship-program/payment/order",
-      details
+      {
+        fullName: "Aarav Kumar",
+        mobile: "9876543210",
+        email: "aarav@example.com",
+        profile: "Cloud Engineering",
+        candidateType: "Student",
+      }
     );
   });
 });

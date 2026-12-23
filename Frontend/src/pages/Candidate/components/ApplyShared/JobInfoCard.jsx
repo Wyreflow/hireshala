@@ -1,3 +1,4 @@
+import HireshalaLogo from "../../../../assets/webp/correct_hireshala_logo.webp";
 import { formatLocation } from "../../../../utils/helper/opportunityFormatter";
 import { resolveCompanyLogo as resolveSharedCompanyLogo } from "../../../../utils/helper/companyLogoMapper";
 

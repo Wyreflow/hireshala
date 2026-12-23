@@ -5,11 +5,9 @@ import {
     CheckCircle2,
     ArrowRight,
   } from "lucide-react";
-  import { useNavigate } from "react-router-dom";
   import useProgramPricing from "../../../../hooks/useProgramPricing";
   import usePremiumOpportunityPrice from "../../../../hooks/usePremiumOpportunityPrice";
   const ForCandidates = () => {
-    const navigate = useNavigate();
     const { premiumOpportunity, careerSupport } = useProgramPricing();
 
     // The fee the admin has set. Empty while it is loading or switched off,

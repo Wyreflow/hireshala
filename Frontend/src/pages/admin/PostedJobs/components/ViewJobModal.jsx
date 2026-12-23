@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { normalizeResponsibilities } from '../../../../components/Common_ui/RichTextContent';
+import { normalizeResponsibilities } from '../../../../components/Common_ui/richTextUtils';
 import OpportunityViewModal from '../../../../components/admin/common/OpportunityViewModal';
 import { getExpiredDeadlineNote } from '../../../../components/admin/common/opportunityStatusTabs';
 import useAdminApplicants from '../../../../hooks/useAdminApplicants';

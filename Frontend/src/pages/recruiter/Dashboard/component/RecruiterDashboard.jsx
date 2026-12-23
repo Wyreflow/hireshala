@@ -232,7 +232,7 @@ const RecruiterDashboard = () => {
         setIsRefreshing(false);
       }
     }
-  }, [isManagedPortal]);
+  }, [isManagedPortal, mountedRef]);
 
   const syncDashboard = useCallback(
     (opts) => fetchDashboardData(false, opts),

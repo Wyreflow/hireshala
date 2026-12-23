@@ -294,21 +294,29 @@ export default function NotificationDrawer({
   useEffect(() => {
     if (!isOpen) return;
 
-    if (!isApiDriven) {
-      const dataToUse = customNotifications || notificationsMock;
-      const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
-        ...item,
-        unread: item.unread ?? true,
-      }));
-      setNotifications(formattedMock);
-      setUnreadCount(formattedMock.filter((n) => n.unread).length);
-      setTotalCount(formattedMock.length);
-      setLoading(false);
-      return;
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (!isApiDriven) {
+        const dataToUse = customNotifications || notificationsMock;
+        const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
+          ...item,
+          unread: item.unread ?? true,
+        }));
+        setNotifications(formattedMock);
+        setUnreadCount(formattedMock.filter((n) => n.unread).length);
+        setTotalCount(formattedMock.length);
+        setLoading(false);
+        return;
+      }
 
-    void fetchNotifications(activeTab);
-    void fetchUnreadCount();
+      void fetchNotifications(activeTab);
+      void fetchUnreadCount();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [isOpen, activeTab, isApiDriven, customNotifications, fetchNotifications, fetchUnreadCount]);
 
   const handleCardClick = async (item) => {
@@ -365,31 +373,36 @@ export default function NotificationDrawer({
     return notifications;
   }, [notifications, activeTab]);
 
+  if (isOpen && !shouldRender) {
+    setShouldRender(true);
+    setIsVisible(false);
+  }
+
   useEffect(() => {
     let timer;
 
     if (isOpen) {
-      setShouldRender(true);
-      setIsVisible(false);
-
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           setIsVisible(true);
         });
       });
+      return () => cancelAnimationFrame(frame);
     } else {
-      setIsVisible(false);
+      const hideTimer = setTimeout(() => {
+        setIsVisible(false);
+      }, 0);
 
       timer = setTimeout(() => {
         setShouldRender(false);
       }, 1200);
+      return () => {
+        clearTimeout(hideTimer);
+        if (timer) {
+          clearTimeout(timer);
+        }
+      };
     }
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
   }, [isOpen]);
 
   // Close on Escape key press

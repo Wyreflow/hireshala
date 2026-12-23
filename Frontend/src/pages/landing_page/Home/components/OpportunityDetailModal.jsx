@@ -1,4 +1,4 @@
-import React, { useEffect, useState, lazy, Suspense } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CompanyLogo from '../../../../features/internships/components/CompanyLogo';
 import { formatPackageStr, cleanText, formatArrayText } from '../../../../utils/helper/detailsDataHelper';
@@ -82,8 +82,13 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
   // API Call to fetch complete opportunity details when modal opens
   useEffect(() => {
     if (!isOpen || !opportunity) {
-      setFullData(null);
-      return;
+      let active = true;
+      void Promise.resolve().then(() => {
+        if (active) setFullData(null);
+      });
+      return () => {
+        active = false;
+      };
     }
 
     const targetId = opportunity._id || opportunity.id || opportunity.slug;
@@ -98,13 +103,21 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
     const categoryType = isJobType ? "job" : "internship";
     const initialFormatted = buildOpportunityObject(opportunity, targetId, categoryType);
-    setFullData(initialFormatted);
+    let isMounted = true;
+    void Promise.resolve().then(() => {
+      if (isMounted) setFullData(initialFormatted);
+    });
 
-    if (!targetId) return;
+    if (!targetId) {
+      return () => {
+        isMounted = false;
+      };
+    }
 
     const fetchFn = isJobType ? getPublicJobById : getPublicInternshipById;
     fetchFn(targetId)
       .then((res) => {
+        if (!isMounted) return;
         const rawObj = res?.data?.data?.job || res?.data?.data?.internship || res?.data?.data || res?.data;
         if (res?.success && rawObj) {
           const fullFormatted = buildOpportunityObject(rawObj, targetId, categoryType);
@@ -114,6 +127,10 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
       .catch((err) => {
         console.error("Error fetching opportunity detail in modal:", err);
       });
+
+    return () => {
+      isMounted = false;
+    };
   }, [isOpen, opportunity, type]);
 
   if (!isOpen || !opportunity) {
@@ -315,63 +332,6 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             strokeLinecap="round"
             strokeLinejoin="round"
             d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0112 20.055a11.952 11.952 0 01-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"
-          />
-        </svg>
-      )
-    }
-  ];
-
-  const defaultHiringHighlights = [
-    {
-      title: "Fast Hiring",
-      icon: (
-        <svg
-          className="w-4.5 h-4.5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M13 10V3L4 14h7v7l9-11h-7z"
-          />
-        </svg>
-      )
-    },
-    {
-      title: "Immediate Joiners",
-      icon: (
-        <svg
-          className="w-4.5 h-4.5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      )
-    },
-    {
-      title: "Career Growth",
-      icon: (
-        <svg
-          className="w-4.5 h-4.5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
           />
         </svg>
       )

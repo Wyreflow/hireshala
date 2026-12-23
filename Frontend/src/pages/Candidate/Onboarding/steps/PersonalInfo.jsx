@@ -157,48 +157,56 @@ function PersonalInfo() {
   useEffect(() => {
     if (isProfileLoading || profileError) return;
 
-    const personal = profile.personal || {};
-    const current = personal.currentAddress || {};
-    const permanent = personal.permanentAddress || {};
-    let dobStr = "";
-    if (personal.dateOfBirth) {
-      try {
-        dobStr = new Date(personal.dateOfBirth).toISOString().split("T")[0];
-      } catch {
-        dobStr = String(personal.dateOfBirth).slice(0, 10);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const personal = profile.personal || {};
+      const current = personal.currentAddress || {};
+      const permanent = personal.permanentAddress || {};
+      let dobStr = "";
+      if (personal.dateOfBirth) {
+        try {
+          dobStr = new Date(personal.dateOfBirth).toISOString().split("T")[0];
+        } catch {
+          dobStr = String(personal.dateOfBirth).slice(0, 10);
+        }
       }
-    }
 
-    setFormData((prev) => {
-      const updated = {
-        ...prev,
-        firstName: profile.firstName,
-        lastName: profile.lastName,
-        email: profile.email,
-        gender: personal.gender || prev.gender || "",
-        contactNumber: personal.contactNumber || prev.contactNumber || "",
-        whatsappNumber: personal.whatsappNumber || prev.whatsappNumber || "",
-        sameAsContact: Boolean(
-          personal.contactNumber &&
-            personal.contactNumber === personal.whatsappNumber
-        ),
-        dob: dobStr || prev.dob || "",
-        currentState: current.state || prev.currentState || "",
-        currentCity: current.city || prev.currentCity || "",
-        currentPin: current.pincode || prev.currentPin || "",
-        currentAddress: current.addressLine1 || prev.currentAddress || "",
-        permanentState: permanent.state || prev.permanentState || "",
-        permanentCity: permanent.city || prev.permanentCity || "",
-        permanentPin: permanent.pincode || prev.permanentPin || "",
-        permanentAddress: permanent.addressLine1 || prev.permanentAddress || "",
-        sameAsCurrent:
-          permanent.sameAsCurrent !== undefined
-            ? permanent.sameAsCurrent
-            : prev.sameAsCurrent,
-      };
-      formDataStorage.save(STORAGE_KEY, updated);
-      return updated;
+      setFormData((prev) => {
+        const updated = {
+          ...prev,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          email: profile.email,
+          gender: personal.gender || prev.gender || "",
+          contactNumber: personal.contactNumber || prev.contactNumber || "",
+          whatsappNumber: personal.whatsappNumber || prev.whatsappNumber || "",
+          sameAsContact: Boolean(
+            personal.contactNumber &&
+              personal.contactNumber === personal.whatsappNumber
+          ),
+          dob: dobStr || prev.dob || "",
+          currentState: current.state || prev.currentState || "",
+          currentCity: current.city || prev.currentCity || "",
+          currentPin: current.pincode || prev.currentPin || "",
+          currentAddress: current.addressLine1 || prev.currentAddress || "",
+          permanentState: permanent.state || prev.permanentState || "",
+          permanentCity: permanent.city || prev.permanentCity || "",
+          permanentPin: permanent.pincode || prev.permanentPin || "",
+          permanentAddress: permanent.addressLine1 || prev.permanentAddress || "",
+          sameAsCurrent:
+            permanent.sameAsCurrent !== undefined
+              ? permanent.sameAsCurrent
+              : prev.sameAsCurrent,
+        };
+        formDataStorage.save(STORAGE_KEY, updated);
+        return updated;
+      });
     });
+
+    return () => {
+      active = false;
+    };
   }, [profile, isProfileLoading, profileError]);
 
   useEffect(() => {

@@ -48,16 +48,14 @@ const summaryInput = () =>
   screen.getByPlaceholderText("Briefly tell us what you need help with");
 const messageInput = () =>
   screen.getByPlaceholderText("Describe your issue in 200 to 500 characters...");
-const VALID_MESSAGE =
-  "The upload button does nothing when I try attaching my PDF resume from mobile or desktop browser, and no error message is shown after selecting the file for my candidate profile application.".padEnd(
-    210,
-    "."
-  );
 const submitBtn = () =>
   screen.getByRole("button", { name: /submit support request/i });
 
 const waitForPrefill = () =>
   waitFor(() => expect(nameInput()).toHaveValue("Asha Verma"));
+
+const VALID_MESSAGE =
+  "The upload button does nothing when I try to upload my resume. ".repeat(4).trim();
 
 const fillRest = async (user) => {
   await user.type(subjectInput(), "Technical Issue");
