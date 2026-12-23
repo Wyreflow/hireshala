@@ -1,7 +1,11 @@
 import ApiError from "../../../utils/apiError.util.js";
 import logger from "../../../config/logger.config.js";
+import { STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import { emitNotificationCreated } from "../events/notification.events.js";
 import * as notificationRepository from "../repositories/notification.repository.js";
+
+const isStudentUser = (user) =>
+  STUDENT_ROLES.includes(String(user?.role || "").toLowerCase());
 
 const getUserId = (user) => user?._id || user?.id;
 
@@ -13,6 +17,7 @@ export const createNotificationServices = ({
   createNotification: async (notificationData) => {
     try {
       const notification = await repository.createNotification(notificationData);
+      await repository.pruneStudentNotifications(notification.recipient);
 
       emitCreated(notification);
 
@@ -41,13 +46,21 @@ export const createNotificationServices = ({
       throw new ApiError(401, "Unauthorized access.");
     }
 
-    const [notifications, total] = await Promise.all([
-      repository.findNotificationsByRecipient(recipient, filters),
-      repository.countNotificationsByRecipient(recipient, filters),
-    ]);
+    const isStudent = isStudentUser(user);
+    if (isStudent) {
+      await repository.pruneStudentNotifications(recipient);
+    }
 
     const page = filters.page || 1;
-    const limit = filters.limit || 20;
+    const limit = isStudent
+      ? Math.min(filters.limit || 5, 5)
+      : filters.limit || 20;
+    const queryFilters = isStudent ? { ...filters, limit } : filters;
+
+    const [notifications, total] = await Promise.all([
+      repository.findNotificationsByRecipient(recipient, queryFilters),
+      repository.countNotificationsByRecipient(recipient, queryFilters),
+    ]);
 
     return {
       notifications,
@@ -65,6 +78,10 @@ export const createNotificationServices = ({
 
     if (!recipient) {
       throw new ApiError(401, "Unauthorized access.");
+    }
+
+    if (isStudentUser(user)) {
+      await repository.pruneStudentNotifications(recipient);
     }
 
     return await repository.getUnreadCount(recipient);

@@ -12,7 +12,7 @@ const { default: Session } = await import(
   "../src/modules/admin/settings/models/session.model.js"
 );
 const { default: ROLES } = await import("../src/constants/roles.constant.js");
-const { generateRefreshToken } = await import("../src/utils/jwt.util.js");
+const { generateRefreshToken, verifyToken } = await import("../src/utils/jwt.util.js");
 const { refreshTokenService } = await import(
   "../src/modules/auth/services/refreshtoken.service.js"
 );
@@ -22,6 +22,22 @@ const sha256 = (value) =>
 
 test("Session schema hides refreshTokenHash by default so refresh must opt in with select", () => {
   assert.equal(Session.schema.path("refreshTokenHash").options.select, false);
+});
+
+test("student refresh tokens have no fixed expiry while recruiter tokens retain their expiry", () => {
+  for (const role of [ROLES.STUDENT, ROLES.CANDIDATE]) {
+    const token = generateRefreshToken({
+      _id: "64b000000000000000000010",
+      role,
+    });
+    assert.equal(verifyToken(token).exp, undefined);
+  }
+
+  const recruiterToken = generateRefreshToken({
+    _id: "64b000000000000000000011",
+    role: ROLES.RECRUITER,
+  });
+  assert.ok(verifyToken(recruiterToken).exp > Math.floor(Date.now() / 1000));
 });
 
 test("refreshTokenService selects +refreshTokenHash and rotates admin/sub-admin tokens", async () => {
