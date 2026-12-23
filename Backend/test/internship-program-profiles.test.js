@@ -53,78 +53,106 @@ const withStubs = async (stubs, run) => {
   }
 };
 
-const orderStubs = (updateOne) => [
+const validEnrollmentDetails = {
+  fullName: "Aarav Kumar",
+  email: "aarav@example.com",
+  mobile: "9876543210",
+  profile: "Full-Stack Web Development",
+  candidateType: "Fresher",
+  agreed: true,
+};
+
+const orderStubs = (captureOrder) => [
   [Candidate, "findOne", async () => ({ _id: candidateId, userId })],
   [paymentRepository, "findSuccessfulPayment", async () => null],
-  [PricingModel, "findOne", () => ({ lean: async () => ({ price: 50000, currency: "INR" }) })],
-  [paymentService, "createPaymentOrder", async () => ({ id: "order_1", amount: 5000000, currency: "INR" })],
-  [Payment, "updateOne", updateOne],
+  [PricingModel, "findOne", () => ({ lean: async () => ({
+    price: 50000,
+    currency: "INR",
+    profiles: [{ profileName: "Full-Stack Web Development", isActive: true }],
+  }) })],
+  [paymentService, "createPaymentOrder", async (payload) => {
+    captureOrder(payload);
+    return { id: "order_1", amount: 5000000, currency: "INR" };
+  }],
 ];
 
-test("cleanInternshipSelection keeps plain text and drops anything else", () => {
-  assert.deepEqual(cleanInternshipSelection({ profile: "  Data Science  ", candidateType: "Student" }), {
-    selectedProfile: "Data Science",
-    selectedCandidateType: "Student",
-  });
-  assert.deepEqual(cleanInternshipSelection({ profile: { $ne: "" }, candidateType: 5 }), {
-    selectedProfile: null,
-    selectedCandidateType: null,
-  });
-  assert.deepEqual(cleanInternshipSelection(undefined), {
-    selectedProfile: null,
-    selectedCandidateType: null,
-  });
-  assert.equal(cleanInternshipSelection({ profile: "x".repeat(400) }).selectedProfile.length, 150);
+test("cleanInternshipSelection validates required payment details and canonicalizes stored values", () => {
+  assert.deepEqual(
+    cleanInternshipSelection(
+      { ...validEnrollmentDetails, fullName: "  Aarav Kumar  ", email: " AARAV@Example.com " },
+      ["Full-Stack Web Development"]
+    ),
+    {
+      payerName: "Aarav Kumar",
+      payerEmail: "aarav@example.com",
+      payerMobile: "9876543210",
+      selectedProfile: "Full-Stack Web Development",
+      selectedCandidateType: "Fresher",
+    }
+  );
+  assert.throws(
+    () => cleanInternshipSelection({ ...validEnrollmentDetails, candidateType: "" }, []),
+    /Candidate type is required/i
+  );
+  assert.throws(
+    () => cleanInternshipSelection({ ...validEnrollmentDetails, profile: "Unknown profile" }, ["Full-Stack Web Development"]),
+    /active internship profile/i
+  );
 });
 
-test("creating the order remembers the chosen profile, and still charges only the admin price", async () => {
-  const updates = [];
+test("creating the order records required candidate details and still charges only the admin price", async () => {
+  let recordedOrder;
 
   const order = await withStubs(
-    orderStubs(async (filter, update) => {
-      updates.push({ filter, update });
+    orderStubs((payload) => {
+      recordedOrder = payload;
     }),
     () =>
       internshipProgramPaymentService.createOrder(userId, {
-        profile: "Full-Stack Web Development",
-        candidateType: "Fresher",
+        ...validEnrollmentDetails,
         amount: 1,
       })
   );
 
   // The price is decided by the server, whatever the form sent.
   assert.equal(order.amountInRupees, 50000);
-  assert.equal(updates.length, 1);
-  assert.deepEqual(updates[0].filter, { razorpayOrderId: "order_1", userId });
-  assert.deepEqual(updates[0].update, {
-    $set: { selectedProfile: "Full-Stack Web Development", selectedCandidateType: "Fresher" },
-  });
+  assert.equal(recordedOrder.payerName, "Aarav Kumar");
+  assert.equal(recordedOrder.payerEmail, "aarav@example.com");
+  assert.equal(recordedOrder.payerMobile, "9876543210");
+  assert.equal(recordedOrder.selectedProfile, "Full-Stack Web Development");
+  assert.equal(recordedOrder.selectedCandidateType, "Fresher");
 });
 
-test("an order with no choice sent saves nothing extra", async () => {
+test("an order with missing details is rejected before creating the payment order", async () => {
   let called = false;
 
-  const order = await withStubs(
-    orderStubs(async () => {
+  await assert.rejects(
+    withStubs(
+    orderStubs(() => {
       called = true;
     }),
-    () => internshipProgramPaymentService.createOrder(userId)
+    () => internshipProgramPaymentService.createOrder(userId, {
+      ...validEnrollmentDetails,
+      candidateType: "",
+    })
+    ),
+    /Candidate type is required/i
   );
-
-  assert.equal(order.id, "order_1");
   assert.equal(called, false);
 });
 
-test("failing to save the choice never blocks the payment", async () => {
-  const order = await withStubs(
-    orderStubs(async () => {
-      throw new Error("db down");
-    }),
-    () => internshipProgramPaymentService.createOrder(userId, { profile: "Data Science" })
-  );
+test("missing payment details leave the gateway untouched", async () => {
+  let called = false;
 
-  assert.equal(order.id, "order_1");
+  await assert.rejects(
+    withStubs(orderStubs(() => {
+      called = true;
+    }), () => internshipProgramPaymentService.createOrder(userId)),
+    /Accept the Internship Program terms/i
+  );
+  assert.equal(called, false);
 });
+
 
 test("the admin can save profiles on the Internship Program record", async () => {
   const req = {
