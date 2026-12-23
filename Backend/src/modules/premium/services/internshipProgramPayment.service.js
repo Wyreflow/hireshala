@@ -17,7 +17,6 @@ import InternshipEnrollment, {
 } from "../../admin/enrollment-management/models/internship-enrollment.model.js";
 import formatInternshipEnrollmentId from "../../admin/enrollment-management/utils/internshipEnrollmentId.util.js";
 import logger from "../../../config/logger.config.js";
-import Payment from "../../payment/models/payment.model.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
 
 const buildInternshipEnrollmentId = (userId, date = new Date()) => {
@@ -32,6 +31,7 @@ const buildInternshipEnrollmentId = (userId, date = new Date()) => {
 };
 
 const DAY_MS = 86_400_000;
+const MIN_SELECTION_TIMELINE_DAYS = 100;
 
 const STATUS_LABELS = Object.freeze({
   PENDING: "Waiting List",
@@ -68,17 +68,75 @@ const ensureCandidateEnrollmentOrThrow = async (userId, orderId) => {
   }
 };
 
-/**
- * Clean what the enrollment form sent about the candidate's choice.
- * Anything that is not plain text becomes null, and it never blocks a payment.
- */
-export const cleanInternshipSelection = (input = {}) => {
-  const text = (value, max) =>
-    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+const requiredText = (value, field, maxLength) => {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new ApiError(400, `${field} is required.`, "ENROLLMENT_DETAILS_REQUIRED");
+  }
+
+  const cleanValue = value.trim();
+  if (cleanValue.length > maxLength) {
+    throw new ApiError(400, `${field} is too long.`, "INVALID_ENROLLMENT_DETAILS");
+  }
+
+  return cleanValue;
+};
+
+export const cleanInternshipSelection = (input = {}, activeProfiles = []) => {
+  if (input?.agreed !== true) {
+    throw new ApiError(
+      400,
+      "Accept the Internship Program terms before payment.",
+      "TERMS_NOT_ACCEPTED"
+    );
+  }
+
+  const payerName = requiredText(input?.fullName, "Full name", 120);
+  const payerEmail = requiredText(input?.email, "Email address", 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
+    throw new ApiError(400, "Enter a valid email address.", "INVALID_ENROLLMENT_DETAILS");
+  }
+
+  const phoneDigits = String(input?.mobile || "").replace(/\D/g, "");
+  const payerMobile =
+    phoneDigits.length === 12 && phoneDigits.startsWith("91")
+      ? phoneDigits.slice(2)
+      : phoneDigits;
+  if (!/^[6-9]\d{9}$/.test(payerMobile)) {
+    throw new ApiError(
+      400,
+      "Enter a valid 10-digit Indian mobile number.",
+      "INVALID_ENROLLMENT_DETAILS"
+    );
+  }
+
+  const candidateType = requiredText(input?.candidateType, "Candidate type", 50);
+  const candidateTypes = {
+    student: "Student",
+    fresher: "Fresher",
+  };
+  const selectedCandidateType = candidateTypes[candidateType.toLowerCase()];
+  if (!selectedCandidateType) {
+    throw new ApiError(400, "Select a valid candidate type.", "INVALID_ENROLLMENT_DETAILS");
+  }
+
+  const selectedProfile =
+    activeProfiles.length > 0
+      ? requiredText(input?.profile, "Internship profile", 150)
+      : null;
+  if (selectedProfile && !activeProfiles.includes(selectedProfile)) {
+    throw new ApiError(
+      400,
+      "Select an active internship profile.",
+      "INVALID_ENROLLMENT_DETAILS"
+    );
+  }
 
   return {
-    selectedProfile: text(input?.profile, 150),
-    selectedCandidateType: text(input?.candidateType, 50),
+    payerName,
+    payerEmail,
+    payerMobile,
+    selectedProfile,
+    selectedCandidateType,
   };
 };
 
@@ -101,9 +159,13 @@ const resolveSnapshotDurationDays = async (options = {}) => {
     const pricing = await PricingModel.findOne({
       key: PRICING_KEYS.INTERNSHIP_PROGRAM,
     }).lean();
-    return parseValidDurationDays(pricing?.selectionTimeline);
+    const configuredDays = parseValidDurationDays(pricing?.selectionTimeline);
+    return Math.max(
+      configuredDays || MIN_SELECTION_TIMELINE_DAYS,
+      MIN_SELECTION_TIMELINE_DAYS
+    );
   } catch {
-    return null;
+    return MIN_SELECTION_TIMELINE_DAYS;
   }
 };
 
@@ -282,6 +344,12 @@ const getInternshipProgramFee = async () => {
   return {
     amount: Number(pricing.price),
     currency: pricing.currency || "INR",
+    activeProfiles: Array.isArray(pricing.profiles)
+      ? pricing.profiles
+          .filter((profile) => profile?.isActive !== false)
+          .map((profile) => String(profile?.profileName || "").trim())
+          .filter(Boolean)
+      : [],
   };
 };
 
@@ -333,7 +401,13 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     pricing = null;
   }
 
-  const commitmentDays = parseValidDurationDays(enrollment?.enrolledDurationDays);
+  const recordedCommitmentDays = parseValidDurationDays(
+    enrollment?.enrolledDurationDays
+  );
+  const commitmentDays = Math.max(
+    recordedCommitmentDays || MIN_SELECTION_TIMELINE_DAYS,
+    MIN_SELECTION_TIMELINE_DAYS
+  );
 
   const rawDate =
     payment.paymentDate || enrollment.createdAt || payment.createdAt || now;
@@ -375,6 +449,11 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     isExpired,
     amount: Number(payment.amount),
     currency: payment.currency || "INR",
+    currentProgramFee:
+      Number.isFinite(Number(pricing?.price)) && Number(pricing.price) > 0
+        ? Number(pricing.price)
+        : null,
+    currentProgramCurrency: pricing?.currency || "INR",
     paymentStatus: payment.paymentStatus,
     razorpayPaymentId: payment.razorpayPaymentId || null,
   };
@@ -416,7 +495,7 @@ const getPaymentQuote = async (userId) => {
 /**
  * Create Razorpay order for Internship Program enrollment.
  */
-const createOrder = async (userId, selection = {}) => {
+const createOrder = async (userId, enrollmentDetails = {}) => {
   const candidate = await findCandidateByUserId(userId);
 
   if (!candidate) {
@@ -444,8 +523,12 @@ const createOrder = async (userId, selection = {}) => {
     );
   }
 
-  const { amount, currency } =
+  const { amount, currency, activeProfiles } =
     await getInternshipProgramFee();
+  const paymentDetails = cleanInternshipSelection(
+    enrollmentDetails,
+    activeProfiles
+  );
 
   let order;
 
@@ -456,6 +539,7 @@ const createOrder = async (userId, selection = {}) => {
       currency,
       moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
       referenceId: candidate._id,
+      ...paymentDetails,
     });
   } catch (error) {
     const message =
@@ -472,23 +556,6 @@ const createOrder = async (userId, selection = {}) => {
         ? "Online payments are not available right now. Please try again later."
         : "Could not start the payment. Please try again."
     );
-  }
-
-  /*
-   * Remember the profile and candidate type the candidate chose, so the admin
-   * enrollments table can show them. This never changes the price or the order,
-   * and a failure here must not stop the payment.
-   */
-  const { selectedProfile, selectedCandidateType } = cleanInternshipSelection(selection);
-  if (selectedProfile || selectedCandidateType) {
-    try {
-      await Payment.updateOne(
-        { razorpayOrderId: order.id, userId },
-        { $set: { selectedProfile, selectedCandidateType } }
-      );
-    } catch (error) {
-      logger.warn(`Could not save the Internship Program profile choice: ${error?.message}`);
-    }
   }
 
   return {

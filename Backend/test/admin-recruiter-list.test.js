@@ -175,3 +175,109 @@ test("a recruiter with no creation date is listed without one", async () => {
     }
   );
 });
+
+const createVerifiedFilterStubs = ({ users, recruiters }) => {
+  const filterByUserIds = (q = {}) => {
+    const allowed = new Set((q.userId?.$in || []).map(String));
+    return recruiters.filter((d) => allowed.has(String(d.userId)));
+  };
+
+  return [
+    [
+      User,
+      "find",
+      (q = {}) => ({
+        select: () => ({
+          lean: async () =>
+            users.filter(
+              (u) =>
+                (q.role === undefined || u.role === q.role) &&
+                (q.isEmailVerified === undefined || u.isEmailVerified === q.isEmailVerified)
+            ),
+        }),
+      }),
+    ],
+    [
+      Recruiter,
+      "find",
+      (q = {}) => {
+        const matched = filterByUserIds(q);
+        const chain = findChain(matched, { populate: [] });
+        return {
+          ...chain,
+          select: () => ({ lean: async () => matched.map((d) => ({ userId: d.userId })) }),
+        };
+      },
+    ],
+    [Recruiter, "countDocuments", async (q = {}) => filterByUserIds(q).length],
+    [
+      Recruiter,
+      "aggregate",
+      async (pipeline) => {
+        const matched = filterByUserIds(pipeline[0]?.$match);
+        return matched.length ? [{ _id: "under_review", count: matched.length }] : [];
+      },
+    ],
+    [RecruiterAccessAction, "aggregate", async () => []],
+  ];
+};
+
+test("findRecruiters and getRecruiterStats exclude unverified recruiters when mixed verified and unverified users exist", async () => {
+  const { findRecruiters, getRecruiterStats } = await import(
+    "../src/modules/admin/recruiter-acc-status/repositories/recruiter.repository.js"
+  );
+  const { ROLES } = await import("../src/constants/roles.constant.js");
+
+  const verifiedUserId = oid();
+  const unverifiedUserId = oid();
+
+  const users = [
+    { _id: verifiedUserId, role: ROLES.RECRUITER, isEmailVerified: true, email: "v@acme.com", firstName: "Verified", lastName: "HR" },
+    { _id: unverifiedUserId, role: ROLES.RECRUITER, isEmailVerified: false, email: "u@beta.com", firstName: "Pending", lastName: "OTP" },
+  ];
+
+  const recruiters = [
+    { _id: oid(), userId: verifiedUserId, firstName: "Verified", lastName: "HR", companyName: "Acme", accountStatus: "under_review" },
+    { _id: oid(), userId: unverifiedUserId, firstName: "Pending", lastName: "OTP", companyName: "Beta", accountStatus: "under_review" },
+  ];
+
+  await withStubs(createVerifiedFilterStubs({ users, recruiters }), async () => {
+    const listResult = await findRecruiters({ page: 1, limit: 10 });
+    const statsResult = await getRecruiterStats();
+
+    assert.equal(listResult.recruiters.length, 1);
+    assert.equal(listResult.recruiters[0].firstName, "Verified");
+    assert.equal(listResult.totalRecords, 1);
+    assert.equal(statsResult.total, 1);
+    assert.equal(statsResult.underReview, 1);
+  });
+});
+
+test("findRecruiters and getRecruiterStats return empty results and zero stats when all recruiters are unverified", async () => {
+  const { findRecruiters, getRecruiterStats } = await import(
+    "../src/modules/admin/recruiter-acc-status/repositories/recruiter.repository.js"
+  );
+  const { ROLES } = await import("../src/constants/roles.constant.js");
+
+  const unverifiedUserId = oid();
+  const users = [
+    { _id: unverifiedUserId, role: ROLES.RECRUITER, isEmailVerified: false, email: "u@beta.com" },
+  ];
+  const recruiters = [
+    { _id: oid(), userId: unverifiedUserId, firstName: "Pending", lastName: "OTP", companyName: "Beta", accountStatus: "under_review" },
+  ];
+
+  await withStubs(createVerifiedFilterStubs({ users, recruiters }), async () => {
+    const listResult = await findRecruiters({ page: 1, limit: 10 });
+    const statsResult = await getRecruiterStats();
+
+    assert.deepEqual(listResult, { recruiters: [], totalRecords: 0 });
+    assert.deepEqual(statsResult, {
+      total: 0,
+      underReview: 0,
+      rejected: 0,
+      approved: 0,
+      onHold: 0,
+    });
+  });
+});

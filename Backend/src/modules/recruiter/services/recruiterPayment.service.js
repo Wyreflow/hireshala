@@ -27,16 +27,9 @@ export const getStarterFee = async () => {
   let pricing;
 
   try {
-    pricing = await PricingModel.findOne({
-      key: "JOB_POSTING",
-      isActive: true,
-    }).lean();
-    if (!pricing) {
-      pricing = await PricingModel.findOne({
-        key: "PAID_JOB_POST",
-        isActive: true,
-      }).lean();
-    }
+    pricing =
+      (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+      (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
   } catch (error) {
     throw new ApiError(
       503,
@@ -45,15 +38,13 @@ export const getStarterFee = async () => {
     );
   }
 
-  if (
-    !pricing ||
-    !Number.isFinite(Number(pricing.price)) ||
-    Number(pricing.price) <= 0
-  ) {
-    // Check without isActive filter just in case
-    pricing =
-      (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
-      (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
+  if (pricing && pricing.isActive === false) {
+    throw new ApiError(
+      403,
+      pricing.disabledDescription ||
+        "Starter job posting is currently unavailable.",
+      "SERVICE_UNAVAILABLE"
+    );
   }
 
   if (

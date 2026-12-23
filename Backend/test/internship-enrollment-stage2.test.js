@@ -91,7 +91,8 @@ test("Stage 2: Listing & pagination returns enriched records and verified feePai
         },
         status: "SELECTED",
         timeCycle: 25,
-        createdAt: new Date("2026-04-15"),
+        enrolledDurationDays: 100,
+        createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
       },
     ];
 
@@ -153,7 +154,7 @@ test("Stage 2: Listing & pagination returns enriched records and verified feePai
     assert.ok(student.uniqueId.startsWith("HS"));
     assert.equal(student.status, "Selected");
     assert.equal(student.rawStatus, "SELECTED");
-    assert.equal(student.timeCycle, "25 Days");
+    assert.equal(student.timeCycle, "90 Days");
     assert.equal(student.internshipProfile, "Full Stack Development");
     assert.equal(student.college, "IIT Delhi");
     assert.equal(student.branch, "Computer Science");
@@ -1540,18 +1541,18 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
     assert.equal(listResult.students.length, 3);
 
     const rowA = listResult.students[0];
-    assert.equal(rowA.timeCycle, "0 Days");
-    assert.equal(rowA.remainingDays, 0);
+    assert.equal(rowA.timeCycle, "69 Days");
+    assert.equal(rowA.remainingDays, 69);
     assert.equal(rowA.paymentDate, legacyPaid31DaysAgo.toISOString());
 
     const rowB = listResult.students[1];
-    assert.equal(rowB.timeCycle, "1 Day");
-    assert.equal(rowB.remainingDays, 1);
+    assert.equal(rowB.timeCycle, "71 Days");
+    assert.equal(rowB.remainingDays, 71);
     assert.equal(rowB.paymentDate, legacyCreated29DaysAgo.toISOString());
 
     const rowC = listResult.students[2];
-    assert.equal(rowC.timeCycle, "15 Days");
-    assert.equal(rowC.remainingDays, 15);
+    assert.equal(rowC.timeCycle, "85 Days");
+    assert.equal(rowC.remainingDays, 85);
     assert.equal(rowC.paymentDate, invalidPaymentFallback15DaysAgo.toISOString());
 
     // Profile endpoint must use the exact same Payment.find + selectEarlierPayment logic
@@ -1601,9 +1602,9 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
 
     // CSV export consistency across all 3 candidates
     const csv = await exportEnrollmentsCsvService({});
-    assert.ok(csv.includes('"0 Days"'), "CSV export must include clamped 0 Days for candidate A");
-    assert.ok(csv.includes('"1 Day"'), "CSV export must include 1 Day for candidate B");
-    assert.ok(csv.includes('"15 Days"'), "CSV export must include 15 Days for candidate C");
+    assert.ok(csv.includes('"69 Days"'), "CSV export must include the 100-day guarantee for candidate A");
+    assert.ok(csv.includes('"71 Days"'), "CSV export must include the 100-day guarantee for candidate B");
+    assert.ok(csv.includes('"85 Days"'), "CSV export must include the 100-day guarantee for candidate C");
   } finally {
     InternshipEnrollment.find = origFind;
     InternshipEnrollment.countDocuments = origCount;
@@ -1612,7 +1613,7 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
   }
 });
 
-test("Time Cycle Snapshot: independent 65-day and 100-day snapshots, historical safety, enrollmentDate fallback, and View/list/CSV consistency", async () => {
+test("Time Cycle Snapshot: enforces the 100-day guarantee and keeps View/list/CSV consistent", async () => {
   const origFind = InternshipEnrollment.find;
   const origCount = InternshipEnrollment.countDocuments;
   const origFindById = InternshipEnrollment.findById;
@@ -1635,7 +1636,7 @@ test("Time Cycle Snapshot: independent 65-day and 100-day snapshots, historical 
   const overdue120DaysAgo = new Date(now - 120 * msPerDay);
 
   try {
-    // Live global Pricing Management timeline changed to 150 days — must NOT affect existing students!
+    // The global timeline cannot reduce or replace the 100-day minimum for enrolled students.
     PricingModel.findOne = () => ({
       lean: async () => ({ key: PRICING_KEYS.INTERNSHIP_PROGRAM, selectionTimeline: 150 }),
     });
@@ -1722,17 +1723,17 @@ test("Time Cycle Snapshot: independent 65-day and 100-day snapshots, historical 
     const listRes = await getEnrollmentsService({ page: 1, limit: 10 });
     const [rowA, rowB, rowLegacy, rowOverdue] = listRes.students;
 
-    assert.equal(rowA.enrolledDurationDays, 65);
-    assert.equal(rowA.remainingDays, 55);
-    assert.equal(rowA.timeCycle, "55 Days");
+    assert.equal(rowA.enrolledDurationDays, 100);
+    assert.equal(rowA.remainingDays, 90);
+    assert.equal(rowA.timeCycle, "90 Days");
 
     assert.equal(rowB.enrolledDurationDays, 100);
     assert.equal(rowB.remainingDays, 100);
     assert.equal(rowB.timeCycle, "100 Days");
 
-    assert.equal(rowLegacy.enrolledDurationDays, null);
-    assert.equal(rowLegacy.remainingDays, null);
-    assert.equal(rowLegacy.timeCycle, "Not recorded");
+    assert.equal(rowLegacy.enrolledDurationDays, 100);
+    assert.equal(rowLegacy.remainingDays, 90);
+    assert.equal(rowLegacy.timeCycle, "90 Days");
 
     assert.equal(rowOverdue.enrolledDurationDays, 100);
     assert.equal(rowOverdue.remainingDays, 0);
@@ -1756,9 +1757,8 @@ test("Time Cycle Snapshot: independent 65-day and 100-day snapshots, historical 
     }
 
     const csv = await exportEnrollmentsCsvService({});
-    assert.ok(csv.includes('"55 Days"'));
+    assert.ok(csv.includes('"90 Days"'));
     assert.ok(csv.includes('"100 Days"'));
-    assert.ok(csv.includes('"Not recorded"'));
     assert.ok(csv.includes('"0 Days"'));
   } finally {
     InternshipEnrollment.find = origFind;
@@ -1769,7 +1769,7 @@ test("Time Cycle Snapshot: independent 65-day and 100-day snapshots, historical 
   }
 });
 
-test("Time Cycle Snapshot: reconcileEnrollmentsService never stamps modern Pricing Management timeline onto historical missing enrollments", async () => {
+test("Time Cycle Snapshot: reconcileEnrollmentsService applies the 100-day guarantee to recovered enrollments", async () => {
   const origPaymentFind = Payment.find;
   const origCandFindOne = Candidate.findOne;
   const origUserFindOne = User.findOne;
@@ -1824,7 +1824,7 @@ test("Time Cycle Snapshot: reconcileEnrollmentsService never stamps modern Prici
 
     const summary = await reconcileEnrollmentsService({ dryRun: false });
     assert.equal(summary.enrollmentsCreated, 1);
-    assert.equal(capturedInsert.enrolledDurationDays, null);
+    assert.equal(capturedInsert.enrolledDurationDays, 100);
   } finally {
     Payment.find = origPaymentFind;
     Candidate.findOne = origCandFindOne;

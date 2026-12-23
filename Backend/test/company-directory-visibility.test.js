@@ -14,6 +14,7 @@ const {
   createAdminCompanyService,
 } = await import("../src/modules/company/services/company.service.js");
 const {
+  findCompanyByRecruiterId,
   getDirectoryCompanies,
   getDirectoryCompaniesCount,
   getNotListedCompanies,
@@ -324,4 +325,47 @@ test("companyRoutes mounts PATCH /:id/directory-visibility with auth and admin m
   assert.ok(homepageLayer);
   assert.strictEqual(homepageLayer.route.stack.length, 8);
 });
+
+test("findCompanyByRecruiterId auto-creates managed hiring company with showInDirectory: false", async (t) => {
+  const recruiterId = new mongoose.Types.ObjectId();
+  const userId = new mongoose.Types.ObjectId();
+  let createdPayload = null;
+
+  const mockRecruiter = {
+    _id: recruiterId,
+    userId,
+    companyName: "HireShala Managed Hiring",
+    personalEmail: "hr1@hireshala.com",
+    contactNumber: "9876543210",
+    isAdminManaged: true,
+    isManagedHiringHr: true,
+  };
+
+  t.mock.method(Recruiter, "findOne", () => {
+    const query = {
+      select: async () => ({
+        _id: recruiterId,
+        personalEmail: "hr1@hireshala.com",
+        companyId: null,
+      }),
+      then: (resolve) => resolve(mockRecruiter),
+    };
+    return query;
+  });
+
+  t.mock.method(Company, "findOne", async () => null);
+  t.mock.method(Company, "create", async (payload) => {
+    createdPayload = payload;
+    return { _id: new mongoose.Types.ObjectId(), ...payload };
+  });
+
+  const company = await findCompanyByRecruiterId(userId.toString());
+
+  assert.ok(createdPayload, "Expected auto-created Company payload");
+  assert.strictEqual(createdPayload.organizationName, "HireShala Managed Hiring");
+  assert.strictEqual(createdPayload.verificationStatus, COMPANY_VERIFICATION_STATUS.VERIFIED);
+  assert.strictEqual(createdPayload.showInDirectory, false);
+  assert.strictEqual(company.showInDirectory, false);
+});
+
 

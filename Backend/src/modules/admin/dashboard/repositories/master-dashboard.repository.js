@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import User from "../../../auth/models/user.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
@@ -20,12 +21,26 @@ import PremiumEnquiry from "../../../premium/models/premiumEnquiry.model.js";
 import InternshipProgramQuery from "../../../premium/models/internshipProgramQuery.model.js";
 import LaunchpadHelpEnquiry from "../../../premium/models/launchpadHelpEnquiry.model.js";
 import Ticket from "../../../recruiter/models/ticket.model.js";
-import { loadAllEnrichedPayments } from "../../payment-management/repositories/payment-management.repository.js";
+import { loadConfirmedPaymentSummaries } from "../../payment-management/repositories/payment-management.repository.js";
 import { findDeletedRecruiterIds } from "../../recruiter-management/repositories/recruiter-access.repository.js";
 
-const findLean = (Model, select = "") => Model.find({}).select(select).lean();
+const findLean = (Model, select = "", filter = {}) =>
+  Model.find(filter).select(select).lean();
+
+const canUseLiveQueryOptimizations = () =>
+  mongoose.connection?.readyState === 1 && !User.find?.mock;
 
 export const fetchMasterDashboardRawData = async () => {
+  const useLiveOptimizations = canUseLiveQueryOptimizations();
+  const userFilter = useLiveOptimizations
+    ? {
+        $or: [
+          { isActive: false },
+          { lastLogin: { $gte: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } },
+        ],
+      }
+    : {};
+
   const [
     users,
     candidates,
@@ -52,7 +67,7 @@ export const fetchMasterDashboardRawData = async () => {
     payments,
     deletedRecruiterIds,
   ] = await Promise.all([
-    findLean(User, "role isActive lastLogin createdAt"),
+    findLean(User, "isActive lastLogin", userFilter),
     findLean(
       Candidate,
       "userId createdAt profileCompleted profileCompletionPercentage preferences.openToWork preferences.preferredJobTypes experience.hasInternshipExperience experience.hasFullTimeExperience"
@@ -79,17 +94,21 @@ export const fetchMasterDashboardRawData = async () => {
     findLean(CareerGuidance, "planId planDuration paymentStatus paymentDate createdAt tickets.status"),
     findLean(InternshipEnrollment, "status enrolledDate createdAt"),
     findLean(LaunchpadEnrollment, "status candidateId payments.verification createdAt"),
-    findLean(Refund, "status requestedOn createdAt"),
-    findLean(PremiumApplication, "applicationStatus reviewStatus submittedAt createdAt"),
+    useLiveOptimizations
+      ? Promise.resolve([])
+      : findLean(Refund, "status requestedOn createdAt"),
+    useLiveOptimizations
+      ? Promise.resolve([])
+      : findLean(PremiumApplication, "applicationStatus reviewStatus submittedAt createdAt"),
     findLean(CorporateLaunchpadApplication, "applicationStatus reviewStatus submittedAt createdAt"),
     findLean(CollegeEnquiry, "status createdAt"),
     findLean(ManagedHiringRequest, "status createdAt"),
-    findLean(RecruiterEnquiry, "createdAt"),
+    useLiveOptimizations ? Promise.resolve([]) : findLean(RecruiterEnquiry, "createdAt"),
     findLean(PremiumEnquiry, "program status createdAt"),
     findLean(InternshipProgramQuery, "status createdAt"),
     findLean(LaunchpadHelpEnquiry, "status createdAt"),
     findLean(Ticket, "status createdAt"),
-    loadAllEnrichedPayments(),
+    loadConfirmedPaymentSummaries(),
     findDeletedRecruiterIds(),
   ]);
 

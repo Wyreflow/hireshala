@@ -7,11 +7,13 @@ import {
 
 export const updateRecruiterStatusService = async (
   recruiterId,
-  status
+  status,
+  reason = ""
 ) => {
   return await updateRecruiterStatus(
     recruiterId,
-    status
+    status,
+    reason
   );
 };
 

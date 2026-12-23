@@ -4,14 +4,23 @@ import bcrypt from "bcrypt";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import User from "../../../auth/models/user.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
-import Job from "../../../job/models/job.model.js";
-import Internship from "../../../internship/models/internship.model.js";
+import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../../job/models/job.model.js";
+import Internship, {
+  INTERNSHIP_STATUS,
+  INTERNSHIP_POSTED_BY_TYPES,
+} from "../../../internship/models/internship.model.js";
+import {
+  emitOpportunityRemoved,
+  emitOpportunityStatusChanged,
+} from "../../../job/events/opportunity.events.js";
+import { invalidatePublicListCache } from "../../../internship/utils/internship.cache.js";
 import Application from "../../../application/models/application.model.js";
 import Interview from "../../../interview/models/interview.model.js";
 import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/company.model.js";
 import ROLES from "../../../../constants/roles.constant.js";
 import { ACCOUNT_DELETED_CODE } from "../../../../constants/access.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { resolveProvisionedPassword } from "../../../../utils/passwordProvision.util.js";
 import { deleteRefreshToken } from "../../../../utils/refreshTokenRedis.util.js";
 import { emitSessionRevoked } from "../../../../utils/sessionEvents.util.js";
 import {
@@ -20,6 +29,10 @@ import {
 } from "../../../../utils/validation.util.js";
 import { KNOWN_MANAGED_HIRING_EMAILS } from "../../../recruiter/services/managedHiringLimits.service.js";
 import { resolveGovernmentIdUpdate } from "../../../recruiter/helper/governmentId.helper.js";
+import {
+  buildPremiumOpportunityIdMap,
+  isPremiumRecord,
+} from "../../premium-opportunities/premium-opportunities.helpers.js";
 
 export const formatHrRecord = (recruiter, stats = {}, jobsList = []) => {
   const user = recruiter.userId || {};
@@ -126,6 +139,7 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
     $or: [
       { isManagedHiringHr: true },
       { isAdminManaged: true },
+      { managedHiringHrId: { $exists: true, $nin: [null, ""] } },
       { personalEmail: { $in: KNOWN_MANAGED_HIRING_EMAILS } },
     ],
   };
@@ -145,6 +159,42 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
   if (!recruiters.length) return [];
 
   const recruiterIds = recruiters.map((r) => r._id);
+
+  const premiumRecordsQuery = {
+    $or: [
+      { isManaged: true },
+      { badge: "Managed by Hireshala" },
+      {
+        postedByType: {
+          $in: [
+            JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA,
+            INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA,
+          ],
+        },
+      },
+      { postingPlan: /^PREMIUM$/i },
+      { plan: /^PREMIUM$/i },
+      { recruiterId: { $in: recruiterIds } },
+    ],
+  };
+  const [premiumJobs, premiumInternships] = await Promise.all([
+    Job.find(premiumRecordsQuery)
+      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt recruiterId")
+      .populate("recruiterId", "isManagedHiringHr isAdminManaged managedHiringHrId")
+      .lean(),
+    Internship.find(premiumRecordsQuery)
+      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt recruiterId")
+      .populate("recruiterId", "isManagedHiringHr isAdminManaged managedHiringHrId")
+      .lean(),
+  ]);
+  const premiumOpportunityIds = buildPremiumOpportunityIdMap([
+    ...premiumJobs
+      .filter(isPremiumRecord)
+      .map((record) => ({ type: "Job", record })),
+    ...premiumInternships
+      .filter(isPremiumRecord)
+      .map((record) => ({ type: "Internship", record })),
+  ]);
 
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -289,7 +339,8 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
       allTime += metrics.total;
 
       return {
-        jobId: itemIdStr,
+        id: itemIdStr,
+        jobId: premiumOpportunityIds.get(itemIdStr) || itemIdStr,
         jobTitle: item.title,
         createdAt: item.createdAt || null,
         companyName: item.companyName || "Managed Hiring",
@@ -373,7 +424,7 @@ export const createManagedHrAccount = async (data = {}) => {
     email = "",
     mobile = "",
     role = "Talent Acquisition HR",
-    password = "Password@123",
+    password,
     hrId,
     jobPostingLimit = 25,
     portalExpiry,
@@ -386,10 +437,7 @@ export const createManagedHrAccount = async (data = {}) => {
 
   const normalizedEmail = normalizeEmail(email);
   const isActive = String(status || "Active").toLowerCase() === "active";
-  const plainPassword =
-    password && String(password).trim().length >= 6
-      ? String(password).trim()
-      : "Password@123";
+  const plainPassword = resolveProvisionedPassword(password, { minLength: 6 });
 
   // Pre-hash the password with bcrypt directly (12 rounds).
   // We bypass Mongoose's pre('save') hook to guarantee a proper 60-char hash
@@ -519,6 +567,7 @@ export const createManagedHrAccount = async (data = {}) => {
         headquartersLocation: "India",
         fullAddress: "India",
         verificationStatus: COMPANY_VERIFICATION_STATUS?.VERIFIED || "VERIFIED",
+        showInDirectory: false,
         createdBy: recruiter._id,
         createdByModel: "Recruiter",
         recruiterId: recruiter._id,
@@ -628,8 +677,8 @@ export const updateManagedHrAccount = async (recruiterId, data = {}) => {
 
   // Update password if provided Ã¢â‚¬â€ pre-hash via bcrypt to guarantee a proper
   // 60-char hash stored in MongoDB, bypassing Mongoose pre-save hook issues.
-  if (data.password && String(data.password).trim().length >= 6) {
-    const plain = String(data.password).trim();
+  if (data.password !== undefined && data.password !== null && data.password !== "") {
+    const plain = resolveProvisionedPassword(data.password, { minLength: 6 });
     const newHash = await bcrypt.hash(plain, 12);
 
     const userIdToUpdate = recruiter.userId || null;
@@ -712,6 +761,74 @@ export const deleteManagedHrAccount = async (recruiterId) => {
   const revokedUserIds = new Set();
   if (userId) {
     revokedUserIds.add(String(userId));
+  }
+
+  // Remove all live/non-deleted jobs and internships posted by this HR recruiter
+  const [recruiterJobs, recruiterInternships] = await Promise.all([
+    Job.find({ recruiterId: recruiter._id, isDeleted: { $ne: true } })
+      .select("_id")
+      .lean(),
+    Internship.find({ recruiterId: recruiter._id, isDeleted: { $ne: true } })
+      .select("_id")
+      .lean(),
+  ]);
+
+  const jobIds = recruiterJobs.map((j) => j._id).filter(Boolean);
+  const internshipIds = recruiterInternships.map((i) => i._id).filter(Boolean);
+  const deletedAt = new Date();
+  const deletionReason = "Recruiter account deleted by Admin";
+
+  await Promise.all([
+    jobIds.length
+      ? Job.updateMany(
+          { _id: { $in: jobIds } },
+          {
+            $set: {
+              status: JOB_STATUS.DELETED,
+              isDeleted: true,
+              publishedAt: null,
+              deletionReason,
+              deletedAt,
+              deletedByRole: "ADMIN",
+            },
+          }
+        )
+      : Promise.resolve(),
+    internshipIds.length
+      ? Internship.updateMany(
+          { _id: { $in: internshipIds } },
+          {
+            $set: {
+              status: INTERNSHIP_STATUS.DELETED,
+              isDeleted: true,
+              isActive: false,
+              publishedAt: null,
+              deletionReason,
+              deletedAt,
+              deletedByRole: "ADMIN",
+            },
+          }
+        )
+      : Promise.resolve(),
+  ]);
+
+  if (internshipIds.length > 0) {
+    try {
+      await invalidatePublicListCache();
+    } catch {
+      // Non-fatal: cache TTL will expire if Redis is unavailable
+    }
+  }
+
+  for (const jobId of jobIds) {
+    const idStr = String(jobId);
+    emitOpportunityRemoved({ opportunityType: "JOB", id: idStr, status: JOB_STATUS.DELETED });
+    emitOpportunityStatusChanged({ opportunityType: "JOB", id: idStr, status: JOB_STATUS.DELETED });
+  }
+  for (const internId of internshipIds) {
+    const idStr = String(internId);
+    emitOpportunityRemoved({ opportunityType: "INTERNSHIP", id: idStr, status: INTERNSHIP_STATUS.DELETED });
+    emitOpportunityStatusChanged({ opportunityType: "INTERNSHIP", id: idStr, status: INTERNSHIP_STATUS.DELETED });
   }
 
   // Delete Recruiter record

@@ -4,6 +4,11 @@ import mongoose from "mongoose";
 import env from "../../../../config/env.config.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import LaunchpadEnrollmentCounter from "../models/launchpadEnrollmentCounter.model.js";
+import {
+  LAUNCHPAD_TIME_CYCLE_MODES,
+  resolveLaunchpadCommitmentDays,
+  resolveLaunchpadRegistrationStartDate,
+} from "../models/launchpad-enrollment.model.js";
 import enrollmentRepository from "../repositories/enrollment-management.repository.js";
 import { Parser } from "json2csv";
 import {
@@ -28,6 +33,99 @@ import PricingModel, { PRICING_KEYS } from "../../content-management/models/pric
 import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 import logger from "../../../../config/logger.config.js";
 import formatInternshipEnrollmentId from "../utils/internshipEnrollmentId.util.js";
+import { createNotification } from "../../../notification/services/notification.service.js";
+import { NOTIFICATION_TYPES } from "../../../notification/models/notification.model.js";
+
+const LAUNCHPAD_NOTIFICATION_ROUTE = "/student/corporate-launchpad";
+
+const buildLaunchpadNotificationPayload = ({
+  status,
+  rejectionReason = "",
+  enrollmentId = null,
+  selectedProfile = null,
+}) => {
+  const cleanReason = String(rejectionReason || "").trim();
+  const metadata = {
+    enrollmentId,
+    status,
+    selectedProfile,
+    actionUrl: LAUNCHPAD_NOTIFICATION_ROUTE,
+    ...(cleanReason ? { rejectionReason: cleanReason } : {}),
+  };
+
+  if (status === "REJECTED") {
+    return {
+      title: "Corporate Launchpad Application Not Approved",
+      message: cleanReason
+        ? `Your Corporate Launchpad registration was not approved. Reason: ${cleanReason}`.slice(0, 500)
+        : "Your Corporate Launchpad registration was not approved. You can reach out through Help & Enquiry.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_REJECTED,
+      metadata,
+    };
+  }
+
+  if (status === "ACCEPTED" || status === "ONGOING") {
+    return {
+      title: "Corporate Launchpad Registration Approved",
+      message: "Your Corporate Launchpad registration has been approved and your enrollment is now active.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_APPROVED,
+      metadata,
+    };
+  }
+
+  if (status === "COMPLETED") {
+    return {
+      title: "Corporate Launchpad Payment Completed",
+      message: "Your Corporate Launchpad program payment is complete.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  if (status === "ONBOARDED") {
+    return {
+      title: "Corporate Launchpad Enrollment Updated",
+      message: "Your Corporate Launchpad enrollment has been marked as onboarded.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  return null;
+};
+
+const notifyLaunchpadStudent = async ({
+  candidateId,
+  status,
+  rejectionReason = "",
+  enrollmentId = null,
+  selectedProfile = null,
+}) => {
+  if (!candidateId) return;
+  const payload = buildLaunchpadNotificationPayload({
+    status,
+    rejectionReason,
+    enrollmentId,
+    selectedProfile,
+  });
+  if (!payload) return;
+
+  try {
+    const candidate = await Candidate.findById(candidateId).select("userId").lean();
+    if (!candidate?.userId) return;
+
+    await createNotification({
+      recipient: candidate.userId,
+      ...payload,
+    });
+  } catch (error) {
+    logger.warn("Corporate Launchpad student notification failed", {
+      candidateId: String(candidateId),
+      status,
+      message: error.message,
+    });
+  }
+};
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
@@ -116,8 +214,9 @@ export const createLaunchpadEnrollment = async (applicationId) => {
   const enrollmentId = await generateEnrollmentId();
 
   let totalFee;
+  let pricing = null;
   try {
-    const pricing = await PricingModel.findOne({
+    pricing = await PricingModel.findOne({
       key: PRICING_KEYS.CAREER_LAUNCHPAD,
     }).lean();
     if (Number.isFinite(Number(pricing?.price)) && Number(pricing.price) > 0) {
@@ -125,6 +224,18 @@ export const createLaunchpadEnrollment = async (applicationId) => {
     }
   } catch (_) {}
 
+  let payment = null;
+  try {
+    payment = await Payment.findOne({
+      referenceId: application.candidateId,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    })
+      .sort({ paymentDate: 1, createdAt: 1 })
+      .lean();
+  } catch (_) {}
+
+  const createdAt = new Date();
   const enrollmentData = {
     enrollmentId,
     candidateId: application.candidateId,
@@ -133,6 +244,13 @@ export const createLaunchpadEnrollment = async (applicationId) => {
     status: "PENDING",
     startDate: null,
     completedAt: null,
+    deploymentCommitmentDays: resolveLaunchpadCommitmentDays(pricing),
+    registrationStartDate: resolveLaunchpadRegistrationStartDate({
+      paymentDate: payment?.paymentDate,
+      createdAt,
+    }),
+    timeCycleMode: LAUNCHPAD_TIME_CYCLE_MODES.SNAPSHOT,
+    ...(!payment?.paymentDate ? { createdAt } : {}),
     ...(totalFee !== undefined ? { totalFee } : {}),
   };
 
@@ -300,27 +418,40 @@ export const updateLaunchpadApplicationReviewStatus = async (
       reviewStatus
     );
 
+  let resolvedEnrollmentId = null;
   if (reviewStatus === "ACCEPTED") {
     // If enrollment already exists (created on payment), just activate it
     const existingEnrollment =
       await enrollmentRepository.findEnrollmentByApplicationId(applicationId);
 
     if (existingEnrollment) {
-      // Start the 60-day countdown from approval
+      // Set Approved Date upon approval without touching any saved registration snapshot
       await enrollmentRepository.activateLaunchpadEnrollment(existingEnrollment._id);
+      resolvedEnrollmentId = existingEnrollment.enrollmentId || null;
     } else {
       // Legacy flow: create enrollment now
-      await createLaunchpadEnrollment(applicationId);
+      const created = await createLaunchpadEnrollment(applicationId);
+      resolvedEnrollmentId = created?.enrollmentId || null;
     }
   } else if (reviewStatus === "REJECTED") {
-    await enrollmentRepository.updateLaunchpadEnrollmentStatusByApplicationId(
-      applicationId,
-      {
-        status: "REJECTED",
-        rejectionReason: rejectionReason || "",
-      }
-    );
+    const updatedEnrollment =
+      await enrollmentRepository.updateLaunchpadEnrollmentStatusByApplicationId(
+        applicationId,
+        {
+          status: "REJECTED",
+          rejectionReason: rejectionReason || "",
+        }
+      );
+    resolvedEnrollmentId = updatedEnrollment?.enrollmentId || null;
   }
+
+  await notifyLaunchpadStudent({
+    candidateId: application.candidateId,
+    status: reviewStatus,
+    rejectionReason,
+    enrollmentId: resolvedEnrollmentId,
+    selectedProfile: application.selectedProfile || null,
+  });
 
   return updatedApplication;
 };
@@ -543,6 +674,15 @@ export const updateLaunchpadEnrollmentStatus = async (
 
   await enrollmentRepository.updateLaunchpadEnrollmentById(doc._id, updateSet);
 
+  if (doc.status !== status || (status === "REJECTED" && rejectionReason && doc.rejectionReason !== rejectionReason)) {
+    await notifyLaunchpadStudent({
+      candidateId: doc.candidateId,
+      status,
+      rejectionReason,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+    });
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -689,6 +829,7 @@ export const deleteLaunchpadOfflinePayment = async (
 // internship
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MIN_SELECTION_TIMELINE_DAYS = 100;
 const IST_TIMEZONE = "Asia/Kolkata";
 const istDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: IST_TIMEZONE,
@@ -734,7 +875,7 @@ export const formatTimeCycleLabel = (remainingDays) =>
 /**
  * Computes remaining internship time-cycle countdown from the enrollment start
  * timestamp and saved duration snapshot using Asia/Kolkata (IST) calendar dates.
- * Never returns negative remaining days or invents a fallback duration.
+ * The 100-day guarantee also applies to legacy records with shorter or missing snapshots.
  */
 export const calculateInternshipTimeCycle = (
   enrollmentTimestamp,
@@ -799,43 +940,27 @@ const buildInternshipPaymentMap = async (candidateIds) => {
 };
 
 const resolveTimeCycleFields = (enrollment, paymentTimestamp, referenceNow) => {
-  const enrolledDurationDays = parseValidDurationDays(
+  const recordedDurationDays = parseValidDurationDays(
     enrollment?.enrolledDurationDays
   );
-
-  if (enrolledDurationDays !== null) {
-    const startTimestamp =
-      paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
-    const computedCycle = startTimestamp
-      ? calculateInternshipTimeCycle(
-          startTimestamp,
-          referenceNow,
-          enrolledDurationDays
-        )
-      : null;
-
-    return {
-      enrolledDurationDays,
-      remainingDays: computedCycle ? computedCycle.remainingDays : null,
-      timeCycle: computedCycle ? computedCycle.timeCycle : "Not recorded",
-    };
-  }
-
-  // Legacy records created before duration snapshots: preserve explicit positive seeded values,
-  // and never substitute a hardcoded duration or live Pricing Management timeline.
-  const legacyDays = parseValidDurationDays(enrollment?.timeCycle);
-  if (legacyDays !== null) {
-    return {
-      enrolledDurationDays: null,
-      remainingDays: legacyDays,
-      timeCycle: formatTimeCycleLabel(legacyDays),
-    };
-  }
+  const enrolledDurationDays = Math.max(
+    recordedDurationDays || MIN_SELECTION_TIMELINE_DAYS,
+    MIN_SELECTION_TIMELINE_DAYS
+  );
+  const startTimestamp =
+    paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
+  const computedCycle = startTimestamp
+    ? calculateInternshipTimeCycle(
+        startTimestamp,
+        referenceNow,
+        enrolledDurationDays
+      )
+    : null;
 
   return {
-    enrolledDurationDays: null,
-    remainingDays: null,
-    timeCycle: "Not recorded",
+    enrolledDurationDays,
+    remainingDays: computedCycle ? computedCycle.remainingDays : null,
+    timeCycle: computedCycle ? computedCycle.timeCycle : "Not recorded",
   };
 };
 
@@ -1488,7 +1613,7 @@ export const reconcileEnrollmentsService = async ({
         const result = await ensureEnrollmentAtomic(
           candidateId,
           applicationId,
-          { capturePricingSnapshot: false }
+          { enrolledDurationDays: MIN_SELECTION_TIMELINE_DAYS }
         );
 
         if (result.linkStatus === "CREATED") {

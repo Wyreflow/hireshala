@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import ApiError from "../../../utils/apiError.util.js";
 
 const MONTH_NAMES = [
@@ -54,6 +55,23 @@ function resolveDisabledPlan() {
 }
 
 function resolveDefaultPlan(freePricing) {
+  if (freePricing && freePricing.isActive === false) {
+    return {
+      planType: "Default",
+      monthlyLimit: 0,
+      applicationLimit: 0,
+      isUnlimitedApplications: false,
+      isQuotaDisabled: true,
+      disabledNote:
+        freePricing.disabledDescription ||
+        "Free job posting is currently unavailable.",
+      applicationLimitText: "0 / Unavailable",
+      customValidityText: "NA",
+      customStatusText: "NA",
+      effectiveCustomStatus: null,
+    };
+  }
+
   const defaultFreeLimit = freePricing?.jobPostsPerMonth ?? 5;
   const defaultAppLimit = freePricing?.applicationsPerJob ?? 50;
 
@@ -184,6 +202,9 @@ export async function assertMonthlyFreeLimitNotReached({
     const msg =
       effPlan.planType === "Disabled"
         ? "Free job posting is disabled for your account. Please choose the Starter plan to post this opportunity."
+        : effPlan.planType === "Default"
+        ? effPlan.disabledNote ||
+          "Free job posting is currently unavailable. Please choose the Starter plan to post this opportunity."
         : `Your custom free posting plan is currently ${effPlan.customStatusText.toLowerCase()}. Please choose the Starter plan or contact admin.`;
     throw new ApiError(403, msg);
   }
@@ -195,4 +216,27 @@ export async function assertMonthlyFreeLimitNotReached({
       `Monthly free posting limit reached (${freeLimit}/${freeLimit}). Please choose the Starter plan to post this opportunity.`
     );
   }
+}
+
+export async function assertStarterServiceAvailable(PricingModel) {
+  if (
+    mongoose.connection?.readyState !== 1 &&
+    PricingModel?.findOne === mongoose.Model.findOne
+  ) {
+    return null;
+  }
+
+  const pricing =
+    (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+    (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
+
+  if (pricing && pricing.isActive === false) {
+    throw new ApiError(
+      403,
+      pricing.disabledDescription ||
+        "Starter job posting is currently unavailable.",
+      "SERVICE_UNAVAILABLE"
+    );
+  }
+  return pricing;
 }

@@ -81,6 +81,11 @@ const ticketSchema = new mongoose.Schema(
       default: "OPEN",
       index: true,
     },
+
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
 // ==========================================
 // TICKET ACTIVITY LOGS
 // ==========================================

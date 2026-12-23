@@ -66,8 +66,22 @@ const toTotalExperience = (experience = {}) => {
 export const toUniqueId = (userId) => `HS${String(userId || "").slice(-6).toUpperCase()}`;
 
 export const mapJobApplicant = (application, candidate, jobTitle) => {
-  const user = application.candidateId || {};
+  const rawCandidateRef = application.candidateId;
+  const user =
+    rawCandidateRef &&
+    typeof rawCandidateRef === "object" &&
+    !rawCandidateRef._bsontype
+      ? rawCandidateRef
+      : {};
   const profile = candidate || {};
+  const resolvedCandidateId = profile._id ? String(profile._id) : null;
+  const resolvedUserId =
+    profile.userId ||
+    user._id ||
+    (rawCandidateRef &&
+    (typeof rawCandidateRef === "string" || rawCandidateRef._bsontype)
+      ? rawCandidateRef
+      : null);
   const personal = profile.personal || {};
   const higher = profile.academics?.higherEducation || {};
   const school = profile.academics?.schoolEducation || {};
@@ -85,7 +99,10 @@ export const mapJobApplicant = (application, candidate, jobTitle) => {
 
   return {
     id: String(application._id),
-    uniqueId: user.studentId || toUniqueId(user._id || application.candidateId),
+    candidateId: resolvedCandidateId,
+    userId: resolvedUserId ? String(resolvedUserId) : null,
+    uniqueId:
+      user.studentId || profile.uniqueId || toUniqueId(resolvedUserId || ""),
     name,
     email: text(user.email),
     education: degree || NOT_PROVIDED,
@@ -113,6 +130,9 @@ export const mapJobApplicant = (application, candidate, jobTitle) => {
     skills: (preferences.skills || []).join(", ") || NOT_PROVIDED,
     status: profile.profileCompleted ? "Complete Profile" : "Incomplete Profile",
     profilePercentage: profile.profileCompletionPercentage || 0,
+    profileCompletionPercentage: profile.profileCompletionPercentage || 0,
+    createdAt: profile.createdAt || user.createdAt || application.createdAt || null,
+    lastLogin: user.lastLogin ?? profile.lastLogin ?? null,
   };
 };
 

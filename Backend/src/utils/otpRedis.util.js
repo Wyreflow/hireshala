@@ -277,4 +277,76 @@ export const getOtpTtl = async (
   return await redis.ttl(key);
 };
 
-export { OTP_TTL, MAX_OTP_ATTEMPTS };
+const getCooldownKey = (email, purpose) => {
+  return `otp:cooldown:${purpose}:${email.toLowerCase().trim()}`;
+};
+
+const CONSUME_OTP_LUA = `
+  local value = redis.call("GET", KEYS[1])
+  if not value then
+    return nil
+  end
+  local ok, otpData = pcall(cjson.decode, value)
+  if not ok or type(otpData) ~= "table" then
+    return nil
+  end
+  if (tonumber(otpData.attempts) or 0) >= tonumber(ARGV[1]) then
+    return nil
+  end
+  redis.call("DEL", KEYS[1])
+  return value
+`;
+
+/**
+ * Atomically consume an OTP record if it exists and has not exceeded maxAttempts.
+ * Guarantees single-use even under concurrent verification requests.
+ */
+export const consumeOtp = async (
+  email,
+  purpose,
+  maxAttempts = MAX_OTP_ATTEMPTS,
+) => {
+  const redis = getOpenRedisOrThrow();
+  const key = getOtpKey(email, purpose);
+
+  const consumedRaw = await redis.eval(CONSUME_OTP_LUA, {
+    keys: [key],
+    arguments: [String(maxAttempts)],
+  });
+
+  if (!consumedRaw) {
+    return null;
+  }
+
+  return JSON.parse(consumedRaw);
+};
+
+/**
+ * Atomically acquire a resend cooldown lock in Redis.
+ * Returns true if acquired, false if cooldown is still active.
+ */
+export const acquireOtpResendCooldown = async (
+  email,
+  purpose,
+  cooldownSeconds = OTP_RESEND_COOLDOWN_SECONDS,
+) => {
+  const redis = getOpenRedisOrThrow();
+  const key = getCooldownKey(email, purpose);
+  const result = await redis.set(key, "1", {
+    EX: cooldownSeconds,
+    NX: true,
+  });
+  return result === "OK" || result === true;
+};
+
+/**
+ * Release resend cooldown lock (e.g. when email delivery fails).
+ */
+export const releaseOtpResendCooldown = async (email, purpose) => {
+  const redis = getOpenRedisOrThrow();
+  const key = getCooldownKey(email, purpose);
+  await redis.del(key);
+  return true;
+};
+
+export { OTP_TTL, OTP_RESEND_COOLDOWN_SECONDS, MAX_OTP_ATTEMPTS };

@@ -1,6 +1,7 @@
  import bcrypt from "bcrypt";
 
 import ApiError from "../../../utils/apiError.util.js";
+import ROLES from "../../../constants/roles.constant.js";
 
 import {
   findUserForPasswordReset,
@@ -37,6 +38,7 @@ const getPasswordResetName = async (user) => {
 
   return "there";
 };
+const CANDIDATE_ROLES = new Set([ROLES.STUDENT, ROLES.CANDIDATE]);
 
 export const forgotPasswordService = async (email) => {
   email = email.toLowerCase().trim();
@@ -57,10 +59,18 @@ export const forgotPasswordService = async (email) => {
 
   // Prevent Google users from resetting password
   if (user.provider === "GOOGLE") {
-    throw new ApiError(
-      400,
-      "Google account cannot reset password. Please login using Google.",
-    );
+    if (!CANDIDATE_ROLES.has(user.role)) {
+      throw new ApiError(
+        400,
+        "Google account cannot reset password. Please login using Google.",
+      );
+    }
+    if (!user.isActive) {
+      throw new ApiError(403, "Account is disabled");
+    }
+    if (!user.isEmailVerified) {
+      throw new ApiError(403, "Please verify your email first");
+    }
   }
 
   const name = await getPasswordResetName(user);

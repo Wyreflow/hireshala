@@ -650,6 +650,10 @@ test("permanent deletion of managed HR recruiter revokes refresh token and rejec
     User.findByIdAndDelete = async () => ({ _id: hrUserId });
     User.findOneAndDelete = async () => null;
     Company.deleteMany = async () => ({ deletedCount: 0 });
+    Job.find = () => makeQuery(() => []);
+    Internship.find = () => makeQuery(() => []);
+    Job.updateMany = async () => ({ modifiedCount: 0 });
+    Internship.updateMany = async () => ({ modifiedCount: 0 });
     User.findById = () =>
       makeQuery(() =>
         userExists

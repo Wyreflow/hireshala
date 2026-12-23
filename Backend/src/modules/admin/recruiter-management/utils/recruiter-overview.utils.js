@@ -1,4 +1,5 @@
 import { Status } from "../../../application/models/application.model.js";
+import { buildPrefixedId } from "../../../auth/utils/student-id.util.js";
 import { toUniqueId } from "../../job-management/utils/job-applicants.utils.js";
 import { sanitizeIdNumberForDisplay } from "../../../recruiter/helper/governmentId.helper.js";
 
@@ -83,6 +84,9 @@ export const mapRecruiterProfile = (recruiter) => {
   const idProofType = text(recruiter.idProofType || recruiter.governmentIdType);
 
   return {
+    uniqueId:
+      text(recruiter.recruiterUniqueId) ||
+      (recruiter._id ? buildPrefixedId(recruiter._id, "HSR") : ""),
     firstName: text(recruiter.firstName),
     lastName: text(recruiter.lastName),
     designation: text(recruiter.designation),
@@ -96,16 +100,31 @@ export const mapRecruiterProfile = (recruiter) => {
     idProofType,
     idNumber: sanitizeIdNumberForDisplay(idProofType, text(recruiter.idNumber)),
     accountType: text(recruiter.accountType),
+    accountStatus: text(recruiter.accountStatus) || "under_review",
+    rejectionReason: text(recruiter.rejectionReason),
     joinedAt: recruiter.joiningDate || recruiter.createdAt || null,
   };
 };
 
+/** Whether a Company document is listed in the Partner Companies directory. */
+export const isCompanyListedInPartnerDirectory = (company) =>
+  Boolean(
+    company &&
+      String(company.verificationStatus || "").toUpperCase() === "VERIFIED" &&
+      company.showInDirectory !== false
+  );
+
 /** Company details from the company record, falling back to what the recruiter entered. */
-export const mapRecruiterCompany = (company, recruiter) => {
+export const mapRecruiterCompany = (company, recruiter, { isListed = null } = {}) => {
   const record = company || {};
+  const resolvedListed =
+    typeof isListed === "boolean"
+      ? isListed
+      : isCompanyListedInPartnerDirectory(company);
 
   return {
     name: text(record.organizationName || recruiter.companyName),
+    isListed: resolvedListed,
     logo: text(record.logo),
     officialEmail: text(record.officialEmail || recruiter.companyEmail),
     contactNumber: text(record.contactNumber),

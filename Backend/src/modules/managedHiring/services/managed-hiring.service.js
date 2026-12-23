@@ -5,6 +5,10 @@ import {
   updateManagedHiringRequestStatusById,
 } from "../repositories/managed-hiring.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
+import {
+  ENQUIRY_TERMINAL_STATUSES,
+  attachEnquiryResolution,
+} from "../../../helpers/enquiryResolution.helper.js";
 
 export const submitManagedHiringRequestService = async (data) => {
   const requestData = {
@@ -22,10 +26,11 @@ export const submitManagedHiringRequestService = async (data) => {
     hiring: {
       jobRole: data.jobRole,
       hiringType: data.hiringType,
+      hiringModel: data.hiringModel,
       candidateType: data.candidateType,
       numberOfOpenings: data.numberOfOpenings,
       jobLocation: data.jobLocation,
-      experienceRequired: data.experienceRequired,
+      experienceRequired: data.experienceRequired ?? "",
       salaryRange: data.salaryRange,
       expectedTimeline: data.expectedHiringTimeline,
       jobDetails: data.hiringRequirement,
@@ -38,7 +43,13 @@ export const submitManagedHiringRequestService = async (data) => {
 };
 
 export const getManagedHiringRequestsService = async (query = {}) => {
-  return findManagedHiringRequests(query);
+  const result = await findManagedHiringRequests(query);
+  return {
+    ...result,
+    enquiries: (result.enquiries || []).map((enquiry) =>
+      attachEnquiryResolution(enquiry, ENQUIRY_TERMINAL_STATUSES.MANAGED_HIRING)
+    ),
+  };
 };
 
 export const getManagedHiringRequestByIdService = async (id) => {
@@ -48,7 +59,7 @@ export const getManagedHiringRequestByIdService = async (id) => {
     throw new ApiError(404, "Managed hiring enquiry not found.");
   }
 
-  return enquiry;
+  return attachEnquiryResolution(enquiry, ENQUIRY_TERMINAL_STATUSES.MANAGED_HIRING);
 };
 
 export const updateManagedHiringStatusService = async (id, status) => {
@@ -58,5 +69,5 @@ export const updateManagedHiringStatusService = async (id, status) => {
     throw new ApiError(404, "Managed hiring enquiry not found.");
   }
 
-  return updated;
+  return attachEnquiryResolution(updated, ENQUIRY_TERMINAL_STATUSES.MANAGED_HIRING);
 };

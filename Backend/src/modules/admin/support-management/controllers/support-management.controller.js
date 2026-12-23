@@ -9,7 +9,8 @@ import {
 } from "../services/support-management.service.js";
 
 export const getTicketsController = asyncHandler(async (req, res) => {
-  const { search, status, category, page = 1, limit = 10 } = req.validatedQuery || req.query;
+  const { search, status, category, page = 1, limit = 10, sortBy, sortOrder } =
+    req.validatedQuery || req.query;
 
   const result = await getTicketsService({
     search: search?.trim(),
@@ -17,6 +18,8 @@ export const getTicketsController = asyncHandler(async (req, res) => {
     category: category?.trim(),
     page: Number(page),
     limit: Number(limit),
+    sortBy: sortBy?.trim(),
+    sortOrder: sortOrder?.trim(),
   });
 
   return res.status(200).json(

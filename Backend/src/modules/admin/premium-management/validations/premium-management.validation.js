@@ -13,6 +13,9 @@ export const getEnquiriesQuerySchema = z.object({
     .min(1)
     .max(100)
     .default(10),
+
+  sortBy: z.enum(["createdAt", "pendingDays"]).optional(),
+  sortOrder: z.enum(["asc", "desc"]).optional(),
 });
 
 export const getPremiumApplicationsQuerySchema = z.object({

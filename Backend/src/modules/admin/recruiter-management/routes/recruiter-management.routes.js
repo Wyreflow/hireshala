@@ -10,6 +10,7 @@ import {
 import {
   getRecruiterOverviewController,
   updateRecruiterCompanyController,
+  updateRecruiterProfileController,
 } from "../controllers/recruiter-overview.controller.js";
 import { updateRecruiterAccessController } from "../controllers/recruiter-access.controller.js";
 import {
@@ -43,6 +44,7 @@ import {
   validateManagedHrAccountsQuery,
   validateRecruiterPlansQuery,
   validateUpdateRecruiterCompany,
+  validateUpdateRecruiterProfile,
 } from "../validations/recruiter-management.validation.js";
 
 const router = express.Router();
@@ -464,6 +466,13 @@ router.patch(
   "/:recruiterId/company",
   validateUpdateRecruiterCompany,
   updateRecruiterCompanyController
+);
+
+/** Admin update of a recruiter's personal/work profile details. */
+router.patch(
+  "/:recruiterId/profile",
+  validateUpdateRecruiterProfile,
+  updateRecruiterProfileController
 );
 
 /**

@@ -3,7 +3,10 @@ import { z } from "zod";
 import ApiError from "../../../utils/apiError.util.js";
 import { parseRequestPart as sharedParseRequestPart, objectIdSchema, normalizeEnum, emptyStringToUndefined } from "../../../utils/validation.util.js";
 
-import { MANAGED_HIRING_STATUS } from "../models/managed-hiring.model.js";
+import {
+  MANAGED_HIRING_MODELS,
+  MANAGED_HIRING_STATUS,
+} from "../models/managed-hiring.model.js";
 
 export const MANAGED_HIRING_TYPE = {
   FULL_TIME: "FULL_TIME",
@@ -24,12 +27,7 @@ export const MANAGED_JOB_LOCATION = {
   REMOTE: "REMOTE",
 };
 
-export const MANAGED_EXPERIENCE = {
-  FRESHER: "FRESHER",
-  ONE_TO_TWO_YEARS: "1-2_YEARS",
-  TWO_TO_FIVE_YEARS: "2-5_YEARS",
-  FIVE_PLUS_YEARS: "5_PLUS_YEARS",
-};
+export const MANAGED_HIRING_MODEL = MANAGED_HIRING_MODELS;
 
 export const MANAGED_HIRING_TIMELINE = {
   WITHIN_7_DAYS: "WITHIN_7_DAYS",
@@ -131,11 +129,13 @@ const managedHiringShape = {
 
   jobLocation: z
     .array(
-      z.enum(Object.values(MANAGED_JOB_LOCATION), {
-        error: "Please select a valid job location",
-      }),
+      z
+        .string({ error: "Please enter a valid job location" })
+        .trim()
+        .min(1, "Job location is required")
+        .max(150, "Job location cannot exceed 150 characters"),
     )
-    .min(1, "Select at least one job location"),
+    .min(1, "Job location is required"),
 
   numberOfOpenings: z
     .union([
@@ -150,13 +150,12 @@ const managedHiringShape = {
         .min(1, "At least one opening is required"),
     ),
 
-  experienceRequired: z.preprocess(
-    emptyStringToUndefined,
-    z.enum(
-      Object.values(MANAGED_EXPERIENCE),
-      { error: "Please select a valid experience range" },
-    ),
-  ),
+  experienceRequired: z
+    .string()
+    .trim()
+    .max(100, "Experience required cannot exceed 100 characters")
+    .optional()
+    .default(""),
 
   salaryRange: z
     .string()
@@ -167,6 +166,13 @@ const managedHiringShape = {
   expectedHiringTimeline: z.enum(
     Object.values(MANAGED_HIRING_TIMELINE),
     { error: "Please select a valid expected hiring timeline" },
+  ),
+
+  hiringModel: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(Object.values(MANAGED_HIRING_MODELS), {
+      error: "Please select a valid hiring model",
+    }),
   ),
 
   hiringRequirement: z
@@ -276,6 +282,17 @@ const managedHiringQuerySchema = z.object({
   status: z.preprocess(
     (value) => (value === undefined ? undefined : normalizeEnum(value)),
     z.enum(Object.values(MANAGED_HIRING_STATUS)).optional(),
+  ),
+  sortBy: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(["createdAt", "pendingDays"]).optional(),
+  ),
+  sortOrder: z.preprocess(
+    (value) => {
+      const cleaned = emptyStringToUndefined(value);
+      return typeof cleaned === "string" ? cleaned.trim().toLowerCase() : cleaned;
+    },
+    z.enum(["asc", "desc"]).optional(),
   ),
 });
 

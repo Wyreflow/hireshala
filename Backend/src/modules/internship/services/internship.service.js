@@ -280,6 +280,15 @@ async function resolveInternshipStatus(
     : INTERNSHIP_STATUS.UNDER_REVIEW;
 
   if (isStarterPlan) {
+    if (!isAdminManaged && internshipData.status !== INTERNSHIP_STATUS.DRAFT) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertStarterServiceAvailable } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      await assertStarterServiceAvailable(PricingModel);
+    }
     return internshipData.status === INTERNSHIP_STATUS.DRAFT
       ? INTERNSHIP_STATUS.DRAFT
       : INTERNSHIP_STATUS.PENDING_PAYMENT;
@@ -788,6 +797,17 @@ export const closeExpiredInternshipsService = async () => {
     if (!ran) {
       logger.info("Expired internships job skipped: another server is running it");
       return null;
+    }
+
+    if (result?.modifiedCount > 0) {
+      try {
+        await invalidatePublicListCache();
+      } catch (cacheError) {
+        logger.warn("Failed to invalidate public internship cache after closing expired", {
+          modifiedCount: result.modifiedCount,
+          message: cacheError.message,
+        });
+      }
     }
 
     logger.info("Expired internships closed", {

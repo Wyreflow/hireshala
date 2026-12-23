@@ -54,12 +54,23 @@ test("lookupPincode resolves valid PIN code and caches subsequent calls", async 
   assert.deepEqual(second, first);
 });
 
-test("lookupPincode handles Error status and network failure gracefully", async () => {
-  const notFound = await candidateService.lookupPincode("999999", async () => ({
+test("lookupPincode treats valid 6-digit PINs missing from India Post API (e.g. 462021) as unverified and handles network failure gracefully", async () => {
+  const notFound462021 = await candidateService.lookupPincode("462021", async () => ({
     ok: true,
-    json: async () => [{ Status: "Error" }],
+    json: async () => [{ Message: "No records found", Status: "Error", PostOffice: null }],
   }));
-  assert.equal(notFound.valid, false);
+  assert.deepEqual(notFound462021, { valid: null, state: null, districts: [], cities: [] });
+
+  const notFound404 = await candidateService.lookupPincode("462021", async () => ({
+    ok: true,
+    json: async () => [{ Status: "404" }],
+  }));
+  assert.equal(notFound404.valid, null);
+
+  const invalidLeadingZero = await candidateService.lookupPincode("062021", async () => {
+    throw new Error("Should not call external API for invalid format");
+  });
+  assert.equal(invalidLeadingZero.valid, false);
 
   const unavailable = await candidateService.lookupPincode("201301", async () => {
     throw new Error("Network down");

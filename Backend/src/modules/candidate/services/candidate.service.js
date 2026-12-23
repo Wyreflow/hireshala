@@ -215,6 +215,14 @@ const getCandidateProfile = async (userId) => {
     };
   }
 
+  const completion = calculateProfileCompletion(candidateObj);
+  candidateObj.profileCompletionPercentage = completion.percentage;
+  candidateObj.profileCompleted = completion.incomplete.length === 0;
+  candidateObj.sections = {
+    completed: completion.completed,
+    incomplete: completion.incomplete,
+  };
+
   return candidateObj;
 };
 
@@ -620,13 +628,9 @@ const lookupPincode = async (pincode, fetchImpl = fetch) => {
       return result;
     }
 
+    // External India Post API can omit valid PIN codes (e.g. 462021), so treat not-found as unverified rather than invalid.
     if (entry?.Status === "Error" || entry?.Status === "404") {
-      const invalidResult = { valid: false, state: null, districts: [], cities: [] };
-      if (pincodeLookupCache.size >= PINCODE_CACHE_LIMIT) {
-        pincodeLookupCache.clear();
-      }
-      pincodeLookupCache.set(cleanPin, invalidResult);
-      return invalidResult;
+      return { valid: null, state: null, districts: [], cities: [] };
     }
 
     return { valid: null, state: null, districts: [], cities: [] };

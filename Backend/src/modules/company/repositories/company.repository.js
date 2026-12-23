@@ -171,6 +171,7 @@ export const findCompanyByRecruiterId = async (recruiterIdOrUserId) => {
             headquartersLocation: "India",
             fullAddress: "India",
             verificationStatus: "VERIFIED",
+            showInDirectory: false,
             createdBy: rec._id,
             createdByModel: "Recruiter",
             recruiterId: rec._id,
@@ -1246,6 +1247,9 @@ export const getDirectoryCompanies = async ({
 
   const pipeline = [
     { $match: matchStage },
+    { $sort: { organizationName: 1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
 
     // Calculate totalRecruiters
     {
@@ -1363,11 +1367,7 @@ export const getDirectoryCompanies = async ({
       },
     },
 
-    { $sort: { organizationName: 1 } },
-    { $skip: (page - 1) * limit },
-    { $limit: limit },
-
-    // Project public fields
+    // Project public fields (alias companyIcon in JS to avoid transferring $logo twice in BSON)
     {
       $project: {
         _id: 1,
@@ -1375,7 +1375,6 @@ export const getDirectoryCompanies = async ({
         organizationName: 1,
         companyName: "$organizationName",
         logo: { $ifNull: ["$logo", ""] },
-        companyIcon: { $ifNull: ["$logo", ""] },
         website: { $ifNull: ["$website", ""] },
         companyWebsite: { $ifNull: ["$website", ""] },
         officialEmail: { $ifNull: ["$officialEmail", ""] },
@@ -1395,7 +1394,11 @@ export const getDirectoryCompanies = async ({
     },
   ];
 
-  return await Company.aggregate(pipeline);
+  const rows = await Company.aggregate(pipeline);
+  return rows.map((row) => ({
+    ...row,
+    companyIcon: row.logo ?? "",
+  }));
 };
 
 /* -------------------------------------------------------------------------- */
@@ -1463,6 +1466,9 @@ export const getNotListedCompanies = async ({
 
   const pipeline = [
     { $match: matchStage },
+    { $sort: { createdAt: -1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
 
     // Lookup recruiter submitter
     {
@@ -1492,10 +1498,6 @@ export const getNotListedCompanies = async ({
         recruiter: { $arrayElemAt: ["$recruiterDoc", 0] },
       },
     },
-
-    { $sort: { createdAt: -1 } },
-    { $skip: (page - 1) * limit },
-    { $limit: limit },
 
     {
       $project: {
@@ -1539,7 +1541,6 @@ export const getNotListedCompanies = async ({
         location: { $ifNull: ["$location", ""] },
         industry: { $ifNull: ["$industry", ""] },
         logo: { $ifNull: ["$logo", ""] },
-        companyIcon: { $ifNull: ["$logo", ""] },
         status: { $literal: "Pending Approval" },
         verificationStatus: 1,
         requestedAt: "$createdAt",
@@ -1551,7 +1552,11 @@ export const getNotListedCompanies = async ({
     },
   ];
 
-  return await Company.aggregate(pipeline);
+  const rows = await Company.aggregate(pipeline);
+  return rows.map((row) => ({
+    ...row,
+    companyIcon: row.logo ?? "",
+  }));
 };
 
 /* -------------------------------------------------------------------------- */

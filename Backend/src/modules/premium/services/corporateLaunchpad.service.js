@@ -7,6 +7,9 @@ import {
 } from "../../auth/repositories/auth.repository.js";
 import { randomInt } from "node:crypto";
 import { buildLaunchpadStatus } from "../utils/launchpadStatus.util.js";
+import PricingModel, {
+  PRICING_KEYS,
+} from "../../admin/content-management/models/pricing-model.model.js";
 
 const getCorporateLaunchpadApplication = async (userId) => {
   const candidate =
@@ -367,7 +370,7 @@ const getCorporateLaunchpadStatus = async (userId) => {
     import("../../admin/enrollment-management/models/launchpad-enrollment.model.js"),
   ]);
 
-  const [application, enrollment, payment] = await Promise.all([
+  const [application, enrollment, payment, pricing] = await Promise.all([
     corporateLaunchpadRepository.findByCandidateId(candidate._id),
     LaunchpadEnrollment.findOne({ candidateId: candidate._id }).lean(),
     paymentRepository.findSuccessfulPayment({
@@ -375,9 +378,18 @@ const getCorporateLaunchpadStatus = async (userId) => {
       moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
       referenceId: candidate._id,
     }),
+    PricingModel.findOne({ key: PRICING_KEYS.CAREER_LAUNCHPAD })
+      .select("price currency")
+      .lean(),
   ]);
 
-  return buildLaunchpadStatus({ payment, application, enrollment });
+  return buildLaunchpadStatus({
+    payment,
+    application,
+    enrollment,
+    currentProgramFee: pricing?.price,
+    currentProgramCurrency: pricing?.currency || "INR",
+  });
 };
 
 export default {

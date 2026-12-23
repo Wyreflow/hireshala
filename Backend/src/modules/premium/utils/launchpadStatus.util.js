@@ -49,14 +49,25 @@ export const buildLaunchpadFees = ({ payment, enrollment }) => {
  * Every date comes from a real record (payment, application, enrollment). Nothing is
  * invented: a step with no record behind it has no date.
  */
-export const buildLaunchpadStatus = ({ payment, application, enrollment }) => {
+export const buildLaunchpadStatus = ({
+  payment,
+  application,
+  enrollment,
+  currentProgramFee,
+  currentProgramCurrency = "INR",
+}) => {
   const registered = Boolean(payment || enrollment);
-  const rejected = application?.reviewStatus === "REJECTED";
+  const rejected =
+    application?.reviewStatus === "REJECTED" || enrollment?.status === "REJECTED";
   const approved =
     application?.reviewStatus === "ACCEPTED" ||
     enrollment?.status === "ONGOING" ||
     enrollment?.status === "COMPLETED";
   const completed = enrollment?.status === "COMPLETED";
+  const rawReason = rejected
+    ? enrollment?.rejectionReason || application?.rejectionReason
+    : "";
+  const rejectionReason = typeof rawReason === "string" ? rawReason.trim() : "";
 
   // Same wording the admin sees in the enrollments table.
   let status = { code: "PENDING", label: "Not Approved" };
@@ -109,7 +120,10 @@ export const buildLaunchpadStatus = ({ payment, application, enrollment }) => {
     selectedProfile: application?.selectedProfile || payment?.selectedProfile || null,
     selectedCandidateType:
       application?.selectedCandidateType || payment?.selectedCandidateType || null,
+    currentProgramFee: amountOf(currentProgramFee) || null,
+    currentProgramCurrency,
     status,
+    rejectionReason: rejectionReason || null,
     fees: buildLaunchpadFees({ payment, enrollment }),
     history,
   };

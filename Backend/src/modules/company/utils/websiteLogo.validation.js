@@ -1,4 +1,6 @@
 import ApiError from "../../../utils/apiError.util.js";
+import { isCloudinaryConfigured } from "../../../config/cloudinary.config.js";
+import { uploadBufferToCloudinary } from "../../../services/upload.service.js";
 
 export const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
 const MAX_BASE64_LENGTH = 4 * Math.ceil(MAX_LOGO_SIZE_BYTES / 3);
@@ -79,6 +81,63 @@ const validateLogoValue = (value) => {
     throw new ApiError(413, "Logo exceeds the maximum size of 2048 KB.", "WEBSITE_LOGO_TOO_LARGE");
   }
   validateImageBytes(mimeType, decoded);
+};
+
+export const parseBase64ImageDataUrl = (value) => {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  if (!normalized || /^https?:\/\/[^\s]+$/i.test(normalized)) return null;
+
+  validateLogoValue(normalized);
+  const match = normalized.match(/^data:(image\/(?:png|jpeg|webp|svg\+xml));base64,([A-Za-z0-9+/]+={0,2})$/i);
+  if (!match) return null;
+
+  const mimeType = match[1].toLowerCase();
+  const buffer = Buffer.from(match[2], "base64");
+  return { mimeType, buffer };
+};
+
+export const resolveUploadedCompanyLogoValue = async (
+  value,
+  {
+    uploader = uploadBufferToCloudinary,
+    cloudinaryEnabled = isCloudinaryConfigured,
+    folder = "hireshala/company-logos",
+  } = {}
+) => {
+  if (value === undefined || value === null || typeof value !== "string") {
+    return value;
+  }
+
+  const normalized = value.trim();
+  if (!normalized) return "";
+
+  validateLogoValue(normalized);
+  if (/^https?:\/\/[^\s]+$/i.test(normalized)) {
+    return normalized;
+  }
+
+  const parsed = parseBase64ImageDataUrl(normalized);
+  if (!parsed || parsed.mimeType === "image/svg+xml" || !cloudinaryEnabled) {
+    return normalized;
+  }
+
+  const uploaded = await uploader(parsed.buffer, {
+    folder,
+    expectedMimeType: parsed.mimeType,
+  });
+  return uploaded?.secure_url || uploaded?.url || normalized;
+};
+
+export const resolveCompanyPayloadLogos = async (payload = {}, options = {}) => {
+  if (!payload || typeof payload !== "object") return payload;
+  const next = { ...payload };
+  for (const field of ["logoUrl", "logo"]) {
+    if (Object.hasOwn(next, field) && typeof next[field] === "string" && next[field].trim()) {
+      next[field] = await resolveUploadedCompanyLogoValue(next[field], options);
+    }
+  }
+  return next;
 };
 
 export const validateWebsiteLogoPayload = (payload = {}) => {

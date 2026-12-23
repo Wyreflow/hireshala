@@ -29,6 +29,7 @@ const resetState = () => {
   state.googlePayload = {
     sub: "google-sub",
     email: "new@example.com",
+    email_verified: true,
     given_name: "Aarav",
     family_name: "Sharma",
   };
@@ -51,6 +52,13 @@ const resetState = () => {
   state.consumeOtpResult = true;
   state.consumedOtpCalls = [];
   state.refreshTokens = [];
+  state.accessBlockMessage = null;
+  state.subAdminProfile = null;
+  state.recruiterDoc = null;
+  state.isManagedHiring = false;
+  state.managerDoc = null;
+  state.createdSessions = [];
+  state.savedSessions = [];
 };
 
 resetState();
@@ -95,26 +103,29 @@ mock.module(new URL("../src/modules/auth/models/user.model.js", import.meta.url)
   },
 });
 
-mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.js", import.meta.url).href, {
-  defaultExport: {
-    createCandidate: async (candidate) => {
-      state.candidateCreates.push(candidate);
-      if (state.candidateError) throw state.candidateError;
-      return candidate;
-    },
-    findCandidateByUserId: async () => {
-      if (state.findCandidateError) throw state.findCandidateError;
-      return state.candidate;
-    },
-    createCandidateProfile: async (candidate) => candidate,
-    findByUserId: async () => null,
-    getProfile: async () => null,
-    updateSection: async () => null,
-    updateProfileStatus: async () => null,
-    updateResume: async () => null,
-    removeResume: async () => null,
-    getDashboardData: async () => null,
+const candidateRepoStub = {
+  createCandidate: async (candidate) => {
+    state.candidateCreates.push(candidate);
+    if (state.candidateError) throw state.candidateError;
+    return candidate;
   },
+  findCandidateByUserId: async () => {
+    if (state.findCandidateError) throw state.findCandidateError;
+    return state.candidate;
+  },
+  createCandidateProfile: async (candidate) => candidate,
+  findByUserId: async () => null,
+  getProfile: async () => null,
+  updateSection: async () => null,
+  updateProfileStatus: async () => null,
+  updateResume: async () => null,
+  removeResume: async () => null,
+  getDashboardData: async () => null,
+};
+
+mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.js", import.meta.url).href, {
+  defaultExport: candidateRepoStub,
+  namedExports: candidateRepoStub,
 });
 
 mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
@@ -151,8 +162,63 @@ mock.module("google-auth-library", {
 
 mock.module(new URL("../src/utils/jwt.util.js", import.meta.url).href, {
   namedExports: {
-    generateAccessToken: () => "access-token",
-    generateRefreshToken: () => "refresh-token",
+    generateAccessToken: (_user, sessionId) => (sessionId ? `access-token:${sessionId}` : "access-token"),
+    generateRefreshToken: (_user, sessionId) => (sessionId ? `refresh-token:${sessionId}` : "refresh-token"),
+  },
+});
+
+mock.module(new URL("../src/modules/admin/settings/models/session.model.js", import.meta.url).href, {
+  defaultExport: {
+    create: async (doc) => {
+      const session = {
+        _id: "session-1",
+        ...doc,
+        async save() {
+          state.savedSessions.push(this);
+          return this;
+        },
+      };
+      state.createdSessions.push(session);
+      return session;
+    },
+  },
+});
+
+mock.module(new URL("../src/modules/admin/access-management/models/adminProfile.model.js", import.meta.url).href, {
+  defaultExport: {
+    findOne: () => ({
+      select: () => ({
+        lean: async () => state.subAdminProfile,
+      }),
+    }),
+  },
+});
+
+mock.module(new URL("../src/modules/recruiter/models/recruiter.model.js", import.meta.url).href, {
+  defaultExport: {
+    findOne: () => ({
+      lean: async () => state.recruiterDoc,
+    }),
+  },
+});
+
+mock.module(new URL("../src/modules/admin/hrmanager-management/models/manager.model.js", import.meta.url).href, {
+  defaultExport: {
+    findOne: () => ({
+      lean: async () => state.managerDoc,
+    }),
+  },
+});
+
+mock.module(new URL("../src/modules/admin/recruiter-management/services/recruiter-access.service.js", import.meta.url).href, {
+  namedExports: {
+    getAccessBlockMessage: async () => state.accessBlockMessage,
+  },
+});
+
+mock.module(new URL("../src/modules/recruiter/services/managedHiringLimits.service.js", import.meta.url).href, {
+  namedExports: {
+    isManagedHiringRecruiter: () => state.isManagedHiring,
   },
 });
 
@@ -175,6 +241,7 @@ mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
       state.welcomeEmailCalls.push(args);
       if (state.welcomeEmailError) throw state.welcomeEmailError;
     },
+    sendOtpEmail: async () => true,
   },
 });
 
@@ -307,6 +374,7 @@ test("Google signup creates a student, profile, notification, and tokens", async
   state.googlePayload = {
     sub: "new-sub",
     email: "new@example.com",
+    email_verified: true,
     given_name: "A",
     family_name: "",
   };
@@ -338,7 +406,7 @@ test("Google signup succeeds and logs when welcome email delivery fails", async 
 });
 
 test("Google signup uses the default name when profile names are absent", async () => {
-  state.googlePayload = { sub: "new-sub", email: "new@example.com" };
+  state.googlePayload = { sub: "new-sub", email: "new@example.com", email_verified: true };
 
   const result = await googleLoginService("valid-token");
 
@@ -352,6 +420,7 @@ test("Google signup derives names from the full Google profile name", async () =
   state.googlePayload = {
     sub: "new-sub",
     email: "new@example.com",
+    email_verified: true,
     name: "Priya Nair",
   };
 
@@ -463,6 +532,105 @@ test("Google login tolerates a failed lookup for an existing candidate profile",
 
   assert.equal(result.user.firstName, "");
   assert.equal(result.user.lastName, "");
+});
+
+test("F-12: Google login rejects unverified email_verified payloads before creating or linking users", async () => {
+  state.googlePayload = {
+    sub: "unverified-sub",
+    email: "victim@example.com",
+    email_verified: false,
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Google email is not verified",
+  });
+  assert.equal(state.createdGooglePayload, undefined);
+  assert.equal(state.candidateCreates.length, 0);
+});
+
+test("F-12: Google login rejects disabled LOCAL accounts without linking googleId", async () => {
+  let saved = false;
+  state.emailUser = {
+    _id: { toString: () => "disabled-local" },
+    email: "disabled@example.com",
+    role: "student",
+    provider: "LOCAL",
+    isActive: false,
+    async save() {
+      saved = true;
+    },
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Account is disabled",
+  });
+  assert.equal(saved, false);
+  assert.equal(state.emailUser.googleId, undefined);
+});
+
+test("F-12: Google login creates MongoDB Session for admin and rejects disabled/expired sub-admins", async () => {
+  state.googleUser = {
+    _id: { toString: () => "admin-1" },
+    email: "admin@example.com",
+    role: "admin",
+    provider: "GOOGLE",
+    isActive: true,
+  };
+
+  const adminResult = await googleLoginService("valid-token", {
+    ipAddress: "127.0.0.1",
+    userAgent: "TestAgent",
+  });
+  assert.equal(state.createdSessions.length, 1);
+  assert.equal(state.savedSessions.length, 1);
+  assert.ok(state.savedSessions[0].refreshTokenHash);
+  assert.equal(state.refreshTokens.length, 0);
+  assert.equal(adminResult.accessToken, "access-token:session-1");
+
+  state.googleUser = {
+    _id: { toString: () => "subadmin-1" },
+    email: "subadmin@example.com",
+    role: "subadmin",
+    provider: "GOOGLE",
+    isActive: true,
+  };
+  state.subAdminProfile = {
+    isActive: true,
+    expiryDate: new Date(Date.now() - 60_000).toISOString(),
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Sub-admin account has expired",
+  });
+});
+
+test("F-12: Google login enforces managed-hiring recruiter expiry and rejected status checks", async () => {
+  state.googleUser = {
+    _id: { toString: () => "recruiter-1" },
+    email: "recruiter@example.com",
+    role: "recruiter",
+    provider: "GOOGLE",
+    isActive: true,
+  };
+  state.isManagedHiring = true;
+  state.recruiterDoc = {
+    accountStatus: "approved",
+    portalExpiry: new Date(Date.now() - 60_000).toISOString(),
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Managed Hiring portal access has expired. Please contact the administrator.",
+  });
+
+  state.recruiterDoc = { accountStatus: "rejected" };
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Account is disabled. Please contact the administrator.",
+  });
 });
 
 test("F-25: candidate registration rejects any existing user without mutating password or consuming OTP", async () => {

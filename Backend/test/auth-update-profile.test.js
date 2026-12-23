@@ -74,6 +74,8 @@ await mock.module(new URL("../src/modules/auth/controllers/auth.controller.js", 
       res.json({ success: true });
     },
     googleLoginController: noopHandler,
+    sendCandidateLoginOtpController: noopHandler,
+    verifyCandidateLoginOtpController: noopHandler,
   },
 });
 
