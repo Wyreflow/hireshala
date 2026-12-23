@@ -85,7 +85,7 @@ const optionalProfileEmail = z
   .trim()
   .max(254, "Work email cannot exceed 254 characters")
   .refine(
-    (val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+    (val) => !val || /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/.test(val),
     "Invalid work email"
   )
   .optional();

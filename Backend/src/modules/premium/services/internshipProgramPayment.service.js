@@ -92,7 +92,7 @@ export const cleanInternshipSelection = (input = {}, activeProfiles = []) => {
 
   const payerName = requiredText(input?.fullName, "Full name", 120);
   const payerEmail = requiredText(input?.email, "Email address", 254).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
+  if (!/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/.test(payerEmail)) {
     throw new ApiError(400, "Enter a valid email address.", "INVALID_ENROLLMENT_DETAILS");
   }
 

@@ -36,27 +36,115 @@ const decodeHtmlEntities = (value) => {
   );
 };
 
+const BLOCK_HTML_TAGS = new Set([
+  "address", "article", "aside", "blockquote", "dd", "div", "dl", "dt",
+  "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3",
+  "h4", "h5", "h6", "header", "hr", "main", "nav", "ol", "p", "section",
+  "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul",
+]);
+
+const findClosingBlockTag = (source, lowerSource, tagName, fromIndex) => {
+  const closePrefix = `</${tagName}`;
+  let searchFrom = fromIndex;
+  while (searchFrom < lowerSource.length) {
+    const closeIdx = lowerSource.indexOf(closePrefix, searchFrom);
+    if (closeIdx === -1) return -1;
+    let cursor = closeIdx + closePrefix.length;
+    while (cursor < source.length && /\s/.test(source[cursor])) {
+      cursor += 1;
+    }
+    if (source[cursor] === ">") {
+      return cursor + 1;
+    }
+    searchFrom = closeIdx + closePrefix.length;
+  }
+  return -1;
+};
+
+const stripHtmlToText = (value) => {
+  const lower = value.toLowerCase();
+  let out = "";
+  let i = 0;
+
+  while (i < value.length) {
+    const lt = value.indexOf("<", i);
+    if (lt === -1) {
+      out += value.slice(i);
+      break;
+    }
+    out += value.slice(i, lt);
+
+    if (value.startsWith("<!--", lt)) {
+      const commentEnd = value.indexOf("-->", lt + 4);
+      if (commentEnd !== -1) {
+        out += " ";
+        i = commentEnd + 3;
+        continue;
+      }
+    }
+
+    const gt = value.indexOf(">", lt + 1);
+    if (gt === -1) {
+      out += value.slice(lt);
+      break;
+    }
+
+    const tagContent = value.slice(lt + 1, gt);
+    const tagMatch = /^(\/?)([a-z][a-z0-9]*)(?![a-z0-9_])/i.exec(tagContent);
+    if (tagMatch) {
+      const isClosing = tagMatch[1] === "/";
+      const tagName = tagMatch[2].toLowerCase();
+
+      if (!isClosing && (tagName === "script" || tagName === "style")) {
+        const blockEnd = findClosingBlockTag(value, lower, tagName, gt + 1);
+        if (blockEnd !== -1) {
+          out += " ";
+          i = blockEnd;
+          continue;
+        }
+      }
+
+      if (tagName === "li") {
+        if (!isClosing) {
+          out += "\n- ";
+          i = gt + 1;
+          continue;
+        }
+        if (/^\/li\s*$/i.test(tagContent)) {
+          out += "\n";
+          i = gt + 1;
+          continue;
+        }
+      } else if (!isClosing && tagName === "br" && /^br\s*\/?$/i.test(tagContent)) {
+        out += "\n";
+        i = gt + 1;
+        continue;
+      } else if (BLOCK_HTML_TAGS.has(tagName)) {
+        out += "\n";
+        i = gt + 1;
+        continue;
+      }
+    }
+
+    out += " ";
+    i = gt + 1;
+  }
+
+  return out;
+};
+
 export const htmlToPlainText = (value) => {
   if (typeof value !== "string" || !value) return "";
 
-  const text = value
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(/<li\b[^>]*>/gi, "\n- ")
-    .replace(/<\/li\s*>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(
-      /<\/?(?:address|article|aside|blockquote|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|main|nav|ol|p|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi,
-      "\n"
-    )
-    .replace(/<[^>]*>/g, " ");
-
-  return decodeHtmlEntities(text)
+  const normalized = decodeHtmlEntities(stripHtmlToText(value))
     .replace(/\r\n?/g, "\n")
-    .replace(/[ \t\f\v]+/g, " ")
-    .replace(/ *\n */g, "\n")
-    .replace(/\n{2,}/g, "\n")
-    .trim();
+    .replace(/[ \t\f\v]+/g, " ");
+
+  return normalized
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
 };
 
 export const isPremiumRecord = (record) => {
