@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2, Check, Sparkles, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { submitNeedHelp } from "../../../../../services/candidate/candidate-needhelp";
@@ -75,9 +75,11 @@ const INITIAL_FORM_DATA = {
   academicYear: "",
   city: "",
   domain: "",
+  otherDomain: "",
   workMode: "",
   joiningAvailability: "",
   enquiryType: "",
+  otherEnquiryType: "",
   question: "",
   contactMethod: "",
   callbackTime: "",
@@ -97,11 +99,28 @@ const labelClass =
 const sectionLabelClass =
   "text-[11px] font-bold text-[#1758a5] uppercase tracking-[0.6px] mt-[22px] mb-[14px] pb-[9px] border-b border-[#edf0f4]";
 
-export default function InternshipEnquiryModal({ isOpen, onClose }) {
+export default function InternshipEnquiryModal({ isOpen, onClose, programData }) {
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState({});
+
+  const domainOptions = useMemo(() => {
+    const activeProfiles = (
+      Array.isArray(programData?.profiles) ? programData.profiles : []
+    )
+      .filter((item) => item?.isActive !== false)
+      .map((item) => String(item?.profileName || "").trim())
+      .filter(Boolean);
+
+    if (activeProfiles.length === 0) {
+      return DOMAIN_OPTIONS;
+    }
+
+    return activeProfiles.includes("Other")
+      ? activeProfiles
+      : [...activeProfiles, "Other"];
+  }, [programData]);
 
   const { profile, isLoading: isProfileLoading } = useCandidateProfile({
     enabled: isOpen,
@@ -144,9 +163,23 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
     setFormData((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
+      ...(name === "domain" && value !== "Other" ? { otherDomain: "" } : {}),
+      ...(name === "enquiryType" && value !== "Other"
+        ? { otherEnquiryType: "" }
+        : {}),
     }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
+    }
+    if (name === "domain" && value !== "Other" && errors.otherDomain) {
+      setErrors((prev) => ({ ...prev, otherDomain: "" }));
+    }
+    if (
+      name === "enquiryType" &&
+      value !== "Other" &&
+      errors.otherEnquiryType
+    ) {
+      setErrors((prev) => ({ ...prev, otherEnquiryType: "" }));
     }
   };
 
@@ -181,6 +214,8 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
     }
     if (!formData.domain) {
       newErrors.domain = "Please select preferred domain";
+    } else if (formData.domain === "Other" && !formData.otherDomain.trim()) {
+      newErrors.otherDomain = "Please specify your preferred domain";
     }
     if (!formData.workMode) {
       newErrors.workMode = "Please select preferred work mode";
@@ -190,6 +225,11 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
     }
     if (!formData.enquiryType) {
       newErrors.enquiryType = "Please select enquiry type";
+    } else if (
+      formData.enquiryType === "Other" &&
+      !formData.otherEnquiryType.trim()
+    ) {
+      newErrors.otherEnquiryType = "Please specify what you would like to know";
     }
     if (!formData.contactMethod) {
       newErrors.contactMethod = "Please select preferred contact method";
@@ -210,16 +250,24 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
     try {
       const cleanPhone = formData.phoneNumber.replace(/\D/g, "").slice(-10);
       const questionText = formData.question.trim();
+      const resolvedDomain =
+        formData.domain === "Other"
+          ? formData.otherDomain.trim()
+          : formData.domain;
+      const resolvedEnquiryType =
+        formData.enquiryType === "Other"
+          ? formData.otherEnquiryType.trim()
+          : formData.enquiryType;
 
       const extraDetailsLines = [
         `College / University: ${formData.college.trim()}`,
         `Current Education: ${formData.education}`,
         `Academic Year: ${formData.academicYear}`,
         `Current City: ${formData.city.trim()}`,
-        `Preferred Domain: ${formData.domain}`,
+        `Preferred Domain: ${resolvedDomain}`,
         `Work Mode: ${formData.workMode}`,
         `Joining Availability: ${formData.joiningAvailability}`,
-        `Enquiry Type: ${formData.enquiryType}`,
+        `Enquiry Type: ${resolvedEnquiryType}`,
         `Preferred Contact: ${formData.contactMethod}`,
         ...(formData.callbackTime ? [`Callback Time: ${formData.callbackTime}`] : []),
         ...(questionText ? [`Question: ${questionText}`] : []),
@@ -232,10 +280,10 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
         email: formData.email.trim().toLowerCase(),
         whatsappNumber: cleanPhone,
         program: "PREMIUM_INTERNSHIP",
-        supportSubject: formData.domain,
-        subject: formData.domain,
-        querySummary: `${formData.domain} — ${formData.enquiryType}`,
-        summary: `${formData.domain} — ${formData.enquiryType}`,
+        supportSubject: resolvedDomain,
+        subject: resolvedDomain,
+        querySummary: `${resolvedDomain} — ${resolvedEnquiryType}`,
+        summary: `${resolvedDomain} — ${resolvedEnquiryType}`,
         messageDescription: finalMessage,
         message: finalMessage,
       };
@@ -510,7 +558,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
                   className={fieldClass(errors.domain)}
                 >
                   <option value="">Select preferred domain</option>
-                  {DOMAIN_OPTIONS.map((opt) => (
+                  {domainOptions.map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>
@@ -520,6 +568,32 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
                   <p className="mt-1 text-[11px] text-red-500">{errors.domain}</p>
                 )}
               </div>
+
+              {formData.domain === "Other" && (
+                <div className="mb-[16px] min-w-0">
+                  <label htmlFor="enquiry-otherDomain" className={labelClass}>
+                    Other Preferred Domain{" "}
+                    <span className="text-[#dc4444]">*</span>
+                  </label>
+                  <input
+                    id="enquiry-otherDomain"
+                    type="text"
+                    name="otherDomain"
+                    value={formData.otherDomain}
+                    onChange={handleChange}
+                    placeholder="e.g. Cybersecurity, Cloud Engineering, Product Management"
+                    className={fieldClass(errors.otherDomain)}
+                  />
+                  <p className="mt-1 text-[10.5px] text-[#7d899a]">
+                    Write the internship domain or role you are looking for.
+                  </p>
+                  {errors.otherDomain && (
+                    <p className="mt-1 text-[11px] text-red-500">
+                      {errors.otherDomain}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="mb-[16px] min-w-0">
                 <label htmlFor="enquiry-workMode" className={labelClass}>
@@ -595,6 +669,32 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
                   <p className="mt-1 text-[11px] text-red-500">{errors.enquiryType}</p>
                 )}
               </div>
+
+              {formData.enquiryType === "Other" && (
+                <div className="mb-[16px] min-w-0">
+                  <label htmlFor="enquiry-otherEnquiryType" className={labelClass}>
+                    Other Enquiry Topic{" "}
+                    <span className="text-[#dc4444]">*</span>
+                  </label>
+                  <input
+                    id="enquiry-otherEnquiryType"
+                    type="text"
+                    name="otherEnquiryType"
+                    value={formData.otherEnquiryType}
+                    onChange={handleChange}
+                    placeholder="e.g. Certificate details, mentorship schedule, stipend"
+                    className={fieldClass(errors.otherEnquiryType)}
+                  />
+                  <p className="mt-1 text-[10.5px] text-[#7d899a]">
+                    Briefly write what you would like to ask about the program.
+                  </p>
+                  {errors.otherEnquiryType && (
+                    <p className="mt-1 text-[11px] text-red-500">
+                      {errors.otherEnquiryType}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="mb-[16px] min-w-0">
                 <label htmlFor="enquiry-question" className={labelClass}>
