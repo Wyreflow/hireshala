@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import PrivateApi from "../../../../../utils/privateApi";
 import Select from "../../../../../components/Common_ui/Select/Select";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
+import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSync";
 import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
 
 // Display label -> API enum value
@@ -66,33 +67,20 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
   const { profile, isLoading: isProfileLoading } = useCandidateProfile({
     enabled: isOpen,
   });
-  const prefillName = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
-  const prefillEmail = profile.email || "";
-  const [formData, setFormData] = useState(() => ({
-    ...EMPTY_FORM,
-    ...(isOpen && !isProfileLoading
-      ? { fullName: prefillName, email: prefillEmail }
-      : {}),
-  }));
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
   const topics = useMemo(() => buildTopics(programData), [programData]);
   const topicOptions = useMemo(() => topics.map((t) => t.label), [topics]);
 
-  const prefillKey = `${isOpen}|${isProfileLoading}|${prefillName}|${prefillEmail}`;
-  const [prevPrefillKey, setPrevPrefillKey] = useState(prefillKey);
-  if (prefillKey !== prevPrefillKey) {
-    setPrevPrefillKey(prefillKey);
-    if (isOpen && !isProfileLoading) {
-      setFormData((prev) => ({
-        ...prev,
-        fullName: prev.fullName || prefillName,
-        email: prev.email || prefillEmail,
-      }));
-      setErrors({});
-    }
-  }
+  useProfilePrefillSync({
+    isOpen,
+    isProfileLoading,
+    profile,
+    setForm: setFormData,
+    setErrors,
+  });
 
   if (!isOpen) return null;
 

@@ -57,6 +57,30 @@ const WORK_MODE_OPTIONS = [
   { id: "Hybrid", label: "Hybrid", symbol: "⇄" },
 ];
 
+const INITIAL_JOB_FORM_DATA = {
+  jobTitle: "",
+  employmentType: "",
+  openings: "",
+  experienceLevel: "",
+  jobCategory: "",
+  department: "",
+  workMode: "On-site",
+  location: "",
+  deadline: "",
+  aboutRole: "",
+  rolesResp: "",
+  requirements: "",
+  preferredQual: "",
+  eligibility: "",
+  additionalInfo: "",
+  contactEmail: "",
+  ctcOffered: "offered",
+  ctcMin: "",
+  ctcMax: "",
+  additionalComp: "",
+  additionalBenefits: "",
+};
+
 const getInitialJobData = (editItem) => {
   if (!editItem) return null;
 
@@ -185,33 +209,9 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
 
   // Form State
-  const [formData, setFormData] = useState(() => {
-    const initial = getInitialJobData(location.state?.editItem);
-    if (initial?.formData) return initial.formData;
-    return {
-      jobTitle: "",
-      employmentType: "",
-      openings: "",
-      experienceLevel: "",
-      jobCategory: "",
-      department: "",
-      workMode: "On-site",
-      location: "",
-      deadline: "",
-      aboutRole: "",
-      rolesResp: "",
-      requirements: "",
-      preferredQual: "",
-      eligibility: "",
-      additionalInfo: "",
-      contactEmail: "",
-      ctcOffered: "offered",
-      ctcMin: "",
-      ctcMax: "",
-      additionalComp: "",
-      additionalBenefits: "",
-    };
-  });
+  const [formData, setFormData] = useState(
+    () => getInitialJobData(location.state?.editItem)?.formData || INITIAL_JOB_FORM_DATA
+  );
 
   // Benefits Toggles
   const [selectedBenefits, setSelectedBenefits] = useState(INITIAL_JOB_BENEFITS);

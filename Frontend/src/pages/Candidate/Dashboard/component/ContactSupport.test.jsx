@@ -48,14 +48,6 @@ const summaryInput = () =>
   screen.getByPlaceholderText("Briefly tell us what you need help with");
 const messageInput = () =>
   screen.getByPlaceholderText("Describe your issue in 200 to 500 characters...");
-<<<<<<< Updated upstream
-const VALID_MESSAGE =
-  "The upload button does nothing when I try attaching my PDF resume from mobile or desktop browser, and no error message is shown after selecting the file for my candidate profile application.".padEnd(
-    210,
-    "."
-  );
-=======
->>>>>>> Stashed changes
 const submitBtn = () =>
   screen.getByRole("button", { name: /submit support request/i });
 

@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { submitNeedHelp } from "../../../../../services/candidate/candidate-needhelp";
 import Select from "../../../../../components/Common_ui/Select/Select";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
+import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSync";
 
 const PROFILE_OPTIONS = [
   "Software Development",
@@ -35,21 +36,13 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
     enabled: isOpen,
   });
 
-  const prefillName = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
-  const prefillEmail = profile.email || "";
-  const prefillKey = `${isOpen}|${isProfileLoading}|${prefillName}|${prefillEmail}`;
-  const [prevPrefillKey, setPrevPrefillKey] = useState("");
-  if (prefillKey !== prevPrefillKey) {
-    setPrevPrefillKey(prefillKey);
-    if (isOpen && !isProfileLoading) {
-      setFormData((prev) => ({
-        ...prev,
-        fullName: prev.fullName || prefillName,
-        email: prev.email || prefillEmail,
-      }));
-      setErrors({});
-    }
-  }
+  useProfilePrefillSync({
+    isOpen,
+    isProfileLoading,
+    profile,
+    setForm: setFormData,
+    setErrors,
+  });
 
   if (!isOpen) return null;
 

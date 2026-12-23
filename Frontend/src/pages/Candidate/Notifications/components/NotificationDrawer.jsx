@@ -294,26 +294,12 @@ export default function NotificationDrawer({
   useEffect(() => {
     if (!isOpen) return;
 
-<<<<<<< Updated upstream
-    if (!isApiDriven) {
-      const dataToUse = customNotifications || notificationsMock;
-      const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
-        ...item,
-        unread: item.unread ?? true,
-      }));
-      setNotifications(formattedMock);
-      setUnreadCount(formattedMock.filter((n) => n.unread).length);
-      setTotalCount(formattedMock.length);
-      setLoading(false);
-      return;
-    }
-=======
     let active = true;
     void Promise.resolve().then(() => {
       if (!active) return;
       if (!isApiDriven) {
         const dataToUse = customNotifications || notificationsMock;
-        const formattedMock = dataToUse.map((item) => ({
+        const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
           ...item,
           unread: item.unread ?? true,
         }));
@@ -323,7 +309,6 @@ export default function NotificationDrawer({
         setLoading(false);
         return;
       }
->>>>>>> Stashed changes
 
       void fetchNotifications(activeTab);
       void fetchUnreadCount();

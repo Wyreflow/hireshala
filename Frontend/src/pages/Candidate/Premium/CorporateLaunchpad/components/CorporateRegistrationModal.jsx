@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import {Loader2} from "lucide-react"
 import toast from "react-hot-toast";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
+import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSync";
 import {
   usePurchaseModalLifecycle,
   usePurchaseProfileGate,
@@ -146,22 +147,14 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   };
 
   const selectedProfile = profiles.find((p) => p.name === form.profile);
-  const prefillName =
-    `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
-  const prefillEmail = profile.email || "";
 
-  const prefillKey = `${isOpen}|${isProfileLoading}|${prefillName}|${prefillEmail}`;
-  const [prevPrefillKey, setPrevPrefillKey] = useState("");
-  if (prefillKey !== prevPrefillKey) {
-    setPrevPrefillKey(prefillKey);
-    if (isOpen && !isProfileLoading) {
-      setForm((prev) => ({
-        ...prev,
-        fullName: prev.fullName || prefillName,
-        emailId: prev.emailId || prefillEmail,
-      }));
-    }
-  }
+  useProfilePrefillSync({
+    isOpen,
+    isProfileLoading,
+    profile,
+    emailField: "emailId",
+    setForm,
+  });
 
   usePurchaseModalLifecycle({
     isOpen,

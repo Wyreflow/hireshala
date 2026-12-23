@@ -49,6 +49,7 @@ import {
 import InternshipEnrollmentDashboard from "../pages/Candidate/Premium/PremiumInternshipProgram/InternshipEnrollmentDashboard";
 import StudentInternshipProgram from "../pages/Candidate/Premium/PremiumInternshipProgram/StudentInternshipProgram";
 import EnrollmentModal from "../pages/Candidate/Premium/PremiumInternshipProgram/components/EnrollmentModal";
+import { fillAndProceedEnrollmentModal } from "./enrollmentModalTestHelper";
 import PrivateApi from "../utils/privateApi";
 import App from "../App";
 
@@ -466,20 +467,7 @@ describe("EnrollmentModal post-payment redirect", () => {
       </MemoryRouter>
     );
 
-    fireEvent.change(document.getElementById("fullName"), {
-      target: { value: "Aarav Kumar" },
-    });
-    fireEvent.change(document.getElementById("mobile"), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.change(document.getElementById("email"), {
-      target: { value: "aarav@example.com" },
-    });
-    fireEvent.change(document.getElementById("candidateType"), {
-      target: { value: "Student" },
-    });
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+    fillAndProceedEnrollmentModal();
 
     return { getOptions: () => capturedOptions, onClose };
   };
