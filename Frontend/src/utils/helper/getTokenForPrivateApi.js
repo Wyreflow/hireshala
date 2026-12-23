@@ -264,9 +264,13 @@ const refreshAccessTokenFromCookie = async ({ retryDelaysMs = [] } = {}) => {
 export const hydrateSessionFromCookie = async ({
   retryDelaysMs = DEFAULT_HYDRATION_RETRY_DELAYS_MS,
 } = {}) => {
-  if (tokenStorage.hasToken()) {
-    await ensureVerifiedAuthUser();
-    return ApiResponseMessage.success({ token: tokenStorage.getToken() });
+  const token = tokenStorage.getToken();
+  if (token) {
+    const { valid, expired } = tokenStorage.getPayload(token);
+    if (valid && !expired) {
+      await ensureVerifiedAuthUser();
+      return ApiResponseMessage.success({ token });
+    }
   }
   if (!hasStoredSessionHint()) {
     return ApiResponseMessage.err({

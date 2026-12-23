@@ -65,6 +65,15 @@ describe("F-09: Authentication, Authorization & CSV Export Security", () => {
       const pastExp = Math.floor(Date.now() / 1000) - 60;
       expect(isTokenValid(makeJwt({ id: "u1", role: "admin", exp: pastExp }))).toBe(false);
 
+      const expiredStudentToken = makeJwt({
+        id: "student-1",
+        role: "student",
+        exp: pastExp,
+      });
+      tokenStorage.setToken(expiredStudentToken);
+      expect(isTokenValid(expiredStudentToken)).toBe(false);
+      expect(tokenStorage.getToken()).toBe(expiredStudentToken);
+
       // Missing exp claim must fail closed
       expect(isTokenValid(makeJwt({ id: "u1", role: "admin" }))).toBe(false);
       expect(isTokenValid(makeJwt({ id: "u1", role: "admin", exp: "not-a-number" }))).toBe(false);
