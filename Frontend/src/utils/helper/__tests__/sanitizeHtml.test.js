@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { sanitizeHtml } from "../sanitizeHtml";
+import { sanitizeHtml, stripHtmlTags } from "../sanitizeHtml";
 import { cleanText } from "../detailsDataHelper";
 import {
   sanitizeHtml as sanitizePostingHtml,
   cleanSingleText,
   cleanArrayText,
+  hasRichTextContent,
+  cleanItemStr,
 } from "../../../pages/recruiter/PostOpportunity/postingHelpers";
 
 describe("F-07: sanitizeHtml & cleanText XSS protection", () => {
@@ -83,5 +85,24 @@ describe("F-07: sanitizeHtml & cleanText XSS protection", () => {
     expect(cleanArrayText(['<p onfocus="alert(1)">Skill</p>', "<p></p>"], "Default")).toEqual([
       "<p>Skill</p>",
     ]);
+  });
+
+  it("stripHtmlTags, hasRichTextContent, and cleanItemStr handle tags and malformed input in linear time", () => {
+    expect(
+      stripHtmlTags("<style>body{}</style><p>Hello</p><br/><div>World</div>", {
+        replacement: " ",
+        stripScriptStyle: true,
+        newlineTags: new Set(["p", "div"]),
+      }).trim()
+    ).toBe("Hello\n\n World");
+
+    expect(hasRichTextContent("<p><br></p>")).toBe(false);
+    expect(hasRichTextContent("<p>Role details</p>")).toBe(true);
+    expect(cleanItemStr("<ul><li>React</li><li>Node.js</li></ul>")).toBe("React\nNode.js");
+
+    const malicious = "<".repeat(50000);
+    const start = performance.now();
+    expect(stripHtmlTags(malicious)).toBe(malicious);
+    expect(performance.now() - start).toBeLessThan(200);
   });
 });

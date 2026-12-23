@@ -1,7 +1,7 @@
 import { memo } from "react";
 
 import { resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
-import { sanitizeHtml } from "../../../../utils/helper/sanitizeHtml";
+import { sanitizeHtml, stripHtmlTags } from "../../../../utils/helper/sanitizeHtml";
 
 import { FileText, X } from "lucide-react";
 
@@ -40,8 +40,7 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy, hideDescription = false
 
   const jobUrl = resolvePublicJobUrl(vacancy);
   const sanitizedDescription = sanitizeHtml(vacancy.description);
-  const descriptionText = sanitizedDescription
-    .replace(/<[^>]*>/g, "")
+  const descriptionText = stripHtmlTags(sanitizedDescription)
     .replace(/&nbsp;|&#160;/gi, " ")
     .trim();
   const hasDescription =
