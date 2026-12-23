@@ -32,9 +32,9 @@ const candidatePayload = {
 };
 
 describe("CandidateActivitySection", () => {
-  it("renders exact Section 06 layout cleanly with zero defaults", () => {
+  it("renders exact Section 07 layout cleanly with zero defaults", () => {
     render(<CandidateActivitySection />);
-    expect(screen.getByText("06. Candidate Activity & User Management")).toBeTruthy();
+    expect(screen.getByText("07. Candidate Activity & User Management")).toBeTruthy();
     expect(screen.getByText("Candidate Opportunities Preference")).toBeTruthy();
     expect(screen.getByText("Platform Activity Summary")).toBeTruthy();
   });
