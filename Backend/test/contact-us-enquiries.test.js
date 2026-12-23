@@ -160,6 +160,18 @@ test("requireAccessPermission allows admin and superadmin access directly", asyn
 const { default: premiumManagementService } = await import(
   "../src/modules/admin/premium-management/services/premium-management.service.js"
 );
+const { default: premiumManagementRepository } = await import(
+  "../src/modules/admin/premium-management/repositories/premium-management.repository.js"
+);
+const { default: premiumEnquiryService } = await import(
+  "../src/modules/premium/services/premiumEnquiry.service.js"
+);
+const { default: premiumEnquiryRepository } = await import(
+  "../src/modules/premium/repositories/premiumEnquiry.repository.js"
+);
+const { default: EnquiryCounter } = await import(
+  "../src/modules/premium/models/enquiryCounter.model.js"
+);
 
 test("premiumManagementService defines all contact us student enquiry methods", () => {
   assert.equal(typeof premiumManagementService.getContactUsEnquiryStats, "function");
@@ -167,4 +179,64 @@ test("premiumManagementService defines all contact us student enquiry methods", 
   assert.equal(typeof premiumManagementService.getContactUsEnquiryById, "function");
   assert.equal(typeof premiumManagementService.updateContactUsEnquiryStatus, "function");
   assert.equal(typeof premiumManagementService.exportContactUsEnquiries, "function");
+});
+
+test("candidate contact-us submissions persist a generated ticket ID", async () => {
+  const originalFindExistingRequest = premiumEnquiryRepository.findExistingRequest;
+  const originalCreateNeedHelpRequest = premiumEnquiryRepository.createNeedHelpRequest;
+  const originalCounterUpdate = EnquiryCounter.findOneAndUpdate;
+  let createdEnquiry;
+
+  premiumEnquiryRepository.findExistingRequest = async () => null;
+  premiumEnquiryRepository.createNeedHelpRequest = async (data) => {
+    createdEnquiry = data;
+    return data;
+  };
+  EnquiryCounter.findOneAndUpdate = async (filter, update) => {
+    assert.equal(filter.program, "GENERAL");
+    assert.deepEqual(update, { $inc: { sequence: 1 } });
+    return { sequence: 1 };
+  };
+
+  try {
+    const result = await premiumEnquiryService.createNeedHelpRequest({
+      fullName: "Asha Verma",
+      email: "asha@example.com",
+      whatsappNumber: "9876543210",
+      program: "GENERAL",
+    });
+
+    assert.match(result.ticketId, /^#TK-\d{5}$/);
+    assert.equal(createdEnquiry.ticketId, result.ticketId);
+  } finally {
+    premiumEnquiryRepository.findExistingRequest = originalFindExistingRequest;
+    premiumEnquiryRepository.createNeedHelpRequest = originalCreateNeedHelpRequest;
+    EnquiryCounter.findOneAndUpdate = originalCounterUpdate;
+  }
+});
+
+test("getContactUsEnquiries returns persisted ticket IDs without inventing legacy IDs", async () => {
+  const originalFindEnquiries = premiumManagementRepository.findEnquiries;
+  premiumManagementRepository.findEnquiries = async (program, options) => {
+    assert.equal(program, "GENERAL");
+    assert.deepEqual(options, { page: 1, limit: 100 });
+    return {
+      enquiries: [
+        { _id: "mongo-id-1", enquiryId: "GEN-2026-0001", ticketId: "#TK-12345" },
+        { _id: "mongo-id-2" },
+      ],
+      total: 2,
+    };
+  };
+
+  try {
+    const result = await premiumManagementService.getContactUsEnquiries(1, 100);
+    assert.deepEqual(
+      result.enquiries.map(({ ticketId }) => ticketId),
+      ["#TK-12345", null]
+    );
+    assert.equal(result.pagination.totalRecords, 2);
+  } finally {
+    premiumManagementRepository.findEnquiries = originalFindEnquiries;
+  }
 });

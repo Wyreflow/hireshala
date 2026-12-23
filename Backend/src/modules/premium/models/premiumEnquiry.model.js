@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 
 const premiumEnquirySchema = new mongoose.Schema(
   {
+    ticketId: {
+      type: String,
+      trim: true,
+    },
+
     enquiryId: {
       type: String,
       unique: true,
@@ -110,6 +115,11 @@ premiumEnquirySchema.index({
   status: 1,
   createdAt: -1,
 });
+
+premiumEnquirySchema.index(
+  { ticketId: 1 },
+  { unique: true, sparse: true }
+);
 
 
 const PremiumEnquiry = mongoose.model(

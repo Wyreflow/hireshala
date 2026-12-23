@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import premiumEnquiry from "../repositories/premiumEnquiry.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
 import EnquiryCounter from "../models/enquiryCounter.model.js";
@@ -46,6 +47,26 @@ const generateEnquiryId = async (program) => {
   return `${prefix}-${year}-${sequence}`;
 };
 
+const createGeneralEnquiry = async (data) => {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const ticketId = `#TK-${randomInt(10000, 100000)}`;
+    try {
+      return await premiumEnquiry.createNeedHelpRequest({
+        ...data,
+        ticketId,
+      });
+    } catch (error) {
+      const isTicketIdCollision =
+        error?.code === 11000 &&
+        (error.keyPattern?.ticketId ||
+          error.message?.includes("ticketId_1"));
+      if (!isTicketIdCollision) throw error;
+    }
+  }
+
+  throw new ApiError(503, "Unable to generate a unique ticket ID.");
+};
+
 const createNeedHelpRequest = async (needHelpData) => {
   const normalizedData = {
     ...needHelpData,
@@ -72,10 +93,14 @@ const createNeedHelpRequest = async (needHelpData) => {
     normalizedData.program
   );
 
-  const enquiry = await premiumEnquiry.createNeedHelpRequest({
+  const enquiryData = {
     ...normalizedData,
     enquiryId,
-  });
+  };
+  const enquiry =
+    normalizedData.program === "GENERAL"
+      ? await createGeneralEnquiry(enquiryData)
+      : await premiumEnquiry.createNeedHelpRequest(enquiryData);
 
   return enquiry;
 };
