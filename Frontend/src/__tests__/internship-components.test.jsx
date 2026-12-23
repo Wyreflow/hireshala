@@ -82,6 +82,21 @@ const renderEnrollmentModal = (props) => {
   );
 };
 
+const fillRequiredPaymentFields = (candidateType = "Student") => {
+  fireEvent.change(screen.getByLabelText(/full name/i), {
+    target: { value: "Aarav Kumar" },
+  });
+  fireEvent.change(screen.getByLabelText(/mobile no/i), {
+    target: { value: "9876543210" },
+  });
+  fireEvent.change(screen.getByLabelText(/email id/i), {
+    target: { value: "aarav@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText(/candidate type/i), {
+    target: { value: candidateType },
+  });
+};
+
 // --------------------------------------------------
 // Presentational components
 // --------------------------------------------------
@@ -382,16 +397,40 @@ describe("EnrollmentModal", () => {
 
       choose("Cloud Engineering");
       fireEvent.change(screen.getByLabelText(/candidate type/i), { target: { value: "Fresher" } });
+      fillRequiredPaymentFields("Fresher");
       fireEvent.click(screen.getByRole("checkbox"));
       fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       await waitFor(() => {
         expect(createInternshipProgramPaymentOrder).toHaveBeenCalledWith({
+          fullName: "Aarav Kumar",
+          mobile: "9876543210",
+          email: "aarav@example.com",
           profile: "Cloud Engineering",
           candidateType: "Fresher",
+          agreed: true,
         });
       });
     });
+  });
+
+  it("does not create an order until all required payment details are valid", async () => {
+    renderEnrollmentModal({
+      isOpen: true,
+      onClose: vi.fn(),
+      programData: paymentProgram,
+    });
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+
+    expect(screen.getByText("Full name is required.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Enter a valid 10-digit Indian mobile number.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(screen.getByText("Select your candidate type.")).toBeInTheDocument();
+    expect(createInternshipProgramPaymentOrder).not.toHaveBeenCalled();
   });
 
   it("handles SDK load failure", async () => {
@@ -406,6 +445,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -441,6 +481,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -480,6 +521,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -527,6 +569,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -593,6 +636,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -647,6 +691,7 @@ describe("EnrollmentModal", () => {
       name: /proceed to pay/i,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(payButton);
 
