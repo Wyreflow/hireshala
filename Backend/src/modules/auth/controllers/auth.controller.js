@@ -15,7 +15,6 @@ import {
   verifyCandidateLoginOtpService,
 } from "../services/candidateOtpLogin.service.js";
 import {
-  getCookieOptions,
   getRefreshTokenCookieOptions,
   getClearCookieOptions,
 } from "../../../utils/cookie.util.js";
@@ -91,7 +90,10 @@ const setAuthCookies = (res, result) => {
   res.cookie(
     "accessToken",
     result.accessToken,
-    getCookieOptions(jwtConfig.accessTokenExpiry),
+    getRefreshTokenCookieOptions(
+      jwtConfig.accessTokenExpiry,
+      persistentSession,
+    ),
   );
   res.cookie(
     "refreshToken",
