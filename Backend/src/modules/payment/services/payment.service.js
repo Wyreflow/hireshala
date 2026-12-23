@@ -25,6 +25,11 @@ const createPaymentOrder = async ({
   currency = "INR",
   moduleType,
   referenceId,
+  payerName = null,
+  payerEmail = null,
+  payerMobile = null,
+  selectedProfile = null,
+  selectedCandidateType = null,
 }) => {
   // Razorpay expects amount in minor units (paise)
   const razorpayAmount = Math.round(amount * 100);
@@ -32,6 +37,15 @@ const createPaymentOrder = async ({
 
   const keyId = getRazorpayKeyId();
   const razorpay = getRazorpayClient();
+  const optionalPaymentDetails = Object.fromEntries(
+    Object.entries({
+      payerName,
+      payerEmail,
+      payerMobile,
+      selectedProfile,
+      selectedCandidateType,
+    }).filter(([, value]) => value != null)
+  );
 
   if (razorpay) {
     try {
@@ -76,6 +90,7 @@ const createPaymentOrder = async ({
     currency,
     paymentStatus: PAYMENT_STATUSES.PENDING,
     razorpayOrderId: order.id,
+    ...optionalPaymentDetails,
   });
 
   return {
