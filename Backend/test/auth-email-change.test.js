@@ -176,6 +176,29 @@ test("forgot password rejects disabled accounts before creating or sending an OT
   assert.equal(state.sentEmails.length, 0);
 });
 
+test("forgot password sends the personalized reset template for an active candidate", async () => {
+  state.usersByEmail.set("candidate@example.com", {
+    _id: "candidate-user-id",
+    email: "candidate@example.com",
+    role: "candidate",
+    provider: "LOCAL",
+    isActive: true,
+  });
+  state.candidateProfile = {
+    firstName: "Asha",
+    lastName: "Rao",
+  };
+
+  await forgotPasswordService("candidate@example.com");
+
+  assert.equal(state.storedOtps.length, 1);
+  assert.equal(state.sentEmails.length, 1);
+  assert.equal(state.sentEmails[0].subject, "Password Reset OTP – Hireshala");
+  assert.match(state.sentEmails[0].html, /Hi <strong>Asha Rao<\/strong>/);
+  assert.match(state.sentEmails[0].text, /Hi Asha Rao,/);
+  assert.match(state.sentEmails[0].text, /valid for 10 minutes/i);
+});
+
 test("change email normalizes the new address and consumes both verified OTPs", async () => {
   state.usersByEmail.set("new@example.com", state.user);
   const updated = await changeEmailService("user-1", " New@Example.com ");
