@@ -127,6 +127,14 @@ PrivateApi.interceptors.request.use(
       throw deletedErr;
     }
 
+    if (tokenResult?.error?.code === "REFRESH_FAILED") {
+      const transientErr = new Error(
+        tokenResult.message || "Temporarily unable to verify session",
+      );
+      transientErr.code = "REFRESH_FAILED";
+      throw transientErr;
+    }
+
     // Stop watcher & clear auth state
     stopTokenExpirationWatcher();
     clearAuthStorage();
@@ -254,6 +262,10 @@ PrivateApi.interceptors.response.use(
           redirectPath: getLoginRedirectPath(),
           onBeforeClear: clearPendingLoginRedirect,
         });
+        throw error;
+      }
+
+      if (refreshResult?.error?.code === "REFRESH_FAILED") {
         throw error;
       }
 

@@ -4,7 +4,11 @@ import { MemoryRouter } from "react-router-dom";
 import NotificationDrawer from "./NotificationDrawer";
 
 describe("NotificationDrawer", () => {
-  it("renders no more than the five newest notifications returned by the API", async () => {
+  it("renders no more than the five newest notifications without the student profile pill", async () => {
+    const fetchProfileFn = vi.fn().mockResolvedValue({
+      success: true,
+      data: { data: { firstName: "Abhishek" } },
+    });
     const fetchNotificationsFn = vi.fn().mockResolvedValue({
       success: true,
       data: {
@@ -31,10 +35,7 @@ describe("NotificationDrawer", () => {
             success: true,
             data: { data: { unreadCount: 6 } },
           })}
-          fetchProfileFn={async () => ({
-            success: true,
-            data: { data: { firstName: "Student" } },
-          })}
+          fetchProfileFn={fetchProfileFn}
         />
       </MemoryRouter>,
     );
@@ -44,5 +45,9 @@ describe("NotificationDrawer", () => {
     );
     expect(screen.getByText("Student notification 1")).toBeInTheDocument();
     expect(screen.queryByText("Student notification 6")).not.toBeInTheDocument();
+    expect(screen.getByText("Notifications")).toBeInTheDocument();
+    expect(screen.queryByText("Abhishek")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(fetchProfileFn).not.toHaveBeenCalled();
   });
 });

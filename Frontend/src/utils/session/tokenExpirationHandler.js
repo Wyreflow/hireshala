@@ -31,36 +31,41 @@ let activeExpirationToastId = null;
 
 // Configuration
 const TOKEN_WARNING_THRESHOLD_MS = 2 * 60 * 1000; // 2 minutes in milliseconds (show warning only when 2 min or less remaining)
+const MAX_TIMEOUT_MS = 2_147_483_647; // Max 32-bit signed int delay supported by setTimeout (~24.8 days)
+const PERSISTENT_STUDENT_ROLES = new Set(["student", "candidate"]);
 
 // ============================================================================
 // Helper Functions
 // ============================================================================
 
 /**
- * Safely decode a JWT and extract the exp claim
+ * Safely decode a JWT and extract the exp claim and role
  * @param {string} token - The JWT token
- * @returns {Object} { expirationTime: number | null, error: string | null }
+ * @returns {Object} { expirationTime: number | null, role: string, error: string | null }
  */
 function decodeTokenExpiration(token) {
   try {
     if (!token || typeof token !== "string") {
-      return { expirationTime: null, error: "Token is not a valid string" };
+      return { expirationTime: null, role: "", error: "Token is not a valid string" };
     }
 
     const decoded = jwtDecode(token);
+    const role = String(
+      decoded?.role || decoded?.userRole || decoded?.type || "",
+    ).toLowerCase();
 
     // Check if exp claim exists
     if (!decoded.exp || typeof decoded.exp !== "number") {
-      return { expirationTime: null, error: "Token does not have exp claim" };
+      return { expirationTime: null, role, error: "Token does not have exp claim" };
     }
 
     // Convert exp (seconds) to milliseconds
     const expirationTime = decoded.exp * 1000;
 
-    return { expirationTime, error: null };
+    return { expirationTime, role, error: null };
   } catch (error) {
     console.warn("[TokenExpirationHandler] Failed to decode token:", error.message);
-    return { expirationTime: null, error: error.message };
+    return { expirationTime: null, role: "", error: error.message };
   }
 }
 
@@ -139,6 +144,11 @@ function scheduleExpirationWarning(expirationTime) {
     // Token has more than 2 minutes - schedule warning for when it enters the warning window
     const delayUntilWarning = timeRemaining - TOKEN_WARNING_THRESHOLD_MS;
 
+    // Avoid 32-bit signed timer overflow in browsers where delays > 24.8 days fire immediately
+    if (delayUntilWarning > MAX_TIMEOUT_MS) {
+      return;
+    }
+
     console.log(
       `[TokenExpirationHandler] Token has ${Math.round(timeRemaining / 1000)} seconds remaining - scheduling warning in ${Math.round(delayUntilWarning / 1000)} seconds`,
     );
@@ -193,7 +203,16 @@ export function resetTokenExpirationWatcher(token) {
   currentWatchedToken = token;
 
   // Decode and validate the new token
-  const { expirationTime, error } = decodeTokenExpiration(token);
+  const { expirationTime, role, error } = decodeTokenExpiration(token);
+
+  if (PERSISTENT_STUDENT_ROLES.has(role)) {
+    try {
+      sessionStorage.removeItem("tokenExpiredFlag");
+    } catch {
+      // Ignore storage cleanup errors
+    }
+    return;
+  }
 
   if (error) {
     console.warn("[TokenExpirationHandler] Could not decode token expiration:", error);

@@ -179,6 +179,7 @@ export default function NotificationDrawer({
   isOpen,
   onClose,
   isApiDriven = true,
+  showProfilePill = false,
   customNotifications = null,
   fetchNotificationsFn = getCandidateNotifications,
   fetchUnreadCountFn = getUnreadNotificationCount,
@@ -204,7 +205,7 @@ export default function NotificationDrawer({
 
   const { profile, isLoading: isProfileLoading } = useCandidateProfile({
     fetchProfile: fetchProfileFn,
-    enabled: isApiDriven && isOpen,
+    enabled: isApiDriven && isOpen && showProfilePill,
   });
   const displayName = isProfileLoading
     ? "Loading..."
@@ -503,12 +504,14 @@ export default function NotificationDrawer({
             )}
           </button>
 
-          <UserAvatar
-            src={profileImg}
-            name={displayName}
-            size="36px"
-            className="border border-white/30"
-          />
+          {showProfilePill && (
+            <UserAvatar
+              src={profileImg}
+              name={displayName}
+              size="36px"
+              className="border border-white/30"
+            />
+          )}
         </div>
       </div>
 
@@ -530,49 +533,55 @@ export default function NotificationDrawer({
           shrink-0
         "
       >
-        <div
-          className="
-            flex
-            items-center
-            justify-between
-            gap-2
+        {showProfilePill ? (
+          <div
+            className="
+              flex
+              items-center
+              justify-between
+              gap-2
 
-            px-3
+              px-3
 
-            min-w-[130px]
-            max-w-[200px]
-            h-[51px]
+              min-w-[130px]
+              max-w-[200px]
+              h-[51px]
 
-            border
-            border-[#C3C6D5]
+              border
+              border-[#C3C6D5]
 
-            rounded-[20px]
+              rounded-[20px]
 
-            bg-[#EEF4FF]
-          "
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <UserAvatar
-              src={profileImg}
-              name={displayName}
-              size="32px"
-            />
+              bg-[#EEF4FF]
+            "
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <UserAvatar
+                src={profileImg}
+                name={displayName}
+                size="32px"
+              />
 
-            <span
-              className="
-                text-[16px]
-                font-semibold
-                text-[#31373F]
-                font-inter
-                truncate
-              "
-            >
-              {displayName}
-            </span>
+              <span
+                className="
+                  text-[16px]
+                  font-semibold
+                  text-[#31373F]
+                  font-inter
+                  truncate
+                "
+              >
+                {displayName}
+              </span>
+            </div>
+
+            <ChevronDown size={18} className="text-[#4B5563] shrink-0" />
           </div>
-
-          <ChevronDown size={18} className="text-[#4B5563] shrink-0" />
-        </div>
+        ) : (
+          <h2 className="text-[18px] font-semibold text-[#31373F] font-inter">
+            Notifications
+          </h2>
+        )}
 
         {/* Close Button */}
         <button
