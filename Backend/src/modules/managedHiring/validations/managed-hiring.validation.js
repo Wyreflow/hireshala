@@ -283,6 +283,17 @@ const managedHiringQuerySchema = z.object({
     (value) => (value === undefined ? undefined : normalizeEnum(value)),
     z.enum(Object.values(MANAGED_HIRING_STATUS)).optional(),
   ),
+  sortBy: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(["createdAt", "pendingDays"]).optional(),
+  ),
+  sortOrder: z.preprocess(
+    (value) => {
+      const cleaned = emptyStringToUndefined(value);
+      return typeof cleaned === "string" ? cleaned.trim().toLowerCase() : cleaned;
+    },
+    z.enum(["asc", "desc"]).optional(),
+  ),
 });
 
 const managedHiringIdParamsSchema = z.object({

@@ -16,7 +16,11 @@ export const createCollegeEnquiryController = asyncHandler(async (req, res) => {
 
 export const getAllCollegeEnquiriesController = asyncHandler(
   async (req, res) => {
-    const enquiries = await getAllCollegeEnquiriesService();
+    const { sortBy, sortOrder } = req.query || {};
+    const enquiries = await getAllCollegeEnquiriesService({
+      sortBy,
+      sortOrder,
+    });
 
     res.status(200).json({
       success: true,

@@ -258,7 +258,15 @@ test("service: getPremiumInternshipEnquiries applies default arguments and calls
     assert.equal(repoArgs.program, "PREMIUM_INTERNSHIP");
     assert.deepEqual(repoArgs.options, { page: 1, limit: 10 });
     assert.deepEqual(result, {
-      enquiries: [{ enquiryId: "ENQ001", fullName: "Jane Smith", studentId: "" }],
+      enquiries: [
+        {
+          enquiryId: "ENQ001",
+          fullName: "Jane Smith",
+          studentId: "",
+          resolvedAt: null,
+          pendingDays: 0,
+        },
+      ],
       pagination: {
         page: 1,
         limit: 10,
