@@ -12,7 +12,7 @@ import geoip from "geoip-lite";
 import { UAParser } from "ua-parser-js";
 import Session from "../../admin/settings/models/session.model.js";
 import crypto from "node:crypto";
-import ROLES from "../../../constants/roles.constant.js";
+import ROLES, { STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import SubAdminProfile from "../../admin/access-management/models/adminProfile.model.js";
 import { isManagedHiringRecruiter } from "../../recruiter/services/managedHiringLimits.service.js";
@@ -87,7 +87,12 @@ export const createAdminSession = async (user, { ipAddress, userAgent } = {}) =>
   });
 };
 
-export const persistRefreshToken = async (userId, refreshToken, session) => {
+export const persistRefreshToken = async (
+  userId,
+  refreshToken,
+  session,
+  { persistent = false } = {},
+) => {
   if (session) {
     // Keep existing MongoDB behavior. Store HASH, not raw refresh token.
     session.refreshTokenHash = crypto
@@ -99,7 +104,7 @@ export const persistRefreshToken = async (userId, refreshToken, session) => {
     return;
   }
 
-  await storeRefreshToken(userId.toString(), refreshToken);
+  await storeRefreshToken(userId.toString(), refreshToken, { persistent });
   console.log("Refresh token stored in Redis for:", userId.toString());
 };
 
@@ -203,7 +208,9 @@ export const loginUser = async (data, requestMeta = {}) => {
   const accessToken = generateAccessToken(user, session?._id);
   const refreshToken = generateRefreshToken(user, session?._id);
 
-  await persistRefreshToken(user._id, refreshToken, session);
+  await persistRefreshToken(user._id, refreshToken, session, {
+    persistent: STUDENT_ROLES.includes(user.role),
+  });
   const isFirstLogin = !user.lastLogin;
   const loggedInAt = new Date();
   await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
