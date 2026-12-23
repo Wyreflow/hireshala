@@ -52,7 +52,7 @@ const validateLocalCredentials = async (user, password) => {
     throw new ApiError(403, "Please verify your email first");
   }
 
-  if (user.provider !== "LOCAL") {
+  if (user.provider !== "LOCAL" && !user.password) {
     throw new ApiError(400, "Please login using Google");
   }
 
