@@ -19,6 +19,7 @@ export default function EnquiryModule({
   subtitle,
   initialData = [],
   categoryColumn = { key: 'internshipProfile', label: 'Internship Profile' },
+  extraColumns = [],
   uniqueIdLabel = 'Unique ID',
   exportFilename = 'enquiries',
   searchPlaceholder = 'Search by name, ID, email or mobile...',
@@ -53,11 +54,12 @@ export default function EnquiryModule({
       { key: 'email', label: 'Email ID' },
       { key: 'mobile', label: 'Mobile No.' },
       categoryColumn,
+      ...extraColumns,
       { key: 'enquiryDate', label: 'Enquiry Date' },
       { key: 'pendingDays', label: 'Pending Days' },
       { key: 'status', label: 'Status' },
     ];
-  }, [categoryColumn, uniqueIdLabel]);
+  }, [categoryColumn, extraColumns, uniqueIdLabel]);
 
   // Handle column sorting toggle
   const handleSort = (key) => {
@@ -87,8 +89,11 @@ export default function EnquiryModule({
         const matchesMobile = (item.mobile || item.whatsapp)?.toLowerCase().includes(term);
         const categoryVal = item[categoryColumn.key]?.toLowerCase();
         const matchesCategory = categoryVal?.includes(term);
+        const matchesExtra = extraColumns.some((col) =>
+          String(item[col.key] || '').toLowerCase().includes(term),
+        );
 
-        if (!matchesName && !matchesId && !matchesStudentId && !matchesEmail && !matchesMobile && !matchesCategory) {
+        if (!matchesName && !matchesId && !matchesStudentId && !matchesEmail && !matchesMobile && !matchesCategory && !matchesExtra) {
           return false;
         }
       }
@@ -122,7 +127,7 @@ export default function EnquiryModule({
     }
 
     return filtered;
-  }, [enquiries, searchTerm, statusValue, fromDate, toDate, sortConfig, categoryColumn.key]);
+  }, [enquiries, searchTerm, statusValue, fromDate, toDate, sortConfig, categoryColumn.key, extraColumns]);
 
   const totalItems = filteredAndSortedEnquiries.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
@@ -155,6 +160,7 @@ export default function EnquiryModule({
       'Email ID',
       'Mobile No.',
       categoryColumn.label,
+      ...extraColumns.map((col) => col.label),
       'Enquiry Date',
       'Pending Days',
       'Status',
@@ -168,6 +174,7 @@ export default function EnquiryModule({
       e.email,
       e.mobile || e.whatsapp,
       e[categoryColumn.key] || '',
+      ...extraColumns.map((col) => e[col.key] || ''),
       e.enquiryDate,
       formatPendingDays(calculatePendingDays(e)),
       e.status,
@@ -218,7 +225,7 @@ export default function EnquiryModule({
       <EnquiryStats stats={stats} />
 
       {/* Main Content Panel: Toolbar + Table + Pagination */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-2xs min-w-0">
         <EnquiryToolbar
           searchTerm={searchTerm}
           onSearchChange={(val) => {
@@ -280,6 +287,7 @@ export default function EnquiryModule({
           onStatusChange={handleStatusUpdate}
           categoryLabel={categoryColumn.label}
           categoryKey={categoryColumn.key}
+          extraColumns={extraColumns}
           uniqueIdLabel={uniqueIdLabel}
         />
       )}
