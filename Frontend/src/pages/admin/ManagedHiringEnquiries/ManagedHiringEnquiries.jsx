@@ -6,6 +6,13 @@ import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import { useMountedRef } from "../../../hooks/useMountedRef";
 import {
+  applyEnquiryStatusChange,
+  calculatePendingDays,
+  formatPendingDays,
+  PENDING_DAYS_SORT_VALUES,
+  sortByPendingDays,
+} from "../../../utils/helper/enquiryPendingDays";
+import {
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
   updateManagedHiringEnquiryStatus,
@@ -37,6 +44,7 @@ const INITIAL_FILTERS = {
   status: "All statuses",
   enquiryDate: "",
   minOpenings: "Any number",
+  pendingDaysSort: PENDING_DAYS_SORT_VALUES.DEFAULT,
 };
 
 const STATS_CONFIG = [
@@ -158,6 +166,8 @@ const mapEnquiry = (raw = {}) => {
     statusLabel: labelFor(status, STATUS_LABELS),
     createdAt: raw.createdAt || "",
     updatedAt: raw.updatedAt || "",
+    resolvedAt: raw.resolvedAt || null,
+    pendingDays: calculatePendingDays(raw),
   };
 };
 
@@ -294,8 +304,10 @@ export default function CompanyEnquiries() {
   }, [enquiries]);
 
   const clientFilteredEnquiries = useMemo(() => {
-    if (!usingClientFilters) return enquiries;
-    return enquiries.filter((item) => matchesClientFilters(item, filters));
+    const filtered = usingClientFilters
+      ? enquiries.filter((item) => matchesClientFilters(item, filters))
+      : enquiries;
+    return sortByPendingDays(filtered, filters.pendingDaysSort);
   }, [enquiries, filters, usingClientFilters]);
 
   const displayedTotal = clientFilteredEnquiries.length;
@@ -552,8 +564,7 @@ export default function CompanyEnquiries() {
       if (!currentEnquiry || currentEnquiry.status === nextStatus) return;
 
       const optimisticEnquiry = {
-        ...currentEnquiry,
-        status: nextStatus,
+        ...applyEnquiryStatusChange(currentEnquiry, nextStatus),
         statusLabel: labelFor(nextStatus, STATUS_LABELS),
       };
 
@@ -633,9 +644,12 @@ export default function CompanyEnquiries() {
 
       const payload = result.data?.data ?? result.data ?? {};
       const records = Array.isArray(payload.enquiries) ? payload.enquiries : [];
-      const exportEnquiries = records
-        .map(mapEnquiry)
-        .filter((item) => matchesClientFilters(item, filters));
+      const exportEnquiries = sortByPendingDays(
+        records
+          .map(mapEnquiry)
+          .filter((item) => matchesClientFilters(item, filters)),
+        filters.pendingDaysSort
+      );
 
       if (!exportEnquiries.length) {
         toast.error("No enquiries available to export.");
@@ -662,6 +676,7 @@ export default function CompanyEnquiries() {
         "Experience Required",
         "Salary / Stipend Range",
         "Expected Hiring Timeline",
+        "Pending Days",
         "Status",
         "Hiring Requirement / Job Details",
       ];
@@ -686,6 +701,7 @@ export default function CompanyEnquiries() {
         enquiry.experienceRequired,
         enquiry.salaryRange,
         enquiry.timeline,
+        formatPendingDays(calculatePendingDays(enquiry)),
         STATUS_LABELS[enquiry.status] || enquiry.status,
         enquiry.notes || "",
       ]);
@@ -742,6 +758,8 @@ export default function CompanyEnquiries() {
         rowsPerPage={rowsPerPage}
         onPageChange={setCurrentPage}
         onRowsPerPageChange={handleRowsPerPageChange}
+        pendingDaysSort={filters.pendingDaysSort}
+        onPendingDaysSortChange={(val) => handleFilterChange("pendingDaysSort", val)}
         emptyMessage={
           hasActiveFilters
             ? "No managed hiring enquiries match your current filters."

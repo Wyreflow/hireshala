@@ -1,5 +1,6 @@
 import { ChevronsUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import ViewButton from '../common/ViewButton';
+import PendingDaysCell from './PendingDaysCell';
 
 const toneByStatus = {
   'In Progress': {
@@ -91,6 +92,16 @@ export default function EnquiryTable({
                           <span>{enquiry.status}</span>
                         </span>
                       </td>
+                    );
+                  }
+
+                  if (col.key === 'pendingDays') {
+                    return (
+                      <PendingDaysCell
+                        key={col.key}
+                        record={enquiry}
+                        className="px-3 py-2.5 text-[11px] whitespace-nowrap"
+                      />
                     );
                   }
 

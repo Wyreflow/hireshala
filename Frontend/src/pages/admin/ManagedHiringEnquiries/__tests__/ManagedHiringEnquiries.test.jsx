@@ -783,14 +783,15 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
 
       const [filename, headers, rows] = h.exportToCsv.mock.calls[0];
       expect(filename).toBe("managed-hiring-enquiries-2026-06-15.csv");
-      expect(headers).toHaveLength(21);
+      expect(headers).toHaveLength(22);
       expect(headers[11]).toBe("Hiring Model");
+      expect(headers[19]).toBe("Pending Days");
       expect(rows).toHaveLength(3);
       expect(rows[0][0]).toBe(1);
       expect(rows[0][1]).toBe("Co a");
       expect(rows[0][11]).toBe("—");
-      expect(rows[0][19]).toBe("New");
-      expect(rows[0][20]).toBe("Notes");
+      expect(rows[0][20]).toBe("New");
+      expect(rows[0][21]).toBe("Notes");
       expect(h.toast.success).toHaveBeenCalledWith(
         "Managed hiring enquiries exported successfully"
       );
@@ -814,8 +815,8 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       await exportCsv();
       await waitFor(() => expect(h.exportToCsv).toHaveBeenCalled());
       const row = h.exportToCsv.mock.calls[0][2][0];
-      expect(row[19]).toBe("WEIRD");
-      expect(row[20]).toBe("");
+      expect(row[20]).toBe("WEIRD");
+      expect(row[21]).toBe("");
     });
 
     it("sends the active status filter to the API", async () => {

@@ -16,6 +16,7 @@ const AdminSelect = memo(function AdminSelect({
   className = "",
   selectClassName = "",
   disabled = false,
+  ariaLabel,
 }) {
   return (
     <div className={`relative ${className}`}>
@@ -30,6 +31,7 @@ const AdminSelect = memo(function AdminSelect({
       <div className="relative">
         <select
           id={id}
+          aria-label={ariaLabel || label || placeholder || undefined}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange?.(e.target.value)}

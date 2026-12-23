@@ -6,6 +6,9 @@ import ViewButton from "../../../../components/admin/common/ViewButton";
 import { CommonPagination } from "../../../../components/admin/common";
 import { STATUS_BADGE_CLASSES, STATUS_OPTIONS } from "../constants";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
+import PendingDaysCell from "../../../../components/admin/enquiry/PendingDaysCell";
+import PendingDaysHeader from "../../../../components/admin/enquiry/PendingDaysHeader";
+import { PENDING_DAYS_SORT_VALUES } from "../../../../utils/helper/enquiryPendingDays";
 
 const getHiringTypes = (row) => {
   if (Array.isArray(row.hiringTypes) && row.hiringTypes.length) {
@@ -36,6 +39,8 @@ export default function CompanyEnquiriesTable({
   pageSize = 5,
   onPageChange,
   onRowsPerPageChange,
+  pendingDaysSort = PENDING_DAYS_SORT_VALUES.DEFAULT,
+  onPendingDaysSortChange,
   emptyMessage = "No managed hiring enquiries to display.",
 }) {
   const activePageSize = rowsPerPage ?? pageSize;
@@ -175,6 +180,11 @@ export default function CompanyEnquiriesTable({
               <th className="py-3 px-3 whitespace-nowrap">
                 Expected Hiring Timeline
               </th>
+              <PendingDaysHeader
+                sortOrder={pendingDaysSort}
+                onSortChange={onPendingDaysSortChange}
+                className="py-3 px-3 whitespace-nowrap text-center"
+              />
               <th className="py-3 px-3 whitespace-nowrap text-center">
                 Status
               </th>
@@ -188,7 +198,7 @@ export default function CompanyEnquiriesTable({
             {isLoading ? (
               <tr>
                 <td
-                  colSpan={19}
+                  colSpan={20}
                   className="py-12 text-center text-slate-500 text-xs sm:text-sm"
                 >
                   <span className="inline-flex items-center gap-2">
@@ -203,7 +213,7 @@ export default function CompanyEnquiriesTable({
             ) : error ? (
               <tr>
                 <td
-                  colSpan={19}
+                  colSpan={20}
                   className="py-12 text-center text-xs sm:text-sm"
                 >
                   <p className="text-rose-600 font-medium">{error}</p>
@@ -221,7 +231,7 @@ export default function CompanyEnquiriesTable({
             ) : enquiries.length === 0 ? (
               <tr>
                 <td
-                  colSpan={19}
+                  colSpan={20}
                   className="py-12 text-center text-slate-400 text-xs sm:text-sm"
                 >
                   {emptyMessage}
@@ -345,6 +355,9 @@ export default function CompanyEnquiriesTable({
                   <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap font-normal">
                     {row.timeline}
                   </td>
+
+                  {/* PENDING DAYS */}
+                  <PendingDaysCell record={row} />
 
                   {/* STATUS */}
                   <td className="px-3 py-2.5 text-center whitespace-nowrap">
