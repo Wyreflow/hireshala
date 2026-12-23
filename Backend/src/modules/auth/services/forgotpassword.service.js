@@ -6,7 +6,6 @@ import ROLES from "../../../constants/roles.constant.js";
 import {
   findUserForPasswordReset,
 } from "../repositories/auth.repository.js";
-import { ROLES } from "../../../constants/roles.constant.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import { findRecruiterByUserId } from "../../recruiter/repositories/recruiter.repository.js";
 
