@@ -13,7 +13,7 @@ function LiveVacanciesSection({ data }) {
     <section id="sec-live-vacancies" className="space-y-4 min-w-0">
       <div>
         <h2 className="text-base sm:text-lg font-bold text-slate-900">
-          05. Live Vacancies on Hireshala
+          06. Live Vacancies on Hireshala
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           Open seat counts by experience level, vacancy type, and work mode

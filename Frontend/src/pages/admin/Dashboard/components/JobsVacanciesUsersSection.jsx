@@ -33,7 +33,7 @@ function JobsVacanciesUsersSection({ data }) {
     <section id="sec-jobs-internships" className="space-y-4 min-w-0">
       <div>
         <h2 className="text-base sm:text-lg font-bold text-slate-900">
-          04. Jobs &amp; Internships Analysis
+          05. Jobs &amp; Internships Analysis
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           Total postings, active vs expired status, and free vs paid stacked comparison
