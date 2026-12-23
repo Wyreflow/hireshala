@@ -415,6 +415,7 @@ export default function ContactSupport({ isOpen, onClose }) {
               </div>
 
               {/* Row 2: Contact Number + Support Subject */}
+<<<<<<< Updated upstream
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
                 {renderTextInput({
                   id: "contact-number",
@@ -428,6 +429,56 @@ export default function ContactSupport({ isOpen, onClose }) {
                   label: "Support Subject",
                   placeholder: "Enter your support subject",
                 })}
+=======
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="contact-number" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
+                    Contact Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="contact-number"
+                    type="text"
+                    name="contactNumber"
+                    value={form.contactNumber}
+                    onChange={handleChange}
+                    placeholder="+91 98765 43210"
+                    className={`w-full rounded-xl border ${
+                      errors.contactNumber ? "border-red-500" : "border-[#E2E9FF]"
+                    } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
+                  />
+                  {errors.contactNumber && (
+                    <p className="mt-1 text-xs text-red-500">
+                      {errors.contactNumber}
+                    </p>
+                  )}
+                </div>
+                  <div>
+                    <label
+                      htmlFor="contact-subject"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]"
+                    >
+                      Support Subject <span className="text-red-500">*</span>
+                    </label>
+
+                    <input
+                      id="contact-subject"
+                      type="text"
+                      name="subject"
+                      value={form.subject}
+                      onChange={handleChange}
+                      placeholder="Enter your support subject"
+                      className={`w-full rounded-xl border ${
+                        errors.subject ? "border-red-500" : "border-[#E2E9FF]"
+                      } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
+                    />
+
+                    {errors.subject && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors.subject}
+                      </p>
+                    )}
+                  </div>
+>>>>>>> Stashed changes
               </div>
 
               {/* Row 3: Query Summary */}

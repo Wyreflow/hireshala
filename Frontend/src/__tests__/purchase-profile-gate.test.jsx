@@ -368,6 +368,18 @@ describe("Student Profile Completion Gate Before Purchase", () => {
       </MemoryRouter>
     );
 
+    fireEvent.change(document.getElementById("fullName"), {
+      target: { value: "Aarav Kumar" },
+    });
+    fireEvent.change(document.getElementById("mobile"), {
+      target: { value: "9876543210" },
+    });
+    fireEvent.change(document.getElementById("email"), {
+      target: { value: "aarav@example.com" },
+    });
+    fireEvent.change(document.getElementById("candidateType"), {
+      target: { value: "Student" },
+    });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 

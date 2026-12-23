@@ -1,11 +1,9 @@
-import { memo, useState, useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
 import {
   ArrowUpRight,
-  Layers,
   Briefcase,
-  GraduationCap,
   Plus,
 } from "lucide-react";
 import OpportunityCard from "./OpportunityCard";
@@ -22,19 +20,12 @@ const RecentOpportunities = ({
   const navigate = useNavigate();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
-  const [selectedTab, setSelectedTab] = useState("all"); // "all" | "job" | "internship"
+  const selectedTab = "all";
 
   // Base top 5 recent opportunities
   const recentTop5 = useMemo(() => {
     return (opportunities || []).slice(0, 5);
   }, [opportunities]);
-
-  // Tab counts
-  const counts = useMemo(() => {
-    const jobs = recentTop5.filter((o) => o.type === "Job").length;
-    const internships = recentTop5.filter((o) => o.type === "Internship").length;
-    return { all: recentTop5.length, job: jobs, internship: internships };
-  }, [recentTop5]);
 
   // Filtered by tab
   const filteredList = useMemo(() => {

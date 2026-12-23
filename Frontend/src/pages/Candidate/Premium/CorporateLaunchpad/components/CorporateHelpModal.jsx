@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { X, ArrowRight, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import PrivateApi from "../../../../../utils/privateApi";
@@ -63,28 +63,36 @@ function FormField({ label, error, multiline = false, ...inputProps }) {
 }
 
 export default function CorporateHelpModal({ isOpen, onClose, programData }) {
-  const [formData, setFormData] = useState(EMPTY_FORM);
-  const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({});
   const { profile, isLoading: isProfileLoading } = useCandidateProfile({
     enabled: isOpen,
   });
+  const prefillName = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
+  const prefillEmail = profile.email || "";
+  const [formData, setFormData] = useState(() => ({
+    ...EMPTY_FORM,
+    ...(isOpen && !isProfileLoading
+      ? { fullName: prefillName, email: prefillEmail }
+      : {}),
+  }));
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
 
   const topics = useMemo(() => buildTopics(programData), [programData]);
   const topicOptions = useMemo(() => topics.map((t) => t.label), [topics]);
 
-  useEffect(() => {
+  const prefillKey = `${isOpen}|${isProfileLoading}|${prefillName}|${prefillEmail}`;
+  const [prevPrefillKey, setPrevPrefillKey] = useState(prefillKey);
+  if (prefillKey !== prevPrefillKey) {
+    setPrevPrefillKey(prefillKey);
     if (isOpen && !isProfileLoading) {
       setFormData((prev) => ({
         ...prev,
-        fullName:
-          prev.fullName ||
-          `${profile.firstName || ""} ${profile.lastName || ""}`.trim(),
-        email: prev.email || profile.email || "",
+        fullName: prev.fullName || prefillName,
+        email: prev.email || prefillEmail,
       }));
       setErrors({});
     }
-  }, [isOpen, isProfileLoading, profile]);
+  }
 
   if (!isOpen) return null;
 

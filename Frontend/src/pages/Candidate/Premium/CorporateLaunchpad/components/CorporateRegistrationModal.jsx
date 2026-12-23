@@ -150,14 +150,18 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
   const prefillEmail = profile.email || "";
 
-  useEffect(() => {
-    if (!isOpen || isProfileLoading) return;
-    setForm((prev) => ({
-      ...prev,
-      fullName: prev.fullName || prefillName,
-      emailId: prev.emailId || prefillEmail,
-    }));
-  }, [isOpen, isProfileLoading, prefillName, prefillEmail]);
+  const prefillKey = `${isOpen}|${isProfileLoading}|${prefillName}|${prefillEmail}`;
+  const [prevPrefillKey, setPrevPrefillKey] = useState("");
+  if (prefillKey !== prevPrefillKey) {
+    setPrevPrefillKey(prefillKey);
+    if (isOpen && !isProfileLoading) {
+      setForm((prev) => ({
+        ...prev,
+        fullName: prev.fullName || prefillName,
+        emailId: prev.emailId || prefillEmail,
+      }));
+    }
+  }
 
   usePurchaseModalLifecycle({
     isOpen,

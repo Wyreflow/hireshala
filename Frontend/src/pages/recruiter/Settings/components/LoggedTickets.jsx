@@ -96,7 +96,7 @@ const LoggedTickets = ({ refreshTrigger }) => {
   };
 
   useEffect(() => {
-    void fetchTickets();
+    void Promise.resolve().then(() => fetchTickets());
   }, [refreshTrigger]);
 
   if (loading) {

@@ -197,13 +197,10 @@ const ListingsTable = ({
   onOpportunityTypeChange,
   currentPage: propCurrentPage,
   totalPages: propTotalPages,
-  totalListings: propTotalListings,
   onPageChange,
   onDeleteJob,
   onToggleCloseJob,
-  onRefresh,
   newOpportunityPath = "/recruiter/post-job",
-  listingDetailsPath = "/recruiter/jobs/details",
   position: propPosition,
   onPositionChange: propOnPositionChange,
   positionOptions: propPositionOptions,
@@ -217,7 +214,6 @@ const ListingsTable = ({
   const [localStatusFilter, setLocalStatusFilter] = useState("All");
   const [localOpportunityType, setLocalOpportunityType] = useState("All");
   const [localPosition, setLocalPosition] = useState("All");
-  const [isPostDropdownOpen, setIsPostDropdownOpen] = useState(false);
   const [localPage, setLocalPage] = useState(1);
 
   const activeStatusFilter =
@@ -271,9 +267,6 @@ const ListingsTable = ({
   // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (postRef.current && !postRef.current.contains(e.target)) {
-        setIsPostDropdownOpen(false);
-      }
       if (actionMenuRef.current && !actionMenuRef.current.contains(e.target)) {
         setActiveActionMenuId(null);
       }

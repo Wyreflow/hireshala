@@ -1,8 +1,7 @@
 import  { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import {
   X,
-  User,
   Mail,
   Phone,
   Smile,
@@ -52,7 +51,7 @@ const HelpModal = ({
     formState: { errors, isSubmitting },
     reset,
     setValue,
-    watch,
+    control,
   } = useForm({
     mode: "onChange",
     reValidateMode: "onChange",
@@ -64,6 +63,8 @@ const HelpModal = ({
       message: "",
     },
   });
+
+  const selectedSubjectName = useWatch({ control, name: "name" });
 
   // =========================================================
   // AUTH CHECK + PROFILE LOAD
@@ -350,7 +351,7 @@ const HelpModal = ({
             <Select
               label="Subject Name"
               required
-              value={watch("name")}
+              value={selectedSubjectName}
               onChange={(val) => {
                 setValue("name", val, { shouldValidate: true });
               }}

@@ -1,17 +1,8 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
-  Briefcase,
-  Users,
-  Building,
-  MapPin,
-  Calendar,
-  Star,
-  Grid3X3,
-  Check,
   Sparkles,
   ShieldCheck,
-  AlertCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -21,7 +12,6 @@ import CustomSelect from "./components/CustomSelect";
 const RichTextArea = lazy(() => import("./components/RichTextArea"));
 import BackButton from "./components/BackButton";
 import PageHeader from "./components/PageHeader";
-import PostingPlanSelector from "./components/PostingPlanSelector";
 import SkillsSection from "./components/SkillsSection";
 import FormFooter from "./components/FormFooter";
 import UnderReviewModal from "./components/UnderReviewModal";
@@ -41,12 +31,8 @@ import {
 import usePostingQuota from "../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../hooks/useProgramPricing";
 import {
-  EXPERIENCE_LEVEL_OPTIONS,
-  JOB_CATEGORY_OPTIONS,
-  DEPARTMENT_OPTIONS,
   BENEFITS_LIST,
   RECOMMENDED_SKILLS,
-  AVAILABLE_HIGHLIGHTS,
   INITIAL_JOB_BENEFITS,
   safeParse,
   parseLocationString,
@@ -69,17 +55,6 @@ const WORK_MODE_OPTIONS = [
   { id: "Remote", label: "Remote", symbol: "⌘" },
   { id: "On-site", label: "On-site", symbol: "⌖" },
   { id: "Hybrid", label: "Hybrid", symbol: "⇄" },
-];
-
-const EMPLOYMENT_TYPE_OPTIONS = [
-  "Full-time",
-  "Contract",
-  "Part-time",
-];
-
-const CTC_OFFERED_OPTIONS = [
-  { label: "CTC disclosed", value: "offered" },
-  { label: "Not disclosed", value: "undisclosed" },
 ];
 
 const getInitialJobData = (editItem) => {
@@ -194,13 +169,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   // Page & API States
   const postingQuota = usePostingQuota();
   const { freeJobPost, paidJobPost } = useProgramPricing();
-  const [editingJobId, setEditingJobId] = useState(null);
+  const [editingJobId, setEditingJobId] = useState(
+    () => resolveJobObjectId(null, location.state?.editItem) || null
+  );
   const [isRecheckEdit, setIsRecheckEdit] = useState(false);
   const [recheckReason, setRecheckReason] = useState("");
   const hasUserEditedRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
-  const [activeTab, setActiveTab] = useState("jobs");
   const [postingPlan, setPostingPlan] = useState("free");
   const [ctcToggle, setCtcToggle] = useState("offered");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -209,28 +185,32 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
 
   // Form State
-  const [formData, setFormData] = useState({
-    jobTitle: "",
-    employmentType: "",
-    openings: "",
-    experienceLevel: "",
-    jobCategory: "",
-    department: "",
-    workMode: "On-site",
-    location: "",
-    deadline: "",
-    aboutRole: "",
-    rolesResp: "",
-    requirements: "",
-    preferredQual: "",
-    eligibility: "",
-    additionalInfo: "",
-    contactEmail: "",
-    ctcOffered: "offered",
-    ctcMin: "",
-    ctcMax: "",
-    additionalComp: "",
-    additionalBenefits: "",
+  const [formData, setFormData] = useState(() => {
+    const initial = getInitialJobData(location.state?.editItem);
+    if (initial?.formData) return initial.formData;
+    return {
+      jobTitle: "",
+      employmentType: "",
+      openings: "",
+      experienceLevel: "",
+      jobCategory: "",
+      department: "",
+      workMode: "On-site",
+      location: "",
+      deadline: "",
+      aboutRole: "",
+      rolesResp: "",
+      requirements: "",
+      preferredQual: "",
+      eligibility: "",
+      additionalInfo: "",
+      contactEmail: "",
+      ctcOffered: "offered",
+      ctcMin: "",
+      ctcMax: "",
+      additionalComp: "",
+      additionalBenefits: "",
+    };
   });
 
   // Benefits Toggles
@@ -243,7 +223,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   // Dynamic Highlights Pill State
   const [hiringHighlights, setHiringHighlights] = useState([]);
-  const availableHighlights = AVAILABLE_HIGHLIGHTS;
 
   // Pre-fill form if editing an existing job
   useEffect(() => {
@@ -307,17 +286,22 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         void navigate(isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs", { replace: true });
         return;
       }
-      applyJobData(editItem);
     }
-
-    if (location.state?.plan) {
-      const p = String(location.state.plan).toLowerCase();
-      if (p === "starter" || p === "premium" || p === "paid") {
-        setPostingPlan("premium");
-      }
-    }
-
     let isActive = true;
+    void Promise.resolve().then(() => {
+      if (!isActive) return;
+      if (editItem) {
+        applyJobData(editItem);
+      }
+
+      if (location.state?.plan) {
+        const p = String(location.state.plan).toLowerCase();
+        if (p === "starter" || p === "premium" || p === "paid") {
+          setPostingPlan("premium");
+        }
+      }
+    });
+
     if (targetEditId) {
       Promise.resolve(getRecruiterPostedJobById(targetEditId))
         .then((res) => {
@@ -395,26 +379,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
   };
 
-  // Highlights Management
-  const addHighlight = (highlight) => {
-    const trimmed = highlight.trim();
-    if (trimmed && !hiringHighlights.includes(trimmed)) {
-      hasUserEditedRef.current = true;
-      setHiringHighlights([...hiringHighlights, trimmed]);
-    }
-  };
-
-  const removeHighlight = (highlightToRemove) => {
-    hasUserEditedRef.current = true;
-    setHiringHighlights(hiringHighlights.filter((h) => h !== highlightToRemove));
-  };
-
   // Tab Switching
   const handleTabChange = (tab) => {
     if (tab === "internship" || tab === "internships") {
       void navigate(isManagedHiring ? `${basePath}/post-internship` : "/recruiter/post-internship");
-    } else {
-      setActiveTab("jobs");
     }
   };
 

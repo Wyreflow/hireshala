@@ -72,15 +72,17 @@ export const extractDynamicOptionsWithCounts = (data = [], key) => {
  * });
  */
 export const useDynamicFilterOptions = (data = [], keyConfig = {}) => {
+  const serializedKeyConfig = JSON.stringify(keyConfig);
   return useMemo(() => {
+    const parsedKeyConfig = JSON.parse(serializedKeyConfig);
     const result = {};
 
-    Object.entries(keyConfig).forEach(([optionName, dataKey]) => {
+    Object.entries(parsedKeyConfig).forEach(([optionName, dataKey]) => {
       result[optionName] = extractDynamicOptions(data, dataKey);
     });
 
     return result;
-  }, [data, JSON.stringify(keyConfig)]);
+  }, [data, serializedKeyConfig]);
 };
 
 /**

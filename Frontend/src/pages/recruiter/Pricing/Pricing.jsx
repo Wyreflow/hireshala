@@ -184,7 +184,7 @@ export default function Pricing() {
         starterClass: "text-emerald-600 font-semibold",
       },
     ],
-    [formattedStarterPrice, freePostsCount, freeDuration, starterDuration, freeAppsCount, starterApps]
+    [formattedStarterPrice, freePostsCount, freeDuration, starterDuration, freeAppsCount, starterApps, isFreeUnlimitedApps]
   );
 
   const faqs = useMemo(

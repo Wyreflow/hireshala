@@ -15,16 +15,21 @@ export default function Modal({
   const modalRef = useRef(null);
   const previousFocusRef = useRef(null);
 
+  if (isOpen && !shouldRender) {
+    setShouldRender(true);
+  }
+
   useEffect(() => {
     if (isOpen) {
-      setShouldRender(true);
       const timer = setTimeout(() => setIsAnimating(true), 10);
       return () => clearTimeout(timer);
-    } else {
-      setIsAnimating(false);
-      const timer = setTimeout(() => setShouldRender(false), 200);
-      return () => clearTimeout(timer);
     }
+    const animTimer = setTimeout(() => setIsAnimating(false), 0);
+    const renderTimer = setTimeout(() => setShouldRender(false), 200);
+    return () => {
+      clearTimeout(animTimer);
+      clearTimeout(renderTimer);
+    };
   }, [isOpen]);
 
   useEffect(() => {

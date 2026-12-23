@@ -1,6 +1,5 @@
 import { sanitizeHtml } from '../../utils/helper/sanitizeHtml';
-
-const HTML_TAG_RE = /<[a-z][\s\S]*>/i;
+import { HTML_TAG_RE, splitPlainList } from './richTextUtils';
 
 const RICH_HTML_CLASSES =
   'text-xs text-slate-600 leading-relaxed font-normal min-w-0 max-w-full wrap-anywhere ' +
@@ -21,33 +20,6 @@ function toStableKeyedItems(items) {
     seen.set(label, count);
     return { key: count === 1 ? label : `${label}__${count}`, value: item };
   });
-}
-
-function splitPlainList(str) {
-  return str
-    .split(/\\n|\n/)
-    .map((item) => item.replace(/^[•\-*]\s*/, '').trim())
-    .filter(Boolean);
-}
-
-/**
- * Preserves HTML responsibility strings intact (as a single-element array so the
- * return type is always an Array) while normalizing plain-text strings/arrays
- * into clean bullet items.
- */
-export function normalizeResponsibilities(responsibilities, fallbackItems = []) {
-  if (typeof responsibilities === 'string' && HTML_TAG_RE.test(responsibilities)) {
-    return [responsibilities];
-  }
-
-  if (typeof responsibilities === 'string') {
-    return splitPlainList(responsibilities);
-  }
-
-  const rawItems = Array.isArray(responsibilities) ? responsibilities : fallbackItems;
-  return rawItems
-    .flatMap((item) => (typeof item === 'string' ? splitPlainList(item) : [item]))
-    .filter(Boolean);
 }
 
 /**

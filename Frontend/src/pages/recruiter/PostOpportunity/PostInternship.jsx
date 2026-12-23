@@ -4,19 +4,12 @@ import {
   Briefcase,
   Users,
   Clock,
-  Building,
-  MapPin,
-  Calendar,
-  Mail,
-  FileText,
   Award,
   FileCheck,
   Home,
   Zap,
   Sparkles,
   Layers,
-  CheckCircle2,
-  AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
 import RecruiterNavbar from "../Navbar/RecruiterNavbar";
@@ -25,7 +18,6 @@ import CustomSelect from './components/CustomSelect';
 const RichTextArea = lazy(() => import('./components/RichTextArea'));
 import BackButton from './components/BackButton';
 import PageHeader from './components/PageHeader';
-import PostingPlanSelector from './components/PostingPlanSelector';
 import SkillsSection from './components/SkillsSection';
 import FormFooter from './components/FormFooter';
 import UnderReviewModal from './components/UnderReviewModal';
@@ -45,7 +37,6 @@ import toast from 'react-hot-toast';
 import usePostingQuota from '../../../hooks/usePostingQuota';
 import useProgramPricing from '../../../hooks/useProgramPricing';
 import {
-  DEPARTMENT_OPTIONS,
   DURATION_OPTIONS,
   RECOMMENDED_SKILLS,
   safeParse,
@@ -258,7 +249,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   const [workMode, setWorkMode] = useState('Remote');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
-  const [stipendError, setStipendError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
 
@@ -359,19 +349,22 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       return;
     }
 
-    if (editItem) {
-      applyInternshipData(editItem);
-    }
-
-    if (location.state?.plan) {
-      const p = String(location.state.plan).toLowerCase();
-      if (p === 'starter' || p === 'premium' || p === 'paid') {
-        setPostingPlan('premium');
+    let isActive = true;
+    void Promise.resolve().then(() => {
+      if (!isActive) return;
+      if (editItem) {
+        applyInternshipData(editItem);
       }
-    }
+
+      if (location.state?.plan) {
+        const p = String(location.state.plan).toLowerCase();
+        if (p === 'starter' || p === 'premium' || p === 'paid') {
+          setPostingPlan('premium');
+        }
+      }
+    });
 
     const targetId = editItem?._id || editItem?.id || editIdFromQuery;
-    let isActive = true;
     if (targetId) {
       Promise.resolve(getRecruiterPostedInternshipById(targetId))
         .then((res) => {
@@ -417,7 +410,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const validateStipend = (minStr, maxStr, type) => {
     if (type !== 'Paid') {
-      setStipendError('');
       return true;
     }
     const min = minStr ? Number(minStr) : 0;
@@ -427,10 +419,9 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     }
     const max = maxStr ? Number(maxStr) : 0;
     if (max > 0 && max < min) {
-      setStipendError('Maximum stipend cannot be less than Minimum stipend.');
+      toast.error('Maximum stipend cannot be less than Minimum stipend.');
       return false;
     }
-    setStipendError('');
     return true;
   };
 
@@ -439,7 +430,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     if (value === 'Unpaid') {
       handleInputChange('stipendMin', '');
       handleInputChange('stipendMax', '');
-      setStipendError('');
     }
   };
 

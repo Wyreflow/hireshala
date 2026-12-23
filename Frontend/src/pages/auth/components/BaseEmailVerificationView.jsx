@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Clock, ArrowLeft } from "lucide-react";
 import LeftPanel from "../CandidateLogin/components/LeftPanel";
 import AuthDivider from "../CandidateLogin/components/AuthDivider";

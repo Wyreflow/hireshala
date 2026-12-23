@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect, useRef, useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Check, Info, Loader2, ChevronDown } from "lucide-react";
 
 import {
@@ -76,7 +76,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
     handleSubmit,
     setValue,
     getValues,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm({
     mode: "onTouched",
@@ -93,7 +93,11 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const companyDropdownRef = useRef(null);
   const inputRef = useRef(null);
 
-  const companyInput = watch("organizationName") || "";
+  const watchedOrganizationName = useWatch({
+    control,
+    name: "organizationName",
+  });
+  const companyInput = watchedOrganizationName || "";
 
   useEffect(() => {
     register("organizationName", {

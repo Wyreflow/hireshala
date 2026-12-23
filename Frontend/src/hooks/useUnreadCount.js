@@ -29,7 +29,9 @@ export function useUnreadNotificationCount(fetchUnreadApiFn) {
   }, [fetchUnreadApiFn, start]);
 
   useEffect(() => {
-    fetchUnread();
+    void (async () => {
+      await fetchUnread();
+    })();
 
     const handleUpdate = () => {
       fetchUnread();

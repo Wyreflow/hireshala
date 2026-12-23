@@ -68,8 +68,6 @@ const renderDashboard = () =>
     </MemoryRouter>
   );
 
-const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
-
 describe("StudentPostLoginDashboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();

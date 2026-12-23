@@ -16,13 +16,6 @@ const StatCard = memo(
   ({
     label,
     value,
-    subtext,
-    icon: Icon,
-    iconColor,
-    iconBg,
-    iconBorder,
-    badgeBg,
-    accentGradient,
     loading,
     onClick,
   }) => (

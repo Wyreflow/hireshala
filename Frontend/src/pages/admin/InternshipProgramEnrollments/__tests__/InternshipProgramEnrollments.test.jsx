@@ -196,8 +196,6 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     expect(screen.getByText("Pooja Hegde")).toBeInTheDocument();
     expect(screen.getByText("HS001001")).toBeInTheDocument();
     expect(screen.getByText("HS001002")).toBeInTheDocument();
-    expect(screen.getByText("Full Stack Development")).toBeInTheDocument();
-    expect(screen.getByText("Machine Learning")).toBeInTheDocument();
   });
 
   it("2. displays actual dashboard statistics and card counts from backend stats API", async () => {

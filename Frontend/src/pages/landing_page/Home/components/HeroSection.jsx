@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
 import { googleLoginHandler } from "../../../../services/candidate/candidate-auth/candidate-authentication";

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X, ArrowRight, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { submitNeedHelp } from "../../../../../services/candidate/candidate-needhelp";
@@ -35,18 +35,21 @@ export default function InternshipEnquiryModal({ isOpen, onClose }) {
     enabled: isOpen,
   });
 
-  useEffect(() => {
+  const prefillName = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
+  const prefillEmail = profile.email || "";
+  const prefillKey = `${isOpen}|${isProfileLoading}|${prefillName}|${prefillEmail}`;
+  const [prevPrefillKey, setPrevPrefillKey] = useState("");
+  if (prefillKey !== prevPrefillKey) {
+    setPrevPrefillKey(prefillKey);
     if (isOpen && !isProfileLoading) {
       setFormData((prev) => ({
         ...prev,
-        fullName:
-          prev.fullName ||
-          `${profile.firstName || ""} ${profile.lastName || ""}`.trim(),
-        email: prev.email || profile.email || "",
+        fullName: prev.fullName || prefillName,
+        email: prev.email || prefillEmail,
       }));
       setErrors({});
     }
-  }, [isOpen, isProfileLoading, profile]);
+  }
 
   if (!isOpen) return null;
 

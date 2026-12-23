@@ -234,8 +234,18 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     message: ''
   });
 
+  const isPremiumNavPath = (p) =>
+    p.includes("/go-premium") ||
+    p.includes("/internship-enrollment") ||
+    p.includes("/internship-program") ||
+    p.includes("/student/premium/internship-program") ||
+    p.includes("/candidate/premium/internship-program") ||
+    p.includes("/corporate-launchpad");
+
   const [internalOpen, setInternalOpen] = React.useState(false);
-  const [isGoPremiumOpen, setIsGoPremiumOpen] = React.useState(false);
+  const [isGoPremiumOpen, setIsGoPremiumOpen] = React.useState(() =>
+    isPremiumNavPath(path)
+  );
 
   const toggle = React.useCallback(() => {
     if (onToggle) {
@@ -253,21 +263,11 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     return () => window.removeEventListener("toggle-sidebar", handleCustomToggle);
   }, [toggle]);
 
-  React.useEffect(() => {
-    const isPrem =
-      path.includes("/go-premium") ||
-      path.includes("/internship-enrollment") ||
-      path.includes("/internship-program") ||
-      path.includes("/student/premium/internship-program") ||
-      path.includes("/candidate/premium/internship-program");
-      path.includes("/candidate/premium/internship-program") ||
-      path.includes("/corporate-launchpad");
-    if (isPrem) {
-      setIsGoPremiumOpen(true);
-    } else {
-      setIsGoPremiumOpen(false);
-    }
-  }, [path]);
+  const [prevPath, setPrevPath] = React.useState(path);
+  if (path !== prevPath) {
+    setPrevPath(path);
+    setIsGoPremiumOpen(isPremiumNavPath(path));
+  }
 
   const isDashboardActive = path === "/student/dashboard" || path === "/student" || path === "/student/";
   const isManagedHiring = path.includes("/premium-opportunities");

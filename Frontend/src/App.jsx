@@ -3,7 +3,7 @@ import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import ScrollToTop from "./components/Common_ui/ScrollToTop";
 import Loader from "./components/Common_ui/Loader/Loader";
-import { withFullscreenSuspense } from "./components/Common_ui/SuspenseOutlet";
+import { withFullscreenSuspense } from "./components/Common_ui/withFullscreenSuspense";
 import RouteErrorBoundary from "./components/Common_ui/RouteErrorBoundary";
 import { tokenStorage } from "./utils/helper/tokenStorage";
 import {
@@ -77,7 +77,9 @@ const shouldHydrateSession = () => {
 function App() {
   const location = useLocation();
   const pathnameRef = useRef(location.pathname);
-  pathnameRef.current = location.pathname;
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
 
   const [isHydratingSession, setIsHydratingSession] = useState(
     shouldHydrateSession,

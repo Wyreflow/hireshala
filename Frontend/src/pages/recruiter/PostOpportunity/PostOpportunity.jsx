@@ -303,7 +303,7 @@ const PostOpportunity = ({ listType = "all" }) => {
         setLoading(false);
       }
     }
-  }, [currentPage, statusFilter, opportunityTypeFilter, listType]);
+  }, [currentPage, statusFilter, opportunityTypeFilter, listType, mountedRef]);
 
   useVisibilityOpportunitySync(fetchJobs);
 

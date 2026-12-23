@@ -177,7 +177,6 @@ export function isUserNotFoundError(error) {
 }
 
 export function isAuthError(error) {
-  const code = error?.response?.data?.code;
   const msg = error?.response?.data?.message || error?.message;
   return (
     error?.response?.status === 401 ||

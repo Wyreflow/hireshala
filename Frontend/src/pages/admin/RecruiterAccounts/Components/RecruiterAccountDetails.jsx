@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ArrowLeft,
   Download,
-  AlertCircle,
 } from 'lucide-react';
 import StatusConfirmationModal from './StatusConfirmationModal';
 import EditRecruiterProfileModal from './modals/EditRecruiterProfileModal';
@@ -224,15 +223,6 @@ export default function RecruiterAccountDetails({
     return exp.getTime() < nowTimestamp;
   }, [customPlan.hasCustom, customPlan.expiryDate, persistedPlan?.customStatusText, nowTimestamp]);
 
-  // Calculate days left for Custom Plan
-  const customDaysLeft = useMemo(() => {
-    if (!customPlan.hasCustom || !customPlan.expiryDate) return null;
-    const exp = parseEndOfDayUtc(customPlan.expiryDate);
-    if (!exp) return null;
-    const diff = exp.getTime() - nowTimestamp;
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
-  }, [customPlan.hasCustom, customPlan.expiryDate, nowTimestamp]);
-
   const activePlan = useMemo(() => {
     const backendType = persistedPlan?.planType;
     if (backendType === 'Custom') {
@@ -406,35 +396,6 @@ export default function RecruiterAccountDetails({
     }
   };
 
-  const handleOpenEditCustomModal = () => {
-    setPlanError('');
-    setCustomPlanForm({
-      monthlyJobLimit:
-        customPlan.hasCustom && customPlan.monthlyJobLimit ? customPlan.monthlyJobLimit : '12',
-      applicationsPerJob:
-        customPlan.hasCustom && customPlan.applicationsPerJob
-          ? customPlan.applicationsPerJob
-          : '100',
-      visibilityDays:
-        customPlan.hasCustom && customPlan.visibilityDays
-          ? customPlan.visibilityDays
-          : String(freeDefaults.visibilityDays),
-      planPrice:
-        customPlan.hasCustom &&
-        customPlan.planPrice !== '' &&
-        customPlan.planPrice !== null &&
-        customPlan.planPrice !== undefined
-          ? String(customPlan.planPrice)
-          : '2999',
-      startDate: customPlan.hasCustom && customPlan.startDate ? customPlan.startDate : getTodayIso(),
-      expiryDate:
-        customPlan.hasCustom && customPlan.expiryDate
-          ? customPlan.expiryDate
-          : getDefaultExpiryIso(),
-    });
-    setIsEditCustomModalOpen(true);
-  };
-
   const handleSaveCustomPlan = async (e) => {
     e.preventDefault();
     setPlanError('');
@@ -485,43 +446,6 @@ export default function RecruiterAccountDetails({
     if (result?.success) {
       setIsEditCustomModalOpen(false);
     }
-  };
-
-  const handleResetToFree = async () => {
-    await savePlan({
-      planType: 'Default',
-      autoDowngrade,
-    });
-  };
-
-  const handleToggleAutoDowngrade = async (nextValue) => {
-    const backendPlanType = persistedPlan?.planType || 'Default';
-    if (backendPlanType === 'Custom' && customPlan.startDate && customPlan.expiryDate) {
-      await savePlan({
-        planType: 'Custom',
-        customFreeLimit: Number(customPlan.monthlyJobLimit || 10),
-        customAppLimitType: customPlan.appLimitType || 'Number',
-        ...(customPlan.appLimitType !== 'Unlimited'
-          ? { customAppLimitNumber: Number(customPlan.applicationsPerJob || 100) }
-          : {}),
-        ...(customPlan.visibilityDays
-          ? { customVisibilityDays: Number(customPlan.visibilityDays) }
-          : {}),
-        ...(customPlan.planPrice !== '' && customPlan.planPrice != null
-          ? { customPlanPrice: Number(customPlan.planPrice) }
-          : {}),
-        customValidFrom: customPlan.startDate,
-        customValidTo: customPlan.expiryDate,
-        customStatus: persistedPlan?.customStatus || 'Active',
-        autoDowngrade: nextValue,
-      });
-      return;
-    }
-
-    await savePlan({
-      planType: backendPlanType === 'Custom' ? 'Default' : backendPlanType,
-      autoDowngrade: nextValue,
-    });
   };
 
   if (!recruiter) return null;
