@@ -2,6 +2,12 @@ import PremiumEnquiry from "../../../premium/models/premiumEnquiry.model.js";
 import LaunchpadHelpEnquiry from "../../../premium/models/launchpadHelpEnquiry.model.js";
 import PremiumApplication from "../../../premium/models/premiumApplication.model.js";
 import User from "../../../auth/models/user.model.js";
+import {
+  ENQUIRY_TERMINAL_STATUSES,
+  resolveStatusTransition,
+  normalizeEnquirySort,
+  buildPendingDaysSortPipeline,
+} from "../../../../helpers/enquiryResolution.helper.js";
 
 const findStudentIdsByEmails = async (emails = []) => {
   const normalizedEmails = [...new Set(emails
@@ -111,7 +117,10 @@ const getEnquiryStats = async (program) => {
   );
 };
 
-const findEnquiries = async (program, { page = 1, limit = 10, search, status, fromDate, toDate } = {}) => {
+const findEnquiries = async (
+  program,
+  { page = 1, limit = 10, search, status, fromDate, toDate, sortBy, sortOrder } = {}
+) => {
   const skip = (page - 1) * limit;
 
   const filter = {
@@ -144,16 +153,31 @@ const findEnquiries = async (program, { page = 1, limit = 10, search, status, fr
     }
   }
 
-  const [enquiries, total] = await Promise.all([
-    PremiumEnquiry.find(filter)
-      .select(
-        "enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt"
-      )
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean(),
+  const { isPendingDaysSort, sortOrder: normalizedSortOrder } = normalizeEnquirySort({
+    sortBy,
+    sortOrder,
+  });
 
+  const enquiriesQuery = isPendingDaysSort
+    ? PremiumEnquiry.aggregate(
+        buildPendingDaysSortPipeline(filter, {
+          sortOrder: normalizedSortOrder,
+          skip,
+          limit,
+          terminalStatuses: ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY,
+        })
+      )
+    : PremiumEnquiry.find(filter)
+        .select(
+          "enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
+        )
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean();
+
+  const [enquiries, total] = await Promise.all([
+    enquiriesQuery,
     PremiumEnquiry.countDocuments(filter),
   ]);
 
@@ -175,6 +199,14 @@ const updateEnquiryStatus = async (
   enquiryId,
   status
 ) => {
+  const existing = await PremiumEnquiry.findOne({ enquiryId, program })
+    .select("status resolvedAt updatedAt createdAt")
+    .lean();
+
+  if (!existing) {
+    return null;
+  }
+
   return PremiumEnquiry.findOneAndUpdate(
     {
       enquiryId,
@@ -183,6 +215,11 @@ const updateEnquiryStatus = async (
     {
       $set: {
         status,
+        ...resolveStatusTransition(
+          existing,
+          status,
+          ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY
+        ),
       },
     },
     {
@@ -197,7 +234,7 @@ const findAllEnquiriesForExport = async (program) => {
     program,
   })
     .select(
-      "enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt"
+      "enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
     )
     .sort({ createdAt: -1 })
     .lean();
@@ -205,14 +242,38 @@ const findAllEnquiriesForExport = async (program) => {
 
 /* Corporate Launchpad "Help & Enquiry" form submissions (their own collection). */
 
-const LAUNCHPAD_HELP_FIELDS = "fullName email mobileNumber topic question status createdAt";
+const LAUNCHPAD_HELP_FIELDS =
+  "fullName email mobileNumber topic question status createdAt updatedAt resolvedAt";
 
-const findLaunchpadHelpEnquiries = async ({ limit = 100 } = {}) =>
-  LaunchpadHelpEnquiry.find()
+const findLaunchpadHelpEnquiries = async ({
+  limit = 100,
+  sortBy,
+  sortOrder,
+} = {}) => {
+  const { isPendingDaysSort, sortOrder: normalizedSortOrder } = normalizeEnquirySort({
+    sortBy,
+    sortOrder,
+  });
+
+  if (isPendingDaysSort) {
+    return LaunchpadHelpEnquiry.aggregate(
+      buildPendingDaysSortPipeline(
+        {},
+        {
+          sortOrder: normalizedSortOrder,
+          limit,
+          terminalStatuses: ENQUIRY_TERMINAL_STATUSES.LAUNCHPAD_HELP,
+        }
+      )
+    );
+  }
+
+  return LaunchpadHelpEnquiry.find()
     .select(LAUNCHPAD_HELP_FIELDS)
     .sort({ createdAt: -1 })
     .limit(limit)
     .lean();
+};
 
 const countLaunchpadHelpEnquiries = async () => LaunchpadHelpEnquiry.countDocuments();
 
@@ -237,14 +298,32 @@ const getLaunchpadHelpEnquiryStats = async () => {
 const findLaunchpadHelpEnquiryById = async (id) =>
   LaunchpadHelpEnquiry.findById(id).select(LAUNCHPAD_HELP_FIELDS).lean();
 
-const updateLaunchpadHelpEnquiryStatus = async (id, status) =>
-  LaunchpadHelpEnquiry.findByIdAndUpdate(
+const updateLaunchpadHelpEnquiryStatus = async (id, status) => {
+  const existing = await LaunchpadHelpEnquiry.findById(id)
+    .select("status resolvedAt updatedAt createdAt")
+    .lean();
+
+  if (!existing) {
+    return null;
+  }
+
+  return LaunchpadHelpEnquiry.findByIdAndUpdate(
     id,
-    { $set: { status } },
+    {
+      $set: {
+        status,
+        ...resolveStatusTransition(
+          existing,
+          status,
+          ENQUIRY_TERMINAL_STATUSES.LAUNCHPAD_HELP
+        ),
+      },
+    },
     { returnDocument: "after", runValidators: true }
   )
     .select(LAUNCHPAD_HELP_FIELDS)
     .lean();
+};
 
 export default {
   findStudentIdsByEmails,

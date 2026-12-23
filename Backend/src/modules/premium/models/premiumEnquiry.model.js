@@ -80,6 +80,11 @@ const premiumEnquirySchema = new mongoose.Schema(
       default: "PENDING",
       index: true,
     },
+
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

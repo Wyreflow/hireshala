@@ -1,6 +1,13 @@
 import Ticket from "../../../recruiter/models/ticket.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import { escapeSearchTerm } from "../../../../utils/regex.util.js";
+import {
+  ENQUIRY_TERMINAL_STATUSES,
+  attachEnquiryResolution,
+  resolveStatusTransition,
+  normalizeEnquirySort,
+  buildPendingDaysSortPipeline,
+} from "../../../../helpers/enquiryResolution.helper.js";
 
 const RECRUITER_POPULATE = {
   path: "recruiterId",
@@ -8,7 +15,15 @@ const RECRUITER_POPULATE = {
   populate: { path: "userId", select: "email" },
 };
 
-export const getTicketsService = async ({ search, status, category, page = 1, limit = 10 }) => {
+export const getTicketsService = async ({
+  search,
+  status,
+  category,
+  page = 1,
+  limit = 10,
+  sortBy,
+  sortOrder,
+}) => {
   const query = {};
 
   const escaped = escapeSearchTerm(search);
@@ -28,25 +43,45 @@ export const getTicketsService = async ({ search, status, category, page = 1, li
     query.category = category.toUpperCase();
   }
 
-  const skip = (Number(page) - 1) * Number(limit);
+  const parsedPage = Number(page);
+  const parsedLimit = Number(limit);
+  const skip = (parsedPage - 1) * parsedLimit;
+
+  const { isPendingDaysSort, sortOrder: normalizedSortOrder } = normalizeEnquirySort({
+    sortBy,
+    sortOrder,
+  });
+
+  const ticketsPromise = isPendingDaysSort
+    ? Ticket.aggregate(
+        buildPendingDaysSortPipeline(query, {
+          sortOrder: normalizedSortOrder,
+          skip,
+          limit: parsedLimit,
+          terminalStatuses: ENQUIRY_TERMINAL_STATUSES.SUPPORT_TICKET,
+        })
+      ).then((rows) => (rows.length ? Ticket.populate(rows, RECRUITER_POPULATE) : rows))
+    : Ticket.find(query)
+        .populate(RECRUITER_POPULATE)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parsedLimit)
+        .lean();
 
   const [tickets, totalRecords] = await Promise.all([
-    Ticket.find(query)
-      .populate(RECRUITER_POPULATE)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(Number(limit))
-      .lean(),
+    ticketsPromise,
     Ticket.countDocuments(query),
   ]);
 
-  const totalPages = Math.ceil(totalRecords / Number(limit)) || 1;
+  const totalPages = Math.ceil(totalRecords / parsedLimit) || 1;
 
   return {
-    tickets,
+    tickets: tickets.map((ticket) =>
+      attachEnquiryResolution(ticket, ENQUIRY_TERMINAL_STATUSES.SUPPORT_TICKET)
+    ),
     pagination: {
-      currentPage: Number(page),
-      limit: Number(limit),
+      currentPage: parsedPage,
+      limit: parsedLimit,
       totalRecords,
       totalPages,
     },
@@ -62,7 +97,7 @@ export const getTicketByIdService = async (id) => {
     throw new ApiError(404, "Ticket not found");
   }
 
-  return ticket;
+  return attachEnquiryResolution(ticket, ENQUIRY_TERMINAL_STATUSES.SUPPORT_TICKET);
 };
 
 export const replyToTicketService = async (id, { message, adminId }) => {
@@ -97,7 +132,7 @@ export const replyToTicketService = async (id, { message, adminId }) => {
 
   await ticket.save();
 
-  return ticket;
+  return attachEnquiryResolution(ticket, ENQUIRY_TERMINAL_STATUSES.SUPPORT_TICKET);
 };
 
 export const updateTicketStatusService = async (id, { status, adminId }) => {
@@ -113,7 +148,13 @@ export const updateTicketStatusService = async (id, { status, adminId }) => {
     throw new ApiError(404, "Ticket not found");
   }
 
+  const { resolvedAt } = resolveStatusTransition(
+    ticket,
+    normalizedStatus,
+    ENQUIRY_TERMINAL_STATUSES.SUPPORT_TICKET
+  );
   ticket.status = normalizedStatus;
+  ticket.resolvedAt = resolvedAt;
   ticket.lastUpdatedBy = "ADMIN";
   ticket.activityLogs = ticket.activityLogs || [];
   ticket.activityLogs.push({
@@ -125,7 +166,7 @@ export const updateTicketStatusService = async (id, { status, adminId }) => {
 
   await ticket.save();
 
-  return ticket;
+  return attachEnquiryResolution(ticket, ENQUIRY_TERMINAL_STATUSES.SUPPORT_TICKET);
 };
 
 export const getSupportStatsService = async () => {

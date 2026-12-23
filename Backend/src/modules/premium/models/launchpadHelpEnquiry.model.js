@@ -59,6 +59,11 @@ const helpEnquirySchema = new mongoose.Schema(
             enum: HELP_ENQUIRY_STATUSES,
             default: "NEW",
         },
+
+        resolvedAt: {
+            type: Date,
+            default: null,
+        },
     },
     {
         timestamps: true,

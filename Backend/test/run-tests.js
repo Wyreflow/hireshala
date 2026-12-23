@@ -55,3 +55,4 @@ import "./admin-payment-management.test.js";
 import "./recruiter-unique-id.test.js";
 import "./backfill-recruiter-ids.test.js";
 import "./admin-refresh-session.test.js";
+import "./enquiry-resolution.test.js";
