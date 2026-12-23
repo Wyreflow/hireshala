@@ -46,3 +46,89 @@ export function sanitizeHtml(htmlOrText) {
     ALLOW_DATA_ATTR: false,
   });
 }
+
+const findClosingTagEnd = (lowerSource, tagName, fromIndex) => {
+  const closePrefix = `</${tagName}`;
+  let searchFrom = fromIndex;
+  while (searchFrom < lowerSource.length) {
+    const closeIdx = lowerSource.indexOf(closePrefix, searchFrom);
+    if (closeIdx === -1) return -1;
+    let cursor = closeIdx + closePrefix.length;
+    while (cursor < lowerSource.length && /\s/.test(lowerSource[cursor])) {
+      cursor += 1;
+    }
+    if (lowerSource[cursor] === ">") {
+      return cursor + 1;
+    }
+    searchFrom = closeIdx + closePrefix.length;
+  }
+  return -1;
+};
+
+/**
+ * Strips HTML tags in linear time without regex backtracking.
+ */
+export function stripHtmlTags(
+  input,
+  { replacement = "", stripScriptStyle = false, newlineTags = null } = {},
+) {
+  if (input === null || input === undefined) return "";
+  const source = typeof input === "string" ? input : String(input);
+  if (!source) return "";
+
+  const lower = stripScriptStyle ? source.toLowerCase() : "";
+  let out = "";
+  let i = 0;
+
+  while (i < source.length) {
+    const lt = source.indexOf("<", i);
+    if (lt === -1) {
+      out += source.slice(i);
+      break;
+    }
+    out += source.slice(i, lt);
+
+    const gt = source.indexOf(">", lt + 1);
+    if (gt === -1) {
+      out += source.slice(lt);
+      break;
+    }
+
+    const tagContent = source.slice(lt + 1, gt);
+    const tagMatch = /^(\/?)([a-z][a-z0-9]*)(?![a-z0-9_])/i.exec(tagContent);
+    if (tagMatch) {
+      const isClosing = tagMatch[1] === "/";
+      const tagName = tagMatch[2].toLowerCase();
+
+      if (stripScriptStyle && !isClosing && (tagName === "script" || tagName === "style")) {
+        const blockEnd = findClosingTagEnd(lower, tagName, gt + 1);
+        if (blockEnd !== -1) {
+          i = blockEnd;
+          continue;
+        }
+      }
+
+      if (newlineTags) {
+        if (!isClosing && tagName === "br" && /^br\s*\/?$/i.test(tagContent)) {
+          out += "\n";
+          i = gt + 1;
+          continue;
+        }
+        if (
+          isClosing &&
+          newlineTags.has(tagName) &&
+          tagContent.slice(1).trim().toLowerCase() === tagName
+        ) {
+          out += "\n";
+          i = gt + 1;
+          continue;
+        }
+      }
+    }
+
+    out += replacement;
+    i = gt + 1;
+  }
+
+  return out;
+}

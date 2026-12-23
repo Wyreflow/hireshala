@@ -2,15 +2,36 @@ import { memo, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import DeletePostModal from "../../../../components/admin/common/DeletePostModal";
 import { resolveAdminRecruiterId } from "../../../../utils/helper/adminMapperUtils";
+import { stripHtmlTags } from "../../../../utils/helper/sanitizeHtml";
+
+const BLOCK_CLOSING_TAGS = new Set([
+  "p",
+  "div",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+]);
+
+const trimTrailingHorizontalSpace = (line) => {
+  let end = line.length;
+  while (end > 0 && (line[end - 1] === " " || line[end - 1] === "\t")) {
+    end -= 1;
+  }
+  return line.slice(0, end);
+};
 
 const formatDescription = (description) => {
   if (!description) return "—";
 
-  return String(description)
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(?:p|div|li|h[1-6])\s*>/gi, "\n")
-    .replace(/<[^>]*>/g, " ")
+  const plain = stripHtmlTags(description, {
+    replacement: " ",
+    stripScriptStyle: true,
+    newlineTags: BLOCK_CLOSING_TAGS,
+  })
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
@@ -24,8 +45,12 @@ const formatDescription = (description) => {
       return codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
         ? String.fromCodePoint(codePoint)
         : entity;
-    })
-    .replace(/[ \t]+\n/g, "\n")
+    });
+
+  return plain
+    .split("\n")
+    .map(trimTrailingHorizontalSpace)
+    .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 };
