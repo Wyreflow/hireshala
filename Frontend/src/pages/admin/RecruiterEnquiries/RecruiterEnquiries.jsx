@@ -3,6 +3,14 @@ import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import {
+  applyEnquiryStatusChange,
+  calculatePendingDays,
+  extractServerEnquiryRecord,
+  formatPendingDays,
+  PENDING_DAYS_SORT_VALUES,
+  sortByPendingDays,
+} from "../../../utils/helper/enquiryPendingDays";
 import RecruiterEnquiriesStats from "./components/RecruiterEnquiriesStats";
 import RecruiterEnquiriesFilter from "./components/RecruiterEnquiriesFilter";
 import RecruiterEnquiriesTable from "./components/RecruiterEnquiriesTable";
@@ -71,6 +79,10 @@ const formatRecruiterTicket = (t, index) => {
         })
       : "Recently",
     rawDate: t.createdAt ? t.createdAt.split("T")[0] : "",
+    createdAt: t.createdAt || "",
+    updatedAt: t.updatedAt || "",
+    resolvedAt: t.resolvedAt || null,
+    pendingDays: calculatePendingDays(t),
     category:
       CATEGORY_MAP[t.category] || t.category?.replaceAll("_", " ") || "General",
     subject: t.subject || "Support Ticket",
@@ -89,6 +101,9 @@ export default function RecruiterEnquiries() {
   const [recruiterName, setRecruiterName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [pendingDaysSort, setPendingDaysSort] = useState(
+    PENDING_DAYS_SORT_VALUES.DEFAULT
+  );
 
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -144,9 +159,9 @@ export default function RecruiterEnquiries() {
     return { total, pending, resolved };
   }, [enquiries]);
 
-  // Filtering Logic
+  // Filtering & Sorting Logic
   const filteredEnquiries = useMemo(() => {
-    return enquiries.filter((item) => {
+    const filtered = enquiries.filter((item) => {
       // Recruiter Name Filter
       if (
         recruiterName.trim() &&
@@ -201,7 +216,9 @@ export default function RecruiterEnquiries() {
 
       return true;
     });
-  }, [enquiries, recruiterName, companyName, searchTerm, fromDate, toDate]);
+
+    return sortByPendingDays(filtered, pendingDaysSort);
+  }, [enquiries, recruiterName, companyName, searchTerm, fromDate, toDate, pendingDaysSort]);
 
   // Paginated Sliced Data
   const paginatedEnquiries = useMemo(() => {
@@ -224,6 +241,7 @@ export default function RecruiterEnquiries() {
     setRecruiterName("");
     setCompanyName("");
     setSearchTerm("");
+    setPendingDaysSort(PENDING_DAYS_SORT_VALUES.DEFAULT);
     setCurrentPage(1);
   }, []);
 
@@ -260,24 +278,29 @@ export default function RecruiterEnquiries() {
       const backendStatus = nextStatus === "Resolved" ? "RESOLVED" : "OPEN";
 
       // Optimistic state update
+      const updateTicket = (item) => applyEnquiryStatusChange(item, nextStatus);
       setEnquiries((prev) =>
-        prev.map((item) =>
-          item.id === id ? { ...item, status: nextStatus } : item
-        )
+        prev.map((item) => (item.id === id ? updateTicket(item) : item))
       );
 
       setSelectedEnquiry((prev) =>
-        prev && prev.id === id
-          ? {
-            ...prev,
-            status: nextStatus,
-          }
-          : prev
+        prev && prev.id === id ? updateTicket(prev) : prev
       );
 
       try {
         const res = await updateTicketStatus(id, backendStatus);
         if (res?.success) {
+          const serverRecord = extractServerEnquiryRecord(res);
+          if (serverRecord) {
+            const syncTicket = (item) =>
+              applyEnquiryStatusChange(item, nextStatus, serverRecord);
+            setEnquiries((prev) =>
+              prev.map((item) => (item.id === id ? syncTicket(item) : item))
+            );
+            setSelectedEnquiry((prev) =>
+              prev && prev.id === id ? syncTicket(prev) : prev
+            );
+          }
           toast.success(
             `Enquiry ${currentItem.ticketId || currentItem.recruiterId || currentItem.uniqueId} marked as ${nextStatus}`
           );
@@ -314,6 +337,7 @@ export default function RecruiterEnquiries() {
       "Enquiry Date",
       "Category",
       "Subject",
+      "Pending Days",
       "Status",
     ];
     const rows = filteredEnquiries.map((e, idx) => [
@@ -328,6 +352,7 @@ export default function RecruiterEnquiries() {
       e.enquiryDate || "",
       e.category || "",
       e.subject || "",
+      formatPendingDays(calculatePendingDays(e)),
       e.status || "",
     ]);
     exportToCsv("recruiter-enquiries", headers, rows);
@@ -366,6 +391,11 @@ export default function RecruiterEnquiries() {
         isLoading={isLoading}
         onPageChange={handlePageChange}
         onRowsPerPageChange={handleRowsPerPageChange}
+        pendingDaysSort={pendingDaysSort}
+        onPendingDaysSortChange={(val) => {
+          setPendingDaysSort(val);
+          setCurrentPage(1);
+        }}
         onViewDetails={handleViewDetails}
         onExport={handleExportCsv}
       />

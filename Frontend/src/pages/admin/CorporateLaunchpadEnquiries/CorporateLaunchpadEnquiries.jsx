@@ -1,5 +1,6 @@
 import AdminEnquiryView from '../../../components/admin/enquiry/AdminEnquiryView';
 import { displayStatus } from '../../../components/admin/enquiry/enquiryUtils';
+import { calculatePendingDays } from '../../../utils/helper/enquiryPendingDays';
 
 const ENQUIRIES_ENDPOINT = '/admin/premium-management/enquiries/corporate-launchpad';
 const LOAD_ERROR_MESSAGE = 'Unable to load Corporate Launchpad enquiries.';
@@ -28,6 +29,10 @@ const formatEnquiries = (enquiries) => enquiries.map((enquiry, index) => {
       ? createdAt.toLocaleString('en-IN', DATE_FORMAT)
       : '—',
     rawDate: createdAt ? createdAt.toISOString().slice(0, 10) : '',
+    createdAt: enquiry.createdAt || '',
+    updatedAt: enquiry.updatedAt || '',
+    resolvedAt: enquiry.resolvedAt || null,
+    pendingDays: calculatePendingDays(enquiry),
     status: displayStatus(enquiry.status),
     description: enquiry.question,
   };

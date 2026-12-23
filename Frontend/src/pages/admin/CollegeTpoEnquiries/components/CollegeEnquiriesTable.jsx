@@ -6,6 +6,12 @@ import {
   CommonPagination,
 } from "../../../../components/admin/common";
 import { formatSubmittedDate } from "../utils/enquiryDateUtils";
+import PendingDaysCell from "../../../../components/admin/enquiry/PendingDaysCell";
+import PendingDaysHeader from "../../../../components/admin/enquiry/PendingDaysHeader";
+import {
+  COLLEGE_TPO_TERMINAL_STATUSES,
+  PENDING_DAYS_SORT_VALUES,
+} from "../../../../utils/helper/enquiryPendingDays";
 
 const STATUS_OPTIONS = ["New", "In Progress", "Contacted"];
 
@@ -24,6 +30,8 @@ export default function CollegeEnquiriesTable({
   onRequirementFilterChange,
   stateFilter,
   onStateFilterChange,
+  pendingDaysSort = PENDING_DAYS_SORT_VALUES.DEFAULT,
+  onPendingDaysSortChange,
   states = [],
   requirements = [],
   onViewDetails,
@@ -157,6 +165,7 @@ export default function CollegeEnquiriesTable({
             <col className="w-[230px]" />  {/* Students Internship */}
             <col className="w-[190px]" />  {/* Requirements */}
             <col className="w-[185px]" />  {/* Submitted */}
+            <col className="w-[120px]" />  {/* Pending Days */}
             <col className="w-[100px]" />  {/* Status */}
             <col className="w-[85px]" />   {/* Action */}
           </colgroup>
@@ -225,6 +234,11 @@ export default function CollegeEnquiriesTable({
                 Submitted
               </th>
 
+              <PendingDaysHeader
+                sortOrder={pendingDaysSort}
+                onSortChange={onPendingDaysSortChange}
+              />
+
               <th className="px-3.5 py-3 whitespace-nowrap">
                 Status
               </th>
@@ -238,7 +252,7 @@ export default function CollegeEnquiriesTable({
                {enquiries.length === 0 ? (
            <tr>
        <td
-        colSpan={18}
+        colSpan={19}
         className="py-12 text-center text-slate-400 text-xs sm:text-sm"
       >
         No college enquiries found matching your criteria.
@@ -408,6 +422,12 @@ export default function CollegeEnquiriesTable({
             </td>
           );
         })()}
+
+        {/* PENDING DAYS */}
+        <PendingDaysCell
+          record={row}
+          terminalStatuses={COLLEGE_TPO_TERMINAL_STATUSES}
+        />
 
         {/* STATUS */}
         <td className="px-3 py-2.5 whitespace-nowrap">

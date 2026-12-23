@@ -6,6 +6,12 @@ import EnquiryTable from './EnquiryTable.jsx';
 import { AdminPageHeader, CommonPagination, exportToCsv } from '../common';
 import { useRouteModalId } from '../common/useRouteModalId';
 import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
+import {
+  applyEnquiryStatusChange,
+  calculatePendingDays,
+  formatPendingDays,
+  sortByPendingDays,
+} from '../../../utils/helper/enquiryPendingDays';
 import EnquiryModal from './EnquiryModal.jsx';
 
 export default function EnquiryModule({
@@ -48,6 +54,7 @@ export default function EnquiryModule({
       { key: 'mobile', label: 'Mobile No.' },
       categoryColumn,
       { key: 'enquiryDate', label: 'Enquiry Date' },
+      { key: 'pendingDays', label: 'Pending Days' },
       { key: 'status', label: 'Status' },
     ];
   }, [categoryColumn, uniqueIdLabel]);
@@ -95,6 +102,10 @@ export default function EnquiryModule({
 
       return true;
     });
+
+    if (sortConfig.key === 'pendingDays') {
+      return sortByPendingDays(filtered, sortConfig.direction);
+    }
 
     if (sortConfig.key) {
       filtered.sort((a, b) => {
@@ -145,6 +156,7 @@ export default function EnquiryModule({
       'Mobile No.',
       categoryColumn.label,
       'Enquiry Date',
+      'Pending Days',
       'Status',
     ];
 
@@ -157,6 +169,7 @@ export default function EnquiryModule({
       e.mobile || e.whatsapp,
       e[categoryColumn.key] || '',
       e.enquiryDate,
+      formatPendingDays(calculatePendingDays(e)),
       e.status,
     ]);
 
@@ -170,12 +183,12 @@ export default function EnquiryModule({
   const handleStatusUpdate = async (id, newStatus) => {
     if (onStatusChange) {
       try {
-        await onStatusChange(id, newStatus);
-        setEnquiries((prev) =>
-          prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e))
-        );
+        const serverRecord = await onStatusChange(id, newStatus);
+        const syncItem = (e) =>
+          applyEnquiryStatusChange(e, newStatus, serverRecord);
+        setEnquiries((prev) => prev.map((e) => (e.id === id ? syncItem(e) : e)));
         setSelectedEnquiry((prev) =>
-          prev && prev.id === id ? { ...prev, status: newStatus } : prev
+          prev && prev.id === id ? syncItem(prev) : prev
         );
       } catch (err) {
         console.error("Status update error in EnquiryModule:", err);
@@ -183,9 +196,10 @@ export default function EnquiryModule({
       return;
     }
 
-    setEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e)));
+    const syncItem = (e) => applyEnquiryStatusChange(e, newStatus);
+    setEnquiries((prev) => prev.map((e) => (e.id === id ? syncItem(e) : e)));
     setSelectedEnquiry((prev) =>
-      prev && prev.id === id ? { ...prev, status: newStatus } : prev
+      prev && prev.id === id ? syncItem(prev) : prev
     );
   };
 
