@@ -158,6 +158,11 @@ const managedHiringRequestSchema = new mongoose.Schema(
       enum: Object.values(MANAGED_HIRING_STATUS),
       default: "NEW",
     },
+
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

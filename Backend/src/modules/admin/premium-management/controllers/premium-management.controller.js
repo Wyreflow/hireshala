@@ -184,12 +184,19 @@ const getPremiumInternshipEnquiries =
       100
     );
 
-    const { search, status, fromDate, toDate } = req.query;
+    const { search, status, fromDate, toDate, sortBy, sortOrder } = req.query;
 
     const result = await premiumManagementService.getPremiumInternshipEnquiries(
       page,
       limit,
-      { search, status, fromDate, toDate }
+      {
+        search,
+        status,
+        fromDate,
+        toDate,
+        ...(sortBy !== undefined ? { sortBy } : {}),
+        ...(sortOrder !== undefined ? { sortOrder } : {}),
+      }
     );
 
     return res.status(200).json(
@@ -233,14 +240,44 @@ const getCorporateLaunchpadEnquiryStats =
   );
 
 const getCorporateLaunchpadEnquiries =
-  getEnquiries(
-    (page, limit) =>
-      premiumManagementService.getCorporateLaunchpadEnquiries(
-        page,
-        limit
+  asyncHandler(async (req, res) => {
+    const page = Math.max(
+      Number.parseInt(req.query.page, 10) || 1,
+      1
+    );
+
+    const limit = Math.min(
+      Math.max(
+        Number.parseInt(req.query.limit, 10) || 10,
+        1
       ),
-    "Corporate Launchpad enquiries fetched successfully"
-  );
+      100
+    );
+
+    const { sortBy, sortOrder } = req.query;
+    const filters =
+      sortBy !== undefined || sortOrder !== undefined
+        ? {
+            ...(sortBy !== undefined ? { sortBy } : {}),
+            ...(sortOrder !== undefined ? { sortOrder } : {}),
+          }
+        : undefined;
+
+    const result =
+      await premiumManagementService.getCorporateLaunchpadEnquiries(
+        page,
+        limit,
+        filters
+      );
+
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        result,
+        "Corporate Launchpad enquiries fetched successfully"
+      )
+    );
+  });
 
 const getCorporateLaunchpadEnquiryById =
   getEnquiryById(
@@ -292,12 +329,19 @@ const getContactUsEnquiries =
       1000
     );
 
-    const { search, status, fromDate, toDate } = req.query;
+    const { search, status, fromDate, toDate, sortBy, sortOrder } = req.query;
 
     const result = await premiumManagementService.getContactUsEnquiries(
       page,
       limit,
-      { search, status, fromDate, toDate }
+      {
+        search,
+        status,
+        fromDate,
+        toDate,
+        ...(sortBy !== undefined ? { sortBy } : {}),
+        ...(sortOrder !== undefined ? { sortOrder } : {}),
+      }
     );
 
     return res.status(200).json(

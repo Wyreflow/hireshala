@@ -1,4 +1,10 @@
 import ManagedHiringRequest from "../models/managed-hiring.model.js";
+import {
+  ENQUIRY_TERMINAL_STATUSES,
+  resolveStatusTransition,
+  normalizeEnquirySort,
+  buildPendingDaysSortPipeline,
+} from "../../../helpers/enquiryResolution.helper.js";
 
 const escapeRegex = (string = "") => string.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
 
@@ -6,7 +12,14 @@ export const createManagedHiringRequest = async (requestData) => {
   return ManagedHiringRequest.create(requestData);
 };
 
-export const findManagedHiringRequests = async ({ search, status, page = 1, limit = 10 }) => {
+export const findManagedHiringRequests = async ({
+  search,
+  status,
+  page = 1,
+  limit = 10,
+  sortBy,
+  sortOrder,
+}) => {
   const query = {};
 
   if (search) {
@@ -24,24 +37,42 @@ export const findManagedHiringRequests = async ({ search, status, page = 1, limi
     query.status = status;
   }
 
-  const skip = (Number(page) - 1) * Number(limit);
+  const parsedPage = Number(page);
+  const parsedLimit = Number(limit);
+  const skip = (parsedPage - 1) * parsedLimit;
+
+  const { isPendingDaysSort, sortOrder: normalizedSortOrder } = normalizeEnquirySort({
+    sortBy,
+    sortOrder,
+  });
+
+  const enquiriesQuery = isPendingDaysSort
+    ? ManagedHiringRequest.aggregate(
+        buildPendingDaysSortPipeline(query, {
+          sortOrder: normalizedSortOrder,
+          skip,
+          limit: parsedLimit,
+          terminalStatuses: ENQUIRY_TERMINAL_STATUSES.MANAGED_HIRING,
+        })
+      )
+    : ManagedHiringRequest.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parsedLimit)
+        .lean();
 
   const [enquiries, totalRecords] = await Promise.all([
-    ManagedHiringRequest.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(Number(limit))
-      .lean(),
+    enquiriesQuery,
     ManagedHiringRequest.countDocuments(query),
   ]);
 
   return {
     enquiries,
     pagination: {
-      currentPage: Number(page),
-      limit: Number(limit),
+      currentPage: parsedPage,
+      limit: parsedLimit,
       totalRecords,
-      totalPages: Math.ceil(totalRecords / Number(limit)) || 1,
+      totalPages: Math.ceil(totalRecords / parsedLimit) || 1,
     },
   };
 };
@@ -51,9 +82,26 @@ export const findManagedHiringRequestById = async (id) => {
 };
 
 export const updateManagedHiringRequestStatusById = async (id, status) => {
+  const existing = await ManagedHiringRequest.findById(id)
+    .select("status resolvedAt updatedAt createdAt")
+    .lean();
+
+  if (!existing) {
+    return null;
+  }
+
   return ManagedHiringRequest.findByIdAndUpdate(
     id,
-    { $set: { status } },
-    { new: true, runValidators: true },
+    {
+      $set: {
+        status,
+        ...resolveStatusTransition(
+          existing,
+          status,
+          ENQUIRY_TERMINAL_STATUSES.MANAGED_HIRING
+        ),
+      },
+    },
+    { returnDocument: "after", runValidators: true },
   ).lean();
 };

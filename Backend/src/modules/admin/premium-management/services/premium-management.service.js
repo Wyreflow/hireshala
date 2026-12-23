@@ -1,6 +1,11 @@
 import premiumManagementRepository from "../repositories/premium-management.repository.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import { convertToCsv } from "../../reports/exporters/csv.exporter.js";
+import {
+  ENQUIRY_TERMINAL_STATUSES,
+  attachEnquiryResolution,
+  sortEnquiries,
+} from "../../../../helpers/enquiryResolution.helper.js";
 
 const PROGRAMS = Object.freeze({
   PREMIUM_INTERNSHIP: "PREMIUM_INTERNSHIP",
@@ -80,7 +85,9 @@ const getEnquiries = async (program, page = 1, limit = 10, filters = {}) => {
     });
 
   return {
-    enquiries,
+    enquiries: enquiries.map((enquiry) =>
+      attachEnquiryResolution(enquiry, ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY)
+    ),
     pagination: {
       page,
       limit,
@@ -118,7 +125,10 @@ const getEnquiryById = async (program, enquiryId, programName) => {
     );
   }
 
-  return enquiry;
+  return attachEnquiryResolution(
+    enquiry,
+    ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY
+  );
 };
 
 const updateEnquiryStatus = async (
@@ -141,14 +151,18 @@ const updateEnquiryStatus = async (
     );
   }
 
-  return enquiry;
+  return attachEnquiryResolution(
+    enquiry,
+    ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY
+  );
 };
 
 const exportEnquiries = async (program) => {
-  const enquiries =
-    await premiumManagementRepository.findAllEnquiriesForExport(
-      program
-    );
+  const enquiries = (
+    await premiumManagementRepository.findAllEnquiriesForExport(program)
+  ).map((enquiry) =>
+    attachEnquiryResolution(enquiry, ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY)
+  );
 
   const columns = [
     {
@@ -182,6 +196,17 @@ const exportEnquiries = async (program) => {
     {
       label: "Status",
       value: (item) => item.status || "PENDING",
+    },
+    {
+      label: "Pending Days",
+      value: (item) => item.pendingDays ?? 0,
+    },
+    {
+      label: "Resolved At",
+      value: (item) =>
+        item.resolvedAt
+          ? new Date(item.resolvedAt).toISOString()
+          : "",
     },
     {
       label: "Created At",
@@ -247,28 +272,36 @@ const exportPremiumInternshipEnquiries = async () => {
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value));
 
 // Old (PremiumEnquiry) and new (LaunchpadHelpEnquiry) records, in the shape the admin page reads.
-const fromLegacyEnquiry = (item) => ({
-  _id: item._id,
-  statusId: item.enquiryId,
-  enquiryId: item.enquiryId,
-  fullName: item.fullName,
-  email: item.email,
-  mobileNumber: item.whatsappNumber,
-  topic: item.supportSubject,
-  question: item.messageDescription || item.querySummary,
-  status: item.status,
-  createdAt: item.createdAt,
-});
+const fromLegacyEnquiry = (item) =>
+  attachEnquiryResolution(
+    {
+      _id: item._id,
+      statusId: item.enquiryId,
+      enquiryId: item.enquiryId,
+      fullName: item.fullName,
+      email: item.email,
+      mobileNumber: item.whatsappNumber,
+      topic: item.supportSubject,
+      question: item.messageDescription || item.querySummary,
+      status: item.status,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      resolvedAt: item.resolvedAt,
+    },
+    ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY
+  );
 
-const fromHelpEnquiry = (item) => ({
-  ...item,
-  statusId: item._id,
-  enquiryId: `CLP-${String(item._id).slice(-6).toUpperCase()}`,
-  // The help form starts at NEW; admins know that state as PENDING.
-  status: item.status === "NEW" ? "PENDING" : item.status,
-});
-
-const byNewest = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
+const fromHelpEnquiry = (item) =>
+  attachEnquiryResolution(
+    {
+      ...item,
+      statusId: item._id,
+      enquiryId: `CLP-${String(item._id).slice(-6).toUpperCase()}`,
+      // The help form starts at NEW; admins know that state as PENDING.
+      status: item.status === "NEW" ? "PENDING" : item.status,
+    },
+    ENQUIRY_TERMINAL_STATUSES.LAUNCHPAD_HELP
+  );
 
 const getCorporateLaunchpadEnquiryStats = async () => {
   const [legacy, help] = await Promise.all([
@@ -282,17 +315,34 @@ const getCorporateLaunchpadEnquiryStats = async () => {
   };
 };
 
-const getCorporateLaunchpadEnquiries = async (page = 1, limit = 10) => {
+const getCorporateLaunchpadEnquiries = async (
+  page = 1,
+  limit = 10,
+  filters = {}
+) => {
   const upTo = page * limit;
+  const sortArgs =
+    filters?.sortBy !== undefined || filters?.sortOrder !== undefined
+      ? { sortBy: filters.sortBy, sortOrder: filters.sortOrder }
+      : {};
   const [legacy, helpRecords, helpTotal] = await Promise.all([
-    premiumManagementRepository.findEnquiries(PROGRAMS.CORPORATE_LAUNCHPAD, { page: 1, limit: upTo }),
-    premiumManagementRepository.findLaunchpadHelpEnquiries({ limit: upTo }),
+    premiumManagementRepository.findEnquiries(PROGRAMS.CORPORATE_LAUNCHPAD, {
+      page: 1,
+      limit: upTo,
+      ...sortArgs,
+    }),
+    premiumManagementRepository.findLaunchpadHelpEnquiries({
+      limit: upTo,
+      ...sortArgs,
+    }),
     premiumManagementRepository.countLaunchpadHelpEnquiries(),
   ]);
 
-  const merged = [...helpRecords.map(fromHelpEnquiry), ...legacy.enquiries.map(fromLegacyEnquiry)]
-    .sort(byNewest)
-    .slice((page - 1) * limit, upTo);
+  const merged = sortEnquiries(
+    [...helpRecords.map(fromHelpEnquiry), ...legacy.enquiries.map(fromLegacyEnquiry)],
+    sortArgs,
+    ENQUIRY_TERMINAL_STATUSES.LAUNCHPAD_HELP
+  ).slice((page - 1) * limit, upTo);
   const total = legacy.total + helpTotal;
   const enquiries = await attachStudentIds(merged);
 
@@ -320,7 +370,8 @@ const updateCorporateLaunchpadEnquiryStatus = async (enquiryId, status) => {
     );
     if (updated) return fromHelpEnquiry(updated);
   }
-  return updateEnquiryStatus(PROGRAMS.CORPORATE_LAUNCHPAD, enquiryId, status, "Corporate Launchpad");
+  const legacy = await updateEnquiryStatus(PROGRAMS.CORPORATE_LAUNCHPAD, enquiryId, status, "Corporate Launchpad");
+  return fromLegacyEnquiry(legacy);
 };
 
 const exportCorporateLaunchpadEnquiries = async () => {
@@ -329,7 +380,11 @@ const exportCorporateLaunchpadEnquiries = async () => {
     premiumManagementRepository.findLaunchpadHelpEnquiries({ limit: 10000 }),
   ]);
 
-  const rows = [...helpRecords.map(fromHelpEnquiry), ...legacy.map(fromLegacyEnquiry)].sort(byNewest);
+  const rows = sortEnquiries(
+    [...helpRecords.map(fromHelpEnquiry), ...legacy.map(fromLegacyEnquiry)],
+    {},
+    ENQUIRY_TERMINAL_STATUSES.LAUNCHPAD_HELP
+  );
   const columns = [
     { label: "Enquiry ID", value: (item) => item.enquiryId },
     { label: "Full Name", value: (item) => item.fullName },
@@ -338,6 +393,8 @@ const exportCorporateLaunchpadEnquiries = async () => {
     { label: "Topic", value: (item) => item.topic },
     { label: "Question", value: (item) => item.question },
     { label: "Status", value: (item) => item.status || "PENDING" },
+    { label: "Pending Days", value: (item) => item.pendingDays ?? 0 },
+    { label: "Resolved At", value: (item) => (item.resolvedAt ? new Date(item.resolvedAt).toISOString() : "") },
     { label: "Created At", value: (item) => (item.createdAt ? new Date(item.createdAt).toISOString() : "") },
   ];
   return convertToCsv(rows, columns);

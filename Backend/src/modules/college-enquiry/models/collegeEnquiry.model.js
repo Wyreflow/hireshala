@@ -161,6 +161,10 @@ const collegeEnquirySchema = new mongoose.Schema(
       },
       default: "NEW",
     },
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
     //internal notes
     internalNotes: {
        type: String,
