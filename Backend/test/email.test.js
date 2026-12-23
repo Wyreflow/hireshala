@@ -9,12 +9,17 @@ process.env.SMTP_PASS = "";
 
 const { sendMail, sendOtpEmail, sendWelcomeEmail } = await import("../src/services/email.service.js");
 const { default: logger } = await import("../src/config/logger.config.js");
+const { default: transporter } = await import("../src/config/mailer.config.js");
+const { default: User } = await import("../src/modules/auth/models/user.model.js");
+const { ROLES } = await import("../src/constants/roles.constant.js");
 const { recruiterRegistrationOtpTemplate } = await import(
   "../src/templates/emails/recruiter-registration-otp.template.js"
 );
 const { studentRegistrationOtpTemplate } = await import(
   "../src/templates/emails/student-registration-otp.template.js"
 );
+
+User.exists = async () => null;
 
 test("sendOtpEmail does not log plaintext OTP or recipient when mailer is not configured", async (t) => {
   const loggedPayloads = [];
@@ -38,6 +43,36 @@ test("sendMail generates an email without SMTP credentials", async () => {
 
   assert.equal(typeof result.message, "string");
   assert.match(result.message, /Test email/);
+});
+
+test("sendMail suppresses emails addressed to blocked student accounts", async (t) => {
+  let sent = false;
+  let blockedLookup;
+  t.mock.method(User, "exists", async (filter) => {
+    blockedLookup = filter;
+    return { _id: "blocked-student-id" };
+  });
+  t.mock.method(transporter, "sendMail", async () => {
+    sent = true;
+    return { messageId: "should-not-send" };
+  });
+
+  const result = await sendMail({
+    to: "Blocked Student <blocked@example.com>",
+    subject: "Application status update",
+    text: "Your application status changed.",
+  });
+
+  assert.deepStrictEqual(result, {
+    skipped: true,
+    reason: "BLOCKED_STUDENT_ACCOUNT",
+  });
+  assert.deepStrictEqual(blockedLookup, {
+    email: { $in: ["blocked@example.com"] },
+    role: { $in: [ROLES.STUDENT, ROLES.CANDIDATE] },
+    isActive: false,
+  });
+  assert.equal(sent, false);
 });
 
 test("OTP and welcome email helpers are available", () => {

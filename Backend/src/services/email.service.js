@@ -7,9 +7,41 @@ import welcomeTemplate from "../templates/emails/welcome.template.js";
 import enrollmentConfirmationTemplate from "../templates/emails/enrollment-confirmation.template.js";
 import applicationStatusUpdatedTemplate from "../templates/emails/application-status-updated.template.js";
 import { stripHeaderNewlines } from "../utils/html.util.js";
+import { ROLES } from "../constants/roles.constant.js";
+import User from "../modules/auth/models/user.model.js";
+
+const extractRecipientEmails = (recipient) => {
+  if (Array.isArray(recipient)) {
+    return recipient.flatMap(extractRecipientEmails);
+  }
+
+  if (typeof recipient === "string") {
+    return (recipient.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [])
+      .map((email) => email.toLowerCase());
+  }
+
+  if (recipient && typeof recipient === "object") {
+    return extractRecipientEmails(recipient.address || recipient.email || "");
+  }
+
+  return [];
+};
 
 export const sendMail = async ({ to, subject, html, text, attachments = [] }) => {
   const safeSubject = stripHeaderNewlines(subject);
+  const recipientEmails = extractRecipientEmails(to);
+  if (
+    recipientEmails.length > 0 &&
+    (await User.exists({
+      email: { $in: recipientEmails },
+      role: { $in: [ROLES.STUDENT, ROLES.CANDIDATE] },
+      isActive: false,
+    }))
+  ) {
+    logger.info("Suppressed email for blocked student account");
+    return { skipped: true, reason: "BLOCKED_STUDENT_ACCOUNT" };
+  }
+
   const mail = {
     from: mailFrom,
     to,
