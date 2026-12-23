@@ -119,7 +119,8 @@ export const exportGuidanceRequestsController = asyncHandler(async (req, res) =>
       }
     } else {
       const docs = (await cursorOrPromise) || [];
-      for (let i = 0; i < docs.length && !closed; i += EXPORT_BATCH_SIZE) {
+      for (let i = 0; i < docs.length; i += EXPORT_BATCH_SIZE) {
+        if (closed) break;
         await flushBatch(docs.slice(i, i + EXPORT_BATCH_SIZE));
       }
     }
