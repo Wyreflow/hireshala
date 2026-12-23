@@ -12,6 +12,8 @@ const SORTABLE_COLUMNS = [
   { key: "enrollmentDate", label: "Enrollment Date" },
   { key: "timeCycle", label: "Time Cycle" },
   { key: "selectedProfile", label: "Role" },
+  { key: "qualification", label: "Qualification" },
+  { key: "joiningAvailability", label: "Joining" },
   { key: "status", label: "Status" },
 ];
 
@@ -190,6 +192,16 @@ export default function EnrollInternshipTable({
             title={row.selectedProfile || undefined}
           >
             {row.selectedProfile || "—"}
+          </td>
+
+          {/* QUALIFICATION */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {row.qualification || row.course || "—"}
+          </td>
+
+          {/* JOINING AVAILABILITY */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {row.joiningAvailability || row.joining || "—"}
           </td>
 
           {/* STATUS BADGE */}

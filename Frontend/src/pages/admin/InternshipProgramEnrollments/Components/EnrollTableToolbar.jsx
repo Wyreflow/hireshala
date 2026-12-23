@@ -9,7 +9,7 @@ export default function EnrollTableToolbar({
   startDate = "",
   endDate = "",
   onDateChange,
-  timeCycle = "Oldest",
+  timeCycle = "Newest",
   onTimeCycleChange,
   onExport,
   onReset,
