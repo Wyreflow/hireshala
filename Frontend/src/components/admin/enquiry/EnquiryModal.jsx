@@ -8,6 +8,7 @@ export default function EnquiryModal({
   onStatusChange,
   categoryLabel = 'Profile / Topic',
   categoryKey = 'internshipProfile',
+  uniqueIdKey = 'uniqueId',
   uniqueIdLabel = 'Unique ID',
 }) {
   if (!enquiry) return null;
@@ -27,7 +28,7 @@ export default function EnquiryModal({
 
   const detailRows = [
     { label: 'Student ID', value: enquiry.studentId || '—' },
-    { label: uniqueIdLabel, value: enquiry.uniqueId },
+    { label: uniqueIdLabel, value: enquiry[uniqueIdKey] },
     { label: 'Mobile No.', value: enquiry.mobile || enquiry.whatsapp },
     { label: categoryLabel, value: categoryValue, hidden: !categoryValue },
     { label: 'Enquiry Date', value: enquiry.enquiryDate },

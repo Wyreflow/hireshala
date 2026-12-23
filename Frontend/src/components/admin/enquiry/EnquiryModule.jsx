@@ -19,6 +19,7 @@ export default function EnquiryModule({
   subtitle,
   initialData = [],
   categoryColumn = { key: 'internshipProfile', label: 'Internship Profile' },
+  uniqueIdKey = 'uniqueId',
   uniqueIdLabel = 'Unique ID',
   exportFilename = 'enquiries',
   searchPlaceholder = 'Search by name, ID, email or mobile...',
@@ -48,7 +49,7 @@ export default function EnquiryModule({
     return [
       { key: 'sNo', label: 'S.No.' },
       { key: 'studentId', label: 'Student ID' },
-      { key: 'uniqueId', label: uniqueIdLabel },
+      { key: uniqueIdKey, label: uniqueIdLabel },
       { key: 'name', label: 'Name' },
       { key: 'email', label: 'Email ID' },
       { key: 'mobile', label: 'Mobile No.' },
@@ -57,7 +58,7 @@ export default function EnquiryModule({
       { key: 'pendingDays', label: 'Pending Days' },
       { key: 'status', label: 'Status' },
     ];
-  }, [categoryColumn, uniqueIdLabel]);
+  }, [categoryColumn, uniqueIdKey, uniqueIdLabel]);
 
   // Handle column sorting toggle
   const handleSort = (key) => {
@@ -81,7 +82,7 @@ export default function EnquiryModule({
 
       if (term.length > 0) {
         const matchesName = item.name?.toLowerCase().includes(term);
-        const matchesId = item.uniqueId?.toLowerCase().includes(term);
+        const matchesId = item[uniqueIdKey]?.toLowerCase().includes(term);
         const matchesStudentId = item.studentId?.toLowerCase().includes(term);
         const matchesEmail = item.email?.toLowerCase().includes(term);
         const matchesMobile = (item.mobile || item.whatsapp)?.toLowerCase().includes(term);
@@ -122,7 +123,7 @@ export default function EnquiryModule({
     }
 
     return filtered;
-  }, [enquiries, searchTerm, statusValue, fromDate, toDate, sortConfig, categoryColumn.key]);
+  }, [enquiries, searchTerm, statusValue, fromDate, toDate, sortConfig, categoryColumn.key, uniqueIdKey]);
 
   const totalItems = filteredAndSortedEnquiries.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
@@ -163,7 +164,7 @@ export default function EnquiryModule({
     const rows = filteredAndSortedEnquiries.map((e) => [
       e.sNo,
       e.studentId || '',
-      e.uniqueId,
+      e[uniqueIdKey],
       e.name,
       e.email,
       e.mobile || e.whatsapp,
@@ -250,7 +251,7 @@ export default function EnquiryModule({
           enquiries={pageEnquiries}
           onViewProfile={(item) => {
             setSelectedEnquiry(item);
-            openRouteId(item?.id || item?.uniqueId);
+            openRouteId(item?.id || item?.[uniqueIdKey]);
           }}
           sortConfig={sortConfig}
           onSort={handleSort}
@@ -280,6 +281,7 @@ export default function EnquiryModule({
           onStatusChange={handleStatusUpdate}
           categoryLabel={categoryColumn.label}
           categoryKey={categoryColumn.key}
+          uniqueIdKey={uniqueIdKey}
           uniqueIdLabel={uniqueIdLabel}
         />
       )}

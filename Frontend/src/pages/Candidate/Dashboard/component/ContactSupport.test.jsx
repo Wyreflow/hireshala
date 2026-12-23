@@ -68,7 +68,11 @@ describe("ContactSupport", () => {
     vi.clearAllMocks();
     api.candidateProfile.mockResolvedValue(FULL_PROFILE);
     api.getCandidateEmail.mockResolvedValue(EMAIL_RES);
-    api.submitNeedHelp.mockResolvedValue({ success: true, message: "Sent!" });
+    api.submitNeedHelp.mockResolvedValue({
+      success: true,
+      message: "Sent!",
+      data: { data: { ticketId: "#TK-98748" } },
+    });
   });
 
   afterEach(() => {
@@ -243,12 +247,15 @@ describe("ContactSupport", () => {
     );
     expect(toast.success).toHaveBeenCalledWith("Sent!");
     expect(await screen.findByText("Enquiry Submitted Successfully")).toBeInTheDocument();
-    expect(screen.getByText(/#TK-\d{5}/)).toBeInTheDocument();
+    expect(screen.getByText("#TK-98748")).toBeInTheDocument();
     expect(screen.getByText("Under Review")).toBeInTheDocument();
   });
 
   it("uses the default success message when the API sends none", async () => {
-    api.submitNeedHelp.mockResolvedValue({ success: true });
+    api.submitNeedHelp.mockResolvedValue({
+      success: true,
+      data: { data: { ticketId: "#TK-12345" } },
+    });
     const user = userEvent.setup();
     renderOpen();
     await waitForPrefill();
@@ -275,7 +282,11 @@ describe("ContactSupport", () => {
 
     expect(await screen.findByRole("button", { name: /submitting/i })).toBeDisabled();
 
-    resolve({ success: true, message: "ok" });
+    resolve({
+      success: true,
+      message: "ok",
+      data: { data: { ticketId: "#TK-54321" } },
+    });
     expect(await screen.findByText("Enquiry Submitted Successfully")).toBeInTheDocument();
   });
 

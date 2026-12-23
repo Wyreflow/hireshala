@@ -114,7 +114,7 @@ export default function EnquiryTable({
                     <td
                       key={col.key}
                       className={`px-3 py-2.5 text-[11px] whitespace-nowrap font-normal ${
-                        col.key === 'uniqueId'
+                        ['uniqueId', 'ticketId'].includes(col.key)
                           ? 'text-blue-600'
                           : col.key === 'studentId'
                           ? 'text-indigo-600'

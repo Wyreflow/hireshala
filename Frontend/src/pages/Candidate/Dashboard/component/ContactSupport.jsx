@@ -75,11 +75,6 @@ const FormField = ({ id, label, error, className = "min-w-0", children }) => (
   </div>
 );
 
-const ticketId = () => {
-  const [n] = crypto.getRandomValues(new Uint32Array(1));
-  return `#TK-${10000 + (n % 90000)}`;
-};
-
 const submittedAt = () => {
   const date = new Date();
   return `${date.toLocaleDateString("en-US", {
@@ -254,12 +249,17 @@ export default function ContactSupport({ isOpen, onClose }) {
         return;
       }
 
+      const savedEnquiry = response?.data?.data;
+      if (!savedEnquiry?.ticketId) {
+        throw new Error("The support request response did not include a ticket ID.");
+      }
+
       toast.success(
         response.message || "Support request submitted successfully."
       );
 
       setTicket({
-        id: ticketId(),
+        id: savedEnquiry.ticketId,
         at: submittedAt(),
       });
     } catch (error) {

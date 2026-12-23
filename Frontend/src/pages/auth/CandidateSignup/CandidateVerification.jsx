@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Clock, ChevronLeft } from "lucide-react";
 import toast from "react-hot-toast";
 
-import LeftPanel from "../CandidateLogin/components/LeftPanel";
+import OtpInputGroup from "../components/OtpInputGroup";
+import RecruiterLeftHero from "../components/RecruiterLeftHero";
 import { sendOtpHandler, verifyOtpHandler } from "../../../services/constants/constantServices";
 import { clearFormPersistenceStorage } from "../../../utils/helper/storageHelper";
 import { useOtp } from "../hooks/useOtp";
@@ -13,35 +14,6 @@ import { useOtp } from "../hooks/useOtp";
 const OTP_LENGTH = 6;
 const OTP_EXPIRY_SECONDS = 600;
 const RESEND_COOLDOWN_SECONDS = 60;
-const OTP_POSITION_KEYS = Array.from({ length: OTP_LENGTH }, (_, i) => `position-${i}`);
-
-function OtpInput({
-  inputRef,
-  value,
-  onChange,
-  onKeyDown,
-  onFocus,
-  onBlur,
-  isFocused,
-}) {
-  return (
-    <input
-      ref={inputRef}
-      value={value}
-      onChange={onChange}
-      onKeyDown={onKeyDown}
-      onFocus={onFocus}
-      onBlur={onBlur}
-      maxLength={1}
-      inputMode="numeric"
-      aria-label="OTP digit"
-      className={`h-[52px] w-[52px] rounded-[10px] border-2 bg-white text-center text-xl font-bold outline-none transition-all duration-150 ${isFocused
-        ? "border-[#4B5563] shadow-[0_6px_20px_rgba(21,94,239,0.08)]"
-        : "border-slate-900/20"
-        }`}
-    />
-  );
-}
 
 export default function CandidateVerification() {
   const scheduleTimeout = useSafeTimeout();
@@ -185,73 +157,70 @@ export default function CandidateVerification() {
 
   return (
     <div
-      className="flex min-h-screen w-full flex-col bg-white lg:flex-row"
+      className="flex min-h-dvh min-h-screen w-full flex-col overflow-x-hidden bg-[#004AC6] lg:h-screen lg:max-h-screen lg:flex-row lg:bg-white lg:overflow-hidden"
       style={{
         fontFamily:
           "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
       }}
     >
-      <LeftPanel widthClassName="lg:w-[48%]" />
-      <main className="flex w-full items-center justify-center bg-[#FFFFFF] px-5 py-9 lg:w-[52%] lg:px-16 lg:py-12">
-        <div className="w-full max-w-[590px] pt-3 text-center">
-          <h1 className="mb-2 text-[34px] font-bold text-slate-900">
+      <RecruiterLeftHero variant="gradient" />
+
+      <main className="-mt-6 relative z-10 flex w-full flex-1 items-center justify-center overflow-visible bg-white px-0 py-0 sm:-mt-8 lg:mt-0 lg:overflow-y-auto lg:px-12 lg:py-10">
+        <div className="relative z-10 w-full max-w-[460px] space-y-3 rounded-t-[32px] border border-slate-100 bg-white p-6 text-center shadow-lg sm:rounded-t-[40px] sm:p-9 lg:rounded-none lg:border-none lg:bg-transparent lg:p-0 lg:shadow-none">
+          <h1 className="text-2xl font-bold leading-tight text-[#101828] sm:text-[30px]">
             Verify Your Email
           </h1>
-          <p className="mb-2.5 text-sm text-slate-500">
-            We&rsquo;ve sent a 6-digit verification code to
-          </p>
-          <p className="mb-2 font-semibold text-slate-900">{email}</p>
-          <p className="mb-3 text-sm text-slate-500">
-            Please enter the code below to continue.
-          </p>
 
-          <form onSubmit={handleVerify} className="flex flex-col items-center">
-            <div
-              className="my-5 flex justify-center gap-4"
-              onPaste={handlePaste}
-            >
-              {otp.map((digit, idx) => (
-                <OtpInput
-                  key={OTP_POSITION_KEYS[idx]}
-                  inputRef={(el) => (inputRefs.current[idx] = el)}
-                  value={digit}
-                  onChange={(e) => handleChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(idx, e)}
-                  onFocus={() => setFocusedIndex(idx)}
-                  onBlur={() => setFocusedIndex(-1)}
-                  isFocused={focusedIndex === idx}
-                />
-              ))}
-            </div>
+          <div className="mt-3 space-y-1">
+            <p className="text-sm leading-relaxed text-[#667085] sm:text-base">
+              We&rsquo;ve sent a 6-digit verification code to
+            </p>
+            <p className="text-sm font-semibold leading-relaxed tracking-wide text-[#101828] sm:text-base">
+              {email}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#667085] sm:text-sm">
+              Please enter the code below to continue.
+            </p>
+          </div>
 
-            <div className="mx-auto mb-2 mt-[18px] flex w-full max-w-[500px] items-center justify-center gap-2.5 rounded-xl bg-[#EEF4FF] px-4 py-3 font-semibold text-[#155EEF]">
+          <form onSubmit={handleVerify} className="mt-8 space-y-6">
+            <OtpInputGroup
+              otp={otp}
+              inputRefs={inputRefs}
+              handleChange={handleChange}
+              handleKeyDown={handleKeyDown}
+              handlePaste={handlePaste}
+              focusedIndex={focusedIndex}
+              setFocusedIndex={setFocusedIndex}
+              containerClassName="my-4 flex items-center justify-center gap-2 sm:gap-3"
+              inputClassName="h-11 w-11 rounded-xl border-2 border-[#4B5563] bg-white text-center text-xl font-semibold text-[#101828] outline-none transition-colors focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/20 sm:h-[52px] sm:w-[52px]"
+              ariaPrefix="OTP digit"
+            />
+
+            <div className="mt-6 flex h-12 items-center justify-center gap-2 rounded-xl bg-[#EEF4FF] text-xs font-medium text-[#155EEF] sm:text-sm">
               <Clock size={16} />
               <span>OTP expires in {formatTime(otpExpiry)}</span>
             </div>
 
             <button
               type="submit"
-              disabled={isVerifyingOtp}
-              className="mx-auto mt-[18px] h-[52px] w-full max-w-[500px] rounded-xl bg-[linear-gradient(135deg,#155EEF_0%,#001C55_100%)] text-base font-bold text-white shadow-[0_8px_24px_rgba(3,61,255,0.16)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={otp.join("").length < OTP_LENGTH || isVerifyingOtp}
+              className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#1A5CF0] to-[#0A36A9] text-base font-bold text-white shadow-md transition-all duration-200 hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isVerifyingOtp ? "Verifying..." : "Verify Email"}
             </button>
           </form>
 
-          <div className="mx-auto mb-2 mt-[26px] flex max-w-[500px] items-center gap-3.5">
-            <div className="h-px flex-1 bg-slate-200" />
-            <span className="text-[13px] text-slate-500">OR</span>
-            <div className="h-px flex-1 bg-slate-200" />
+          <div className="my-7 flex items-center gap-4">
+            <div className="h-px flex-1 bg-gray-200" />
+            <span className="text-xs text-[#667085]">OR</span>
+            <div className="h-px flex-1 bg-gray-200" />
           </div>
 
-          <p className="mx-auto max-w-[500px] text-right text-[13px] text-slate-500">
-            Didn&rsquo;t receive the email?
-          </p>
-
-          <div className="mt-3 flex flex-col items-center gap-2.5">
-            <p className="text-[13px] text-slate-500">
+          <div className="mt-6 flex flex-col items-center space-y-2">
+            <p className="text-xs leading-relaxed text-[#667085] sm:text-sm">
               Resend available in{" "}
-              <span className="font-bold text-[#1a5cf0]">
+              <span className="font-semibold text-[#155EEF]">
                 {resendCountdown > 0 ? `${resendCountdown} sec` : "0 sec"}
               </span>
             </p>
@@ -259,21 +228,22 @@ export default function CandidateVerification() {
               type="button"
               onClick={handleResend}
               disabled={resendCountdown > 0 || isSendingOtp}
-              className={`h-9 rounded-full px-6 text-sm font-bold text-white transition-opacity duration-150 ${resendCountdown > 0 || isSendingOtp
-                ? "cursor-not-allowed bg-[#1a5cf0]/50"
-                : "bg-[#1a5cf0] hover:opacity-90"
+              className={`mt-2 h-10 rounded-full px-8 text-xs font-semibold shadow-sm transition-all sm:text-sm ${
+                resendCountdown > 0 || isSendingOtp
+                ? "cursor-not-allowed bg-gray-200 text-gray-400"
+                : "bg-gradient-to-b from-[#1A5CF0] to-[#0A36A9] text-white hover:opacity-95 active:scale-[0.98]"
                 }`}
             >
-              {isSendingOtp ? "Sending..." : "Resend"}
+              {isSendingOtp ? "Sending..." : "Resend OTP"}
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => navigate("/candidate-signup")}
-            className="mx-auto mt-[22px] flex max-w-[420px] items-center gap-2 text-sm text-slate-500"
+            className="mt-6 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-[#667085] transition hover:text-[#155EEF]"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={20} strokeWidth={2.5} />
             <span>Back to Sign Up</span>
           </button>
         </div>

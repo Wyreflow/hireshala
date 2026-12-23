@@ -25,18 +25,35 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
       <span data-testid="export-filename">{props.exportFilename}</span>
       <span data-testid="category-column-key">{props.categoryColumn?.key}</span>
       <span data-testid="category-column-label">{props.categoryColumn?.label}</span>
+      <span data-testid="unique-id-key">{props.uniqueIdKey}</span>
+      <span data-testid="unique-id-label">{props.uniqueIdLabel}</span>
       <span data-testid="search-placeholder">{props.searchPlaceholder}</span>
       <button
         data-testid="status-change-resolved-btn"
-        onClick={() => props.onStatusChange && props.onStatusChange(props.initialData?.[0]?.id, 'Resolved')}
+        onClick={() => {
+          const result = props.onStatusChange?.(props.initialData?.[0]?.id, 'Resolved');
+          result?.catch(() => {});
+        }}
       >
         Resolve
       </button>
       <button
         data-testid="status-change-pending-btn"
-        onClick={() => props.onStatusChange && props.onStatusChange(props.initialData?.[0]?.id, 'Pending')}
+        onClick={() => {
+          const result = props.onStatusChange?.(props.initialData?.[0]?.id, 'Pending');
+          result?.catch(() => {});
+        }}
       >
         Pending
+      </button>
+      <button
+        data-testid="status-change-closed-btn"
+        onClick={() => {
+          const result = props.onStatusChange?.(props.initialData?.[0]?.id, 'Closed');
+          result?.catch(() => {});
+        }}
+      >
+        Closed
       </button>
       <button
         data-testid="status-change-invalid-btn"
@@ -48,7 +65,7 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
         {props.initialData?.map((item) => (
           <div key={item.id} data-testid={`row-${item.id}`}>
             <span data-testid={`sNo-${item.id}`}>{item.sNo}</span>
-            <span data-testid={`uniqueId-${item.id}`}>{item.uniqueId}</span>
+            <span data-testid={`ticketId-${item.id}`}>{item.ticketId}</span>
             <span data-testid={`name-${item.id}`}>{item.name}</span>
             <span data-testid={`email-${item.id}`}>{item.email}</span>
             <span data-testid={`mobile-${item.id}`}>{item.mobile}</span>
@@ -83,6 +100,8 @@ describe('ContactUsEnquiries Component', () => {
       expect(screen.getByTestId('export-filename').textContent).toBe('contact_us_enquiries');
       expect(screen.getByTestId('category-column-key').textContent).toBe('subject');
       expect(screen.getByTestId('category-column-label').textContent).toBe('Subject');
+      expect(screen.getByTestId('unique-id-key').textContent).toBe('ticketId');
+      expect(screen.getByTestId('unique-id-label').textContent).toBe('Ticket ID');
       expect(screen.getByTestId('search-placeholder').textContent).toBe(
         'Search by name, ID, email or mobile...'
       );
@@ -143,6 +162,7 @@ describe('ContactUsEnquiries Component', () => {
         {
           _id: 'enq-001',
           enquiryId: 'ENQ12345',
+          ticketId: '#TK-12345',
           fullName: 'John Doe',
           email: 'john@example.com',
           whatsappNumber: '9876543210',
@@ -154,6 +174,7 @@ describe('ContactUsEnquiries Component', () => {
         {
           _id: 'enq-002',
           enquiryId: 'ENQ12346',
+          ticketId: '#TK-12346',
           fullName: 'Jane Smith',
           email: 'jane@example.com',
           whatsappNumber: '9123456780',
@@ -175,6 +196,10 @@ describe('ContactUsEnquiries Component', () => {
           createdAt: null,
           status: 'OTHER',
         },
+        {
+          _id: 'enq-005',
+          status: 'closed',
+        },
       ];
 
       getContactUsEnquiries.mockResolvedValueOnce({
@@ -185,7 +210,7 @@ describe('ContactUsEnquiries Component', () => {
       render(<ContactUsEnquiries />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001').textContent).toBe('ENQ12345');
+        expect(screen.getByTestId('ticketId-enq-001').textContent).toBe('TK-12345');
       });
 
       // Record 1 (Resolved, PM format)
@@ -199,8 +224,9 @@ describe('ContactUsEnquiries Component', () => {
       expect(screen.getByTestId('rawDate-enq-001').textContent).toBe('2026-05-15');
       expect(screen.getByTestId('desc-enq-001').textContent).toBe('Need details about course');
 
-      // Record 2 (Closed -> Resolved, 00 hours -> 12 AM)
-      expect(screen.getByTestId('status-enq-002').textContent).toBe('Resolved');
+      // Record 2 (Closed remains Closed, 00 hours -> 12 AM)
+      expect(screen.getByTestId('status-enq-002').textContent).toBe('Closed');
+      expect(screen.getByTestId('ticketId-enq-002').textContent).toBe('TK-12346');
 
       // Record 3 (Fallbacks: Anonymous, —, General Inquiry, Invalid date fallback)
       expect(screen.getByTestId('name-enq-003').textContent).toBe('Anonymous');
@@ -214,6 +240,7 @@ describe('ContactUsEnquiries Component', () => {
       expect(screen.getByTestId('rawDate-enq-004').textContent).toBe('');
       expect(screen.getByTestId('status-enq-004').textContent).toBe('Pending');
       expect(screen.getByTestId('desc-enq-004').textContent).toBe('No description provided.');
+      expect(screen.getByTestId('status-enq-005').textContent).toBe('Closed');
     });
   });
 
@@ -237,7 +264,7 @@ describe('ContactUsEnquiries Component', () => {
       render(<ContactUsEnquiries />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
+        expect(screen.getByTestId('ticketId-enq-001')).toBeDefined();
       });
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
@@ -267,13 +294,43 @@ describe('ContactUsEnquiries Component', () => {
       render(<ContactUsEnquiries />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
+        expect(screen.getByTestId('ticketId-enq-001')).toBeDefined();
       });
 
       fireEvent.click(screen.getByTestId('status-change-pending-btn'));
 
       await waitFor(() => {
         expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('ENQ12345', 'PENDING');
+      });
+    });
+
+    it('updates enquiry status to CLOSED when requested', async () => {
+      const mockEnquiries = [
+        {
+          _id: 'enq-001',
+          enquiryId: 'ENQ12345',
+          fullName: 'John Doe',
+          status: 'PENDING',
+        },
+      ];
+
+      getContactUsEnquiries.mockResolvedValueOnce({
+        success: true,
+        data: { data: { enquiries: mockEnquiries } },
+      });
+      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
+
+      render(<ContactUsEnquiries />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('ticketId-enq-001')).toBeDefined();
+      });
+
+      fireEvent.click(screen.getByTestId('status-change-closed-btn'));
+
+      await waitFor(() => {
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('ENQ12345', 'CLOSED');
+        expect(toast.success).toHaveBeenCalledWith('Enquiry status updated to Closed');
       });
     });
 
@@ -297,7 +354,7 @@ describe('ContactUsEnquiries Component', () => {
       render(<ContactUsEnquiries />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
+        expect(screen.getByTestId('ticketId-enq-001')).toBeDefined();
       });
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));

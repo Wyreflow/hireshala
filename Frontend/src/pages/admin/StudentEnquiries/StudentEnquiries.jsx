@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import EnquiryModule from '../../../components/admin/enquiry/EnquiryModule';
+import { displayStatus } from '../../../components/admin/enquiry/enquiryUtils';
 import {
   calculatePendingDays,
   extractServerEnquiryRecord,
@@ -32,11 +33,14 @@ const formatEnquiryDate = (dateString) => {
 };
 
 const mapBackendToEnquiry = (item, index) => {
-  const isResolved = item.status === 'RESOLVED' || item.status === 'CLOSED';
+  const ticketId = typeof item.ticketId === 'string'
+    ? item.ticketId.trim().replace(/^#/, '')
+    : '';
   return {
-    id: item._id || item.enquiryId || `enq-${index + 1}`,
+    id: item._id || item.id || item.enquiryId || `enq-${index + 1}`,
+    statusId: item.enquiryId || item._id || item.id || item.uniqueId || '',
     sNo: index + 1,
-    uniqueId: item.enquiryId || item._id || '—',
+    ticketId: ticketId || '—',
     name: item.fullName || 'Anonymous',
     email: item.email || '—',
     mobile: item.whatsappNumber || '',
@@ -48,7 +52,7 @@ const mapBackendToEnquiry = (item, index) => {
     updatedAt: item.updatedAt || '',
     resolvedAt: item.resolvedAt || null,
     pendingDays: calculatePendingDays(item),
-    status: isResolved ? 'Resolved' : 'Pending',
+    status: displayStatus(item.status),
     description: item.messageDescription || item.querySummary || 'No description provided.',
     _raw: item,
   };
@@ -95,17 +99,20 @@ export default function ContactUsEnquiries() {
 
   const handleStatusChange = async (id, newStatus) => {
     const item = data.find((e) => e.id === id);
-    const backendStatus = newStatus === 'Resolved' ? 'RESOLVED' : 'PENDING';
+    const backendStatus = newStatus.toUpperCase().replace(/\s+/g, '_');
 
-    if (item?.uniqueId && item.uniqueId !== '—') {
+    if (item?.statusId && item.statusId !== '—') {
       try {
-        const res = await updateContactUsEnquiryStatus(item.uniqueId, backendStatus);
-        if (res?.success) {
-          toast.success(`Enquiry status updated to ${newStatus}`);
-          return extractServerEnquiryRecord(res);
+        const res = await updateContactUsEnquiryStatus(item.statusId, backendStatus);
+        if (!res?.success) {
+          throw new Error(res?.message || 'Unable to update enquiry status.');
         }
+        toast.success(`Enquiry status updated to ${newStatus}`);
+        return extractServerEnquiryRecord(res);
       } catch (err) {
         console.error('Failed to update enquiry status in backend:', err);
+        toast.error(err?.message || 'Unable to update enquiry status.');
+        throw err;
       }
     }
     return null;
@@ -121,6 +128,8 @@ export default function ContactUsEnquiries() {
       key={moduleKey}
       initialData={data}
       categoryColumn={{ key: 'subject', label: 'Subject' }}
+      uniqueIdKey="ticketId"
+      uniqueIdLabel="Ticket ID"
       exportFilename="contact_us_enquiries"
       searchPlaceholder="Search by name, ID, email or mobile..."
       onStatusChange={handleStatusChange}

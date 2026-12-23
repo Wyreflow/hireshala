@@ -48,7 +48,7 @@ describe("candidate verification signup handoff", () => {
       </MemoryRouter>
     );
 
-    screen.getAllByLabelText("OTP digit").forEach((input, index) => {
+    screen.getAllByLabelText(/^OTP digit/).forEach((input, index) => {
       fireEvent.change(input, { target: { value: String(index + 1) } });
     });
     fireEvent.click(screen.getByRole("button", { name: "Verify Email" }));
