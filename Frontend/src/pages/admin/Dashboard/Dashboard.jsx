@@ -103,6 +103,7 @@ const Dashboard = () => {
 
       <OverviewAndRevenueSection
         overview={data.overview}
+        enquirySection={<EnquiryManagementSection data={data.enquiryManagement} />}
         modelWiseBusiness={data.modelWiseBusiness}
         revenueAnalysis={data.revenueAnalysis}
         availableMonths={data.availableMonths}
@@ -115,7 +116,6 @@ const Dashboard = () => {
       <JobsVacanciesUsersSection data={data.jobsAndInternships} />
       <LiveVacanciesSection data={data.liveVacancies} />
       <CandidateActivitySection data={data.candidateActivity} />
-      <EnquiryManagementSection data={data.enquiryManagement} />
       <PendingActionsSection data={data.pendingActions} />
       <OperationsMonitoringSection />
     </div>

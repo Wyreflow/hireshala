@@ -32,9 +32,9 @@ const livePayload = {
 };
 
 describe("LiveVacanciesSection", () => {
-  it("renders zeroed fallback layout matching original Section 05 headings", () => {
+  it("renders zeroed fallback layout matching original Section 06 headings", () => {
     render(<LiveVacanciesSection />);
-    expect(screen.getByText("05. Live Vacancies on Hireshala")).toBeTruthy();
+    expect(screen.getByText("06. Live Vacancies on Hireshala")).toBeTruthy();
     expect(screen.getByText("Total Live Vacancies")).toBeTruthy();
     expect(screen.getAllByText("0 (0%)")).toHaveLength(3);
   });

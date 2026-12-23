@@ -13,7 +13,7 @@ function CandidateActivitySection({ data }) {
     <section id="sec-candidate-activity" className="space-y-4 min-w-0">
       <div>
         <h2 className="text-base sm:text-lg font-bold text-slate-900">
-          06. Candidate Activity &amp; User Management
+          07. Candidate Activity &amp; User Management
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           Student registrations, profile completion, opportunity preferences, and platform activity summary

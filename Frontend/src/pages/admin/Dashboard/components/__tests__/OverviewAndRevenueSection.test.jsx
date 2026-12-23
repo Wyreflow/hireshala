@@ -4,13 +4,13 @@ import OverviewAndRevenueSection from "../OverviewAndRevenueSection";
 import { createEmptyMasterDashboardData } from "../../data/masterDashboardData";
 
 describe("OverviewAndRevenueSection (exact UI layout with live data)", () => {
-  it("renders Section 01, 02, and 03 structure cleanly from zero defaults", () => {
+  it("renders Section 01, 03, and 04 structure cleanly from zero defaults", () => {
     const { container } = render(<OverviewAndRevenueSection />);
 
     expect(screen.getByText("01. Platform Overview")).toBeTruthy();
-    expect(screen.getByText("02. Model-wise Business Overview")).toBeTruthy();
+    expect(screen.getByText("03. Model-wise Business Overview")).toBeTruthy();
     expect(container.querySelector("#modelPeriodBadge")?.textContent).toBe("All Months");
-    expect(screen.getByText(/Revenue & Payment Analysis/)).toBeTruthy();
+    expect(screen.getByText("04. Revenue & Payment Analysis")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Service revenue breakdown chart" })).toBeTruthy();
     expect(screen.getByText("5 Models")).toBeTruthy();
   });
