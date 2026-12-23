@@ -206,7 +206,7 @@ const StudentAccountStatus = () => {
       }
       console.error("Failed to load real-time candidate stats:", err);
     }
-  }, []);
+  }, [mountedRef]);
 
   // Fetch candidate accounts from backend with modular query builders
   const fetchUsers = useCallback(async ({ silent = false } = {}) => {
@@ -317,7 +317,7 @@ const StudentAccountStatus = () => {
         setIsLoading(false);
       }
     }
-  }, [currentPage, pageSize, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate]);
+  }, [currentPage, pageSize, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate, mountedRef]);
 
   useEffect(() => {
     let active = true;

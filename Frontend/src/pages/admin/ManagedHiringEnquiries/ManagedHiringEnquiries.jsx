@@ -387,7 +387,7 @@ export default function CompanyEnquiries() {
         setIsLoading(false);
       }
     }
-  }, [debouncedSearch, filters.status]);
+  }, [debouncedSearch, filters.status, mountedRef]);
 
   const fetchStats = useCallback(async () => {
     const requestId = ++statsRequestIdRef.current;
@@ -418,7 +418,7 @@ export default function CompanyEnquiries() {
         err?.message || "Unable to load managed hiring enquiry summary."
       );
     }
-  }, []);
+  }, [mountedRef]);
 
   useEffect(() => {
     let active = true;

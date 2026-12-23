@@ -9,7 +9,7 @@ import ContainerIcon from "../../../assets/icons/containerIcon.svg";
 import RecruiterLeftPanel from "../../../assets/webp/recruiter_left.webp";
 import RecruiterMobileLeftPanel from "../../../assets/webp/recruiter_mobile.webp";
 
-export const registrationFeatures = [
+const registrationFeatures = [
   {
     icon: Check,
     title: "Qualified Candidates",
@@ -27,7 +27,7 @@ export const registrationFeatures = [
   },
 ];
 
-export const recruiterFeatures = [
+const recruiterFeatures = [
   {
     icon: ShieldIcon,
     label: "Verified Candidate Profiles",

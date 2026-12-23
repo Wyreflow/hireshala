@@ -1,4 +1,3 @@
-import React from "react";
 
 export default function PasswordRulesList({ password }) {
   if (!password) return null;

@@ -200,7 +200,7 @@ export default function UnderReviewListings({ listType = "jobs" }) {
   }, [currentPage, listType]);
 
   useEffect(() => {
-    fetchUnderReviewListings();
+    void Promise.resolve().then(() => fetchUnderReviewListings());
   }, [fetchUnderReviewListings]);
 
   const handleModalClose = () => {

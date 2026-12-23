@@ -225,7 +225,9 @@ export const usePostingQuota = () => {
   }, [start]);
 
   useEffect(() => {
-    fetchQuota();
+    void (async () => {
+      await fetchQuota();
+    })();
     let unsubscribePricing;
     if (
       Object.hasOwn(programPricingHook, "subscribeToPricingUpdates") &&

@@ -64,7 +64,7 @@ const CustomFilterSelect = ({
         searchInputRef.current?.focus();
       }, 50);
     }
-  }, [isOpen]);
+  }, [isOpen, scheduleTimeout]);
 
   // Normalized options supporting both strings and { label, value } objects, filtering out empty items
   const normalizedOptions = useMemo(() => {

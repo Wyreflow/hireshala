@@ -59,9 +59,10 @@ export default function AdminLayout() {
       {isMobileSidebarOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           {/* Backdrop */}
-          <div
-            role="presentation"
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] transition-opacity"
+          <button
+            type="button"
+            aria-label="Close sidebar overlay"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] transition-opacity border-0 cursor-default"
             onClick={closeSidebar}
           />
 

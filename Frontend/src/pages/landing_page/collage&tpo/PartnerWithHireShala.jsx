@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import toast from "react-hot-toast";
@@ -290,7 +290,7 @@ export default function PartnerWithHireshalaForm({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     clearErrors,
     reset,
@@ -325,11 +325,19 @@ export default function PartnerWithHireshalaForm({
     mode: "onSubmit",
   });
 
-  const selectedState = watch("state") || "";
-  const selectedCourses = watch("courses") || [];
-  const selectedRequirements = watch("requirements") || [];
-  const additionalRequirements =
-    watch("additionalRequirements") || "";
+  const [
+    watchedState,
+    watchedCourses,
+    watchedRequirements,
+    watchedAdditionalRequirements,
+  ] = useWatch({
+    control,
+    name: ["state", "courses", "requirements", "additionalRequirements"],
+  });
+  const selectedState = watchedState || "";
+  const selectedCourses = watchedCourses || [];
+  const selectedRequirements = watchedRequirements || [];
+  const additionalRequirements = watchedAdditionalRequirements || "";
 
   /* =========================================================
      TOGGLE CHIP

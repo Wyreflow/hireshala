@@ -42,27 +42,26 @@ export default function PremiumApplyModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    setActiveOrder(null);
-    setShowPaymentConfirm(false);
-
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     let cancelled = false;
-    if (opportunityId) {
-      void Promise.resolve().then(() => {
-        if (cancelled) return;
-        setLoadingQuote(true);
-        setQuoteFailed(false);
-        getPremiumOpportunityQuote({
-          opportunityType: String(opportunityType).toUpperCase(),
-          opportunityId,
-        })
-          .then((res) => {
-            if (cancelled) return;
-            if (res?.data?.data) {
-              setQuote(res.data.data);
-            } else {
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setActiveOrder(null);
+      setShowPaymentConfirm(false);
+      if (!opportunityId) return;
+      setLoadingQuote(true);
+      setQuoteFailed(false);
+      getPremiumOpportunityQuote({
+        opportunityType: String(opportunityType).toUpperCase(),
+        opportunityId,
+      })
+        .then((res) => {
+          if (cancelled) return;
+          if (res?.data?.data) {
+            setQuote(res.data.data);
+          } else {
               setQuoteFailed(true);
             }
           })
@@ -76,7 +75,6 @@ export default function PremiumApplyModal({
             }
           });
       });
-    }
 
     return () => {
       cancelled = true;

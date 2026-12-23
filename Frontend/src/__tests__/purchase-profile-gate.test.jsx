@@ -103,6 +103,7 @@ import ProfileIncompleteModal from "../components/Common_ui/Modal/ProfileIncompl
 import ConsultationForm from "../pages/Candidate/CareerGuidance/Components/ConsultationForm";
 import CorporateRegistrationModal from "../pages/Candidate/Premium/CorporateLaunchpad/components/CorporateRegistrationModal";
 import EnrollmentModal from "../pages/Candidate/Premium/PremiumInternshipProgram/components/EnrollmentModal";
+import { fillAndProceedEnrollmentModal } from "./enrollmentModalTestHelper";
 import ConfirmManagedHiringModal from "../components/Common_ui/Modal/ConfirmManagedHiringModal";
 import PremiumApplyModal from "../pages/Candidate/managedhiring/PremiumApplyModal";
 
@@ -368,8 +369,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+    fillAndProceedEnrollmentModal();
 
     expect(await screen.findByText(EXPECTED_MSG)).toBeInTheDocument();
     expect(mocks.createInternshipProgramPaymentOrder).not.toHaveBeenCalled();

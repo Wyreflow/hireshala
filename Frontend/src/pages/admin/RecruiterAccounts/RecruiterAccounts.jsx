@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import StatsOverview from './Components/StatsOverview';
 import SearchFilterBar from './Components/SearchFilter';
@@ -415,6 +415,11 @@ export default function RecruiterAccountStatus() {
     await refreshRecruiterDetails(recruiter);
   };
 
+  const selectedRecruiterRef = useRef(selectedRecruiter);
+  useEffect(() => {
+    selectedRecruiterRef.current = selectedRecruiter;
+  }, [selectedRecruiter]);
+
   useEffect(() => {
     if (viewMode !== 'details' || !selectedRecruiter?.id) return undefined;
 
@@ -426,7 +431,9 @@ export default function RecruiterAccountStatus() {
       const now = Date.now();
       if (now - lastSyncAt < 5000) return;
       lastSyncAt = now;
-      void refreshRecruiterDetails(selectedRecruiter);
+      if (selectedRecruiterRef.current) {
+        void refreshRecruiterDetails(selectedRecruiterRef.current);
+      }
     };
 
     window.addEventListener('focus', handleSync);

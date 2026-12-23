@@ -259,15 +259,6 @@ async function getCandidateById(candidateId) {
   }
 }
 
-async function deleteCandidate(candidateId) {
-  try {
-    const response = await PrivateApi.delete(`/candidate/${candidateId}`);
-    return ApiResponseMessage.success(response.data);
-  } catch (err) {
-    return ApiResponseMessage.err(err);
-  }
-}
-
 function candidateLogout() {
   try {
     tokenStorage.removeToken();

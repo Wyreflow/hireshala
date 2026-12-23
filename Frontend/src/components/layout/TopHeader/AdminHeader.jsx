@@ -113,8 +113,13 @@ export default function AdminHeader({ toggleSidebar }) {
   const canSeeHeaderLink = (moduleId) =>
     Boolean(storedUser) && (!isSubAdmin || grantedModuleIds.has(moduleId));
 
+  const storedEmail = storedUser?.email;
+
   useEffect(() => {
-    if (!storedUser?.email || !isStoredSubAdmin(storedUser)) {
+    const currentStoredUser = getStoredUser();
+    const email = storedEmail || currentStoredUser?.email;
+    const isSubAdmin = isStoredSubAdmin(currentStoredUser);
+    if (!email || !isSubAdmin) {
       return undefined;
     }
 
@@ -145,7 +150,7 @@ export default function AdminHeader({ toggleSidebar }) {
 
       if (!fullName) {
         const result = await listSubAdmins({
-          search: storedUser.email,
+          search: email,
           page: 1,
           limit: 100,
         });
@@ -155,7 +160,7 @@ export default function AdminHeader({ toggleSidebar }) {
             ? payload.subAdmins.find(
                 (subAdmin) =>
                   String(subAdmin.email || "").toLowerCase() ===
-                  storedUser.email.toLowerCase()
+                  email.toLowerCase()
               )
             : null;
           fetchedProfile = account || fetchedProfile;
@@ -191,7 +196,7 @@ export default function AdminHeader({ toggleSidebar }) {
     return () => {
       isMounted = false;
     };
-  }, [storedUser?.email]);
+  }, [storedEmail]);
 
   useEffect(() => {
     const handleProfileUpdated = (event) => {

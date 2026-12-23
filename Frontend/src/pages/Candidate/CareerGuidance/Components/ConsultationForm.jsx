@@ -45,26 +45,33 @@ const ConsultationForm = ({ selectedPlan, onSuccess, onPriceChanged }) => {
     handleProfileGateError,
   } = usePurchaseProfileGate();
 
-  const { profile, isLoading } = useCandidateProfile();
+  const { profile } = useCandidateProfile();
 
   // Pre-fill form fields from the candidate profile (without overwriting user-typed values)
   useEffect(() => {
     if (!profile || Object.keys(profile).length === 0) return;
 
-    const fullName =
-      [profile.firstName, profile.lastName]
-        .filter(Boolean)
-        .join(" ")
-        .trim() || profile.name || "";
-    const mobile = profile.personal?.contactNumber || "";
-    const email = profile.email || "";
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const fullName =
+        [profile.firstName, profile.lastName]
+          .filter(Boolean)
+          .join(" ")
+          .trim() || profile.name || "";
+      const mobile = profile.personal?.contactNumber || "";
+      const email = profile.email || "";
 
-    setFormData((prev) => ({
-      ...prev,
-      fullName: prev.fullName || fullName,
-      mobile: prev.mobile || mobile,
-      email: prev.email || email,
-    }));
+      setFormData((prev) => ({
+        ...prev,
+        fullName: prev.fullName || fullName,
+        mobile: prev.mobile || mobile,
+        email: prev.email || email,
+      }));
+    });
+    return () => {
+      active = false;
+    };
   }, [profile]);
 
   // ================= CHANGE HANDLER =================

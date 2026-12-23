@@ -129,16 +129,27 @@ export function StepCard({ stepNumber, title, badge, description, headerRight, c
 export function ResumeUpload({ onFileSelect, initialResumeUrl }) {
   const [url, setUrl] = React.useState("");
   const [error, setError] = React.useState("");
+  const onFileSelectRef = React.useRef(onFileSelect);
+
+  React.useEffect(() => {
+    onFileSelectRef.current = onFileSelect;
+  }, [onFileSelect]);
 
   React.useEffect(() => {
     const saved = initialResumeUrl || "";
-    if (saved) {
+    if (!saved) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
       const v = sanitizeAndValidateUrl(saved);
       if (v.isValid) {
         setUrl(v.formatted);
-        if (onFileSelect) onFileSelect(v.formatted);
+        if (onFileSelectRef.current) onFileSelectRef.current(v.formatted);
       }
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [initialResumeUrl]);
 
   const handleUrlChange = (e) => {

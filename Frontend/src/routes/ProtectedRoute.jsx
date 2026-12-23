@@ -273,19 +273,3 @@ export function GuestRoute({ children }) {
 
   return children || <Outlet />;
 }
-
-// Re-export utility functions for backward compatibility
-export { isTokenValid, getUserRole, getRoleDashboard, hasRequiredRole };
-
-/**
- * Higher-Order Component (HOC) wrapper for protected components.
- */
-export function withProtectedRoute(Component, options = {}) {
-  return function WrappedProtectedComponent(props) {
-    return (
-      <ProtectedRoute {...options}>
-        <Component {...props} />
-      </ProtectedRoute>
-    );
-  };
-}

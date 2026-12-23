@@ -12,7 +12,6 @@ import {
   ExternalLink,
   Link2,
 } from "lucide-react";
-import toast from "react-hot-toast";
 import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import { StatusBadge, formatOpportunityCompensation, normalizeStatus } from "../common";
 
@@ -88,13 +87,7 @@ const formatExperiencePeriod = (experience) => {
 const CandidateProfilePanel = ({
   candidate,
   isOpen,
-  loading = false,
   onClose,
-  onScheduleInterview,
-  onUpdateStatus,
-  onSelectCandidate,
-  onRejectCandidate,
-  onShortlistCandidate,
 }) => {
   // Close on Escape key
   useEffect(() => {
@@ -129,8 +122,6 @@ const CandidateProfilePanel = ({
 
   const rawStatus = candidate.joiningStatus || candidate.status || "Pending Interview";
   const normalizedStatus = normalizeStatus(rawStatus);
-  const isShortlisted =
-    String(normalizedStatus || "").trim().toLowerCase() === "shortlisted";
 
   const role =
     candidate.role ||
@@ -296,47 +287,6 @@ const CandidateProfilePanel = ({
       return `Updated on ${resumeDateVal}`;
     }
   })();
-
-  // Status Action Handlers
-  const handleReject = async () => {
-    if (onRejectCandidate) {
-      await onRejectCandidate(candidate);
-      onClose?.();
-    } else if (onUpdateStatus) {
-      await onUpdateStatus(candidate, "REJECTED", "Rejected");
-      onClose?.();
-    } else {
-      toast.success(`${candidateName} marked as Rejected`);
-      onClose?.();
-    }
-  };
-
-  const handleShortlist = async () => {
-    if (isShortlisted) return;
-    if (onShortlistCandidate) {
-      await onShortlistCandidate(candidate);
-      onClose?.();
-    } else if (onUpdateStatus) {
-      await onUpdateStatus(candidate, "SHORTLISTED", "Shortlisted");
-      onClose?.();
-    } else {
-      toast.success(`${candidateName} marked as Shortlisted`);
-      onClose?.();
-    }
-  };
-
-  const handleSelect = async () => {
-    if (onSelectCandidate) {
-      await onSelectCandidate(candidate);
-      onClose?.();
-    } else if (onUpdateStatus) {
-      await onUpdateStatus(candidate, "ACCEPTED", "Selected");
-      onClose?.();
-    } else {
-      toast.success(`${candidateName} marked as Selected`);
-      onClose?.();
-    }
-  };
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end animate-in fade-in duration-200">

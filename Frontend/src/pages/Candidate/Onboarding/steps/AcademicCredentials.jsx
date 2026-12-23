@@ -304,22 +304,24 @@ function AcademicCredentials() {
       }
     };
 
-    try {
-      const saved = formDataStorage.get(FORM_STORAGE_KEY);
-      if (saved) {
-        setFormData((prev) => ({
-          ...prev,
-          ...saved,
-        }));
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+      try {
+        const saved = formDataStorage.get(FORM_STORAGE_KEY);
+        if (saved) {
+          setFormData((prev) => ({
+            ...prev,
+            ...saved,
+          }));
+        }
+      } catch (error) {
+        console.error(
+          "Failed to restore academic credentials:",
+          error,
+        );
       }
-    } catch (error) {
-      console.error(
-        "Failed to restore academic credentials:",
-        error,
-      );
-    }
-
-    void loadAcademicData();
+      void loadAcademicData();
+    });
 
     return () => {
       isMounted = false;
