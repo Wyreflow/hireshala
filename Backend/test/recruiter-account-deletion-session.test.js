@@ -685,3 +685,51 @@ test("permanent deletion of managed HR recruiter revokes refresh token and rejec
     assert.equal(refreshRes.body.message, RECRUITER_DELETED_MESSAGE);
   });
 });
+
+test("SSE session-events rejects tokens with non-ObjectId id without querying DB", async () => {
+  await withPatchedModels(async () => {
+    let userQueried = false;
+    let recruiterQueried = false;
+    User.findById = () => {
+      userQueried = true;
+      return makeQuery(() => null);
+    };
+    Recruiter.findOne = () => {
+      recruiterQueried = true;
+      return makeQuery(() => null);
+    };
+
+    for (const badId of ["not-an-objectid", { $ne: null }]) {
+      const token = jwt.sign(
+        { id: badId, role: ROLES.RECRUITER },
+        process.env.JWT_SECRET,
+        { expiresIn: "15m" },
+      );
+      const req = {
+        query: {},
+        cookies: { accessToken: token },
+        headers: {},
+        on() {},
+      };
+      const res = {
+        statusCode: 200,
+        body: null,
+        status(code) {
+          this.statusCode = code;
+          return this;
+        },
+        json(body) {
+          this.body = body;
+          return this;
+        },
+      };
+
+      await subscribeSessionEventsController(req, res);
+      assert.equal(res.statusCode, 401);
+      assert.equal(res.body.message, "Invalid token");
+    }
+
+    assert.equal(userQueried, false);
+    assert.equal(recruiterQueried, false);
+  });
+});
