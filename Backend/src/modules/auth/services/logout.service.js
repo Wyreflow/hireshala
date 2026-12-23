@@ -5,7 +5,7 @@ import {
 } from "../repositories/auth.repository.js";
 
 import {
-  deleteRefreshToken,
+  revokeUserRefreshTokens,
 } from "../../../utils/refreshTokenRedis.util.js";
 
 import ROLES from "../../../constants/roles.constant.js";
@@ -76,7 +76,7 @@ export const logoutUser = async (userId) => {
   //
   // ==========================================
 
-  await deleteRefreshToken(
+  await revokeUserRefreshTokens(
     user._id.toString(),
   );
 
