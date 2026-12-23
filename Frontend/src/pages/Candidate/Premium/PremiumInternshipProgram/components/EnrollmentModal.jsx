@@ -18,6 +18,8 @@ import {
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 
 const CANDIDATE_TYPES = ["Student", "Fresher"];
+const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // The profiles the admin set up in Pricing Management.
 const readProfiles = (programData) =>
@@ -36,6 +38,13 @@ const buildProfilePills = (profile) =>
     .split("|")
     .map((part) => part.trim())
     .filter(Boolean);
+
+const normalizeMobile = (value) => {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits.length === 12 && digits.startsWith("91")
+    ? digits.slice(2)
+    : digits;
+};
 
 export default function EnrollmentModal({ isOpen, onClose, programData }) {
   const navigate = useNavigate();
@@ -58,16 +67,18 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
 
   const [form, setForm] = useState({
     fullName: null,
-    mobile: "",
+    mobile: null,
     email: null,
     candidateType: "",
     profile: "",
     agreed: false,
   });
+  const [errors, setErrors] = useState({});
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const selectionTimeline = Math.max(
@@ -80,6 +91,9 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
   const fullName =
     form.fullName ?? (storedCandidate.fullName || profileFullName);
+  const mobile =
+    form.mobile ??
+    normalizeMobile(profile.personal?.contactNumber ?? profile.contactNumber);
   const email = form.email ?? (storedCandidate.email || profile.email);
 
   const formattedPrice =
@@ -100,14 +114,40 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
 
   const handlePayment = async () => {
     if (isSubmitting || isCheckingProfile || !form.agreed) return;
+    const cleanName = String(fullName || "").trim();
+    const cleanEmail = String(email || "").trim();
+    const cleanMobile = normalizeMobile(mobile);
+    const validationErrors = {
+      fullName: cleanName ? "" : "Full name is required.",
+      mobile: INDIAN_MOBILE_PATTERN.test(cleanMobile)
+        ? ""
+        : "Enter a valid 10-digit Indian mobile number.",
+      email: EMAIL_PATTERN.test(cleanEmail)
+        ? ""
+        : "Enter a valid email address.",
+      candidateType: CANDIDATE_TYPES.includes(form.candidateType)
+        ? ""
+        : "Select your candidate type.",
+      profile:
+        profiles.length === 0 || profiles.some(({ name }) => name === form.profile)
+          ? ""
+          : "Select an internship profile.",
+    };
+    setErrors(validationErrors);
+    if (Object.values(validationErrors).some(Boolean)) return;
+
     const gateResult = await ensureProfileComplete();
     if (!gateResult.allowed) return;
     setIsSubmitting(true);
 
     try {
       const paymentResp = await createInternshipProgramPaymentOrder({
+        fullName: cleanName,
+        mobile: cleanMobile,
+        email: cleanEmail,
         profile: form.profile,
         candidateType: form.candidateType,
+        agreed: form.agreed,
       });
       const order = paymentResp?.data?.data || paymentResp?.data;
 
@@ -178,6 +218,14 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
       if (handleProfileGateError(error)) {
         return;
       }
+      if ([400, 422].includes(Number(error?.response?.status))) {
+        toast.error(
+          error?.response?.data?.message ||
+            error?.message ||
+            "Please check your internship enrollment details."
+        );
+        return;
+      }
       console.error("Internship program payment error:", error);
       setShowPaymentConfirm(true);
     }
@@ -226,8 +274,12 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
       activeOrder,
       createOrder: () =>
         createInternshipProgramPaymentOrder({
+          fullName: String(fullName || "").trim(),
+          mobile: normalizeMobile(mobile),
+          email: String(email || "").trim(),
           profile: form.profile,
           candidateType: form.candidateType,
+          agreed: form.agreed,
         }),
       verifyOrder: verifyAndRedirect,
       setShowPaymentConfirm,
@@ -292,9 +344,13 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             name="fullName"
             value={fullName}
             onChange={handleChange}
+            required
+            aria-invalid={Boolean(errors.fullName)}
+            maxLength={120}
             placeholder="Enter your full name"
             className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100"
           />
+          {errors.fullName && <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>}
         </div>
 
         <div>
@@ -307,15 +363,19 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             </span>
             <input
               id="mobile"
+              type="tel"
               name="mobile"
-              value={form.mobile}
+              value={mobile}
               onChange={handleChange}
+              required
+              aria-invalid={Boolean(errors.mobile)}
               inputMode="numeric"
               maxLength={10}
               placeholder="10-digit mobile number"
               className="flex-1 min-w-0 px-4 text-sm outline-none"
             />
           </div>
+          {errors.mobile && <p className="mt-1 text-xs text-red-600">{errors.mobile}</p>}
         </div>
 
         <div>
@@ -328,9 +388,13 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             name="email"
             value={email}
             onChange={handleChange}
+            required
+            aria-invalid={Boolean(errors.email)}
+            maxLength={254}
             placeholder="you@example.com"
             className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100"
           />
+          {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
         </div>
 
         <div>
@@ -342,16 +406,18 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             name="candidateType"
             value={form.candidateType}
             onChange={handleChange}
+            required
+            aria-invalid={Boolean(errors.candidateType)}
             className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] bg-white"
           >
             <option value="">Select candidate type</option>
-            {/* paste the <option> list from your HTML file here */}
             {CANDIDATE_TYPES.map((type) => (
-  <option key={type} value={type}>
-    {type}
-  </option>
-))}
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
           </select>
+          {errors.candidateType && <p className="mt-1 text-xs text-red-600">{errors.candidateType}</p>}
         </div>
 
         {profiles.length > 0 && (
@@ -364,6 +430,8 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               name="profile"
               value={form.profile}
               onChange={handleChange}
+              required
+              aria-invalid={Boolean(errors.profile)}
               className="w-full h-12 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-[#0052CC] bg-white"
             >
               <option value="">Choose an internship profile to view track details</option>
@@ -373,6 +441,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
                 </option>
               ))}
             </select>
+            {errors.profile && <p className="mt-1 text-xs text-red-600">{errors.profile}</p>}
           </div>
         )}
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../../../../components/Common_ui/Button/Button";
-import { CheckCircle, AlertCircle, X } from "lucide-react";
+import { CheckCircle, AlertCircle, X, ChevronDown, ChevronUp } from "lucide-react";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 import { getCandidateDashboard } from "../../../../services/candidate/candidateServices";
@@ -16,7 +16,7 @@ function ProfileBadgeItem({ label, completed, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 h-[20px] sm:h-[26px] rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 ${bgClass}`}
+      className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-0.5 h-[22px] sm:h-[26px] rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 ${bgClass}`}
       title={completed ? `Completed: ${label} (Click to edit)` : `Incomplete: ${label} (Click to update)`}
     >
       {completed ? (
@@ -24,7 +24,7 @@ function ProfileBadgeItem({ label, completed, onClick }) {
       ) : (
         <AlertCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#BA1A1A] shrink-0" />
       )}
-      <span className={`text-[9.5px] sm:text-[12px] font-medium leading-none ${textClass}`}>
+      <span className={`text-[10px] sm:text-[12px] font-medium leading-none ${textClass}`}>
         {label}
       </span>
     </button>
@@ -93,6 +93,7 @@ export default function ProfileCompletionCard({
   dashboardData: propDashboardData,
 }) {
   const navigate = useNavigate();
+  const [showMobileDetails, setShowMobileDetails] = useState(false);
   const [completionPercentage, setCompletionPercentage] = useState(propPercentage ?? 0);
   // const [profileCompleted, setProfileCompleted] = useState(false);
   const [profileCompleted, setProfileCompleted] = useState(
@@ -356,9 +357,12 @@ export default function ProfileCompletionCard({
     navigate(route, { state: { from: "/student/dashboard" } });
   };
 
+  const completedCount = badges.filter((b) => b.completed).length;
+  const totalCount = badges.length;
+
   return (
     <div
-      className="bg-[#FFFFFF] rounded-[16px] border border-[#C3C6D5] shadow-[0px_1px_2px_0px_#0000000D] p-3 sm:px-6 sm:py-4 mb-6 flex flex-col lg:flex-row items-center justify-between font-inter w-full relative overflow-hidden shrink-0 opacity-100 gap-2 sm:gap-4 lg:gap-6"
+      className="bg-[#FFFFFF] rounded-[16px] border border-[#C3C6D5] shadow-[0px_1px_2px_0px_#0000000D] p-3 sm:px-6 sm:py-4 mb-5 sm:mb-6 grid grid-cols-[52px_1fr_auto] sm:flex sm:flex-col lg:flex-row items-center justify-between font-inter w-full relative overflow-hidden shrink-0 opacity-100 gap-x-2.5 gap-y-2 sm:gap-4 lg:gap-6"
       style={{ transform: "rotate(0deg)" }}
     >
       {isComplete && (
@@ -385,8 +389,8 @@ export default function ProfileCompletionCard({
         }}
       />
 
-      <div className="grid grid-cols-[60px_1fr] sm:flex sm:flex-row items-start sm:items-center text-left gap-x-3 gap-y-2 sm:gap-5 z-10 relative w-full lg:flex-1 min-w-0">
-        <div className="relative w-[60px] h-[60px] sm:w-[96px] sm:h-[96px] flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+      <div className="contents sm:flex sm:flex-row sm:items-center text-left sm:gap-5 z-10 relative sm:w-full lg:flex-1 min-w-0">
+        <div className="col-start-1 row-start-1 relative w-[52px] h-[52px] sm:w-[96px] sm:h-[96px] flex items-center justify-center shrink-0">
           <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
             <circle
               cx="50"
@@ -409,22 +413,36 @@ export default function ProfileCompletionCard({
               style={{ transition: "stroke-dashoffset 1.5s ease-out" }}
             />
           </svg>
-          <div className="absolute flex items-center justify-center font-bold text-xs sm:text-sm text-[#0A2665]">
+          <div className="absolute flex items-center justify-center font-bold text-[11px] sm:text-sm text-[#0A2665]">
             {displayPercentage}%
           </div>
         </div>
 
         <div className="contents sm:flex sm:flex-col sm:items-start sm:w-full sm:flex-1 sm:min-w-0">
-          <div className="flex flex-col items-start w-full min-w-0">
-            <h2 className="w-full text-[13.5px] sm:text-[16px] font-bold leading-[18px] sm:leading-[22px] text-[#121C28] mb-0.5 sm:mb-1 flex items-center justify-start">
+          <div className="col-start-2 row-start-1 flex flex-col items-start w-full min-w-0">
+            <h2 className="w-full text-[13px] sm:text-[16px] font-bold leading-[17px] sm:leading-[22px] text-[#121C28] mb-0.5 sm:mb-1 flex items-center justify-start truncate">
               {getDynamicTitle()}
             </h2>
-            <p className="w-full text-[11px] sm:text-[13.5px] font-medium leading-[15px] sm:leading-[20px] text-[#1F2630AD]">
-              {getDynamicDescription()}
+            <p className="w-full text-[10.5px] sm:text-[13.5px] font-medium leading-[14px] sm:leading-[20px] text-[#1F2630AD] line-clamp-2 sm:line-clamp-none">
+              {isComplete ? (
+                getDynamicDescription()
+              ) : (
+                <>
+                  <span className="sm:hidden">
+                    Complete your profile sections to unlock personalized opportunities.
+                  </span>
+                  <span className="hidden sm:inline">{getDynamicDescription()}</span>
+                </>
+              )}
             </p>
           </div>
 
-          <div className="col-span-2 flex flex-wrap xl:flex-nowrap items-center justify-start gap-1 sm:gap-2 mt-0.5 sm:mt-2.5 w-full">
+          <div
+            id="profile-mobile-details"
+            className={`col-span-3 row-start-3 ${
+              showMobileDetails ? "flex flex-wrap gap-1.5 pt-1" : "hidden"
+            } sm:flex sm:flex-wrap xl:flex-nowrap items-center justify-start sm:gap-2 sm:mt-2.5 sm:pt-0 w-full`}
+          >
             {badges.map((badge, index) => (
               <ProfileBadgeItem
                 key={`${badge.key || badge.label}-${index}`}
@@ -441,17 +459,38 @@ export default function ProfileCompletionCard({
         </div>
       </div>
 
-      <div className="mt-0.5 lg:mt-0 w-full lg:w-auto shrink-0 z-10 relative flex justify-center">
+      {/* Mobile Row 2: Completion Summary + Accessible Details Toggle */}
+      <div className="col-span-3 row-start-2 flex sm:hidden items-center justify-between w-full pt-1.5 border-t border-slate-100 text-[11px] z-10 relative">
+        <span className="font-medium text-slate-600">
+          {completedCount} of {totalCount} sections completed
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowMobileDetails((prev) => !prev)}
+          aria-expanded={showMobileDetails}
+          aria-controls="profile-mobile-details"
+          className="inline-flex items-center gap-0.5 font-semibold text-[#005DF6] hover:text-[#003996] cursor-pointer"
+        >
+          <span>{showMobileDetails ? "Hide details" : "View details"}</span>
+          {showMobileDetails ? (
+            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      <div className={`col-start-3 row-start-1 self-center sm:mt-0.5 lg:mt-0 sm:w-full lg:w-auto shrink-0 z-10 relative flex justify-end sm:justify-center ${isComplete ? "mr-7 sm:mr-0" : ""}`}>
         <Button
           variant="primary"
           onClick={handleActionClick}
-          className="w-full sm:w-[152px] h-[36px] sm:h-[46px] px-5 sm:px-6 py-2 sm:py-2.5 rounded-[10px] sm:rounded-[12px] font-semibold text-white flex items-center justify-center cursor-pointer hover:shadow-[0_8px_20px_rgba(0,0,0,0.2)] hover:ring-2 hover:ring-white/90"
+          className="h-8 px-2.5 sm:w-[152px] sm:h-[46px] sm:px-6 sm:py-2.5 rounded-[8px] sm:rounded-[12px] font-semibold text-white flex items-center justify-center cursor-pointer hover:shadow-[0_8px_20px_rgba(0,0,0,0.2)] hover:ring-2 hover:ring-white/90 whitespace-nowrap"
           style={{
             background: "linear-gradient(180deg, #003996 0%, #005DF6 100%)",
             transition: "all 300ms linear",
           }}
         >
-          <span className="text-[13px] sm:text-[16px] font-bold text-white text-center flex items-center justify-center">
+          <span className="text-[11px] sm:text-[16px] font-bold text-white text-center flex items-center justify-center">
             {getButtonText()}
           </span>
         </Button>

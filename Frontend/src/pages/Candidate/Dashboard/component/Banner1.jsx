@@ -78,7 +78,7 @@ const Banner1 = () => {
       </picture>
 
       {/* Dark Blue Curved Shape (Rectangle 62) */}
-      <picture className="absolute bottom-0 right-0 z-10 pointer-events-none select-none">
+      <picture className="absolute bottom-0 right-0 z-0 md:z-10 pointer-events-none select-none">
         <source media="(min-width: 768px)" srcSet={rectangle62} />
         <img
           src={rectangle62Mobile}
@@ -104,9 +104,9 @@ const Banner1 = () => {
       </div>
 
       {/* Main Content Layout Container */}
-      <div className="relative z-10 w-full h-full flex flex-col md:flex-row md:items-center md:justify-between gap-5 md:gap-6 px-4 py-5 sm:px-6 md:px-8 lg:px-10 md:py-6">
+      <div className="relative z-10 w-full h-full flex flex-col md:flex-row md:items-center md:justify-between gap-4 md:gap-6 px-4 pt-5 pb-8 sm:px-6 md:px-8 lg:px-10 md:py-6">
         {/* ================= LEFT SIDE: HEADINGS, DESCRIPTION & CTA ================= */}
-        <div className="flex flex-col justify-between gap-3 md:gap-4 min-w-0 flex-1 max-w-full md:max-w-[500px] lg:max-w-[540px]">
+        <div className="flex flex-col justify-between gap-2.5 md:gap-4 min-w-0 flex-1 max-w-full md:max-w-[500px] lg:max-w-[540px]">
           <div className="flex flex-col gap-1.5 md:gap-2 min-w-0">
             <h1 className="text-[22px] sm:text-[28px] md:text-[30px] lg:text-[40px] font-black font-inter tracking-[-0.5px] leading-[28px] sm:leading-[34px] md:leading-[36px] lg:leading-[47px] flex flex-wrap items-baseline gap-x-2 uppercase">
               <span className="text-white">CORPORATE</span>

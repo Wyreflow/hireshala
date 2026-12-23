@@ -9,7 +9,6 @@ import {
   Check,
   Loader2,
   ArrowRight,
-  ChevronDown,
 } from "lucide-react";
 import { submitNeedHelp } from "../../../../services/candidate/candidate-needhelp";
 import toast from "react-hot-toast";
@@ -211,8 +210,10 @@ export default function ContactSupport({ isOpen, onClose }) {
 
     if (!form.message.trim()) {
       newErrors.message = "Message / Description is required";
-    } else if (form.message.trim().length < 5) {
-      newErrors.message = "Description must be at least 5 characters";
+    } else if (form.message.trim().length < 200) {
+      newErrors.message = "Description must be at least 200 characters";
+    } else if (form.message.trim().length > 500) {
+      newErrors.message = "Description cannot exceed 500 characters";
     }
 
     setErrors(newErrors);
@@ -421,36 +422,12 @@ export default function ContactSupport({ isOpen, onClose }) {
                   label: "Contact Number",
                   placeholder: "+91 98765 43210",
                 })}
-
-                <FormField
-                  id="contact-subject"
-                  label="Support Subject"
-                  error={errors.subject}
-                >
-                  <div className="relative">
-                    <select
-                      id="contact-subject"
-                      name="subject"
-                      value={form.subject}
-                      onChange={handleChange}
-                      className={getFieldClassName(errors.subject, "appearance-none pr-10")}
-                    >
-                      <option value="">Select a subject</option>
-                      <option value="Job / Internship">Job / Internship</option>
-                      <option value="Application Status">Application Status</option>
-                      <option value="Premium Opportunities">Premium Opportunities</option>
-                      <option value="Career Support">Career Support</option>
-                      <option value="Profile / Account">Profile / Account</option>
-                      <option value="Payment / Refund">Payment / Refund</option>
-                      <option value="Technical Issue">Technical Issue</option>
-                      <option value="Other">Other</option>
-                    </select>
-                    <ChevronDown
-                      size={18}
-                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
-                    />
-                  </div>
-                </FormField>
+                {renderTextInput({
+                  id: "contact-subject",
+                  name: "subject",
+                  label: "Support Subject",
+                  placeholder: "Enter your support subject",
+                })}
               </div>
 
               {/* Row 3: Query Summary */}
@@ -466,7 +443,6 @@ export default function ContactSupport({ isOpen, onClose }) {
               <FormField
                 id="contact-message"
                 label="Message / Description"
-                error={errors.message}
                 className=""
               >
                 <textarea
@@ -475,9 +451,28 @@ export default function ContactSupport({ isOpen, onClose }) {
                   value={form.message}
                   onChange={handleChange}
                   rows={4}
-                  placeholder="Describe your issue or question in detail..."
+                  maxLength={500}
+                  placeholder="Describe your issue in 200 to 500 characters..."
                   className={getFieldClassName(errors.message, "resize-none")}
                 />
+
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    {errors.message && (
+                      <p className="text-xs text-red-500">{errors.message}</p>
+                    )}
+                  </div>
+
+                  <span
+                    className={`ml-auto text-xs ${
+                      form.message.trim().length < 200
+                        ? "text-red-500"
+                        : "text-green-600"
+                    }`}
+                  >
+                    {form.message.length}/500 characters
+                  </span>
+                </div>
               </FormField>
             </div>
 
