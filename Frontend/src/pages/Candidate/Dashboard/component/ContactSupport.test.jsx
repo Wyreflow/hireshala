@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import toast from "react-hot-toast";
 import ContactSupport from "./ContactSupport";
@@ -42,10 +42,17 @@ const renderOpen = (props = {}) =>
 const nameInput = () => screen.getByPlaceholderText("Hireshala");
 const emailInput = () => screen.getByPlaceholderText("Hireshala.com@gmail.com");
 const phoneInput = () => screen.getByPlaceholderText("+91 98765 43210");
+const subjectInput = () =>
+  screen.getByPlaceholderText("Enter your support subject");
 const summaryInput = () =>
   screen.getByPlaceholderText("Briefly tell us what you need help with");
 const messageInput = () =>
-  screen.getByPlaceholderText("Describe your issue or question in detail...");
+  screen.getByPlaceholderText("Describe your issue in 200 to 500 characters...");
+const VALID_MESSAGE =
+  "The upload button does nothing when I try attaching my PDF resume from mobile or desktop browser, and no error message is shown after selecting the file for my candidate profile application.".padEnd(
+    210,
+    "."
+  );
 const submitBtn = () =>
   screen.getByRole("button", { name: /submit support request/i });
 
@@ -53,9 +60,9 @@ const waitForPrefill = () =>
   waitFor(() => expect(nameInput()).toHaveValue("Asha Verma"));
 
 const fillRest = async (user) => {
-  await user.selectOptions(screen.getByRole("combobox"), "Technical Issue");
+  await user.type(subjectInput(), "Technical Issue");
   await user.type(summaryInput(), "Cannot upload resume");
-  await user.type(messageInput(), "The upload button does nothing");
+  fireEvent.change(messageInput(), { target: { value: VALID_MESSAGE } });
 };
 
 describe("ContactSupport", () => {
@@ -182,7 +189,7 @@ describe("ContactSupport", () => {
       await user.type(nameInput(), "Asha");
       await user.type(emailInput(), "not-an-email");
       await user.type(phoneInput(), phone);
-      await user.selectOptions(screen.getByRole("combobox"), "Other");
+      await user.type(subjectInput(), "Other");
       await user.type(summaryInput(), "Help");
       await user.type(messageInput(), "abc");
       await user.click(submitBtn());
@@ -192,7 +199,7 @@ describe("ContactSupport", () => {
         screen.getByText("Please enter a valid 10-digit mobile number")
       ).toBeInTheDocument();
       expect(
-        screen.getByText("Description must be at least 5 characters")
+        screen.getByText("Description must be at least 200 characters")
       ).toBeInTheDocument();
       expect(api.submitNeedHelp).not.toHaveBeenCalled();
     }
@@ -230,7 +237,7 @@ describe("ContactSupport", () => {
           subject: "Technical Issue",
           supportSubject: "Technical Issue",
           querySummary: "Cannot upload resume",
-          message: "The upload button does nothing",
+          message: VALID_MESSAGE,
           program: "GENERAL",
         }),
         true
