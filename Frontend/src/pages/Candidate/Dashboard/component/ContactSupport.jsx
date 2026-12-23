@@ -163,8 +163,10 @@ export default function ContactSupport({ isOpen, onClose }) {
 
     if (!form.message.trim()) {
       newErrors.message = "Message / Description is required";
-    } else if (form.message.trim().length < 5) {
-      newErrors.message = "Description must be at least 5 characters";
+    } else if (form.message.trim().length < 200) {
+      newErrors.message = "Description must be at least 200 characters";
+    } else if (form.message.trim().length > 500) {
+      newErrors.message = "Description cannot exceed 500 characters";
     }
 
     setErrors(newErrors);
@@ -415,40 +417,35 @@ export default function ContactSupport({ isOpen, onClose }) {
                     </p>
                   )}
                 </div>
+                  <div>
+                    <label
+                      htmlFor="contact-subject"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]"
+                    >
+                      Support Subject <span className="text-red-500">*</span>
+                    </label>
 
-                <div>
-                  <label htmlFor="contact-subject" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
-                    Support Subject <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <select
+                    <input
                       id="contact-subject"
+                      type="text"
                       name="subject"
                       value={form.subject}
                       onChange={handleChange}
-                      className={`w-full appearance-none rounded-xl border ${
+                      placeholder="Enter your support subject"
+                      className={`w-full rounded-xl border ${
                         errors.subject ? "border-red-500" : "border-[#E2E9FF]"
-                      } bg-[#F8FAFD] px-4 py-3 pr-10 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
-                    >
-                      <option value="">Select a subject</option>
-                      <option value="Job / Internship">Job / Internship</option>
-                      <option value="Application Status">Application Status</option>
-                      <option value="Premium Opportunities">Premium Opportunities</option>
-                      <option value="Career Support">Career Support</option>
-                      <option value="Profile / Account">Profile / Account</option>
-                      <option value="Payment / Refund">Payment / Refund</option>
-                      <option value="Technical Issue">Technical Issue</option>
-                      <option value="Other">Other</option>
-                    </select>
-                    <ChevronDown
-                      size={18}
-                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
+                      } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
                     />
+
+                    {errors.subject && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors.subject}
+                      </p>
+                    )}
                   </div>
                   {errors.subject && (
                     <p className="mt-1 text-xs text-red-500">{errors.subject}</p>
                   )}
-                </div>
               </div>
 
               {/* Row 3: Query Summary */}
@@ -474,23 +471,45 @@ export default function ContactSupport({ isOpen, onClose }) {
 
               {/* Row 4: Message / Description */}
               <div>
-                <label htmlFor="contact-message" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
+                <label
+                  htmlFor="contact-message"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]"
+                >
                   Message / Description <span className="text-red-500">*</span>
                 </label>
+
                 <textarea
                   id="contact-message"
                   name="message"
                   value={form.message}
                   onChange={handleChange}
                   rows={4}
-                  placeholder="Describe your issue or question in detail..."
+                  maxLength={500}
+                  placeholder="Describe your issue in 200 to 500 characters..."
                   className={`w-full resize-none rounded-xl border ${
                     errors.message ? "border-red-500" : "border-[#E2E9FF]"
                   } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
                 />
-                {errors.message && (
-                  <p className="mt-1 text-xs text-red-500">{errors.message}</p>
-                )}
+
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <div>
+                    {errors.message && (
+                      <p className="text-xs text-red-500">
+                        {errors.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <span
+                    className={`text-xs ${
+                      form.message.trim().length < 200
+                        ? "text-red-500"
+                        : "text-green-600"
+                    }`}
+                  >
+                    {form.message.length}/500 characters
+                  </span>
+                </div>
               </div>
             </div>
 
