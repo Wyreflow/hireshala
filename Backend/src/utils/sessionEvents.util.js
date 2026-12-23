@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import jwtConfig from "../config/jwt.config.js";
 import ROLES from "../constants/roles.constant.js";
 import {
@@ -72,7 +73,13 @@ export const emitSessionRevoked = (userId, reason = "PASSWORD_CHANGED") => {
 
 const isDeletedRecruiterUser = async (userId, decodedRole) => {
   if (decodedRole === ROLES.RECRUITER) {
-    const recruiter = await Recruiter.findOne({ userId }).select("_id").lean();
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+      return false;
+    }
+    const sanitizedUserId = new mongoose.Types.ObjectId(String(userId));
+    const recruiter = await Recruiter.findOne({ userId: { $eq: sanitizedUserId } })
+      .select("_id")
+      .lean();
     if (!recruiter) {
       return true;
     }
@@ -113,16 +120,17 @@ export const subscribeSessionEventsController = async (req, res) => {
     return res.status(401).json({ success: false, message: "Invalid token" });
   }
 
-  if (!decoded || typeof decoded.id !== "string" || !decoded.id) {
+  if (!decoded || typeof decoded.id !== "string" || !mongoose.Types.ObjectId.isValid(decoded.id)) {
     return res.status(401).json({ success: false, message: "Invalid token" });
   }
 
-  const user = await User.findById(decoded.id)
+  const sanitizedUserId = new mongoose.Types.ObjectId(decoded.id);
+  const user = await User.findById(sanitizedUserId)
     .select("_id role isActive passwordChangedAt")
     .lean();
   if (!user || !user.isActive) {
     const effectiveRole = user?.role || decoded.role;
-    if (effectiveRole === ROLES.RECRUITER && (!user || (await isDeletedRecruiterUser(decoded.id, effectiveRole)))) {
+    if (effectiveRole === ROLES.RECRUITER && (!user || (await isDeletedRecruiterUser(sanitizedUserId, effectiveRole)))) {
       return writeSseRevokedAndEnd(res, {
         reason: ACCOUNT_DELETED_CODE,
         message: RECRUITER_DELETED_MESSAGE,
