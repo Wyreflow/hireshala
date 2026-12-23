@@ -24,7 +24,9 @@ async function candidateProfile() {
 
 async function getCandidateNotifications(params = {}) {
   try {
-    const response = await PrivateApi.get("/notifications", { params });
+    const response = await PrivateApi.get("/notifications", {
+      params: { ...params, limit: 5 },
+    });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     return ApiResponseMessage.err(err);

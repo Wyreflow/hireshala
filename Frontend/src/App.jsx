@@ -60,13 +60,27 @@ const isProtectedPortalPath = (pathname = "") => {
   );
 };
 
+const shouldHydrateSession = () => {
+  if (!hasStoredSessionHint()) {
+    return false;
+  }
+
+  const token = tokenStorage.getToken();
+  if (!token) {
+    return true;
+  }
+
+  const { valid, expired } = tokenStorage.getPayload(token);
+  return !valid || expired;
+};
+
 function App() {
   const location = useLocation();
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
 
   const [isHydratingSession, setIsHydratingSession] = useState(
-    () => !tokenStorage.hasToken() && hasStoredSessionHint(),
+    shouldHydrateSession,
   );
   const [hydrationTransientError, setHydrationTransientError] = useState(false);
 
