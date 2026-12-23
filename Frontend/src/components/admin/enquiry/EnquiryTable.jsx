@@ -40,23 +40,23 @@ export default function EnquiryTable({
   };
 
   return (
-    <div className="w-full overflow-x-auto border border-slate-100 rounded-xl font-['Inter',sans-serif]">
-      <table className="w-full border-collapse text-left min-w-[1080px] text-xs sm:text-sm">
+    <div className="w-full overflow-x-auto no-scrollbar border border-slate-100 rounded-xl font-['Inter',sans-serif]">
+      <table className="w-full border-collapse text-left text-xs">
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider select-none">
+          <tr className="border-b border-slate-200 bg-slate-50/80 text-[10px] font-bold text-slate-500 uppercase tracking-wide select-none">
             {columns.map((col) => (
               <th
                 key={col.key}
                 onClick={() => onSort && onSort(col.key)}
-                className="px-3.5 py-3 select-none cursor-pointer hover:text-slate-800 transition-colors whitespace-nowrap"
+                className="px-2 py-2.5 select-none cursor-pointer hover:text-slate-800 transition-colors leading-tight"
               >
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <span>{col.label}</span>
                   {renderSortIcon(col.key)}
                 </div>
               </th>
             ))}
-            <th className="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-50 border-l border-slate-200/70 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-20">
+            <th className="px-2 py-2.5 text-center whitespace-nowrap sticky right-0 bg-slate-50 border-l border-slate-200/70 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-20">
               Action
             </th>
           </tr>
@@ -84,7 +84,7 @@ export default function EnquiryTable({
                       dot: 'bg-slate-400',
                     };
                     return (
-                      <td key={col.key} className="px-3 py-2.5 text-[11px] whitespace-nowrap">
+                      <td key={col.key} className="px-2 py-2 text-[11px] whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-normal tracking-normal whitespace-nowrap shadow-2xs ${statusConfig.bg}`}
                         >
@@ -100,7 +100,7 @@ export default function EnquiryTable({
                       <PendingDaysCell
                         key={col.key}
                         record={enquiry}
-                        className="px-3 py-2.5 text-[11px] whitespace-nowrap"
+                        className="px-2 py-2 text-[11px] whitespace-nowrap"
                       />
                     );
                   }
@@ -113,7 +113,7 @@ export default function EnquiryTable({
                   return (
                     <td
                       key={col.key}
-                      className={`px-3 py-2.5 text-[11px] whitespace-nowrap font-normal ${
+                      className={`px-2 py-2 text-[11px] leading-snug break-words max-w-[140px] font-normal ${
                         col.key === 'uniqueId'
                           ? 'text-blue-600'
                           : col.key === 'studentId'

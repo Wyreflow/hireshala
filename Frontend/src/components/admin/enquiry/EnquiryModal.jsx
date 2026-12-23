@@ -8,6 +8,7 @@ export default function EnquiryModal({
   onStatusChange,
   categoryLabel = 'Profile / Topic',
   categoryKey = 'internshipProfile',
+  extraColumns = [],
   uniqueIdLabel = 'Unique ID',
 }) {
   if (!enquiry) return null;
@@ -30,6 +31,11 @@ export default function EnquiryModal({
     { label: uniqueIdLabel, value: enquiry.uniqueId },
     { label: 'Mobile No.', value: enquiry.mobile || enquiry.whatsapp },
     { label: categoryLabel, value: categoryValue, hidden: !categoryValue },
+    ...extraColumns.map((col) => ({
+      label: col.label,
+      value: enquiry[col.key],
+      hidden: !enquiry[col.key] || enquiry[col.key] === '—',
+    })),
     { label: 'Enquiry Date', value: enquiry.enquiryDate },
   ];
 
