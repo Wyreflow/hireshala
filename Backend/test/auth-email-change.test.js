@@ -41,7 +41,7 @@ mock.module(new URL("../src/modules/auth/repositories/auth.repository.js", impor
     deleteOtp: async () => true,
     createOrUpdateOtp: async () => null,
     updateOtp: async () => null,
-    findUserForPasswordReset: async () => null,
+    findUserForPasswordReset: async (email) => state.usersByEmail.get(email) ?? null,
     findOtpByEmailAndPurpose: async () => null,
     updatePasswordAndClearToken: async () => null,
     updateUserById: async () => null,
@@ -108,7 +108,10 @@ mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
 
 mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
   namedExports: {
-    sendMail: async () => true,
+    sendMail: async (message) => {
+      state.sentEmails.push(message);
+      return true;
+    },
     sendWelcomeEmail: async () => true,
     sendOtpEmail: async (email, otp, expiryMinutes, registrationDetails) => {
       state.sentEmails.push({ email, otp, expiryMinutes, registrationDetails });
@@ -119,6 +122,9 @@ mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
 
 const { OTP_PURPOSE } = await import("../src/constants/otp.constant.js");
 const { changeEmailService } = await import("../src/modules/auth/services/changeemail.service.js");
+const { forgotPasswordService } = await import(
+  "../src/modules/auth/services/forgotpassword.service.js"
+);
 const { sendOtp } = await import("../src/modules/auth/services/otp.service.js");
 const { sendOtpController, verifyOtp, changeEmailController } = await import(
   "../src/modules/auth/controllers/auth.controller.js"
@@ -145,6 +151,25 @@ const responseStub = () => ({
 });
 
 test.beforeEach(() => resetState());
+
+test("forgot password rejects disabled accounts before creating or sending an OTP", async () => {
+  state.usersByEmail.set("blocked@example.com", {
+    email: "blocked@example.com",
+    isActive: false,
+  });
+
+  await assert.rejects(
+    forgotPasswordService("blocked@example.com"),
+    {
+      statusCode: 403,
+      message: "Your account has been disabled. Please contact support.",
+    },
+  );
+
+  assert.equal(state.deletedOtps.length, 0);
+  assert.equal(state.storedOtps.length, 0);
+  assert.equal(state.sentEmails.length, 0);
+});
 
 test("change email normalizes the new address and consumes both verified OTPs", async () => {
   state.usersByEmail.set("new@example.com", state.user);

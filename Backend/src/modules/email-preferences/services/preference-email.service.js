@@ -11,5 +11,9 @@ export const sendPreferenceEmail = async ({ userId, category, email }) => {
   }
 
   const result = await sendMail(email);
+  if (result?.skipped) {
+    return { sent: false, reason: result.reason };
+  }
+
   return { sent: true, result };
 };
