@@ -24,7 +24,7 @@ import {
   throwDisabledAccountError,
 } from "./login.service.js";
 
-import { ROLES } from "../../../constants/roles.constant.js";
+import { ROLES, STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { sendWelcomeEmail } from "../../../services/email.service.js";
 import logger from "../../../config/logger.config.js";
@@ -198,7 +198,9 @@ export const googleLoginService = async (token, requestMeta = {}) => {
   const refreshToken = generateRefreshToken(user, session?._id);
 
   await Promise.all([
-    persistRefreshToken(user._id, refreshToken, session),
+    persistRefreshToken(user._id, refreshToken, session, {
+      persistent: STUDENT_ROLES.includes(user.role),
+    }),
     User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } }),
   ]);
 

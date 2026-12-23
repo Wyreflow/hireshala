@@ -169,7 +169,9 @@ export const verifyCandidateLoginOtpService = async ({ email, otp }) => {
   const accessToken = generateAccessToken(user);
   const refreshToken = generateRefreshToken(user);
 
-  await persistRefreshToken(user._id, refreshToken, null);
+  await persistRefreshToken(user._id, refreshToken, null, {
+    persistent: CANDIDATE_ROLES.has(user.role),
+  });
   const loggedInAt = new Date();
   await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
 

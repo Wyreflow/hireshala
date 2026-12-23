@@ -13,7 +13,6 @@ bower_components/
 !.env.example
 !.env.template
 *.local
-.env
 # Generated Initialization Files
 /init
 /init.js

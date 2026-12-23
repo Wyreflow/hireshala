@@ -121,6 +121,7 @@ const handleAdminRefreshToken = async (
   return {
     accessToken: newAccessToken,
     refreshToken: newRefreshToken,
+    persistentSession: false,
   };
 };
 
@@ -152,14 +153,17 @@ const handleUserRefreshToken = async (user, refreshToken) => {
   const newAccessToken = generateAccessToken(user);
   const newRefreshToken = generateRefreshToken(user);
 
-  await storeRefreshToken(
-    user._id.toString(),
-    newRefreshToken,
+  const persistentSession = [ROLES.STUDENT, ROLES.CANDIDATE].includes(
+    user.role,
   );
+  await storeRefreshToken(user._id.toString(), newRefreshToken, {
+    persistent: persistentSession,
+  });
 
   return {
     accessToken: newAccessToken,
     refreshToken: newRefreshToken,
+    persistentSession,
   };
 };
 
