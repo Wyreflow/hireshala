@@ -9,17 +9,15 @@ import { useCandidateProfile } from "../../../hooks/useCandidateProfile";
 import { useJobs } from "../../../features/jobs/hooks/useJobs";
 import { useInternships } from "../../../features/internships/hooks/useInternships";
 import { isDeadlineExpired, isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
-import { Briefcase } from "lucide-react";
+import { Briefcase, ChevronRight } from "lucide-react";
 
 
 function CardWrapper({ item, type, isMobile, cardFix }) {
   // cardFix targets the card's <a> as a DIRECT child — no extra div in between
   if (isMobile) {
     return (
-      <div className="w-full shrink-0 snap-center flex justify-center">
-        <div className="w-[280px] flex justify-center">
-          <OpportunityCard opportunity={item} type={type} />
-        </div>
+      <div className="w-[280px] shrink-0 snap-start flex justify-center">
+        <OpportunityCard opportunity={item} type={type} />
       </div>
     );
   }
@@ -104,9 +102,9 @@ function CardCarouselSection({
         </div>
       ) : (
         <>
-          {/* Mobile View (< sm): Render 1 card at a time with scroll snap */}
+          {/* Mobile View (< sm): Horizontal scroll snap with next-card peek */}
           <div
-            className="flex sm:hidden w-full items-center justify-start overflow-x-auto snap-x snap-mandatory [&::-webkit-scrollbar]:hidden py-2 pb-4"
+            className="flex sm:hidden w-full items-stretch justify-start gap-3.5 px-0.5 overflow-x-auto snap-x snap-mandatory [&::-webkit-scrollbar]:hidden py-2 pb-3"
             style={{
               scrollbarWidth: "none",
               msOverflowStyle: "none",
@@ -121,6 +119,12 @@ function CardCarouselSection({
               />
             ))}
           </div>
+          {safeItems.length > 1 && (
+            <div className="flex sm:hidden items-center justify-end gap-1 text-[11px] font-medium text-slate-400 pr-0.5 pb-1 select-none">
+              <span>Swipe for more</span>
+              <ChevronRight className="w-3.5 h-3.5 text-[#005DF6]" aria-hidden="true" />
+            </div>
+          )}
 
           {/* Tablet & Desktop View (sm+): same grid the internships page uses */}
           <div className={`hidden sm:grid w-full py-2 pb-4 ${gridCols} ${gridGap}`}>

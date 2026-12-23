@@ -40,7 +40,7 @@ function AnimatedPromoBanner() {
     <div
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="relative w-full max-w-[358px] md:max-w-none mx-auto h-[269px] md:h-[315px] overflow-hidden rounded-[16px] select-none shadow-lg shrink-0 my-2 sm:my-4"
+      className="relative w-full md:max-w-none mx-auto min-h-[269px] md:h-[315px] overflow-hidden rounded-[16px] select-none shadow-lg shrink-0 my-2 sm:my-4"
     >
       {/* Infinite Right-to-Left Sliding Track */}
       <div
