@@ -11,6 +11,7 @@ export const createInternshipProgramPaymentOrder = async ({
   email,
   profile,
   candidateType,
+  agreed,
 } = {}) => {
   return apiClient.post(
     "/premium/internship-program/payment/order",
@@ -20,6 +21,7 @@ export const createInternshipProgramPaymentOrder = async ({
       email,
       profile,
       candidateType,
+      agreed,
     }
   );
 };
