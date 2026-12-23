@@ -62,12 +62,13 @@ export default function ProtectedRoute({
   const [, forceAuthCheck] = useReducer((count) => count + 1, 0);
   const token = tokenStorage.getToken();
   const tokenState = token ? tokenStorage.getPayload(token) : null;
+  const isStudentTokenRole = ["student", "candidate"].includes(
+    String(tokenState?.payload?.role || "").toLowerCase(),
+  );
   const expiredStudentToken = Boolean(
     tokenState?.valid &&
       tokenState.expired &&
-      ["student", "candidate"].includes(
-        String(tokenState.payload?.role || "").toLowerCase(),
-      ),
+      isStudentTokenRole,
   );
   const validToken =
     token && !expiredStudentToken && isTokenValid(token) ? token : null;
@@ -125,17 +126,26 @@ export default function ProtectedRoute({
     }
 
     let active = true;
-    void ensureVerifiedAuthUser().then((user) => {
+    let isTransient = false;
+    void ensureVerifiedAuthUser({
+      onTransientError: () => {
+        isTransient = true;
+      },
+    }).then((user) => {
       if (!active) return;
       if (!user) {
-        setAuthVerificationFailed(true);
+        if (isStudentTokenRole && isTransient) {
+          setStudentSessionRefreshStatus("transient");
+        } else {
+          setAuthVerificationFailed(true);
+        }
       }
     });
 
     return () => {
       active = false;
     };
-  }, [validToken]);
+  }, [validToken, isStudentTokenRole, studentSessionRetry]);
 
   useEffect(() => {
     if (!validToken) return undefined;
@@ -147,7 +157,7 @@ export default function ProtectedRoute({
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
-  if (expiredStudentToken && studentSessionRefreshStatus === "transient") {
+  if (isStudentTokenRole && studentSessionRefreshStatus === "transient") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFD] px-4">
         <div

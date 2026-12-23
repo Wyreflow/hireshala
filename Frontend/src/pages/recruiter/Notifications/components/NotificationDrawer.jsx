@@ -12,6 +12,7 @@ export default function NotificationDrawer(props) {
     <CandidateNotificationDrawer
       {...props}
       isApiDriven={true}
+      showProfilePill={true}
       fetchNotificationsFn={getRecruiterNotifications}
       fetchUnreadCountFn={getRecruiterUnreadNotificationCount}
       markAsReadFn={markRecruiterNotificationAsRead}
