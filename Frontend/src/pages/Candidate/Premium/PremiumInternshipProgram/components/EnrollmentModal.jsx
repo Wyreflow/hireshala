@@ -19,7 +19,7 @@ import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 
 const CANDIDATE_TYPES = ["Student", "Fresher"];
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/;
 
 // The profiles the admin set up in Pricing Management.
 const readProfiles = (programData) =>

@@ -12,7 +12,7 @@ import {
   Car,
   TrendingUp,
 } from "lucide-react";
-import { sanitizeHtml as sanitizeDomHtml } from "../../../utils/helper/sanitizeHtml";
+import { sanitizeHtml as sanitizeDomHtml, stripHtmlTags } from "../../../utils/helper/sanitizeHtml";
 
 // --- STATIC DROPDOWN & SELECTION CONSTANTS ---
 export { INDIAN_CITIES } from "../../Candidate/Onboarding/constants/onboarding";
@@ -252,8 +252,7 @@ export const cleanSingleText = (htmlStr) => {
 
 export const hasRichTextContent = (htmlStr) => {
   const cleaned = cleanSingleText(htmlStr);
-  return cleaned
-    .replace(/<[^>]*>/g, "")
+  return stripHtmlTags(cleaned)
     .replace(/&nbsp;|&#160;/gi, " ")
     .trim().length > 0;
 };
@@ -274,7 +273,7 @@ export const cleanArrayText = (val, defaultVal) => {
 export const cleanItemStr = (val) => {
   if (Array.isArray(val)) {
     return val
-      .map((s) => (typeof s === "string" ? s.replace(/<[^>]*>?/gm, "").trim() : s))
+      .map((s) => (typeof s === "string" ? stripHtmlTags(s).trim() : s))
       .filter(Boolean)
       .join("\n");
   }
@@ -282,7 +281,7 @@ export const cleanItemStr = (val) => {
     if (val.includes("<p>") || val.includes("<li>")) {
       return val
         .split(/<\/(?:p|li)>/i)
-        .map((s) => s.replace(/<[^>]*>?/gm, "").trim())
+        .map((s) => stripHtmlTags(s).trim())
         .filter(Boolean)
         .join("\n");
     }
