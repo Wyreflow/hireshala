@@ -4,6 +4,7 @@ import { OTP_PURPOSE } from "../constants/otp.constant.js";
 
 const OTP_TTL = 5 * 60; // 5 minutes for other OTP purposes
 const REGISTER_OTP_TTL = 10 * 60; // 10 minutes for registration
+const FORGOT_PASSWORD_OTP_TTL = 10 * 60;
 const MAX_OTP_ATTEMPTS = 5;
 
 /**
@@ -41,7 +42,12 @@ export const storeOtp = async ({
   };
 
   await redis.set(key, JSON.stringify(otpData), {
-    EX: purpose === OTP_PURPOSE.REGISTER ? REGISTER_OTP_TTL : OTP_TTL,
+    EX:
+      purpose === OTP_PURPOSE.REGISTER
+        ? REGISTER_OTP_TTL
+        : purpose === OTP_PURPOSE.FORGOT_PASSWORD
+          ? FORGOT_PASSWORD_OTP_TTL
+          : OTP_TTL,
   });
 
   return true;
