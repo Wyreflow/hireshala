@@ -391,7 +391,9 @@ test("Google signup creates a student, profile, notification, and tokens", async
   assert.equal(result.user.lastName, "A ");
   assert.equal(result.accessToken, "access-token");
   assert.equal(result.refreshToken, "refresh-token");
-  assert.deepEqual(state.refreshTokens, [["google-user-id", "refresh-token"]]);
+  assert.deepEqual(state.refreshTokens, [
+    ["google-user-id", "refresh-token", { persistent: true }],
+  ]);
   assert.equal(state.userUpdates.length, 1);
 });
 

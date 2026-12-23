@@ -61,6 +61,22 @@ export const getCookieOptions = (expiryDuration) => {
   };
 };
 
+export const getRefreshTokenCookieOptions = (
+  expiryDuration,
+  persistent = false,
+) => {
+  const options = getCookieOptions(expiryDuration);
+  if (!persistent) {
+    return options;
+  }
+
+  // Browsers cap persistent cookies at 400 days; refreshes roll this window forward.
+  return {
+    ...options,
+    maxAge: 400 * 24 * 60 * 60 * 1000,
+  };
+};
+
 /**
  * Generates options  for clearing a cookie
  * @returns {object} Express cookie options

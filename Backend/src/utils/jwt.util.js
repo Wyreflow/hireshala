@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import jwtConfig from "../config/jwt.config.js";
+import { STUDENT_ROLES } from "../constants/roles.constant.js";
 
 // Generate Access Token
 
@@ -20,6 +21,10 @@ export const generateAccessToken = (user, sessionId) => {
 // Generate Refresh Token
 
 export const generateRefreshToken = (user, sessionId) => {
+  const options = STUDENT_ROLES.includes(user.role)
+    ? {}
+    : { expiresIn: jwtConfig.refreshTokenExpiry };
+
   return jwt.sign(
     {
       id: user._id,
@@ -28,9 +33,7 @@ export const generateRefreshToken = (user, sessionId) => {
 
     jwtConfig.secret,
 
-    {
-      expiresIn: jwtConfig.refreshTokenExpiry,
-    },
+    options,
   );
 };
 
