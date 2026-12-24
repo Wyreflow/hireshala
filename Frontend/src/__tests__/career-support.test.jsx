@@ -70,13 +70,19 @@ describe("CareerGuidance components", () => {
       expect(screen.getByText("Special Offer")).toBeInTheDocument();
       const btn = screen.getByRole("button", { name: /enroll/i });
       fireEvent.click(btn);
-      expect(screen.getByText(/Proceed to Payment/i)).toBeInTheDocument();
+      expect(screen.getByText(/Proceed to Pay/i)).toBeInTheDocument();
 
       for (const label of [
         /full name/i,
         /mobile number/i,
         /email address/i,
-        /tell us about your goals/i,
+        /candidate type/i,
+        /qualification/i,
+        /preferred career domain/i,
+        /current career status/i,
+        /what support do you need/i,
+        /tell us about your career goals/i,
+        /preferred contact method/i,
       ]) {
         const field = screen.getByLabelText(label);
         expect(field.value).toBe("");
@@ -85,7 +91,7 @@ describe("CareerGuidance components", () => {
       // The backdrop and the X button are both labelled "Close modal"; use the X.
       const closeButtons = screen.getAllByRole("button", { name: /close modal/i });
       fireEvent.click(closeButtons[closeButtons.length - 1]);
-      expect(screen.queryByText(/Proceed to Payment/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Proceed to Pay/i)).not.toBeInTheDocument();
     });
   });
 

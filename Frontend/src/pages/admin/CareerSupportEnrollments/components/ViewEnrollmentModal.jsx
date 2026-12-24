@@ -1,6 +1,27 @@
 import { memo } from "react";
-import { X, Phone, Mail, Award } from "lucide-react";
+import {
+  X,
+  Phone,
+  Mail,
+  Award,
+  MessageSquare,
+  GraduationCap,
+  Briefcase,
+  UserCheck,
+  Compass,
+  LifeBuoy,
+} from "lucide-react";
 import { formatStudentIdValue } from "../../StudentAccounts/utils/studentAccountUtils";
+
+const DetailRow = ({ icon: Icon, label, value }) => (
+  <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+    <Icon className="w-4 h-4 text-[#005DF6] shrink-0 mt-0.5" strokeWidth={2} />
+    <span>
+      <span className="text-slate-500">{label}: </span>
+      <strong className="font-semibold text-slate-900">{value || "—"}</strong>
+    </span>
+  </div>
+);
 
 function ViewEnrollmentModal({
   enrollment,
@@ -121,10 +142,10 @@ function ViewEnrollmentModal({
           </div>
         </div>
 
-        {/* Bottom Two Cards: Contact Information & Candidate Profile */}
+        {/* Bottom Cards: Contact Information, Candidate Profile & Career Goals */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
           {/* Contact Information Card */}
-          <div className="rounded-2xl border border-slate-100 p-5 bg-white space-y-3.5">
+          <div className="rounded-2xl border border-slate-100 p-5 bg-white space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#8A9FB8]">
               CONTACT INFORMATION
             </h4>
@@ -139,33 +160,87 @@ function ViewEnrollmentModal({
               <span>{enrollment.mobile}</span>
             </div>
 
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 font-normal">
-              <Award className="w-4 h-4 text-[#005DF6] shrink-0" strokeWidth={2} />
-              <span>
-                Plan Value:{" "}
-                <strong className="font-bold text-slate-900">
-                  {hasPrice ? `₹${enrollment.planPrice.toLocaleString("en-IN")}` : "—"}
-                </strong>
-              </span>
-            </div>
+            <DetailRow
+              icon={MessageSquare}
+              label="Preferred Contact"
+              value={enrollment.preferredContactMethod}
+            />
+
+            <DetailRow
+              icon={Award}
+              label="Plan Value"
+              value={hasPrice ? `₹${enrollment.planPrice.toLocaleString("en-IN")}` : "—"}
+            />
           </div>
 
-          {/* MENTORSHIP GOALS */}
-          <div className="p-4 rounded-xl border border-slate-100 bg-[#FAFBFD] space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Career Guidance Needs & Goals
+          {/* Candidate Profile Card */}
+          <div className="rounded-2xl border border-slate-100 p-5 bg-white space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#8A9FB8]">
+              CANDIDATE PROFILE
             </h4>
 
-            <p>
-              <strong className="font-bold text-slate-900">College:</strong>{" "}
-              {enrollment.college || "—"}
+            <DetailRow
+              icon={UserCheck}
+              label="Candidate Type"
+              value={enrollment.candidateType}
+            />
+            <DetailRow
+              icon={GraduationCap}
+              label="Qualification"
+              value={enrollment.qualification}
+            />
+            <DetailRow
+              icon={Briefcase}
+              label="Career Status"
+              value={enrollment.careerStatus}
+            />
+            <DetailRow
+              icon={GraduationCap}
+              label="College"
+              value={enrollment.college}
+            />
+          </div>
+        </div>
+
+        {/* Career Support Needs & Goals */}
+        <div className="mt-4 p-5 rounded-2xl border border-slate-100 bg-[#FAFBFD] space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Career Guidance Needs & Goals
+          </h4>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <DetailRow
+              icon={Compass}
+              label="Preferred Domain"
+              value={enrollment.preferredDomain}
+            />
+            <DetailRow
+              icon={LifeBuoy}
+              label="Primary Support"
+              value={enrollment.supportNeeded}
+            />
+          </div>
+
+          <div className="text-xs sm:text-sm text-slate-700 pt-1">
+            <strong className="font-semibold text-slate-900 block mb-1">
+              Career Goals & Challenges:
+            </strong>
+            <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">
+              {enrollment.goalsAndChallenges || "—"}
             </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-xs text-slate-600">
             {hasSessions && (
-              <p>
-                <strong className="font-bold text-slate-900">Sessions used:</strong>{" "}
+              <span>
+                <strong className="font-semibold text-slate-900">Sessions used:</strong>{" "}
                 {enrollment.sessionsUsed} of {enrollment.sessionsTotal}
-              </p>
+              </span>
             )}
+            <span>
+              <strong className="font-semibold text-slate-900">Terms & Privacy:</strong>{" "}
+              {enrollment.termsAccepted ? "Accepted" : "—"}
+            </span>
           </div>
         </div>
       </div>
