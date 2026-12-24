@@ -384,6 +384,34 @@ test("service: premium internship enquiry list attaches student IDs by matching 
       enquiries: [{ email: "jane@example.com", fullName: "Jane" }, { email: "unknown@example.com" }],
       total: 2,
     });
+
+    test("service: premium internship detail and status operations resolve by ticket ID", async () => {
+      const originalFindEnquiryByTicketId = premiumManagementRepository.findEnquiryByTicketId;
+      const originalUpdateEnquiryStatus = premiumManagementRepository.updateEnquiryStatus;
+      const calls = [];
+
+      try {
+        premiumManagementRepository.findEnquiryByTicketId = async (program, ticketId) => {
+          calls.push(["find", program, ticketId]);
+          return { ticketId, program, status: "PENDING" };
+        };
+        premiumManagementRepository.updateEnquiryStatus = async (program, ticketId, status) => {
+          calls.push(["update", program, ticketId, status]);
+          return { ticketId, program, status };
+        };
+
+        await premiumManagementService.getPremiumInternshipEnquiryById("#TK-12345");
+        await premiumManagementService.updatePremiumInternshipEnquiryStatus("#TK-12345", "RESOLVED");
+
+        assert.deepEqual(calls, [
+          ["find", "PREMIUM_INTERNSHIP", "#TK-12345"],
+          ["update", "PREMIUM_INTERNSHIP", "#TK-12345", "RESOLVED"],
+        ]);
+      } finally {
+        premiumManagementRepository.findEnquiryByTicketId = originalFindEnquiryByTicketId;
+        premiumManagementRepository.updateEnquiryStatus = originalUpdateEnquiryStatus;
+      }
+    });
     premiumManagementRepository.findStudentIdsByEmails = async (emails) => {
       assert.deepEqual(emails, ["jane@example.com", "unknown@example.com"]);
       return [{ email: "jane@example.com", studentId: "STU-1001" }];

@@ -138,7 +138,7 @@ test("details work for a new enquiry id and for an old enquiry id", async () => 
   await withRepo(
     {
       findLaunchpadHelpEnquiryById: async () => helpRecord(),
-      findEnquiryById: async () => legacyRecord(),
+      findEnquiryByTicketId: async () => legacyRecord(),
     },
     async () => {
       assert.equal((await service.getCorporateLaunchpadEnquiryById(NEW_ID)).fullName, "Asha");
@@ -147,7 +147,7 @@ test("details work for a new enquiry id and for an old enquiry id", async () => 
   );
 
   await withRepo(
-    { findLaunchpadHelpEnquiryById: async () => null, findEnquiryById: async () => null },
+    { findLaunchpadHelpEnquiryById: async () => null, findEnquiryByTicketId: async () => null },
     () =>
       assert.rejects(service.getCorporateLaunchpadEnquiryById(NEW_ID), (error) => error.statusCode === 404)
   );
