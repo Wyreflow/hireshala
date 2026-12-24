@@ -411,12 +411,19 @@ const getContactUsEnquiries = async (
   limit = 10,
   filters = {}
 ) => {
-  return getEnquiries(
+  const result = await getEnquiries(
     PROGRAMS.GENERAL,
     page,
     limit,
     filters
   );
+  return {
+    ...result,
+    enquiries: result.enquiries.map((enquiry) => ({
+      ...enquiry,
+      ticketId: enquiry.ticketId || null,
+    })),
+  };
 };
 
 const getContactUsEnquiryById = async (enquiryId) => {

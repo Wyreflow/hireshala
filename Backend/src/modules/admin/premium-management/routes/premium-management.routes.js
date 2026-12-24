@@ -805,6 +805,23 @@ router.get(
  *     responses:
  *       200:
  *         description: Contact Us enquiries fetched successfully.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     enquiries:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           ticketId:
+ *                             type: string
+ *                             nullable: true
+ *                             description: Ticket ID generated when the enquiry was submitted. Older records may not have one.
  */
 router.get(
   "/enquiries/contact-us",
