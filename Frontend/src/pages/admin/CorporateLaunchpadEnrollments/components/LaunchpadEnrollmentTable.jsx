@@ -11,6 +11,9 @@ const LAUNCHPAD_COLUMNS = [
   { key: "email", label: "Email" },
   { key: "phone", label: "Phone" },
   { key: "jobRole", label: "Job Role" },
+  { key: "candidateType", label: "Candidate Type" },
+  { key: "qualification", label: "Qualification / Course" },
+  { key: "joiningAvailability", label: "Joining Availability" },
   { key: "registrationDate", label: "Registration Date" },
   { key: "approvedDate", label: "Approved Date" },
   { label: "Time Cycle" },
@@ -134,6 +137,23 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
       {/* Job Role */}
       <td className="px-3 py-3 text-slate-700 whitespace-nowrap font-normal">
         {student.jobRole}
+      </td>
+
+      {/* Candidate Type */}
+      <td className="px-3 py-3 text-slate-600 whitespace-nowrap font-normal">
+        {student.candidateType || "—"}
+      </td>
+
+      {/* Qualification / Course */}
+      <td className="px-3 py-3 text-slate-600 whitespace-nowrap font-normal">
+        {student.qualification && student.qualification !== "—"
+          ? student.qualification
+          : student.branchQualification || "—"}
+      </td>
+
+      {/* Joining Availability */}
+      <td className="px-3 py-3 text-slate-600 whitespace-nowrap font-normal">
+        {student.joiningAvailability || "—"}
       </td>
 
       {/* Registration Date */}
@@ -294,7 +314,7 @@ export default memo(function LaunchpadEnrollmentTable({
     <div className="w-full flex flex-col">
       {/* Responsive Table Scroll Container */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[1640px]">
+        <table className="w-full text-left border-collapse min-w-[1920px]">
           <thead>
             <tr className="bg-[#FAFBFD] border-b border-slate-200/70 text-[11px] font-semibold text-slate-500 select-none">
               <th className="px-3 py-3 text-center w-12">S.No</th>
