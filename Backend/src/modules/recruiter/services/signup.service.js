@@ -39,6 +39,18 @@ export const registerRecruiter = async(data)=>{
         existingUser.role === ROLES.RECRUITER;
 
       if (!isUnverifiedRecruiter) {
+        if (existingUser.role === ROLES.STUDENT) {
+          throw new ApiError(
+            409,
+            "This email is already registered as a student account. Please use a different email for recruiter registration."
+          );
+        }
+        if (existingUser.role !== ROLES.RECRUITER) {
+          throw new ApiError(
+            409,
+            "This email is already registered under another account type. Please use a different email."
+          );
+        }
         throw new ApiError(409, "Email already exists");
       }
 
