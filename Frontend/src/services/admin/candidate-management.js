@@ -181,6 +181,7 @@ export async function uploadStudentResumeFile(file, { onUploadProgress } = {}) {
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      skipToast: true,
       ...(onUploadProgress ? { onUploadProgress } : {}),
     };
     const response = await PrivateApi.post("/uploads/cloudinary", formData, config);
@@ -199,7 +200,7 @@ export async function fetchStudentResumeBlob(id) {
   try {
     const response = await PrivateApi.get(
       `/admin/candidate-management/students/${id}/resume`,
-      { responseType: "blob" }
+      { responseType: "blob", skipToast: true }
     );
     return ApiResponseMessage.success({
       blob: response.data,

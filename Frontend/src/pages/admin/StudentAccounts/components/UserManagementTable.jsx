@@ -147,6 +147,9 @@ export const UserTableRow = memo(function UserTableRow({
       </td>
       <td className="px-3 py-2.5 whitespace-nowrap">
         {(() => {
+          if (resolveProfilePercentage(user) < 100) {
+            return <span className="font-normal text-slate-500">N/A</span>;
+          }
           // openToWork may be boolean true/false OR string "Yes"/"No"/"true"/"false"
           const raw = user.openToWork;
           const isOpen =
