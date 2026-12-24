@@ -137,9 +137,9 @@ function TextField({ id, label, required, optional, multiline, error, ...props }
     <div>
       <FieldLabel htmlFor={id} label={label} required={required} optional={optional} />
       {multiline ? (
-        <textarea id={id} rows={3} {...props} className={`${fieldClass(error)} p-3.5 resize-y`} />
+        <textarea id={id} rows={3} aria-invalid={Boolean(error)} {...props} className={`${fieldClass(error)} p-3.5 resize-y`} />
       ) : (
-        <input id={id} {...props} className={`${fieldClass(error)} h-11 px-3.5`} />
+        <input id={id} aria-invalid={Boolean(error)} {...props} className={`${fieldClass(error)} h-11 px-3.5`} />
       )}
       {error && <p className={ERR_CLS}>{error}</p>}
     </div>
@@ -178,7 +178,7 @@ function TicketStatusView({ mode, ticketInfo, supportMailto, onClose }) {
   ];
 
   return (
-    <div className="px-6 sm:px-8 py-9 text-center space-y-5">
+    <div className="px-6 sm:px-8 py-9 text-center space-y-5 flex-1 min-h-0 overflow-y-auto">
       <div
         className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto ${
           isExisting ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"
@@ -291,14 +291,21 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
   };
 
   const setField = (name, value) => {
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const nextValue =
+      name === "mobileNumber"
+        ? String(value ?? "").replace(/\D/g, "").slice(0, 10)
+        : value;
+    setFormData((prev) => ({ ...prev, [name]: nextValue }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const validate = () => {
     const next = {};
+    const trimmedMobile = formData.mobileNumber.trim();
     if (formData.fullName.trim().length < 2) next.fullName = "Full name must be at least 2 characters";
-    if (!/^[6-9]\d{9}$/.test(formData.mobileNumber.trim())) next.mobileNumber = "Please enter a valid 10-digit Indian mobile number";
+    if (!trimmedMobile) next.mobileNumber = "Please enter a valid 10-digit Indian mobile number";
+    else if (!/^\d{10}$/.test(trimmedMobile)) next.mobileNumber = "Mobile number must be exactly 10 digits";
+    else if (!/^[6-9]\d{9}$/.test(trimmedMobile)) next.mobileNumber = "Please enter a valid 10-digit Indian mobile number";
     if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(formData.email.trim())) next.email = "Please enter a valid email address";
     REQUIRED_FIELDS.forEach(([key, msg, trim]) => {
       const val = trim ? formData[key].trim() : formData[key];
@@ -400,9 +407,9 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
       <dialog
         open
         aria-labelledby="launchpad-help-title"
-        className="relative z-10 w-full max-w-2xl bg-white text-slate-900 [color-scheme:light] rounded-3xl shadow-2xl border border-slate-200 overflow-hidden m-0 p-0"
+        className="relative z-10 w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] flex flex-col bg-white text-slate-900 [color-scheme:light] rounded-3xl shadow-2xl border border-slate-200 overflow-hidden m-0 p-0"
       >
-        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4">
+        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4 shrink-0">
           <div>
             <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-1 rounded-md text-blue-100">
               Corporate Launchpad
@@ -426,7 +433,7 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
         </div>
 
         {viewMode === "form" ? (
-          <form onSubmit={handleSubmit} noValidate className="px-6 sm:px-8 py-6 space-y-5 max-h-[70vh] overflow-y-auto">
+          <form onSubmit={handleSubmit} noValidate className="px-6 sm:px-8 py-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
             <div>
               <h3 className="text-base font-bold text-slate-900">Corporate Launchpad Enquiry</h3>
               <p className="text-xs text-slate-500 mt-0.5">Complete the form and our team will contact you.</p>
@@ -453,9 +460,11 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
                   required
                   type="tel"
                   inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  autoComplete="tel-national"
                   maxLength={10}
                   value={formData.mobileNumber}
-                  onChange={(e) => setField("mobileNumber", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  onChange={(e) => setField("mobileNumber", e.target.value)}
                   placeholder="10-digit mobile number"
                   error={errors.mobileNumber}
                 />
