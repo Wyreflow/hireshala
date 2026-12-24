@@ -50,7 +50,7 @@ export async function getRecruiterPostedInternshipById(id) {
  */
 export async function updateInternship(id, updateData) {
   try {
-    const response = await PrivateApi.patch(`/internship/${id}`, updateData);
+    const response = await PrivateApi.patch(`/internship/${id}`, updateData, { skipToast: true });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);
