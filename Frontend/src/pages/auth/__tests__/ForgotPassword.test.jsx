@@ -26,6 +26,14 @@ import ForgotPassword from "../ForgotPassword/ForgotPassword";
 import API from "../../../utils/api";
 import UpdatePassword from "../UpdatePassword/UpdatePassword";
 
+const rejectPostThroughInterceptor = (serverError) => async (_url, _body, config) => {
+  const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
+  await rejectedInterceptor({
+    ...serverError,
+    config: { ...serverError.config, ...config },
+  });
+};
+
 describe("ForgotPassword Google Sign-In & single error display", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -35,8 +43,39 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
     cleanup();
   });
 
+  it("shows the disabled-account message inline when forgot-password is rejected", async () => {
+    const serverError = {
+      status: 403,
+      config: { responseType: "json", suppressErrorToast: true },
+      response: {
+        data: {
+          message: "Your account has been disabled. Please contact support.",
+        },
+      },
+    };
+
+    mockPost.mockImplementation(rejectPostThroughInterceptor(serverError));
+
+    render(<ForgotPassword onClose={vi.fn()} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Enter your registered email address"),
+      { target: { value: "blocked@example.com" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send Otp" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          "Your account has been disabled. Please contact support.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    expect(mockToastError).not.toHaveBeenCalled();
+  });
+
   it("displays a clear Google Sign-In explanation only once when forgot-password fails", async () => {
-    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
     const serverError = {
       status: 400,
       config: { responseType: "json", suppressErrorToast: true },
@@ -48,10 +87,7 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
       },
     };
 
-    mockPost.mockImplementation(async (_url, _body, config) => {
-      const err = { ...serverError, config: { ...serverError.config, ...config } };
-      await rejectedInterceptor(err);
-    });
+    mockPost.mockImplementation(rejectPostThroughInterceptor(serverError));
 
     render(<ForgotPassword onClose={vi.fn()} />);
 
@@ -79,22 +115,19 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
   });
 
   it("calls toast.error only once when verify-reset-otp fails", async () => {
-    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
-
     mockPost.mockResolvedValueOnce({
       data: { message: "OTP sent successfully" },
     });
 
-    mockPost.mockImplementationOnce(async (_url, _body, config) => {
-      const err = {
+    mockPost.mockImplementationOnce(
+      rejectPostThroughInterceptor({
         status: 400,
-        config: { responseType: "json", ...config },
+        config: { responseType: "json" },
         response: {
           data: { message: "Invalid OTP" },
         },
-      };
-      await rejectedInterceptor(err);
-    });
+      }),
+    );
 
     render(<ForgotPassword onClose={vi.fn()} />);
 
@@ -143,26 +176,24 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
   });
 
   it("forwards portal context and shows inline error without closing when previous password is reused", async () => {
-    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
     const samePasswordMsg =
       "New password cannot be the same as the previous password";
 
     mockPost
       .mockResolvedValueOnce({ data: { message: "OTP sent successfully" } })
       .mockResolvedValueOnce({ data: { message: "Email verified successfully" } })
-      .mockImplementationOnce(async (_url, _body, config) => {
-        const err = {
+      .mockImplementationOnce(
+        rejectPostThroughInterceptor({
           status: 400,
-          config: { responseType: "json", ...config },
+          config: { responseType: "json" },
           response: {
             data: {
               message: samePasswordMsg,
               code: "SAME_AS_PREVIOUS_PASSWORD",
             },
           },
-        };
-        await rejectedInterceptor(err);
-      })
+        }),
+      )
       .mockResolvedValueOnce({ data: { message: "Password reset successfully" } });
 
     const onClose = vi.fn();
