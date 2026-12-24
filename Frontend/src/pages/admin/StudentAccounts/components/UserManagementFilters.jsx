@@ -14,6 +14,22 @@ import DateRangePickerPopover from "../../../../components/admin/common/DateRang
 import { INDIAN_STATES as ALL_INDIAN_STATES } from "../../../../constants/indianStates";
 import { RECENT_LOGIN_ALL, RECENT_LOGIN_OPTIONS } from "../utils/studentAccountUtils";
 
+const TOTAL_EXPERIENCE_CATEGORY_OPTIONS = ["Student", "Fresher", "Experienced"];
+const TOTAL_EXPERIENCE_DURATION_OPTIONS = [
+  "0-1 yrs",
+  "1-2 yrs",
+  "1+ yrs",
+  "2-3 yrs",
+  "3+ yrs",
+];
+const EXCLUDED_DYNAMIC_TOTAL_EXPERIENCE = new Set([
+  "n/a",
+  "student",
+  "fresher",
+  "experienced",
+  "college student",
+]);
+
 /**
  * Clean, modern FilterSelect Dropdown matching screenshot
  */
@@ -311,10 +327,26 @@ const UserManagementFilters = React.memo(function UserManagementFilters({
       degree: getMergedList(STANDARD_DEGREES, "degree"),
       internshipExp: ["Yes", "No"],
       fullTimeExp: ["Yes", "No"],
-      totalExp: getMergedList(
-        ["0-1 yrs", "1+ yrs", "1-2 yrs", "2-3 yrs", "3+ yrs"],
-        "totalExp"
-      ),
+      totalExp: (() => {
+        const durationSet = new Set(TOTAL_EXPERIENCE_DURATION_OPTIONS);
+        const extraSet = new Set();
+        data.forEach((row) => {
+          const trimmed = row?.totalExp ? String(row.totalExp).trim() : "";
+          if (
+            trimmed &&
+            !EXCLUDED_DYNAMIC_TOTAL_EXPERIENCE.has(trimmed.toLowerCase()) &&
+            !durationSet.has(trimmed)
+          ) {
+            extraSet.add(trimmed);
+          }
+        });
+        const extraSorted = Array.from(extraSet).sort((a, b) => a.localeCompare(b));
+        return [
+          ...TOTAL_EXPERIENCE_CATEGORY_OPTIONS,
+          ...TOTAL_EXPERIENCE_DURATION_OPTIONS,
+          ...extraSorted,
+        ];
+      })(),
       opportunities: (() => {
         const set = new Set([
           "Internship",
