@@ -73,6 +73,7 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
   const origCandFindOne = Candidate.findOne;
   const origCandFindById = Candidate.findById;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
+  const origAppUpdateOne = CorporateLaunchpadApplication.updateOne;
   const origAppInsertOne = CorporateLaunchpadApplication.collection.insertOne;
   const origAppFindById = CorporateLaunchpadApplication.findById;
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
@@ -110,6 +111,7 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
     Candidate.findOne = async () => ({ _id: candidateId, userId });
 
     CorporateLaunchpadApplication.findOne = async () => null;
+    CorporateLaunchpadApplication.updateOne = async () => ({ modifiedCount: 1 });
     CorporateLaunchpadApplication.collection.insertOne = async () => ({
       insertedId: appId,
     });
@@ -150,6 +152,7 @@ test("corporateLaunchpadPaymentService.verifyPayment auto-creates application an
     Candidate.findOne = origCandFindOne;
     Candidate.findById = origCandFindById;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
+    CorporateLaunchpadApplication.updateOne = origAppUpdateOne;
     CorporateLaunchpadApplication.collection.insertOne = origAppInsertOne;
     CorporateLaunchpadApplication.findById = origAppFindById;
     LaunchpadEnrollment.findOne = origEnrollFindOne;
@@ -165,6 +168,7 @@ test("corporateLaunchpadPaymentService.verifyPayment locks admin PricingModel pr
   const origCandFindOne = Candidate.findOne;
   const origCandFindById = Candidate.findById;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
+  const origAppUpdateOne = CorporateLaunchpadApplication.updateOne;
   const origAppInsertOne = CorporateLaunchpadApplication.collection.insertOne;
   const origAppFindById = CorporateLaunchpadApplication.findById;
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
@@ -210,6 +214,7 @@ test("corporateLaunchpadPaymentService.verifyPayment locks admin PricingModel pr
 
     Candidate.findOne = async () => ({ _id: candidateId, userId });
     CorporateLaunchpadApplication.findOne = async () => null;
+    CorporateLaunchpadApplication.updateOne = async () => ({ modifiedCount: 1 });
     CorporateLaunchpadApplication.collection.insertOne = async () => ({
       insertedId: appId,
     });
@@ -245,6 +250,7 @@ test("corporateLaunchpadPaymentService.verifyPayment locks admin PricingModel pr
     Candidate.findOne = origCandFindOne;
     Candidate.findById = origCandFindById;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
+    CorporateLaunchpadApplication.updateOne = origAppUpdateOne;
     CorporateLaunchpadApplication.collection.insertOne = origAppInsertOne;
     CorporateLaunchpadApplication.findById = origAppFindById;
     LaunchpadEnrollment.findOne = origEnrollFindOne;
@@ -368,8 +374,10 @@ test("enrollment-management service & controller handle Launchpad enrollment lif
   const origGetEnrollments = enrollmentRepository.getLaunchpadEnrollments;
   const origFindById = enrollmentRepository.findLaunchpadEnrollmentById;
   const origCounterUpdate = LaunchpadEnrollmentCounter.findOneAndUpdate;
+  const origCandFindOne = Candidate.findOne;
 
   try {
+    Candidate.findOne = async () => null;
     const appId = new mongoose.Types.ObjectId();
     const candidateId = new mongoose.Types.ObjectId();
     const enrollMongoId = new mongoose.Types.ObjectId();
@@ -472,6 +480,7 @@ test("enrollment-management service & controller handle Launchpad enrollment lif
     enrollmentRepository.getLaunchpadEnrollments = origGetEnrollments;
     enrollmentRepository.findLaunchpadEnrollmentById = origFindById;
     LaunchpadEnrollmentCounter.findOneAndUpdate = origCounterUpdate;
+    Candidate.findOne = origCandFindOne;
   }
 });
 
@@ -1055,6 +1064,7 @@ test("Corporate Launchpad saves immutable per-enrollment commitment & registrati
   const origCandFindOne = Candidate.findOne;
   const origCandFindById = Candidate.findById;
   const origAppFindOne = CorporateLaunchpadApplication.findOne;
+  const origAppUpdateOne = CorporateLaunchpadApplication.updateOne;
   const origAppInsertOne = CorporateLaunchpadApplication.collection.insertOne;
   const origAppFindById = CorporateLaunchpadApplication.findById;
   const origEnrollFindOne = LaunchpadEnrollment.findOne;
@@ -1280,6 +1290,7 @@ test("Corporate Launchpad saves immutable per-enrollment commitment & registrati
     Candidate.findOne = origCandFindOne;
     Candidate.findById = origCandFindById;
     CorporateLaunchpadApplication.findOne = origAppFindOne;
+    CorporateLaunchpadApplication.updateOne = origAppUpdateOne;
     CorporateLaunchpadApplication.collection.insertOne = origAppInsertOne;
     CorporateLaunchpadApplication.findById = origAppFindById;
     LaunchpadEnrollment.findOne = origEnrollFindOne;

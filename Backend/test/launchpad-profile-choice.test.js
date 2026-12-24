@@ -199,6 +199,7 @@ test("after payment, the chosen profile is stored on the new application", async
         },
       ],
       [CorporateLaunchpadApplication, "findById", async () => ({ _id: appId })],
+      [CorporateLaunchpadApplication, "updateOne", async () => ({ modifiedCount: 1 })],
       [LaunchpadEnrollment, "findOne", async () => null],
       [LaunchpadEnrollment, "create", async (doc) => doc],
       [LaunchpadEnrollmentCounter, "findOneAndUpdate", async () => ({ sequence: 1 })],
