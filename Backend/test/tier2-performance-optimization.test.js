@@ -376,6 +376,98 @@ test("Phase 5A: Redis unavailable, Redis timeout, and concurrent cache stampede 
   assert.deepEqual(freshRead, [{ price: 999 }]);
 });
 
+test("Phase 5A: getActiveRedisClient respects isReady while keeping isOpen-only mocks backward-compatible", async (t) => {
+  resetCacheStateForTests();
+  t.after(() => {
+    setCacheClientForTests(null);
+    resetCacheStateForTests();
+  });
+
+  // 1. isOpen: true, isReady: true -> uses Redis normally
+  const readyRedis = makeFakeRedis();
+  readyRedis.isReady = true;
+  setCacheClientForTests(readyRedis);
+  let readyLoads = 0;
+  const firstReady = await getOrLoadCached("k:ready-state", async () => {
+    readyLoads += 1;
+    return { source: "db", count: readyLoads };
+  });
+  const secondReady = await getOrLoadCached("k:ready-state", async () => {
+    readyLoads += 1;
+    return { source: "db", count: readyLoads };
+  });
+  assert.deepEqual(firstReady, { source: "db", count: 1 });
+  assert.deepEqual(secondReady, { source: "db", count: 1 });
+  assert.equal(readyLoads, 1);
+  assert.equal(getCacheMetrics().hits, 1);
+
+  // 2. isOpen: true, isReady: false (reconnecting) -> fails open immediately without calling Redis
+  let reconnectingRedisCalls = 0;
+  setCacheClientForTests({
+    isOpen: true,
+    isReady: false,
+    async get() {
+      reconnectingRedisCalls += 1;
+      throw new Error("Should not call get while reconnecting");
+    },
+    async set() {
+      reconnectingRedisCalls += 1;
+      throw new Error("Should not call set while reconnecting");
+    },
+    async incr() {
+      reconnectingRedisCalls += 1;
+      throw new Error("Should not call incr while reconnecting");
+    },
+    async del() {
+      reconnectingRedisCalls += 1;
+      throw new Error("Should not call del while reconnecting");
+    },
+  });
+  let reconnectingLoads = 0;
+  const reconnectingVal = await getOrLoadCached("k:reconnecting", async () => {
+    reconnectingLoads += 1;
+    return { fallback: true };
+  });
+  await invalidatePricingCache();
+  assert.deepEqual(reconnectingVal, { fallback: true });
+  assert.equal(reconnectingLoads, 1);
+  assert.equal(reconnectingRedisCalls, 0);
+
+  // 3. isOpen: false -> skips Redis and uses fallback
+  let closedRedisCalls = 0;
+  setCacheClientForTests({
+    isOpen: false,
+    isReady: false,
+    async get() {
+      closedRedisCalls += 1;
+      return null;
+    },
+    async set() {
+      closedRedisCalls += 1;
+      return "OK";
+    },
+  });
+  const closedVal = await getOrLoadCached("k:closed", async () => ({ closedFallback: true }));
+  assert.deepEqual(closedVal, { closedFallback: true });
+  assert.equal(closedRedisCalls, 0);
+
+  // 4. Mock without isReady property (only isOpen: true) -> backward-compatible normal Redis usage
+  const compatRedis = makeFakeRedis();
+  assert.equal("isReady" in compatRedis, false);
+  setCacheClientForTests(compatRedis);
+  let compatLoads = 0;
+  await getOrLoadCached("k:compat", async () => {
+    compatLoads += 1;
+    return { compat: true };
+  });
+  const compatHit = await getOrLoadCached("k:compat", async () => {
+    compatLoads += 1;
+    return { compat: false };
+  });
+  assert.deepEqual(compatHit, { compat: true });
+  assert.equal(compatLoads, 1);
+});
+
 test("Phase 5A: Homepage & Website logo caches invalidate on all mutations and preserve Cache-Control: no-store", async (t) => {
   const fakeRedis = makeFakeRedis();
   setCacheClientForTests(fakeRedis);
