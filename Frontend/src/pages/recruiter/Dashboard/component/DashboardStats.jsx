@@ -1,6 +1,9 @@
 import { memo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../../utils/helper/recruiterBasePath";
 import {
   Briefcase,
   Users,
@@ -13,13 +16,6 @@ const StatCard = memo(
   ({
     label,
     value,
-    subtext,
-    icon: Icon,
-    iconColor,
-    iconBg,
-    iconBorder,
-    badgeBg,
-    accentGradient,
     loading,
     onClick,
   }) => (
@@ -55,6 +51,7 @@ const DashboardStats = ({ stats, loading }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
 
   const cards = [
     {
@@ -108,11 +105,29 @@ const DashboardStats = ({ stats, loading }) => {
       accentGradient: "from-[#059669] to-emerald-400",
       onClick: () => navigate(`${basePath}/applications?status=Selected`),
     },
-    { label: "Deleted", value: stats?.deletedOpportunities ?? 0, subtext: "Opportunities", icon: Trash2, iconColor: "text-[#DC2626]", iconBg: "bg-rose-50/90", iconBorder: "border-rose-100", badgeBg: "bg-rose-50", accentGradient: "from-[#DC2626] to-rose-400" },
+    ...(!isManagedPortal
+      ? [
+          {
+            label: "Deleted",
+            value: stats?.deletedOpportunities ?? 0,
+            subtext: "Opportunities",
+            icon: Trash2,
+            iconColor: "text-[#DC2626]",
+            iconBg: "bg-rose-50/90",
+            iconBorder: "border-rose-100",
+            badgeBg: "bg-rose-50",
+            accentGradient: "from-[#DC2626] to-rose-400",
+          },
+        ]
+      : []),
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4 md:gap-5 w-full">
+    <div
+      className={`grid grid-cols-2 sm:grid-cols-3 ${
+        isManagedPortal ? "lg:grid-cols-4" : "lg:grid-cols-5"
+      } gap-3.5 sm:gap-4 md:gap-5 w-full`}
+    >
       {cards.map((card) => (
         <StatCard
           key={card.label}

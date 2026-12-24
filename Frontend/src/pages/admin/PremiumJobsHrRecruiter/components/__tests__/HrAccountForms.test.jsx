@@ -177,14 +177,20 @@ describe("CreateHrAccountView", () => {
       "nanditha@123sdasd.com",
     ];
 
-    for (const badEmail of invalidEmails) {
-      const onCreateHr = vi.fn();
-      render(<CreateHrAccountView onBack={vi.fn()} onCreateHr={onCreateHr} />);
+    const onCreateHr = vi.fn();
+    render(<CreateHrAccountView onBack={vi.fn()} onCreateHr={onCreateHr} />);
 
-      fireEvent.change(screen.getByRole("combobox"), {
-        target: { value: "HR Specialist" },
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "HR Specialist" },
+    });
+    fillBaseFields();
+
+    for (const badEmail of invalidEmails) {
+      mockToastError.mockClear();
+      onCreateHr.mockClear();
+      fireEvent.change(screen.getByPlaceholderText("hr@company.com"), {
+        target: { value: badEmail },
       });
-      fillBaseFields({ email: badEmail });
       fireEvent.click(screen.getByRole("button", { name: /\+ Create HR Account/i }));
 
       expect(mockToastError, `expected popup for "${badEmail}"`).toHaveBeenCalledWith(
@@ -192,8 +198,6 @@ describe("CreateHrAccountView", () => {
       );
       expect(screen.getAllByText("Please enter a valid email address.").length).toBeGreaterThan(0);
       expect(onCreateHr, `expected "${badEmail}" to block creation`).not.toHaveBeenCalled();
-      cleanup();
-      vi.clearAllMocks();
     }
   });
 
@@ -244,6 +248,18 @@ describe("EditHrModal", () => {
     jobPostingLimit: 25,
     portalExpiry: "2027-01-01",
   };
+
+  it("does not allow HR ID to be edited and preserves the fetched ID", () => {
+    const onSave = vi.fn();
+    render(<EditHrModal isOpen={true} onClose={vi.fn()} onSave={onSave} hr={baseHr} />);
+
+    expect(screen.queryByLabelText("HR ID")).toBeNull();
+    expect(screen.queryByPlaceholderText("HR-1025")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].hrId).toBe("HR-1025");
+  });
 
   it("restricts mobile to 10 digits and jobPostingLimit to 4 whole-number digits", () => {
     const onSave = vi.fn();

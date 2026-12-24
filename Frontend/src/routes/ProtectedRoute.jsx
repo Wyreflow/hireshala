@@ -1,7 +1,10 @@
 import { useEffect, useReducer, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { tokenStorage } from "../utils/helper/tokenStorage";
-import { ensureVerifiedAuthUser } from "../utils/helper/getTokenForPrivateApi";
+import {
+  ensureVerifiedAuthUser,
+  hydrateSessionFromCookie,
+} from "../utils/helper/getTokenForPrivateApi";
 import { subscribeSessionRevocation } from "../utils/sessionEvents";
 import Loader from "../components/Common_ui/Loader/Loader";
 import {
@@ -58,9 +61,22 @@ export default function ProtectedRoute({
   const location = useLocation();
   const [, forceAuthCheck] = useReducer((count) => count + 1, 0);
   const token = tokenStorage.getToken();
-  const validToken = token && isTokenValid(token) ? token : null;
+  const tokenState = token ? tokenStorage.getPayload(token) : null;
+  const isStudentTokenRole = ["student", "candidate"].includes(
+    String(tokenState?.payload?.role || "").toLowerCase(),
+  );
+  const expiredStudentToken = Boolean(
+    tokenState?.valid &&
+      tokenState.expired &&
+      isStudentTokenRole,
+  );
+  const validToken =
+    token && !expiredStudentToken && isTokenValid(token) ? token : null;
   const verifiedUser = getStoredAuthUser();
   const [authVerificationFailed, setAuthVerificationFailed] = useState(false);
+  const [studentSessionRefreshStatus, setStudentSessionRefreshStatus] =
+    useState("idle");
+  const [studentSessionRetry, setStudentSessionRetry] = useState(0);
   const isWaitingForVerification = Boolean(
     validToken && !verifiedUser && !authVerificationFailed
   );
@@ -70,12 +86,39 @@ export default function ProtectedRoute({
       return undefined;
     }
     window.addEventListener("hireshala:auth-cleared", forceAuthCheck);
+    window.addEventListener("hireshala:auth-set", forceAuthCheck);
     window.addEventListener("hireshala:auth-verified", forceAuthCheck);
     return () => {
       window.removeEventListener("hireshala:auth-cleared", forceAuthCheck);
+      window.removeEventListener("hireshala:auth-set", forceAuthCheck);
       window.removeEventListener("hireshala:auth-verified", forceAuthCheck);
     };
   }, []);
+
+  useEffect(() => {
+    if (!expiredStudentToken) {
+      return undefined;
+    }
+
+    let active = true;
+    void hydrateSessionFromCookie().then((result) => {
+      if (!active) return;
+      if (result?.success) {
+        setAuthVerificationFailed(false);
+        setStudentSessionRefreshStatus("idle");
+      } else if (result?.error?.code === "REFRESH_FAILED") {
+        setStudentSessionRefreshStatus("transient");
+      } else {
+        setAuthVerificationFailed(true);
+        setStudentSessionRefreshStatus("idle");
+      }
+      forceAuthCheck();
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [expiredStudentToken, studentSessionRetry]);
 
   useEffect(() => {
     if (!validToken || getStoredAuthUser()) {
@@ -83,17 +126,26 @@ export default function ProtectedRoute({
     }
 
     let active = true;
-    void ensureVerifiedAuthUser().then((user) => {
+    let isTransient = false;
+    void ensureVerifiedAuthUser({
+      onTransientError: () => {
+        isTransient = true;
+      },
+    }).then((user) => {
       if (!active) return;
       if (!user) {
-        setAuthVerificationFailed(true);
+        if (isStudentTokenRole && isTransient) {
+          setStudentSessionRefreshStatus("transient");
+        } else {
+          setAuthVerificationFailed(true);
+        }
       }
     });
 
     return () => {
       active = false;
     };
-  }, [validToken]);
+  }, [validToken, isStudentTokenRole, studentSessionRetry]);
 
   useEffect(() => {
     if (!validToken) return undefined;
@@ -103,6 +155,38 @@ export default function ProtectedRoute({
   // 1. Check if token exists
   if (!token) {
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
+  }
+
+  if (isStudentTokenRole && studentSessionRefreshStatus === "transient") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFD] px-4">
+        <div
+          role="alert"
+          className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xs space-y-4"
+        >
+          <h2 className="text-lg font-bold text-slate-900">
+            Reconnecting to server
+          </h2>
+          <p className="text-sm text-slate-600">
+            Your session is being restored. Retry when the server is available.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setStudentSessionRefreshStatus("idle");
+              setStudentSessionRetry((retry) => retry + 1);
+            }}
+            className="inline-flex items-center justify-center rounded-xl bg-[#0052CC] hover:bg-[#0041a8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (expiredStudentToken) {
+    return <Loader fullscreen />;
   }
 
   // 2. Check token validity (structure + non-expired exp claim)
@@ -137,6 +221,24 @@ export default function ProtectedRoute({
     }
     if (isManagedPortalPath && !isManagedSession) {
       return <Navigate to="/recruiter/dashboard" replace />;
+    }
+    if (isStandardRecruiterPath && !isManagedSession) {
+      const needsRecruiterInfo = verifiedUser?.profileCompleted === false;
+      const needsCompanyInfo =
+        !needsRecruiterInfo &&
+        (verifiedUser?.companyProfileCompleted === false ||
+          verifiedUser?.companyCompletion?.completed === false);
+
+      if (needsRecruiterInfo && location.pathname !== "/recruiter/info") {
+        return <Navigate to="/recruiter/info" replace />;
+      }
+      if (
+        needsCompanyInfo &&
+        location.pathname !== "/recruiter/company-info" &&
+        location.pathname !== "/recruiter/info"
+      ) {
+        return <Navigate to="/recruiter/company-info" replace />;
+      }
     }
   }
 
@@ -180,20 +282,4 @@ export function GuestRoute({ children }) {
   }
 
   return children || <Outlet />;
-}
-
-// Re-export utility functions for backward compatibility
-export { isTokenValid, getUserRole, getRoleDashboard, hasRequiredRole };
-
-/**
- * Higher-Order Component (HOC) wrapper for protected components.
- */
-export function withProtectedRoute(Component, options = {}) {
-  return function WrappedProtectedComponent(props) {
-    return (
-      <ProtectedRoute {...options}>
-        <Component {...props} />
-      </ProtectedRoute>
-    );
-  };
 }

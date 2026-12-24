@@ -5,12 +5,14 @@ import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const h = vi.hoisted(() => ({
   getPremiumOpportunities: vi.fn(),
+  deletePremiumOpportunity: vi.fn(),
   toastSuccess: vi.fn(),
 }));
 
 vi.mock("react-hot-toast", () => ({ default: { success: h.toastSuccess, error: vi.fn() } }));
 vi.mock("../../../../services/admin/premiumOpportunitiesService", () => ({
   getPremiumOpportunities: h.getPremiumOpportunities,
+  deletePremiumOpportunity: h.deletePremiumOpportunity,
 }));
 
 describe("PremiumOpportunities", () => {
@@ -36,7 +38,7 @@ describe("PremiumOpportunities", () => {
               profile: "Frontend Engineer",
               type: "Job",
               recruiterName: "Asha",
-              recruiterId: "REC-1",
+              recruiterId: "HR-101",
               mobile: "9876543210",
               email: "asha@acme.com",
               postedDate: "Nov 2026",
@@ -54,6 +56,7 @@ describe("PremiumOpportunities", () => {
     render(<PremiumOpportunities />);
 
     expect(await screen.findByText("Frontend Engineer")).toBeDefined();
+    expect(screen.getAllByText("HR-0101").length).toBeGreaterThan(0);
     expect(screen.getAllByText("3").length).toBeGreaterThan(0);
     expect(screen.getByText("42")).toBeDefined();
     expect(screen.getByText(/3 records shown/)).toBeDefined();
@@ -180,8 +183,9 @@ describe("PremiumOpportunities", () => {
     render(<PremiumOpportunities />);
     const row = await screen.findByText("Frontend Engineer");
     fireEvent.click(row);
-    expect((await screen.findAllByText("JOB-1")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole("button", { name: /close/i })[0]);
+    const closeButtons = await screen.findAllByRole("button", { name: /close/i });
+    expect(screen.getAllByText("JOB-1").length).toBeGreaterThan(1);
+    fireEvent.click(closeButtons[0]);
     await waitFor(() => expect(screen.getAllByText("JOB-1").length).toBe(1));
   });
 
@@ -202,5 +206,28 @@ describe("PremiumOpportunities", () => {
     h.getPremiumOpportunities.mockReturnValue(new Promise(() => {}));
     render(<PremiumOpportunities />);
     expect(screen.getByText("Loading premium opportunities...")).toBeDefined();
+  });
+
+  it("deletes a post with a mandatory reason from the detail modal", async () => {
+    h.deletePremiumOpportunity.mockResolvedValue({ success: true, data: {} });
+    render(<PremiumOpportunities />);
+    const row = await screen.findByText("Frontend Engineer");
+    fireEvent.click(row);
+
+    const deleteBtn = await screen.findByRole("button", { name: /delete post/i });
+    fireEvent.click(deleteBtn);
+
+    const reasonInput = await screen.findByLabelText(/reason for deletion/i);
+    fireEvent.change(reasonInput, { target: { value: "Fake or misleading listing details" } });
+    fireEvent.click(screen.getByRole("button", { name: /confirm delete/i }));
+
+    await waitFor(() =>
+      expect(h.deletePremiumOpportunity).toHaveBeenCalledWith(
+        "Job",
+        "j1",
+        "Fake or misleading listing details"
+      )
+    );
+    expect(h.toastSuccess).toHaveBeenCalledWith("Job post deleted successfully");
   });
 });

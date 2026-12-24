@@ -45,7 +45,7 @@ describe("InternshipList", () => {
   it("shows skeletons while loading more", () => {
     hookState.isLoadingMore = true;
     render(<InternshipList />);
-    expect(screen.getAllByTestId("skeleton").length).toBe(8);
+    expect(screen.getAllByTestId("skeleton").length).toBe(4);
   });
 
   it("renders the scroll sentry when more items exist", () => {

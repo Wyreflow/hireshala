@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, LayoutDashboard } from "lucide-react";
-import logo from "../../../../assets/icons/Company/hireshala_logo.svg";
-import profileAvatar from "../../../../assets/images/avatar.png";
+import logo from "../../../../assets/webp/hireshala_logo.webp";
+import profileAvatar from "../../../../assets/webp/avatar.webp";
 import { MailIcon, UserIcon, SettingsIcon, LogoutIcon } from "./Icons";
 import ContactSupport from "../../Dashboard/component/ContactSupport";
 import { useLogout } from "../../../../hooks/useLogout";

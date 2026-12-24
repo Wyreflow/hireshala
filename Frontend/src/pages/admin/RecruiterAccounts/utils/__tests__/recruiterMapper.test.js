@@ -58,7 +58,7 @@ describe('mapBackendRecruiter', () => {
     const r = mapBackendRecruiter(row());
     expect(r).toMatchObject({
       id: '64f0c0ffee0000000000abcd',
-      uniqueId: 'HSR00ABCD',
+      uniqueId: '',
       name: 'Asha Rao',
       company: 'Acme Corp',
       companyInitials: 'AC',
@@ -69,6 +69,12 @@ describe('mapBackendRecruiter', () => {
       lastLogin: 'Never',
     });
     expect(r.accountCreationDate).toMatch(/^2026-11-1[789]$/);
+  });
+
+  it('prioritizes canonical recruiterUniqueId as the Recruiter Accounts source of truth', () => {
+    expect(
+      mapBackendRecruiter(row({ recruiterUniqueId: 'HSR439022', recruiterId: 'OLD123' })).uniqueId
+    ).toBe('HSR439022');
   });
 
   it('uses explicit recruiterId and preserves standardized managed IDs', () => {
@@ -309,5 +315,12 @@ describe('access state in the recruiter list', () => {
 
     const kept = mergeRecruiterOverview(mapBackendRecruiter(row({ accessStatus: 'blacklisted' })), {});
     expect(kept.accessState).toBe('blacklisted');
+  });
+
+  it('maps company.isListed into isCompanyListed during mergeRecruiterOverview', () => {
+    const base = mapBackendRecruiter(row());
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp', isListed: true } }).isCompanyListed).toBe(true);
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp', isListed: false } }).isCompanyListed).toBe(false);
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp' } }).isCompanyListed).toBeNull();
   });
 });

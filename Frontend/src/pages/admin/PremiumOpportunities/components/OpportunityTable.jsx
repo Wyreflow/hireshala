@@ -1,6 +1,7 @@
 import { memo, useMemo } from "react";
 import { ExternalLink } from "lucide-react";
 import { AdminDataTable } from "../../../../components/admin/common";
+import { resolveAdminRecruiterId } from "../../../../utils/helper/adminMapperUtils";
 
 const HEADER_CELL = "py-3 px-3.5";
 
@@ -58,6 +59,7 @@ const OpportunityTable = ({
         label: "RECRUITER ID",
         headerClassName: HEADER_CELL,
         cellClassName: "py-3.5 px-3.5 text-xs text-[#64748B] font-normal whitespace-nowrap",
+        render: (item) => resolveAdminRecruiterId(item, { managed: true, fallback: "—" }),
       },
       {
         key: "mobile",

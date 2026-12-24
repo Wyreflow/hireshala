@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { Check, AlertCircle, RefreshCw } from "lucide-react";
 import { getInternshipProgramStatus } from "../../../../services/student/internshipProgramPayment.service";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
+import useProgramPricing from "../../../../hooks/useProgramPricing";
 import Loader from "../../../../components/Common_ui/Loader/Loader";
 
 const formatDateValue = (isoValue, monthFormat = "short") => {
@@ -78,6 +79,8 @@ const mapStatusToEnrollment = (data) => {
     role: data?.selectedRole || "—",
     candidateType: data?.selectedCandidateType || "—",
     fee: formatProgramFee(data?.amount, data?.currency, data?.paymentStatus),
+    currentProgramFee: data?.currentProgramFee,
+    currentProgramCurrency: data?.currentProgramCurrency || data?.currency || "INR",
     statusCode: data?.status || "PENDING",
     status: data?.statusLabel || data?.status || "Waiting List",
     enrollmentDate: formatDateValue(data?.enrollmentDate, "short"),
@@ -111,6 +114,7 @@ const getVerificationErrorMessage = (err) => {
 
 export default function InternshipEnrollmentDashboard() {
   const { profile, isLoading: isProfileLoading } = useCandidateProfile();
+  const { internshipProgram } = useProgramPricing();
 
   const [enrollment, setEnrollment] = useState(null);
   const [isEnrolled, setIsEnrolled] = useState(false);
@@ -235,6 +239,14 @@ export default function InternshipEnrollmentDashboard() {
         )
       : 0;
   const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);
+  const currentProgramFee =
+    enrollment.currentProgramFee ?? internshipProgram?.price;
+  const currentProgramCurrency =
+    enrollment.currentProgramCurrency ?? internshipProgram?.currency;
+  const formattedCurrentProgramFee =
+    Number.isFinite(Number(currentProgramFee)) && Number(currentProgramFee) > 0
+      ? `${currentProgramCurrency === "INR" ? "₹" : `${currentProgramCurrency} `}${Number(currentProgramFee).toLocaleString("en-IN")}`
+      : "Not available";
 
   return (
     <div className="w-full min-h-full bg-[#F8FAFD] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 font-['Inter',sans-serif]">
@@ -405,10 +417,20 @@ export default function InternshipEnrollmentDashboard() {
               </p>
             </div>
 
-            {/* Program Fee */}
+            {/* Current Program Fee */}
             <div>
               <span className="text-xs font-medium text-slate-400">
-                Program Fee
+                Current Program Fee
+              </span>
+              <p className="mt-1 text-sm font-bold text-slate-900">
+                {formattedCurrentProgramFee}
+              </p>
+            </div>
+
+            {/* Amount Paid */}
+            <div>
+              <span className="text-xs font-medium text-slate-400">
+                Amount Paid
               </span>
               <p className="mt-1 text-sm font-bold text-slate-900">
                 {enrollment.fee}

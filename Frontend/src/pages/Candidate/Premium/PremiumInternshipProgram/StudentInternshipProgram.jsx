@@ -129,7 +129,11 @@ export default function StudentInternshipProgram() {
         </button>
       </div>
 
-      <InternshipEnquiryModal isOpen={helpOpen} onClose={handleCloseHelp} />
+      <InternshipEnquiryModal
+        isOpen={helpOpen}
+        onClose={handleCloseHelp}
+        programData={internshipProgram}
+      />
 
       <EnrollmentModal
         isOpen={enrollmentOpen}

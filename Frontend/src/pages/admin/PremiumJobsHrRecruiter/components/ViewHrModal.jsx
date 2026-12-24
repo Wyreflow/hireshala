@@ -241,7 +241,7 @@ const ViewHrModal = memo(function ViewHrModal({ hr, isOpen, onClose }) {
                       ) : (
                         paginatedJobs.map((job) => (
                           <tr
-                            key={job.jobId}
+                            key={job.id || job.jobId}
                             className="hover:bg-slate-50/60 transition-colors"
                           >
                             <td className="py-3.5 px-3.5 font-medium text-slate-700 whitespace-nowrap">

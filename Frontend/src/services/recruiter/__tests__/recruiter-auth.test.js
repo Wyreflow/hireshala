@@ -151,4 +151,46 @@ describe("recruiter auth services", () => {
       expect(result.message).toMatch(/restricted to admin-assigned recruiters/i);
     }
   });
+
+  it("marks isFirstLogin true only when user.isFirstLogin is true and profileCompleted is false", async () => {
+    loginWithCredentials.mockResolvedValue({
+      data: { data: { accessToken: "tok", user: { role: "recruiter", isFirstLogin: true } } },
+    });
+    PrivateApi.get.mockResolvedValue({
+      data: { data: { email: "new@acme.com", profileCompleted: false } },
+    });
+
+    const firstRes = await recruiterLogin({
+      email: "new@acme.com",
+      password: "Password@123",
+      portalType: "recruiter",
+    });
+    expect(firstRes.success).toBe(true);
+    expect(firstRes.data.isFirstLogin).toBe(true);
+
+    loginWithCredentials.mockResolvedValue({
+      data: { data: { accessToken: "tok", user: { role: "recruiter", isFirstLogin: false } } },
+    });
+    const secondRes = await recruiterLogin({
+      email: "new@acme.com",
+      password: "Password@123",
+      portalType: "recruiter",
+    });
+    expect(secondRes.success).toBe(true);
+    expect(secondRes.data.isFirstLogin).toBe(false);
+
+    loginWithCredentials.mockResolvedValue({
+      data: { data: { accessToken: "tok", user: { role: "recruiter", isFirstLogin: true } } },
+    });
+    PrivateApi.get.mockResolvedValue({
+      data: { data: { email: "new@acme.com", profileCompleted: true } },
+    });
+    const completedRes = await recruiterLogin({
+      email: "new@acme.com",
+      password: "Password@123",
+      portalType: "recruiter",
+    });
+    expect(completedRes.success).toBe(true);
+    expect(completedRes.data.isFirstLogin).toBe(false);
+  });
 });

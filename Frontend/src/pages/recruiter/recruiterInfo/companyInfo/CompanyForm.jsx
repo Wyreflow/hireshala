@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect, useRef, useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Check, Info, Loader2, ChevronDown } from "lucide-react";
 
 import {
@@ -9,8 +9,8 @@ import {
   ERROR_CLASS as ERROR_CLASSES,
 } from "../formConstants";
 import { companyInfo } from "../../../../services/recruiter/recruiter-profile";
-import { INITIAL_COMPANY_DIRECTORY } from "../../../admin/PartnerCompanies/data/mockCompanyDirectoryData";
-import { isCompanyFilled } from "./utils/companyLock";
+import { isCompanyLockedForRecruiter } from "./utils/companyLock";
+import { isRequestCanceled } from "../../../../utils/error/errorHandler";
 
 const sanitizePhoneNumber = (value, maxLength = 10) =>
   value.replace(/\D/g, "").slice(0, maxLength);
@@ -76,7 +76,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
     handleSubmit,
     setValue,
     getValues,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm({
     mode: "onTouched",
@@ -93,7 +93,11 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const companyDropdownRef = useRef(null);
   const inputRef = useRef(null);
 
-  const companyInput = watch("organizationName") || "";
+  const watchedOrganizationName = useWatch({
+    control,
+    name: "organizationName",
+  });
+  const companyInput = watchedOrganizationName || "";
 
   useEffect(() => {
     register("organizationName", {
@@ -106,23 +110,10 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
         shouldValidate: true,
         shouldDirty: true,
       });
-
-      const matched = INITIAL_COMPANY_DIRECTORY.find(
-        (c) => c.companyName.toLowerCase() === defaultComp.toLowerCase()
-      );
-      if (matched?.companyWebsite && !getValues("websiteUrl")) {
-        setValue("websiteUrl", matched.companyWebsite, { shouldDirty: true });
-      }
     }
   }, [register, setValue, getValues]);
 
-  const filteredCompanies = useMemo(() => {
-    const q = (companyInput || "").trim().toLowerCase();
-    if (!q) return INITIAL_COMPANY_DIRECTORY;
-    return INITIAL_COMPANY_DIRECTORY.filter((c) =>
-      c.companyName.toLowerCase().includes(q)
-    );
-  }, [companyInput]);
+  const filteredCompanies = useMemo(() => [], []);
 
   const handleSelectCompany = (comp) => {
     setValue("organizationName", comp.companyName, {
@@ -158,19 +149,28 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
 
   // Load existing data from the API (no cached/localStorage source of truth)
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadCompanyData = async () => {
       const defaultComp = getInitialCompanyName();
       try {
         const { default: PrivateApi } = await import(
           "../../../../utils/privateApi"
         );
-        const response = await PrivateApi.get("/company-info");
+        const response = await PrivateApi.get("/company-info", {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
 
         const rawData = response.data?.data;
         if (rawData && !Array.isArray(rawData)) {
           const apiData = rawData.company || rawData;
-          setIsLocked(isCompanyFilled(apiData));
-          setLockedFields(Array.isArray(apiData.lockedFields) ? apiData.lockedFields : []);
+          setIsLocked(isCompanyLockedForRecruiter(apiData));
+          setLockedFields(
+            isCompanyLockedForRecruiter(apiData) && Array.isArray(apiData.lockedFields)
+              ? apiData.lockedFields
+              : []
+          );
           const compName =
             apiData.organizationName ||
             apiData.companyName ||
@@ -213,7 +213,8 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
             shouldDirty: true,
           });
         }
-      } catch {
+      } catch (err) {
+        if (isRequestCanceled(err) || controller.signal.aborted) return;
         // If API fails (e.g. new recruiter), leave the form empty (or the signup default company)
         if (defaultComp) {
           setValue("organizationName", defaultComp, {
@@ -225,6 +226,9 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
     };
 
     void loadCompanyData();
+    return () => {
+      controller.abort();
+    };
   }, [setValue]);
 
   const handlePhoneInput = useCallback((event, maxLength = 10) => {
@@ -346,8 +350,8 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
           role="status"
           className="mb-6 rounded-lg border border-[#FEDF89] bg-[#FFFAEB] px-4 py-3 text-sm text-[#93370D]"
         >
-          These company details are already filled in and can&apos;t be changed
-          here. Contact the HireShala admin if something needs to be updated.
+          Your company information is locked after admin approval and can&apos;t be
+          changed here. Contact the HireShala admin if something needs to be updated.
         </div>
       )}
 
@@ -482,8 +486,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
                           <img
                             src={c.companyIcon}
                             alt={c.companyName}
-                            className="w-5 h-5 object-contain shrink-0"
-                          />
+                            className="w-5 h-5 object-contain shrink-0" loading="lazy" decoding="async" width="20" height="20" />
                         ) : (
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded font-normal ${
@@ -890,7 +893,11 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
               </>
             ) : (
               <>
-                <span>{isLocked ? "Continue to Dashboard" : "Complete Profile"}</span>
+                <span>
+                  {isLocked
+                    ? "Continue to Dashboard"
+                    : "Complete Profile"}
+                </span>
                 <Check size={16} strokeWidth={2.5} aria-hidden="true" />
               </>
             )}

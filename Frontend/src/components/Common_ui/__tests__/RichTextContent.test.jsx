@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import RichTextContent, {
   OpportunityDetailSections,
-  normalizeResponsibilities,
 } from '../RichTextContent';
+import { normalizeResponsibilities } from '../richTextUtils';
 
 describe('RichTextContent', () => {
   it('returns null for empty or nullish content', () => {

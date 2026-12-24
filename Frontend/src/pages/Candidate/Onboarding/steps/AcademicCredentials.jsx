@@ -27,7 +27,6 @@ const TWELFTH_TYPES = ["12th Standard", "Diploma"];
 
 const LOCATION_REGEX = /^[a-zA-Z\s,-]+$/;
 const ALPHA_TEXT_REGEX = /^[a-zA-Z\s.-]+$/;
-const COLLEGE_NAME_REGEX = /^[a-zA-Z\s'.-]+$/;
 const COLLEGE_NAME_MAX_LENGTH = 200;
 
 const inputStyle =
@@ -54,7 +53,7 @@ const INITIAL_FORM_DATA = {
 };
 
 const FIELD_SANITIZERS = {
-  collegeName: (v) => v.replace(/[^a-zA-Z\s'.-]/g, "").slice(0, COLLEGE_NAME_MAX_LENGTH),
+  collegeName: (v) => v.slice(0, COLLEGE_NAME_MAX_LENGTH),
   branch: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 60),
   customDegree: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 40),
   customBranch: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 40),
@@ -137,10 +136,6 @@ const validateCollegeName = (value) => {
 
   if (!trimmed) {
     return "College / Institute Name is required";
-  }
-
-  if (!COLLEGE_NAME_REGEX.test(trimmed)) {
-    return "College Name cannot contain numbers or special characters";
   }
 
   if (trimmed.length > COLLEGE_NAME_MAX_LENGTH) {
@@ -309,22 +304,24 @@ function AcademicCredentials() {
       }
     };
 
-    try {
-      const saved = formDataStorage.get(FORM_STORAGE_KEY);
-      if (saved) {
-        setFormData((prev) => ({
-          ...prev,
-          ...saved,
-        }));
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+      try {
+        const saved = formDataStorage.get(FORM_STORAGE_KEY);
+        if (saved) {
+          setFormData((prev) => ({
+            ...prev,
+            ...saved,
+          }));
+        }
+      } catch (error) {
+        console.error(
+          "Failed to restore academic credentials:",
+          error,
+        );
       }
-    } catch (error) {
-      console.error(
-        "Failed to restore academic credentials:",
-        error,
-      );
-    }
-
-    void loadAcademicData();
+      void loadAcademicData();
+    });
 
     return () => {
       isMounted = false;

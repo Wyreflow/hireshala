@@ -97,6 +97,27 @@ describe('mapBackendInternship', () => {
     expect(item.recruiter).toMatchObject({ name: 'Asha Rao', role: 'HR Manager', phone: '9999999999' });
   });
 
+  it('maps about, responsibilities, eligibility, skills, perks, and additionalInfo from backend payload', () => {
+    const item = mapBackendInternship(
+      backendInternship({
+        aboutRole: '<p>Build full-stack web apps</p>',
+        rolesAndResponsibilities: '<ul><li>Develop React UI</li></ul>',
+        eligibility: 'B.Tech CS students',
+        skills: ['React', 'Node.js'],
+        perks: ['certificate', 'ppo'],
+        additionalPerks: 'Flexible timings',
+        additionalInfo: 'Share GitHub profile',
+      })
+    );
+
+    expect(item.about).toBe('<p>Build full-stack web apps</p>');
+    expect(item.responsibilities).toBe('<ul><li>Develop React UI</li></ul>');
+    expect(item.whoCanApply).toBe('B.Tech CS students');
+    expect(item.skills).toBe('React, Node.js');
+    expect(item.perks).toBe('Internship Certificate, Pre-placement Offer\nFlexible timings');
+    expect(item.additionalInfo).toBe('Share GitHub profile');
+  });
+
   it('preserves rejectionReason and deletionReason from backend payload', () => {
     const mapped = mapBackendInternship(
       backendInternship({

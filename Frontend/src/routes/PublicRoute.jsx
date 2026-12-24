@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { Route, Routes, Navigate } from "react-router-dom";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 
 import PublicLayout from "../layouts/PublicLayout";
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
@@ -7,6 +8,7 @@ import { isTokenValid, getUserRole, getRoleDashboard } from "./authUtils";
 import { FullscreenSuspenseOutlet } from "../components/Common_ui/SuspenseOutlet";
 import { tokenStorage } from "../utils/helper/tokenStorage";
 import { isManagerRole, normalizeRole } from "../utils/helper/roleUtils";
+import Home from "../pages/landing_page/Home/Home";
 
 const CollageTpo = lazy(() => import("../pages/landing_page/collage&tpo/CollageTpo"));
 const GrievanceRedressal = lazy(() => import("../pages/landing_page/GrievanceRedressal/GrievanceRedressal"));
@@ -44,19 +46,22 @@ const getPublicRedirectPath = (activeRole, targetType) => {
 };
 
 // Helper Guard to redirect logged-in users away from landing pages directly to their portal
-const PublicRouteGuard = ({ element, targetType = "dashboard" }) => {
+const PublicRouteGuard = ({ element, targetType = "dashboard", allowAdmin = false }) => {
   const token = tokenStorage.getToken();
   if (!token || !isTokenValid(token)) {
     return element;
   }
 
   const activeRole = String(getUserRole() || "").toLowerCase();
+  if (allowAdmin && (activeRole === "admin" || normalizeRole(activeRole) === "subadmin")) {
+    return element;
+  }
+
   const redirectPath = getPublicRedirectPath(activeRole, targetType);
   return redirectPath ? <Navigate to={redirectPath} replace /> : element;
 };
 
-// 1. Lazy Loaded Landing Page Components
-const Home = lazy(() => import("../pages/landing_page/Home/Home"));
+// 1. Landing Page Components (Home eager-loaded to avoid initial Suspense spinner)
 const InternshipList = lazy(
   () => import("../pages/landing_page/Internships/InternshipList"),
 );
@@ -128,7 +133,8 @@ const CareerPreferences = lazy(
 
 const PublicRoute = () => {
   return (
-    <Routes>
+    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || "missing_client_id"}>
+      <Routes>
       {/* ================= SECTION 1: PUBLIC LANDING PAGES ================= */}
       <Route element={<PublicLayout />}>
           <Route
@@ -145,7 +151,7 @@ const PublicRoute = () => {
           />
           <Route
             path="/internships/:slug"
-            element={<PublicRouteGuard element={<InternshipDetails />} targetType="internships" />}
+            element={<PublicRouteGuard element={<InternshipDetails />} targetType="internships" allowAdmin />}
           />
           <Route
             path="/premium-opportunities"
@@ -181,7 +187,7 @@ const PublicRoute = () => {
           />
           <Route
             path="/jobs/:slug"
-            element={<PublicRouteGuard element={<JobDetails />} targetType="jobs" />}
+            element={<PublicRouteGuard element={<JobDetails />} targetType="jobs" allowAdmin />}
           />
           <Route
             path="/colleges&tpos"
@@ -258,7 +264,8 @@ const PublicRoute = () => {
           {/* ================= SECTION 4: 404 NOT FOUND ROUTE ================= */}
           <Route path="*" element={<NotFound />} />
         </Route>
-    </Routes>
+      </Routes>
+    </GoogleOAuthProvider>
   );
 };
 

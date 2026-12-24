@@ -108,6 +108,18 @@ describe('mapBackendJob', () => {
     expect(mapBackendJob(backendJob({ activity })).activity).toEqual(activity);
   });
 
+  it('maps whoCanApply from eligibility and perks from employeeBenefits', () => {
+    const mapped = mapBackendJob(
+      backendJob({
+        eligibility: ['B.Tech CS', '1+ years experience'],
+        employeeBenefits: ['healthInsurance', 'flexibleHours'],
+        additionalEmployeeBenefits: 'Annual learning budget',
+      })
+    );
+    expect(mapped.whoCanApply).toBe('B.Tech CS\n1+ years experience');
+    expect(mapped.perks).toBe('Health Insurance, Flexible Hours\nAnnual learning budget');
+  });
+
   it('tolerates unpopulated company and recruiter references', () => {
     const job = mapBackendJob(backendJob({ companyId: 'c1', recruiterId: 'r1', numberOfOpenings: undefined }));
     expect(job.company).toBe('');

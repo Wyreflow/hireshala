@@ -1,30 +1,41 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
-import { ChevronDown, LogOut, Tag, Settings } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { ChevronDown, LogOut, Tag, Settings, Lock } from "lucide-react";
 
 import profileImg from "../../../../assets/images/male avatar.svg";
 import iconPeople2 from "../../../../assets/icons/Icon_people2.svg";
 import UserAvatar from "./UserAvatar";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../../utils/helper/recruiterBasePath";
 
-const DEFAULT_MENU_ITEMS = [
-  {
-    label: "Your Profile",
-    path: "/recruiter/profile",
-    icon: iconPeople2,
-  },
-  {
-    label: "Plans & Pricing",
-    path: "/recruiter/pricing",
-    iconLucide: Tag,
-  },
-  {
-    label: "Settings",
-    path: "/recruiter/settings",
-    iconLucide: Settings,
-  },
-];
+const getDefaultMenuItems = (basePath, isManagedPortal) => {
+  const items = [
+    {
+      label: "Your Profile",
+      path: `${basePath}/profile`,
+      icon: iconPeople2,
+    },
+  ];
+  if (!isManagedPortal) {
+    items.push(
+      {
+        label: "Plans & Pricing",
+        path: `${basePath}/pricing`,
+        iconLucide: Tag,
+      },
+      {
+        label: "Settings",
+        path: `${basePath}/settings`,
+        iconLucide: Settings,
+      },
+    );
+  }
+  return items;
+};
 
 /**
  * Reusable profile dropdown button & portaled menu for Recruiter Portal
@@ -32,8 +43,13 @@ const DEFAULT_MENU_ITEMS = [
 export default function RecruiterProfileDropdown({
   recruiterInfo = {},
   onSignOutClick,
-  menuItems = DEFAULT_MENU_ITEMS,
+  menuItems,
+  locked = false,
 }) {
+  const location = useLocation();
+  const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
+  const resolvedMenuItems = menuItems || getDefaultMenuItems(basePath, isManagedPortal);
   const [isOpen, setIsOpen] = useState(false);
   const [coords, setCoords] = useState({ top: 0, right: 0 });
   const triggerRef = useRef(null);
@@ -44,10 +60,11 @@ export default function RecruiterProfileDropdown({
     ? `${firstName} ${lastName}`.trim()
     : recruiterInfo.name?.trim() || "User";
   const displayEmail = recruiterInfo.email || "user@Hireshala.com";
-  const recruiterId =
-    recruiterInfo.uniqueId ||
-    recruiterInfo.recruiterId ||
-    tokenStorage.getRecruiterUniqueId();
+  const recruiterId = isManagedPortal
+    ? null
+    : recruiterInfo.uniqueId ||
+      recruiterInfo.recruiterId ||
+      tokenStorage.getRecruiterUniqueId();
 
   // Calculate coordinates to align dropdown nicely under the trigger button
   const updatePosition = useCallback(() => {
@@ -114,9 +131,15 @@ export default function RecruiterProfileDropdown({
             </span>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-              <span className="text-[10px] font-medium text-slate-500 font-mono leading-tight">
-                {recruiterId}
-              </span>
+              {isManagedPortal ? (
+                <span className="text-[11px] font-medium text-slate-600 leading-tight">
+                  Recruiter
+                </span>
+              ) : (
+                <span className="text-[10px] font-medium text-slate-500 font-mono leading-tight">
+                  {recruiterId}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -162,38 +185,67 @@ export default function RecruiterProfileDropdown({
                 <p className="text-sm font-normal text-[#434653] truncate mt-1">
                   {displayEmail}
                 </p>
-                <div className="mt-2.5 pt-2 border-t border-blue-200/60 flex items-center justify-between text-xs">
-                  <span className="text-[#64748B] font-medium text-[11px]">Recruiter ID:</span>
-                  <span className="font-semibold text-[#005DF6] font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-blue-200">
-                    {recruiterId}
-                  </span>
-                </div>
+                {!isManagedPortal && (
+                  <div className="mt-2.5 pt-2 border-t border-blue-200/60 flex items-center justify-between text-xs">
+                    <span className="text-[#64748B] font-medium text-[11px]">Recruiter ID:</span>
+                    <span className="font-semibold text-[#005DF6] font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-blue-200">
+                      {recruiterId}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Menu Items */}
               <div className="p-2 flex flex-col gap-1">
-                {menuItems.map((item) => (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={handleClose}
-                    className="group flex items-center gap-3.5 w-full px-4 py-2.5 rounded-lg hover:bg-[#EEF4FF] transition-all duration-200"
-                  >
-                    {item.icon && (
-                      <img
-                        src={item.icon}
-                        alt=""
-                        className="w-4 h-4 object-contain shrink-0"
+                {resolvedMenuItems.map((item) =>
+                  locked ? (
+                    <button
+                      key={item.path}
+                      type="button"
+                      disabled
+                      title="Complete your profile setup to unlock"
+                      className="flex items-center gap-3.5 w-full px-4 py-2.5 rounded-lg bg-slate-50/70 opacity-60 cursor-not-allowed text-left"
+                    >
+                      {item.icon && (
+                        <img
+                          src={item.icon}
+                          alt=""
+                          className="w-4 h-4 object-contain shrink-0 grayscale" loading="lazy" decoding="async" width="16" height="16" />
+                      )}
+                      {item.iconLucide && (
+                        <item.iconLucide size={16} className="text-slate-400 shrink-0" />
+                      )}
+                      <span className="text-sm text-slate-500 font-normal">
+                        {item.label}
+                      </span>
+                      <Lock
+                        size={14}
+                        aria-label="Locked"
+                        className="ml-auto text-slate-400 shrink-0"
                       />
-                    )}
-                    {item.iconLucide && (
-                      <item.iconLucide size={16} className="text-[#003996] shrink-0" />
-                    )}
-                    <span className="text-sm text-[#121C28] font-normal group-hover:font-semibold transition-all">
-                      {item.label}
-                    </span>
-                  </Link>
-                ))}
+                    </button>
+                  ) : (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={handleClose}
+                      className="group flex items-center gap-3.5 w-full px-4 py-2.5 rounded-lg hover:bg-[#EEF4FF] transition-all duration-200"
+                    >
+                      {item.icon && (
+                        <img
+                          src={item.icon}
+                          alt=""
+                          className="w-4 h-4 object-contain shrink-0" loading="lazy" decoding="async" width="16" height="16" />
+                      )}
+                      {item.iconLucide && (
+                        <item.iconLucide size={16} className="text-[#003996] shrink-0" />
+                      )}
+                      <span className="text-sm text-[#121C28] font-normal group-hover:font-semibold transition-all">
+                        {item.label}
+                      </span>
+                    </Link>
+                  )
+                )}
               </div>
 
               {/* Logout Button */}

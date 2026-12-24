@@ -1,4 +1,3 @@
-import React from "react";
 
 /**
  * Label + (optional icon) input used by every text field across the

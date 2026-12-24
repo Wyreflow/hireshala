@@ -35,7 +35,7 @@ describe("JobsVacanciesUsersSection and PendingActionsSection", () => {
       />
     );
 
-    expect(screen.getByText("04. Jobs & Internships Analysis")).toBeTruthy();
+    expect(screen.getByText("05. Jobs & Internships Analysis")).toBeTruthy();
     expect(screen.getByText("Opportunities Status Breakdown")).toBeTruthy();
     expect(screen.getByText("Free vs Paid Post Mix")).toBeTruthy();
     expect(screen.getByText("900")).toBeTruthy();
@@ -79,8 +79,20 @@ describe("Dashboard page integration", () => {
       expect(screen.getByText("512")).toBeTruthy();
     });
     expect(screen.queryByText(/Recruiter & Company Analysis/i)).toBeNull();
-    expect(screen.getByText("07. Enquiry Management")).toBeTruthy();
-    expect(screen.getByText("08. Pending Actions & Admin Alerts")).toBeTruthy();
+    const expectedHeadings = [
+      "01. Platform Overview",
+      "02. Enquiry Management",
+      "03. Model-wise Business Overview",
+      "04. Revenue & Payment Analysis",
+      "05. Jobs & Internships Analysis",
+      "06. Live Vacancies on Hireshala",
+      "07. Candidate Activity & User Management",
+      "08. Pending Actions & Admin Alerts",
+    ];
+    const sectionHeadings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((el) => el.textContent?.trim());
+    expect(sectionHeadings).toEqual(expectedHeadings);
     expect(mockGetMasterAdminDashboard).toHaveBeenCalledWith({
       month: "ALL_MONTHS",
       date: "",

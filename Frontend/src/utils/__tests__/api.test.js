@@ -29,6 +29,7 @@ vi.mock("../session/tokenExpirationHandler", () => ({
 
 vi.mock("../error/errorHandler", () => ({
   handleApiError: mocks.handleError,
+  isRequestCanceled: () => false,
 }));
 
 import API from "../api";

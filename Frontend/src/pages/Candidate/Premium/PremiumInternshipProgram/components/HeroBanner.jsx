@@ -7,7 +7,10 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
       : "₹10,000";
 
   const programName = programData?.name || "Internship Program";
-  const selectionTimeline = programData?.selectionTimeline || 30;
+  const selectionTimeline = Math.max(
+    Number(programData?.selectionTimeline) || 0,
+    100
+  );
   const isAvailable = programData ? programData.isActive !== false : true;
   return (
     <div className="w-full">
@@ -196,7 +199,7 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
           </div>
           <div className="min-w-0">
             <p className="font-bold text-xs sm:text-sm text-slate-900 leading-tight">
-              30-Day Guarantee
+              {selectionTimeline}-Day Guarantee
             </p>
             <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
               Selection or refund*

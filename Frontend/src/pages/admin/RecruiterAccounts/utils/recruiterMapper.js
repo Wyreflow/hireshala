@@ -90,11 +90,11 @@ export const mapBackendRecruiter = (item) => {
   const id = String(item.id || item._id);
   const company = item.companyName || "";
   const email = item.companyEmail || item.personalEmail || "";
-  const explicitRecruiterId = item.recruiterId || item.recruiterCode || item.uniqueId || "";
+  const explicitRecruiterId = item.recruiterUniqueId || item.recruiterId || item.recruiterCode || item.uniqueId || "";
 
   return {
     id,
-    uniqueId: formatRecruiterId(explicitRecruiterId || id, {
+    uniqueId: formatRecruiterId(explicitRecruiterId, {
       managed: isManagedRecruiterAccount(item),
       fallback: "",
     }),
@@ -111,6 +111,12 @@ export const mapBackendRecruiter = (item) => {
     lastLogin: toDateTime(item.lastLogin),
     accountStatus: item.accountStatus || "under_review",
     profileCompleted: item.profileCompleted,
+    profileCompletionPercentage:
+      typeof item.profileCompletionPercentage === "number"
+        ? Math.max(0, Math.min(100, Math.round(item.profileCompletionPercentage)))
+        : item.profileCompleted
+          ? 100
+          : 0,
     designation: item.designation || "",
     location: item.location || "",
     companySize: item.companySize || "",
@@ -195,6 +201,10 @@ export const mergeRecruiterOverview = (recruiter, overview) => {
     accountType: profile.accountType || "",
     accountCreationDate: toDateOnly(profile.joinedAt) || recruiter.accountCreationDate,
     company: company.name || recruiter.company,
+    isCompanyListed:
+      typeof company.isListed === "boolean"
+        ? company.isListed
+        : (recruiter.isCompanyListed ?? null),
     officialEmail: company.officialEmail || recruiter.officialEmail || "",
     companyContactNumber: company.contactNumber || "",
     companyWhatsapp: company.whatsappNumber || "",

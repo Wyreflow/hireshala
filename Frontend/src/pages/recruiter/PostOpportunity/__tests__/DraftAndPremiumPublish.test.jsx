@@ -42,15 +42,20 @@ vi.mock("react-hot-toast", () => {
 
 vi.mock("../../Navbar/RecruiterNavbar", () => ({ default: () => <div /> }));
 vi.mock("../components/RichTextArea", () => ({
-  default: ({ label, value, onChange }) => (
-    <label>
-      <span>{label}</span>
-      <textarea
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </label>
+  default: ({ label, value, onChange, required, error }) => (
+    <div>
+      <label>
+        <span>{label}</span>
+        <textarea
+          aria-label={label}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+      {error && <span role="alert">{error}</span>}
+    </div>
   ),
 }));
 vi.mock("../components/CustomSelect", () => ({
@@ -130,6 +135,48 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
       }
       open() {}
     };
+  });
+
+  it("shows required errors for empty job description fields when publishing is attempted", async () => {
+    render(
+      <MemoryRouter>
+        <PostJob />
+      </MemoryRouter>
+    );
+
+    await screen.findByLabelText("About the Role");
+    fireEvent.click(screen.getByRole("button", { name: /Publish Job/i }));
+
+    expect(await screen.findByText("About the Role is required.")).toBeInTheDocument();
+    expect(screen.getByText("Roles and Responsibility is required.")).toBeInTheDocument();
+    expect(h.createJob).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("About the Role"), {
+      target: { value: "<p>Build product features</p>" },
+    });
+    expect(screen.queryByText("About the Role is required.")).not.toBeInTheDocument();
+    expect(screen.getByText("Roles and Responsibility is required.")).toBeInTheDocument();
+  });
+
+  it("shows required errors for empty internship description fields when publishing is attempted", async () => {
+    render(
+      <MemoryRouter>
+        <PostInternship />
+      </MemoryRouter>
+    );
+
+    await screen.findByLabelText("About the Internship");
+    fireEvent.click(screen.getByRole("button", { name: /Publish Internship/i }));
+
+    expect(await screen.findByText("About the Internship is required.")).toBeInTheDocument();
+    expect(screen.getByText("Roles & Responsibilities is required.")).toBeInTheDocument();
+    expect(h.createInternship).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("About the Internship"), {
+      target: { value: "<p>Learn product development</p>" },
+    });
+    expect(screen.queryByText("About the Internship is required.")).not.toBeInTheDocument();
+    expect(screen.getByText("Roles & Responsibilities is required.")).toBeInTheDocument();
   });
 
   it("saves a Job draft with all 7 required fields without initiating payment, and restores + updates on Edit", async () => {

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ExternalLink } from "lucide-react";
 import AdminDataTable from "../../../../components/admin/common/AdminDataTable";
 import ViewButton from "../../../../components/admin/common/ViewButton";
-import { useAdminPagination } from "../../../../components/admin/common/useAdminPagination";
+import { usePagination } from "../../../../components/admin/common/usePagination";
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 export default function NotListedCompaniesTable({
@@ -11,7 +11,7 @@ export default function NotListedCompaniesTable({
   onAddToList,
   onViewCompany,
 }) {
-  const { startIndex, currentRecords, paginationProps } = useAdminPagination(
+  const { startIndex, currentRecords, paginationProps } = usePagination(
     companies,
     [companies],
   );

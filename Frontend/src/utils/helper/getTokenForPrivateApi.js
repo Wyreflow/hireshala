@@ -22,46 +22,85 @@ const isValidToken = (token) => {
 let refreshPromise = null;
 let authMePromise = null;
 
-export const ensureVerifiedAuthUser = async () => {
+export const ensureVerifiedAuthUser = async ({ onTransientError } = {}) => {
   const existing = tokenStorage.getVerifiedUser();
   if (existing && (existing.role || existing.userRole || existing.type)) {
     return existing;
   }
 
-  const token = tokenStorage.getToken();
+  let token = tokenStorage.getToken();
   if (!token) {
     return null;
   }
 
-  if (authMePromise) {
-    return authMePromise;
+  if (!authMePromise) {
+    authMePromise = (async () => {
+      const fetchMe = async (activeToken) => {
+        const response = await API.get("/auth/me", {
+          headers: { Authorization: `Bearer ${activeToken}` },
+          withCredentials: true,
+          suppressErrorToast: true,
+        });
+        return (
+          response.data?.data?.user ||
+          response.data?.data ||
+          response.data?.user ||
+          null
+        );
+      };
+
+      try {
+        let user;
+        try {
+          user = await fetchMe(token);
+        } catch (err) {
+          const status = err?.response?.status;
+          const code = err?.response?.data?.code;
+          if (status === 401 && (!code || code === "ACCESS_TOKEN_EXPIRED")) {
+            const refreshed = await refreshAccessTokenFromCookie();
+            if (refreshed?.success && refreshed?.data?.token) {
+              token = refreshed.data.token;
+              user = await fetchMe(token);
+            } else {
+              return {
+                user: null,
+                transient: refreshed?.error?.code === "REFRESH_FAILED",
+              };
+            }
+          } else {
+            return {
+              user: null,
+              transient: !err?.response || status >= 500,
+            };
+          }
+        }
+
+        if (
+          user &&
+          typeof user === "object" &&
+          (user.role || user.userRole || user.type)
+        ) {
+          tokenStorage.setVerifiedUser(user);
+          return { user: tokenStorage.getVerifiedUser(), transient: false };
+        }
+        return { user: null, transient: false };
+      } catch (err) {
+        const status = err?.response?.status;
+        return {
+          user: null,
+          transient: !err?.response || status >= 500,
+        };
+      } finally {
+        authMePromise = null;
+      }
+    })();
   }
 
-  authMePromise = (async () => {
-    try {
-      const response = await API.get("/auth/me", {
-        headers: { Authorization: `Bearer ${token}` },
-        withCredentials: true,
-        suppressErrorToast: true,
-      });
-      const user =
-        response.data?.data?.user ||
-        response.data?.data ||
-        response.data?.user ||
-        null;
-      if (user && typeof user === "object" && (user.role || user.userRole || user.type)) {
-        tokenStorage.setVerifiedUser(user);
-        return tokenStorage.getVerifiedUser();
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      authMePromise = null;
-    }
-  })();
-
-  return authMePromise;
+  const result = await authMePromise;
+  if (!result.user && result.transient) {
+    onTransientError?.();
+  }
+  return result.user;
 };
 
 /**
@@ -121,12 +160,15 @@ const isDeadRefreshError = (refreshErr) => {
     errorCode === "REFRESH_TOKEN_INVALID" ||
     errorCode === "REFRESH_TOKEN_EXPIRED" ||
     errorCode === "REFRESH_TOKEN_MISSING" ||
+    errorCode === "SESSION_ID_MISSING" ||
     errorCode === "SESSION_NOT_FOUND" ||
     errorCode === "SESSION_INVALID" ||
     errorCode === "SESSION_INACTIVE" ||
     errorCode === "SESSION_EXPIRED" ||
+    errorCode === "USER_NOT_FOUND" ||
     refreshErr?.response?.status === 401 ||
-    refreshErr?.response?.status === 403
+    refreshErr?.response?.status === 403 ||
+    refreshErr?.response?.status === 404
   );
 };
 
@@ -147,7 +189,9 @@ const requestTokenRefresh = async () => {
       },
     );
   } catch (postErr) {
-    if (postErr.response?.status === 404 || postErr.response?.status === 405) {
+    const status = postErr.response?.status;
+    const hasStructuredCode = Boolean(postErr.response?.data?.code);
+    if (status === 405 || (status === 404 && !hasStructuredCode)) {
       return await API.get("/auth/refresh-token", {
         withCredentials: true,
         suppressErrorToast: true,
@@ -259,9 +303,13 @@ const refreshAccessTokenFromCookie = async ({ retryDelaysMs = [] } = {}) => {
 export const hydrateSessionFromCookie = async ({
   retryDelaysMs = DEFAULT_HYDRATION_RETRY_DELAYS_MS,
 } = {}) => {
-  if (tokenStorage.hasToken()) {
-    await ensureVerifiedAuthUser();
-    return ApiResponseMessage.success({ token: tokenStorage.getToken() });
+  const token = tokenStorage.getToken();
+  if (token) {
+    const { valid, expired } = tokenStorage.getPayload(token);
+    if (valid && !expired) {
+      await ensureVerifiedAuthUser();
+      return ApiResponseMessage.success({ token });
+    }
   }
   if (!hasStoredSessionHint()) {
     return ApiResponseMessage.err({

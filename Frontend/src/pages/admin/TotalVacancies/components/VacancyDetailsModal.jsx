@@ -1,6 +1,10 @@
 import { memo } from "react";
+
 import { resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
+import { sanitizeHtml, stripHtmlTags } from "../../../../utils/helper/sanitizeHtml";
+
 import { FileText, X } from "lucide-react";
+
 import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 import { resolvePublicJobUrl } from "../utils/jobUrl";
 
@@ -35,6 +39,12 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy, hideDescription = false
   if (!isOpen || !vacancy) return null;
 
   const jobUrl = resolvePublicJobUrl(vacancy);
+  const sanitizedDescription = sanitizeHtml(vacancy.description);
+  const descriptionText = stripHtmlTags(sanitizedDescription)
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .trim();
+  const hasDescription =
+    descriptionText !== "" && descriptionText !== "—";
   const qualification = vacancy.qualification || "—";
   const skills = vacancy.skills || "—";
 
@@ -193,7 +203,7 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy, hideDescription = false
                   <span className="block text-xs font-bold text-[#0F172A] mb-1.5">
                     Job Description
                   </span>
-                  {hideDescription ? (
+                  {hideDescription || !hasDescription ? (
                     <div className="flex items-start gap-2.5 rounded-lg border border-[#F1F5F9] bg-[#F8FAFC] px-3.5 py-2.5">
                       <FileText
                         className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5"
@@ -209,9 +219,12 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy, hideDescription = false
                       </div>
                     </div>
                   ) : (
-                    <p className="text-xs text-[#475569] leading-relaxed min-w-0 wrap-anywhere">
-                      {vacancy.description}
-                    </p>
+                    <div
+                      className="text-xs text-[#475569] leading-relaxed min-w-0 wrap-anywhere whitespace-pre-line [&_p]:mb-2 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                      dangerouslySetInnerHTML={{
+                        __html: sanitizedDescription,
+                      }}
+                    />
                   )}
                 </div>
 
@@ -250,7 +263,9 @@ const VacancyDetailsModal = ({ isOpen, onClose, vacancy, hideDescription = false
                   <span className="block text-[11px] font-medium text-[#64748B] mb-1">
                     Recruiter ID
                   </span>
-                  <p className="text-xs font-bold text-[#0F172A]">{resolveRecruiterDisplay(vacancy)}</p>
+                  <p className="text-xs font-bold text-[#0F172A]">
+                    {resolveRecruiterDisplay(vacancy)}
+                  </p>
                 </div>
                 <div>
                   <span className="block text-[11px] font-medium text-[#64748B] mb-1">

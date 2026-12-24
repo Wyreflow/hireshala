@@ -25,6 +25,7 @@ export default function PublicOpportunityListPage({
   loadingText,
   emptyTitle,
   emptyDefaultMessage,
+  mobileLayout = "vertical",
 }) {
   useSEO({
     title: seo.title,
@@ -67,6 +68,7 @@ export default function PublicOpportunityListPage({
           loadingText={loadingText}
           emptyTitle={emptyTitle}
           emptyMessage={emptyMessage}
+          mobileLayout={mobileLayout}
         />
       </main>
     </div>

@@ -315,4 +315,23 @@ expect(updateProfileBtn).toBeInTheDocument();
     expect(screen.queryByText("Profile Completed!")).not.toBeInTheDocument();
     expect(localStorage.getItem("profileCardDismissedAt")).not.toBeNull();
   });
+
+  test("displays mobile section completion summary and toggles expandable details", async () => {
+    renderWithData({
+      sections: {
+        completed: ["personal", "education"],
+        incomplete: ["work_experience", "preferences", "resume"],
+      },
+    });
+
+    expect(screen.getByText("2 of 5 sections completed")).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole("button", { name: /view details/i });
+    expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(toggleBtn);
+    const hideBtn = screen.getByRole("button", { name: /hide details/i });
+    expect(hideBtn).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById("profile-mobile-details")).toHaveClass("flex");
+  });
 });

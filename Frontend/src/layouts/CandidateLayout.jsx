@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import PostLoginHeader from "../pages/Candidate/Dashboard/component/PostLoginHeader";
 import PostLoginSidebar from "../pages/Candidate/Dashboard/component/PostLoginSidebar";
 import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
+import RouteErrorBoundary from "../components/Common_ui/RouteErrorBoundary";
 
 const STORAGE_KEY = "Hireshala_student_sidebar_open";
 
@@ -57,10 +58,16 @@ export default function CandidateLayout() {
       <div className="relative flex min-h-0 w-full flex-1 overflow-hidden">
         <PostLoginSidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
         <main ref={mainRef} className="h-full min-w-0 flex-1 overflow-y-auto">
-          <SuspenseOutlet
-            className="flex min-h-[350px] w-full items-center justify-center"
-            context={{ isSidebarOpen, setIsSidebarOpen, toggleSidebar }}
-          />
+          <RouteErrorBoundary
+            resetKey={location.pathname}
+            fullScreen={false}
+            scope="CandidatePortal"
+          >
+            <SuspenseOutlet
+              className="flex min-h-[350px] w-full items-center justify-center"
+              context={{ isSidebarOpen, setIsSidebarOpen, toggleSidebar }}
+            />
+          </RouteErrorBoundary>
         </main>
       </div>
     </div>

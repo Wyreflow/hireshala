@@ -34,7 +34,7 @@ export default function SearchFilter({
 
         {/* Filter Pills */}
         {filters && filters.length > 0 && (
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar shrink-0 py-0.5">
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar shrink-0 py-0.5">
             {filters.map((f) => {
               const filterKey = f.key ?? f.value ?? f.id;
               const isActive = activeFilter === filterKey;
@@ -45,7 +45,7 @@ export default function SearchFilter({
                   key={filterKey}
                   type="button"
                   onClick={() => onFilterChange?.(filterKey)}
-                  className={`h-10 sm:h-11 px-4 sm:px-6 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                  className={`h-9 sm:h-11 px-3.5 sm:px-6 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
                     isActive
                       ? "bg-[#0046BD] text-white shadow-xs"
                       : "bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/80 hover:border-slate-300"

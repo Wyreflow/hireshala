@@ -3,6 +3,7 @@ import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 import {
   clearAuthStorage,
   safeSetItem,
+  safeSetStoredUser,
 } from "../../utils/helper/storageHelper";
 import PrivateApi from "../../utils/privateApi";
 import { tokenStorage } from "../../utils/helper/tokenStorage";
@@ -46,6 +47,9 @@ const denyRecruiterLogin = (message) => {
 // Login
 async function recruiterLogin({ email, password, portalType = "recruiter" }) {
   try {
+    let recruiterProfileCompleted = false;
+    let companyProfileCompleted = true;
+    let isManagedRecruiter = false;
     const response = await loginWithCredentials({ email, password });
 
     if (response.data?.data?.accessToken) {
@@ -83,10 +87,18 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
         if (profileResponse.data?.data) {
           const recruiter = profileResponse.data.data;
           recruiter.role = recruiter.role || detectedRole || "recruiter";
+          recruiterProfileCompleted = Boolean(recruiter.profileCompleted);
+          isManagedRecruiter = Boolean(
+            recruiter.isManagedHiringHr || recruiter.isAdminManaged || recruiter.isManagedHiring
+          );
+          companyProfileCompleted = isManagedRecruiter
+            ? true
+            : Boolean(recruiter.companyId || recruiter.companyCompletion?.completed);
+          recruiter.companyProfileCompleted = companyProfileCompleted;
 
-          // Store verified user data in memory and legacy storage
+          // Store verified user data in memory and minimized metadata in storage
           tokenStorage.setVerifiedUser(recruiter);
-          safeSetItem("user", JSON.stringify(recruiter));
+          safeSetStoredUser(recruiter);
 
           // Store recruiter info
           const recruiterEmail = recruiter.email || recruiter.corporateEmail || email || "";
@@ -155,7 +167,22 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
       }
     }
 
-    return ApiResponseMessage.success(response.data);
+    const needsProfileCompletion = Boolean(
+      !isManagedRecruiter && (!recruiterProfileCompleted || !companyProfileCompleted)
+    );
+    const nextOnboardingPath = !recruiterProfileCompleted
+      ? "/recruiter/info"
+      : "/recruiter/company-info";
+    const isFirstLogin = Boolean(
+      response.data?.data?.user?.isFirstLogin && !recruiterProfileCompleted
+    );
+
+    return ApiResponseMessage.success({
+      ...response.data,
+      isFirstLogin,
+      needsProfileCompletion,
+      nextOnboardingPath,
+    });
   } catch (err) {
     return ApiResponseMessage.err(err);
   }

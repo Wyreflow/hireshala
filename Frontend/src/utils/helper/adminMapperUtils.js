@@ -132,17 +132,25 @@ export const exportOpportunityCsv = ({
 
 const normalizeId = (value) => String(value || "").trim();
 
+const isPremiumOpportunityCategory = (value) => {
+  const normalized = String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+  return normalized === "premium opportunity" || normalized === "premium opportunities";
+};
+
 const isManagedRecruiter = (item, { checkRole = false } = {}) =>
   Boolean(
     item?.isManaged ||
       item?.isManagedRecruiter ||
       item?.recruiter?.isManaged ||
-      item?.category === "Premium Opportunity" ||
+      isPremiumOpportunityCategory(item?.category) ||
       (checkRole && String(item?.recruiterRole || "").toLowerCase().includes("managed")) ||
       (checkRole && String(item?.recruiter?.role || "").toLowerCase().includes("managed")) ||
       (item?.recruiterID && String(item.recruiterID).toUpperCase().includes("HSMR")) ||
       (checkRole && item?.recruiter?.id && String(item.recruiter.id).toUpperCase().includes("HSMR"))
   );
+
+export const isPremiumOpportunityRecord = (item) =>
+  Boolean(isPremiumOpportunityCategory(item?.category) || item?.isManaged);
 
 export const resolvePostType = (item) => {
   const raw = String(item?.postType || item?.plan || "").trim().toLowerCase();
@@ -169,15 +177,76 @@ export const formatRecruiterId = (value, { managed = false, fallback = "-" } = {
   return raw;
 };
 
+const normalizeHrSuffix = (value) => {
+  const suffix = String(value || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  if (!suffix) return "";
+  return /^\d+$/.test(suffix) ? suffix.padStart(4, "0") : suffix;
+};
+
+export const formatHrId = (value, { fallback = "-" } = {}) => {
+  const raw = normalizeId(value);
+  if (!raw) return fallback;
+  if (/^[A-F0-9]{24}$/i.test(raw)) {
+    return `HR-${normalizeHrSuffix(raw.slice(-4))}`;
+  }
+  const normalizedRaw = raw
+    .toUpperCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-");
+  const match = normalizedRaw.match(/^(?:HS-)?(?:HR|HSMR|HSR)-?([A-Z0-9]+)$/);
+  if (match) {
+    const normalized = normalizeHrSuffix(match[1]);
+    return normalized ? `HR-${normalized}` : fallback;
+  }
+  return raw;
+};
+
+export const resolveAdminRecruiterId = (
+  item,
+  { managed = false, fallback = "-" } = {}
+) => {
+  const rawId = managed
+    ? normalizeId(item?.managedHiringHrId) ||
+      normalizeId(item?.recruiter?.managedHiringHrId) ||
+      normalizeId(item?.recruiterUniqueId) ||
+      normalizeId(item?.recruiterCode) ||
+      normalizeId(item?.uniqueId) ||
+      normalizeId(item?.recruiterId) ||
+      normalizeId(item?.recruiterID) ||
+      normalizeId(item?.recruiter?.recruiterUniqueId)
+    : normalizeId(item?.recruiterUniqueId) ||
+      normalizeId(item?.recruiterCode) ||
+      normalizeId(item?.uniqueId) ||
+      normalizeId(item?.recruiterId) ||
+      normalizeId(item?.recruiterID) ||
+      normalizeId(item?.managedHiringHrId) ||
+      normalizeId(item?.recruiter?.recruiterUniqueId) ||
+      normalizeId(item?.recruiter?.managedHiringHrId);
+  if (managed) return formatHrId(rawId, { fallback });
+  return formatRecruiterId(rawId, { fallback });
+};
+
 /**
  * Determine the canonical recruiter ID for a job/internship/vacancy record.
+ * Uses the same recruiter ID source/formatting family as Recruiter Accounts
+ * (formatRecruiterId / HSR-HSMR), never employeeId or government ID.
  */
 export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false } = {}) => {
   const managed = isManagedRecruiter(item, { checkRole });
+  const candidateUniqueId = normalizeId(item?.uniqueId);
+  const nonOpportunityUniqueId =
+    candidateUniqueId && !/^HSP[JIO]/i.test(candidateUniqueId)
+      ? candidateUniqueId
+      : "";
   const rawId =
+    normalizeId(item?.recruiterUniqueId) ||
+    normalizeId(item?.recruiterCode) ||
     normalizeId(item?.recruiterID) ||
     normalizeId(item?.recruiter?.id) ||
     normalizeId(item?.recruiterId) ||
-    normalizeId(item?.recruiter?._id);
+    normalizeId(item?.managedHiringHrId) ||
+    normalizeId(item?.recruiter?.recruiterUniqueId) ||
+    normalizeId(item?.recruiter?.managedHiringHrId) ||
+    nonOpportunityUniqueId;
   return formatRecruiterId(rawId, { managed });
 };

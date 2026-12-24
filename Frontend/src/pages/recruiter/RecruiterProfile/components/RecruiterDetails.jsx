@@ -1,7 +1,7 @@
 import { UserRound } from "lucide-react";
 import { ProfileCard, CardHeader, DetailItem } from "./ProfileSection";
 
-const RecruiterDetails = ({ data }) => {
+const RecruiterDetails = ({ data, isManagedRecruiter = false }) => {
   if (!data) return null;
 
   const recruiterId = data.recruiterId || "—";
@@ -30,19 +30,23 @@ const RecruiterDetails = ({ data }) => {
         <DetailItem label="WhatsApp Number" value={data.whatsappNo} />
         <DetailItem label="Designation" value={data.designation} />
 
-        <DetailItem label="Employee ID" value={data.employeeId} />
-        <DetailItem
-          label="Work Location"
-          value={data.location || (data.joiningDate ? `Joined: ${data.joiningDate}` : null)}
-        />
+        {!isManagedRecruiter && (
+          <>
+            <DetailItem label="Employee ID" value={data.employeeId} />
+            <DetailItem
+              label="Work Location"
+              value={data.location || (data.joiningDate ? `Joined: ${data.joiningDate}` : null)}
+            />
 
-        <div className="sm:col-span-2">
-          <DetailItem
-            label="LinkedIn Profile"
-            value={linkedinValue}
-            isLink={Boolean(linkedinValue)}
-          />
-        </div>
+            <div className="sm:col-span-2">
+              <DetailItem
+                label="LinkedIn Profile"
+                value={linkedinValue}
+                isLink={Boolean(linkedinValue)}
+              />
+            </div>
+          </>
+        )}
       </div>
     </ProfileCard>
   );

@@ -185,7 +185,7 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
     );
   });
 
-  it("displays RECHECK status and yellow reason indicators in ListingsTable, OpportunityCard, and JobDetails without a top banner", () => {
+  it("displays RECHECK status and yellow reason indicators in ListingsTable, OpportunityCard, and JobDetails", () => {
     renderModerationUi({
       banner: (
         <OpportunityModerationBanners
@@ -197,9 +197,11 @@ describe("Recruiter Rejection Notification & Reason Display Flows", () => {
       detailsProps: { title: "Platform Engineer", status: "RECHECK", recheckReason: "Detailed salary band missing" },
     });
 
-    expect(screen.queryByTestId("recheck-opportunities-banner")).not.toBeInTheDocument();
-    expect(screen.getByText(/Specify salary band and shift timings/)).toBeInTheDocument();
-    expect(screen.getAllByText("Recheck").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId("recheck-opportunities-banner")).toHaveTextContent(
+      "Specify salary band and shift timings"
+    );
+    expect(screen.getAllByText(/Specify salary band and shift timings/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Recheck/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Add project deliverables/)).toBeInTheDocument();
     expect(screen.getByTestId("recruiter-recheck-reason-banner")).toHaveTextContent(
       "Detailed salary band missing"

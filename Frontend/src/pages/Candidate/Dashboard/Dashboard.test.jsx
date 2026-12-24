@@ -14,10 +14,6 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-vi.mock("../../../hooks/useTokenValidation", () => ({
-  useTokenValidation: vi.fn(),
-}));
-
 vi.mock("./component/ProfileCompletionCard", () => ({
   default: ({ percentage }) => (
     <div data-testid="profile-card">Profile {percentage}</div>
@@ -71,8 +67,6 @@ const renderDashboard = () =>
       <StudentPostLoginDashboard />
     </MemoryRouter>
   );
-
-const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
 describe("StudentPostLoginDashboard", () => {
   beforeEach(() => {

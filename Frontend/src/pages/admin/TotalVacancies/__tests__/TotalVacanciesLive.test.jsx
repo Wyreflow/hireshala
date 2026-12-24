@@ -73,7 +73,8 @@ const LIVE_ROWS = [
     companyName: "Managed Co",
     companyType: "Enterprise",
     recruiterName: "Vikram Sen",
-    recruiterId: "507f1f77bcf86cd799439022",
+    recruiterId: "HSR439022",
+    managedHiringHrId: "HR-9022",
     profile: "Solutions Architect",
     freshersOrExperienced: "Only experienced",
     minExperience: "5+ Years",
@@ -97,7 +98,7 @@ const LIVE_ROWS = [
     recruiterMobile: "-",
     recruiterWhatsApp: "-",
     recruiterDesignation: "-",
-    employeeId: "-",
+    employeeId: "EMP-CHANGED",
     recruiterLocation: "Remote",
     companyEmail: "-",
     companyContact: "-",
@@ -144,7 +145,7 @@ describe("TotalVacancies live integration", () => {
     expect(await screen.findByText("JOB-LIVE-101")).toBeInTheDocument();
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
     expect(screen.getByText("HSR439011")).toBeInTheDocument();
-    expect(screen.getByText("HSMR439022")).toBeInTheDocument();
+    expect(screen.getByText("HSR439022")).toBeInTheDocument();
     expect(screen.queryByText("507f1f77bcf86cd799439011")).not.toBeInTheDocument();
     expect(screen.queryByText("Tech Mahindra")).not.toBeInTheDocument();
     expect(screen.queryByText("Infosys")).not.toBeInTheDocument();
@@ -155,9 +156,10 @@ describe("TotalVacancies live integration", () => {
 
     expect(screen.queryByText("JOB-LIVE-101")).not.toBeInTheDocument();
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
+    expect(screen.getByText("HSR439022")).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Job ID, company, recruiter..."), {
-      target: { value: "HSMR439022" },
+      target: { value: "HSR439022" },
     });
     expect(screen.getByText("JOB-LIVE-102")).toBeInTheDocument();
 
@@ -166,7 +168,11 @@ describe("TotalVacancies live integration", () => {
     expect(
       screen.getByText("1. Basic Vacancy Information")
     ).toBeInTheDocument();
-    expect(screen.getAllByText("HSMR439022").length).toBeGreaterThan(0);
+    expect(screen.getByText("Managed premium role")).toBeInTheDocument();
+    expect(screen.getAllByText("HSR439022").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("EMP-CHANGED").length).toBeGreaterThan(0);
+    expect(screen.queryByText("1986")).not.toBeInTheDocument();
+    expect(screen.queryByText("+91 98765 21001")).not.toBeInTheDocument();
   });
 
   it("shows empty zero counts when backend returns no active vacancies", async () => {

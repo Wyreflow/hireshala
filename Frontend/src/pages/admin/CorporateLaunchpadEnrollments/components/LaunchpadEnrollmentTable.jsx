@@ -83,8 +83,8 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
   const [showPaymentInfo, setShowPaymentInfo] = useState(false);
 
   const timeCycleDisplay = useMemo(
-    () => computeTimeCycleDisplay(student.approvedDate, student.currentStatus),
-    [student.approvedDate, student.currentStatus]
+    () => computeTimeCycleDisplay(student, student.currentStatus),
+    [student]
   );
 
   const totalFee = student.totalFee ?? student.fee ?? 120000;

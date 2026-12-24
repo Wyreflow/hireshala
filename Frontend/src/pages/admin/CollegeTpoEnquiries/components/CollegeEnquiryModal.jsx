@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { createCollegeEnquiry } from "../../../../services/college/collegeEnquiry";
 import { INDIAN_STATES as STATES } from "../../../../constants/indianStates";
 
@@ -241,6 +242,7 @@ function Section({ icon, title, required, children }) {
 }
 
 export default function CollegeEnquiryModal({ isOpen, onClose, onSuccess }) {
+  const scheduleTimeout = useSafeTimeout();
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -307,7 +309,7 @@ if (form.internshipStrength && Number(form.internshipStrength) < 1) e.internship
     ev.preventDefault();
     setServerError("");
     if (!validate()) {
-      setTimeout(() => {
+      scheduleTimeout(() => {
         document.querySelector(".ce-modal .has-error, .ce-modal .ce-error")
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
       }, 0);

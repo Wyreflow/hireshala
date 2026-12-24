@@ -5,6 +5,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import WhatYouBuild from "../WhatYouBuild";
 import TwelveMonthJourney from "../TwelveMonthJourney";
 import ProgramInvestment from "../ProgramInvestment";
+import CorporateFaqSection from "../CorporateFaqSection";
 
 const programData = {
   price: 120000,
@@ -109,4 +110,37 @@ describe("ProgramInvestment", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("₹0")).not.toBeInTheDocument();
   });
+});
+
+describe("Dynamic Deployment Commitment disclaimers", () => {
+  afterEach(cleanup);
+
+  it.each([30, 60, 120])(
+    "renders %i-Day Deployment Commitment dynamically in disclaimer and FAQ",
+    (days) => {
+      const dynamicProgram = { ...programData, deploymentCommitment: days };
+
+      render(<WhatYouBuild programData={dynamicProgram} />);
+      expect(screen.getByText(`${days}-Day Deployment Commitment`)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          new RegExp(`within ${days} days of the defined registration start date`)
+        )
+      ).toBeInTheDocument();
+
+      cleanup();
+
+      render(<CorporateFaqSection programData={dynamicProgram} />);
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: new RegExp(`what does the ${days}-day deployment commitment mean`, "i"),
+        })
+      );
+      expect(
+        screen.getByText(
+          new RegExp(`within ${days} days of the defined registration start date`)
+        )
+      ).toBeInTheDocument();
+    }
+  );
 });

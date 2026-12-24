@@ -12,6 +12,7 @@ import {
   Car,
   TrendingUp,
 } from "lucide-react";
+import { sanitizeHtml as sanitizeDomHtml, stripHtmlTags } from "../../../utils/helper/sanitizeHtml";
 
 // --- STATIC DROPDOWN & SELECTION CONSTANTS ---
 export { INDIAN_CITIES } from "../../Candidate/Onboarding/constants/onboarding";
@@ -241,14 +242,19 @@ export const sanitizeHtml = (htmlStr) => {
   if (!htmlStr || typeof htmlStr !== "string") return htmlStr || "";
   const trimmed = htmlStr.trim();
   if (trimmed === "<p></p>" || trimmed === "<p><br></p>") return "";
-  return trimmed
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "");
+  return sanitizeDomHtml(trimmed);
 };
 
 export const cleanSingleText = (htmlStr) => {
   if (!htmlStr || typeof htmlStr !== "string") return htmlStr || "";
   return sanitizeHtml(htmlStr);
+};
+
+export const hasRichTextContent = (htmlStr) => {
+  const cleaned = cleanSingleText(htmlStr);
+  return stripHtmlTags(cleaned)
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .trim().length > 0;
 };
 
 export const cleanArrayText = (val, defaultVal) => {
@@ -267,7 +273,7 @@ export const cleanArrayText = (val, defaultVal) => {
 export const cleanItemStr = (val) => {
   if (Array.isArray(val)) {
     return val
-      .map((s) => (typeof s === "string" ? s.replace(/<[^>]*>?/gm, "").trim() : s))
+      .map((s) => (typeof s === "string" ? stripHtmlTags(s).trim() : s))
       .filter(Boolean)
       .join("\n");
   }
@@ -275,7 +281,7 @@ export const cleanItemStr = (val) => {
     if (val.includes("<p>") || val.includes("<li>")) {
       return val
         .split(/<\/(?:p|li)>/i)
-        .map((s) => s.replace(/<[^>]*>?/gm, "").trim())
+        .map((s) => stripHtmlTags(s).trim())
         .filter(Boolean)
         .join("\n");
     }

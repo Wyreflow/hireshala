@@ -5,7 +5,8 @@ import SkeletonCard from "../InternshipCard/SkeletonCard";
 /**
  * Reusable listing grid for Public Opportunities (Internships, Jobs, Managed Hiring).
  * Provides responsive layout:
- * - Mobile (< sm): Independent horizontal scrolling snap rows (6 items per row)
+ * - Mobile (< sm): Vertical 1-column stack by default, or independent horizontal
+ *   scrolling snap rows (6 items per row) when mobileLayout="horizontal"
  * - Desktop (>= sm): Responsive 2-to-4 column grid
  * - Handles loading, empty state, infinite scroll skeletons, and observer sentry.
  */
@@ -22,6 +23,7 @@ const OpportunityListingGrid = memo(function OpportunityListingGrid({
   loadingText = "Loading opportunities...",
   itemsPerRow = 6,
   skeletonCount = 4,
+  mobileLayout = "vertical",
   onCardClick,
 }) {
   if (isLoading) {
@@ -69,41 +71,50 @@ const OpportunityListingGrid = memo(function OpportunityListingGrid({
     return type;
   };
 
-  const rowCount = Math.ceil(items.length / itemsPerRow);
+  const isVerticalMobile = mobileLayout === "vertical";
+  const rowCount = isVerticalMobile ? 0 : Math.ceil(items.length / itemsPerRow);
 
   return (
     <>
-      {/* Mobile View: Dynamic independent horizontal scrolling rows */}
-      <div className="flex flex-col gap-4 sm:hidden w-full pt-1">
-        {Array.from({ length: rowCount }, (_, i) => (
-          <div
-            key={i}
-            className="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar gap-3.5 pt-2 pb-2"
-          >
-            {items.slice(i * itemsPerRow, (i + 1) * itemsPerRow).map((item) => (
-              <div key={item.id || item._id} className="snap-start shrink-0 w-[270px]">
-                <OpportunityCard
-                  opportunity={item}
-                  type={resolveType(item)}
-                  onClick={onCardClick ? () => onCardClick(item) : undefined}
-                />
-              </div>
-            ))}
-          </div>
-        ))}
-        {isLoadingMore && (
-          <div className="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar gap-3.5 pt-2 pb-2">
-            {Array.from({ length: skeletonCount }).map((_, i) => (
-              <div key={`skeleton-m-${i}`} className="snap-start shrink-0 w-[270px]">
-                <SkeletonCard />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Mobile View: Dynamic independent horizontal scrolling rows (unless vertical on mobile) */}
+      {!isVerticalMobile && (
+        <div className="flex flex-col gap-4 sm:hidden w-full pt-1">
+          {Array.from({ length: rowCount }, (_, i) => (
+            <div
+              key={i}
+              className="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar gap-3.5 pt-2 pb-2"
+            >
+              {items.slice(i * itemsPerRow, (i + 1) * itemsPerRow).map((item) => (
+                <div key={item.id || item._id} className="snap-start shrink-0 w-[270px]">
+                  <OpportunityCard
+                    opportunity={item}
+                    type={resolveType(item)}
+                    onClick={onCardClick ? () => onCardClick(item) : undefined}
+                  />
+                </div>
+              ))}
+            </div>
+          ))}
+          {isLoadingMore && (
+            <div className="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar gap-3.5 pt-2 pb-2">
+              {Array.from({ length: skeletonCount }).map((_, i) => (
+                <div key={`skeleton-m-${i}`} className="snap-start shrink-0 w-[270px]">
+                  <SkeletonCard />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Desktop View: Grid */}
-      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-6 lg:gap-8 w-full">
+      {/* Desktop View (and Mobile Vertical View when mobileLayout="vertical"): Grid */}
+      <div
+        className={
+          isVerticalMobile
+            ? "grid grid-cols-1 gap-4 pt-1 sm:pt-0 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 sm:gap-6 lg:gap-8 w-full"
+            : "hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-6 lg:gap-8 w-full"
+        }
+      >
         {items.map((item) => (
           <OpportunityCard
             key={item.id || item._id}

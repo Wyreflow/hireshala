@@ -1,3 +1,5 @@
+export { HIRING_MODEL_OPTIONS, HIRING_MODEL_LABELS } from "../../../constants/managedHiring";
+
 export const STATUS_OPTIONS = [
   { value: "NEW", label: "New" },
   { value: "CONTACTED", label: "Contacted" },

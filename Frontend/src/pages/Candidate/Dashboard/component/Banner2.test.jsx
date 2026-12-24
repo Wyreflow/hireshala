@@ -75,21 +75,27 @@ describe("Banner2 (Internship Program)", () => {
   });
 
   describe("selection timeline", () => {
-    it("defaults to 30 days when no program data exists", () => {
+    it("defaults to 100 days when no program data exists", () => {
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 30 Days/)).toBeInTheDocument();
+      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
     });
 
-    it("uses selectionTimeline from program data", () => {
+    it("enforces the 100-day minimum when program data is below it", () => {
       setProgram({ selectionTimeline: 45 });
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 45 Days/)).toBeInTheDocument();
+      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
     });
 
-    it("falls back to 30 when selectionTimeline is falsy", () => {
+    it("falls back to 100 when selectionTimeline is falsy", () => {
       setProgram({ selectionTimeline: 0 });
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 30 Days/)).toBeInTheDocument();
+      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
+    });
+
+    it("uses a configured timeline above 100 days", () => {
+      setProgram({ selectionTimeline: 120 });
+      render(<Banner2 />);
+      expect(screen.getByText(/Internship within 120 Days/)).toBeInTheDocument();
     });
   });
 

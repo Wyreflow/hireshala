@@ -1,7 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
+import { isRequestCanceled } from "../../../../utils/error/errorHandler";
 
 import {
   getRecruiterPostedJobs,
@@ -25,7 +29,8 @@ import RecentOpportunities from "./RecentOpportunities";
 import ConfirmationModal from "./ConfirmationModal";
 import usePostingQuota from "../../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
-import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
+import { useMountedRef } from "../../../../hooks/useMountedRef";
+import { useVisibilityOpportunitySync } from "../../../../hooks/useVisibilityOpportunitySync";
 
 import {
   parseLocationString,
@@ -98,16 +103,33 @@ const buildDashboardStats = (opportunities, appStats, dashboardStats) => ({
   deletedOpportunities: dashboardStats?.deletedOpportunities ?? 0,
 });
 
-const RecruiterDashboard = () => {
+const StandardRecruiterQuotaBanner = ({ basePath }) => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const basePath = getRecruiterBasePath(location.pathname);
   const postingQuota = usePostingQuota();
   const { paidJobPost } = useProgramPricing();
 
   const dynamicPaidPrice = paidJobPost?.price
     ? `₹${Number(paidJobPost.price).toLocaleString("en-IN")}`
     : postingQuota.paidPrice || "₹2,999";
+
+  return (
+    <FreePlanUsageCard
+      used={postingQuota.used}
+      total={postingQuota.total}
+      paidPrice={dynamicPaidPrice}
+      planType={postingQuota.planType}
+      isQuotaDisabled={postingQuota.isQuotaDisabled}
+      disabledNote={postingQuota.disabledNote}
+      onPaidPostClick={() => navigate(`${basePath}/post-job`, { state: { plan: "starter" } })}
+    />
+  );
+};
+
+const RecruiterDashboard = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
 
   // Opportunities are sourced from the backend only
   const [opportunities, setOpportunities] = useState([]);
@@ -127,7 +149,27 @@ const RecruiterDashboard = () => {
   const [isModalLoading, setIsModalLoading] = useState(false);
 
   // Fetch real recruiter data
+  const mountedRef = useMountedRef();
+  const controllerRef = useRef(null);
+  const requestIdRef = useRef(0);
+  const silentInFlightRef = useRef(false);
+
+  useEffect(() => () => {
+    controllerRef.current?.abort();
+  }, []);
+
   const fetchDashboardData = useCallback(async (isManual = false, { silent = false } = {}) => {
+    if (silent && silentInFlightRef.current) return;
+    if (silent) {
+      silentInFlightRef.current = true;
+    } else {
+      controllerRef.current?.abort();
+    }
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
+
     try {
       if (isManual) {
         setIsRefreshing(true);
@@ -136,11 +178,16 @@ const RecruiterDashboard = () => {
       }
 
       const results = await Promise.allSettled([
-        getRecruiterPostedJobs({ limit: 20 }),
-        getRecruiterPostedInternships({ limit: 20 }),
-        getRecruiterApplicationStats(),
-        RecruiterDashboardStats(),
+        getRecruiterPostedJobs({ limit: 20 }, { signal: controller.signal }),
+        getRecruiterPostedInternships({ limit: 20 }, { signal: controller.signal }),
+        getRecruiterApplicationStats({}, { signal: controller.signal }),
+        isManagedPortal
+          ? Promise.resolve(null)
+          : RecruiterDashboardStats({ signal: controller.signal }),
       ]);
+      if (!mountedRef.current || controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
       const jobs = extractList(results[0], "jobs");
       const internships = extractList(results[1], "internships");
       const opportunities = [
@@ -161,6 +208,9 @@ const RecruiterDashboard = () => {
         toast.success("Dashboard data updated");
       }
     } catch (error) {
+      if (isRequestCanceled(error) || controller.signal.aborted || !mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error("Dashboard fetch error:", error);
       setOpportunities([]);
       setStats({
@@ -174,35 +224,22 @@ const RecruiterDashboard = () => {
         toast.error("Failed to refresh data");
       }
     } finally {
-      setLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async load
-    void fetchDashboardData(false);
-
-    const unsubscribe = subscribeOpportunityRemoved(() => {
-      void fetchDashboardData(false, { silent: true });
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void fetchDashboardData(false, { silent: true });
+      if (silent) {
+        silentInFlightRef.current = false;
       }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    return () => {
-      unsubscribe();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (mountedRef.current && !controller.signal.aborted && requestId === requestIdRef.current) {
+        setLoading(false);
+        setIsRefreshing(false);
       }
-    };
-  }, [fetchDashboardData]);
+    }
+  }, [isManagedPortal, mountedRef]);
+
+  const syncDashboard = useCallback(
+    (opts) => fetchDashboardData(false, opts),
+    [fetchDashboardData]
+  );
+
+  useVisibilityOpportunitySync(syncDashboard);
 
   // Handlers
   const handleApplicationsClick = useCallback(
@@ -374,25 +411,17 @@ const RecruiterDashboard = () => {
         isRefreshing={isRefreshing}
       />
 
-      {/* 2. Enterprise Verification Banner */}
-      <VerificationBanner />
+      {/* 2. Enterprise Verification Banner (Standard Recruiter Portal only) */}
+      {!isManagedPortal && <VerificationBanner />}
 
       {/* Admin-deleted and rejected posts banners with reasons */}
       <OpportunityModerationBanners items={opportunities} basePath={basePath} />
 
-      {/* 3. Top 4 Stats Cards */}
+      {/* 3. Top Stats Cards */}
       <DashboardStats stats={stats} loading={loading} />
 
-      {/* 4. Free Plan Monthly Usage Banner */}
-      <FreePlanUsageCard
-        used={postingQuota.used}
-        total={postingQuota.total}
-        paidPrice={dynamicPaidPrice}
-        planType={postingQuota.planType}
-        isQuotaDisabled={postingQuota.isQuotaDisabled}
-        disabledNote={postingQuota.disabledNote}
-        onPaidPostClick={() => navigate(`${basePath}/post-job`, { state: { plan: "starter" } })}
-      />
+      {/* 4. Free Plan Monthly Usage Banner (Excluded in Manage Hiring portal) */}
+      {!isManagedPortal && <StandardRecruiterQuotaBanner basePath={basePath} />}
 
       {/* 5. Recent Jobs & Internships List (Full Width Clean Layout) */}
       <div id="recent-opportunities-section">

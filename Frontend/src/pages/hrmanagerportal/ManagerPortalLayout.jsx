@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import SuspenseOutlet from '../../components/Common_ui/SuspenseOutlet';
+import RouteErrorBoundary from '../../components/Common_ui/RouteErrorBoundary';
 import {
   Menu,
   ChevronDown,
@@ -25,7 +26,7 @@ import {
 import UserAvatar from '../../components/Common_ui/Avatar/UserAvatar';
 import { clearAuthStorage } from '../../utils/helper/storageHelper';
 import { tokenStorage } from '../../utils/helper/tokenStorage';
-import hireshalaLogo from '../../assets/icons/Company/hireshala_logo.svg';
+import hireshalaLogo from '../../assets/webp/hireshala_logo.webp';
 import bellIcon from '../../assets/icons/bell.svg';
 import profileImg from '../../assets/images/male avatar.svg';
 
@@ -90,6 +91,7 @@ const getStoredManager = () => {
  */
 export default function ManagedHiringPortalLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
@@ -479,7 +481,13 @@ export default function ManagedHiringPortalLayout() {
           className="flex-1 w-full h-full p-4 sm:p-6 lg:p-7 overflow-y-auto overflow-x-hidden"
         >
           <div className="max-w-[1400px] w-full mx-auto">
-            <SuspenseOutlet className="flex min-h-[350px] w-full items-center justify-center" />
+            <RouteErrorBoundary
+              resetKey={location.pathname}
+              fullScreen={false}
+              scope="ManagerPortal"
+            >
+              <SuspenseOutlet className="flex min-h-[350px] w-full items-center justify-center" />
+            </RouteErrorBoundary>
           </div>
         </main>
       </div>

@@ -13,7 +13,8 @@ function resolveModalQuotaState(
     appsPerPost,
   },
   quota,
-  paidJobPost
+  paidJobPost,
+  freeJobPost
 ) {
   const starterPriceDisplay = paidJobPost?.price
     ? `₹${Number(paidJobPost.price).toLocaleString("en-IN")}`
@@ -27,12 +28,21 @@ function resolveModalQuotaState(
     remainingCount !== undefined
       ? remainingCount
       : (quota.remaining ?? Math.max(0, totalLimit - used));
-  const quotaDisabled = Boolean(isQuotaDisabled ?? quota.isQuotaDisabled);
-  const resolvedDisabledNote = disabledNote ?? quota.disabledNote ?? "";
+  const isFreeServiceOff = quota.planType !== "Custom" && freeJobPost?.isActive === false;
+  const quotaDisabled = Boolean(isQuotaDisabled ?? quota.isQuotaDisabled) || isFreeServiceOff;
+  const resolvedDisabledNote =
+    (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ??
+    disabledNote ??
+    quota.disabledNote ??
+    "";
   const resolvedAppsPerPost = appsPerPost ?? quota.appsPerPost ?? 50;
   const isUnlimitedApps =
     String(resolvedAppsPerPost).toLowerCase() === "unlimited";
   const isFreeDisabled = quotaDisabled || used >= totalLimit || remaining <= 0;
+  const isStarterDisabled = paidJobPost?.isActive === false;
+  const starterDisabledNote =
+    paidJobPost?.disabledDescription ||
+    "Starter job posting is currently unavailable.";
 
   return {
     starterPriceDisplay,
@@ -46,6 +56,8 @@ function resolveModalQuotaState(
     resolvedAppsPerPost,
     isUnlimitedApps,
     isFreeDisabled,
+    isStarterDisabled,
+    starterDisabledNote,
   };
 }
 
@@ -203,7 +215,7 @@ const PublishingPlanModal = ({
   selectedPlan = "free",
 }) => {
   const quota = usePostingQuota();
-  const { paidJobPost } = useProgramPricing();
+  const { freeJobPost, paidJobPost } = useProgramPricing();
 
   if (!isOpen) return null;
 
@@ -218,7 +230,8 @@ const PublishingPlanModal = ({
       appsPerPost,
     },
     quota,
-    paidJobPost
+    paidJobPost,
+    freeJobPost
   );
 
   const {
@@ -230,18 +243,26 @@ const PublishingPlanModal = ({
     quotaDisabled,
     resolvedDisabledNote,
     isFreeDisabled,
+    isStarterDisabled,
+    starterDisabledNote,
   } = state;
 
   const getPlanCardClass = () => {
+    if (isStarterDisabled) {
+      return "bg-slate-50/70 border border-dashed border-slate-300 opacity-75";
+    }
     if (isFreeDisabled || selectedPlan === "premium") {
       return "bg-white border-2 border-[#1D61E7] shadow-sm ring-2 ring-blue-50";
     }
     return "bg-white border border-[#1D61E7] shadow-2xs";
   };
 
-  const disabledHeaderText = quotaDisabled
-    ? `${resolvedDisabledNote || "Free posting is currently disabled for your account"}. Choose Per ${typeLabel} Post to publish.`
-    : `Monthly free limit reached (${totalLimit}/${totalLimit}). Choose Per ${typeLabel} Post to publish.`;
+  const disabledHeaderText =
+    isFreeDisabled && isStarterDisabled
+      ? "Posting is currently unavailable. Both Free and Starter plans are disabled by admin."
+      : quotaDisabled
+      ? `${resolvedDisabledNote || "Free posting is currently disabled for your account"}. Choose Per ${typeLabel} Post to publish.`
+      : `Monthly free limit reached (${totalLimit}/${totalLimit}). Choose Per ${typeLabel} Post to publish.`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150 font-inter">
@@ -307,9 +328,9 @@ const PublishingPlanModal = ({
             className={`relative rounded-xl p-4 sm:p-4.5 flex flex-col justify-between transition-all ${getPlanCardClass()}`}
           >
             {/* Top-Right Badge */}
-            <div className="absolute -top-2.5 right-4 bg-[#1D61E7] text-white text-[9.5px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-2xs flex items-center gap-1">
+            <div className={`absolute -top-2.5 right-4 text-white text-[9.5px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-2xs flex items-center gap-1 ${isStarterDisabled ? "bg-rose-600" : "bg-[#1D61E7]"}`}>
               <Zap size={9} className="fill-white" />
-              <span>{isFreeDisabled ? "Available" : "Recommended"}</span>
+              <span>{isStarterDisabled ? "Unavailable" : isFreeDisabled ? "Available" : "Recommended"}</span>
             </div>
 
             <div>
@@ -370,15 +391,23 @@ const PublishingPlanModal = ({
             <div className="pt-2 border-t border-slate-100 mt-1">
               <button
                 type="button"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isStarterDisabled}
                 onClick={() => onSelectPlan("premium")}
-                className="w-full h-9 px-3 rounded-lg bg-[#1D61E7] hover:bg-blue-700 text-white font-semibold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 disabled:opacity-50 text-center"
+                className={`w-full h-9 px-3 rounded-lg font-semibold text-xs transition-all flex items-center justify-center gap-1.5 text-center ${
+                  isStarterDisabled
+                    ? "bg-slate-200 text-slate-500 cursor-not-allowed"
+                    : "bg-[#1D61E7] hover:bg-blue-700 text-white shadow-xs cursor-pointer active:scale-98 disabled:opacity-50"
+                }`}
               >
-                <span>Choose Per {isJob ? "Job" : "Internship"} Post ({starterPriceDisplay})</span>
-                <ArrowRight size={13} />
+                <span>
+                  {isStarterDisabled
+                    ? "Starter Plan Unavailable"
+                    : `Choose Per ${isJob ? "Job" : "Internship"} Post (${starterPriceDisplay})`}
+                </span>
+                {!isStarterDisabled && <ArrowRight size={13} />}
               </button>
               <p className="text-center text-[10px] text-slate-400 mt-1">
-                Taxes shown before payment
+                {isStarterDisabled ? starterDisabledNote : "Taxes shown before payment"}
               </p>
             </div>
           </div>

@@ -88,18 +88,20 @@ async function companyLogoUpload(id, logoFile) {
   }
 }
 
-async function getRecruiterPlans() {
+async function getRecruiterPlans(config = {}) {
   try {
-    const response = await PrivateApi.get("/recruiter/plans");
+    const requestConfig = config?.signal ? { signal: config.signal } : undefined;
+    const response = await PrivateApi.get("/recruiter/plans", requestConfig);
     return ApiResponseMessage.success(response.data);
   } catch (error_) {
     return ApiResponseMessage.err(error_);
   }
 }
 
-async function getRecruiterQuota() {
+async function getRecruiterQuota(config = {}) {
   try {
-    const response = await PrivateApi.get("/recruiter/quota");
+    const requestConfig = config?.signal ? { signal: config.signal } : undefined;
+    const response = await PrivateApi.get("/recruiter/quota", requestConfig);
     return ApiResponseMessage.success(response.data);
   } catch (error_) {
     return ApiResponseMessage.err(error_);

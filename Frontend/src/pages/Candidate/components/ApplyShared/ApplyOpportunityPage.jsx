@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 
 import ResumeUpload from "./ResumeUpload";
@@ -10,7 +10,9 @@ import { createApplication } from "../../../../services/candidate/applicationSer
 import { getCandidateProfile } from "../../../../services/candidate/candidateServices";
 import { rememberSubmittedApplicationSnapshot } from "../../Applications/utils/applicationStatus";
 
-import ConfirmManagedHiringModal from "../../../../components/Common_ui/Modal/ConfirmManagedHiringModal";
+const ConfirmManagedHiringModal = lazy(() =>
+  import("../../../../components/Common_ui/Modal/ConfirmManagedHiringModal"),
+);
 
 const isMongoId = (id) => Boolean(id && /^[0-9a-fA-F]{24}$/.test(String(id)));
 
@@ -285,13 +287,17 @@ const isManagedHiring =
         formattedDate={formattedDate}
       />
 
-      <ConfirmManagedHiringModal
-        isOpen={isConfirmManagedOpen}
-        onClose={() => setIsConfirmManagedOpen(false)}
-        opportunity={data || infoCard}
-        opportunityType={String(type || "").toLowerCase() === "job" ? "JOB" : "INTERNSHIP"}
-        onConfirmSuccess={executeApplicationSubmission}
-      />
+      {isConfirmManagedOpen && (
+        <Suspense fallback={null}>
+          <ConfirmManagedHiringModal
+            isOpen={isConfirmManagedOpen}
+            onClose={() => setIsConfirmManagedOpen(false)}
+            opportunity={data || infoCard}
+            opportunityType={String(type || "").toLowerCase() === "job" ? "JOB" : "INTERNSHIP"}
+            onConfirmSuccess={executeApplicationSubmission}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

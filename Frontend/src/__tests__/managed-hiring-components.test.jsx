@@ -96,10 +96,11 @@ const rawEnquiry = {
   },
   hiring: {
     hiringType: ["FULL_TIME"],
+    hiringModel: "PERMANENT_RECRUITMENT",
     jobRole: "Engineer",
     numberOfOpenings: 5,
-    jobLocation: ["REMOTE"],
-    experienceRequired: "2-5_YEARS",
+    jobLocation: ["Pune/hybrid"],
+    experienceRequired: "3 years in React.js",
     salaryRange: "10-15 LPA",
     expectedTimeline: "WITHIN_30_DAYS",
     jobDetails: "Hiring engineers",
@@ -119,11 +120,12 @@ const row = {
   enquiryDate: "20-11-2026",
   hiringTypes: ["Full-time"],
   hiringType: "Full-time",
+  hiringModel: "Permanent Recruitment – 12%",
   candidateType: "Fresher",
   jobRole: "Engineer",
   openings: 5,
-  jobLocation: "Remote",
-  experienceRequired: "2–5 years",
+  jobLocation: "Pune/hybrid",
+  experienceRequired: "3 years in React.js",
   salaryRange: "10-15 LPA",
   timeline: "Within 30 days",
   status: "NEW",
@@ -270,6 +272,9 @@ describe("managed hiring detail modal", () => {
     );
 
     expect(screen.getAllByText("Acme Corp").length).toBeGreaterThan(0);
+    expect(screen.getByText("Permanent Recruitment – 12%")).toBeInTheDocument();
+    expect(screen.getByText("Pune/hybrid")).toBeInTheDocument();
+    expect(screen.getByText("3 years in React.js")).toBeInTheDocument();
     expect(screen.getByText("acme.test")).toBeInTheDocument();
     expect(screen.getByText("Details unavailable")).toBeInTheDocument();
 
@@ -301,6 +306,7 @@ describe("managed hiring enquiries page", () => {
 
     expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
     expect(screen.getAllByText("Full-time").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("table")).getByText("Pune/hybrid")).toBeInTheDocument();
     expect(
       screen.getByText(
         (_, node) =>
@@ -484,31 +490,31 @@ describe("premium hr recruiter PostOpportunity", () => {
     expect(getJobs).toHaveBeenCalledWith({ page: 1, limit: 50 });
     expect(getInternships).toHaveBeenCalledWith({ page: 1, limit: 50 });
 
-    const table = within(screen.getByRole("table"));
+    const filterCases = [
+      ["Filter by opportunity type", "Internships", ["UI/UX Intern"], ["Senior Frontend Engineer"]],
+      ["Filter by opportunity type", "Jobs", ["Senior Frontend Engineer"], ["UI/UX Intern"]],
+      ["Filter by status", "Active", ["Senior Frontend Engineer"], ["Draft Backend Engineer"]],
+      ["Filter by status", "Closed", [], ["Senior Frontend Engineer"]],
+    ];
 
-    // Select "Internships" from dropdown -> client-side filter only, no status="Internships" API call
-    fireEvent.click(screen.getByRole("button", { name: "All Opportunities" }));
-    fireEvent.click(screen.getByRole("button", { name: "Internships" }));
-    expect(table.queryByText("Senior Frontend Engineer")).not.toBeInTheDocument();
-    expect(table.getByText("UI/UX Intern")).toBeInTheDocument();
+    for (const [label, value, expectedVisible, expectedHidden] of filterCases) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      await waitFor(() => {
+        const currentTable = within(screen.getByRole("table"));
+        expectedVisible.forEach((text) =>
+          expect(currentTable.getByText(text)).toBeInTheDocument()
+        );
+        expectedHidden.forEach((text) =>
+          expect(currentTable.queryByText(text)).not.toBeInTheDocument()
+        );
+      });
+    }
 
-    // Select "Jobs" from dropdown -> client-side filter only, no status="Jobs" API call
-    fireEvent.click(screen.getByRole("button", { name: "Internships" }));
-    fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
-    expect(table.getByText("Senior Frontend Engineer")).toBeInTheDocument();
-    expect(table.queryByText("UI/UX Intern")).not.toBeInTheDocument();
-
-    // Select "Active" and "Closed" from dropdown -> no status="Active" / status="CLOSED" API calls
-    fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
-    fireEvent.click(screen.getByRole("button", { name: "Active" }));
-    expect(table.getByText("Senior Frontend Engineer")).toBeInTheDocument();
-    expect(table.queryByText("Draft Backend Engineer")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Active" }));
-    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
-    expect(table.queryByText("Senior Frontend Engineer")).not.toBeInTheDocument();
-
-    expect(getJobs).toHaveBeenCalledTimes(1);
-    expect(getInternships).toHaveBeenCalledTimes(1);
+    const invalidStatus = expect.objectContaining({
+      status: expect.stringMatching(/Internships|Jobs|Active/i),
+    });
+    [getJobs, getInternships].forEach((mockFn) => {
+      expect(mockFn).not.toHaveBeenCalledWith(invalidStatus);
+    });
   });
 });

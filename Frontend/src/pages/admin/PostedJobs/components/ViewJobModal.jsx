@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { normalizeResponsibilities } from '../../../../components/Common_ui/RichTextContent';
+import { normalizeResponsibilities } from '../../../../components/Common_ui/richTextUtils';
 import OpportunityViewModal from '../../../../components/admin/common/OpportunityViewModal';
 import { getExpiredDeadlineNote } from '../../../../components/admin/common/opportunityStatusTabs';
 import useAdminApplicants from '../../../../hooks/useAdminApplicants';
 import { getAdminJobApplicants } from '../../../../services/admin/admin-jobs';
+import { resolveRecruiterDisplay } from '../../../../utils/helper/adminMapperUtils';
 
 export default function ViewJobModal({
   isOpen,
@@ -52,16 +53,7 @@ export default function ViewJobModal({
   const company = job.company || 'Company';
   const postedDate = job.postedDate || '28 Oct 2026';
   const recruiterName = job.recruiter?.name || job.recruiterName || 'Recruiter';
-  const isManaged = Boolean(
-    job.isManaged ||
-    job.isManagedRecruiter ||
-    job.recruiter?.isManaged ||
-    (job.recruiterRole && job.recruiterRole.toLowerCase().includes('managed')) ||
-    (job.recruiter?.role && job.recruiter?.role.toLowerCase().includes('managed')) ||
-    (job.recruiterID && String(job.recruiterID).toUpperCase().includes('HSMR')) ||
-    (job.recruiter?.id && String(job.recruiter?.id).toUpperCase().includes('HSMR'))
-  );
-  const recruiterID = job.recruiterID || job.recruiter?.id || (isManaged ? 'HSMR01' : 'HSR01');
+  const recruiterID = resolveRecruiterDisplay(job, undefined, { checkRole: true });
   const experience = job.experience || '1-3 Years';
   const formatLoc = (loc) => {
     if (!loc) return 'Remote';
@@ -93,21 +85,15 @@ export default function ViewJobModal({
     job.about ||
     'Drive end-to-end design, implementation, and enhancement of scalable production systems and client-facing platforms.';
 
-  const whoCanApply =
-    job.whoCanApply ||
-    'Graduates or experienced professionals with strong computer science foundations and relevant technical expertise.';
+  const whoCanApply = job.whoCanApply || 'Not specified';
 
   const skills = Array.isArray(job.skillsRequired)
     ? job.skillsRequired.join(', ')
-    : (job.skills || 'React, Node.js, SQL, Problem Solving, System Design');
+    : (job.skills || 'Not specified');
 
-  const perks =
-    job.perks ||
-    'Health insurance coverage, flexible work hours, annual performance bonus, and learning allowance.';
+  const perks = job.perks || 'Not specified';
 
-  const additionalInfo =
-    job.additionalInfo ||
-    'Candidates are encouraged to link their GitHub, portfolio, or past live projects.';
+  const additionalInfo = job.additionalInfo || 'Not specified';
 
   const detailCards = [
     { label: 'Job Title', value: title },

@@ -13,6 +13,14 @@ import CollegeEnquiriesTable from "./components/CollegeEnquiriesTable";
 import CollegeDetailModal from "./components/CollegeDetailModal";
 import CollegeEnquiryModal from "./components/CollegeEnquiryModal";
 import {
+  applyEnquiryStatusChange,
+  calculatePendingDays,
+  COLLEGE_TPO_TERMINAL_STATUSES,
+  formatPendingDays,
+  PENDING_DAYS_SORT_VALUES,
+  sortByPendingDays,
+} from "../../../utils/helper/enquiryPendingDays";
+import {
   getAllCollegeEnquiries,
   updateCollegeEnquiry,
 } from "../../../services/college/collegeEnquiry";
@@ -39,34 +47,42 @@ const normalizeEnquiryStatus = (status) => {
   return ENQUIRY_STATUS_LABELS[statusKey] ?? status;
 };
 
-const normalizeCollegeEnquiry = (item) => ({
-  ...item,
-  id: item.id ?? item._id,
-  status: normalizeEnquiryStatus(item.status),
-  notes: item.internalNotes ?? item.notes ?? "",
+const normalizeCollegeEnquiry = (item) => {
+  const status = normalizeEnquiryStatus(item.status);
+  return {
+    ...item,
+    id: item.id ?? item._id,
+    status,
+    resolvedAt: item.resolvedAt || null,
+    pendingDays: calculatePendingDays(
+      { ...item, status },
+      { terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES }
+    ),
+    notes: item.internalNotes ?? item.notes ?? "",
 
-  // Contact numbers
-  collegeContact:
-    item.collegeContactNumber ?? item.collegeContact ?? "",
+    // Contact numbers
+    collegeContact:
+      item.collegeContactNumber ?? item.collegeContact ?? "",
 
-  tpoContact:
-    item.tpoContactNumber ?? item.tpoContact ?? "",
+    tpoContact:
+      item.tpoContactNumber ?? item.tpoContact ?? "",
 
-  coordinatorContact:
-    item.coordinatorContactNumber ?? item.coordinatorContact ?? "",
+    coordinatorContact:
+      item.coordinatorContactNumber ?? item.coordinatorContact ?? "",
 
-  // Student counts
-  placementStrength:
-    item.studentsReadyForPlacement ?? item.placementStrength ?? "",
+    // Student counts
+    placementStrength:
+      item.studentsReadyForPlacement ?? item.placementStrength ?? "",
 
-  internshipStrength:
-    item.studentsReadyForInternship ?? item.internshipStrength ?? "",
+    internshipStrength:
+      item.studentsReadyForInternship ?? item.internshipStrength ?? "",
 
-  // Ensure requirements are always an array
-  requirements: Array.isArray(item.requirements)
-    ? item.requirements
-    : [],
-});
+    // Ensure requirements are always an array
+    requirements: Array.isArray(item.requirements)
+      ? item.requirements
+      : [],
+  };
+};
 
 const extractEnquiriesPayload = (data) => {
   const result = data?.data?.enquiries || data?.enquiries || data?.data || [];
@@ -140,6 +156,9 @@ export default function CollegeEnquiries() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [requirementFilter, setRequirementFilter] = useState("All");
   const [stateFilter, setStateFilter] = useState("All");
+  const [pendingDaysSort, setPendingDaysSort] = useState(
+    PENDING_DAYS_SORT_VALUES.DEFAULT
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const requirementsList = useMemo(
@@ -162,7 +181,7 @@ export default function CollegeEnquiries() {
 
   // Filtered enquiries
   const filteredEnquiries = useMemo(() => {
-    return enquiries.filter((item) => {
+    const filtered = enquiries.filter((item) => {
       if (search.trim()) {
         const query = search.trim().toLowerCase();
         const searchableValues = [
@@ -209,7 +228,11 @@ export default function CollegeEnquiries() {
 
       return true;
     });
-  }, [enquiries, search, statusFilter, requirementFilter, stateFilter]);
+
+    return sortByPendingDays(filtered, pendingDaysSort, {
+      terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES,
+    });
+  }, [enquiries, search, statusFilter, requirementFilter, stateFilter, pendingDaysSort]);
 
   // Handlers
   const handleOpenDetailModal = useCallback((enquiry) => {
@@ -252,15 +275,16 @@ export default function CollegeEnquiries() {
     }
 
     setEnquiries((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-            ...item,
-            status: normalizeEnquiryStatus(updatedEnquiry.status),
-            notes: updatedEnquiry.internalNotes ?? item.notes,
-          }
-          : item
-      )
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextStatus = normalizeEnquiryStatus(updatedEnquiry.status);
+        return {
+          ...applyEnquiryStatusChange(item, nextStatus, updatedEnquiry, {
+            terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES,
+          }),
+          notes: updatedEnquiry.internalNotes ?? item.notes,
+        };
+      })
     );
   }, []);
 
@@ -282,6 +306,11 @@ const handleRequirementFilterChange = useCallback((value) => {
 
 const handleStateFilterChange = useCallback((value) => {
   setStateFilter(value);
+  setCurrentPage(1);
+}, []);
+
+const handlePendingDaysSortChange = useCallback((value) => {
+  setPendingDaysSort(value);
   setCurrentPage(1);
 }, []);
 
@@ -312,6 +341,7 @@ const handleRowsPerPageChange = useCallback((newSize) => {
       "Internship Strength",
       "Requirements",
       "Submitted Date",
+      "Pending Days",
       "Status",
       "Notes",
     ];
@@ -330,6 +360,11 @@ const handleRowsPerPageChange = useCallback((newSize) => {
       e.internshipStrength,
       e.requirements.join(", "),
       e.submittedDate,
+      formatPendingDays(
+        calculatePendingDays(e, {
+          terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES,
+        })
+      ),
       e.status,
       e.notes || "",
     ]);
@@ -382,6 +417,8 @@ const handleRowsPerPageChange = useCallback((newSize) => {
         onRequirementFilterChange={handleRequirementFilterChange}
         stateFilter={stateFilter}
         onStateFilterChange={handleStateFilterChange}
+        pendingDaysSort={pendingDaysSort}
+        onPendingDaysSortChange={handlePendingDaysSortChange}
         states={statesList}
         requirements={requirementsList}
         onViewDetails={handleOpenDetailModal}

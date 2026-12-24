@@ -82,10 +82,17 @@ const formatStatusLabel = (status) => {
 };
 
 const mapRecruiterDetails = (data = {}) => ({
-  recruiterId: data._id || data.recruiterId || data.uniqueId || "",
+  recruiterId:
+    data.managedHiringHrId ||
+    data.uniqueId ||
+    data.recruiterUniqueId ||
+    data.recruiterId ||
+    data._id ||
+    "",
   role: data.role || "",
   accountType: formatStatusLabel(data.accountType) || "Recruiter",
   accountStatus: data.accountStatus || "",
+  rejectionReason: data.rejectionReason || "",
   isCompanyVerified: Boolean(data.isCompanyVerified),
   isManagedHiring: Boolean(
     data.isManagedHiring ||
@@ -219,6 +226,24 @@ const RecruiterProfile = () => {
     };
 
     void fetchData();
+
+    let lastSyncAt = Date.now();
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncAt < 5000) return;
+      lastSyncAt = now;
+      void fetchData();
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
   }, [isManagedPortal]);
 
   const handleEditRecruiterDetails = () => {
@@ -241,6 +266,10 @@ const RecruiterProfile = () => {
   const recruiter = profileData.recruiterDetails;
   const company = profileData.companyDetails;
   const isManagedRecruiter = isManagedPortal || recruiter.isManagedHiring;
+  const isCompanyLocked = Boolean(
+    !isManagedRecruiter &&
+      String(recruiter.accountStatus || "").toLowerCase() === "approved"
+  );
   const isVerified =
     recruiter.accountStatus === "approved" ||
     recruiter.isCompanyVerified ||
@@ -263,11 +292,15 @@ const RecruiterProfile = () => {
             ? "View and manage your recruiter account information."
             : "View and manage your recruiter account and company information."
         }
-        action={{
-          onClick: handleEditRecruiterDetails,
-          label: "Edit Profile",
-          icon: Pencil,
-        }}
+        action={
+          isManagedRecruiter
+            ? undefined
+            : {
+                onClick: handleEditRecruiterDetails,
+                label: "Edit Profile",
+                icon: Pencil,
+              }
+        }
       />
 
       {/* Error Message */}
@@ -291,7 +324,7 @@ const RecruiterProfile = () => {
             verificationLabel={verificationLabel}
             isVerified={isVerified}
             showVerification={!isManagedRecruiter}
-            onEdit={handleEditRecruiterDetails}
+            onEdit={isManagedRecruiter ? undefined : handleEditRecruiterDetails}
           />
 
           {/* 2-Column Grid Layout */}
@@ -300,6 +333,7 @@ const RecruiterProfile = () => {
             <div className="lg:col-span-7 flex flex-col gap-6">
               <RecruiterDetails
                 data={profileData.recruiterDetails}
+                isManagedRecruiter={isManagedRecruiter}
               />
 
               {!isManagedRecruiter && (
@@ -312,11 +346,14 @@ const RecruiterProfile = () => {
                 <ProfileVerificationCard
                   recruiterCompletion={recruiter.profileCompletion}
                   companyCompletion={recruiter.companyCompletion}
+                  accountStatus={recruiter.accountStatus}
+                  rejectionReason={recruiter.rejectionReason}
                   accountStatusLabel={accountStatusLabel}
                   verificationLabel={verificationLabel}
                   canPostOpportunities={recruiter.canPostOpportunities}
                   onEditRecruiter={handleEditRecruiterDetails}
-                  onEditCompany={handleEditCompanyDetails}
+                  onEditCompany={isCompanyLocked ? undefined : handleEditCompanyDetails}
+                  onUpdateDetails={handleEditRecruiterDetails}
                 />
               )}
             </div>
@@ -326,7 +363,7 @@ const RecruiterProfile = () => {
               {!isManagedRecruiter && (
                 <CompanyDetails
                   data={profileData.companyDetails}
-                  onEdit={handleEditCompanyDetails}
+                  onEdit={isCompanyLocked ? undefined : handleEditCompanyDetails}
                 />
               )}
 

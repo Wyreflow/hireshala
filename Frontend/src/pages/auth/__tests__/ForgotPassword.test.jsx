@@ -277,4 +277,52 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("allows a Google-authenticated candidate to create a password via email OTP in ForgotPassword", async () => {
+    mockPost
+      .mockResolvedValueOnce({ data: { message: "Password reset OTP sent successfully" } })
+      .mockResolvedValueOnce({ data: { message: "OTP verified successfully" } })
+      .mockResolvedValueOnce({ data: { message: "Password reset successfully" } });
+
+    const onClose = vi.fn();
+    render(<ForgotPassword portal="candidate" onClose={onClose} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Enter your registered email address"),
+      { target: { value: "google.candidate@gmail.com" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send Otp" }));
+
+    await waitFor(() => {
+      expect(mockPost).toHaveBeenNthCalledWith(
+        1,
+        "/auth/forgot-password",
+        { email: "google.candidate@gmail.com", portal: "candidate" },
+        { suppressErrorToast: true },
+      );
+    });
+
+    for (let i = 0; i < 6; i += 1) {
+      fireEvent.change(document.getElementById(`otp-${i}`), {
+        target: { value: String(i + 1) },
+      });
+    }
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Verified ✓" })).toBeInTheDocument();
+    });
+
+    fireEvent.change(document.getElementById("new-password"), {
+      target: { value: "GooglePass@123" },
+    });
+    fireEvent.change(document.getElementById("confirm-password"), {
+      target: { value: "GooglePass@123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Update Password" }));
+
+    await waitFor(() => {
+      expect(mockToastSuccess).toHaveBeenCalledWith("Password reset successfully");
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
 });

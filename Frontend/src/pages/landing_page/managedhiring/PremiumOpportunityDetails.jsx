@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import OpportunityDetailsLayout from "../../../components/layout/OpportunityDetailsLayout/OpportunityDetailsLayout";
 import { getPublicJobById } from "../../../services/jobs/publicJobService";
@@ -32,14 +32,23 @@ export default function PremiumOpportunityDetails() {
   });
 
   const [isLoading, setIsLoading] = useState(!opportunityData);
+  const hasOpportunityRef = useRef(Boolean(opportunityData));
 
   useEffect(() => {
-    if (!slug) {
-      setIsLoading(false);
-      return;
-    }
+    hasOpportunityRef.current = Boolean(opportunityData);
+  }, [opportunityData]);
 
+  useEffect(() => {
     let isMounted = true;
+
+    if (!slug) {
+      void Promise.resolve().then(() => {
+        if (isMounted) setIsLoading(false);
+      });
+      return () => {
+        isMounted = false;
+      };
+    }
 
     const fetchDetails = async () => {
       try {
@@ -85,7 +94,7 @@ export default function PremiumOpportunityDetails() {
           }
         }
       } catch (err) {
-        if (isMounted && !opportunityData) {
+        if (isMounted && !hasOpportunityRef.current) {
           console.error("Error fetching premium opportunity details:", err);
         }
       } finally {

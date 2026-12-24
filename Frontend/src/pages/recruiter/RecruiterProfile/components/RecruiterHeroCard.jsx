@@ -84,16 +84,18 @@ const RecruiterHeroCard = ({
         </div>
 
         {/* Right: Edit Details button */}
-        <div className="shrink-0 self-start sm:self-center">
-          <button
-            type="button"
-            onClick={onEdit}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
-          >
-            <span>Edit Details</span>
-            <ArrowUpRight size={13} className="text-slate-500" />
-          </button>
-        </div>
+        {onEdit && (
+          <div className="shrink-0 self-start sm:self-center">
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
+            >
+              <span>Edit Details</span>
+              <ArrowUpRight size={13} className="text-slate-500" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

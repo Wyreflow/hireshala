@@ -16,6 +16,7 @@ const RecruiterFilters = ({
   status,
   onStatusChange,
   statusOptions = [],
+  allStatusLabel = "All Status",
 }) => {
   return (
     <div className="w-full bg-white rounded-lg border border-slate-200/80 p-2.5 sm:p-3 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-2.5">
@@ -87,11 +88,12 @@ const RecruiterFilters = ({
               <Filter size={13} />
             </div>
             <select
+              aria-label="Status"
               value={status || "All"}
               onChange={(e) => onStatusChange?.(e.target.value)}
               className="w-full sm:w-auto h-8.5 appearance-none bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-medium rounded-md pl-7.5 pr-7.5 transition-all cursor-pointer focus:outline-none focus:border-blue-500"
             >
-              <option value="All">All Status</option>
+              <option value="All">{allStatusLabel}</option>
               {statusOptions.length > 0
                 ? statusOptions.map((opt) => (
                     <option key={opt.value || opt} value={opt.value || opt}>

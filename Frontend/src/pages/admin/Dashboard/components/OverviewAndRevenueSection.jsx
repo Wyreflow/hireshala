@@ -248,6 +248,7 @@ const BusinessModelCard = memo(function BusinessModelCard({ card }) {
 
 function OverviewAndRevenueSection({
   overview,
+  enquirySection = null,
   modelWiseBusiness,
   revenueAnalysis,
   availableMonths = [],
@@ -394,13 +395,15 @@ function OverviewAndRevenueSection({
         </div>
       </section>
 
-      {/* 02. Model-wise Business Overview */}
+      {enquirySection}
+
+      {/* 03. Model-wise Business Overview */}
       <section id="sec-models" className="space-y-5">
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                02. Model-wise Business Overview
+                03. Model-wise Business Overview
               </h2>
               <span
                 id="modelPeriodBadge"
@@ -467,11 +470,11 @@ function OverviewAndRevenueSection({
         </div>
       </section>
 
-      {/* 03. Revenue & Payment Analysis */}
+      {/* 04. Revenue & Payment Analysis */}
       <section id="sec-revenue" className="space-y-4 min-w-0">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900">
-            03.Revenue &amp; Payment Analysis
+            04. Revenue &amp; Payment Analysis
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Successful payments, monthly revenue growth bar graph, and service-wise revenue breakdown

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isCompanyFilled } from "../companyLock";
+import { isCompanyLockedForRecruiter, isCompanyFilled } from "../companyLock";
 
 const filled = {
   officialEmail: "hr@acme.com",
@@ -10,38 +10,28 @@ const filled = {
   fullAddress: "MG Road, Pune",
 };
 
-describe("isCompanyFilled", () => {
-  it("is true when every required detail is present", () => {
-    expect(isCompanyFilled(filled)).toBe(true);
+describe("isCompanyLockedForRecruiter", () => {
+  it("is false before admin approval even when every field is filled", () => {
+    expect(isCompanyLockedForRecruiter(filled)).toBe(false);
+    expect(isCompanyLockedForRecruiter({ ...filled, isCompanyLocked: false })).toBe(false);
+    expect(isCompanyLockedForRecruiter(filled, { accountStatus: "under_review" })).toBe(false);
+    expect(isCompanyLockedForRecruiter(filled, { accountStatus: "on_hold" })).toBe(false);
+    expect(isCompanyLockedForRecruiter(filled, { accountStatus: "rejected" })).toBe(false);
   });
 
-  it("accepts the alias field names the API also returns", () => {
+  it("is true when backend marks isCompanyLocked: true or recruiter is approved", () => {
+    expect(isCompanyLockedForRecruiter({ ...filled, isCompanyLocked: true })).toBe(true);
+    expect(isCompanyLockedForRecruiter(filled, { accountStatus: "approved" })).toBe(true);
+  });
+
+  it("remains false for managed hiring recruiters", () => {
     expect(
-      isCompanyFilled({
-        officeEmail: "hr@acme.com",
-        contactNo: "9876543210",
-        industry: "Technology",
-        companySize: "11-50",
-        location: "Pune",
-        fullAddress: "MG Road",
-      }),
-    ).toBe(true);
+      isCompanyLockedForRecruiter(filled, { accountStatus: "approved", isManagedHiringHr: true })
+    ).toBe(false);
   });
 
-  it("is false for a missing company", () => {
+  it("keeps isCompanyFilled alias compatible", () => {
+    expect(isCompanyFilled({ ...filled, isCompanyLocked: true })).toBe(true);
     expect(isCompanyFilled(null)).toBe(false);
-    expect(isCompanyFilled(undefined)).toBe(false);
-  });
-
-  it.each(["officialEmail", "contactNumber", "industry", "companySize", "headquartersLocation", "fullAddress"])(
-    "is false when %s is empty",
-    (field) => {
-      expect(isCompanyFilled({ ...filled, [field]: "  " })).toBe(false);
-      expect(isCompanyFilled({ ...filled, [field]: undefined })).toBe(false);
-    },
-  );
-
-  it("does not count the signup placeholder number as filled", () => {
-    expect(isCompanyFilled({ ...filled, contactNumber: "0000000000" })).toBe(false);
   });
 });

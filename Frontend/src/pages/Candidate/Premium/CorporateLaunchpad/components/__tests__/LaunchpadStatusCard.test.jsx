@@ -235,6 +235,26 @@ describe("LaunchpadStatusCard", () => {
     expect(screen.getByText("04 Dec 2026")).toBeInTheDocument();
   });
 
+  it("displays the rejection reason beside the Rejected capsule when provided", async () => {
+    getStatus.mockResolvedValue(
+      reply(
+        registered({
+          status: { code: "REJECTED", label: "Rejected" },
+          rejectionReason: "Incomplete portfolio link",
+          history: [
+            { key: "registered", label: "Registered and paid the registration fee", date: null, state: "done" },
+            { key: "decision", label: "Application not approved", date: "2026-12-04T09:00:00.000Z", state: "rejected" },
+          ],
+        })
+      )
+    );
+
+    renderCard();
+
+    expect(await screen.findByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByText("Reason: Incomplete portfolio link")).toBeInTheDocument();
+  });
+
   it("renders nothing for someone who has not registered", async () => {
     getStatus.mockResolvedValue(reply({ registered: false }));
 

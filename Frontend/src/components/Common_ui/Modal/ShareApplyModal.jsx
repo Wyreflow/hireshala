@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import toast from "react-hot-toast";
 import CompanyLogo from "../../../features/internships/components/CompanyLogo";
 import Modal from "./Modal";
@@ -16,6 +17,7 @@ export default function ShareApplyModal({
   isOpen,
   onClose,
 }) {
+  const scheduleTimeout = useSafeTimeout();
   const [copied, setCopied] = useState(false);
 
   const targetItem = item || opportunity || {};
@@ -102,7 +104,7 @@ export default function ShareApplyModal({
       .writeText(resolvedUrl)
       .then(() => {
         setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
+        scheduleTimeout(() => setCopied(false), 2500);
         toast.success("Opportunity link copied to clipboard", {
           duration: 3000,
           style: {
@@ -137,8 +139,7 @@ export default function ShareApplyModal({
           <img
             src={resolvedLogo}
             alt={resolvedCompany}
-            className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0 object-contain border border-slate-100 shadow-2xs"
-          />
+            className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0 object-contain border border-slate-100 shadow-2xs" loading="lazy" decoding="async" />
         ) : (
           <CompanyLogo
             company={resolvedCompany}

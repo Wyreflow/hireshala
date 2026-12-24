@@ -6,15 +6,20 @@ import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
  * Endpoint: GET /api/v1/applications/recruiter/stats
  * @param {Object} params - Optional { jobId, internshipId, applicationType }
  */
-export async function getRecruiterApplicationStats(params = {}) {
+export async function getRecruiterApplicationStats(params = {}, config = {}) {
   try {
     const queryParams = Object.fromEntries(
       Object.entries(params || {}).filter(
         ([, v]) => v !== undefined && v !== null && v !== "" && v !== "All"
       )
     );
-    const config = Object.keys(queryParams).length > 0 ? { params: queryParams } : undefined;
-    const response = await PrivateApi.get("/applications/recruiter/stats", config);
+    const baseConfig = Object.keys(queryParams).length > 0 ? { params: queryParams } : {};
+    const requestConfig = config?.signal
+      ? { ...baseConfig, signal: config.signal }
+      : Object.keys(baseConfig).length > 0
+        ? baseConfig
+        : undefined;
+    const response = await PrivateApi.get("/applications/recruiter/stats", requestConfig);
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);

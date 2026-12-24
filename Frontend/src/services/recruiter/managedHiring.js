@@ -1,6 +1,7 @@
 
 import API from "../../utils/api";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
+import { HIRING_MODEL_VALUE_BY_LABEL } from "../../constants/managedHiring";
 
 const mapValues = (value, mapping) => {
   const values = Array.isArray(value)
@@ -11,6 +12,14 @@ const mapValues = (value, mapping) => {
         .filter(Boolean);
 
   return values.map((item) => mapping[item] || item);
+};
+
+const normalizeJobLocation = (value) => {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item ?? "").trim()).filter(Boolean);
+  }
+  const trimmed = String(value ?? "").trim();
+  return trimmed ? [trimmed] : [];
 };
 
 export async function submitManagedHiring(payload) {
@@ -26,19 +35,6 @@ export async function submitManagedHiring(payload) {
       Fresher: "FRESHER",
       Experienced: "EXPERIENCED",
       Both: "BOTH",
-    };
-
-    const jobLocationMap = {
-      "On-site": "ONSITE",
-      Remote: "REMOTE",
-      Hybrid: "HYBRID",
-    };
-
-    const experienceMap = {
-      "Fresher (0 Years)": "FRESHER",
-      "1-2 Years": "1-2_YEARS",
-      "2-5 Years": "2-5_YEARS",
-      "5+ Years": "5_PLUS_YEARS",
     };
 
     const timelineMap = {
@@ -57,11 +53,13 @@ export async function submitManagedHiring(payload) {
       ...payload,
       companyWebsite: normalizedWebsite,
       hiringType: mapValues(payload.hiringType, hiringTypeMap),
+      hiringModel:
+        HIRING_MODEL_VALUE_BY_LABEL[payload.hiringModel] ||
+        payload.hiringModel ||
+        "",
       candidateType: mapValues(payload.candidateType, candidateTypeMap),
-      jobLocation: mapValues(payload.jobLocation, jobLocationMap),
-      experienceRequired:
-        experienceMap[payload.experienceRequired] ||
-        payload.experienceRequired,
+      jobLocation: normalizeJobLocation(payload.jobLocation),
+      experienceRequired: String(payload.experienceRequired ?? "").trim(),
       expectedHiringTimeline:
         timelineMap[payload.expectedHiringTimeline] ||
         payload.expectedHiringTimeline,

@@ -18,9 +18,12 @@ export async function createInternship(internshipData) {
  * Get internships posted by the authenticated recruiter
  * @param {Object} params - { page, limit, search, status }
  */
-export async function getRecruiterPostedInternships(params = {}) {
+export async function getRecruiterPostedInternships(params = {}, config = {}) {
   try {
-    const response = await PrivateApi.get("/internship/recruiter", { params });
+    const response = await PrivateApi.get("/internship/recruiter", {
+      params,
+      ...(config?.signal ? { signal: config.signal } : {}),
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);

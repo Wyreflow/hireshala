@@ -167,7 +167,8 @@ describe("studentAccountUtils - Recent Login helpers", () => {
 
     expect(formatLastLogin(null)).toBe("Never");
     expect(formatLastLogin("invalid-date")).toBe("invalid-date");
-    expect(formatLastLogin("2026-12-05T10:00:00.000Z")).toMatch(/2026/);
+    const formattedLastLogin = formatLastLogin("2026-12-05T10:00:00.000Z");
+    expect(formattedLastLogin).toMatch(/^\d{2} [A-Za-z]{3} \d{4}, \d{2}:\d{2} (AM|PM)$/);
 
     expect(resolveProfilePercentage({ profileCompletionPercentage: 80 })).toBe(80);
     expect(resolveProfilePercentage({ profileCompleted: true })).toBe(100);

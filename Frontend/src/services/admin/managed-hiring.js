@@ -1,5 +1,6 @@
 import API from "../../utils/api";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
+import { isRequestCanceled } from "../../utils/error/errorHandler";
 
 const MAX_PAGE_SIZE = 100;
 
@@ -11,17 +12,22 @@ const unwrapEnquiryPayload = (result) => {
   };
 };
 
-export async function getManagedHiringEnquiries(params = {}) {
+export async function getManagedHiringEnquiries(params = {}, config = {}) {
   try {
-    const response = await API.get("/managed-hiring", { params });
+    const response = await API.get("/managed-hiring", {
+      params,
+      ...(config?.signal ? { signal: config.signal } : {}),
+    });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
-    console.error("Failed to fetch managed hiring enquiries:", err);
+    if (!isRequestCanceled(err)) {
+      console.error("Failed to fetch managed hiring enquiries:", err);
+    }
     return ApiResponseMessage.err(err);
   }
 }
 
-export async function getAllManagedHiringEnquiries(params = {}) {
+export async function getAllManagedHiringEnquiries(params = {}, config = {}) {
   const query = { ...params };
   delete query.page;
 
@@ -37,7 +43,8 @@ export async function getAllManagedHiringEnquiries(params = {}) {
   let totalPages = 1;
 
   while (page <= totalPages) {
-    const result = await getManagedHiringEnquiries({ ...query, page });
+    if (config?.signal?.aborted) break;
+    const result = await getManagedHiringEnquiries({ ...query, page }, config);
 
     if (!result.success) {
       return result;

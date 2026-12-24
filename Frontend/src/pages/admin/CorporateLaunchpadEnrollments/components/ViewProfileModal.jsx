@@ -181,10 +181,7 @@ export default function ViewProfileModal({
   if (!isOpen || !student) return null;
 
   const currentStatus = student.currentStatus || "Not Approved";
-  const timeCycleDisplay = computeTimeCycleDisplay(
-    student.approvedDate,
-    currentStatus
-  );
+  const timeCycleDisplay = computeTimeCycleDisplay(student, currentStatus);
 
   const editingPayment = editingPaymentId
     ? metrics.payments.find((p) => String(p.id) === String(editingPaymentId))
@@ -592,7 +589,9 @@ export default function ViewProfileModal({
               Approval &amp; Lifecycle Action Bar
             </h3>
             <p className="text-xs text-slate-500">
-              Approve student registration to start the 60-day cycle and enable offline installment recording
+              {student.isSnapshotTimeCycle
+                ? "Approve student registration to enable offline installment recording (Time Cycle runs from the Registration Start Date)"
+                : "Approve student registration to start the legacy Time Cycle and enable offline installment recording"}
             </p>
           </div>
           <button
@@ -687,8 +686,17 @@ export default function ViewProfileModal({
             <div className="text-xs text-slate-600 space-y-1">
               <p className="font-bold text-slate-900">Awaiting Admin Approval</p>
               <p>
-                Approving sets Approved Date to today, starts the 60-day Time Cycle, moves status to{" "}
-                <strong className="text-[#EA580C]">Approved/Payment Due</strong>, and unlocks offline payment entry below.
+                {student.isSnapshotTimeCycle ? (
+                  <>
+                    Approving sets Approved Date to today, moves status to{" "}
+                    <strong className="text-[#EA580C]">Approved/Payment Due</strong>, and unlocks offline payment entry below. Time Cycle continues from the saved Registration Start Date.
+                  </>
+                ) : (
+                  <>
+                    Approving sets Approved Date to today, starts the legacy Time Cycle, moves status to{" "}
+                    <strong className="text-[#EA580C]">Approved/Payment Due</strong>, and unlocks offline payment entry below.
+                  </>
+                )}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">

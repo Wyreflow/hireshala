@@ -61,8 +61,7 @@ const Banner2 = () => {
       <img
         src={decorativeElements}
         alt=""
-        className="absolute top-0 right-0 w-[140px] md:hidden h-auto pointer-events-none select-none z-0 opacity-80"
-      />
+        className="absolute top-0 right-0 w-[140px] md:hidden h-auto pointer-events-none select-none z-0 opacity-80" loading="lazy" decoding="async" />
 
       {/* Localized Bottom-Left Blue Glow (Matching Figma) */}
       <div className="absolute -bottom-10 -left-10 w-[260px] md:w-[450px] h-[220px] md:h-[300px] pointer-events-none select-none z-0 rounded-full bg-[#004AE7]/35 blur-[45px]" />

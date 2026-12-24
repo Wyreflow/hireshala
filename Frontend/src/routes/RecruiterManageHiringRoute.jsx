@@ -80,14 +80,18 @@ const RecruiterManageHiringRoute = () => {
             <Route path="dashboard" element={<RecruiterDashboard />} />
             <Route path="jobs" element={<PostOpportunity listType="all" />} />
             <Route path="jobs/details" element={<JobDetails />} />
+            <Route path="jobs/details/:id" element={<JobDetails />} />
 
             <Route path="internships" element={<PostInternshipOpportunity />} />
             <Route path="internships/details" element={<InternshipDetails />} />
+            <Route path="internships/details/:id" element={<InternshipDetails />} />
 
             {/* UnderReview Jobs PAGE ROUTE */}
             <Route path="jobs/under-review" element={<UnderReviewListings />} />
             <Route path="selected" element={<Selected />} />
+            <Route path="selected/:id" element={<Selected />} />
             <Route path="shortlisted" element={<Shortlisted />} />
+            <Route path="shortlisted/:id" element={<Shortlisted />} />
             <Route path="candidates" element={<Navigate to="/premium-hr-recruiter/shortlisted" replace />} />
             <Route path="applications" element={<Applications />} />
             <Route path="settings" element={<Setings />} />

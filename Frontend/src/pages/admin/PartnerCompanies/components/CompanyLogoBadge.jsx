@@ -13,8 +13,7 @@ export default function CompanyLogoBadge({ company, className = "" }) {
         <img
           src={activeLogo}
           alt={name}
-          className="w-full h-full object-contain"
-        />
+          className="w-full h-full object-contain" loading="lazy" decoding="async" />
       </div>
     );
   }
@@ -28,8 +27,7 @@ export default function CompanyLogoBadge({ company, className = "" }) {
         <img
           src={logoImg}
           alt={name}
-          className="w-full h-full object-contain"
-        />
+          className="w-full h-full object-contain" loading="lazy" decoding="async" />
       </div>
     );
   }

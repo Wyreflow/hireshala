@@ -18,6 +18,7 @@ import { recruiterProfile, getMyCompany } from "../../../../services/recruiter/r
 
 const recruiter = {
   _id: "65b2a1f8c1234567890abcde",
+  uniqueId: "HSR-ADMIN-042",
   firstName: "Asha",
   lastName: "Rao",
   companyName: "Acme Inc",
@@ -72,7 +73,7 @@ describe("RecruiterProfile", () => {
 
     expect((await screen.findAllByText("Asha Rao")).length).toBeGreaterThan(0);
     expect(screen.getByText(/HR Manager · Acme Inc/)).toBeDefined();
-    expect(screen.getAllByText("65b2a1f8c1234567890abcde").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("HSR-ADMIN-042").length).toBeGreaterThan(0);
     expect(screen.getByText("Under review")).toBeDefined();
     expect(screen.queryByText("Verification Under Review")).toBeNull();
     expect(screen.queryByText("Active")).toBeNull();
@@ -120,7 +121,7 @@ describe("RecruiterProfile", () => {
     await screen.findAllByText("Asha Rao");
 
     fireEvent.click(screen.getByTitle("Copy Recruiter ID"));
-    expect(writeText).toHaveBeenCalledWith("65b2a1f8c1234567890abcde");
+    expect(writeText).toHaveBeenCalledWith("HSR-ADMIN-042");
     expect(screen.getByText("Copied")).toBeDefined();
 
     fireEvent.click(screen.getByTitle("View company logo"));
@@ -172,6 +173,7 @@ describe("RecruiterProfile", () => {
           ...recruiter,
           isManagedHiringHr: true,
           isAdminManaged: true,
+          managedHiringHrId: "HSMR-042",
           portalMode: "managed_hiring",
         },
       },
@@ -186,6 +188,7 @@ describe("RecruiterProfile", () => {
     expect(screen.queryByText("MG Road, Bengaluru")).toBeNull();
     expect(screen.queryByText("REG-123")).toBeNull();
     expect(screen.queryByText("Pending")).toBeNull();
+    expect(screen.getAllByText("HSMR-042").length).toBeGreaterThan(0);
     expect(screen.getByText(/Recruiter Information/i)).toBeDefined();
     expect(screen.getByText("Account Details")).toBeDefined();
   });

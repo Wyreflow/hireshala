@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Plus, Minus } from "lucide-react";
 
-export default function FaqSection() {
+export default function FaqSection({ programData }) {
+  const selectionTimeline = Math.max(
+    Number(programData?.selectionTimeline) || 0,
+    100
+  );
   const faqs = [
     {
       id: 1,
@@ -10,8 +14,8 @@ export default function FaqSection() {
     },
     {
       id: 2,
-      q: "What is the 30-day guarantee?",
-      a: "We provide structured selection support for 30 days from your enrollment date. If you are not selected for an internship within 30 days, you are entitled to a 100% refund of the program service charge as per program terms.",
+      q: `What is the ${selectionTimeline}-day guarantee?`,
+      a: `We provide structured selection support for ${selectionTimeline} days from your enrollment date. If you are not selected for an internship within ${selectionTimeline} days, you are entitled to a 100% refund of the program service charge as per program terms.`,
     },
     {
       id: 3,

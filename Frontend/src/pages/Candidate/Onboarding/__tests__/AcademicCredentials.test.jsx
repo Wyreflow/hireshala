@@ -104,4 +104,58 @@ describe("AcademicCredentials College / Institute Name length", () => {
     fireEvent.change(collegeInput, { target: { value: overLimitName } });
     expect(collegeInput.value).toHaveLength(200);
   });
+
+  it("allows special characters and numbers in College / Institute Name", async () => {
+    const specialCollegeName = "St. Xavier's College (Autonomous), Dept. of CS & IT - Campus 2";
+    mockGetCandidateProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          academics: {
+            schoolEducation: {
+              tenth: { percentageRange: "Above 60%" },
+              twelfthOrDiploma: { type: "12th Standard", percentageRange: "Above 60%" },
+            },
+            higherEducation: {
+              collegeName: "",
+              collegeLocation: "Maharashtra",
+              degree: "B.Tech.",
+              branch: "Computer Science",
+              passingYear: 2024,
+            },
+          },
+        },
+      },
+    });
+    mockUpdateCandidateAcademics.mockResolvedValue({ success: true });
+
+    render(
+      <MemoryRouter>
+        <AcademicCredentials />
+      </MemoryRouter>,
+    );
+
+    const collegeInput = await screen.findByPlaceholderText("Enter college or institute name");
+    await waitFor(() => {
+      expect(screen.getByText("B.Tech.")).toBeInTheDocument();
+    });
+
+    fireEvent.change(collegeInput, { target: { value: specialCollegeName } });
+    expect(collegeInput).toHaveValue(specialCollegeName);
+
+    const branchInput = screen.getByPlaceholderText("Enter your Branch / Specialization");
+    fireEvent.change(branchInput, { target: { value: "Computer Science" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateCandidateAcademics).toHaveBeenCalledWith(
+        expect.objectContaining({
+          higherEducation: expect.objectContaining({
+            collegeName: specialCollegeName,
+          }),
+        }),
+      );
+    });
+  });
 });

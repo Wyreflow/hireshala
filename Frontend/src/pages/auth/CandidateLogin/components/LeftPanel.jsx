@@ -1,6 +1,6 @@
 
-import leftPanelSvg from "../../../../assets/icons/left_panel.svg";
-import leftPanelMobileSvg from "../../../../assets/icons/left_panel_mobile.svg";
+import leftPanelSvg from "../../../../assets/webp/left_panel.webp";
+import leftPanelMobileSvg from "../../../../assets/webp/left_panel_mobile.webp";
 
 export default function LeftPanel({
   widthClassName = "lg:w-1/2",
@@ -12,8 +12,7 @@ export default function LeftPanel({
         <img
           src={leftPanelMobileSvg}
           alt="Hireshala Mobile Panel"
-          className="w-full h-auto object-cover block"
-        />
+          className="w-full h-auto object-cover block" loading="lazy" decoding="async" />
       </div>
 
       <aside
@@ -24,8 +23,7 @@ export default function LeftPanel({
           src={leftPanelSvg}
           alt="Hireshala Left Panel"
           className="absolute inset-0 w-full h-full block"
-          style={{ objectFit: "fill" }}
-        />
+          style={{ objectFit: "fill" }} loading="lazy" decoding="async" />
       </aside>
     </>
   );

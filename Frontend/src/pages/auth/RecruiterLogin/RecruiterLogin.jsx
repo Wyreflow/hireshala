@@ -60,18 +60,24 @@ export default function RecruiterLogin() {
     });
 
     // Check if user was redirected from email verification
+    let active = true;
     if (location.state?.verified && location.state?.message) {
       toast.success(location.state.message, { duration: 5000 });
-      
+
       // Pre-fill email if provided
       if (location.state?.email) {
-        setEmail(location.state.email);
+        const verifiedEmail = location.state.email;
+        void Promise.resolve().then(() => {
+          if (active) setEmail(verifiedEmail);
+        });
       }
-      
+
       // Clear the state to prevent showing message on refresh
       window.history.replaceState({}, document.title);
     }
-    return undefined;
+    return () => {
+      active = false;
+    };
   }, [location]);
 
   const validateLoginEmail = (val) =>
@@ -122,8 +128,14 @@ export default function RecruiterLogin() {
 
         toast.success("Login successful! Welcome back.");
 
+        const requiresOnboarding = Boolean(
+          !isManagedHiring &&
+            (result.data?.isFirstLogin || result.data?.needsProfileCompletion)
+        );
         const defaultDest = isManagedHiring
           ? "/premium-hr-recruiter/dashboard"
+          : requiresOnboarding
+          ? result.data?.nextOnboardingPath || "/recruiter/info"
           : "/recruiter/dashboard";
         const rawFrom =
           location.state?.from?.pathname ||
@@ -131,7 +143,7 @@ export default function RecruiterLogin() {
 
         let targetDest = defaultDest;
 
-        if (rawFrom) {
+        if (!requiresOnboarding && rawFrom) {
           if (isManagedHiring) {
             if (rawFrom.startsWith("/recruiter-manage-hiring")) {
               targetDest = rawFrom.replace(/^\/recruiter-manage-hiring/, "/premium-hr-recruiter");

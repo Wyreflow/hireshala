@@ -113,8 +113,7 @@ export default function Footer() {
             <img
               src={Logo}
               alt="Hireshala - Recruit. Connect. Grow."
-              className="h-10 w-auto object-contain md:h-12"
-            />
+              className="h-10 w-auto object-contain md:h-12" loading="lazy" decoding="async" />
           </Link>
         </div>
 
@@ -222,8 +221,7 @@ export default function Footer() {
                 <img
                   src={social.icon}
                   alt={social.label}
-                  className="h-7 w-7 object-contain"
-                />
+                  className="h-7 w-7 object-contain" loading="lazy" decoding="async" />
               </a>
             ))}
           </div>
@@ -307,8 +305,7 @@ export default function Footer() {
                   <img
                     src={social.icon}
                     alt={social.label}
-                    className="h-7 w-7 object-contain"
-                  />
+                    className="h-7 w-7 object-contain" loading="lazy" decoding="async" />
                 </a>
               ))}
             </div>
@@ -331,7 +328,7 @@ export default function Footer() {
             rel="noopener noreferrer"
             className="mt-5 inline-flex items-center justify-center gap-2.5 rounded-xl border border-white/80 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-white hover:text-[#012C95] hover:shadow-lg focus:outline-none"
           >
-            <img src={WhatsappIcon} alt="WhatsApp" className="w-5 h-5 shrink-0" />
+            <img src={WhatsappIcon} alt="WhatsApp" className="w-5 h-5 shrink-0" loading="lazy" decoding="async" width="20" height="20" />
             <span>Join WhatsApp Channel</span>
           </a>
         </div>

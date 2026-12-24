@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
-import { resolveRecruiterDisplay } from "../../../utils/helper/adminMapperUtils";
+import { isPremiumOpportunityRecord, resolveRecruiterDisplay } from "../../../utils/helper/adminMapperUtils";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { getAdminVacancies, getAdminVacanciesSummary } from "../../../services/admin/admin-vacancies";
 import VacancyStatsCards from "./components/VacancyStatsCards";
@@ -136,7 +136,7 @@ export default function TotalVacancies() {
       } else if (item.category === "Internship") {
         internshipOpenings += openings;
         activeInternships += 1;
-      } else if (item.category === "Premium Opportunity") {
+      } else if (isPremiumOpportunityRecord(item)) {
         premiumOpenings += openings;
         activePremium += 1;
       }
@@ -187,11 +187,18 @@ export default function TotalVacancies() {
         const matchesJobId = item.jobId?.toLowerCase().includes(query);
         const matchesCompany = item.companyName?.toLowerCase().includes(query);
         const matchesRecruiter = item.recruiterName?.toLowerCase().includes(query);
-        const matchesRecruiterId = item.recruiterId?.toLowerCase().includes(query);
+        const matchesRecruiterId = String(item.recruiterId || "").toLowerCase().includes(query);
         const matchesFormattedRecruiterId = formattedRecruiterId.includes(query);
         const matchesProfile = item.profile?.toLowerCase().includes(query);
 
-        if (!matchesJobId && !matchesCompany && !matchesRecruiter && !matchesRecruiterId && !matchesFormattedRecruiterId && !matchesProfile) {
+        if (
+          !matchesJobId &&
+          !matchesCompany &&
+          !matchesRecruiter &&
+          !matchesRecruiterId &&
+          !matchesFormattedRecruiterId &&
+          !matchesProfile
+        ) {
           return false;
         }
       }
@@ -370,6 +377,7 @@ export default function TotalVacancies() {
       "Company Type",
       "Recruiter Name",
       "Recruiter ID",
+      "Employee ID",
       "Profile",
       "Freshers/Experienced",
       "Min Experience",
@@ -390,6 +398,7 @@ export default function TotalVacancies() {
       v.companyType,
       v.recruiterName,
       resolveRecruiterDisplay(v),
+      v.employeeId || "-",
       v.profile,
       v.freshersOrExperienced,
       v.minExperience,
@@ -473,7 +482,6 @@ export default function TotalVacancies() {
         isOpen={effectiveModalOpen}
         onClose={handleCloseModal}
         vacancy={activeVacancy}
-        hideDescription
       />
     </div>
   );

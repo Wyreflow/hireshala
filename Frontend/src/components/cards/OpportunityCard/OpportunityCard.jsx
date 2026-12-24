@@ -82,6 +82,12 @@ const OpportunityCard = memo(function OpportunityCard({
   const toUrl = getToUrl();
 
   const handleClick = (e) => {
+    const selectedText = window.getSelection?.()?.toString().trim();
+    if (selectedText) {
+      e.preventDefault();
+      return;
+    }
+
     if (onClick) {
       if (window.innerWidth < 768) {
         // On mobile, bypass the modal and navigate to the details page directly
@@ -105,6 +111,7 @@ const OpportunityCard = memo(function OpportunityCard({
       to={toUrl}
       state={isStudentPortal ? { selectedSlug: slug } : { selectedSlug: slug, opportunity, jobData: isJob ? opportunity : undefined }}
       onClick={handleClick}
+      draggable={false}
       className="
         group
         relative
@@ -112,7 +119,6 @@ const OpportunityCard = memo(function OpportunityCard({
         w-full
         shrink-0
         cursor-pointer
-        select-none
         flex-col
         rounded-[16px]
         border
@@ -241,9 +247,9 @@ const OpportunityCard = memo(function OpportunityCard({
            <img
              src={jobIcon}
              loading="lazy"
+             draggable={false}
              className="h-4 w-4 shrink-0 object-contain"
-             alt="Duration/Experience"
-          />
+             alt="Duration/Experience" decoding="async" />
 
           <span
             className="
@@ -266,9 +272,9 @@ const OpportunityCard = memo(function OpportunityCard({
           <img
             src={locationIcon}
             loading="lazy"
+            draggable={false}
             className="h-4 w-4 shrink-0 object-contain"
-            alt="Location"
-          />
+            alt="Location" decoding="async" />
 
           <span
             title={`Location: ${cleanLocation}`}
@@ -292,9 +298,9 @@ const OpportunityCard = memo(function OpportunityCard({
           <img
             src={rsIcon}
             loading="lazy"
+            draggable={false}
             className="h-4 w-4 shrink-0 object-contain"
-            alt="Stipend/Package"
-          />
+            alt="Stipend/Package" decoding="async" />
 
           <span
             className="
