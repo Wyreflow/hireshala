@@ -75,6 +75,31 @@ const mockApiResponse = (enquiries = []) => ({
   data: { data: { enquiries } },
 });
 
+const mockStatusEnquiry = {
+  _id: 'enq-001',
+  enquiryId: 'ENQ12345',
+  ticketId: '#TK-12345',
+  fullName: 'John Doe',
+  status: 'PENDING',
+};
+
+const renderStatusChange = async ({ updateError } = {}) => {
+  getContactUsEnquiries.mockResolvedValueOnce(
+    mockApiResponse([mockStatusEnquiry])
+  );
+  if (updateError) {
+    updateContactUsEnquiryStatus.mockRejectedValueOnce(updateError);
+  } else {
+    updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
+  }
+
+  render(<ContactUsEnquiries />);
+
+  await waitFor(() => {
+    expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
+  });
+};
+
 describe('ContactUsEnquiries Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -226,27 +251,8 @@ describe('ContactUsEnquiries Component', () => {
   });
 
   describe('D. Status Change Handler', () => {
-    const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          ticketId: '#TK-12345',
-          fullName: 'John Doe',
-          status: 'RESOLVED',
-        },
-      ];
     it('updates enquiry status to RESOLVED and shows success toast', async () => {
-
-      getContactUsEnquiries.mockResolvedValueOnce(
-        mockApiResponse(mockEnquiries)
-      );
-      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange();
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
 
@@ -257,17 +263,7 @@ describe('ContactUsEnquiries Component', () => {
     });
 
     it('updates enquiry status to PENDING when requested', async () => {
-
-      getContactUsEnquiries.mockResolvedValueOnce(
-        mockApiResponse(mockEnquiries)
-      );
-      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange();
 
       fireEvent.click(screen.getByTestId('status-change-pending-btn'));
 
@@ -276,58 +272,19 @@ describe('ContactUsEnquiries Component', () => {
       });
     });
     it('sends CLOSED when the admin closes an enquiry', async () => {
-      const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          fullName: 'John Doe',
-          status: 'PENDING',
-        },
-      ];
-
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { data: { enquiries: mockEnquiries } },
-      });
-      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange();
 
       fireEvent.click(screen.getByTestId('status-change-closed-btn'));
 
       await waitFor(() => {
-        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('ENQ12345', 'CLOSED');
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'CLOSED');
         expect(toast.success).toHaveBeenCalledWith('Enquiry status updated to Closed');
       });
     });
-    
 
     it('handles status change errors gracefully', async () => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          ticketId: '#TK-12345',
-          fullName: 'John Doe',
-          status: 'PENDING',
-        },
-      ];
-
-      getContactUsEnquiries.mockResolvedValueOnce(
-        mockApiResponse(mockEnquiries)
-      );
-      updateContactUsEnquiryStatus.mockRejectedValueOnce(new Error('Update failed'));
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange({ updateError: new Error('Update failed') });
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
 
