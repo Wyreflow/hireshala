@@ -139,7 +139,7 @@ export default function RecruiterLogin() {
           (typeof location.state?.from === "string"
             ? location.state.from
             : null);
-        let targetDestination = defaultDestination;
+        let targetDestination = defaultDest;
 
         if (!requiresOnboarding && rawFrom) {
           if (isManagedHiring) {

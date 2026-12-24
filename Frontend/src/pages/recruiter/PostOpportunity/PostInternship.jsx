@@ -49,6 +49,7 @@ import {
   MAX_OPENINGS_ERROR,
   getOpeningsError,
   normalizeOpeningsPayload,
+  getOpportunityApiError,
 } from './postingHelpers';
 
 // Perks list specified for internships
@@ -471,6 +472,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error('Please enter an Internship Title (at least 3 characters) to save a draft.');
       return;
     }
+    if (formData.title.trim().length > 120) {
+      toast.error('Internship Title cannot exceed 120 characters.');
+      return;
+    }
     if (formData.openings && Number(formData.openings) > MAX_OPENINGS) {
       toast.error(MAX_OPENINGS_ERROR);
       return;
@@ -488,7 +493,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
         toast.success('Internship draft saved successfully!');
         navigate(isManagedHiring ? `${basePath}/internships` : '/recruiter/internships');
       } else {
-        toast.error(res.message || 'Failed to save draft.');
+        toast.error(getOpportunityApiError(res, 'Failed to save draft.'));
       }
     } catch (err) {
       toast.error('An error occurred: ' + err.message);
@@ -556,8 +561,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
           toast.success('Internship updated and resubmitted for review!');
           setIsModalOpen(true);
         } else {
-          const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
-          toast.error(firstErr || res.message || res.error?.message || 'Failed to resubmit internship.');
+          toast.error(getOpportunityApiError(res, 'Failed to resubmit internship.'));
         }
       } catch (err) {
         toast.error('An unexpected error occurred: ' + err.message);

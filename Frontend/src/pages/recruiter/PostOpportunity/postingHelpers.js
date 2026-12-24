@@ -355,3 +355,18 @@ export const normalizeOpeningsPayload = (value) => {
   if (!Number.isFinite(parsed) || parsed < 1) return 1;
   return Math.min(MAX_OPENINGS, Math.trunc(parsed));
 };
+
+export const getOpportunityApiError = (res, fallback = "An error occurred. Please try again.") => {
+  const rawErrors =
+    Array.isArray(res?.fieldErrors) && res.fieldErrors.length > 0
+      ? res.fieldErrors
+      : Array.isArray(res?.errors) && res.errors.length > 0
+        ? res.errors
+        : null;
+  const firstErr = rawErrors?.[0];
+  if (typeof firstErr === "string" && firstErr.trim()) return firstErr;
+  if (firstErr && typeof firstErr === "object" && typeof firstErr.message === "string" && firstErr.message.trim()) {
+    return firstErr.message;
+  }
+  return res?.message || res?.error?.message || fallback;
+};
