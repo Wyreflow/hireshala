@@ -95,33 +95,13 @@ const JobSummary = ({
           ? "Closed"
           : "Live";
 
-  // Fallbacks matching Image 4
-  const defaultAboutRole =
-    isIntern
-      ? "We are looking for an Intern to help build, improve, and maintain modern web applications and features."
-      : "We are looking for an AI Full Stack Developer to help build, improve, and maintain modern web applications and AI-powered features.";
-
-  const defaultResponsibilities = [
-    "Develop and maintain frontend and backend features.",
-    "Integrate APIs, databases, and AI capabilities.",
-    "Write readable, maintainable code and resolve issues.",
-    "Collaborate with the team on product improvements.",
-  ];
-
-  const defaultSkills = [
-    "JavaScript and modern frontend development.",
-    "React or a similar frontend framework.",
-    "Backend APIs and database fundamentals.",
-    "Problem-solving and communication skills.",
-  ];
-
   const displayResponsibilities =
     keyResponsibilities && keyResponsibilities.length > 0
       ? keyResponsibilities
-      : defaultResponsibilities;
+      : [];
 
   const displaySkills =
-    requiredSkills && requiredSkills.length > 0 ? requiredSkills : defaultSkills;
+    requiredSkills && requiredSkills.length > 0 ? requiredSkills : [];
 
   // Requirements & Eligibility list/text
   const hasRequirements = requirements && requirements.length > 0;
@@ -131,16 +111,7 @@ const JobSummary = ({
     ...(hasEligibility ? eligibility : []),
   ];
 
-  const defaultReqEligibilityText =
-    "Applicants should have relevant development skills, a willingness to learn, and the ability to work collaboratively.";
-
-  // Preferred qualifications
-  const defaultPreferred =
-    "Experience with AI integrations, cloud services, or personal development projects is a plus.";
-
-  // Benefits & additional info
-  const defaultBenefitsText =
-    "Compensation and other benefits are subject to the details confirmed by the employer.";
+  const emptyFieldText = "N/A";
 
   return (
     <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
@@ -155,34 +126,46 @@ const JobSummary = ({
         <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">About the Role</h3>
           <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-            {aboutRole ? renderFormattedText(aboutRole) : defaultAboutRole}
+            {aboutRole ? renderFormattedText(aboutRole) : emptyFieldText}
           </div>
         </div>
 
         {/* 2. Key Responsibilities */}
         <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">Key Responsibilities</h3>
-          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-            {displayResponsibilities.map((resp, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                <span className="text-slate-800 select-none shrink-0">•</span>
-                <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
-              </li>
-            ))}
-          </ul>
+          {displayResponsibilities.length > 0 ? (
+            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
+              {displayResponsibilities.map((resp, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                  <span className="text-slate-800 select-none shrink-0">•</span>
+                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+              {emptyFieldText}
+            </p>
+          )}
         </div>
 
         {/* 3. Required Skills */}
         <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">Required Skills</h3>
-          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-            {displaySkills.map((skill, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                <span className="text-slate-800 select-none shrink-0">•</span>
-                <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(skill)}</span>
-              </li>
-            ))}
-          </ul>
+          {displaySkills.length > 0 ? (
+            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
+              {displaySkills.map((skill, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                  <span className="text-slate-800 select-none shrink-0">•</span>
+                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(skill)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+              {emptyFieldText}
+            </p>
+          )}
         </div>
 
         {/* 4. Requirements & Eligibility */}
@@ -201,7 +184,7 @@ const JobSummary = ({
             </ul>
           ) : (
             <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {defaultReqEligibilityText}
+              {emptyFieldText}
             </p>
           )}
         </div>
@@ -222,7 +205,7 @@ const JobSummary = ({
             </ul>
           ) : (
             <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {defaultPreferred}
+              {emptyFieldText}
             </p>
           )}
         </div>
@@ -257,7 +240,7 @@ const JobSummary = ({
             </div>
           ) : (
             <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {additionalInfo || defaultBenefitsText}
+              {additionalInfo || emptyFieldText}
             </p>
           )}
         </div>
