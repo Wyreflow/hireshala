@@ -35,6 +35,42 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
     cleanup();
   });
 
+  it("shows the disabled-account message inline when forgot-password is rejected", async () => {
+    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
+    const serverError = {
+      status: 403,
+      config: { responseType: "json", suppressErrorToast: true },
+      response: {
+        data: {
+          message: "Your account has been disabled. Please contact support.",
+        },
+      },
+    };
+
+    mockPost.mockImplementation(async (_url, _body, config) => {
+      const err = { ...serverError, config: { ...serverError.config, ...config } };
+      await rejectedInterceptor(err);
+    });
+
+    render(<ForgotPassword onClose={vi.fn()} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Enter your registered email address"),
+      { target: { value: "blocked@example.com" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send Otp" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          "Your account has been disabled. Please contact support.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    expect(mockToastError).not.toHaveBeenCalled();
+  });
+
   it("displays a clear Google Sign-In explanation only once when forgot-password fails", async () => {
     const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
     const serverError = {

@@ -5,6 +5,7 @@ import leftPanelMobileSvg from "../../../../assets/icons/left_panel_mobile.svg";
 export default function LeftPanel({
   widthClassName = "lg:w-1/2",
 }) {
+
   return (
     <>
       <div className="flex flex-col relative w-full overflow-hidden lg:hidden bg-white">

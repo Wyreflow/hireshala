@@ -40,12 +40,12 @@ function AnimatedPromoBanner() {
     <div
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="relative w-full max-w-[358px] md:max-w-none mx-auto h-[269px] md:h-[315px] overflow-hidden rounded-[16px] select-none shadow-lg shrink-0 my-2 sm:my-4"
+      className="relative w-full max-w-[358px] md:max-w-none mx-auto min-h-[280px] sm:min-h-[210px] overflow-hidden rounded-[16px] select-none shadow-lg shrink-0 my-2 sm:my-4"
     >
       {/* Infinite Right-to-Left Sliding Track */}
       <div
         onTransitionEnd={handleTransitionEnd}
-        className={`flex h-full w-full gap-10 ${
+        className={`flex min-h-[280px] sm:min-h-[210px] w-full gap-10 ${
           transitionEnabled ? "transition-transform duration-[800ms] ease-in-out" : ""
         }`}
         style={{
@@ -53,7 +53,7 @@ function AnimatedPromoBanner() {
         }}
       >
         {[Banner1, Banner2, Banner1].map((BannerComponent, idx) => (
-          <div key={`promo-banner-slide-${idx}`} className="w-full min-w-full shrink-0 h-full flex justify-center">
+          <div key={`promo-banner-slide-${idx}`} className="w-full min-w-full shrink-0 min-h-[280px] sm:min-h-[210px] flex justify-center">
             <BannerComponent />
           </div>
         ))}
