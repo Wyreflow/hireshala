@@ -52,26 +52,62 @@ const orderStubs = (updateOne) => [
 ];
 
 test("cleanLaunchpadSelection keeps plain text and drops anything else", () => {
-  assert.deepEqual(cleanLaunchpadSelection({ profile: "  Data Science  ", candidateType: "Student" }), {
-    selectedProfile: "Data Science",
-    selectedCandidateType: "Student",
-  });
-  assert.deepEqual(cleanLaunchpadSelection({ profile: { $ne: "" }, candidateType: 5 }), {
+  assert.deepEqual(
+    cleanLaunchpadSelection({
+      profile: "  Data Science  ",
+      candidateType: "College Student",
+      qualification: "B.Tech / B.E.",
+      careerDomain: "AI & Machine Learning",
+      joiningAvailability: "Immediately",
+    }),
+    {
+      selectedProfile: "Data Science",
+      selectedCandidateType: "College Student",
+      selectedQualification: "B.Tech / B.E.",
+      selectedCareerDomain: "AI & Machine Learning",
+      selectedJoiningAvailability: "Immediately",
+    }
+  );
+  assert.deepEqual(
+    cleanLaunchpadSelection({
+      profile: { $ne: "" },
+      candidateType: 5,
+      qualification: null,
+      careerDomain: [],
+      joiningAvailability: "   ",
+    }),
+    {
+      selectedProfile: null,
+      selectedCandidateType: null,
+      selectedQualification: null,
+      selectedCareerDomain: null,
+      selectedJoiningAvailability: null,
+    }
+  );
+  assert.deepEqual(cleanLaunchpadSelection(undefined), {
     selectedProfile: null,
     selectedCandidateType: null,
+    selectedQualification: null,
+    selectedCareerDomain: null,
+    selectedJoiningAvailability: null,
   });
-  assert.deepEqual(cleanLaunchpadSelection(undefined), { selectedProfile: null, selectedCandidateType: null });
   assert.equal(cleanLaunchpadSelection({ profile: "x".repeat(400) }).selectedProfile.length, 150);
 });
 
-test("creating the order remembers the profile the candidate chose, and still charges only the registration fee", async () => {
+test("creating the order remembers the registration selections, and still charges only the registration fee", async () => {
   const updates = [];
 
   const order = await withStubs(
     orderStubs(async (filter, update) => {
       updates.push({ filter, update });
     }),
-    () => corporateLaunchpadPaymentService.createOrder(userId, { profile: "Data Science", candidateType: "Student" })
+    () =>
+      corporateLaunchpadPaymentService.createOrder(userId, {
+        candidateType: "College Student",
+        qualification: "B.Tech / B.E.",
+        careerDomain: "Software Development",
+        joiningAvailability: "Within 15 Days",
+      })
   );
 
   // The registration fee only (price 120000, registration charge 1000), as the server decides.
@@ -79,7 +115,12 @@ test("creating the order remembers the profile the candidate chose, and still ch
   assert.equal(updates.length, 1);
   assert.deepEqual(updates[0].filter, { razorpayOrderId: "order_1", userId });
   assert.deepEqual(updates[0].update, {
-    $set: { selectedProfile: "Data Science", selectedCandidateType: "Student" },
+    $set: {
+      selectedCandidateType: "College Student",
+      selectedQualification: "B.Tech / B.E.",
+      selectedCareerDomain: "Software Development",
+      selectedJoiningAvailability: "Within 15 Days",
+    },
   });
 });
 
@@ -130,7 +171,10 @@ test("after payment, the chosen profile is stored on the new application", async
           paymentStatus: PAYMENT_STATUSES.PENDING,
           razorpayOrderId: "order_1",
           selectedProfile: "Data Science",
-          selectedCandidateType: "Student",
+          selectedCandidateType: "College Student",
+          selectedQualification: "BCA",
+          selectedCareerDomain: "Data Science & Analytics",
+          selectedJoiningAvailability: "Within 1 Month",
         }),
       ],
       [
@@ -169,10 +213,13 @@ test("after payment, the chosen profile is stored on the new application", async
 
   assert.equal(inserted.length, 1);
   assert.equal(inserted[0].selectedProfile, "Data Science");
-  assert.equal(inserted[0].selectedCandidateType, "Student");
+  assert.equal(inserted[0].selectedCandidateType, "College Student");
+  assert.equal(inserted[0].selectedQualification, "BCA");
+  assert.equal(inserted[0].selectedCareerDomain, "Data Science & Analytics");
+  assert.equal(inserted[0].selectedJoiningAvailability, "Within 1 Month");
 });
 
-test("an application the candidate already filled in also receives the chosen profile", async () => {
+test("an application the candidate already filled in also receives the chosen registration fields", async () => {
   const updates = [];
   const appId = new mongoose.Types.ObjectId();
 
@@ -188,6 +235,9 @@ test("an application the candidate already filled in also receives the chosen pr
           razorpayOrderId: "order_2",
           selectedProfile: "Cloud & DevOps",
           selectedCandidateType: null,
+          selectedQualification: "MCA",
+          selectedCareerDomain: "Cloud Computing / DevOps",
+          selectedJoiningAvailability: "Immediately",
         }),
       ],
       [
@@ -221,11 +271,21 @@ test("an application the candidate already filled in also receives the chosen pr
   );
 
   assert.deepEqual(updates, [
-    { filter: { _id: appId }, update: { $set: { selectedProfile: "Cloud & DevOps", selectedCandidateType: null } } },
+    {
+      filter: { _id: appId },
+      update: {
+        $set: {
+          selectedProfile: "Cloud & DevOps",
+          selectedQualification: "MCA",
+          selectedCareerDomain: "Cloud Computing / DevOps",
+          selectedJoiningAvailability: "Immediately",
+        },
+      },
+    },
   ]);
 });
 
-test("the admin enrollments list returns the chosen profile, and loads the application only once", async () => {
+test("the admin enrollments list returns the chosen registration fields, and loads the application only once", async () => {
   let pipeline = null;
 
   await withStubs(
@@ -259,8 +319,19 @@ test("the admin enrollments list returns the chosen profile, and loads the appli
   const project = pipeline.find((stage) => stage.$facet).$facet.data.find((stage) => stage.$project).$project;
   assert.equal(project.selectedProfile, "$application.selectedProfile");
   assert.equal(project.selectedCandidateType, "$application.selectedCandidateType");
+  assert.equal(project.selectedQualification, "$application.selectedQualification");
+  assert.equal(project.selectedCareerDomain, "$application.selectedCareerDomain");
+  assert.equal(project.selectedJoiningAvailability, "$application.selectedJoiningAvailability");
   assert.deepEqual(project.jobRole, {
-    $ifNull: ["$application.selectedProfile", "$application.careerPreferences.preferredJobRole"],
+    $ifNull: [
+      "$application.selectedProfile",
+      {
+        $ifNull: [
+          "$application.selectedCareerDomain",
+          "$application.careerPreferences.preferredJobRole",
+        ],
+      },
+    ],
   });
   // Fields other screens already depend on stay in place.
   assert.ok(project.candidate && project.application, "candidate and application objects are still returned");

@@ -288,6 +288,24 @@ const getLaunchpadEnrollments = async ({
             $options: "i",
           },
         },
+        {
+          "application.selectedCareerDomain": {
+            $regex: escapedSearch,
+            $options: "i",
+          },
+        },
+        {
+          "application.selectedQualification": {
+            $regex: escapedSearch,
+            $options: "i",
+          },
+        },
+        {
+          "application.selectedCandidateType": {
+            $regex: escapedSearch,
+            $options: "i",
+          },
+        },
       ],
     }
     : null;
@@ -353,10 +371,18 @@ const getLaunchpadEnrollments = async ({
               // career preference they filled in later. Never a made-up default.
               selectedProfile: "$application.selectedProfile",
               selectedCandidateType: "$application.selectedCandidateType",
+              selectedQualification: "$application.selectedQualification",
+              selectedCareerDomain: "$application.selectedCareerDomain",
+              selectedJoiningAvailability: "$application.selectedJoiningAvailability",
               jobRole: {
                 $ifNull: [
                   "$application.selectedProfile",
-                  "$application.careerPreferences.preferredJobRole",
+                  {
+                    $ifNull: [
+                      "$application.selectedCareerDomain",
+                      "$application.careerPreferences.preferredJobRole",
+                    ],
+                  },
                 ],
               },
               candidate: {
@@ -442,6 +468,22 @@ const findLaunchpadEnrollmentById = async (enrollmentId) => {
 
         applicationId: 1,
         companyId: 1,
+        selectedProfile: "$application.selectedProfile",
+        selectedCandidateType: "$application.selectedCandidateType",
+        selectedQualification: "$application.selectedQualification",
+        selectedCareerDomain: "$application.selectedCareerDomain",
+        selectedJoiningAvailability: "$application.selectedJoiningAvailability",
+        jobRole: {
+          $ifNull: [
+            "$application.selectedProfile",
+            {
+              $ifNull: [
+                "$application.selectedCareerDomain",
+                "$application.careerPreferences.preferredJobRole",
+              ],
+            },
+          ],
+        },
 
         candidate: {
           _id: "$candidate._id",
