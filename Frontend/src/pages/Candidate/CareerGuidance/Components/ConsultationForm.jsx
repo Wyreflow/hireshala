@@ -230,7 +230,13 @@ const ConsultationForm = ({
         email: prev.email || email,
       }));
     });
-    return () => {
+    const summaryRows = [
+    ["Selected Plan", activePlan ? activePlan.name || activePlan.planName : "Not selected"],
+    ["Plan Duration", activeDuration],
+    ["Included Guidance Sessions", activeSessions],
+  ];
+
+  return () => {
       active = false;
     };
   }, [profile]);
@@ -499,6 +505,12 @@ const ConsultationForm = ({
     ? `${activePlan.totalSessions} ${activePlan.totalSessions === 1 ? "Session" : "Sessions"}`
     : "—";
 
+  const summaryRows = [
+    ["Selected Plan", activePlan ? activePlan.name || activePlan.planName : "Not selected"],
+    ["Plan Duration", activeDuration],
+    ["Included Guidance Sessions", activeSessions],
+  ];
+
   return (
     <>
       <div className="overflow-hidden rounded-[16px] border border-[#e2e8f0] bg-white text-[#172033] font-['Inter',Arial,sans-serif]">
@@ -572,14 +584,19 @@ const ConsultationForm = ({
               ))}
 
               {/* Goals (Optional) */}
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="goals"
-                  className="mb-2 block text-[13px] font-semibold text-[#172033]"
-                >
-                  Tell us about your career goals{" "}
-                  <span className="font-normal text-[#64748b]">(Optional)</span>
-                </label>
+              <FormField
+                label="Tell us about your career goals"
+                name="goals"
+                fullWidth
+                optionalLabel="(Optional)"
+                error={errors.goals}
+                hint={
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#64748b]">
+                    <span>Maximum 500 characters.</span>
+                    <span>{formData.goals.length} / 500</span>
+                  </div>
+                }
+              >
                 <textarea
                   id="goals"
                   name="goals"
@@ -587,20 +604,9 @@ const ConsultationForm = ({
                   onChange={handleChange}
                   maxLength={500}
                   placeholder="Briefly describe your career goals or challenges..."
-                  className={`min-h-[90px] w-full resize-y rounded-lg border bg-white px-3.5 py-3 text-sm text-[#172033] outline-none transition focus:border-[#2563eb] focus:ring-3 focus:ring-[#2563eb]/10 ${
-                    errors.goals ? "border-red-500" : "border-[#dbe2ec]"
-                  }`}
+                  className={`${controlClassName(errors.goals)} min-h-[90px] resize-y`}
                 />
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#64748b]">
-                  <span>Maximum 500 characters.</span>
-                  <span>{formData.goals.length} / 500</span>
-                </div>
-                {errors.goals && (
-                  <p className="mt-1 text-xs font-medium text-red-600">
-                    {errors.goals}
-                  </p>
-                )}
-              </div>
+              </FormField>
 
               {/* Preferred Contact Method */}
               <FormSelect
@@ -626,7 +632,13 @@ const ConsultationForm = ({
                 const price = getPlanPriceNumber(plan);
                 const sessions = plan.totalSessions;
 
-                return (
+                const summaryRows = [
+    ["Selected Plan", activePlan ? activePlan.name || activePlan.planName : "Not selected"],
+    ["Plan Duration", activeDuration],
+    ["Included Guidance Sessions", activeSessions],
+  ];
+
+  return (
                   <label
                     key={planId}
                     className={`block cursor-pointer rounded-[10px] border p-3.5 transition ${
@@ -672,22 +684,15 @@ const ConsultationForm = ({
                 Payment Summary
               </div>
 
-              <div className="my-2.5 flex justify-between gap-4 text-[13px] text-[#475569]">
-                <span>Selected Plan</span>
-                <strong className="text-[#172033]">
-                  {activePlan ? activePlan.name || activePlan.planName : "Not selected"}
-                </strong>
-              </div>
-
-              <div className="my-2.5 flex justify-between gap-4 text-[13px] text-[#475569]">
-                <span>Plan Duration</span>
-                <strong className="text-[#172033]">{activeDuration}</strong>
-              </div>
-
-              <div className="my-2.5 flex justify-between gap-4 text-[13px] text-[#475569]">
-                <span>Included Guidance Sessions</span>
-                <strong className="text-[#172033]">{activeSessions}</strong>
-              </div>
+              {summaryRows.map(([label, value]) => (
+                <div
+                  key={label}
+                  className="my-2.5 flex justify-between gap-4 text-[13px] text-[#475569]"
+                >
+                  <span>{label}</span>
+                  <strong className="text-[#172033]">{value}</strong>
+                </div>
+              ))}
 
               <div className="mt-3.5 flex justify-between gap-4 border-t border-[#dbe4f5] pt-3.5 text-base font-extrabold text-[#172033]">
                 <span>Total Payable</span>
@@ -769,6 +774,38 @@ const ConsultationForm = ({
   );
 };
 
+const controlClassName = (error) =>
+  `w-full rounded-lg border bg-white px-3.5 py-3 text-sm text-[#172033] outline-none transition focus:border-[#2563eb] focus:ring-3 focus:ring-[#2563eb]/10 ${
+    error ? "border-red-500" : "border-[#dbe2ec]"
+  }`;
+
+const FormField = ({
+  label,
+  name,
+  fullWidth = false,
+  required = false,
+  optionalLabel,
+  error,
+  hint,
+  children,
+}) => (
+  <div className={fullWidth ? "sm:col-span-2" : ""}>
+    <label
+      htmlFor={name}
+      className="mb-2 block text-[13px] font-semibold text-[#172033]"
+    >
+      {label}{" "}
+      {required && <span className="text-[#dc2626]">*</span>}
+      {optionalLabel && (
+        <span className="font-normal text-[#64748b]">{optionalLabel}</span>
+      )}
+    </label>
+    {children}
+    {hint}
+    {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
+  </div>
+);
+
 const FormInput = ({
   label,
   name,
@@ -781,13 +818,13 @@ const FormInput = ({
   required = false,
   error,
 }) => (
-  <div className={fullWidth ? "sm:col-span-2" : ""}>
-    <label
-      htmlFor={name}
-      className="mb-2 block text-[13px] font-semibold text-[#172033]"
-    >
-      {label} {required && <span className="text-[#dc2626]">*</span>}
-    </label>
+  <FormField
+    label={label}
+    name={name}
+    fullWidth={fullWidth}
+    required={required}
+    error={error}
+  >
     <input
       id={name}
       type={type}
@@ -796,30 +833,25 @@ const FormInput = ({
       onChange={onChange}
       placeholder={placeholder}
       maxLength={maxLength}
-      className={`w-full rounded-lg border bg-white px-3.5 py-3 text-sm text-[#172033] outline-none transition focus:border-[#2563eb] focus:ring-3 focus:ring-[#2563eb]/10 ${
-        error ? "border-red-500" : "border-[#dbe2ec]"
-      }`}
+      className={controlClassName(error)}
     />
-    {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
-  </div>
+  </FormField>
 );
 
 const FormSelect = ({ field, value, onChange, error }) => (
-  <div className={field.fullWidth ? "sm:col-span-2" : ""}>
-    <label
-      htmlFor={field.name}
-      className="mb-2 block text-[13px] font-semibold text-[#172033]"
-    >
-      {field.label} <span className="text-[#dc2626]">*</span>
-    </label>
+  <FormField
+    label={field.label}
+    name={field.name}
+    fullWidth={field.fullWidth}
+    required
+    error={error}
+  >
     <select
       id={field.name}
       name={field.name}
       value={value}
       onChange={onChange}
-      className={`w-full rounded-lg border bg-white px-3.5 py-3 text-sm text-[#172033] outline-none transition focus:border-[#2563eb] focus:ring-3 focus:ring-[#2563eb]/10 ${
-        error ? "border-red-500" : "border-[#dbe2ec]"
-      }`}
+      className={controlClassName(error)}
     >
       <option value="">{field.placeholder}</option>
       {field.options.map((opt) => (
@@ -828,8 +860,7 @@ const FormSelect = ({ field, value, onChange, error }) => (
         </option>
       ))}
     </select>
-    {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
-  </div>
+  </FormField>
 );
 
 export default ConsultationForm;
