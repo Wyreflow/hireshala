@@ -48,7 +48,14 @@ export const getVersionedCacheKey = (key, version = "0") => `${key}:v${version}`
 
 const getActiveRedisClient = () => {
   const redis = testClient || getRedisClient();
-  return redis?.isOpen ? redis : null;
+
+  if (!redis?.isOpen) return null;
+
+  if (typeof redis.isReady === "boolean" && !redis.isReady) {
+    return null;
+  }
+
+  return redis;
 };
 
 const getGeneration = (key) => keyGenerations.get(key) || 0;
