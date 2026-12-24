@@ -26,6 +26,7 @@ const createConsultationDetails = async (userId, payload) => {
   const candidate = await getCandidateProfile(userId);
   return await careerGuidanceRepository.createConsultationDetails({
     ...payload,
+    termsAcceptedAt: payload.termsAccepted ? new Date() : null,
     candidateId: candidate._id,
   });
 };
@@ -165,6 +166,11 @@ const getCandidateDashboardData = async (userId) => {
     booking.totalSessions,
   );
 
+  const resolvedEnrollmentId =
+    String(booking.enrollmentId || "").trim() ||
+    (await careerGuidanceRepository.ensureEnrollmentId?.(booking)) ||
+    null;
+
   const allTickets = booking.tickets || [];
   const activeTicket = allTickets.find((t) => t.status === "In Progress") || null;
   const completedTickets = allTickets
@@ -194,6 +200,7 @@ const getCandidateDashboardData = async (userId) => {
 
   return {
     plan: {
+      enrollmentId: resolvedEnrollmentId,
       type: booking.planName || "3 Months",
       amount: `₹${booking.planPrice || 599}`,
       enrollmentDate: enrollmentDateStr,
@@ -247,6 +254,11 @@ const createTicket = async (userId, { topic, availability, summary }) => {
     durationMonths,
     booking.totalSessions,
   );
+
+  const resolvedEnrollmentId =
+    String(booking.enrollmentId || "").trim() ||
+    (await careerGuidanceRepository.ensureEnrollmentId?.(booking)) ||
+    null;
   const completedSessions = (booking.tickets || []).filter(
     (ticket) => ticket.status === "Completed",
   ).length;
@@ -383,11 +395,23 @@ const verifyPayment = async (payload, userId) => {
   if (!consultation) throw new ApiError(404, "Consultation details not found.");
 
   const payment = await paymentService.verifyPayment(payload);
+  const paymentDateObj = payment.paymentDate ? new Date(payment.paymentDate) : new Date();
+  const enrollmentYear = paymentDateObj.getFullYear();
+  let nextEnrollmentId = consultation.enrollmentId;
+  if (!nextEnrollmentId) {
+    const existingCount = await (
+      careerGuidanceRepository.countPaidEnrollmentsInYear?.(enrollmentYear) ??
+      Promise.resolve(0)
+    ).catch(() => 0);
+    nextEnrollmentId = `SE-${enrollmentYear}-${String(existingCount + 1).padStart(2, "0")}`;
+  }
+
   const booking = await careerGuidanceRepository.updatePaymentStatus(payment.referenceId, {
     paymentStatus: PAYMENT_STATUSES.SUCCESS,
     razorpayOrderId: payment.razorpayOrderId,
     razorpayPaymentId: payment.razorpayPaymentId,
     paymentDate: payment.paymentDate,
+    enrollmentId: nextEnrollmentId,
   });
 
   if (
