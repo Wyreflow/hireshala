@@ -300,6 +300,48 @@ async function candidateLogin({
   }
 }
 
+async function sendCandidateLoginOtp({ email }) {
+  try {
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : email;
+    const response = await API.post(
+      "/auth/candidate/login-otp/send",
+      { email: normalizedEmail },
+      { suppressErrorToast: true },
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    return ApiResponseMessage.err(error);
+  }
+}
+
+async function verifyCandidateLoginOtp({ email, otp }) {
+  try {
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : email;
+    const response = await API.post(
+      "/auth/candidate/login-otp/verify",
+      { email: normalizedEmail, otp },
+      { suppressErrorToast: true },
+    );
+    if (response.data?.data?.accessToken) {
+      const token = response.data.data.accessToken;
+      const { detectedRole, error } = validateCandidateLogin(
+        response.data,
+        token,
+      );
+      if (error) return error;
+
+      await initializeCandidateSession(response.data, token, detectedRole, {
+        fallbackEmail: normalizedEmail,
+      });
+    }
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    return ApiResponseMessage.err(error);
+  }
+}
+
 function extractTokenEmail(token) {
   if (!token || typeof token !== "string") return "";
   try {
@@ -374,4 +416,10 @@ async function googleLoginHandler(tokenInput) {
   }
 }
 
-export { candidateLogin, candidateSignup, googleLoginHandler };
+export {
+  candidateLogin,
+  candidateSignup,
+  googleLoginHandler,
+  sendCandidateLoginOtp,
+  verifyCandidateLoginOtp,
+};

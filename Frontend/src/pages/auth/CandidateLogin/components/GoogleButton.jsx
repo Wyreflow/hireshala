@@ -15,6 +15,8 @@ import defaultAvatar from "../../../../assets/images/avatar.png";
 
 export default function GoogleButton({
   className = "",
+  buttonClassName = "",
+  shadowClassName = "shadow-sm hover:shadow-md",
 }) {
   const navigate = useNavigate();
 
@@ -95,7 +97,7 @@ export default function GoogleButton({
   return (
     <div className={`w-full flex items-center justify-center my-2 sm:my-3 ${className}`}>
       {/* Container with Custom UI Visual Pill Button */}
-      <div className="relative w-full h-[48px] sm:h-[52px] px-6 flex items-center justify-center rounded-[8px] border-2 border-[#C3C6D7] bg-white hover:bg-blue-50/40  transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer select-none overflow-hidden group">
+      <div className={`relative w-full h-[48px] sm:h-[52px] px-6 flex items-center justify-center rounded-[8px] border border-[#C3C6D7] bg-white hover:bg-blue-50/40 transition-all duration-200 ${shadowClassName} cursor-pointer select-none overflow-hidden group ${buttonClassName}`}>
 
         {/* Custom Visual Card (pointer-events-none so click passes through to Google iframe) */}
         <div className="flex items-center justify-center gap-3 w-full h-full pointer-events-none z-0">

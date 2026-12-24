@@ -2,13 +2,12 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 
-import RecruiterLeftHero from "../components/RecruiterLeftHero";
+import AuthSplitLayout from "../components/AuthSplitLayout";
 import {
   getCompanyDirectory,
   recruiterSignup,
 } from "../../../services/recruiter/recruiter-auth";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
-import BackButton from "../CandidateLogin/components/BackButton";
 
 import {
   Mail,
@@ -280,123 +279,18 @@ export default function RecruiterSignup() {
   };
 
   return (
-    <div
-      className="flex min-h-dvh min-h-screen w-full flex-col overflow-x-hidden bg-[#004AC6] lg:h-screen lg:max-h-screen lg:flex-row lg:bg-white lg:overflow-hidden"
-      style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+    <AuthSplitLayout
+      onBack={handleBack}
     >
-      {/* LEFT HERO */}
-      <RecruiterLeftHero variant="registration" />
-  
-      {/* RIGHT PANEL */}
-      <div className="flex w-full flex-1 lg:h-full lg:overflow-hidden">
-  <div
-    className="
-      relative
-      flex
-      flex-1
-      items-start
-      justify-center
-      w-full
-      lg:w-1/2
-      lg:items-center
-      lg:bg-white
-
-      px-0
-      py-0
-      lg:px-12
-      lg:py-10
-
-      overflow-visible
-      lg:overflow-y-auto
-    "
-  >
-    {/* =====================================
-        DESKTOP BACK BUTTON
-        ===================================== */}
-    <div className="absolute left-0 top-0 z-30 hidden h-full w-full pointer-events-none lg:block">
-      <div className="pointer-events-auto">
-        <BackButton
-          onClick={handleBack}
-          className=" left-5 top-5 md:left-12 md:top-9"
-        />
-      </div>
-    </div>
-
-    {/* =====================================
-        FORM CARD
-        ===================================== */}
-    <div
-      className="
-        relative
-        z-10
-        w-full
-        max-w-full
-
-        -mt-16
-        sm:-mt-24
-
-        rounded-t-[32px]
-        sm:rounded-t-[40px]
-
-        bg-white
-
-        px-6
-        pt-5
-        pb-8
-
-        sm:px-9
-        sm:pt-9
-        sm:pb-9
-
-        shadow-lg
-
-        lg:mt-0
-        lg:max-w-md
-        xl:max-w-[460px]
-
-        lg:rounded-none
-        lg:px-0
-        lg:py-0
-        lg:shadow-none
-        lg:border-none
-      "
-    >
-
-      {/* =====================================
-          MOBILE BACK BUTTON
-          ===================================== */}
-      <div
-        className="
-          relative
-          mb-7
-          flex
-          h-11
-          w-full
-          items-center
-          lg:hidden
-        "
-      >
-        <BackButton
-          onClick={handleBack}
-          className="left-0 top-0"
-        />
-      </div>
-
-      {/* =====================================
-          HEADING
-          ===================================== */}
       <h1
         className="
-          mb-2
-          text-2xl
-          font-bold
+          mb-1
+          text-[25px]
+          font-semibold
           leading-tight
           text-[#101828]
 
-          sm:text-3xl
-
-          lg:mb-3
-          lg:text-4xl
+          sm:text-[28px]
         "
       >
         Recruiter Registration
@@ -404,26 +298,23 @@ export default function RecruiterSignup() {
 
       <p
         className="
-          mb-6
-          text-sm
-          leading-relaxed
+          mb-4
+          text-[14px]
+          leading-5
           text-[#667085]
 
-          sm:text-base
-
-          lg:mb-10
+          sm:text-[15px]
         "
       >
         Expand your team with India's Top talent.
       </p>
-  
-            <form
-              noValidate
-              onSubmit={handleSubmit}
-              className="space-y-4 sm:space-y-5 lg:space-y-7"
-            >
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="space-y-3"
+      >
               {/* FIRST + LAST NAME */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="firstName"
@@ -450,7 +341,7 @@ export default function RecruiterSignup() {
                     }}
                     onBlur={() => handleBlur("firstName")}
                     placeholder="John"
-                    className={`h-11 w-full rounded-xl border bg-gray-50 px-4 text-sm outline-none transition placeholder:text-gray-400 ${
+                    className={`h-[50px] sm:h-[52px] w-full rounded-[12px] border bg-gray-50 px-4 text-sm outline-none transition placeholder:text-gray-400 ${
                       errors.firstName
                         ? "border-red-400 focus:border-red-500"
                         : "border-gray-200 focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/20"
@@ -490,7 +381,7 @@ export default function RecruiterSignup() {
                     }}
                     onBlur={() => handleBlur("lastName")}
                     placeholder="Doe"
-                    className={`h-11 w-full rounded-xl border bg-gray-50 px-4 text-sm outline-none transition placeholder:text-gray-400 ${
+                    className={`h-[50px] sm:h-[52px] w-full rounded-[12px] border bg-gray-50 px-4 text-sm outline-none transition placeholder:text-gray-400 ${
                       errors.lastName
                         ? "border-red-400 focus:border-red-500"
                         : "border-gray-200 focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/20"
@@ -561,7 +452,7 @@ export default function RecruiterSignup() {
                       }
                     }}
                     placeholder="Enter Company Name"
-                    className={`h-11 w-full rounded-xl border bg-gray-50 pl-11 pr-10 text-sm outline-none transition placeholder:text-gray-400 ${
+                    className={`h-[50px] sm:h-[52px] w-full rounded-[12px] border bg-gray-50 pl-11 pr-10 text-sm outline-none transition placeholder:text-gray-400 ${
                       errors.company
                         ? "border-red-400 focus:border-red-500"
                         : isCompanyDropdownOpen
@@ -698,7 +589,7 @@ export default function RecruiterSignup() {
                     }}
                     onBlur={() => handleBlur("email")}
                     placeholder="name@company.com"
-                    className={`h-11 w-full rounded-xl border bg-gray-50 pl-11 pr-4 text-sm outline-none transition placeholder:text-gray-400 ${
+                    className={`h-[50px] sm:h-[52px] w-full rounded-[12px] border bg-gray-50 pl-11 pr-4 text-sm outline-none transition placeholder:text-gray-400 ${
                       errors.email
                         ? "border-red-400 focus:border-red-500"
                         : "border-gray-200 focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/20"
@@ -714,7 +605,7 @@ export default function RecruiterSignup() {
               </div>
   
               {/* PASSWORDS */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {/* PASSWORD */}
                 <div>
                   <label
@@ -748,7 +639,7 @@ export default function RecruiterSignup() {
                       }}
                       onBlur={() => handleBlur("password")}
                       placeholder="••••••••"
-                      className={`h-11 w-full rounded-xl border bg-gray-50 pl-11 pr-10 text-sm outline-none transition placeholder:text-gray-400 ${
+                      className={`h-[50px] sm:h-[52px] w-full rounded-[12px] border bg-gray-50 pl-11 pr-10 text-sm outline-none transition placeholder:text-gray-400 ${
                         errors.password
                           ? "border-red-400 focus:border-red-500"
                           : "border-gray-200 focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/20"
@@ -819,7 +710,7 @@ export default function RecruiterSignup() {
                         handleBlur("confirmPassword")
                       }
                       placeholder="••••••••"
-                      className={`h-11 w-full rounded-xl border bg-gray-50 pl-11 pr-10 text-sm outline-none transition placeholder:text-gray-400 ${
+                      className={`h-[50px] sm:h-[52px] w-full rounded-[12px] border bg-gray-50 pl-11 pr-10 text-sm outline-none transition placeholder:text-gray-400 ${
                         errors.confirmPassword
                           ? "border-red-400 focus:border-red-500"
                           : "border-gray-200 focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/20"
@@ -853,7 +744,7 @@ export default function RecruiterSignup() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#1A5CF0] to-[#0A36A9] text-base font-bold text-white shadow-md transition-all duration-200 hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-gradient-to-b from-[#003996] to-[#005DF6] text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(0,74,198,0.16)] transition-all duration-200 hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:h-[54px]"
               >
                 {isSubmitting ? (
                   <span className="flex items-center gap-2">
@@ -887,7 +778,7 @@ export default function RecruiterSignup() {
             </form>
   
             {/* LOGIN */}
-            <p className="mt-5 text-center text-sm text-[#667085]">
+            <p className="mt-4 text-center text-[13px] text-[#667085] sm:text-[14px]">
               Already have an account?{" "}
               <Link
                 to="/recruiter-login"
@@ -896,9 +787,6 @@ export default function RecruiterSignup() {
                 Login
               </Link>
             </p>
-          </div>
-        </div>
-      </div>
-    </div>
+    </AuthSplitLayout>
   );
 }
