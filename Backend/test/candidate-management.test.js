@@ -1063,6 +1063,77 @@ test("candidateManagementService.getStudentResumeStream proxies external URLs, b
     assert.strictEqual(externalResult.disposition, "inline");
     assert.strictEqual(externalResult.fileName, "Aditi_Sharma_Resume.pdf");
 
+    // Google Docs document link (including URLs with numeric fragment like #heading=h.0) should export as PDF with .pdf extension
+    Candidate.findById = () => ({
+      select: async () => ({
+        firstName: "Aditi",
+        lastName: "Sharma",
+        resume: { url: "https://docs.google.com/document/d/doc123/edit#heading=h.0" },
+      }),
+    });
+    const docsResult = await candidateManagementService.getStudentResumeStream("507f1f77bcf86cd799439012");
+    assert.strictEqual(requestedUrl, "https://docs.google.com/document/d/doc123/export?format=pdf");
+    assert.strictEqual(docsResult.contentType, "application/pdf");
+    assert.strictEqual(docsResult.disposition, "inline");
+    assert.strictEqual(docsResult.fileName, "Aditi_Sharma_Resume.pdf");
+
+    // Stored external web page URL (e.g. Vecteezy vector art / /resume-upload) returning HTML should reject with 422
+    for (const webpageUrl of [
+      "https://hireshala.com/resume-upload",
+      "https://www.vecteezy.com/vector-art/27806381-doraemon-cute-vector",
+    ]) {
+      Candidate.findById = () => ({
+        select: async () => ({
+          firstName: "Aditi",
+          lastName: "Sharma",
+          resume: { url: webpageUrl },
+        }),
+      });
+      globalThis.fetch = async () =>
+        new Response("<!doctype html><html><body>Web Page</body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      await assert.rejects(
+        () => candidateManagementService.getStudentResumeStream("507f1f77bcf86cd799439012"),
+        (err) =>
+          err instanceof ApiError &&
+          err.statusCode === 422 &&
+          err.code === "EXTERNAL_WEB_PAGE" &&
+          err.message ===
+            "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload."
+      );
+    }
+
+    // WAF/bot-blocked HTML 403 on a normal webpage should also report EXTERNAL_WEB_PAGE (not 502)
+    Candidate.findById = () => ({
+      select: async () => ({
+        firstName: "Aditi",
+        lastName: "Sharma",
+        resume: { url: "https://www.vecteezy.com/vector-art/27806381-doraemon-cute-vector" },
+      }),
+    });
+    globalThis.fetch = async () =>
+      new Response("<!doctype html><html><body>Forbidden</body></html>", {
+        status: 403,
+        headers: { "content-type": "text/html; charset=UTF-8" },
+      });
+    await assert.rejects(
+      () => candidateManagementService.getStudentResumeStream("507f1f77bcf86cd799439012"),
+      (err) =>
+        err instanceof ApiError &&
+        err.statusCode === 422 &&
+        err.code === "EXTERNAL_WEB_PAGE"
+    );
+
+    Candidate.findById = () => ({
+      select: async () => ({
+        firstName: "Aditi",
+        lastName: "Sharma",
+        resume: { url: "https://drive.google.com/file/d/abc/view" },
+      }),
+    });
+
     globalThis.fetch = async () =>
       new Response("<html><body>Sign in</body></html>", {
         status: 200,
@@ -1340,6 +1411,17 @@ test("candidateManagementService.updateStudentProfile handles direct names, inva
     assert.strictEqual(updated.firstName, "Karan");
     assert.strictEqual(updated.lastName, "Mehta");
     assert.strictEqual(updated.preferences.openToWork, true);
+
+    for (const supportedUrl of [
+      "https://drive.google.com/file/d/abc123def456/view",
+      "https://docs.google.com/document/d/doc123def456/edit",
+    ]) {
+      const linkUpdated = await candidateManagementService.updateStudentProfile(
+        mockCandidateDoc._id,
+        { resumeUrl: supportedUrl }
+      );
+      assert.strictEqual(linkUpdated.resume.url, supportedUrl);
+    }
 
     const invalidResumeUrls = [
       "not-a-valid-url",

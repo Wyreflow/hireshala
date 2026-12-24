@@ -1662,6 +1662,13 @@ const normalizeExternalResumeUrl = (rawUrl) => {
     }
   }
 
+  if (parsed.hostname === "docs.google.com") {
+    const docMatch = /\/document\/d\/([^/]+)/.exec(parsed.pathname);
+    if (docMatch?.[1]) {
+      return `https://docs.google.com/document/d/${encodeURIComponent(docMatch[1])}/export?format=pdf`;
+    }
+  }
+
   return parsed.toString();
 };
 
@@ -1683,6 +1690,35 @@ const getStudentResumeStream = async (candidateId) => {
       fetchUrl,
       "Unable to reach the stored resume URL. Please replace it with a direct resume upload.",
     );
+    const parsedPath = (() => {
+      try {
+        return new URL(resumeUrl).pathname;
+      } catch {
+        return resumeUrl;
+      }
+    })();
+    const extMatch = /\.(pdf|doc|docx)$/i.exec(parsedPath);
+    const rawUpstreamType = upstream.headers.get("content-type") || "";
+    const normalizedUpstreamType = rawUpstreamType.toLowerCase();
+    const isHtmlResponse =
+      normalizedUpstreamType.includes("text/html") ||
+      normalizedUpstreamType.includes("application/xhtml+xml");
+    const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(resumeUrl);
+
+    if (
+      !upstream.ok &&
+      upstream.status === 403 &&
+      isHtmlResponse &&
+      !isGoogleDrive &&
+      !extMatch
+    ) {
+      throw new ApiError(
+        422,
+        "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload.",
+        "EXTERNAL_WEB_PAGE",
+      );
+    }
+
     if (!upstream.ok || !upstream.body) {
       throw new ApiError(
         upstream.status === 404 ? 404 : 502,
@@ -1690,18 +1726,16 @@ const getStudentResumeStream = async (candidateId) => {
       );
     }
 
-    const rawUpstreamType = upstream.headers.get("content-type") || "";
-    if (rawUpstreamType.includes("text/html")) {
-      const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(resumeUrl);
+    if (isHtmlResponse) {
       throw new ApiError(
         422,
         isGoogleDrive
           ? "This stored Google Drive resume link is private or requires Google login. Please replace it with a direct resume upload."
           : "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload.",
+        isGoogleDrive ? "GOOGLE_DRIVE_PRIVATE" : "EXTERNAL_WEB_PAGE",
       );
     }
 
-    const extMatch = /\.([a-z0-9]+)(?:\?|$)/i.exec(resumeUrl);
     const dispHeader = upstream.headers.get("content-disposition") || "";
     const dispMatch = /filename\*?=(?:UTF-8''|")?[^";]*\.([a-z0-9]+)"?/i.exec(dispHeader);
     const inferredExt = (extMatch?.[1] || dispMatch?.[1])?.toLowerCase();
