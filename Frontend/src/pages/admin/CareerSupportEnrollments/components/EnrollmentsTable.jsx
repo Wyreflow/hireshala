@@ -13,6 +13,10 @@ const SORTABLE_COLUMNS = [
   { key: "subscriptionPlan", label: "Subscription Plan" },
   { key: "enrollmentDate", label: "Enrollment Date" },
   { key: "expiryDate", label: "Expiry Date" },
+  { key: "candidateType", label: "Candidate Type" },
+  { key: "preferredDomain", label: "Preferred Domain" },
+  { key: "supportNeeded", label: "Support Needed" },
+  { key: "preferredContactMethod", label: "Contact Method" },
 ];
 
 export default function EnrollmentsTable({
@@ -58,7 +62,7 @@ export default function EnrollmentsTable({
           <tbody className="divide-y divide-slate-100 bg-white">
             {enrollments.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-12 text-center text-slate-400 text-xs">
+                <td colSpan={15} className="py-12 text-center text-slate-400 text-xs">
                   {emptyMessage}
                 </td>
               </tr>
@@ -115,6 +119,26 @@ export default function EnrollmentsTable({
                     {/* EXPIRY DATE */}
                     <td className="px-3 py-2.5 text-slate-500 font-normal whitespace-nowrap">
                       {row.expiryDate}
+                    </td>
+
+                    {/* CANDIDATE TYPE */}
+                    <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+                      {row.candidateType || "—"}
+                    </td>
+
+                    {/* PREFERRED DOMAIN */}
+                    <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+                      {row.preferredDomain || "—"}
+                    </td>
+
+                    {/* SUPPORT NEEDED */}
+                    <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+                      {row.supportNeeded || "—"}
+                    </td>
+
+                    {/* CONTACT METHOD */}
+                    <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+                      {row.preferredContactMethod || "—"}
                     </td>
 
                     {/* STATUS BADGE */}
