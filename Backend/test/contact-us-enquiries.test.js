@@ -1,8 +1,14 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
+import request from "supertest";
 
 process.env.SKIP_DB_CONNECTION = "true";
-process.env.JWT_SECRET = "test-secret";
+process.env.NODE_ENV = "test";
+process.env.JWT_SECRET = process.env.JWT_SECRET || "test-secret";
+
+mock.module(new URL("../src/cron/listingExpiry.cron.js", import.meta.url).href, {
+  defaultExport: {},
+});
 
 // 1. Test createNeedHelpSchema validation
 const { createNeedHelpSchema } = await import(
@@ -47,17 +53,69 @@ test("createNeedHelpSchema rejects invalid phone numbers", () => {
 });
 
 test("createNeedHelpSchema rejects invalid email format", () => {
-  const invalidPayload = {
-    fullName: "Rahul Verma",
-    email: "not-an-email",
-    whatsappNumber: "9876543210",
-    subject: "Support",
-    summary: "Inquiry",
-    message: "Description message",
-  };
+  const invalidEmails = [
+    "not-an-email",
+    "user..name@example.com",
+    ".user@example.com",
+    "user.@example.com",
+    "user@-example.com",
+    "user@example-.com",
+    "user@example..com",
+    "user@example.123",
+    "user@example.c",
+    "",
+  ];
 
-  const parsed = createNeedHelpSchema.safeParse(invalidPayload);
-  assert.equal(parsed.success, false);
+  for (const email of invalidEmails) {
+    const invalidPayload = {
+      fullName: "Rahul Verma",
+      email,
+      whatsappNumber: "9876543210",
+      subject: "Support",
+      summary: "Inquiry",
+      message: "Description message",
+    };
+
+    const parsed = createNeedHelpSchema.safeParse(invalidPayload);
+    assert.equal(parsed.success, false, `Expected email "${email}" to be rejected`);
+  }
+});
+
+const { default: PremiumEnquiry } = await import(
+  "../src/modules/premium/models/premiumEnquiry.model.js"
+);
+const { default: premiumEnquiryService } = await import(
+  "../src/modules/premium/services/premiumEnquiry.service.js"
+);
+
+test("PremiumEnquiry model and service reject invalid email addresses", async () => {
+  const doc = new PremiumEnquiry({
+    enquiryId: "GEN-2026-0001",
+    fullName: "Rahul Verma",
+    email: "user@example-.com",
+    whatsappNumber: "9876543210",
+    supportSubject: "Support",
+    querySummary: "Inquiry",
+    messageDescription: "Description message",
+    program: "GENERAL",
+  });
+
+  const validationError = doc.validateSync();
+  assert.ok(validationError?.errors?.email);
+
+  await assert.rejects(
+    () =>
+      premiumEnquiryService.createNeedHelpRequest({
+        fullName: "Rahul Verma",
+        email: "user..name@example.com",
+        whatsappNumber: "9876543210",
+        supportSubject: "Support",
+        querySummary: "Inquiry",
+        messageDescription: "Description message",
+        program: "GENERAL",
+      }),
+    { statusCode: 400, message: "Invalid email format" }
+  );
 });
 
 // 2. Test updateEnquiryStatusSchema validation
@@ -163,9 +221,6 @@ const { default: premiumManagementService } = await import(
 const { default: premiumManagementRepository } = await import(
   "../src/modules/admin/premium-management/repositories/premium-management.repository.js"
 );
-const { default: premiumEnquiryService } = await import(
-  "../src/modules/premium/services/premiumEnquiry.service.js"
-);
 const { default: premiumEnquiryRepository } = await import(
   "../src/modules/premium/repositories/premiumEnquiry.repository.js"
 );
@@ -238,5 +293,44 @@ test("getContactUsEnquiries returns persisted ticket IDs without inventing legac
     assert.equal(result.pagination.totalRecords, 2);
   } finally {
     premiumManagementRepository.findEnquiries = originalFindEnquiries;
+  }
+});
+
+const { default: app } = await import("../src/app.js");
+
+test("POST /api/v1/premium/need-help rejects invalid email addresses with 400", async () => {
+  let serviceCalled = false;
+  const originalCreate = premiumEnquiryService.createNeedHelpRequest;
+  premiumEnquiryService.createNeedHelpRequest = async () => {
+    serviceCalled = true;
+    return {};
+  };
+
+  try {
+    for (const email of [
+      "not-an-email",
+      "user@example-.com",
+      "user..name@example.com",
+      ".user@example.com",
+      "user@example.123",
+    ]) {
+      const res = await request(app)
+        .post("/api/v1/premium/need-help")
+        .send({
+          fullName: "Rahul Verma",
+          email,
+          whatsappNumber: "9876543210",
+          supportSubject: "Support",
+          querySummary: "Need help with account",
+          messageDescription: "Please check my enquiry submission details.",
+          program: "GENERAL",
+        });
+
+      assert.equal(res.status, 400, `Expected 400 for email "${email}"`);
+      assert.equal(res.body?.success, false);
+      assert.equal(serviceCalled, false);
+    }
+  } finally {
+    premiumEnquiryService.createNeedHelpRequest = originalCreate;
   }
 });

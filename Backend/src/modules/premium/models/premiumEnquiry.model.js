@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { isValidEmailSyntax } from "../../../utils/validation.util.js";
 
 const premiumEnquirySchema = new mongoose.Schema(
   {
@@ -27,6 +28,11 @@ const premiumEnquirySchema = new mongoose.Schema(
       required: [true, "Email address is required"],
       lowercase: true,
       trim: true,
+      maxlength: [254, "Email address cannot exceed 254 characters"],
+      validate: {
+        validator: isValidEmailSyntax,
+        message: "Invalid email format",
+      },
     },
 
     whatsappNumber: {
