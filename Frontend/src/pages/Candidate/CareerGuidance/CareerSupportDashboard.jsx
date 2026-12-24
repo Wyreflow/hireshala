@@ -18,6 +18,7 @@ export default function CareerSupportDashboard() {
   const [isPlanActive, setIsPlanActive] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
   const [plan, setPlan] = useState({
+    enrollmentId: "",
     type: "",
     amount: "",
     enrollmentDate: "",
@@ -66,6 +67,7 @@ export default function CareerSupportDashboard() {
           setHasActivePlan(false);
           setIsPlanActive(false);
           setPlan({
+            enrollmentId: "",
             type: "",
             amount: "",
             enrollmentDate: "",
@@ -81,6 +83,7 @@ export default function CareerSupportDashboard() {
         setHasActivePlan(true);
         setIsPlanActive(data.plan.isActive === true);
         setPlan({
+          enrollmentId: data.plan.enrollmentId || "",
           type: data.plan.type || "",
           amount: data.plan.amount || "",
           enrollmentDate: data.plan.enrollmentDate || "",
@@ -244,6 +247,15 @@ export default function CareerSupportDashboard() {
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-y-5 gap-x-4">
+              <div>
+                <span className="text-xs font-medium text-slate-400">
+                  Enrollment ID
+                </span>
+                <p className="mt-1 text-sm font-bold text-[#005DF6]">
+                  {plan.enrollmentId || "—"}
+                </p>
+              </div>
+
               <div>
                 <span className="text-xs font-medium text-slate-400">
                   Plan Type

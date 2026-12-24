@@ -39,6 +39,7 @@ const makeHistory = (count) => Array.from({ length: count }, (_, index) => ({
   status: "Completed",
 }));
 const activePlan = {
+  enrollmentId: "SE-2026-01",
   isActive: true,
   type: "Three Months",
   amount: "₹899",
@@ -100,6 +101,8 @@ describe("CareerSupportDashboard", () => {
     render(<CareerSupportDashboard />);
 
     expect(await screen.findByText("Plan Details")).toBeInTheDocument();
+    expect(screen.getByText("Enrollment ID")).toBeInTheDocument();
+    expect(screen.getByText("SE-2026-01")).toBeInTheDocument();
     expect(screen.getByText("50% used")).toBeInTheDocument();
     expect(screen.getByText("Ticket ID: HS-2026-0001")).toBeInTheDocument();
     expect(screen.getByText("Session topic 1")).toBeInTheDocument();

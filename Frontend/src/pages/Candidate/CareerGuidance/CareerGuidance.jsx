@@ -191,7 +191,9 @@ const CareerGuidance = () => {
 
           {selectedPlan && (
             <CareerSupportEnrollBanner
+              plans={plans}
               selectedPlan={selectedPlan}
+              onSelectPlan={setSelectedPlan}
               onEnrollSuccess={() => setReloadCount((count) => count + 1)}
               onPriceChanged={refreshPlans}
             />
