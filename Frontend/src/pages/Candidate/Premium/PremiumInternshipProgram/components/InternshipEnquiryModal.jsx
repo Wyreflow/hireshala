@@ -4,6 +4,10 @@ import toast from "react-hot-toast";
 import { submitNeedHelp } from "../../../../../services/candidate/candidate-needhelp";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
 import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSync";
+import {
+  isValidEmailSyntax,
+  normalizeEmail,
+} from "../../../../../utils/helper/validation";
 
 const EDUCATION_OPTIONS = [
   "B.Tech / B.E.",
@@ -196,7 +200,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
     if (!formData.email.trim()) {
       newErrors.email = "Email address is required";
-    } else if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(formData.email)) {
+    } else if (!isValidEmailSyntax(formData.email)) {
       newErrors.email = "Enter a valid email address";
     }
 
@@ -277,7 +281,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
       const payload = {
         fullName: formData.fullName.trim(),
-        email: formData.email.trim().toLowerCase(),
+        email: normalizeEmail(formData.email),
         whatsappNumber: cleanPhone,
         program: "PREMIUM_INTERNSHIP",
         supportSubject: resolvedDomain,
