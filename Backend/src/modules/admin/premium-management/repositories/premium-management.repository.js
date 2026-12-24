@@ -169,7 +169,7 @@ const findEnquiries = async (
       )
     : PremiumEnquiry.find(filter)
         .select(
-          "enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
+          "ticketId enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
         )
         .sort({ createdAt: -1 })
         .skip(skip)

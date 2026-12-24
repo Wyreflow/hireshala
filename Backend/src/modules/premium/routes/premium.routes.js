@@ -103,6 +103,12 @@ router.get(
  *                 message:
  *                   type: string
  *                   example: Need help request submitted successfully.
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     ticketId:
+ *                       type: string
+ *                       example: "#TK-98748"
  *       400:
  *         description: Validation error.
  *       500:
