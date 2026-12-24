@@ -49,6 +49,7 @@ import {
   MAX_OPENINGS_ERROR,
   getOpeningsError,
   normalizeOpeningsPayload,
+  getOpportunityApiError,
 } from "./postingHelpers";
 
 const WORK_MODE_OPTIONS = [
@@ -500,8 +501,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         toast.success("Job draft saved successfully!");
         navigate(isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs");
       } else {
-        const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
-        toast.error(firstErr || res.message || res.error?.message || "Failed to save draft.");
+        toast.error(getOpportunityApiError(res, "Failed to save draft."));
       }
     } catch (err) {
       toast.error("An error occurred: " + err.message);
