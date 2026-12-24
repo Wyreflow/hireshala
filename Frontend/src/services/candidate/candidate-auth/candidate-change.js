@@ -1,6 +1,6 @@
 import PrivateApi from "../../../utils/privateApi";
 import ApiResponseMessage from "../../../utils/helper/apiResponseMessage";
-import { safeSetItem } from "../../../utils/helper/storageHelper";
+import { safeSetItem, safeSetStoredUser } from "../../../utils/helper/storageHelper";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 const normalizeEmail = (email) =>
@@ -50,7 +50,7 @@ function syncUpdatedEmailSession(updatedEmail, responseData) {
       if (typeof hasPasswordFlag === "boolean") {
         parsed.hasPassword = hasPasswordFlag;
       }
-      safeSetItem("user", JSON.stringify(parsed));
+      safeSetStoredUser(parsed);
     }
 
     if (updatedProvider) {

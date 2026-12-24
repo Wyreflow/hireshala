@@ -5,11 +5,9 @@ import {
     CheckCircle2,
     ArrowRight,
   } from "lucide-react";
-  import { useNavigate } from "react-router-dom";
   import useProgramPricing from "../../../../hooks/useProgramPricing";
   import usePremiumOpportunityPrice from "../../../../hooks/usePremiumOpportunityPrice";
   const ForCandidates = () => {
-    const navigate = useNavigate();
     const { premiumOpportunity, careerSupport } = useProgramPricing();
 
     // The fee the admin has set. Empty while it is loading or switched off,
@@ -18,7 +16,7 @@ import {
 
     const premiumDescription =
       premiumOpportunity?.description?.trim() ||
-      "Get end-to-end hiring support from application to joining.";
+      "Access premium opportunities with a 100% interview guarantee and dedicated hiring support.";
 
     const careerSupportDescription =
       careerSupport?.description?.trim() ||
@@ -144,33 +142,27 @@ import {
                 <ul className="mt-4 space-y-2.5 text-xs text-slate-700">
                   <li className="flex items-center">
                     <CheckCircle2 className="mr-2 h-3.5 w-3.5 flex-shrink-0 text-emerald-500" />
-                    Support Throughout the Interview Process
-
+                    100% Interview Guarantee
+                  </li>
+  
+                  <li className="flex items-center">
+                    <CheckCircle2 className="mr-2 h-3.5 w-3.5 flex-shrink-0 text-emerald-500" />
+                    Regular Selection &amp; Rejection Updates
+                  </li>
+  
+                  <li className="flex items-center">
+                    <CheckCircle2 className="mr-2 h-3.5 w-3.5 flex-shrink-0 text-emerald-500" />
+                    Dedicated Interview Support
                   </li>
   
                   <li className="flex items-center">
                     <CheckCircle2 className="mr-2 h-3.5 w-3.5 flex-shrink-0 text-emerald-500" />
                     Faster Interview Scheduling
-
-                  </li>
-  
-                  <li className="flex items-center">
-                    <CheckCircle2 className="mr-2 h-3.5 w-3.5 flex-shrink-0 text-emerald-500" />
-                    Regular Selection Updates
-
-                  </li>
-  
-                  <li className="flex items-center">
-                    <CheckCircle2 className="mr-2 h-3.5 w-3.5 flex-shrink-0 text-emerald-500" />
-                    Clear and Timely Communication
-
                   </li>
                   <li className="flex items-center">
                     <CheckCircle2 className="mr-2 h-3.5 w-3.5 flex-shrink-0 text-emerald-500" />
                     Support Until Joining
                   </li>
-                 
-                  
                 </ul>
               </div>
   

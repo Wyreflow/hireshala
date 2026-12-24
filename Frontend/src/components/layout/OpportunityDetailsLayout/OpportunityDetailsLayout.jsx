@@ -12,6 +12,27 @@ import ApplyModal from "./components/ApplyModal";
 import Button from "../../Common_ui/Button/Button";
 import { formatPackageStr } from "../../../utils/helper/detailsDataHelper";
 import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
+import { isTokenValid, getUserRole } from "../../../routes/authUtils";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
+import { normalizeRole } from "../../../utils/helper/roleUtils";
+
+const isAuthenticatedAdmin = () => {
+  const token = tokenStorage.getToken();
+  if (!token || !isTokenValid(token)) return false;
+  const activeRole = String(getUserRole() || "").toLowerCase();
+  return activeRole === "admin" || normalizeRole(activeRole) === "subadmin";
+};
+
+const resolveFallbackListingUrl = (isJob) => {
+  if (isAuthenticatedAdmin()) {
+    return "/admin/total-vacancies";
+  }
+  const isPremium =
+    typeof window !== "undefined" &&
+    window.location.pathname.includes("premium-opportunities");
+  if (isPremium) return "/premium-opportunities";
+  return isJob ? "/jobs" : "/internships";
+};
 
 const ShareApplyModal = lazy(() => import("../../Common_ui/Modal/ShareApplyModal"));
 
@@ -148,8 +169,7 @@ function OpportunityNotFound({ isJob, onBackClick }) {
 }
 
 if (!opportunity || isDeadlineExpired(opportunity)) {
-    const isPremium = typeof window !== "undefined" && window.location.pathname.includes("premium-opportunities");
-    const listUrl = isPremium ? "/premium-opportunities" : (isJob ? "/jobs" : "/internships");
+    const listUrl = resolveFallbackListingUrl(isJob);
     return <OpportunityNotFound isJob={isJob} onBackClick={() => navigate(listUrl)} />;
   }
 
@@ -184,8 +204,7 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
     if (window.history.state?.idx > 0) {
       void navigate(-1);
     } else {
-      const isPremium = typeof window !== "undefined" && window.location.pathname.includes("premium-opportunities");
-      void navigate(isPremium ? "/premium-opportunities" : (isJob ? "/jobs" : "/internships"));
+      void navigate(resolveFallbackListingUrl(isJob));
     }
   };
   const handleApplyClick = () => {
@@ -394,18 +413,20 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
         type={type}
       />
 
-      <Suspense fallback={null}>
-        <ShareApplyModal
-          item={opportunity}
-          title={title}
-          company={company}
-          logo={opportunity?.logo || opportunity?.companyLogo}
-          badge={badge}
-          shareUrl={shareUrl}
-          isOpen={isShareApplyModalOpen}
-          onClose={() => setIsShareApplyModalOpen(false)}
-        />
-      </Suspense>
+      {isShareApplyModalOpen && (
+        <Suspense fallback={null}>
+          <ShareApplyModal
+            item={opportunity}
+            title={title}
+            company={company}
+            logo={opportunity?.logo || opportunity?.companyLogo}
+            badge={badge}
+            shareUrl={shareUrl}
+            isOpen={isShareApplyModalOpen}
+            onClose={() => setIsShareApplyModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

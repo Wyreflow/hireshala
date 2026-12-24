@@ -204,6 +204,7 @@ const ApplicationDetail = () => {
       eligibilityItems: toItems(eligibility),
       statusItems,
       appliedOn: formatPrettyDate(application?.createdAt || application?.appliedAt),
+      applicationId: application?.applicationId || application?.displayId || application?._id || id || "",
     };
   }, [application, id]);
 
@@ -279,6 +280,11 @@ const ApplicationDetail = () => {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {details.applicationId && (
+                <span className="rounded-lg bg-white px-3 py-1.5 font-hanken text-xs font-semibold text-[#0052CC] ring-1 ring-[#C7DCFF]">
+                  Application ID: {details.applicationId}
+                </span>
+              )}
               {details.isManaged && (
                 <span className="rounded-lg bg-amber-50 px-3 py-1.5 font-hanken text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
                   Premium Opportunity

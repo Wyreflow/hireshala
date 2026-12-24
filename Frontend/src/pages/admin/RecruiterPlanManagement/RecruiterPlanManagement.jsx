@@ -5,6 +5,7 @@ import {
   getAdminRecruiterPlanById,
   updateAdminRecruiterPlan,
 } from "../../../services/admin/admin-recruiter-plans";
+import { announceProgramPricingChange } from "../../../hooks/useProgramPricing";
 import PlanKpiStrip from "./components/PlanKpiStrip";
 import RecruiterPlansTable from "./components/RecruiterPlansTable";
 import ManageRecruiterPlanView from "./components/ManageRecruiterPlanView";
@@ -138,6 +139,7 @@ const RecruiterPlanManagement = () => {
           res.message ||
           "Recruiter plan configuration updated successfully."
       );
+      announceProgramPricingChange();
       setSelectedRecruiter(null);
       await fetchPlans();
     },

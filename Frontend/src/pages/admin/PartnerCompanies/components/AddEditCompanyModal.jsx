@@ -161,8 +161,7 @@ export default function AddEditCompanyModal({
                   <img
                     src={logoUrl}
                     alt="Preview"
-                    className="max-h-full max-w-full object-contain"
-                  />
+                    className="max-h-full max-w-full object-contain" loading="lazy" decoding="async" />
                   <button
                     type="button"
                     onClick={() => setLogoUrl("")}

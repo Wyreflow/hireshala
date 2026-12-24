@@ -18,9 +18,12 @@ export async function createJob(jobData) {
  * Get jobs posted by the authenticated recruiter
  * @param {Object} params - { page, limit, search, workMode, status }
  */
-export async function getRecruiterPostedJobs(params = {}) {
+export async function getRecruiterPostedJobs(params = {}, config = {}) {
   try {
-    const response = await PrivateApi.get("/jobs/recruiterPosted", { params });
+    const response = await PrivateApi.get("/jobs/recruiterPosted", {
+      params,
+      ...(config?.signal ? { signal: config.signal } : {}),
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);
@@ -79,9 +82,10 @@ export async function getRecruiterDashboardStats() {
   }
 }
 
-export async function RecruiterDashboardStats() {
+export async function RecruiterDashboardStats(config = {}) {
   try {
-    const response = await PrivateApi.get("/recruiter/dashboard/stats");
+    const requestConfig = config?.signal ? { signal: config.signal } : undefined;
+    const response = await PrivateApi.get("/recruiter/dashboard/stats", requestConfig);
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);

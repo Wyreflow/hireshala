@@ -6,13 +6,11 @@ import {
 } from "react-router-dom";
 import { ChevronDown, Menu, LayoutDashboard } from "lucide-react";
 import { MailIcon, UserIcon, SettingsIcon, LogoutIcon } from "../../Onboarding/Components/Icons";
-import profileImg from "../../../../assets/images/male avatar.svg";
 import bellIcon from "../../../../assets/icons/bell.svg";
-import logoImg from "../../../../assets/icons/Company/hireshala_logo.svg";
+import logoImg from "../../../../assets/webp/hireshala_logo.webp";
 import NotificationDrawer from "../../Notifications/components/NotificationDrawer";
 import ContactSupport from "./ContactSupport";
 import LogoutModal from "../../../../components/Common_ui/Logout/LogoutModal";
-import UserAvatar from "../../../../components/Common_ui/Avatar/UserAvatar";
 import { useLogout } from "../../../../hooks/useLogout";
 import { getUnreadNotificationCount } from "../../../../services/candidate/candidateServices";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
@@ -140,12 +138,11 @@ export default function PostLoginHeader({
         <img
           src={logoImg}
           alt="Hireshala Logo"
-          className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-15"
-        />
+          className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-15" loading="lazy" decoding="async" />
       </Link>
       <h1 className="sr-only">{headerTitle}</h1>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 md:gap-6">
+      <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3 md:gap-4">
           <div className="relative shrink-0">
             <button
               type="button"
@@ -156,8 +153,7 @@ export default function PostLoginHeader({
               <img
                 src={bellIcon}
                 alt="Notifications"
-                className="h-6 w-5 shrink-0 object-contain brightness-0 invert"
-              />
+                className="h-6 w-5 shrink-0 object-contain brightness-0 invert" loading="lazy" decoding="async" />
               {unreadCount > 0 && (
                 <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm">
                   {displayUnreadCount}
@@ -180,29 +176,28 @@ export default function PostLoginHeader({
               aria-expanded={isProfileDropdownOpen}
               aria-haspopup="menu"
               aria-label="User profile menu"
-              className="relative z-10 flex h-[42px] shrink-0 cursor-pointer items-center justify-between gap-3 rounded-full border border-[#CBD5E1] bg-[#EEF4FF] px-3 shadow-sm transition-all duration-200 hover:bg-[#E4EDFF] active:scale-[0.98] md:h-[48px] md:min-w-[170px] md:max-w-[220px] md:rounded-[22px]"
+              className="group relative z-10 flex h-[36px] max-w-[132px] shrink-0 cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[#DBEAFE]/90 bg-white/95 px-2.5 shadow-[0_2px_8px_rgba(2,18,66,0.14)] transition-all duration-200 hover:border-[#93C5FD] hover:bg-[#F5F8FF] hover:shadow-[0_4px_12px_rgba(2,18,66,0.18)] active:scale-[0.98] sm:h-[42px] sm:max-w-[232px] sm:gap-3 sm:px-3.5 md:h-[46px] md:min-w-[186px] md:max-w-[250px] md:rounded-[12px]"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <UserAvatar
-                  src={profileImg}
-                  name={fullName}
-                  className="h-8 w-8 shrink-0 rounded-full object-cover shadow-2xs ring-2 ring-white/90 md:h-[34px] md:w-[34px]"
-                />
-                <div className="hidden min-w-0 flex-col justify-center text-left md:flex">
-                  <span className="truncate text-[13.5px] font-semibold leading-tight tracking-tight text-slate-900">
-                    {fullName}
+              <div className="flex min-w-0 flex-col justify-center text-left">
+                <span className="truncate text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A] sm:text-[13.5px]">
+                  {fullName}
+                </span>
+                <div className="hidden items-center gap-1.5 sm:mt-0.5 sm:flex">
+                  <span className="truncate text-[11px] font-medium leading-tight text-[#1E40AF]/75">
+                    Student Account
                   </span>
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                    <span className="truncate font-mono text-[10px] font-medium leading-tight text-slate-500">
-                      {studentId}
-                    </span>
-                  </div>
+                  <span className="text-[10px] text-slate-300" aria-hidden="true">
+                    &middot;
+                  </span>
+                  <span className="truncate font-mono text-[10.5px] font-medium leading-tight text-slate-500">
+                    {studentId}
+                  </span>
                 </div>
               </div>
               <ChevronDown
-                size={16}
-                className={`shrink-0 text-slate-600 transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180" : ""}`}
+                size={15}
+                strokeWidth={2.2}
+                className={`shrink-0 text-[#1D4ED8]/70 transition-all duration-200 group-hover:text-[#012C95] ${isProfileDropdownOpen ? "rotate-180 text-[#012C95]" : ""}`}
               />
             </button>
 
@@ -212,39 +207,42 @@ export default function PostLoginHeader({
                   <button
                     type="button"
                     aria-label="Close profile menu"
-                    className="fixed inset-0 z-40 bg-black/25 transition-opacity duration-200 border-0 cursor-default"
+                    className="fixed inset-0 z-40 border-0 bg-black/20 transition-opacity duration-200 cursor-default"
                     onClick={() => setIsProfileDropdownOpen(false)}
                   />
 
                   <div
-                    className="fixed z-50 w-[288px] bg-white rounded-[12px] border border-[#C4C6D3] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] overflow-hidden animate-in fade-in duration-150 flex flex-col"
+                    className="fixed z-50 flex w-[276px] sm:w-[292px] flex-col overflow-hidden rounded-[14px] border border-[#DCE6F7] bg-white shadow-[0_18px_40px_-10px_rgba(1,44,149,0.22),0_4px_12px_rgba(15,23,42,0.08)] animate-in fade-in duration-150"
                     style={{
                       top: `${dropdownCoords.top}px`,
                       right: `${dropdownCoords.right}px`,
                     }}
                   >
-                    {/* Header — name + email + Student ID */}
-                    <div className="bg-[#EEF4FF] px-5 py-4">
+                    {/* Header — Student Account badge + ID + name + email */}
+                    <div className="border-b border-[#E2ECFF] bg-gradient-to-br from-[#F8FAFF] to-[#EEF4FF] px-4 py-3.5">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-[17px] font-bold text-[#1A202C] leading-tight truncate">
-                          {fullName}
-                        </p>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-[#005DF6] border border-blue-200 shrink-0 font-mono">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#1D4ED8]">
+                          Student Account
+                        </span>
+                        <span className="inline-flex shrink-0 items-center rounded-md border border-[#BFDBFE] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#012C95] shadow-2xs">
                           ID: {isProfileLoading
                             ? "Loading..."
                             : profile.studentId || "Unavailable"}
                         </span>
                       </div>
-                      <p className="text-[14px] text-[#4A5568] mt-1 break-all truncate">
+                      <p className="mt-1.5 truncate text-[15.5px] font-bold leading-snug text-[#0F172A]">
+                        {fullName}
+                      </p>
+                      <p className="mt-0.5 truncate text-[12.5px] text-slate-500">
                         {userEmail}
                       </p>
                     </div>
 
                     {/* Menu Items */}
-                    <div className="px-2 py-3 flex flex-col gap-1 border-b border-dashed border-[#E2E8F0]">
+                    <div className="flex flex-col gap-0.5 border-b border-slate-100 p-2">
                       {menuItems.map((item) => {
                         const menuItemStyle =
-                          "w-full h-[48px] flex items-center gap-4 px-4 rounded-[8px] text-[16px] text-[#2D3748] hover:bg-[#F1F5F9] transition cursor-pointer";
+                          "group flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[9px] px-3 text-[13.5px] font-medium text-[#1E293B] transition-colors hover:bg-[#EFF6FF] hover:text-[#012C95]";
 
                         if (item.type === "link") {
                           return (
@@ -255,9 +253,9 @@ export default function PostLoginHeader({
                               className={menuItemStyle}
                             >
                               {item.IconComponent ? (
-                                <item.IconComponent className="w-[22px] h-[22px] shrink-0 text-[#2D3748]" />
+                                <item.IconComponent className="h-[18px] w-[18px] shrink-0 text-slate-500 transition-colors group-hover:text-[#012C95]" />
                               ) : (
-                                <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} />
+                                <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} loading="lazy" decoding="async" />
                               )}
                               <span>{item.label}</span>
                             </Link>
@@ -275,9 +273,9 @@ export default function PostLoginHeader({
                             className={menuItemStyle}
                           >
                             {item.IconComponent ? (
-                              <item.IconComponent className="w-[22px] h-[22px] shrink-0 text-[#2D3748]" />
+                              <item.IconComponent className="h-[18px] w-[18px] shrink-0 text-slate-500 transition-colors group-hover:text-[#012C95]" />
                             ) : (
-                              <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} />
+                              <img src={item.icon} alt={item.label} className={`${item.iconSize} object-contain shrink-0`} loading="lazy" decoding="async" />
                             )}
                             <span>{item.label}</span>
                           </button>
@@ -293,9 +291,9 @@ export default function PostLoginHeader({
                           setIsProfileDropdownOpen(false);
                           openLogoutModal();
                         }}
-                        className="w-full h-[48px] flex items-center gap-4 px-4 rounded-[8px] text-[16px] font-semibold text-[#E02B2B] hover:bg-[#FDECEC] transition cursor-pointer"
+                        className="flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[9px] px-3 text-[13.5px] font-semibold text-[#DC2626] transition-colors hover:bg-[#FEF2F2]"
                       >
-                        <LogoutIcon className="w-[22px] h-[22px] shrink-0 text-[#E02B2B]" />
+                        <LogoutIcon className="h-[18px] w-[18px] shrink-0 text-[#DC2626]" />
                         <span>Sign Out</span>
                       </button>
                     </div>

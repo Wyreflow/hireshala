@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildOpportunityCsvHeaders, buildOpportunityTableColumns, exportOpportunityCsv, formatOpenings, lookup, pad, resolveRecruiterDisplay, toDateOnly } from '../adminMapperUtils';
+import { buildOpportunityCsvHeaders, buildOpportunityTableColumns, exportOpportunityCsv, formatHrId, formatOpenings, lookup, pad, resolveAdminRecruiterId, resolveRecruiterDisplay, toDateOnly } from '../adminMapperUtils';
 
 describe('pad', () => {
   it('left-pads single digits with a zero', () => {
@@ -200,5 +200,60 @@ describe('resolveRecruiterDisplay', () => {
     expect(resolveRecruiterDisplay({ recruiterRole: 'Managed Hiring' }, 4, { checkRole: true })).toBe('-');
     expect(resolveRecruiterDisplay({ recruiter: { role: 'Managed Recruiter' } }, 5, { checkRole: true })).toBe('-');
     expect(resolveRecruiterDisplay({}, 2, { checkRole: true })).toBe('-');
+  });
+
+  it('never uses employeeId as recruiter ID', () => {
+    expect(resolveRecruiterDisplay({ recruiterId: 'HSR439011', employeeId: 'EMP-10' })).toBe('HSR439011');
+    expect(resolveRecruiterDisplay({ employeeId: 'EMP-10' })).toBe('-');
+  });
+
+  it('matches Recruiter Accounts field precedence and formatting (HSR/HSMR, never Mongo ObjectId)', () => {
+    expect(resolveRecruiterDisplay({ recruiterCode: 'HSR7001', recruiterId: 'HSR7002' })).toBe('HSR7001');
+    expect(resolveRecruiterDisplay({ uniqueId: 'HSMR7003', isManaged: true })).toBe('HSMR7003');
+    expect(resolveRecruiterDisplay({ id: '65f1234567890abcde001090' })).toBe('-');
+    expect(resolveRecruiterDisplay({ recruiter: { _id: '65f1234567890abcde001090' } })).toBe('-');
+    expect(resolveRecruiterDisplay({ recruiterId: 'HSR7002', employeeId: 'EMP-10', idNumber: 'AADHAAR-1' })).toBe('HSR7002');
+    expect(
+      resolveRecruiterDisplay({
+        uniqueId: 'HSPJ21',
+        recruiterID: '65f1234567890abcde001090',
+        recruiterUniqueId: 'HSR39A5C9',
+      })
+    ).toBe('HSR39A5C9');
+    expect(
+      resolveRecruiterDisplay({
+        uniqueId: 'HSPJ21',
+        recruiterID: '65f1234567890abcde001090',
+      })
+    ).toBe('HSR001090');
+  });
+});
+
+describe('formatHrId', () => {
+  it('normalizes HR IDs to the shared HR-#### format', () => {
+    expect(formatHrId('HR-1090')).toBe('HR-1090');
+    expect(formatHrId('hr 101')).toBe('HR-0101');
+    expect(formatHrId('HSMR-123')).toBe('HR-0123');
+    expect(formatHrId('65f1234567890abcde001090')).toBe('HR-1090');
+    expect(formatHrId('EMS230')).toBe('EMS230');
+  });
+
+  it('returns the fallback for missing IDs', () => {
+    expect(formatHrId('', { fallback: '-' })).toBe('-');
+  });
+});
+
+describe('resolveAdminRecruiterId', () => {
+  it('uses HR formatting for managed records and standard formatting for others', () => {
+    expect(resolveAdminRecruiterId({ recruiterId: 'HR-101' }, { managed: true })).toBe('HR-0101');
+    expect(resolveAdminRecruiterId({ recruiterId: '65f1234567890abcde00abcd' }, { managed: false })).toBe('HSR00ABCD');
+  });
+
+  it('reads real backend recruiter identifiers and never falls back to employeeId', () => {
+    expect(resolveAdminRecruiterId({ recruiterId: 'EMS230' }, { managed: true })).toBe('EMS230');
+    expect(resolveAdminRecruiterId({ managedHiringHrId: 'HR-55', employeeId: 'EMP-10' }, { managed: true })).toBe('HR-0055');
+    expect(resolveAdminRecruiterId({ recruiterId: 'HSR439011', employeeId: 'EMP-10' }, { managed: false })).toBe('HSR439011');
+    expect(resolveAdminRecruiterId({ employeeId: 'EMP-10' }, { managed: true, fallback: '-' })).toBe('-');
+    expect(resolveAdminRecruiterId({}, { managed: true, fallback: '-' })).toBe('-');
   });
 });

@@ -127,7 +127,7 @@ describe("PremiumOpportunities page", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "select" })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "select" }));
 
-    expect(screen.getByText("Backend Developer details")).toBeInTheDocument();
+    expect(await screen.findByText("Backend Developer details")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "close modal" }));
     fireEvent.click(screen.getByRole("button", { name: "Export Report" }));
 

@@ -361,3 +361,29 @@ export const mapRecruiterApplication = (item, idx = 0, defaultStatus = "New") =>
     rawItem: item,
   };
 };
+
+export const matchesCandidateOpportunityId = (item, targetId) => {
+  const normalizedTarget = String(targetId || "").trim();
+  if (!normalizedTarget) return true;
+
+  const raw = item?.rawItem || {};
+  const candidateIds = [
+    raw.jobId?._id,
+    raw.jobId?.id,
+    raw.jobId?.jobId,
+    typeof raw.jobId === "string" ? raw.jobId : null,
+    raw.internshipId?._id,
+    raw.internshipId?.id,
+    raw.internshipId?.internshipId,
+    typeof raw.internshipId === "string" ? raw.internshipId : null,
+    raw.opportunityId?._id,
+    raw.opportunityId?.id,
+    typeof raw.opportunityId === "string" ? raw.opportunityId : null,
+    raw.job?._id,
+    raw.internship?._id,
+  ]
+    .filter(Boolean)
+    .map((v) => String(v));
+
+  return candidateIds.includes(normalizedTarget);
+};

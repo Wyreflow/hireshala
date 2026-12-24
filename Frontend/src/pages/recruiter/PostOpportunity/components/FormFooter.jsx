@@ -32,6 +32,7 @@ const FormFooter = ({
   isSavingDraft = false,
   isSubmitting = false,
   showSummary = true,
+  submitLabel,
 }) => {
   const navigate = useNavigate();
   const quota = usePostingQuota();
@@ -54,9 +55,9 @@ const FormFooter = ({
       : "bg-emerald-50 text-emerald-700 border-emerald-200/60";
 
   const opportunityLabel = isInternship ? 'Internship' : 'Job';
-  const publishButtonLabel = isPremium
-    ? `Pay & Publish ${opportunityLabel}`
-    : `Publish ${opportunityLabel}`;
+  const publishButtonLabel =
+    submitLabel ||
+    (isPremium ? `Pay & Publish ${opportunityLabel}` : `Publish ${opportunityLabel}`);
 
   const handleCancel = () => {
     if (onCancel) {

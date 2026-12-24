@@ -39,7 +39,7 @@ export const formatDegreeDisplay = (degree) => {
 };
 
 /**
- * Formats a user's lastLogin timestamp into a readable date, or "Never" if absent.
+ * Formats a user's lastLogin timestamp into a readable date and time ("23 Dec 2026, 07:22 PM"), or "Never" if absent.
  */
 export const formatLastLogin = (value) => {
   if (!value) return "Never";
@@ -47,11 +47,19 @@ export const formatLastLogin = (value) => {
   if (Number.isNaN(date.getTime())) {
     return String(value);
   }
-  return date.toLocaleDateString("en-IN", {
+  const formattedDate = date.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
+  const formattedTime = date
+    .toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    .toUpperCase();
+  return `${formattedDate}, ${formattedTime}`;
 };
 
 export const RECENT_LOGIN_ALL = "All Students";

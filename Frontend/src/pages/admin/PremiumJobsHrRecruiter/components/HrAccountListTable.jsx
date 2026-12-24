@@ -3,7 +3,11 @@ import { RotateCcw, Trash2 } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import { AdminSearchBar, AdminSelect, ExportButton } from "../../../../components/admin/common";
+import { formatHrId } from "../../../../utils/helper/adminMapperUtils";
 import { HR_STATUS_OPTIONS } from "../data/mockManagedHiringData";
+
+const getDisplayHrId = (hr) =>
+  formatHrId(hr.hrId || hr.recruiterId || hr._id, { fallback: "" });
 
 const HrAccountListTable = memo(function HrAccountListTable({
   hrAccounts = [],
@@ -32,11 +36,12 @@ const HrAccountListTable = memo(function HrAccountListTable({
     return hrAccounts.filter((hr) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
+        const displayHrId = getDisplayHrId(hr);
         const matches =
-          hr.name.toLowerCase().includes(q) ||
-          hr.hrId.toLowerCase().includes(q) ||
-          hr.email.toLowerCase().includes(q) ||
-          hr.mobile.replace(/\s+/g, "").includes(q);
+          String(hr.name || "").toLowerCase().includes(q) ||
+          displayHrId.toLowerCase().includes(q) ||
+          String(hr.email || "").toLowerCase().includes(q) ||
+          String(hr.mobile || "").replace(/\s+/g, "").includes(q);
         if (!matches) return false;
       }
 
@@ -233,7 +238,7 @@ const HrAccountListTable = memo(function HrAccountListTable({
 
                     {/* ID */}
                     <td className="px-3 py-2.5 text-blue-600 font-normal whitespace-nowrap">
-                      {hr.hrId}
+                      {getDisplayHrId(hr)}
                     </td>
 
                     {/* HR Name */}

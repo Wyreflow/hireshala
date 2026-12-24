@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import StatsOverview from './Components/StatsOverview';
 import SearchFilterBar from './Components/SearchFilter';
@@ -17,8 +17,10 @@ import {
   updateAdminRecruiterStatus,
   updateAdminRecruiterAccess,
   updateAdminRecruiterCompany,
+  updateAdminRecruiterProfile,
 } from '../../../services/admin/admin-recruiters';
 import { updateAdminRecruiterPlan } from '../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../hooks/useProgramPricing';
 import {
   mapBackendRecruiters,
   mergeRecruiterDetails,
@@ -95,8 +97,24 @@ export default function RecruiterAccountStatus() {
     };
     void load();
 
+    let lastSyncAt = Date.now();
+    const handleListSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncAt < 5000) return;
+      lastSyncAt = now;
+      setReloadKey((key) => key + 1);
+    };
+
+    window.addEventListener('focus', handleListSync);
+    document.addEventListener('visibilitychange', handleListSync);
+
     return () => {
       isActive = false;
+      window.removeEventListener('focus', handleListSync);
+      document.removeEventListener('visibilitychange', handleListSync);
     };
   }, [reloadKey]);
 
@@ -246,12 +264,53 @@ export default function RecruiterAccountStatus() {
     return true;
   };
 
-  // Local-only edits (e.g. admin notes) - there is no backend endpoint for these yet.
   const handleUpdateRecruiter = (updatedRecruiter) => {
     setData((prev) =>
       prev.map((r) => (r.id === updatedRecruiter.id ? updatedRecruiter : r))
     );
     setSelectedRecruiter(updatedRecruiter);
+  };
+
+  const handleUpdateProfile = async (recruiterId, payload) => {
+    const res = await updateAdminRecruiterProfile(recruiterId, payload);
+    if (!res?.success) {
+      const message =
+        res?.fieldErrors?.[0]?.message ||
+        res?.message ||
+        'Failed to update recruiter details';
+      toast.error(message);
+      return { success: false, message };
+    }
+
+    const saved = res.data?.data?.profile || res.data?.profile || {};
+    const applyProfile = (rec) => {
+      const nextFirst = saved.firstName ?? rec.firstName;
+      const nextLast = saved.lastName ?? rec.lastName;
+      const nextName = `${nextFirst || ''} ${nextLast || ''}`.trim() || rec.name;
+      return {
+        ...rec,
+        firstName: nextFirst,
+        lastName: nextLast,
+        name: nextName,
+        email: saved.personalEmail ?? rec.email,
+        mobile: saved.contactNumber ?? rec.mobile,
+        whatsappNo: saved.whatsappNumber ?? rec.whatsappNo,
+        designation: saved.designation ?? rec.designation,
+        employeeId: saved.employeeId ?? rec.employeeId,
+        workLocation: saved.workLocation ?? rec.workLocation,
+        location: saved.workLocation ?? rec.location,
+        linkedinUrl: saved.linkedinUrl ?? rec.linkedinUrl,
+      };
+    };
+
+    setData((prev) =>
+      prev.map((r) => (r.id === recruiterId ? applyProfile(r) : r))
+    );
+    setSelectedRecruiter((prev) =>
+      prev && prev.id === recruiterId ? applyProfile(prev) : prev
+    );
+    toast.success('Recruiter details updated successfully');
+    return { success: true, profile: saved };
   };
 
   const handleUpdateCompany = async (recruiterId, payload) => {
@@ -269,6 +328,10 @@ export default function RecruiterAccountStatus() {
     const applyCompany = (rec) => ({
       ...rec,
       company: saved.name ?? rec.company,
+      isCompanyListed:
+        typeof saved.isListed === 'boolean'
+          ? saved.isListed
+          : (rec.isCompanyListed ?? null),
       officialEmail: saved.officialEmail ?? rec.officialEmail,
       companyContactNumber: saved.contactNumber ?? rec.companyContactNumber,
       companyWhatsapp: saved.whatsappNumber ?? rec.companyWhatsapp,
@@ -316,6 +379,7 @@ export default function RecruiterAccountStatus() {
       current && current.id === recruiterId ? mergeRecruiterPlan(current, savedPlan) : current
     );
 
+    announceProgramPricingChange();
     toast.success(
       savedPlan?.planType === 'Custom'
         ? 'Custom Credit Plan saved'
@@ -324,12 +388,8 @@ export default function RecruiterAccountStatus() {
     return { success: true, data: savedPlan };
   };
 
-  const handleView = async (recruiter) => {
-    setSelectedRecruiter(recruiter);
-    setViewMode('details');
-    openRouteId(recruiter.id);
-
-    // Enrich the list row with the full profile, company, counts and hired candidates.
+  const refreshRecruiterDetails = async (recruiter) => {
+    if (!recruiter?.id) return;
     const [detailsRes, overviewRes] = await Promise.all([
       getAdminRecruiterById(recruiter.id),
       getAdminRecruiterOverview(recruiter.id),
@@ -347,6 +407,42 @@ export default function RecruiterAccountStatus() {
       current && current.id === enriched.id ? { ...current, ...enriched, status: current.status } : current
     );
   };
+
+  const handleView = async (recruiter) => {
+    setSelectedRecruiter(recruiter);
+    setViewMode('details');
+    openRouteId(recruiter.id);
+    await refreshRecruiterDetails(recruiter);
+  };
+
+  const selectedRecruiterRef = useRef(selectedRecruiter);
+  useEffect(() => {
+    selectedRecruiterRef.current = selectedRecruiter;
+  }, [selectedRecruiter]);
+
+  useEffect(() => {
+    if (viewMode !== 'details' || !selectedRecruiter?.id) return undefined;
+
+    let lastSyncAt = Date.now();
+    const handleSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncAt < 5000) return;
+      lastSyncAt = now;
+      if (selectedRecruiterRef.current) {
+        void refreshRecruiterDetails(selectedRecruiterRef.current);
+      }
+    };
+
+    window.addEventListener('focus', handleSync);
+    document.addEventListener('visibilitychange', handleSync);
+    return () => {
+      window.removeEventListener('focus', handleSync);
+      document.removeEventListener('visibilitychange', handleSync);
+    };
+  }, [viewMode, selectedRecruiter?.id]);
 
   // CSV Export handler
   const handleExportCSV = (recordsToExport) => {
@@ -432,6 +528,7 @@ export default function RecruiterAccountStatus() {
           onUpdateStatus={handleUpdateStatus}
           onAccessAction={handleAccessAction}
           onUpdateRecruiter={handleUpdateRecruiter}
+          onUpdateProfile={handleUpdateProfile}
           onUpdateCompany={handleUpdateCompany}
           onUpdatePlan={handleUpdatePlan}
           onDelete={handleDeleteRecruiter}

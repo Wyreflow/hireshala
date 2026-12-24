@@ -51,17 +51,18 @@ function Stepper({ currentStep = 0, steps = PROFILE_STEPS, paths = PROFILE_STEP_
     }
   });
 
+  const nextFurthest = Math.max(furthestStep, currentStep);
+  if (nextFurthest !== furthestStep) {
+    setFurthestStep(nextFurthest);
+  }
+
   useEffect(() => {
-    setFurthestStep((prev) => {
-      const next = Math.max(prev, currentStep);
-      try {
-        localStorage.setItem(FURTHEST_STEP_KEY, String(next));
-      } catch (e) {
-        console.error("Failed to save onboarding progress to localStorage:", e);
-      }
-      return next;
-    });
-  }, [currentStep]);
+    try {
+      localStorage.setItem(FURTHEST_STEP_KEY, String(furthestStep));
+    } catch (e) {
+      console.error("Failed to save onboarding progress to localStorage:", e);
+    }
+  }, [furthestStep]);
 
   return (
     // items-start so a two-line label on phones doesn't drag the circles out of line

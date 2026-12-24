@@ -1,4 +1,3 @@
-import React from "react";
 import ForgotPasswordIllustration from "../../../assets/icons/forgot-password-illustration.svg";
 import ForgotPasswordModalContent from "../components/ForgotPasswordModalContent";
 

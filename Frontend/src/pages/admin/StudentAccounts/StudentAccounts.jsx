@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { Users, BarChart3 } from "lucide-react";
 import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
+import { useMountedRef } from "../../../hooks/useMountedRef";
 import UserManagementStats from "./components/UserManagementStats";
 import UserManagementFilters from "./components/UserManagementFilters";
 import UserManagementTable from "./components/UserManagementTable";
@@ -170,12 +172,21 @@ const StudentAccountStatus = () => {
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [userToActOn, setUserToActOn] = useState(null);
 
+  const mountedRef = useMountedRef();
+  const statsRequestIdRef = useRef(0);
+  const usersRequestIdRef = useRef(0);
+
   // Load account stats from backend in real-time
   const fetchStats = useCallback(async (periodParam) => {
+    const requestId = ++statsRequestIdRef.current;
+
     try {
       const res = await getCandidateAccountStats({
         period: periodParam || "all",
       });
+      if (!mountedRef.current || requestId !== statsRequestIdRef.current) {
+        return;
+      }
       if (res?.success && res.data) {
         const statsData = res.data.data || res.data;
         if (statsData) {
@@ -190,12 +201,17 @@ const StudentAccountStatus = () => {
         }
       }
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current) {
+        return;
+      }
       console.error("Failed to load real-time candidate stats:", err);
     }
-  }, []);
+  }, [mountedRef]);
 
   // Fetch candidate accounts from backend with modular query builders
   const fetchUsers = useCallback(async ({ silent = false } = {}) => {
+    const requestId = ++usersRequestIdRef.current;
+
     if (!silent) {
       setIsLoading(true);
       setListError("");
@@ -221,6 +237,9 @@ const StudentAccountStatus = () => {
       });
 
       const res = await getCandidatesList(params);
+      if (!mountedRef.current || requestId !== usersRequestIdRef.current) {
+        return;
+      }
       if (res?.success === false) {
         setListError(res?.message || "Failed to load student accounts");
         setUsers([]);
@@ -240,6 +259,9 @@ const StudentAccountStatus = () => {
       if (needsClientRefinement) {
         const BATCH_SIZE = 5;
         for (let startPage = 2; startPage <= totalPages; startPage += BATCH_SIZE) {
+          if (!mountedRef.current || requestId !== usersRequestIdRef.current) {
+            return;
+          }
           const endPage = Math.min(totalPages, startPage + BATCH_SIZE - 1);
           const pageNumbers = Array.from(
             { length: endPage - startPage + 1 },
@@ -248,6 +270,9 @@ const StudentAccountStatus = () => {
           const batchResponses = await Promise.all(
             pageNumbers.map((pageNum) => getCandidatesList({ ...params, page: pageNum }))
           );
+          if (!mountedRef.current || requestId !== usersRequestIdRef.current) {
+            return;
+          }
           for (const extraRes of batchResponses) {
             if (extraRes?.success === false) {
               setListError(extraRes?.message || "Failed to load student accounts");
@@ -280,14 +305,19 @@ const StudentAccountStatus = () => {
       }
       setListError("");
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== usersRequestIdRef.current) {
+        return;
+      }
       console.error("Failed to load real-time students list:", err);
       setListError(err?.message || "Failed to load student accounts");
       setUsers([]);
       setTotalCount(0);
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestId === usersRequestIdRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [currentPage, pageSize, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate]);
+  }, [currentPage, pageSize, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate, mountedRef]);
 
   useEffect(() => {
     let active = true;
@@ -540,6 +570,27 @@ const StudentAccountStatus = () => {
     [fetchUsers, fetchStats]
   );
 
+  // Derive the latest candidate record from users so Block/Unblock confirmation never reads stale status
+  const liveUserToActOn = useMemo(() => {
+    if (!userToActOn) return null;
+    const targetKeys = [
+      userToActOn.candidateId,
+      userToActOn._id,
+      userToActOn.id,
+      userToActOn.uniqueId,
+    ]
+      .filter(Boolean)
+      .map(String);
+    return (
+      users.find((u) =>
+        [u.candidateId, u._id, u.id, u.uniqueId]
+          .filter(Boolean)
+          .map(String)
+          .some((key) => targetKeys.includes(key))
+      ) || userToActOn
+    );
+  }, [users, userToActOn]);
+
   // Open Block / Unblock Modal
   const handleOpenBlock = useCallback((user) => {
     setUserToActOn(user);
@@ -552,7 +603,13 @@ const StudentAccountStatus = () => {
       const targetId = userId || fullUser?.candidateId || fullUser?.id || fullUser?._id;
       try {
         if (targetId) {
-          await apiToggleStudentStatus(targetId, { isBlocked: shouldBlock, reason });
+          const res = await apiToggleStudentStatus(targetId, { isBlocked: shouldBlock, reason });
+          if (res?.success === false) {
+            toast.error(
+              res?.error?.message || res?.message || "Failed to update candidate status"
+            );
+            return;
+          }
         }
         setUsers((prev) =>
           prev.map((u) => {
@@ -764,7 +821,7 @@ const StudentAccountStatus = () => {
         <Suspense fallback={null}>
           <BlockUserModal
             isOpen={isBlockModalOpen}
-            user={userToActOn}
+            user={liveUserToActOn}
             onClose={() => {
               setIsBlockModalOpen(false);
               setUserToActOn(null);
@@ -778,7 +835,7 @@ const StudentAccountStatus = () => {
         <Suspense fallback={null}>
           <DeleteUserModal
             isOpen={isDeleteModalOpen}
-            user={userToActOn}
+            user={liveUserToActOn}
             onClose={() => {
               setIsDeleteModalOpen(false);
               setUserToActOn(null);

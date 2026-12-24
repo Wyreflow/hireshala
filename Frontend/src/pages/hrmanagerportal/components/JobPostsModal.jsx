@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, ExternalLink, Building2, Loader2 } from 'lucide-react';
-import companyLogo from '../../../assets/images/company_logo.svg';
+import companyLogo from '../../../assets/webp/correct_hireshala_logo.webp';
 import { getHrJobPosts } from '../../../services/admin/managerManagementService';
 import { safeExternalUrl } from '../../../utils/security/safeExternalUrl';
 
@@ -154,8 +154,7 @@ export default function JobPostsModal({ isOpen = true, onClose, hr }) {
             <img
               src={companyLogo}
               alt={job.company}
-              className="w-5 h-5 rounded object-contain shadow-2xs"
-            />
+              className="w-5 h-5 rounded object-contain shadow-2xs" loading="lazy" decoding="async" width="20" height="20" />
             <span>{job.company}</span>
           </div>
         </td>

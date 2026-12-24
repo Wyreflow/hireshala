@@ -6,6 +6,15 @@ import { MemoryRouter } from "react-router-dom";
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 const mockPost = vi.fn();
+const mockNavigate = vi.fn();
+
+vi.mock("react-router-dom", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
 
 vi.mock("react-hot-toast", () => ({
   default: {
@@ -27,10 +36,14 @@ vi.mock("../../../utils/api", async (importOriginal) => {
 
 import CandidateLogin from "../CandidateLogin/CandidateLogin";
 import API from "../../../utils/api";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 describe("CandidateLogin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPost.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -81,6 +94,31 @@ describe("CandidateLogin", () => {
       data: {
         message:
           "If an eligible candidate account exists for this email, an OTP has been sent.",
+  it("selects Login with Password by default and keeps Google login visible in both modes", () => {
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    const passwordTab = screen.getByRole("tab", { name: "Login with Password" });
+    const otpTab = screen.getByRole("tab", { name: "Login with OTP" });
+    expect(passwordTab).toHaveAttribute("aria-selected", "true");
+    expect(otpTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByTestId("google-login")).toBeInTheDocument();
+
+    fireEvent.click(otpTab);
+    expect(otpTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Send OTP" })).toBeInTheDocument();
+    expect(screen.getByTestId("google-login")).toBeInTheDocument();
+  });
+
+  it("completes Email OTP login flow, sends OTP, and supports Change Email", async () => {
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        success: true,
+        message: "If an eligible candidate account exists for this email, an OTP has been sent.",
       },
     });
 

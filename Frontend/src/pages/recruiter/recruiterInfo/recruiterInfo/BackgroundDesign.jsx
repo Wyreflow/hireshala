@@ -1,4 +1,4 @@
-import bgImage from "../../../../assets/images/logo/cd51ff6674d44e06f3d92673edc80c050d41877c.png";
+import bgImage from "../../../../assets/webp/onboarding_bg.webp";
 
 /**
  * BackgroundDesign Component
@@ -10,8 +10,7 @@ const BackgroundDesign = () => {
       <img
         src={bgImage}
         alt="Background Artwork"
-        className="w-full h-full object-cover object-center opacity-90"
-      />
+        className="w-full h-full object-cover object-center opacity-90" loading="lazy" decoding="async" />
     </div>
   );
 };

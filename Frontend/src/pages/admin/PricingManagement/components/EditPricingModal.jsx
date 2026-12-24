@@ -284,6 +284,7 @@ function PricingField({ field, formData, onChange }) {
       <div className="relative">
         <input
           type={isNumber ? "number" : "text"}
+          min={isNumber ? field.min : undefined}
           disabled={disabled}
           value={formData[field.key] ?? ""}
           onChange={handleInputChange}
@@ -411,6 +412,27 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
   };
 
   const handleSave = async () => {
+    const timelineField =
+      formData.id === "internshipProgram"
+        ? "selectionTimeline"
+        : formData.id === "corporateLaunchpad"
+          ? "deploymentCommitment"
+          : null;
+    if (timelineField) {
+      const rawValue = formData[timelineField];
+      const days = Number(rawValue);
+      if (
+        rawValue === "" ||
+        rawValue === null ||
+        typeof rawValue === "boolean" ||
+        !Number.isInteger(days) ||
+        days < 1
+      ) {
+        toast.error("Enter a whole number of days greater than zero.");
+        return;
+      }
+    }
+
     if (formData.id === "careerSupport") {
       const badPlan = Object.entries(formData.plans || {}).find(([, plan]) => !isValidSessions(plan.sessions));
       if (badPlan) {

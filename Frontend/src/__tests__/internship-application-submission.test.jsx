@@ -25,6 +25,7 @@ vi.mock("../hooks/useProgramPricing", () => ({
     internshipProgram: {
       name: "Premium Internship Program",
       price: 10000,
+      selectionTimeline: 100,
       isActive: true,
     },
   }),
@@ -48,6 +49,7 @@ import {
 import InternshipEnrollmentDashboard from "../pages/Candidate/Premium/PremiumInternshipProgram/InternshipEnrollmentDashboard";
 import StudentInternshipProgram from "../pages/Candidate/Premium/PremiumInternshipProgram/StudentInternshipProgram";
 import EnrollmentModal from "../pages/Candidate/Premium/PremiumInternshipProgram/components/EnrollmentModal";
+import { fillAndProceedEnrollmentModal } from "./enrollmentModalTestHelper";
 import PrivateApi from "../utils/privateApi";
 import App from "../App";
 
@@ -85,10 +87,11 @@ const ENROLLED_STATUS_FIXTURE = {
   status: "SELECTED",
   statusLabel: "Selected",
   enrollmentDate: "2026-12-01T00:00:00.000Z",
-  selectionDeadline: "2027-01-15T00:00:00.000Z",
-  commitmentDays: 45,
+  selectionDeadline: "2027-03-11T00:00:00.000Z",
+  commitmentDays: 100,
   daysPassed: 5,
-  remainingDays: 40,
+  remainingDays: 95,
+  currentProgramFee: 10000,
   isExpired: false,
   amount: 12000,
   currency: "INR",
@@ -170,13 +173,15 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     expect(screen.getByText("Full-Stack Developer")).toBeInTheDocument();
     expect(screen.getAllByText("Selected").length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText("1 Dec 2026").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("15 Jan 2027")).toBeInTheDocument();
-    expect(screen.getByText("15 January 2027")).toBeInTheDocument();
-    expect(screen.getByText("45 Days")).toBeInTheDocument();
-    expect(screen.getByText("40 Days")).toBeInTheDocument();
-    expect(screen.getByText("Day 5 / 45")).toBeInTheDocument();
+    expect(screen.getByText("11 Mar 2027")).toBeInTheDocument();
+    expect(screen.getByText("11 March 2027")).toBeInTheDocument();
+    expect(screen.getByText("100 Days")).toBeInTheDocument();
+    expect(screen.getByText("95 Days")).toBeInTheDocument();
+    expect(screen.getByText("Day 5 / 100")).toBeInTheDocument();
     expect(screen.getByText("₹12,000 · Paid")).toBeInTheDocument();
-    expect(screen.getByText("45-Day Selection Assurance")).toBeInTheDocument();
+    expect(screen.getByText("Current Program Fee")).toBeInTheDocument();
+    expect(screen.getByText("₹10,000")).toBeInTheDocument();
+    expect(screen.getByText("100-Day Selection Assurance")).toBeInTheDocument();
     expect(localStorage.getItem("internshipProgramEnrolled")).toBe("true");
   });
 
@@ -462,8 +467,7 @@ describe("EnrollmentModal post-payment redirect", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+    fillAndProceedEnrollmentModal();
 
     return { getOptions: () => capturedOptions, onClose };
   };

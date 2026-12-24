@@ -13,7 +13,7 @@ const internship = (over = {}) => ({
   section: "candidate",
   isAvailable: true,
   programAmount: 50000,
-  selectionTimeline: 30,
+  selectionTimeline: 100,
   programName: "Internship Program",
   description: "Eight weeks of live projects.",
   ...over,
@@ -66,13 +66,13 @@ describe("Internship Program editor layout", () => {
 
     expect(screen.getByText("Students pay")).toBeInTheDocument();
     expect(screen.getByText("₹50,000", { selector: "span.tabular-nums" })).toBeInTheDocument();
-    expect(screen.getByText("30 days")).toBeInTheDocument();
+    expect(screen.getByText("100 days")).toBeInTheDocument();
 
     fireEvent.change(screen.getByDisplayValue("50000"), { target: { value: "65000" } });
-    fireEvent.change(screen.getByDisplayValue("30"), { target: { value: "45" } });
+    fireEvent.change(screen.getByDisplayValue("100"), { target: { value: "120" } });
 
     expect(screen.getByText("₹65,000", { selector: "span.tabular-nums" })).toBeInTheDocument();
-    expect(screen.getByText("45 days")).toBeInTheDocument();
+    expect(screen.getByText("120 days")).toBeInTheDocument();
   });
 
   it("shows a dash instead of 0 days while the timeline is empty", () => {

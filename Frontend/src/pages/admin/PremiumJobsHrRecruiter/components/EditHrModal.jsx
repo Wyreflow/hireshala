@@ -20,7 +20,6 @@ const EditHrModal = memo(function EditHrModal({
     mobile: "",
     status: "Active",
     role: "",
-    hrId: "",
     jobPostingLimit: 25,
     portalExpiry: "",
   });
@@ -45,7 +44,6 @@ const EditHrModal = memo(function EditHrModal({
         mobile: normalizedMobile,
         status: hr.status || "Active",
         role: hr.role || "",
-        hrId: hr.hrId || "",
         jobPostingLimit: limitDigits || "25",
         portalExpiry: hr.portalExpiry || "",
       });
@@ -95,7 +93,6 @@ const EditHrModal = memo(function EditHrModal({
       mobile: formData.mobile.trim(),
       status: formData.status,
       role: formData.role.trim(),
-      hrId: formData.hrId.trim(),
       jobPostingLimit: Number(formData.jobPostingLimit),
       portalExpiry: formData.portalExpiry,
     };
@@ -284,26 +281,6 @@ const EditHrModal = memo(function EditHrModal({
                 }
                 placeholder="Talent Acquisition HR"
                 className="w-full h-11 px-3.5 rounded-lg border border-slate-200 text-xs text-slate-700 font-normal outline-none hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15 transition-all"
-              />
-            </div>
-
-            {/* HR ID */}
-            <div>
-              <label
-                htmlFor="edit-hr-id"
-                className="text-xs font-normal text-slate-600 block mb-1.5"
-              >
-                HR ID
-              </label>
-              <input
-                id="edit-hr-id"
-                type="text"
-                value={formData.hrId}
-                onChange={(e) =>
-                  setFormData((p) => ({ ...p, hrId: e.target.value }))
-                }
-                placeholder="HR-1025"
-                className="w-full h-11 px-3.5 rounded-lg border border-slate-200 text-xs text-slate-700 font-normal outline-none hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15 transition-all font-mono"
               />
             </div>
 

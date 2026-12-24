@@ -3,7 +3,7 @@ import BannerCTA from "./BannerCTA";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 
-import banner1Effect from "../../../../assets/icons/banner_1_effect.svg";
+import banner1Effect from "../../../../assets/webp/banner_1_effect.webp";
 import rectangle62 from "../../../../assets/icons/Rectangle 62.svg";
 import rectangle62Mobile from "../../../../assets/icons/Rectangle 62 (1).svg";
 import rectangle63 from "../../../../assets/icons/Rectangle 63.svg";
@@ -63,18 +63,16 @@ const Banner1 = () => {
         <img
           src={rectangle63Mobile}
           alt="Corporate Launchpad Background Vector"
-          className="w-[300px] sm:w-[340px] md:w-[640px] h-full object-cover object-left opacity-100"
-        />
+          className="w-[300px] sm:w-[340px] md:w-[640px] h-full object-cover object-left opacity-100" loading="lazy" decoding="async" />
       </picture>
 
       {/* Dark Blue Curved Shape (Rectangle 62) */}
-      <picture className="absolute bottom-0 right-0 z-10 pointer-events-none select-none">
+      <picture className="absolute bottom-0 right-0 z-0 md:z-10 pointer-events-none select-none">
         <source media="(min-width: 768px)" srcSet={rectangle62} />
         <img
           src={rectangle62Mobile}
           alt="Dark Blue Background Accent"
-          className="w-[105px] md:w-[281px] h-[134px] md:h-[225px] opacity-100"
-        />
+          className="w-[105px] md:w-[281px] h-[134px] md:h-[225px] opacity-100" loading="lazy" decoding="async" />
       </picture>
 
       {/* Banner 1 Glowing Right Vector Graphic */}
@@ -82,8 +80,7 @@ const Banner1 = () => {
         src={banner1Effect}
         alt=""
         aria-hidden="true"
-        className="hidden md:block absolute inset-y-0 right-0 h-full w-auto pointer-events-none select-none z-20"
-      />
+        className="hidden md:block absolute inset-y-0 right-0 h-full w-auto pointer-events-none select-none z-20" loading="lazy" decoding="async" />
 
       {/* Decorative Dot Grid Pattern */}
       <div className="hidden sm:grid absolute top-3 right-3 pointer-events-none z-30 grid-cols-6 lg:grid-cols-7 gap-x-2 lg:gap-x-3 gap-y-1.5 lg:gap-y-2.5">

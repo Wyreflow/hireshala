@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight, FileText } from "lucide-react";
 import CompanyLogo from "../../../../features/internships/components/CompanyLogo";
@@ -12,11 +12,13 @@ const ApplicationTable = ({ applications = [] }) => {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [prevApplications, setPrevApplications] = useState(applications);
 
   // Reset to first page when applications change (e.g. tab switch or search filter)
-  useEffect(() => {
+  if (applications !== prevApplications) {
+    setPrevApplications(applications);
     setCurrentPage(1);
-  }, [applications]);
+  }
 
   const totalItems = applications.length;
   const totalPages = Math.ceil(totalItems / rowsPerPage) || 0;

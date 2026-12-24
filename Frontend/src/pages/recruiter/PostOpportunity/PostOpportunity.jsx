@@ -1,7 +1,11 @@
-import { useEffect, useState, useCallback } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
+import { useState, useCallback, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import VerificationPending from "./VerificationPending";
 import OpportunityModerationBanners from "../common/OpportunityModerationBanners";
 import ListingsTable from "./ListingsTable";
@@ -20,9 +24,11 @@ import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
+  getItemTimestamp,
   extractModerationFields,
 } from "../Dashboard/component/dashboardHelpers";
-import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
+import { useMountedRef } from "../../../hooks/useMountedRef";
+import { useVisibilityOpportunitySync } from "../../../hooks/useVisibilityOpportunitySync";
 
 const STATUS_FILTER_MAP = {
   "Under Review": "UNDER_REVIEW",
@@ -120,7 +126,12 @@ const formatListingItem = (item, isInternship) => {
     jobId: item.jobId || null,
     internshipId: item.internshipId || null,
 
-    jobTitle: item.title || item.jobTitle || item.roleTitle || "Untitled Opportunity",
+    jobTitle:
+      item.title ||
+      item.jobTitle ||
+      item.internshipTitle ||
+      item.roleTitle ||
+      "Untitled Opportunity",
     openings,
     department,
     location,
@@ -200,8 +211,8 @@ const processListingResult = (result) => {
 
 const PostOpportunity = ({ listType = "all" }) => {
   const location = useLocation();
-  const navigate = useNavigate();
   const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("All");
@@ -209,7 +220,18 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
+  const mountedRef = useMountedRef();
+  const requestIdRef = useRef(0);
+  const silentInFlightRef = useRef(false);
+
   const fetchJobs = useCallback(async ({ silent = false } = {}) => {
+    if (silent && silentInFlightRef.current) return;
+    if (silent) {
+      silentInFlightRef.current = true;
+    }
+
+    const requestId = ++requestIdRef.current;
+
     if (!silent) {
       setLoading(true);
     }
@@ -239,6 +261,9 @@ const PostOpportunity = ({ listType = "all" }) => {
       }
 
       const results = await Promise.all(promises);
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       const combinedListings = [];
       let totalCount = 0;
       let totalPagesCount = 1;
@@ -250,6 +275,10 @@ const PostOpportunity = ({ listType = "all" }) => {
         combinedListings.push(...formatted);
       });
 
+      combinedListings.sort(
+        (a, b) => getItemTimestamp(b.rawJob) - getItemTimestamp(a.rawJob)
+      );
+
       if (combinedListings.length === 0) {
         setListings([]);
         setPagination({ total: totalCount, totalPages: totalPagesCount });
@@ -259,38 +288,24 @@ const PostOpportunity = ({ listType = "all" }) => {
       }
 
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error("Error fetching recruiter listings:", err);
       setListings([]);
       setPagination({ total: 0, totalPages: 1 });
       toast.error("Failed to load your listings. Please try again.");
     } finally {
-      setLoading(false);
-    }
-  }, [currentPage, statusFilter, opportunityTypeFilter, listType]);
-
-  useEffect(() => {
-    fetchJobs();
-
-    const unsubscribe = subscribeOpportunityRemoved(() => {
-      void fetchJobs({ silent: true });
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void fetchJobs({ silent: true });
+      if (silent) {
+        silentInFlightRef.current = false;
       }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    return () => {
-      unsubscribe();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
       }
-    };
-  }, [fetchJobs]);
+    }
+  }, [currentPage, statusFilter, opportunityTypeFilter, listType, mountedRef]);
+
+  useVisibilityOpportunitySync(fetchJobs);
 
   const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus) => {
     const isIntern = isInternshipItem || listType === "internships";
@@ -333,16 +348,18 @@ const PostOpportunity = ({ listType = "all" }) => {
   return (
     <div className="flex flex-col gap-6 w-full">
       <OpportunityModerationBanners items={listings} basePath={basePath} />
-      <VerificationPending
-        underReviewCount={
-          listings.filter(
-            (item) =>
-              item.status === "Under Review" ||
-              item.status === "Recheck" ||
-              item.status === "Recheck / Need improvement"
-          ).length
-        }
-      />
+      {!isManagedPortal && (
+        <VerificationPending
+          underReviewCount={
+            listings.filter(
+              (item) =>
+                item.status === "Under Review" ||
+                item.status === "Recheck" ||
+                item.status === "Recheck / Need improvement"
+            ).length
+          }
+        />
+      )}
       <ListingsTable
         listings={listings}
         loading={loading}

@@ -46,6 +46,41 @@ const formatLocation = (location) => {
   return [location.city, location.state].filter(Boolean).join(", ");
 };
 
+const BENEFIT_LABELS = {
+  healthInsurance: "Health Insurance",
+  flexibleHours: "Flexible Hours",
+  performanceBonus: "Performance Bonus",
+  paidTimeOff: "Paid Time Off",
+  learningAndDevelopment: "Learning & Development",
+  workFromHome: "Work From Home",
+  internetAllowance: "Internet Allowance",
+  freeFood: "Free Food & Snacks",
+  relocationAssistance: "Relocation Assistance",
+  transportation: "Cab / Transportation",
+  stockOptions: "Stock Options / ESOPs",
+  teamOutings: "Team Outings",
+};
+
+const joinTextList = (value) => {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item || "").trim()).filter(Boolean).join("\n");
+  }
+  return typeof value === "string" ? value.trim() : "";
+};
+
+const formatJobPerks = (employeeBenefits, additionalEmployeeBenefits) => {
+  const benefitLabels = Array.isArray(employeeBenefits)
+    ? employeeBenefits
+        .map((key) => BENEFIT_LABELS[key] || String(key || "").trim())
+        .filter(Boolean)
+    : [];
+  const parts = [];
+  if (benefitLabels.length > 0) parts.push(benefitLabels.join(", "));
+  const extra = typeof additionalEmployeeBenefits === "string" ? additionalEmployeeBenefits.trim() : "";
+  if (extra) parts.push(extra);
+  return parts.join("\n");
+};
+
 export const toBackendJobStatus = (uiStatus) =>
   lookup(UI_TO_BACKEND_STATUS, String(uiStatus || "").trim().toLowerCase());
 
@@ -85,14 +120,20 @@ export const mapBackendJob = (job) => {
     isManaged,
     description: job.aboutTheRole || "",
     responsibilities: Array.isArray(job.roleResponsibilities) ? job.roleResponsibilities : [],
+    whoCanApply: joinTextList(job.eligibility) || joinTextList(job.requirements),
     skillsRequired: Array.isArray(job.skills) ? job.skills : [],
+    perks: formatJobPerks(job.employeeBenefits, job.additionalEmployeeBenefits),
     category: job.category || "",
     location: formatLocation(job.location),
     openings: job.numberOfOpenings ?? job.openings ?? null,
     additionalInfo: job.additionalInfo || "",
     recruiterID: String(recruiter._id || job.recruiterId || ""),
+    recruiterUniqueId: recruiter.recruiterUniqueId || "",
+    managedHiringHrId: recruiter.managedHiringHrId || "",
     recruiter: {
       id: String(recruiter._id || ""),
+      recruiterUniqueId: recruiter.recruiterUniqueId || "",
+      managedHiringHrId: recruiter.managedHiringHrId || "",
       name: recruiterName || recruiter.companyName || "",
       role: recruiter.designation || "",
       email: recruiter.personalEmail || job.contactEmail || "",

@@ -845,4 +845,505 @@ describe("StudentAccounts - Recent Login filter", () => {
       );
     });
   });
+
+  it("displays N/A in Open to Work column when profile completion is below 100% and Yes/No when 100%", async () => {
+    const rows = [
+      {
+        _id: "otw-1",
+        name: "Incomplete Open",
+        email: "inc-yes@example.com",
+        profileCompletionPercentage: 80,
+        openToWork: true,
+      },
+      {
+        _id: "otw-2",
+        name: "Incomplete Closed",
+        email: "inc-no@example.com",
+        profileCompletionPercentage: 60,
+        openToWork: false,
+      },
+      {
+        _id: "otw-3",
+        name: "Complete Open",
+        email: "comp-yes@example.com",
+        profileCompletionPercentage: 100,
+        profileCompleted: true,
+        openToWork: true,
+      },
+      {
+        _id: "otw-4",
+        name: "Complete Closed",
+        email: "comp-no@example.com",
+        profileCompletionPercentage: 100,
+        profileCompleted: true,
+        openToWork: false,
+      },
+    ];
+
+    candidateApi.getCandidatesList.mockResolvedValueOnce({
+      success: true,
+      data: {
+        students: rows,
+        pagination: { total: rows.length, totalPages: 1 },
+      },
+    });
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Incomplete Open")).toBeInTheDocument());
+
+    const headers = screen.getAllByRole("columnheader");
+    const openToWorkColIndex = headers.findIndex(
+      (th) => th.textContent?.trim() === "Open to Work"
+    );
+    expect(openToWorkColIndex).toBeGreaterThan(-1);
+
+    const getOpenToWorkCellText = (studentName) => {
+      const tr = screen.getByText(studentName).closest("tr");
+      return tr.querySelectorAll("td")[openToWorkColIndex].textContent?.trim();
+    };
+
+    expect(getOpenToWorkCellText("Incomplete Open")).toBe("N/A");
+    expect(getOpenToWorkCellText("Incomplete Closed")).toBe("N/A");
+    expect(getOpenToWorkCellText("Complete Open")).toBe("Yes");
+    expect(getOpenToWorkCellText("Complete Closed")).toBe("No");
+  });
+
+  it("synchronizes Block and Unblock confirmation modal immediately without refreshing and preserves status on API failure", async () => {
+    candidateApi.toggleStudentStatus.mockResolvedValue({
+      success: true,
+      data: { isBlocked: true },
+    });
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
+
+    // Open Candidate Profile Details modal for active student s1
+    fireEvent.click(screen.getAllByRole("button", { name: /View/i })[0]);
+    expect(await screen.findByText(/Candidate Profile Details/i)).toBeInTheDocument();
+    expect(screen.getByText("Active Account")).toBeInTheDocument();
+
+    // Test 1: Active -> Block
+    fireEvent.click(screen.getByRole("button", { name: /^Block Account$/i }));
+    expect(await screen.findByText("Block Candidate Account")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Reason for blocking/i), {
+      target: { value: "Policy violation" },
+    });
+    const dialogButtons = screen.getAllByRole("button", { name: /^Block Account$/i });
+    fireEvent.click(dialogButtons[dialogButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(candidateApi.toggleStudentStatus).toHaveBeenCalledWith("s1", {
+        isBlocked: true,
+        reason: "Policy violation",
+      });
+    });
+    expect(await screen.findByText("Blocked Account")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Unblock Account$/i })).toBeInTheDocument();
+
+    // Test 2: Blocked -> click Unblock immediately without refresh -> shows Unblock Candidate Account popup
+    fireEvent.click(screen.getByRole("button", { name: /^Unblock Account$/i }));
+    expect(await screen.findByText("Unblock Candidate Account")).toBeInTheDocument();
+    expect(screen.queryByText("Block Candidate Account")).not.toBeInTheDocument();
+
+    // Test 5 (part A): Failed Unblock API response preserves Blocked status and Unblock action
+    candidateApi.toggleStudentStatus.mockResolvedValueOnce({
+      success: false,
+      message: "Unblock request failed",
+    });
+    const unblockDialogButtonsFail = screen.getAllByRole("button", { name: /^Unblock Account$/i });
+    fireEvent.click(unblockDialogButtonsFail[unblockDialogButtonsFail.length - 1]);
+
+    await waitFor(() => expect(candidateApi.toggleStudentStatus).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Blocked Account")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Unblock Account$/i }));
+    expect(await screen.findByText("Unblock Candidate Account")).toBeInTheDocument();
+
+    // Test 3: Blocked -> Unblock -> Active
+    candidateApi.toggleStudentStatus.mockResolvedValueOnce({
+      success: true,
+      data: { isBlocked: false },
+    });
+    const unblockDialogButtons = screen.getAllByRole("button", { name: /^Unblock Account$/i });
+    fireEvent.click(unblockDialogButtons[unblockDialogButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(candidateApi.toggleStudentStatus).toHaveBeenLastCalledWith("s1", {
+        isBlocked: false,
+        reason: "",
+      });
+    });
+    expect(await screen.findByText("Active Account")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Block Account$/i })).toBeInTheDocument();
+
+    // Test 4: Active -> click Block immediately without refresh -> shows Block Candidate Account popup
+    fireEvent.click(screen.getByRole("button", { name: /^Block Account$/i }));
+    expect(await screen.findByText("Block Candidate Account")).toBeInTheDocument();
+    expect(screen.queryByText("Unblock Candidate Account")).not.toBeInTheDocument();
+  });
+});
+
+describe("StudentAccounts - Total Experience integrated filter", () => {
+  const FIXED_NOW = new Date("2026-12-06T12:00:00.000Z").getTime();
+  const hoursAgoIso = (hours) => new Date(FIXED_NOW - hours * 60 * 60 * 1000).toISOString();
+
+  const resolveSavedCategory = (student) => {
+    const raw = String(student.experience?.workingExperience || "").trim().toLowerCase();
+    if (!raw) return "";
+    if (raw === "college student" || raw === "student") return "student";
+    if (raw === "fresher") return "fresher";
+    return "experienced";
+  };
+
+  const experienceStudents = [
+    {
+      _id: "t1",
+      name: "Meera Student",
+      email: "meera.student@example.com",
+      gender: "Female",
+      experience: { workingExperience: "College student" },
+      internshipExp: "Yes",
+      fullTimeExp: "No",
+      totalExp: "College student",
+      lastLogin: hoursAgoIso(4),
+    },
+    {
+      _id: "t2",
+      name: "Aanya Fresher",
+      email: "aanya.fresher@example.com",
+      gender: "Female",
+      experience: { workingExperience: "Fresher" },
+      internshipExp: "Yes",
+      fullTimeExp: "No",
+      totalExp: "Fresher",
+      lastLogin: hoursAgoIso(5),
+    },
+    {
+      _id: "t3",
+      name: "Rohan Experienced",
+      email: "rohan.exp@example.com",
+      gender: "Male",
+      experience: { workingExperience: "2-3 yrs" },
+      internshipExp: "No",
+      fullTimeExp: "Yes",
+      totalExp: "2-3 yrs",
+      lastLogin: hoursAgoIso(6),
+    },
+    {
+      _id: "t4",
+      name: "Priya Experienced",
+      email: "priya.exp@example.com",
+      gender: "Female",
+      experience: { workingExperience: "1-2 yrs" },
+      internshipExp: "No",
+      fullTimeExp: "Yes",
+      totalExp: "1-2 yrs",
+      lastLogin: hoursAgoIso(7),
+    },
+    {
+      _id: "t5",
+      name: "Vikram ZeroToOne",
+      email: "vikram.early@example.com",
+      gender: "Male",
+      experience: { workingExperience: "0-1 yrs" },
+      internshipExp: "No",
+      fullTimeExp: "Yes",
+      totalExp: "0-1 yrs",
+      lastLogin: hoursAgoIso(8),
+    },
+    {
+      _id: "t6",
+      name: "Ankit Senior",
+      email: "ankit.senior@example.com",
+      gender: "Male",
+      experience: { workingExperience: "3+ yrs" },
+      internshipExp: "No",
+      fullTimeExp: "Yes",
+      totalExp: "3+ yrs",
+      lastLogin: hoursAgoIso(9),
+    },
+    {
+      _id: "t7",
+      name: "Kabir Unsaved",
+      email: "kabir.unsaved@example.com",
+      gender: "Male",
+      experience: { workingExperience: "" },
+      // Computed fallback / flags present without saved selection - must NOT match Student/Fresher/Experienced
+      internshipExp: "Yes",
+      fullTimeExp: "Yes",
+      totalExp: "1+ yrs",
+      lastLogin: hoursAgoIso(10),
+    },
+  ];
+
+  const filterMockDataset = (params = {}, dataset = experienceStudents) =>
+    dataset.filter((student) => {
+      if (params.totalExp) {
+        const expected = String(params.totalExp).trim().toLowerCase();
+        if (["student", "fresher", "experienced"].includes(expected)) {
+          if (resolveSavedCategory(student) !== expected) return false;
+        } else if (expected === "1+ yrs") {
+          if (!/^(1\+\s*yrs?|1-2|2-3|3\+)/i.test(String(student.totalExp || ""))) return false;
+        } else if (String(student.totalExp || "").trim().toLowerCase() !== expected) {
+          return false;
+        }
+      }
+      if (params.gender && student.gender !== params.gender) return false;
+      if (params.search) {
+        const q = String(params.search).toLowerCase();
+        if (!`${student.name} ${student.email}`.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tokenStorage.setVerifiedUser({ role: "admin" });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(FIXED_NOW);
+    candidateApi.getCandidateAccountStats.mockResolvedValue({
+      success: true,
+      data: { totalAccounts: experienceStudents.length },
+    });
+    candidateApi.getCandidatesList.mockImplementation(async (params = {}) => {
+      const matched = filterMockDataset(params);
+      const page = params.page || 1;
+      const limit = params.limit || 10;
+      return {
+        success: true,
+        data: {
+          students: matched.slice((page - 1) * limit, page * limit),
+          pagination: {
+            total: matched.length,
+            limit,
+            totalPages: Math.max(1, Math.ceil(matched.length / limit)),
+          },
+        },
+      };
+    });
+    candidateApi.exportCandidatesData.mockImplementation(async (params = {}) => ({
+      success: true,
+      data: filterMockDataset(params),
+    }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openTotalExpDropdown = () => {
+    fireEvent.click(screen.getByRole("button", { name: /Total Experience:/i }));
+  };
+
+  it("removes Work Experience Type dropdown, places Student/Fresher/Experienced at top of Total Experience, preserves duration order and dropdown search, and filters all cases", async () => {
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Meera Student")).toBeInTheDocument());
+
+    expect(screen.queryByRole("button", { name: /Work Experience Type:/i })).not.toBeInTheDocument();
+
+    openTotalExpDropdown();
+    const expectedOrder = [
+      "Select Range",
+      "Student",
+      "Fresher",
+      "Experienced",
+      "0-1 yrs",
+      "1-2 yrs",
+      "1+ yrs",
+      "2-3 yrs",
+      "3+ yrs",
+    ];
+    const renderedOptions = Array.from(document.querySelectorAll('button:not([aria-haspopup="listbox"])'))
+      .map((btn) => btn.textContent?.trim())
+      .filter((txt) => expectedOrder.includes(txt));
+    expect(renderedOptions).toEqual(expectedOrder);
+
+    // Search inside Total Experience dropdown
+    const dropdownSearch = screen.getByPlaceholderText("Search...");
+    fireEvent.change(dropdownSearch, { target: { value: "Student" } });
+    expect(screen.getByRole("button", { name: /^Student$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Fresher$/i })).not.toBeInTheDocument();
+    fireEvent.change(dropdownSearch, { target: { value: "" } });
+
+    // 1. Student
+    fireEvent.click(screen.getByRole("button", { name: /^Student$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Meera Student")).toBeInTheDocument();
+      expect(screen.queryByText("Aanya Fresher")).not.toBeInTheDocument();
+      expect(screen.queryByText("Rohan Experienced")).not.toBeInTheDocument();
+      expect(screen.queryByText("Kabir Unsaved")).not.toBeInTheDocument();
+      expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ totalExp: "Student", page: 1 })
+      );
+    });
+
+    // 2. Fresher
+    openTotalExpDropdown();
+    fireEvent.click(screen.getByRole("button", { name: /^Fresher$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Aanya Fresher")).toBeInTheDocument();
+      expect(screen.queryByText("Meera Student")).not.toBeInTheDocument();
+      expect(screen.queryByText("Rohan Experienced")).not.toBeInTheDocument();
+      expect(screen.queryByText("Kabir Unsaved")).not.toBeInTheDocument();
+    });
+
+    // 3. Experienced (matches all saved Experienced candidates regardless of duration, excludes Unsaved)
+    openTotalExpDropdown();
+    fireEvent.click(screen.getByRole("button", { name: /^Experienced$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Rohan Experienced")).toBeInTheDocument();
+      expect(screen.getByText("Priya Experienced")).toBeInTheDocument();
+      expect(screen.getByText("Vikram ZeroToOne")).toBeInTheDocument();
+      expect(screen.getByText("Ankit Senior")).toBeInTheDocument();
+      expect(screen.queryByText("Meera Student")).not.toBeInTheDocument();
+      expect(screen.queryByText("Aanya Fresher")).not.toBeInTheDocument();
+      expect(screen.queryByText("Kabir Unsaved")).not.toBeInTheDocument();
+    });
+
+    // 4-8. Existing duration options still work accurately
+    const durationCases = [
+      ["0-1 yrs", ["Vikram ZeroToOne"], ["Rohan Experienced", "Kabir Unsaved"]],
+      ["1-2 yrs", ["Priya Experienced"], ["Rohan Experienced", "Vikram ZeroToOne"]],
+      ["1+ yrs", ["Rohan Experienced", "Priya Experienced", "Ankit Senior", "Kabir Unsaved"], ["Vikram ZeroToOne"]],
+      ["2-3 yrs", ["Rohan Experienced"], ["Priya Experienced"]],
+      ["3+ yrs", ["Ankit Senior"], ["Rohan Experienced"]],
+    ];
+    for (const [opt, visible, hidden] of durationCases) {
+      openTotalExpDropdown();
+      fireEvent.click(screen.getByRole("button", { name: opt }));
+      await waitFor(() => {
+        visible.forEach((name) => expect(screen.getByText(name)).toBeInTheDocument());
+        hidden.forEach((name) => expect(screen.queryByText(name)).not.toBeInTheDocument());
+      });
+    }
+  }, 15000);
+
+  it("combines Total Experience categories with existing filters, search, export, and clears on Reset/Clear", async () => {
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      render(<StudentAccounts />);
+      await waitFor(() => expect(screen.getByText("Meera Student")).toBeInTheDocument());
+
+      openTotalExpDropdown();
+      fireEvent.click(screen.getByRole("button", { name: /^Experienced$/i }));
+
+      fireEvent.click(screen.getByRole("button", { name: /Gender: Select Gender/i }));
+      fireEvent.click(screen.getByRole("button", { name: /^Female$/i }));
+
+      const searchInput = screen.getByPlaceholderText(/Search by name, unique ID/i);
+      fireEvent.change(searchInput, { target: { value: "Priya" } });
+
+      await waitFor(() => {
+        expect(screen.getByText("Priya Experienced")).toBeInTheDocument();
+        expect(screen.queryByText("Rohan Experienced")).not.toBeInTheDocument();
+        expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            totalExp: "Experienced",
+            gender: "Female",
+            search: "Priya",
+            page: 1,
+          })
+        );
+      });
+
+      // Export forwards totalExp
+      fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Export Table \(CSV\)/i }));
+      await waitFor(() => {
+        expect(candidateApi.exportCandidatesData).toHaveBeenCalledWith(
+          expect.objectContaining({
+            totalExp: "Experienced",
+            gender: "Female",
+            search: "Priya",
+            format: "csv",
+          })
+        );
+      });
+
+      // Reset clears Total Experience back to Select Range
+      fireEvent.click(screen.getByRole("button", { name: /Reset/i }));
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: /Total Experience: Select Range/i })).toBeInTheDocument();
+        expect(screen.getByText("Kabir Unsaved")).toBeInTheDocument();
+        expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            totalExp: undefined,
+            gender: undefined,
+            search: undefined,
+            page: 1,
+          })
+        );
+      });
+    } finally {
+      clickSpy.mockRestore();
+    }
+  });
+
+  it("resets pagination to page 1 on Total Experience change and forwards selection across page navigation", async () => {
+    const pagedFreshers = Array.from({ length: 12 }, (_, idx) => ({
+      _id: `pf_${idx + 1}`,
+      name: `Fresher Student ${idx + 1}`,
+      email: `fresher${idx + 1}@example.com`,
+      experience: { workingExperience: "Fresher" },
+      totalExp: "Fresher",
+      lastLogin: hoursAgoIso(2),
+    }));
+    const largeDataset = [...pagedFreshers, experienceStudents[0], experienceStudents[2]];
+
+    candidateApi.getCandidatesList.mockImplementation(async (params = {}) => {
+      const matched = filterMockDataset(params, largeDataset);
+      const page = params.page || 1;
+      const limit = params.limit || 10;
+      return {
+        success: true,
+        data: {
+          students: matched.slice((page - 1) * limit, page * limit),
+          pagination: {
+            total: matched.length,
+            limit,
+            totalPages: Math.max(1, Math.ceil(matched.length / limit)),
+          },
+        },
+      };
+    });
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Fresher Student 1")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    await waitFor(() => {
+      expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2 })
+      );
+    });
+
+    openTotalExpDropdown();
+    fireEvent.click(screen.getByRole("button", { name: /^Fresher$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByText("Fresher Student 1")).toBeInTheDocument();
+      expect(screen.queryByText("Meera Student")).not.toBeInTheDocument();
+      expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ totalExp: "Fresher", page: 1 })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    await waitFor(() => {
+      expect(screen.getByText("Fresher Student 11")).toBeInTheDocument();
+      expect(screen.getByText("Fresher Student 12")).toBeInTheDocument();
+      expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ totalExp: "Fresher", page: 2 })
+      );
+    });
+
+    // Clear inline via X button on Total Experience
+    fireEvent.click(screen.getByTitle("Clear"));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Total Experience: Select Range/i })).toBeInTheDocument();
+      expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ totalExp: undefined, page: 1 })
+      );
+    });
+  });
 });

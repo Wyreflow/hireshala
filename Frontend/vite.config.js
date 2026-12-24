@@ -18,7 +18,6 @@ export default defineConfig({
         "**/*.test.*",
         "src/setupTests.js",
         "src/test-utils/**",
-        "src/pages/admin/CollegeTpoEnquiries/data/**",
       ],
     },
   },
@@ -47,6 +46,7 @@ export default defineConfig({
 
   build: {
     chunkSizeWarningLimit: 1000,
+    assetsInlineLimit: 2048,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -69,10 +69,6 @@ export default defineConfig({
 
             if (id.includes("@tiptap")) {
               return "vendor-editor";
-            }
-
-            if (id.includes("react-pdf") || id.includes("pdfjs-dist")) {
-              return "vendor-pdf";
             }
 
             if (

@@ -529,4 +529,17 @@ describe('RecruiterAccounts page', () => {
       expect(screen.getByTestId('detail-plan-type').textContent).toBe('Default');
     });
   });
+
+  it('renders the recruiter records returned by the API', async () => {
+    getAdminRecruiters.mockResolvedValue(
+      listResponse([
+        row({ id: 'rec-verified', recruiterName: 'Verified Recruiter', accountStatus: 'under_review' }),
+      ])
+    );
+
+    render(<RecruiterAccounts />);
+
+    expect(await screen.findByText('Verified Recruiter - Pending Verification')).toBeInTheDocument();
+    expect(screen.getByTestId('total').textContent).toBe('1');
+  });
 });

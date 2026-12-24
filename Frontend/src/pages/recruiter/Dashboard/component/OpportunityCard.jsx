@@ -73,7 +73,7 @@ const OpportunityCard = ({
             </span>
           ) : isItemRecheck ? (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FEF3C7] text-[#92400E] border border-amber-200">
-              Recheck
+              RECHECK REQUIRED
             </span>
           ) : isItemRejected ? (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/60">

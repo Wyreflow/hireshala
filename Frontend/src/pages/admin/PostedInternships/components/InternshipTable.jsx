@@ -74,7 +74,11 @@ export default function InternshipTable({
   isLoading = false,
   statusTabs = DECIDED_STATUS_TABS,
   allowRecheck = true,
+  showApplications = true,
 }) {
+  const visibleColumns = showApplications
+    ? INTERNSHIP_TABLE_COLUMNS
+    : INTERNSHIP_TABLE_COLUMNS.filter((col) => col.key !== 'applications');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
   const [workModeFilter, setWorkModeFilter] = useState('All work modes');
@@ -522,11 +526,11 @@ export default function InternshipTable({
       {/* 4. Table Area with Crisp Clean Alignment and Light Typography */}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1790px] text-left border-collapse text-[11px]">
-          <OpportunityTableHead columns={INTERNSHIP_TABLE_COLUMNS} />
+          <OpportunityTableHead columns={visibleColumns} />
           <tbody className="divide-y divide-slate-100 bg-white text-[11px] font-normal">
             {paginatedInternships.length === 0 ? (
               <EmptyTableRow
-                colSpan={INTERNSHIP_TABLE_COLUMNS.length + 1}
+                colSpan={visibleColumns.length + 1}
                 isLoading={isLoading}
                 loadingText="Loading internship posts..."
                 emptyText="No internship posts found matching your search and filter criteria."
@@ -619,12 +623,14 @@ export default function InternshipTable({
                     </td>
 
                     {/* 14. APPLICATIONS / ACTIVITY */}
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      <ApplicationsCountButton
-                        total={item.application ?? item.activity?.totalApplications ?? 0}
-                        onClick={() => handleOpenApplicationsModal(item)}
-                      />
-                    </td>
+                    {showApplications && (
+                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                        <ApplicationsCountButton
+                          total={item.application ?? item.activity?.totalApplications ?? 0}
+                          onClick={() => handleOpenApplicationsModal(item)}
+                        />
+                      </td>
+                    )}
 
                     {/* 15. ACTION */}
                     <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">

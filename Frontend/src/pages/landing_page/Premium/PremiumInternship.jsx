@@ -45,7 +45,7 @@ const INTERNSHIP_FEATURES = [
 
 const PRICING_BENEFITS = [
   "Select the domains as per your interest",
-  "100% refund if not placed within 30 days",
+  "100% refund if not placed within 100 days",
   "Industry relevant work",
   "Verified Partnered companies",
 ];
@@ -143,7 +143,7 @@ const PremiumInternship = () => {
             increasing your chances of securing an{" "}
             <span className="text-[#0049C5]">
               internship<br className="hidden md:inline" />
-              opportunity within 30 days.
+              opportunity within 100 days.
             </span>
           </>
         }

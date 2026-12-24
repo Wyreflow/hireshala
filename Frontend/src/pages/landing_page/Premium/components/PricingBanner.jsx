@@ -7,7 +7,7 @@ const PricingBanner = ({
   priceValue = "₹10,000",
   features = [
     "Select the domains as per your interest",
-    "100% refund if not placed within 30 days",
+    "100% refund if not placed within 100 days",
     "Industry relevant work",
     "Verified Partnered companies"
   ],

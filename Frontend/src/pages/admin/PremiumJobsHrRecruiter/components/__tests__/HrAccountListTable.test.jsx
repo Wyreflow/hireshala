@@ -6,7 +6,7 @@ import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 const SAMPLE_HRS = [
   {
     id: "1",
-    hrId: "HSMR01",
+    hrId: "65f1234567890abcde001090",
     name: "Ananya Sharma",
     email: "ananya@hireshala.com",
     mobile: "+91 98765 43210",
@@ -18,7 +18,7 @@ const SAMPLE_HRS = [
   },
   {
     id: "2",
-    hrId: "HSMR02",
+    hrId: "65f1234567890abcde002010",
     name: "Rohan Verma",
     email: "rohan@hireshala.com",
     mobile: "+91 91234 56789",
@@ -45,10 +45,11 @@ describe("HrAccountListTable", () => {
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent.trim());
     expect(headers.slice(1, 5)).toEqual(["ID", "HR Name", "Email ID", "Mobile No."]);
     expect(screen.queryByRole("columnheader", { name: "HR Name / ID" })).toBeNull();
+    expect(screen.getAllByText(/^HR-\d{4}$/)).toHaveLength(2);
 
-    const firstRow = screen.getByText("HSMR01").closest("tr");
+    const firstRow = screen.getByText("HR-1090").closest("tr");
     const cells = within(firstRow).getAllByRole("cell");
-    expect(cells[1]).toHaveTextContent("HSMR01");
+    expect(cells[1]).toHaveTextContent("HR-1090");
     expect(cells[2]).toHaveTextContent("Ananya Sharma");
     expect(cells[1]).not.toHaveTextContent("Ananya Sharma");
     expect(cells[2]).not.toHaveTextContent("HSMR01");
@@ -65,7 +66,7 @@ describe("HrAccountListTable", () => {
     render(<HrAccountListTable hrAccounts={SAMPLE_HRS} />);
 
     const searchInput = screen.getByPlaceholderText(/Search name, HR ID/i);
-    fireEvent.change(searchInput, { target: { value: "HSMR02" } });
+    fireEvent.change(searchInput, { target: { value: "HR-2010" } });
     expect(screen.getByText("Rohan Verma")).toBeInTheDocument();
     expect(screen.queryByText("Ananya Sharma")).toBeNull();
 

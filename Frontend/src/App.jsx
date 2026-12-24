@@ -1,21 +1,18 @@
-import { Component, lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
-import PublicRoute from "./routes/PublicRoute";
 import { Toaster } from "react-hot-toast";
 import ScrollToTop from "./components/Common_ui/ScrollToTop";
 import Loader from "./components/Common_ui/Loader/Loader";
-import { withFullscreenSuspense } from "./components/Common_ui/SuspenseOutlet";
+import { withFullscreenSuspense } from "./components/Common_ui/withFullscreenSuspense";
+import RouteErrorBoundary from "./components/Common_ui/RouteErrorBoundary";
 import { tokenStorage } from "./utils/helper/tokenStorage";
 import {
   hasStoredSessionHint,
   hydrateSessionFromCookie,
 } from "./utils/helper/getTokenForPrivateApi";
-import {
-  attemptChunkRecoveryReload,
-  isChunkLoadError,
-} from "./utils/chunkRecovery";
 
-// Lazy-loaded Portal Routers (Code Splitting & Performance Optimization)
+// Lazy-loaded Portal & Public Routers (Code Splitting & Performance Optimization)
+const PublicRoute = lazy(() => import("./routes/PublicRoute"));
 const RecruiterRoute = lazy(() => import("./routes/RecruiterRoute"));
 const RecruiterManageHiringRoute = lazy(() => import("./routes/RecruiterManageHiringRoute"));
 const HrManagerRoute = lazy(() => import("./routes/HrManagerRoute"));
@@ -36,58 +33,6 @@ function CandidateRedirect() {
   return <Navigate to={`${targetPath}${location.search}${location.hash}`} replace />;
 }
 
-
-class RouteErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, prevResetKey: props.resetKey };
-  }
-
-  static getDerivedStateFromProps(nextProps, prevState) {
-    if (nextProps.resetKey !== prevState.prevResetKey) {
-      return { hasError: false, prevResetKey: nextProps.resetKey };
-    }
-    return null;
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error) {
-    if (isChunkLoadError(error)) {
-      attemptChunkRecoveryReload();
-    }
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFD] px-4">
-          <div
-            role="alert"
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xs space-y-4"
-          >
-            <h2 className="text-lg font-bold text-slate-900">
-              Something went wrong
-            </h2>
-            <p className="text-sm text-slate-600">
-              We could not load this page. Please reload to continue.
-            </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center rounded-xl bg-[#0052CC] hover:bg-[#0041a8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors"
-            >
-              Reload Page
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 const PROTECTED_PORTAL_PREFIXES = [
   "/recruiter",
@@ -115,13 +60,29 @@ const isProtectedPortalPath = (pathname = "") => {
   );
 };
 
+const shouldHydrateSession = () => {
+  if (!hasStoredSessionHint()) {
+    return false;
+  }
+
+  const token = tokenStorage.getToken();
+  if (!token) {
+    return true;
+  }
+
+  const { valid, expired } = tokenStorage.getPayload(token);
+  return !valid || expired;
+};
+
 function App() {
   const location = useLocation();
   const pathnameRef = useRef(location.pathname);
-  pathnameRef.current = location.pathname;
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
 
   const [isHydratingSession, setIsHydratingSession] = useState(
-    () => !tokenStorage.hasToken() && hasStoredSessionHint(),
+    shouldHydrateSession,
   );
   const [hydrationTransientError, setHydrationTransientError] = useState(false);
 
@@ -197,7 +158,7 @@ function App() {
           <Route path="/my-profile" element={<Navigate to="/student/profile" replace />} />
           <Route path="/opportunities/explore-opprtunity" element={<Navigate to="/student/opportunities/internship" replace />} />
           <Route path="/opportunities/explore-job" element={<Navigate to="/student/opportunities/job" replace />} />
-          <Route path="/*" element={<PublicRoute />} />
+          <Route path="/*" element={withFullscreenSuspense(<PublicRoute />)} />
         </Routes>
       </RouteErrorBoundary>
 

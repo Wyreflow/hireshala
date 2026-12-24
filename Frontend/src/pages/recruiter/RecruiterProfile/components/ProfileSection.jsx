@@ -123,8 +123,7 @@ export const ProfileSection = ({
                   : URL.createObjectURL(logo)
               }
               alt={`${title} Logo`}
-              className="w-7 h-7 rounded-md object-cover border border-slate-200 shrink-0"
-            />
+              className="w-7 h-7 rounded-md object-cover border border-slate-200 shrink-0" loading="lazy" decoding="async" />
           ) : (
             Icon && (
               <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100/60">

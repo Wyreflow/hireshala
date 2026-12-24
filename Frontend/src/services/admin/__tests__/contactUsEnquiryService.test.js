@@ -106,15 +106,15 @@ describe('contactUsEnquiryService', () => {
 
   describe('getContactUsEnquiryById', () => {
     it('returns enquiry details on success', async () => {
-      const mockEnquiry = { enquiryId: 'ENQ123', fullName: 'Test User' };
+      const mockEnquiry = { ticketId: '#TK-12345', fullName: 'Test User' };
       API.get.mockResolvedValueOnce({ data: mockEnquiry });
 
-      const res = await getContactUsEnquiryById('ENQ123');
+      const res = await getContactUsEnquiryById('#TK-12345');
 
       expect(res.success).toBe(true);
       expect(res.data).toEqual(mockEnquiry);
       expect(API.get).toHaveBeenCalledWith(
-        '/admin/premium-management/enquiries/contact-us/ENQ123'
+        '/admin/premium-management/enquiries/contact-us/%23TK-12345'
       );
     });
 
@@ -133,11 +133,11 @@ describe('contactUsEnquiryService', () => {
     it('updates enquiry status successfully', async () => {
       API.patch.mockResolvedValueOnce({ data: { message: 'Updated' } });
 
-      const res = await updateContactUsEnquiryStatus('ENQ123', 'RESOLVED');
+      const res = await updateContactUsEnquiryStatus('#TK-12345', 'RESOLVED');
 
       expect(res.success).toBe(true);
       expect(API.patch).toHaveBeenCalledWith(
-        '/admin/premium-management/enquiries/contact-us/ENQ123/status',
+        '/admin/premium-management/enquiries/contact-us/%23TK-12345/status',
         { status: 'RESOLVED' }
       );
     });

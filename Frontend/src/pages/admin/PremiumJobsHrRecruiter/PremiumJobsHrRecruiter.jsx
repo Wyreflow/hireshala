@@ -18,6 +18,7 @@ import {
 import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import { formatHrId } from "../../../utils/helper/adminMapperUtils";
 import API from "../../../utils/api";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
@@ -259,7 +260,7 @@ export default function ManagedHiring() {
         ];
 
         const rows = dataToExport.map((h) => [
-          h.hrId,
+          formatHrId(h.hrId || h.recruiterId || h._id, { fallback: "" }),
           h.name,
           h.email,
           h.mobile,

@@ -38,6 +38,30 @@ const WORK_MODE_TO_UI = {
   ONSITE: "on-site",
 };
 
+const INTERNSHIP_PERK_LABELS = {
+  certificate: "Internship Certificate",
+  letterOfRec: "Letter of Recommendation",
+  flexibleHours: "Flexible Hours",
+  mentorship: "Mentorship",
+  ppo: "Pre-placement Offer",
+  wfh: "Work-from-Home Option",
+  bonus: "Performance Bonus",
+  realWorldProjects: "Real-world Projects",
+};
+
+const formatInternshipPerks = (perks, additionalPerks) => {
+  const labels = Array.isArray(perks)
+    ? perks.map((key) => INTERNSHIP_PERK_LABELS[key] || String(key || "").trim()).filter(Boolean)
+    : typeof perks === "string" && perks.trim()
+    ? [perks.trim()]
+    : [];
+  const parts = [];
+  if (labels.length > 0) parts.push(labels.join(", "));
+  const extra = typeof additionalPerks === "string" ? additionalPerks.trim() : "";
+  if (extra) parts.push(extra);
+  return parts.join("\n");
+};
+
 export const toBackendInternshipStatus = (uiStatus) =>
   lookup(UI_TO_BACKEND_STATUS, String(uiStatus || "").trim().toLowerCase());
 
@@ -81,12 +105,24 @@ export const mapBackendInternship = (internship) => {
     deletionReason: internship.deletionReason || "",
     postType: internship.isPaid || String(internship.plan).toUpperCase() === "PREMIUM" ? "Paid" : "Free",
     isManaged,
+    about: internship.aboutRole || internship.aboutTheRole || "",
+    responsibilities: internship.rolesAndResponsibilities || internship.roleResponsibilities || "",
+    whoCanApply: internship.eligibility || internship.requirements || "",
+    skills: Array.isArray(internship.skills)
+      ? internship.skills.filter(Boolean).join(", ")
+      : (internship.skills || ""),
+    perks: formatInternshipPerks(internship.perks, internship.additionalPerks),
+    additionalInfo: internship.additionalInfo || "",
     recruiterID: String(recruiter._id || ""),
+    recruiterUniqueId: recruiter.recruiterUniqueId || "",
+    managedHiringHrId: recruiter.managedHiringHrId || "",
     recruiterName,
     email: recruiter.personalEmail || "",
     mobile: recruiter.contactNumber || "",
     recruiter: {
       id: String(recruiter._id || ""),
+      recruiterUniqueId: recruiter.recruiterUniqueId || "",
+      managedHiringHrId: recruiter.managedHiringHrId || "",
       name: recruiterName,
       role: recruiter.designation || "",
       email: recruiter.personalEmail || "",

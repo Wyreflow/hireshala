@@ -389,13 +389,14 @@ describe("CollegeTpoEnquiries (coverage)", () => {
       expect(h.exportToCsv).toHaveBeenCalledTimes(1);
       const [filename, headers, rows] = h.exportToCsv.mock.calls[0];
       expect(filename).toMatch(/^college-enquiries-\d{4}-\d{2}-\d{2}\.csv$/);
-      expect(headers).toHaveLength(15);
+      expect(headers).toHaveLength(16);
+      expect(headers[13]).toBe("Pending Days");
       expect(rows).toHaveLength(5);
       expect(rows[0][0]).toBe(1);
       expect(rows[0][1]).toBe("Alpha College");
       expect(rows[0][11]).toBe("Hiring, Internship");
-      expect(rows[0][14]).toBe("old note");
-      expect(rows[1][14]).toBe("");
+      expect(rows[0][15]).toBe("old note");
+      expect(rows[1][15]).toBe("");
     });
   });
 

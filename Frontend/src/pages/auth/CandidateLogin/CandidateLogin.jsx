@@ -8,6 +8,8 @@ import GoogleButton from "./components/GoogleButton";
 import AuthDivider from "./components/AuthDivider";
 import PrimaryButton from "./components/PrimaryButton";
 import ForgotPassword from "../ForgotPassword/ForgotPassword";
+import OtpInputGroup from "../components/OtpInputGroup";
+import { useOtp } from "../hooks/useOtp";
 import {
   candidateLogin,
   sendCandidateLoginOtp,
@@ -24,16 +26,31 @@ const EMAIL_MAX = 100;
 const PASSWORD_MAX = 50;
 
 function CandidateLogin() {
+  const [loginMode, setLoginMode] = useState("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [loginMethod, setLoginMethod] = useState("password");
-  const [otp, setOtp] = useState("");
-  const [otpError, setOtpError] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  const [resendCountdown, setResendCountdown] = useState(0);
+  const [otpError, setOtpError] = useState("");
+
+  const {
+    otp,
+    inputRefs,
+    otpExpiry,
+    setOtpExpiry,
+    resendCountdown,
+    setResendCountdown,
+    focusedIndex,
+    setFocusedIndex,
+    handleChange: handleOtpInputChange,
+    handleKeyDown: handleOtpKeyDown,
+    handlePaste: handleOtpPaste,
+    formatTime,
+    resetOtp,
+    isComplete: isOtpComplete,
+  } = useOtp({ length: 6, initialExpiry: 300, initialResend: 60 });
 
   const [errors, setErrors] = useState({
     email: "",
@@ -106,6 +123,108 @@ function CandidateLogin() {
         maxLength: PASSWORD_MAX,
       }),
     }));
+  };
+
+  const handleModeChange = (mode) => {
+    if (mode === loginMode) return;
+    setLoginMode(mode);
+    setErrors({ email: "", password: "" });
+    setOtpError("");
+    if (mode === "password") {
+      setOtpSent(false);
+      resetOtp();
+    }
+  };
+
+  const handleSendOtp = async (e) => {
+    if (e) e.preventDefault();
+
+    const emailErr = validateEmail(email, { maxLength: EMAIL_MAX });
+    setTouched((prev) => ({ ...prev, email: true }));
+    setErrors((prev) => ({ ...prev, email: emailErr }));
+    setOtpError("");
+
+    if (emailErr) return;
+
+    setIsSubmitting(true);
+    try {
+      const response = await sendCandidateLoginOtp({ email });
+      if (response.success) {
+        setOtpSent(true);
+        resetOtp();
+        setOtpExpiry(300);
+        setResendCountdown(60);
+        toast.success(
+          response.message || "OTP sent! Please check your email.",
+        );
+      } else {
+        const msg =
+          response.message || "Failed to send OTP. Please try again.";
+        setErrors((prev) => ({ ...prev, email: msg }));
+        toast.error(msg);
+      }
+    } catch (error) {
+      handleError(error, { showToast: true });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCountdown > 0 || isSubmitting) return;
+    await handleSendOtp();
+  };
+
+  const handleChangeOtpEmail = () => {
+    setOtpSent(false);
+    setOtpError("");
+    resetOtp();
+    setOtpExpiry(300);
+    setResendCountdown(60);
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+
+    const emailErr = validateEmail(email, { maxLength: EMAIL_MAX });
+    if (emailErr) {
+      setErrors((prev) => ({ ...prev, email: emailErr }));
+      return;
+    }
+
+    const code = otp.join("");
+    if (code.length !== 6) {
+      setOtpError("Please enter the 6-digit OTP.");
+      return;
+    }
+
+    if (otpExpiry <= 0) {
+      setOtpError("OTP has expired. Please request a new one.");
+      toast.error("OTP has expired. Please request a new one.");
+      return;
+    }
+
+    setOtpError("");
+    setIsSubmitting(true);
+    try {
+      const response = await verifyCandidateLoginOtp({ email, otp: code });
+      if (response.success) {
+        toast.success("Login successful!");
+        await handleCandidateLoginRedirect(navigate, response);
+      } else {
+        handleError(response.originalError || new Error(response.message), {
+          showToast: false,
+        });
+        const msg =
+          response.message || "Invalid or expired OTP. Please try again.";
+        setOtpError(msg);
+        toast.error(msg);
+      }
+    } catch (error) {
+      handleError(error, { showToast: true });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -321,6 +440,58 @@ function CandidateLogin() {
             />
 
             {loginMethod === "password" ? (
+          <div
+            role="tablist"
+            aria-label="Login method"
+            className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={loginMode === "password"}
+              onClick={() => handleModeChange("password")}
+              className={`rounded-lg py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                loginMode === "password"
+                  ? "bg-white text-[#004AC6] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Login with Password
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={loginMode === "otp"}
+              onClick={() => handleModeChange("otp")}
+              className={`rounded-lg py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                loginMode === "otp"
+                  ? "bg-white text-[#004AC6] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Login with OTP
+            </button>
+          </div>
+
+          {loginMode === "password" ? (
+            <form
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-2.5 lg:gap-4"
+            >
+              <AuthInput
+                id="email"
+                label="EMAIL ADDRESS"
+                icon={Mail}
+                type="email"
+                value={email}
+                onChange={handleEmailChange}
+                onBlur={handleEmailBlur}
+                error={errors.email}
+                placeholder="Enter Your Email"
+                autoComplete="email"
+                maxLength={EMAIL_MAX}
+              />
+
               <div className="flex flex-col gap-1">
                 <AuthInput
                   id="password"

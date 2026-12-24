@@ -1,6 +1,6 @@
 import axios from "axios";
 import getTokenForPrivateApi from "./helper/getTokenForPrivateApi";
-import { handleApiError, isAuthError } from "./error/errorHandler";
+import { handleApiError, isAuthError, isRequestCanceled } from "./error/errorHandler";
 import { clearAuthStorage } from "./helper/storageHelper";
 import { normalizeRole, isManagerRole } from "./helper/roleUtils";
 import { ADMIN_LOGIN_ROUTE } from "./helper/recruiterBasePath";
@@ -127,6 +127,14 @@ PrivateApi.interceptors.request.use(
       throw deletedErr;
     }
 
+    if (tokenResult?.error?.code === "REFRESH_FAILED") {
+      const transientErr = new Error(
+        tokenResult.message || "Temporarily unable to verify session",
+      );
+      transientErr.code = "REFRESH_FAILED";
+      throw transientErr;
+    }
+
     // Stop watcher & clear auth state
     stopTokenExpirationWatcher();
     clearAuthStorage();
@@ -195,6 +203,10 @@ PrivateApi.interceptors.response.use(
     return response;
   },
   async (error) => {
+    if (isRequestCanceled?.(error)) {
+      throw error;
+    }
+
     const originalConfig = error.config || {};
     const errCode = error.response?.data?.code;
     const errMsg = error.response?.data?.message || error?.message;
@@ -250,6 +262,10 @@ PrivateApi.interceptors.response.use(
           redirectPath: getLoginRedirectPath(),
           onBeforeClear: clearPendingLoginRedirect,
         });
+        throw error;
+      }
+
+      if (refreshResult?.error?.code === "REFRESH_FAILED") {
         throw error;
       }
 

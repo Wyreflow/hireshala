@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import PaymentManagement from "../PaymentManagement";
 import * as paymentApi from "../../../../services/admin/payment-management";
@@ -268,5 +268,64 @@ describe("Admin PaymentManagement live integration", () => {
     await waitFor(() => {
       expect(paymentApi.getPaymentStats).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("renders Role / Job Role column after Service Name with fallback dash", async () => {
+    paymentApi.getPayments.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          payments: [
+            {
+              id: "pay-role-1",
+              sNo: 1,
+              hsUniqueId: "HS1001",
+              name: "Asha Rao",
+              email: "asha@example.com",
+              mobile: "9876543210",
+              transactionId: "TXN-ROLE-1",
+              serviceName: "Corporate Launchpad",
+              jobRole: "Full-Stack Software Engineer",
+              amount: 10000,
+              formattedAmount: "₹10,000",
+              paymentMethod: "UPI",
+              utrNo: "UTR1",
+              paymentDate: "10 Dec 2026",
+              serviceExpiryDate: "10 Jan 2027",
+              paymentStatus: "Success",
+            },
+            {
+              id: "pay-role-2",
+              sNo: 2,
+              hsUniqueId: "HS1002",
+              name: "Vikram Nair",
+              email: "vikram@example.com",
+              mobile: "9876543211",
+              transactionId: "TXN-ROLE-2",
+              serviceName: "Career Support",
+              amount: 349,
+              formattedAmount: "₹349",
+              paymentMethod: "Card",
+              utrNo: "UTR2",
+              paymentDate: "11 Dec 2026",
+              serviceExpiryDate: "11 Jan 2027",
+              paymentStatus: "Success",
+            },
+          ],
+          pagination: { totalRecords: 2, totalPages: 1 },
+        },
+      },
+    });
+
+    render(<PaymentManagement />);
+
+    const headers = (await screen.findAllByRole("columnheader")).map((h) => h.textContent);
+    const serviceIdx = headers.indexOf("Service Name");
+    expect(serviceIdx).toBeGreaterThan(-1);
+    expect(headers[serviceIdx + 1]).toBe("Role / Job Role");
+
+    expect(await screen.findByText("Full-Stack Software Engineer")).toBeInTheDocument();
+    const vikramRow = screen.getByText("Vikram Nair").closest("tr");
+    expect(within(vikramRow).getByText("—")).toBeInTheDocument();
   });
 });

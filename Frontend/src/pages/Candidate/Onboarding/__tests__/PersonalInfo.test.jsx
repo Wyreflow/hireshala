@@ -351,4 +351,64 @@ describe("PersonalInfo address pincode matching", () => {
       expect(screen.getAllByDisplayValue("Noida")).toHaveLength(2);
     });
   });
+
+  it("accepts 462021 for Madhya Pradesh / BHOPAL in both Current and Permanent Address when lookup is unverified and keeps PIN as string", async () => {
+    mockLookupPincode.mockImplementation(async (pin) => {
+      if (pin === "462021") {
+        return {
+          success: true,
+          data: { data: { valid: null, state: null, districts: [], cities: [] } },
+        };
+      }
+      return { success: true, data: { data: { valid: null, state: null, districts: [], cities: [] } } };
+    });
+
+    mockGetProfile.mockResolvedValue({
+      success: true,
+      data: {
+        firstName: "Asha",
+        lastName: "Rao",
+        email: "asha@example.com",
+        personal: {
+          ...basePersonal,
+          currentAddress: {
+            state: "Madhya Pradesh",
+            city: "BHOPAL",
+            pincode: "462021",
+            addressLine1: "BHEL Township",
+          },
+          permanentAddress: {
+            state: "Madhya Pradesh",
+            city: "BHOPAL",
+            pincode: "462021",
+            addressLine1: "BHEL Township",
+            sameAsCurrent: false,
+          },
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <PersonalInfo />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByDisplayValue("462021")).toHaveLength(2);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Save & Continue/i }));
+
+    await waitFor(() => {
+      expect(mockUpdatePersonal).toHaveBeenCalledTimes(1);
+    });
+
+    const submitted = mockUpdatePersonal.mock.calls[0][0];
+    expect(submitted.currentAddress.pincode).toBe("462021");
+    expect(typeof submitted.currentAddress.pincode).toBe("string");
+    expect(submitted.permanentAddress.pincode).toBe("462021");
+    expect(typeof submitted.permanentAddress.pincode).toBe("string");
+    expect(screen.queryByText("Enter a valid Indian Pin Code")).toBeNull();
+  });
 });

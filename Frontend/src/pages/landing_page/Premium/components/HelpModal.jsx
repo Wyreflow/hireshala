@@ -1,8 +1,7 @@
 import  { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import {
   X,
-  User,
   Mail,
   Phone,
   Smile,
@@ -24,6 +23,10 @@ import {
 
 import toast from "react-hot-toast";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
+import {
+  isValidEmailSyntax,
+  normalizeEmail,
+} from "../../../../utils/helper/validation";
 
 const SUBJECT_OPTIONS = [
   "Internship Program Details",
@@ -52,7 +55,7 @@ const HelpModal = ({
     formState: { errors, isSubmitting },
     reset,
     setValue,
-    watch,
+    control,
   } = useForm({
     mode: "onChange",
     reValidateMode: "onChange",
@@ -64,6 +67,8 @@ const HelpModal = ({
       message: "",
     },
   });
+
+  const selectedSubjectName = useWatch({ control, name: "name" });
 
   // =========================================================
   // AUTH CHECK + PROFILE LOAD
@@ -163,8 +168,8 @@ const HelpModal = ({
   // =========================================================
   const onSubmit = async (data) => {
     const payload = {
-      fullName: candidateName || (data.email ? data.email.split("@")[0] : "Candidate"),
-      email: data.email.trim(),
+      fullName: candidateName || (data.email ? normalizeEmail(data.email).split("@")[0] : "Candidate"),
+      email: normalizeEmail(data.email),
       whatsappNumber: data.phone.trim(),
       subject: data.name.trim(),
       interest: `Subject: ${data.name.trim()} | Query: ${data.message.trim()}`,
@@ -350,7 +355,7 @@ const HelpModal = ({
             <Select
               label="Subject Name"
               required
-              value={watch("name")}
+              value={selectedSubjectName}
               onChange={(val) => {
                 setValue("name", val, { shouldValidate: true });
               }}
@@ -376,10 +381,9 @@ const HelpModal = ({
               }
               {...register("email", {
                 required: "Email ID is required",
-                pattern: {
-                  value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/i,
-                  message: "Please enter a valid email address",
-                },
+                validate: (value) =>
+                  isValidEmailSyntax(value) ||
+                  "Please enter a valid email address",
               })}
             />
 

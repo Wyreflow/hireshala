@@ -134,3 +134,25 @@ test("displays placement and internship student counts", () => {
   expect(screen.getByText("50")).toBeInTheDocument();
   expect(screen.getByText("25")).toBeInTheDocument();
 });
+
+test("places Pending Days column left of Status and sorts by clicking column header", () => {
+  const onPendingDaysSortChange = vi.fn();
+  const row = { ...makeRow(1, "New"), pendingDays: 4 };
+  render(
+    <CollegeEnquiriesTable
+      {...makeProps({
+        enquiries: [row],
+        pendingDaysSort: "default",
+        onPendingDaysSortChange,
+      })}
+    />
+  );
+
+  expect(screen.queryByDisplayValue("Sort: Pending Days")).not.toBeInTheDocument();
+  const thTexts = screen.getAllByRole("columnheader").map((el) => el.textContent.trim());
+  expect(thTexts.indexOf("Status")).toBe(thTexts.indexOf("Pending Days") + 1);
+  expect(screen.getByText("4 Days")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("columnheader", { name: /Pending Days/i }));
+  expect(onPendingDaysSortChange).toHaveBeenCalledWith("asc");
+});

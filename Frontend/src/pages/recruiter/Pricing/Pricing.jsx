@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { Check, ArrowRight, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getRecruiterPlans, getRecruiterQuota } from "../../../services/recruiter/recruiter-profile";
-import useProgramPricing from "../../../hooks/useProgramPricing";
+import * as programPricingHook from "../../../hooks/useProgramPricing";
 
 const QUOTA_CACHE_KEY = "hireshala_recruiter_quota_cache";
 
@@ -22,14 +22,17 @@ export default function Pricing() {
   const [quota, setQuota] = useState(cachedQuota);
   const [planLoading, setPlanLoading] = useState(true);
   const [serverPlans, setServerPlans] = useState([]);
-  const { freeJobPost, paidJobPost } = useProgramPricing();
+  const { freeJobPost, paidJobPost } = programPricingHook.default();
 
   const freeServerPlan = serverPlans.find((p) => p.id === "free" || p.name?.toLowerCase() === "free");
   const starterServerPlan = serverPlans.find((p) => p.id === "starter" || p.name?.toLowerCase() === "starter");
 
   const isCustomPlan = quota?.planType === "Custom";
+  const isFreeServiceOff = !isCustomPlan && (freeJobPost?.isActive === false || freeServerPlan?.isActive === false);
   const isFreeDisabled =
-    Boolean(quota?.isQuotaDisabled) || (!isCustomPlan && freeServerPlan?.postsPerMonth === 0);
+    Boolean(quota?.isQuotaDisabled) || isFreeServiceOff || (!isCustomPlan && freeServerPlan?.postsPerMonth === 0);
+  const isStarterDisabled =
+    Boolean(paidJobPost?.isActive === false || starterServerPlan?.isActive === false);
   const freePostsCount =
     quota?.total != null
       ? Number(quota.total)
@@ -181,7 +184,7 @@ export default function Pricing() {
         starterClass: "text-emerald-600 font-semibold",
       },
     ],
-    [formattedStarterPrice, freePostsCount, freeDuration, starterDuration, freeAppsCount, starterApps]
+    [formattedStarterPrice, freePostsCount, freeDuration, starterDuration, freeAppsCount, starterApps, isFreeUnlimitedApps]
   );
 
   const faqs = useMemo(
@@ -210,30 +213,41 @@ export default function Pricing() {
 
   useEffect(() => {
     let isMounted = true;
-    void Promise.allSettled([getRecruiterPlans(), getRecruiterQuota()]).then(([plansRes, quotaRes]) => {
-      if (!isMounted) return;
-      if (plansRes.status === "fulfilled" && plansRes.value?.success) {
-        const rawPlans = plansRes.value.data?.data || plansRes.value.data;
-        if (Array.isArray(rawPlans)) {
-          setServerPlans(rawPlans);
-        }
-      }
-      if (quotaRes.status === "fulfilled" && quotaRes.value?.success) {
-        const q = quotaRes.value.data?.data || quotaRes.value.data;
-        if (q) {
-          setQuota(q);
-          if (q.currentPlan) setCurrentPlan(q.currentPlan);
-          try {
-            sessionStorage.setItem(QUOTA_CACHE_KEY, JSON.stringify(q));
-          } catch {
-            // Ignore storage errors
+    const fetchPlanData = () => {
+      void Promise.allSettled([getRecruiterPlans(), getRecruiterQuota()]).then(([plansRes, quotaRes]) => {
+        if (!isMounted) return;
+        if (plansRes.status === "fulfilled" && plansRes.value?.success) {
+          const rawPlans = plansRes.value.data?.data || plansRes.value.data;
+          if (Array.isArray(rawPlans)) {
+            setServerPlans(rawPlans);
           }
         }
-      }
-      setPlanLoading(false);
-    });
+        if (quotaRes.status === "fulfilled" && quotaRes.value?.success) {
+          const q = quotaRes.value.data?.data || quotaRes.value.data;
+          if (q) {
+            setQuota(q);
+            if (q.currentPlan) setCurrentPlan(q.currentPlan);
+            try {
+              sessionStorage.setItem(QUOTA_CACHE_KEY, JSON.stringify(q));
+            } catch {
+              // Ignore storage errors
+            }
+          }
+        }
+        setPlanLoading(false);
+      });
+    };
+
+    fetchPlanData();
+    const unsubscribe =
+      Object.hasOwn(programPricingHook, "subscribeToPricingUpdates") &&
+      typeof programPricingHook.subscribeToPricingUpdates === "function"
+        ? programPricingHook.subscribeToPricingUpdates(fetchPlanData)
+        : () => {};
+
     return () => {
       isMounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -276,7 +290,7 @@ export default function Pricing() {
               </h3>
               {isFreeDisabled ? (
                 <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                  {isCustomPlan ? (quota?.customStatusText || "Paused") : "Disabled"}
+                  {isCustomPlan ? (quota?.customStatusText || "Paused") : isFreeServiceOff ? "Unavailable" : "Disabled"}
                 </span>
               ) : isCustomPlan ? (
                 <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
@@ -327,6 +341,8 @@ export default function Pricing() {
               {isFreeDisabled
                 ? isCustomPlan
                   ? `Custom Plan ${quota?.customStatusText || "Paused"}`
+                  : isFreeServiceOff
+                  ? "Free Posting Unavailable"
                   : "Free Posting Disabled"
                 : isCustomPlan
                 ? "Post with Custom Plan"
@@ -334,20 +350,28 @@ export default function Pricing() {
             </button>
             <p className="text-center text-[11px] text-slate-400 mt-2">
               {isFreeDisabled
-                ? quota?.disabledNote || "Disabled for your account by admin"
+                ? (isFreeServiceOff
+                    ? freeJobPost?.disabledDescription || freeServerPlan?.disabledDescription || quota?.disabledNote || "Currently unavailable by admin"
+                    : quota?.disabledNote || "Disabled for your account by admin")
                 : "No payment required"}
             </p>
           </div>
         </div>
 
         {/* Card 2: Starter */}
-        <div className="bg-white border-2 border-[#1D61E7] rounded-xl p-6 shadow-xs flex flex-col justify-between relative">
+        <div className={`bg-white rounded-xl p-6 shadow-xs flex flex-col justify-between relative ${isStarterDisabled ? "border border-slate-200/80 opacity-85" : "border-2 border-[#1D61E7]"}`}>
           <div>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">Starter</h3>
-              <span className="bg-[#EEF4FF] text-[#1D61E7] border border-[#D0E2FF] text-[11px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wide">
-                RECOMMENDED
-              </span>
+              {isStarterDisabled ? (
+                <span className="bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                  Unavailable
+                </span>
+              ) : (
+                <span className="bg-[#EEF4FF] text-[#1D61E7] border border-[#D0E2FF] text-[11px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wide">
+                  RECOMMENDED
+                </span>
+              )}
             </div>
 
             <div className="mt-3">
@@ -390,14 +414,21 @@ export default function Pricing() {
           <div className="mt-6 pt-2">
             <button
               type="button"
+              disabled={isStarterDisabled}
               onClick={() => navigate("/recruiter/post-job", { state: { plan: "starter" } })}
-              className="w-full py-2.5 rounded-xl bg-[#1D61E7] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer text-center active:scale-[0.99] flex items-center justify-center gap-1.5"
+              className={`w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all text-center flex items-center justify-center gap-1.5 ${
+                isStarterDisabled
+                  ? "border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+                  : "bg-[#1D61E7] hover:bg-blue-700 text-white shadow-md cursor-pointer active:scale-[0.99]"
+              }`}
             >
-              <span>Post a Job with Starter</span>
-              <ArrowRight size={15} />
+              <span>{isStarterDisabled ? "Starter Plan Unavailable" : "Post a Job with Starter"}</span>
+              {!isStarterDisabled && <ArrowRight size={15} />}
             </button>
             <p className="text-center text-[11px] text-slate-400 mt-2">
-              One-time fee for each paid job post
+              {isStarterDisabled
+                ? paidJobPost?.disabledDescription || starterServerPlan?.disabledDescription || "Currently unavailable by admin"
+                : "One-time fee for each paid job post"}
             </p>
           </div>
         </div>

@@ -43,6 +43,24 @@ const ListingFilterSelect = ({ ariaLabel, value, onChange, icon, options }) => (
 const ITEMS_PER_PAGE = 10;
 
 // Shows a dash when the API does not return the number of openings.
+const resolveListingPlan = (item) => {
+  const raw = item?.rawJob || item || {};
+  const planStr = String(
+    item?.postingPlan || item?.plan || raw?.postingPlan || raw?.plan || raw?.planType || ""
+  ).toLowerCase().trim();
+  const paymentStatus = String(
+    item?.paymentStatus || raw?.paymentStatus || ""
+  ).toUpperCase().trim();
+  const isPaid =
+    Boolean(item?.isPaid ?? raw?.isPaid) ||
+    Boolean(item?.isPremium ?? raw?.isPremium) ||
+    ["premium", "starter", "paid", "pro", "featured"].includes(planStr) ||
+    ["PAID", "COMPLETED", "SUCCESS", "PENDING_PAYMENT"].includes(paymentStatus) ||
+    String(item?.rawStatus || raw?.status || "").toUpperCase() === "PENDING_PAYMENT";
+
+  return isPaid ? "Paid" : "Free";
+};
+
 const getOpeningsLabel = (openings) => {
   if (openings == null) return "Openings: —";
   const noun = Number(openings) === 1 ? "Opening" : "Openings";
@@ -115,7 +133,7 @@ const matchesListingStatus = (item, selectedStatus) => {
 };
 
 const LISTING_BADGE_MAP = {
-  recheck: { label: "Recheck", pill: "bg-[#FEF3C7] text-[#92400E] border-amber-200", dot: "bg-amber-500" },
+  recheck: { label: "RECHECK REQUIRED", pill: "bg-[#FEF3C7] text-[#92400E] border-amber-200", dot: "bg-amber-500" },
   underReview: { label: "Under Review", pill: "bg-amber-50 text-amber-700 border-amber-200/60", dot: "bg-amber-500" },
   pendingPayment: { label: "Pending Payment", pill: "bg-orange-50 text-orange-700 border-orange-200/60", dot: "bg-orange-500" },
   draft: { label: "Draft", pill: "bg-slate-100 text-slate-700 border-slate-200/60", dot: "bg-slate-400" },
@@ -179,13 +197,10 @@ const ListingsTable = ({
   onOpportunityTypeChange,
   currentPage: propCurrentPage,
   totalPages: propTotalPages,
-  totalListings: propTotalListings,
   onPageChange,
   onDeleteJob,
   onToggleCloseJob,
-  onRefresh,
   newOpportunityPath = "/recruiter/post-job",
-  listingDetailsPath = "/recruiter/jobs/details",
   position: propPosition,
   onPositionChange: propOnPositionChange,
   positionOptions: propPositionOptions,
@@ -199,7 +214,6 @@ const ListingsTable = ({
   const [localStatusFilter, setLocalStatusFilter] = useState("All");
   const [localOpportunityType, setLocalOpportunityType] = useState("All");
   const [localPosition, setLocalPosition] = useState("All");
-  const [isPostDropdownOpen, setIsPostDropdownOpen] = useState(false);
   const [localPage, setLocalPage] = useState(1);
 
   const activeStatusFilter =
@@ -253,9 +267,6 @@ const ListingsTable = ({
   // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (postRef.current && !postRef.current.contains(e.target)) {
-        setIsPostDropdownOpen(false);
-      }
       if (actionMenuRef.current && !actionMenuRef.current.contains(e.target)) {
         setActiveActionMenuId(null);
       }
@@ -605,6 +616,7 @@ const ListingsTable = ({
                 <th className="py-2 px-4 text-left whitespace-nowrap">JOB ID</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">POSITION</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">TYPE</th>
+                <th className="py-2 px-4 text-left whitespace-nowrap">PLAN</th>
                 {/* <th className="py-2 px-4 text-left whitespace-nowrap">Mobile NO.</th> */}
                 <th className="py-2 px-4 text-left whitespace-nowrap">LOCATION</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">MODE</th>
@@ -618,14 +630,14 @@ const ListingsTable = ({
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan="11" className="py-10 text-center text-slate-400">
+                  <td colSpan="12" className="py-10 text-center text-slate-400">
                     <Loader size="medium" text="Loading opportunities..." />
                   </td>
                 </tr>
               )}
               {!loading && paginatedListings.length === 0 && (
                 <tr>
-                  <td colSpan="11" className="py-10 text-center text-slate-400 text-xs font-medium">
+                  <td colSpan="12" className="py-10 text-center text-slate-400 text-xs font-medium">
                     No posted opportunities found.
                   </td>
                 </tr>
@@ -746,6 +758,25 @@ const ListingsTable = ({
                         </span>
                       </td>
 
+                      {/* PLAN (Paid / Free) */}
+                      <td className="py-2.5 px-4 whitespace-nowrap text-left">
+                        {(() => {
+                          const planLabel = resolveListingPlan(item);
+                          const isPaidPlan = planLabel === "Paid";
+                          return (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+                                isPaidPlan
+                                  ? "bg-amber-50 text-amber-700 border-amber-200/70"
+                                  : "bg-slate-100 text-slate-700 border-slate-200/80"
+                              }`}
+                            >
+                              {planLabel}
+                            </span>
+                          );
+                        })()}
+                      </td>
+
                      
 
                       {/* LOCATION */}
@@ -805,6 +836,17 @@ const ListingsTable = ({
                       {/* ACTIONS */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-center">
                         <div className="inline-flex items-center gap-1">
+                          {isRecheck && (
+                            <button
+                              type="button"
+                              onClick={() => handleEditListing(item)}
+                              className="h-7 px-2.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[#92400E] text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              title="Update details & resubmit for review"
+                            >
+                              <Edit3 className="size-3" />
+                              <span>Update &amp; Resubmit</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleViewApplications(item)}
@@ -871,7 +913,7 @@ const ListingsTable = ({
                                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors text-left cursor-pointer"
                                   >
                                     <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                                    <span>Edit</span>
+                                    <span>{isRecheck ? "Update & Resubmit" : "Edit"}</span>
                                   </button>
                                 )}
 

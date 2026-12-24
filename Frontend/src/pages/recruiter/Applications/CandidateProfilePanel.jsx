@@ -12,7 +12,6 @@ import {
   ExternalLink,
   Link2,
 } from "lucide-react";
-import toast from "react-hot-toast";
 import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import { StatusBadge, formatOpportunityCompensation, normalizeStatus } from "../common";
 
@@ -88,13 +87,7 @@ const formatExperiencePeriod = (experience) => {
 const CandidateProfilePanel = ({
   candidate,
   isOpen,
-  loading = false,
   onClose,
-  onScheduleInterview,
-  onUpdateStatus,
-  onSelectCandidate,
-  onRejectCandidate,
-  onShortlistCandidate,
 }) => {
   // Close on Escape key
   useEffect(() => {
@@ -129,8 +122,6 @@ const CandidateProfilePanel = ({
 
   const rawStatus = candidate.joiningStatus || candidate.status || "Pending Interview";
   const normalizedStatus = normalizeStatus(rawStatus);
-  const isShortlisted =
-    String(normalizedStatus || "").trim().toLowerCase() === "shortlisted";
 
   const role =
     candidate.role ||
@@ -296,47 +287,6 @@ const CandidateProfilePanel = ({
       return `Updated on ${resumeDateVal}`;
     }
   })();
-
-  // Status Action Handlers
-  const handleReject = async () => {
-    if (onRejectCandidate) {
-      await onRejectCandidate(candidate);
-      onClose?.();
-    } else if (onUpdateStatus) {
-      await onUpdateStatus(candidate, "REJECTED", "Rejected");
-      onClose?.();
-    } else {
-      toast.success(`${candidateName} marked as Rejected`);
-      onClose?.();
-    }
-  };
-
-  const handleShortlist = async () => {
-    if (isShortlisted) return;
-    if (onShortlistCandidate) {
-      await onShortlistCandidate(candidate);
-      onClose?.();
-    } else if (onUpdateStatus) {
-      await onUpdateStatus(candidate, "SHORTLISTED", "Shortlisted");
-      onClose?.();
-    } else {
-      toast.success(`${candidateName} marked as Shortlisted`);
-      onClose?.();
-    }
-  };
-
-  const handleSelect = async () => {
-    if (onSelectCandidate) {
-      await onSelectCandidate(candidate);
-      onClose?.();
-    } else if (onUpdateStatus) {
-      await onUpdateStatus(candidate, "ACCEPTED", "Selected");
-      onClose?.();
-    } else {
-      toast.success(`${candidateName} marked as Selected`);
-      onClose?.();
-    }
-  };
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end animate-in fade-in duration-200">
@@ -664,39 +614,6 @@ const CandidateProfilePanel = ({
             )}
           </div>
 
-        </div>
-
-        {/* Sticky Bottom Hiring Pipeline Bar */}
-        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-2.5 sm:px-5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-lg">
-          <p className="text-[11px] sm:text-xs text-slate-500 font-normal">
-            Update the candidate's status in your hiring pipeline.
-          </p>
-
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            <button
-              type="button"
-              onClick={handleReject}
-              className="h-8 px-3.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Reject
-            </button>
-            {!isShortlisted && (
-              <button
-                type="button"
-                onClick={handleShortlist}
-                className="h-8 px-3.5 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Shortlist
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSelect}
-              className="h-8 px-3.5 rounded-lg bg-[#0D5BEB] hover:bg-[#0B4FCB] text-white text-xs font-semibold transition-colors cursor-pointer shadow-sm"
-            >
-              Select Candidate
-            </button>
-          </div>
         </div>
 
       </div>

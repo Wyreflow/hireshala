@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo, useRef, lazy, Suspense } from "react";
 import { useSearchParams, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
@@ -14,9 +14,10 @@ import ApplicationStats from "./ApplicationStats";
 import ApplicationFilters from "./ApplicationFilters";
 import ApplicationTable from "./ApplicationTable";
 import CandidateProfilePanel from "./CandidateProfilePanel";
-import ScheduleInterviewCalendarModal from "./ScheduleInterviewCalendarModal";
-import JoiningModal from "../selected/JoiningModal";
 import { mapRecruiterApplication, normalizeStatus, toBackendStatus } from "../common";
+
+const ScheduleInterviewCalendarModal = lazy(() => import("./ScheduleInterviewCalendarModal"));
+const JoiningModal = lazy(() => import("../selected/JoiningModal"));
 
 
 const pickNumberOr = (...values) => {
@@ -580,23 +581,29 @@ const Applications = () => {
 
       {/* Schedule Interview Modal */}
       {interviewCandidate && (
-        <ScheduleInterviewCalendarModal
-          candidate={interviewCandidate}
-          onClose={handleCloseInterviewModal}
-          onSuccess={handleInterviewScheduledSuccess}
-        />
+        <Suspense fallback={null}>
+          <ScheduleInterviewCalendarModal
+            candidate={interviewCandidate}
+            onClose={handleCloseInterviewModal}
+            onSuccess={handleInterviewScheduledSuccess}
+          />
+        </Suspense>
       )}
 
       {/* Joining Status Modal */}
-      <JoiningModal
-        isOpen={isJoiningModalOpen}
-        onClose={() => {
-          setIsJoiningModalOpen(false);
-          setJoiningCandidate(null);
-        }}
-        candidate={joiningCandidate}
-        onConfirmJoining={handleConfirmJoining}
-      />
+      {isJoiningModalOpen && (
+        <Suspense fallback={null}>
+          <JoiningModal
+            isOpen={isJoiningModalOpen}
+            onClose={() => {
+              setIsJoiningModalOpen(false);
+              setJoiningCandidate(null);
+            }}
+            candidate={joiningCandidate}
+            onConfirmJoining={handleConfirmJoining}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

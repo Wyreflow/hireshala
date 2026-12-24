@@ -39,7 +39,7 @@ describe("PremiumJobsHrRecruiter HR export", () => {
             data: [
               {
                 id: "1",
-                hrId: "HSMR01",
+                hrId: "65f1234567890abcde001090",
                 name: "Ananya Sharma",
                 email: "ananya@hireshala.com",
                 mobile: "+91 98765 43210",
@@ -60,7 +60,7 @@ describe("PremiumJobsHrRecruiter HR export", () => {
     render(<ManagedHiring />);
 
     await waitFor(() => {
-      expect(screen.getAllByText("HSMR01").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("HR-1090").length).toBeGreaterThan(0);
       expect(screen.getAllByText("Ananya Sharma").length).toBeGreaterThan(0);
     });
 
@@ -70,6 +70,6 @@ describe("PremiumJobsHrRecruiter HR export", () => {
     expect(mockExportToCsv).toHaveBeenCalledTimes(1);
     const [, headers, rows] = mockExportToCsv.mock.calls[0];
     expect(headers.slice(0, 2)).toEqual(["ID", "HR Name"]);
-    expect(rows[0].slice(0, 2)).toEqual(["HSMR01", "Ananya Sharma"]);
+    expect(rows[0].slice(0, 2)).toEqual(["HR-1090", "Ananya Sharma"]);
   });
 });

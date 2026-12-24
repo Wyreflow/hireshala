@@ -8,7 +8,8 @@ import {
   getRecruiterBasePath,
   isManagedHiringPortalPath,
 } from "../../../../utils/helper/recruiterBasePath";
-import { maskAadhaarNumber } from "../../../../utils/helper/governmentIdValidator";
+import { maskGovernmentIdNumber } from "../../../../utils/helper/governmentIdValidator";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 /**
  * RecruiterInfo Page
@@ -25,8 +26,14 @@ const RecruiterInfo = () => {
 
   const handleSuccess = (data) => {
     const safeData =
-      data && String(data.governmentIdType || "").toLowerCase().includes("aadhaar")
-        ? { ...data, idNumber: maskAadhaarNumber(data.idNumber) }
+      data && data.idNumber
+        ? {
+            ...data,
+            idNumber: maskGovernmentIdNumber(
+              data.governmentIdType || data.idProofType,
+              data.idNumber
+            ),
+          }
         : data;
     try {
       sessionStorage.setItem("recruiterFormData", JSON.stringify(safeData));
@@ -34,6 +41,31 @@ const RecruiterInfo = () => {
       // ignore storage errors
     }
     if (isManagedPortal) {
+      navigate(`${basePath}/profile`, { state: { recruiterData: safeData } });
+      return;
+    }
+    const currentUser = tokenStorage.getVerifiedUser();
+    if (currentUser) {
+      tokenStorage.setVerifiedUser({
+        ...currentUser,
+        firstName: safeData?.firstName || currentUser.firstName,
+        lastName: safeData?.lastName || currentUser.lastName,
+        name:
+          `${safeData?.firstName || currentUser.firstName || ""} ${
+            safeData?.lastName || currentUser.lastName || ""
+          }`.trim() || currentUser.name,
+        accountStatus:
+          String(currentUser.accountStatus || "").toLowerCase() === "rejected"
+            ? "under_review"
+            : currentUser.accountStatus,
+        rejectionReason:
+          String(currentUser.accountStatus || "").toLowerCase() === "rejected"
+            ? ""
+            : currentUser.rejectionReason,
+        profileCompleted: true,
+      });
+    }
+    if (String(currentUser?.accountStatus || "").toLowerCase() === "approved") {
       navigate(`${basePath}/profile`, { state: { recruiterData: safeData } });
       return;
     }

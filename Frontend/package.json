@@ -31,7 +31,6 @@
     "react-dom": "^19.2.7",
     "react-hook-form": "^7.85.0",
     "react-hot-toast": "^2.6.0",
-    "react-pdf": "^10.5.0",
     "react-router-dom": "^7.11.0",
     "tailwindcss": "^4.3.3",
     "zod": "^4.6.7"

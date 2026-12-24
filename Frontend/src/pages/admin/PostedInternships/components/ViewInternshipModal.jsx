@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { normalizeResponsibilities } from '../../../../components/Common_ui/RichTextContent';
+import { normalizeResponsibilities } from '../../../../components/Common_ui/richTextUtils';
 import OpportunityViewModal from '../../../../components/admin/common/OpportunityViewModal';
 import { getExpiredDeadlineNote } from '../../../../components/admin/common/opportunityStatusTabs';
+import { resolveRecruiterDisplay } from '../../../../utils/helper/adminMapperUtils';
 
 export default function ViewInternshipModal({
   isOpen,
@@ -15,11 +16,7 @@ export default function ViewInternshipModal({
   // Normalize responsibilities: preserve HTML strings intact; otherwise normalize plain-text bullets
   const normalizedResponsibilities = useMemo(() => {
     if (!internship) return [];
-    return normalizeResponsibilities(internship.responsibilities, [
-      'Draft social media content',
-      'Track campaign performance',
-      'Research audience and competitors',
-    ]);
+    return normalizeResponsibilities(internship.responsibilities, []);
   }, [internship]);
 
   if (!isOpen || !internship) return null;
@@ -29,13 +26,7 @@ export default function ViewInternshipModal({
   const company = internship.company || 'Company';
   const postedDate = internship.postedDate || '28 Oct 2026';
   const recruiterName = internship.recruiterName || 'Recruiter';
-  const isManaged = Boolean(
-    internship.isManaged ||
-    internship.isManagedRecruiter ||
-    internship.recruiter?.isManaged ||
-    (internship.recruiterID && String(internship.recruiterID).toUpperCase().includes('HSMR'))
-  );
-  const recruiterID = internship.recruiterID || internship.recruiter?.id || (isManaged ? 'HSMR01' : 'HSR01');
+  const recruiterID = resolveRecruiterDisplay(internship, undefined, { checkRole: true });
   const duration = internship.duration || '3 months';
   const formatLoc = (loc) => {
     if (!loc) return 'Remote';
@@ -61,25 +52,17 @@ export default function ViewInternshipModal({
     totalApplications: internship.application ?? 0,
   };
 
-  const about =
-    internship.about ||
-    'Support marketing campaigns, social media calendars and content performance analysis.';
+  const about = internship.about || 'Not specified';
 
-  const whoCanApply =
-    internship.whoCanApply ||
-    'Students interested in digital marketing, communications or business.';
+  const whoCanApply = internship.whoCanApply || 'Not specified';
 
-  const skills =
-    internship.skills ||
-    'Communication, social media knowledge, Excel basics.';
+  const skills = Array.isArray(internship.skills)
+    ? internship.skills.join(', ')
+    : (internship.skills || 'Not specified');
 
-  const perks =
-    internship.perks ||
-    'Certificate and guided learning.';
+  const perks = internship.perks || 'Not specified';
 
-  const additionalInfo =
-    internship.additionalInfo ||
-    'Work samples are welcome.';
+  const additionalInfo = internship.additionalInfo || 'Not specified';
 
   const isLive = status?.toLowerCase() === 'live' || status?.toLowerCase() === 'approved';
   const rawDeadlineVal =

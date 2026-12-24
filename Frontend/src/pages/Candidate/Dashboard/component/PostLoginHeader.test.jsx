@@ -34,10 +34,6 @@ vi.mock("../../../../components/Common_ui/Logout/LogoutModal", () => ({
     ) : null,
 }));
 
-vi.mock("../../../../components/Common_ui/Avatar/UserAvatar", () => ({
-  default: ({ name }) => <span data-testid="avatar">{name}</span>,
-}));
-
 vi.mock("../../Onboarding/Components/Icons", () => ({
   MailIcon: () => <svg />,
   UserIcon: () => <svg />,
@@ -78,7 +74,7 @@ const renderHeader = async (props = {}, path = "/student/dashboard") => {
   return utils;
 };
 
-const profileButton = () => screen.getByTestId("avatar").closest("button");
+const profileButton = () => screen.getByRole("button", { name: "User profile menu" });
 const bellButton = () => screen.getByAltText("Notifications").closest("button");
 const hasUnreadDot = () => bellButton().querySelector("span") !== null;
 
@@ -168,6 +164,9 @@ describe("PostLoginHeader", () => {
 
     const profileTrigger = screen.getByRole("button", { name: "User profile menu" });
     expect(profileTrigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(screen.queryByTestId("avatar")).not.toBeInTheDocument();
+    expect(profileTrigger.querySelector("img")).toBeNull();
+    expect(screen.getByText("Student Account")).toBeInTheDocument();
     expect(screen.getByText("U1")).toBeInTheDocument();
 
     await user.click(profileButton());

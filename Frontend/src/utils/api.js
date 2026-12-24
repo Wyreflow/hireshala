@@ -1,6 +1,6 @@
 import axios from "axios";
 import { tokenStorage } from "./helper/tokenStorage";
-import { handleApiError } from "./error/errorHandler";
+import { handleApiError, isRequestCanceled } from "./error/errorHandler";
 import { resolveApiBaseUrl } from "./apiBaseUrl";
 
 //this file can only handle the public apis
@@ -30,6 +30,10 @@ API.interceptors.response.use(
     return response;
   },
   (error) => {
+    if (isRequestCanceled?.(error)) {
+      return Promise.reject(error);
+    }
+
     // Use global error handler for all API errors; blob callers and callers opting into local error UI handle their own toasts
     handleApiError(error, {
       showToast:

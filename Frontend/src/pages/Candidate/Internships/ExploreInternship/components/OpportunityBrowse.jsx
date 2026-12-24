@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { workModeBucket } from "../data/Internships";
@@ -345,13 +345,16 @@ export default function OpportunityBrowse({
     location.pathname.includes("premium-opportunities") ||
     Boolean(navigatePath && navigatePath.includes("premium-opportunities"));
 
-  const getBasePath = (entry) => {
-    const isJobItem = entry ? checkIsJob(entry) : type === "job";
-    if (isPremiumSection) {
-      return `/student/premium-opportunities/${isJobItem ? "job" : "internship"}`;
-    }
-    return isJobItem ? "/student/opportunities/job" : "/student/opportunities/internship";
-  };
+  const getBasePath = useCallback(
+    (entry) => {
+      const isJobItem = entry ? checkIsJob(entry) : type === "job";
+      if (isPremiumSection) {
+        return `/student/premium-opportunities/${isJobItem ? "job" : "internship"}`;
+      }
+      return isJobItem ? "/student/opportunities/job" : "/student/opportunities/internship";
+    },
+    [checkIsJob, isPremiumSection, type]
+  );
 
   const filtered = useMemo(() => {
     return (items || []).filter((entry) =>
@@ -393,6 +396,7 @@ export default function OpportunityBrowse({
     const isCurrentInFiltered = filtered.some(
       (e) => String(e?._id || e?.id || e?.slug) === currentId
     );
+    let active = true;
     if (!isCurrentInFiltered && filtered[0]) {
       const firstItem = filtered[0];
       const targetId = firstItem._id || firstItem.id || firstItem.slug;
@@ -402,13 +406,19 @@ export default function OpportunityBrowse({
         replace: true,
         state: { selectedSlug: targetId, opportunity: firstItem },
       });
-      setDetailedItem(
-        isJobItem
-          ? buildDetailedJobItem(firstItem, firstItem)
-          : buildDetailedInternshipItem(firstItem, firstItem)
-      );
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setDetailedItem(
+          isJobItem
+            ? buildDetailedJobItem(firstItem, firstItem)
+            : buildDetailedInternshipItem(firstItem, firstItem)
+        );
+      });
     }
-  }, [filter, search, filtered]);
+    return () => {
+      active = false;
+    };
+  }, [filter, search, filtered, checkIsJob, getBasePath, navigate, selectedSlug, urlId]);
 
   // 1. Cross-type auto-detection & detail fetching:
   // Query primary service first to avoid 500 "Job opportunity not found" / "Internship not found" errors
@@ -430,17 +440,24 @@ export default function OpportunityBrowse({
           return;
         }
         const targetType = isJobItem ? "job" : "internship";
-        setDetailedItem((prev) => {
-          if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
-            return prev;
-          }
-          return isJobItem
-            ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
-            : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+        let active = true;
+        void Promise.resolve().then(() => {
+          if (!active) return;
+          setDetailedItem((prev) => {
+            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
+              return prev;
+            }
+            return isJobItem
+              ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
+              : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+          });
         });
         if (!location.pathname.includes(`/premium-opportunities/${targetType}/${idStr}`)) {
           navigate(`/student/premium-opportunities/${targetType}/${idStr}`, { replace: true });
         }
+        return () => {
+          active = false;
+        };
       } else if (isManaged) {
         navigate(`/student/premium-opportunities/${isJobItem ? "job" : "internship"}/${idStr}`, { replace: true });
         return;
@@ -451,14 +468,21 @@ export default function OpportunityBrowse({
         navigate(`/student/opportunities/internship/${idStr}`, { replace: true });
         return;
       } else {
-        setDetailedItem((prev) => {
-          if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
-            return prev;
-          }
-          return isJobItem
-            ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
-            : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+        let active = true;
+        void Promise.resolve().then(() => {
+          if (!active) return;
+          setDetailedItem((prev) => {
+            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
+              return prev;
+            }
+            return isJobItem
+              ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
+              : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+          });
         });
+        return () => {
+          active = false;
+        };
       }
     }
 
@@ -603,7 +627,7 @@ export default function OpportunityBrowse({
     return () => {
       isMounted = false;
     };
-  }, [urlId, type, items, navigate, location.pathname, isPremiumSection, navigatePath]);
+  }, [urlId, type, items, navigate, location.pathname, isPremiumSection, navigatePath, checkIsJob, selected]);
 
   // Real-time removal: drop detailedItem and navigate off deleted IDs immediately
   useEffect(() => {
@@ -634,7 +658,9 @@ export default function OpportunityBrowse({
       const basePath = getBasePath(selected);
       navigate(`${basePath}/${queryId}`, { replace: true });
     }
-  }, [searchParams, paramId, type, navigate, selected, isPremiumSection]);
+  }, [searchParams, paramId, type, navigate, selected, isPremiumSection, getBasePath]);
+
+  const hasAutoNavigatedRef = useRef(false);
 
   // 3. Set path param if none provided and selected item is ready
   useEffect(() => {
@@ -642,10 +668,11 @@ export default function OpportunityBrowse({
       const targetId = selected?._id || selected?.id || selected?.slug;
       if (targetId) {
         const basePath = getBasePath(selected);
+        hasAutoNavigatedRef.current = true;
         navigate(`${basePath}/${targetId}`, { replace: true, state: { selectedSlug: targetId } });
       }
     }
-  }, [paramId, selected, type, navigate, isPremiumSection]);
+  }, [paramId, selected, type, navigate, isPremiumSection, getBasePath]);
 
   // 4. Fallback detail loader when no urlId is set yet
   useEffect(() => {
@@ -654,8 +681,13 @@ export default function OpportunityBrowse({
     const targetId = selected?.id || selected?._id;
     const isValidId = Boolean(targetId && /^[0-9a-fA-F]{24}$/.test(String(targetId)));
     if (!isValidId) {
-      setDetailedItem(null);
-      return;
+      let active = true;
+      void Promise.resolve().then(() => {
+        if (active) setDetailedItem(null);
+      });
+      return () => {
+        active = false;
+      };
     }
 
     let isMounted = true;
@@ -688,13 +720,23 @@ export default function OpportunityBrowse({
     return () => {
       isMounted = false;
     };
-  }, [type, selected, urlId]);
+  }, [type, selected, urlId, checkIsJob, location.pathname]);
 
   const [mobileTab, setMobileTab] = useState("list");
 
   useEffect(() => {
     if (urlId) {
-      setMobileTab("detail");
+      if (hasAutoNavigatedRef.current) {
+        hasAutoNavigatedRef.current = false;
+        return;
+      }
+      let active = true;
+      void Promise.resolve().then(() => {
+        if (active) setMobileTab("detail");
+      });
+      return () => {
+        active = false;
+      };
     }
   }, [urlId]);
 

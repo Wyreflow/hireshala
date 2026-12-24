@@ -37,8 +37,10 @@ const sampleStudentDue = {
   name: "Kisan Sonawane",
   email: "kisansonawane700@gmail.com",
   phone: "9307342318",
-  jobRole: "Software Developer",
-  candidateType: "Fresher",
+  jobRole: "AI & Machine Learning",
+  candidateType: "College Student",
+  qualification: "B.Tech / B.E.",
+  joiningAvailability: "Within 15 Days",
   branchQualification: "B.E. IT (2025)",
   workModeLocation: "On-site — Pune",
   registrationDate: "26 Nov 2026",
@@ -107,6 +109,15 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     expect(screen.getByText("Payment Details")).toBeInTheDocument();
+    expect(screen.getByText("Job Role")).toBeInTheDocument();
+    expect(screen.getByText("Candidate Type")).toBeInTheDocument();
+    expect(screen.getByText("Qualification / Course")).toBeInTheDocument();
+    expect(screen.getByText("Joining Availability")).toBeInTheDocument();
+    expect(screen.getByText("College Student")).toBeInTheDocument();
+    expect(screen.getByText("B.Tech / B.E.")).toBeInTheDocument();
+    expect(screen.getByText("AI & Machine Learning")).toBeInTheDocument();
+    expect(screen.getByText("Within 15 Days")).toBeInTheDocument();
+    expect(screen.queryByText("Preferred Career Domain")).not.toBeInTheDocument();
     expect(screen.getByText("Last Payment & Date")).toBeInTheDocument();
     expect(screen.getByText("Last Payment Transaction ID")).toBeInTheDocument();
     expect(screen.getByText("Payment Mode")).toBeInTheDocument();
@@ -167,6 +178,13 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     expect(screen.getByText("Student & Enrollment Details")).toBeInTheDocument();
+    expect(screen.getByText("Qualification / Course")).toBeInTheDocument();
+    expect(screen.getByText("Applied Job Role")).toBeInTheDocument();
+    expect(screen.getByText("Joining Availability")).toBeInTheDocument();
+    expect(screen.getByText("B.Tech / B.E.")).toBeInTheDocument();
+    expect(screen.getAllByText(/AI & Machine Learning/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Within 15 Days")).toBeInTheDocument();
+    expect(screen.queryByText("Preferred Career Domain")).not.toBeInTheDocument();
     expect(screen.getByText("Approval & Lifecycle Action Bar")).toBeInTheDocument();
     expect(screen.getByText("Fee Summary & Record Offline Payment")).toBeInTheDocument();
     expect(screen.getByText("Last Payment & Date")).toBeInTheDocument();
@@ -565,5 +583,92 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
       );
       expect(onUpdateStudent).toHaveBeenCalled();
     });
+  });
+
+  it("renders snapshot Time Cycle consistently in table & ViewProfileModal, protects legacy records, and avoids hardcoded 60-day copy", () => {
+    const now = new Date();
+    const tenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 10);
+    const snapshotStudent = {
+      ...sampleStudentDue,
+      id: "enr-snap-1",
+      enrollmentId: "LPE-2026-0105",
+      currentStatus: "Not Approved",
+      approvedDate: "—",
+      deploymentCommitmentDays: 30,
+      registrationStartDate: tenDaysAgo.toISOString(),
+      timeCycleMode: "SNAPSHOT",
+      isSnapshotTimeCycle: true,
+    };
+
+    const legacyStudent = {
+      ...sampleStudentDue,
+      id: "enr-legacy-1",
+      enrollmentId: "LPE-2026-0001",
+      currentStatus: "Not Approved",
+      approvedDate: "—",
+      isSnapshotTimeCycle: false,
+      timeCycleMode: "LEGACY",
+    };
+
+    render(
+      <LaunchpadEnrollmentTable
+        students={[snapshotStudent, legacyStudent]}
+        totalCount={2}
+        currentPage={1}
+        pageSize={10}
+        onViewStudent={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("20 days left")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+
+    cleanup();
+
+    // Snapshot modal view shows registration start date explanation without 60-day wording
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={snapshotStudent}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    expect(screen.getByText("20 days left")).toBeInTheDocument();
+    expect(screen.getByText(/Time Cycle runs from the Registration Start Date/i)).toBeInTheDocument();
+    expect(screen.getByText(/Time Cycle continues from the saved Registration Start Date/i)).toBeInTheDocument();
+    expect(screen.queryByText(/60-day/i)).not.toBeInTheDocument();
+
+    cleanup();
+
+    // Legacy modal view preserves legacy Time Cycle and does not claim registration-date rule applies
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={legacyStudent}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/start the legacy Time Cycle/i)).toBeInTheDocument();
+    expect(screen.getByText(/starts the legacy Time Cycle/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Time Cycle runs from the Registration Start Date/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/60-day/i)).not.toBeInTheDocument();
+
+    cleanup();
+
+    // Payment Completed snapshot enrollment continues counting down rather than resetting/completing early
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={{ ...snapshotStudent, currentStatus: "Payment Completed" }}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    expect(screen.getByText("20 days left")).toBeInTheDocument();
   });
 });

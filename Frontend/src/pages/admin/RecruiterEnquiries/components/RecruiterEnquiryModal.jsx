@@ -18,10 +18,15 @@ const RecruiterEnquiryModal = ({ isOpen, onClose, enquiry, onToggleStatus }) => 
       footerClassName="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 bg-slate-50/50"
       headerSlot={
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-900">
-              {enquiry.uniqueId}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold text-[#2563EB]">
+              {enquiry.ticketId || enquiry.uniqueId}
             </span>
+            {(enquiry.recruiterId || enquiry.uniqueId) && (
+              <span className="text-[11px] font-medium text-slate-500">
+                Recruiter ID: {enquiry.recruiterId || enquiry.uniqueId}
+              </span>
+            )}
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                 isPending

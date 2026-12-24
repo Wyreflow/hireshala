@@ -3,11 +3,18 @@ import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import {
+  applyEnquiryStatusChange,
+  calculatePendingDays,
+  extractServerEnquiryRecord,
+  formatPendingDays,
+  PENDING_DAYS_SORT_VALUES,
+  sortByPendingDays,
+} from "../../../utils/helper/enquiryPendingDays";
 import RecruiterEnquiriesStats from "./components/RecruiterEnquiriesStats";
 import RecruiterEnquiriesFilter from "./components/RecruiterEnquiriesFilter";
 import RecruiterEnquiriesTable from "./components/RecruiterEnquiriesTable";
 import RecruiterEnquiryModal from "./components/RecruiterEnquiryModal";
-import { INITIAL_RECRUITER_ENQUIRIES } from "./data/mockRecruiterEnquiries";
 import {
   fetchRecruiterEnquiryTickets,
   updateTicketStatus,
@@ -34,17 +41,26 @@ const formatRecruiterTicket = (t, index) => {
     .filter(Boolean)
     .join(" ");
 
+  const recruiterObj =
+    t.recruiterId && typeof t.recruiterId === "object" ? t.recruiterId : null;
   const rawRecruiterId =
-    t.recruiterId?._id ||
+    recruiterObj?._id ||
     (typeof t.recruiterId === "string" ? t.recruiterId : "");
-  const recruiterUniqueId = rawRecruiterId
-    ? `HSR${String(rawRecruiterId).slice(-6).toUpperCase()}`
-    : t.ticketNumber || `HSR-TKT${index + 1}`;
+  const resolvedRecruiterId =
+    recruiterObj?.uniqueId ||
+    recruiterObj?.recruiterUniqueId ||
+    (rawRecruiterId ? `HSR${String(rawRecruiterId).slice(-6).toUpperCase()}` : "—");
+  const resolvedTicketId =
+    t.ticketNumber ||
+    t.ticketId ||
+    (t._id ? `TKT-${String(t._id).slice(-6).toUpperCase()}` : `HSR-TKT${index + 1}`);
 
   return {
     id: t._id,
     sNo: index + 1,
-    uniqueId: recruiterUniqueId,
+    ticketId: resolvedTicketId,
+    recruiterId: resolvedRecruiterId,
+    uniqueId: resolvedRecruiterId,
     recruiterName:
       fullName || t.recruiterId?.name || t.recruiterId?.fullName || "Recruiter",
     companyName: t.recruiterId?.companyName || "—",
@@ -63,6 +79,10 @@ const formatRecruiterTicket = (t, index) => {
         })
       : "Recently",
     rawDate: t.createdAt ? t.createdAt.split("T")[0] : "",
+    createdAt: t.createdAt || "",
+    updatedAt: t.updatedAt || "",
+    resolvedAt: t.resolvedAt || null,
+    pendingDays: calculatePendingDays(t),
     category:
       CATEGORY_MAP[t.category] || t.category?.replaceAll("_", " ") || "General",
     subject: t.subject || "Support Ticket",
@@ -81,6 +101,9 @@ export default function RecruiterEnquiries() {
   const [recruiterName, setRecruiterName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [pendingDaysSort, setPendingDaysSort] = useState(
+    PENDING_DAYS_SORT_VALUES.DEFAULT
+  );
 
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -106,11 +129,10 @@ export default function RecruiterEnquiries() {
         }
       }
 
-      // If backend returns empty array and initial mock is available, fall back
-      setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
+      setEnquiries([]);
     } catch (err) {
       console.warn("Failed to fetch live recruiter enquiries:", err);
-      setEnquiries(INITIAL_RECRUITER_ENQUIRIES);
+      setEnquiries([]);
     } finally {
       setIsLoading(false);
     }
@@ -137,9 +159,9 @@ export default function RecruiterEnquiries() {
     return { total, pending, resolved };
   }, [enquiries]);
 
-  // Filtering Logic
+  // Filtering & Sorting Logic
   const filteredEnquiries = useMemo(() => {
-    return enquiries.filter((item) => {
+    const filtered = enquiries.filter((item) => {
       // Recruiter Name Filter
       if (
         recruiterName.trim() &&
@@ -159,7 +181,8 @@ export default function RecruiterEnquiries() {
       // General Search Filter
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase().trim();
-        const matchesId = item.uniqueId?.toLowerCase().includes(term);
+        const matchesTicketId = item.ticketId?.toLowerCase().includes(term);
+        const matchesRecruiterId = (item.recruiterId || item.uniqueId)?.toLowerCase().includes(term);
         const matchesName = item.recruiterName?.toLowerCase().includes(term);
         const matchesCompany = item.companyName?.toLowerCase().includes(term);
         const matchesEmail = item.email?.toLowerCase().includes(term);
@@ -168,7 +191,8 @@ export default function RecruiterEnquiries() {
         const matchesCategory = item.category?.toLowerCase().includes(term);
 
         if (
-          !matchesId &&
+          !matchesTicketId &&
+          !matchesRecruiterId &&
           !matchesName &&
           !matchesCompany &&
           !matchesEmail &&
@@ -192,7 +216,9 @@ export default function RecruiterEnquiries() {
 
       return true;
     });
-  }, [enquiries, recruiterName, companyName, searchTerm, fromDate, toDate]);
+
+    return sortByPendingDays(filtered, pendingDaysSort);
+  }, [enquiries, recruiterName, companyName, searchTerm, fromDate, toDate, pendingDaysSort]);
 
   // Paginated Sliced Data
   const paginatedEnquiries = useMemo(() => {
@@ -215,6 +241,7 @@ export default function RecruiterEnquiries() {
     setRecruiterName("");
     setCompanyName("");
     setSearchTerm("");
+    setPendingDaysSort(PENDING_DAYS_SORT_VALUES.DEFAULT);
     setCurrentPage(1);
   }, []);
 
@@ -251,26 +278,31 @@ export default function RecruiterEnquiries() {
       const backendStatus = nextStatus === "Resolved" ? "RESOLVED" : "OPEN";
 
       // Optimistic state update
+      const updateTicket = (item) => applyEnquiryStatusChange(item, nextStatus);
       setEnquiries((prev) =>
-        prev.map((item) =>
-          item.id === id ? { ...item, status: nextStatus } : item
-        )
+        prev.map((item) => (item.id === id ? updateTicket(item) : item))
       );
 
       setSelectedEnquiry((prev) =>
-        prev && prev.id === id
-          ? {
-            ...prev,
-            status: nextStatus,
-          }
-          : prev
+        prev && prev.id === id ? updateTicket(prev) : prev
       );
 
       try {
         const res = await updateTicketStatus(id, backendStatus);
         if (res?.success) {
+          const serverRecord = extractServerEnquiryRecord(res);
+          if (serverRecord) {
+            const syncTicket = (item) =>
+              applyEnquiryStatusChange(item, nextStatus, serverRecord);
+            setEnquiries((prev) =>
+              prev.map((item) => (item.id === id ? syncTicket(item) : item))
+            );
+            setSelectedEnquiry((prev) =>
+              prev && prev.id === id ? syncTicket(prev) : prev
+            );
+          }
           toast.success(
-            `Enquiry ${currentItem.uniqueId} marked as ${nextStatus}`
+            `Enquiry ${currentItem.ticketId || currentItem.recruiterId || currentItem.uniqueId} marked as ${nextStatus}`
           );
         } else {
           toast.error(res?.message || "Failed to update status on server");
@@ -297,6 +329,7 @@ export default function RecruiterEnquiries() {
       "S.No",
       "Ticket ID",
       "Recruiter Name",
+      "Recruiter ID",
       "Company Name",
       "Email",
       "Mobile",
@@ -304,12 +337,14 @@ export default function RecruiterEnquiries() {
       "Enquiry Date",
       "Category",
       "Subject",
+      "Pending Days",
       "Status",
     ];
     const rows = filteredEnquiries.map((e, idx) => [
       idx + 1,
-      e.uniqueId || "",
+      e.ticketId || "",
       e.recruiterName || "",
+      e.recruiterId || e.uniqueId || "",
       e.companyName || "",
       e.email || "",
       e.mobile || "",
@@ -317,6 +352,7 @@ export default function RecruiterEnquiries() {
       e.enquiryDate || "",
       e.category || "",
       e.subject || "",
+      formatPendingDays(calculatePendingDays(e)),
       e.status || "",
     ]);
     exportToCsv("recruiter-enquiries", headers, rows);
@@ -355,6 +391,11 @@ export default function RecruiterEnquiries() {
         isLoading={isLoading}
         onPageChange={handlePageChange}
         onRowsPerPageChange={handleRowsPerPageChange}
+        pendingDaysSort={pendingDaysSort}
+        onPendingDaysSortChange={(val) => {
+          setPendingDaysSort(val);
+          setCurrentPage(1);
+        }}
         onViewDetails={handleViewDetails}
         onExport={handleExportCsv}
       />

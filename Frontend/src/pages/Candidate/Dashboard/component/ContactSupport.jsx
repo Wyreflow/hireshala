@@ -9,7 +9,6 @@ import {
   Check,
   Loader2,
   ArrowRight,
-  ChevronDown,
 } from "lucide-react";
 import { submitNeedHelp } from "../../../../services/candidate/candidate-needhelp";
 import toast from "react-hot-toast";
@@ -17,6 +16,10 @@ import {
   candidateProfile,
   getCandidateEmail,
 } from "../../../../services/candidate/candidateServices";
+import {
+  isValidEmailSyntax,
+  normalizeEmail,
+} from "../../../../utils/helper/validation";
 
 const CONFETTI = [
   "left-[40px] top-[6px] w-0 h-0 border-l-[6px] border-r-[6px] border-b-[10px] border-l-transparent border-r-transparent border-b-[#22C55E]",
@@ -27,6 +30,54 @@ const CONFETTI = [
   "right-[12px] top-[56px] w-[7px] h-[7px] rounded-full bg-[#F59E0B]",
   "right-[0px] top-[74px] w-[12px] h-[8px] rotate-[35deg] bg-[#8B5CF6] rounded-[2px]",
 ];
+
+const QUICK_SUPPORT_CARDS = [
+  {
+    key: "whatsapp",
+    title: "WhatsApp Support",
+    subtitle: "Chat with us on WhatsApp",
+    href: "https://whatsapp.com/channel/0029Vb7zrOT7IUYPl2N8Qc1a",
+    Icon: MessageSquare,
+    external: true,
+    underline: true,
+  },
+  {
+    key: "email",
+    title: "Email Support",
+    subtitle: "support@Hireshala.com",
+    href: "mailto:support@Hireshala.com",
+    Icon: Mail,
+    external: false,
+    underline: true,
+  },
+  {
+    key: "call",
+    title: "Call Support",
+    subtitle: "+91 11-4099-3101",
+    href: "tel:+911140993101",
+    Icon: Phone,
+    external: false,
+    underline: false,
+  },
+];
+
+const getFieldClassName = (hasError, extraClasses = "") =>
+  `w-full min-w-0 rounded-xl border ${
+    hasError ? "border-red-500" : "border-[#E2E9FF]"
+  } bg-[#F8FAFD] px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF] ${extraClasses}`.trim();
+
+const FormField = ({ id, label, error, className = "min-w-0", children }) => (
+  <div className={className}>
+    <label
+      htmlFor={id}
+      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]"
+    >
+      {label} <span className="text-red-500">*</span>
+    </label>
+    {children}
+    {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+  </div>
+);
 
 const ticketId = () => {
   const [n] = crypto.getRandomValues(new Uint32Array(1));
@@ -140,9 +191,7 @@ export default function ContactSupport({ isOpen, onClose }) {
 
     if (!form.email.trim()) {
       newErrors.email = "Email address is required";
-    } else if (
-      !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(form.email.trim())
-    ) {
+    } else if (!isValidEmailSyntax(form.email)) {
       newErrors.email = "Enter a valid email address";
     }
 
@@ -163,8 +212,10 @@ export default function ContactSupport({ isOpen, onClose }) {
 
     if (!form.message.trim()) {
       newErrors.message = "Message / Description is required";
-    } else if (form.message.trim().length < 5) {
-      newErrors.message = "Description must be at least 5 characters";
+    } else if (form.message.trim().length < 200) {
+      newErrors.message = "Description must be at least 200 characters";
+    } else if (form.message.trim().length > 500) {
+      newErrors.message = "Description cannot exceed 500 characters";
     }
 
     setErrors(newErrors);
@@ -182,7 +233,7 @@ export default function ContactSupport({ isOpen, onClose }) {
 
       const payload = {
         fullName: form.fullName.trim(),
-        email: form.email.trim(),
+        email: normalizeEmail(form.email),
         whatsappNumber: cleanPhone,
         supportSubject: form.subject,
         subject: form.subject,
@@ -226,14 +277,43 @@ export default function ContactSupport({ isOpen, onClose }) {
     }
   };
 
+  const renderTextInput = ({
+    id,
+    name,
+    label,
+    placeholder,
+    type = "text",
+    wrapperClassName,
+    onBlur,
+  }) => (
+    <FormField
+      id={id}
+      label={label}
+      error={errors[name]}
+      className={wrapperClassName}
+    >
+      <input
+        id={id}
+        type={type}
+        name={name}
+        value={form[name]}
+        onChange={handleChange}
+        onBlur={onBlur}
+        placeholder={placeholder}
+        aria-invalid={Boolean(errors[name])}
+        className={getFieldClassName(errors[name])}
+      />
+    </FormField>
+  );
+
   const successRow = (label, value, last = false) => (
     <div
-      className={`flex items-center justify-between gap-3 py-3 ${
+      className={`flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-3 ${
         !last ? "border-b border-[#E2E8F0]" : ""
       }`}
     >
-      <span className="text-sm text-[#64748B] shrink-0">{label}</span>
-      <span className="text-right min-w-0 truncate">{value}</span>
+      <span className="text-xs sm:text-sm text-[#64748B] shrink-0">{label}</span>
+      <span className="text-xs sm:text-sm text-right min-w-0 truncate">{value}</span>
     </div>
   );
 
@@ -253,15 +333,15 @@ export default function ContactSupport({ isOpen, onClose }) {
       />
 
       {/* Modal Container */}
-      <div className="fixed inset-0 z-[100001] flex items-center justify-center p-3 sm:p-5 overflow-y-auto pointer-events-none">
-        <div className="pointer-events-auto w-full max-w-[1020px] max-h-[92vh] overflow-y-auto rounded-[24px] border border-[#DCE6FF] bg-[#F0F5FF] p-6 sm:p-8 shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)]">
+      <div className="fixed inset-0 z-[100001] flex items-center justify-center p-2.5 sm:p-5 pointer-events-none">
+        <div className="pointer-events-auto flex flex-col w-full max-w-[1020px] max-h-[calc(100dvh-1.25rem)] sm:max-h-[92vh] overflow-hidden rounded-2xl sm:rounded-[24px] border border-[#DCE6FF] bg-[#F0F5FF] shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)]">
           {/* ================= HEADER ================= */}
-          <div className="flex items-start justify-between gap-4 pb-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#172033]">
+          <div className="shrink-0 flex items-start justify-between gap-3 sm:gap-4 px-4 pt-4 pb-3 sm:px-8 sm:pt-8 sm:pb-4 border-b border-[#DCE6FF]/70 sm:border-b-0">
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-3xl font-bold text-[#172033]">
                 Contact Us
               </h2>
-              <p className="mt-1 text-xs sm:text-sm text-[#667085]">
+              <p className="mt-1 text-xs sm:text-sm text-[#667085] leading-relaxed">
                 Need help? Connect with the Hireshala support team through WhatsApp, email, call, or submit a support request.
               </p>
             </div>
@@ -269,229 +349,144 @@ export default function ContactSupport({ isOpen, onClose }) {
             <button
               type="button"
               onClick={close}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#64748B] shadow-sm transition hover:bg-[#E2E9FF] hover:text-[#172033]"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#64748B] shadow-sm transition hover:bg-[#E2E9FF] hover:text-[#172033]"
               aria-label="Close dialog"
             >
-              <X size={20} />
+              <X size={18} className="sm:w-5 sm:h-5" />
             </button>
           </div>
 
-          {/* ================= TOP ROW: 3 QUICK SUPPORT CARDS ================= */}
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* 1. WhatsApp Support */}
-            <a
-              href="https://whatsapp.com/channel/0029Vb7zrOT7IUYPl2N8Qc1a"
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-3.5 rounded-2xl border border-[#E2E9FF] bg-white p-4 shadow-sm transition-all hover:border-[#0055FF]/40 hover:shadow-md"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#0055FF]">
-                <MessageSquare size={20} />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#172033]">
-                  WhatsApp Support
-                </h3>
-                <span className="text-xs font-semibold text-[#0055FF] hover:underline">
-                  Chat with us on WhatsApp
-                </span>
-              </div>
-            </a>
-
-            {/* 2. Email Support */}
-            <a
-              href="mailto:support@Hireshala.com"
-              className="flex items-center gap-3.5 rounded-2xl border border-[#E2E9FF] bg-white p-4 shadow-sm transition-all hover:border-[#0055FF]/40 hover:shadow-md"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#0055FF]">
-                <Mail size={20} />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#172033]">
-                  Email Support
-                </h3>
-                <span className="text-xs font-semibold text-[#0055FF] hover:underline">
-                  support@Hireshala.com
-                </span>
-              </div>
-            </a>
-
-            {/* 3. Call Support */}
-            <a
-              href="tel:+911140993101"
-              className="flex items-center gap-3.5 rounded-2xl border border-[#E2E9FF] bg-white p-4 shadow-sm transition-all hover:border-[#0055FF]/40 hover:shadow-md"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#0055FF]">
-                <Phone size={20} />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#172033]">
-                  Call Support
-                </h3>
-                <span className="text-xs font-semibold text-[#0055FF]">
-                  +91 11-4099-3101
-                </span>
-              </div>
-            </a>
-          </div>
-
-          {/* ================= MAIN FORM CARD ================= */}
-          <div className="mt-6 rounded-[24px] border border-[#E2E9FF] bg-white p-6 sm:p-8 shadow-sm">
-            {/* Form Title & Subtitle */}
-            <div className="mb-6">
-              <h3 className="text-lg font-bold text-[#172033]">
-                Submit a Support Request
-              </h3>
-              <p className="mt-1 text-xs text-[#667085]">
-                Your profile details are automatically filled in for faster support.
-              </p>
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-3 sm:px-8 sm:pb-8 sm:pt-2">
+            {/* ================= TOP ROW: 3 QUICK SUPPORT CARDS ================= */}
+            <div className="grid grid-cols-3 gap-2 md:gap-4">
+              {QUICK_SUPPORT_CARDS.map(
+                ({ key, title, subtitle, href, Icon, external, underline }) => (
+                  <a
+                    key={key}
+                    href={href}
+                    target={external ? "_blank" : undefined}
+                    rel={external ? "noreferrer" : undefined}
+                    className="flex flex-col md:flex-row items-center text-center md:text-left gap-1.5 md:gap-3.5 rounded-xl md:rounded-2xl border border-[#E2E9FF] bg-white p-2.5 sm:p-3 md:p-4 shadow-sm transition-all hover:border-[#0055FF]/40 hover:shadow-md min-w-0"
+                  >
+                    <div className="flex h-8 w-8 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-lg md:rounded-xl bg-[#EFF4FF] text-[#0055FF]">
+                      <Icon size={17} className="md:w-5 md:h-5" />
+                    </div>
+                    <div className="min-w-0 w-full md:flex-1">
+                      <h3 className="text-[11px] sm:text-xs md:text-sm font-bold leading-tight text-[#172033]">
+                        {title}
+                      </h3>
+                      <span
+                        className={`hidden md:block truncate text-xs font-semibold text-[#0055FF] ${
+                          underline ? "hover:underline" : ""
+                        }`}
+                      >
+                        {subtitle}
+                      </span>
+                    </div>
+                  </a>
+                )
+              )}
             </div>
 
-            {/* Form Fields */}
-            <div className="space-y-4">
-              {/* Row 1: Full Name + Email Address */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="contact-fullName" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
-                    Full Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="contact-fullName"
-                    type="text"
-                    name="fullName"
-                    value={form.fullName}
-                    onChange={handleChange}
-                    placeholder="Hireshala"
-                    className={`w-full rounded-xl border ${
-                      errors.fullName ? "border-red-500" : "border-[#E2E9FF]"
-                    } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
-                  />
-                  {errors.fullName && (
-                    <p className="mt-1 text-xs text-red-500">{errors.fullName}</p>
-                  )}
-                </div>
+            {/* ================= MAIN FORM CARD ================= */}
+            <div className="mt-3 sm:mt-5 rounded-xl sm:rounded-[24px] border border-[#E2E9FF] bg-white p-3.5 sm:p-8 shadow-sm">
+              {/* Form Title & Subtitle */}
+              <div className="mb-4 sm:mb-6">
+                <h3 className="text-base sm:text-lg font-bold text-[#172033]">
+                  Submit a Support Request
+                </h3>
+                <p className="mt-1 text-xs text-[#667085]">
+                  Your profile details are automatically filled in for faster support.
+                </p>
+              </div>
 
-                <div>
-                  <label htmlFor="contact-email" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
-                    Email Address <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="contact-email"
-                    type="email"
-                    name="email"
-                    value={form.email}
-                    onChange={handleChange}
-                    placeholder="Hireshala.com@gmail.com"
-                    className={`w-full rounded-xl border ${
-                      errors.email ? "border-red-500" : "border-[#E2E9FF]"
-                    } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
-                  />
-                  {errors.email && (
-                    <p className="mt-1 text-xs text-red-500">{errors.email}</p>
-                  )}
-                </div>
+            {/* Form Fields */}
+            <div className="space-y-3.5 sm:space-y-4">
+              {/* Row 1: Full Name + Email Address */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+                {renderTextInput({
+                  id: "contact-fullName",
+                  name: "fullName",
+                  label: "Full Name",
+                  placeholder: "Hireshala",
+                })}
+                {renderTextInput({
+                  id: "contact-email",
+                  name: "email",
+                  type: "email",
+                  label: "Email Address",
+                  placeholder: "Hireshala.com@gmail.com",
+                  onBlur: () => {
+                    if (form.email.trim() && !isValidEmailSyntax(form.email)) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        email: "Enter a valid email address",
+                      }));
+                    }
+                  },
+                })}
               </div>
 
               {/* Row 2: Contact Number + Support Subject */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="contact-number" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
-                    Contact Number <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="contact-number"
-                    type="text"
-                    name="contactNumber"
-                    value={form.contactNumber}
-                    onChange={handleChange}
-                    placeholder="+91 98765 43210"
-                    className={`w-full rounded-xl border ${
-                      errors.contactNumber ? "border-red-500" : "border-[#E2E9FF]"
-                    } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
-                  />
-                  {errors.contactNumber && (
-                    <p className="mt-1 text-xs text-red-500">
-                      {errors.contactNumber}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="contact-subject" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
-                    Support Subject <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="contact-subject"
-                      name="subject"
-                      value={form.subject}
-                      onChange={handleChange}
-                      className={`w-full appearance-none rounded-xl border ${
-                        errors.subject ? "border-red-500" : "border-[#E2E9FF]"
-                      } bg-[#F8FAFD] px-4 py-3 pr-10 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
-                    >
-                      <option value="">Select a subject</option>
-                      <option value="Job / Internship">Job / Internship</option>
-                      <option value="Application Status">Application Status</option>
-                      <option value="Premium Opportunities">Premium Opportunities</option>
-                      <option value="Career Support">Career Support</option>
-                      <option value="Profile / Account">Profile / Account</option>
-                      <option value="Payment / Refund">Payment / Refund</option>
-                      <option value="Technical Issue">Technical Issue</option>
-                      <option value="Other">Other</option>
-                    </select>
-                    <ChevronDown
-                      size={18}
-                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
-                    />
-                  </div>
-                  {errors.subject && (
-                    <p className="mt-1 text-xs text-red-500">{errors.subject}</p>
-                  )}
-                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+                {renderTextInput({
+                  id: "contact-number",
+                  name: "contactNumber",
+                  label: "Contact Number",
+                  placeholder: "+91 98765 43210",
+                })}
+                {renderTextInput({
+                  id: "contact-subject",
+                  name: "subject",
+                  label: "Support Subject",
+                  placeholder: "Enter your support subject",
+                })}
               </div>
 
               {/* Row 3: Query Summary */}
-              <div>
-                <label htmlFor="contact-summary" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
-                  Query Summary <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="contact-summary"
-                  type="text"
-                  name="summary"
-                  value={form.summary}
-                  onChange={handleChange}
-                  placeholder="Briefly tell us what you need help with"
-                  className={`w-full rounded-xl border ${
-                    errors.summary ? "border-red-500" : "border-[#E2E9FF]"
-                  } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
-                />
-                {errors.summary && (
-                  <p className="mt-1 text-xs text-red-500">{errors.summary}</p>
-                )}
-              </div>
+              {renderTextInput({
+                id: "contact-summary",
+                name: "summary",
+                label: "Query Summary",
+                placeholder: "Briefly tell us what you need help with",
+                wrapperClassName: "",
+              })}
 
               {/* Row 4: Message / Description */}
-              <div>
-                <label htmlFor="contact-message" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#334155]">
-                  Message / Description <span className="text-red-500">*</span>
-                </label>
+              <FormField
+                id="contact-message"
+                label="Message / Description"
+                className=""
+              >
                 <textarea
                   id="contact-message"
                   name="message"
                   value={form.message}
                   onChange={handleChange}
                   rows={4}
-                  placeholder="Describe your issue or question in detail..."
-                  className={`w-full resize-none rounded-xl border ${
-                    errors.message ? "border-red-500" : "border-[#E2E9FF]"
-                  } bg-[#F8FAFD] px-4 py-3 text-sm text-[#172033] outline-none focus:border-[#0055FF]`}
+                  maxLength={500}
+                  placeholder="Describe your issue in 200 to 500 characters..."
+                  className={getFieldClassName(errors.message, "resize-none")}
                 />
-                {errors.message && (
-                  <p className="mt-1 text-xs text-red-500">{errors.message}</p>
-                )}
-              </div>
+
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    {errors.message && (
+                      <p className="text-xs text-red-500">{errors.message}</p>
+                    )}
+                  </div>
+
+                  <span
+                    className={`ml-auto text-xs ${
+                      form.message.trim().length < 200
+                        ? "text-red-500"
+                        : "text-green-600"
+                    }`}
+                  >
+                    {form.message.length}/500 characters
+                  </span>
+                </div>
+              </FormField>
             </div>
 
             {submitError && (
@@ -504,17 +499,18 @@ export default function ContactSupport({ isOpen, onClose }) {
             )}
 
             {/* Bottom Button Row */}
-            <div className="mt-6 flex justify-end">
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={loading}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0055FF] px-6 py-3.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-[#0046D5] hover:shadow-md active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {loading && <Loader2 className="h-4 w-4 animate-spin text-white" />}
-                <span>{loading ? "Submitting..." : "Submit Support Request"}</span>
-                {!loading && <ArrowRight size={18} />}
-              </button>
+              <div className="mt-5 sm:mt-6 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={loading}
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#0055FF] px-5 py-3 sm:px-6 sm:py-3.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-[#0046D5] hover:shadow-md active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {loading && <Loader2 className="h-4 w-4 animate-spin text-white" />}
+                  <span>{loading ? "Submitting..." : "Submit Support Request"}</span>
+                  {!loading && <ArrowRight size={18} />}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -522,20 +518,20 @@ export default function ContactSupport({ isOpen, onClose }) {
 
       {/* Success Modal */}
       {ticket && (
-        <div className="fixed inset-0 z-[100002] flex items-center justify-center p-3 md:p-4">
+        <div className="fixed inset-0 z-[100002] flex items-center justify-center p-2.5 sm:p-4">
           <Backdrop
             onClose={close}
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
           />
 
           <div
-            className="relative w-full max-w-[480px] max-h-[92vh] overflow-y-auto rounded-[24px] bg-white px-6 py-7 shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)]"
+            className="relative w-full max-w-[480px] max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-[24px] bg-white px-4 py-6 sm:px-6 sm:py-7 shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)]"
             style={{ animation: "dissolve 300ms linear" }}
           >
             <button
               type="button"
               onClick={close}
-              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-[#4B5563] hover:bg-[#F1F5F9]"
+              className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 flex h-8 w-8 items-center justify-center rounded-full text-[#4B5563] hover:bg-[#F1F5F9]"
             >
               <X size={20} />
             </button>
@@ -551,11 +547,11 @@ export default function ContactSupport({ isOpen, onClose }) {
               ))}
             </div>
 
-            <h4 className="mt-4 text-center text-xl font-bold text-[#0F172A]">
+            <h4 className="mt-4 text-center text-lg sm:text-xl font-bold text-[#0F172A]">
               Enquiry Submitted Successfully
             </h4>
 
-            <p className="mt-2 text-center text-sm leading-relaxed text-[#475569]">
+            <p className="mt-2 text-center text-xs sm:text-sm leading-relaxed text-[#475569]">
               Thank you for contacting our support team. We have received your enquiry and will respond via your registered email.
             </p>
 

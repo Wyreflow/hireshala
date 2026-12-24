@@ -1,17 +1,21 @@
 import PrivateApi from "../../utils/privateApi";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
+import { isRequestCanceled } from "../../utils/error/errorHandler";
 
 /**
  * Fetch candidate account stats for user management
  */
-export async function getCandidateAccountStats(params = {}) {
+export async function getCandidateAccountStats(params = {}, config = {}) {
   try {
     const response = await PrivateApi.get("/admin/candidate-management/account-status/stats", {
       params,
+      ...(config?.signal ? { signal: config.signal } : {}),
     });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
-    console.error("Failed to fetch candidate account stats:", err);
+    if (!isRequestCanceled(err)) {
+      console.error("Failed to fetch candidate account stats:", err);
+    }
     return ApiResponseMessage.err(err);
   }
 }
@@ -19,14 +23,17 @@ export async function getCandidateAccountStats(params = {}) {
 /**
  * Fetch paginated list of students with filters
  */
-export async function getCandidatesList(params = {}) {
+export async function getCandidatesList(params = {}, config = {}) {
   try {
     const response = await PrivateApi.get("/admin/candidate-management/students", {
       params,
+      ...(config?.signal ? { signal: config.signal } : {}),
     });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
-    console.error("Failed to fetch candidates list:", err);
+    if (!isRequestCanceled(err)) {
+      console.error("Failed to fetch candidates list:", err);
+    }
     return ApiResponseMessage.err(err);
   }
 }
@@ -174,6 +181,7 @@ export async function uploadStudentResumeFile(file, { onUploadProgress } = {}) {
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      skipToast: true,
       ...(onUploadProgress ? { onUploadProgress } : {}),
     };
     const response = await PrivateApi.post("/uploads/cloudinary", formData, config);
@@ -192,7 +200,7 @@ export async function fetchStudentResumeBlob(id) {
   try {
     const response = await PrivateApi.get(
       `/admin/candidate-management/students/${id}/resume`,
-      { responseType: "blob" }
+      { responseType: "blob", skipToast: true }
     );
     return ApiResponseMessage.success({
       blob: response.data,

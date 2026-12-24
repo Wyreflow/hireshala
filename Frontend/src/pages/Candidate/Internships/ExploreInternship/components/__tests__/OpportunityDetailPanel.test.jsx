@@ -255,7 +255,7 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
 
     await waitFor(() => expect(screen.getByText("About the Role")).toBeInTheDocument());
 
-    const detailPanelCard = container.querySelector(".overflow-y-auto.overflow-x-hidden");
+    const detailPanelCard = container.querySelector('[class*="overflow-y-auto"].overflow-x-hidden');
     expect(detailPanelCard?.className).toContain("min-w-0");
 
     expectWrappable(screen.getByRole("heading", { level: 1, name: richJob.title }));

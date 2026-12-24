@@ -6,13 +6,13 @@ import {
   ChevronRight,
   ArrowLeft,
   Download,
-  AlertCircle,
 } from 'lucide-react';
 import StatusConfirmationModal from './StatusConfirmationModal';
 import EditRecruiterProfileModal from './modals/EditRecruiterProfileModal';
 import EditCompanyDetailsModal from './modals/EditCompanyDetailsModal';
 import CustomCreditPlanModal from './modals/CustomCreditPlanModal';
 import { updateAdminRecruiterPlan } from '../../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../../hooks/useProgramPricing';
 import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
 
 const NOT_PROVIDED = 'Not provided';
@@ -106,6 +106,7 @@ export default function RecruiterAccountDetails({
   onUpdateStatus,
   onAccessAction,
   onUpdateRecruiter,
+  onUpdateProfile,
   onUpdateCompany,
   onUpdatePlan,
   onDelete,
@@ -222,15 +223,6 @@ export default function RecruiterAccountDetails({
     return exp.getTime() < nowTimestamp;
   }, [customPlan.hasCustom, customPlan.expiryDate, persistedPlan?.customStatusText, nowTimestamp]);
 
-  // Calculate days left for Custom Plan
-  const customDaysLeft = useMemo(() => {
-    if (!customPlan.hasCustom || !customPlan.expiryDate) return null;
-    const exp = parseEndOfDayUtc(customPlan.expiryDate);
-    if (!exp) return null;
-    const diff = exp.getTime() - nowTimestamp;
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
-  }, [customPlan.hasCustom, customPlan.expiryDate, nowTimestamp]);
-
   const activePlan = useMemo(() => {
     const backendType = persistedPlan?.planType;
     if (backendType === 'Custom') {
@@ -260,8 +252,26 @@ export default function RecruiterAccountDetails({
     setIsEditProfileOpen(true);
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (onUpdateProfile && recruiter?.id) {
+      const payload = {
+        firstName: profileForm.firstName,
+        lastName: profileForm.lastName,
+        personalEmail: profileForm.workEmail,
+        contactNumber: profileForm.phone,
+        whatsappNumber: profileForm.whatsapp,
+        designation: profileForm.designation,
+        employeeId: profileForm.employeeId,
+        workLocation: profileForm.location,
+        linkedinUrl: profileForm.linkedinUrl,
+      };
+      const result = await onUpdateProfile(recruiter.id, payload);
+      if (!result?.success) return;
+      setIsEditProfileOpen(false);
+      return;
+    }
+
     const updated = {
       ...recruiter,
       firstName: profileForm.firstName,
@@ -374,6 +384,7 @@ export default function RecruiterAccountDetails({
 
       const savedPlan = res.data?.data || res.data;
       setPlanOverride({ recruiterId: recruiter.id, plan: savedPlan });
+      announceProgramPricingChange();
       toast.success(
         savedPlan?.planType === 'Custom'
           ? 'Custom Credit Plan saved'
@@ -383,35 +394,6 @@ export default function RecruiterAccountDetails({
     } finally {
       setIsSavingPlan(false);
     }
-  };
-
-  const handleOpenEditCustomModal = () => {
-    setPlanError('');
-    setCustomPlanForm({
-      monthlyJobLimit:
-        customPlan.hasCustom && customPlan.monthlyJobLimit ? customPlan.monthlyJobLimit : '12',
-      applicationsPerJob:
-        customPlan.hasCustom && customPlan.applicationsPerJob
-          ? customPlan.applicationsPerJob
-          : '100',
-      visibilityDays:
-        customPlan.hasCustom && customPlan.visibilityDays
-          ? customPlan.visibilityDays
-          : String(freeDefaults.visibilityDays),
-      planPrice:
-        customPlan.hasCustom &&
-        customPlan.planPrice !== '' &&
-        customPlan.planPrice !== null &&
-        customPlan.planPrice !== undefined
-          ? String(customPlan.planPrice)
-          : '2999',
-      startDate: customPlan.hasCustom && customPlan.startDate ? customPlan.startDate : getTodayIso(),
-      expiryDate:
-        customPlan.hasCustom && customPlan.expiryDate
-          ? customPlan.expiryDate
-          : getDefaultExpiryIso(),
-    });
-    setIsEditCustomModalOpen(true);
   };
 
   const handleSaveCustomPlan = async (e) => {
@@ -464,43 +446,6 @@ export default function RecruiterAccountDetails({
     if (result?.success) {
       setIsEditCustomModalOpen(false);
     }
-  };
-
-  const handleResetToFree = async () => {
-    await savePlan({
-      planType: 'Default',
-      autoDowngrade,
-    });
-  };
-
-  const handleToggleAutoDowngrade = async (nextValue) => {
-    const backendPlanType = persistedPlan?.planType || 'Default';
-    if (backendPlanType === 'Custom' && customPlan.startDate && customPlan.expiryDate) {
-      await savePlan({
-        planType: 'Custom',
-        customFreeLimit: Number(customPlan.monthlyJobLimit || 10),
-        customAppLimitType: customPlan.appLimitType || 'Number',
-        ...(customPlan.appLimitType !== 'Unlimited'
-          ? { customAppLimitNumber: Number(customPlan.applicationsPerJob || 100) }
-          : {}),
-        ...(customPlan.visibilityDays
-          ? { customVisibilityDays: Number(customPlan.visibilityDays) }
-          : {}),
-        ...(customPlan.planPrice !== '' && customPlan.planPrice != null
-          ? { customPlanPrice: Number(customPlan.planPrice) }
-          : {}),
-        customValidFrom: customPlan.startDate,
-        customValidTo: customPlan.expiryDate,
-        customStatus: persistedPlan?.customStatus || 'Active',
-        autoDowngrade: nextValue,
-      });
-      return;
-    }
-
-    await savePlan({
-      planType: backendPlanType === 'Custom' ? 'Default' : backendPlanType,
-      autoDowngrade: nextValue,
-    });
   };
 
   if (!recruiter) return null;
@@ -950,7 +895,30 @@ export default function RecruiterAccountDetails({
             <div className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-xs pt-2 border-t border-slate-100">
               <div>
                 <p className="text-slate-400 text-[11px] font-normal">Company Name</p>
-                <p className="font-medium text-slate-700 mt-0.5">{show(recruiter.company)}</p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <p className="font-medium text-slate-700">{show(recruiter.company)}</p>
+                  {recruiter.company && typeof recruiter.isCompanyListed === 'boolean' && (
+                    <span
+                      title={
+                        recruiter.isCompanyListed
+                          ? 'Listed in Partner Companies'
+                          : 'Not listed in Partner Companies'
+                      }
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                        recruiter.isCompanyListed
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                          : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          recruiter.isCompanyListed ? 'bg-emerald-500' : 'bg-amber-500'
+                        }`}
+                      />
+                      {recruiter.isCompanyListed ? 'Listed' : 'Not Listed'}
+                    </span>
+                  )}
+                </div>
               </div>
               <div>
                 <p className="text-slate-400 text-[11px] font-normal">Official Email</p>

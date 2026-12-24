@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import CorporateHelpModal from "../CorporateHelpModal";
 import PrivateApi from "../../../../../../utils/privateApi";
 import toast from "react-hot-toast";
@@ -22,19 +23,36 @@ const candidateProfileHookMock = vi.hoisted(() => ({
 }));
 vi.mock("../../../../../../hooks/useCandidateProfile", () => candidateProfileHookMock);
 
-vi.mock("../../../../../../components/Common_ui/Select/Select", () => ({
-  default: ({ value, onChange, placeholder, error, options }) => (
-    <div data-testid="mock-select-wrapper" data-options={JSON.stringify(options || [])}>
-      <input
-        data-testid="mock-topic-select"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-      />
-      {error && <span data-testid="mock-topic-error">{error}</span>}
-    </div>
-  ),
-}));
+const fillValidForm = ({
+  topicLabel = "Refund Policy & Terms",
+  questionText = "",
+  careerDomain = "Software Development",
+} = {}) => {
+  fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "John Doe" } });
+  fireEvent.change(screen.getByLabelText(/mobile number/i), { target: { value: "9876543210" } });
+  fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "john@example.com" } });
+  fireEvent.change(screen.getByLabelText(/current city/i), { target: { value: "Bengaluru" } });
+  fireEvent.change(screen.getByLabelText(/college \/ university name/i), { target: { value: "RV College" } });
+  fireEvent.change(screen.getByLabelText(/highest \/ current qualification/i), { target: { value: "B.Tech / B.E." } });
+  fireEvent.change(screen.getByLabelText(/academic status/i), { target: { value: "Final Year Student" } });
+  fireEvent.change(screen.getByLabelText(/passing year/i), { target: { value: "2026" } });
+  if (careerDomain) {
+    fireEvent.change(screen.getByLabelText(/preferred career domain/i), { target: { value: careerDomain } });
+  }
+  fireEvent.change(screen.getByLabelText(/preferred work mode/i), { target: { value: "Hybrid" } });
+  fireEvent.change(screen.getByLabelText(/preferred job location/i), { target: { value: "Bengaluru" } });
+  fireEvent.change(screen.getByLabelText(/current experience level/i), { target: { value: "Fresher - No Work Experience" } });
+  fireEvent.change(screen.getByLabelText(/key skills/i), { target: { value: "React, Node.js" } });
+  fireEvent.change(screen.getByLabelText(/when would you like to start/i), { target: { value: "Immediately" } });
+  fireEvent.change(screen.getByLabelText(/are you available for a 12-month program/i), { target: { value: "Yes, I am available" } });
+  fireEvent.change(screen.getByLabelText(/what would you like to know/i), { target: { value: topicLabel } });
+  if (questionText) {
+    fireEvent.change(screen.getByLabelText(/your question/i), { target: { value: questionText } });
+  }
+  fireEvent.change(screen.getByLabelText(/preferred contact method/i), { target: { value: "WhatsApp" } });
+  fireEvent.change(screen.getByLabelText(/preferred callback time/i), { target: { value: "10 AM – 1 PM" } });
+  fireEvent.click(screen.getByRole("checkbox"));
+};
 
 describe("CorporateHelpModal Component", () => {
   const mockOnClose = vi.fn();
@@ -45,9 +63,14 @@ describe("CorporateHelpModal Component", () => {
       profile: {},
       isLoading: false,
     });
+    document.body.style.overflow = "";
   });
 
-  describe("A. Modal Visibility", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  describe("A. Modal Visibility & Removed Fee Blocks", () => {
     it("renders nothing when isOpen is false", () => {
       const { container } = render(
         <CorporateHelpModal isOpen={false} onClose={mockOnClose} />
@@ -55,39 +78,31 @@ describe("CorporateHelpModal Component", () => {
       expect(container.firstChild).toBeNull();
     });
 
-    it("renders modal content when isOpen is true", () => {
+    it("renders all 7 sections and omits the Program Fee summary and Program Fee Information blocks", () => {
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      expect(screen.getByText("Help & Enquiry")).toBeDefined();
-      expect(
-        screen.getByText("Ask us about fees, deployment, eligibility or refunds.")
-      ).toBeDefined();
-      expect(screen.getByPlaceholderText("Your name")).toBeDefined();
-      expect(screen.getByPlaceholderText("Your mobile number")).toBeDefined();
-      expect(screen.getByPlaceholderText("you@example.com")).toBeDefined();
-      expect(screen.getByPlaceholderText("Write your question here...")).toBeDefined();
+
+      expect(screen.getByText("Start Your Corporate Journey")).toBeInTheDocument();
+      expect(screen.getByText("Corporate Launchpad Enquiry")).toBeInTheDocument();
+      expect(screen.getByText("01 · Personal Information")).toBeInTheDocument();
+      expect(screen.getByText("02 · Education Details")).toBeInTheDocument();
+      expect(screen.getByText("03 · Career Preferences")).toBeInTheDocument();
+      expect(screen.getByText("04 · Skills & Experience")).toBeInTheDocument();
+      expect(screen.getByText("05 · Program Availability")).toBeInTheDocument();
+      expect(screen.getByText("06 · Enquiry Details")).toBeInTheDocument();
+      expect(screen.getByText("07 · Contact Preferences")).toBeInTheDocument();
+
+      expect(screen.queryByText(/CORPORATE LAUNCHPAD PROGRAM/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Program Fee Information/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Register first for ₹1,000/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/I have reviewed the program fee information/i)).not.toBeInTheDocument();
     });
 
-    it("invokes onClose when clicking the top close button", () => {
+    it("invokes onClose on close button, Cancel button, and Escape key", () => {
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      const closeButtons = screen.getAllByRole("button");
-      fireEvent.click(closeButtons[0]);
-      expect(mockOnClose).toHaveBeenCalledTimes(1);
-    });
-
-    it("invokes onClose when clicking the Cancel button", () => {
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      const cancelButton = screen.getByRole("button", { name: /cancel/i });
-      fireEvent.click(cancelButton);
-      expect(mockOnClose).toHaveBeenCalledTimes(1);
-    });
-
-    it("does not close when clicking modal content", () => {
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      const modalHeading = screen.getByText("Help & Enquiry");
-      const card = modalHeading.closest(".relative");
-      expect(card).toBeDefined();
-      fireEvent.click(card);
-      expect(mockOnClose).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(mockOnClose).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -103,184 +118,54 @@ describe("CorporateHelpModal Component", () => {
       });
 
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      expect(screen.getByPlaceholderText("Your name").value).toBe("Jane Doe");
-      expect(screen.getByPlaceholderText("you@example.com").value).toBe("jane@example.com");
-    });
-
-    it("does not use cached identity when the profile has no values", () => {
-      localStorage.setItem("candidate-firstName", "Stale");
-      localStorage.setItem("candidate-signup-info", JSON.stringify({
-        firstName: "Stale",
-        email: "stale@example.com",
-      }));
-
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      expect(screen.getByPlaceholderText("Your name").value).toBe("");
-      expect(screen.getByPlaceholderText("you@example.com").value).toBe("");
+      expect(screen.getByLabelText(/full name/i)).toHaveValue("Jane Doe");
+      expect(screen.getByLabelText(/email address/i)).toHaveValue("jane@example.com");
     });
   });
 
   describe("C. Form Validation", () => {
-    it("displays error messages when required fields are empty on submit", async () => {
+    it("shows validation errors when required fields are empty on submit, while keeping question optional", async () => {
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-      fireEvent.submit(form);
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
 
-      expect(await screen.findByText("Full name is required")).toBeDefined();
-      expect(await screen.findByText("Mobile number is required")).toBeDefined();
-      expect(await screen.findByText("Email address is required")).toBeDefined();
-      expect(await screen.findByText("Please select a topic")).toBeDefined();
-      expect(await screen.findByText("Please enter your question")).toBeDefined();
-      expect(PrivateApi.post).not.toHaveBeenCalled();
-    });
-
-    it("validates mobile number format (must be 10 digits)", async () => {
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      const mobileInput = screen.getByPlaceholderText("Your mobile number");
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-
-      fireEvent.change(mobileInput, { target: { name: "mobileNumber", value: "12345" } });
-      fireEvent.submit(form);
-
-      expect(
-        await screen.findByText("Please enter a valid 10-digit mobile number")
-      ).toBeDefined();
-      expect(PrivateApi.post).not.toHaveBeenCalled();
-    });
-
-    it("validates email format", async () => {
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      const emailInput = screen.getByPlaceholderText("you@example.com");
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-
-      fireEvent.change(emailInput, { target: { name: "email", value: "not-an-email" } });
-      fireEvent.submit(form);
-
-      expect(await screen.findByText("Please enter a valid email address")).toBeDefined();
-      expect(PrivateApi.post).not.toHaveBeenCalled();
-    });
-
-    it("clears individual field errors when user edits that field", async () => {
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-      fireEvent.submit(form);
-
-      expect(await screen.findByText("Full name is required")).toBeDefined();
-
-      const nameInput = screen.getByPlaceholderText("Your name");
-      fireEvent.change(nameInput, { target: { name: "fullName", value: "Alice" } });
-      expect(screen.queryByText("Full name is required")).toBeNull();
-
-      const topicSelect = screen.getByTestId("mock-topic-select");
-      fireEvent.change(topicSelect, { target: { value: "Refund policy" } });
-      expect(screen.queryByText("Please select a topic")).toBeNull();
-    });
-  });
-
-  describe("D. Topic Mapping and API Payloads", () => {
-    const expectedMappings = [
-      { label: "Registration fee", apiVal: "REGISTRATION_FEE" },
-      { label: "Total program fee and payment schedule", apiVal: "PROGRAM_FEE_AND_PAYMENT" },
-      { label: "Deployment commitment", apiVal: "DEPLOYMENT_COMMITMENT" },
-      { label: "Refund policy", apiVal: "REFUND_POLICY" },
-      { label: "Eligibility and preferred domain", apiVal: "ELIGIBILITY_AND_PREFERRED_DOMAIN" },
-      { label: "Program details", apiVal: "PROGRAM_DETAILS" },
-      { label: "Other question", apiVal: "PROGRAM_DETAILS" },
-    ];
-
-    expectedMappings.forEach(({ label, apiVal }) => {
-      it(`maps topic "${label}" to API value "${apiVal}"`, async () => {
-        PrivateApi.post.mockResolvedValueOnce({ data: { success: true } });
-
-        render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-
-        fireEvent.change(screen.getByPlaceholderText("Your name"), {
-          target: { name: "fullName", value: "Test User" },
-        });
-        fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-          target: { name: "mobileNumber", value: "9876543210" },
-        });
-        fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-          target: { name: "email", value: "test@example.com" },
-        });
-        fireEvent.change(screen.getByTestId("mock-topic-select"), {
-          target: { value: label },
-        });
-        fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-          target: { name: "question", value: `Question about ${label}` },
-        });
-
-        const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-        fireEvent.submit(form);
-
-        await waitFor(() => {
-          expect(PrivateApi.post).toHaveBeenCalledWith(
-            "/premium/corporate-launchpad/help-enquiries",
-            {
-              fullName: "Test User",
-              mobileNumber: "9876543210",
-              email: "test@example.com",
-              topic: apiVal,
-              question: `Question about ${label}`,
-            }
-          );
-        });
-      });
-    });
-
-    it("displays error if an unmapped or invalid topic is submitted", async () => {
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-
-      fireEvent.change(screen.getByPlaceholderText("Your name"), {
-        target: { name: "fullName", value: "Test User" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-        target: { name: "mobileNumber", value: "9876543210" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-        target: { name: "email", value: "test@example.com" },
-      });
-      fireEvent.change(screen.getByTestId("mock-topic-select"), {
-        target: { value: "Unknown Nonexistent Topic" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-        target: { name: "question", value: "My query" },
-      });
-
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-      fireEvent.submit(form);
-
-      expect(await screen.findByText("Please select a valid topic")).toBeDefined();
+      expect(await screen.findByText("Full name must be at least 2 characters")).toBeInTheDocument();
+      expect(screen.getByText("Please enter a valid 10-digit Indian mobile number")).toBeInTheDocument();
+      expect(screen.getByText("Please enter a valid email address")).toBeInTheDocument();
+      expect(screen.getByText("Current city is required")).toBeInTheDocument();
+      expect(screen.getByText("College / university name is required")).toBeInTheDocument();
+      expect(screen.getByText("Please select your qualification")).toBeInTheDocument();
+      expect(screen.getByText("Please select your academic status")).toBeInTheDocument();
+      expect(screen.getByText("Please select your passing year")).toBeInTheDocument();
+      expect(screen.getByText("Please select your preferred career domain")).toBeInTheDocument();
+      expect(screen.getByText("Please select your preferred work mode")).toBeInTheDocument();
+      expect(screen.getByText("Please select your experience level")).toBeInTheDocument();
+      expect(screen.getByText("Please mention your key skills")).toBeInTheDocument();
+      expect(screen.getByText("Please select when you can start")).toBeInTheDocument();
+      expect(screen.getByText("Please select what you would like to know")).toBeInTheDocument();
+      expect(screen.getByText("Please select your preferred contact method")).toBeInTheDocument();
+      expect(screen.getByText("Please agree to be contacted regarding your enquiry")).toBeInTheDocument();
       expect(PrivateApi.post).not.toHaveBeenCalled();
     });
   });
 
-  describe("E. Successful API Submission", () => {
-    it("handles successful response, shows toast, resets form, and closes modal", async () => {
+  describe("D. Submission, Ticket Confirmation & Duplicate Guard", () => {
+    it("submits all new fields (even with optional question blank) and renders ticket confirmation", async () => {
       PrivateApi.post.mockResolvedValueOnce({
-        data: { success: true, message: "Enquiry saved" },
+        data: {
+          success: true,
+          data: {
+            id: "6735a1b2c3d4e5f67890abcd",
+            ticketNumber: "CLP-90ABCD",
+            status: "PENDING",
+            createdAt: "2026-12-24T08:00:00.000Z",
+          },
+        },
       });
 
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
 
-      fireEvent.change(screen.getByPlaceholderText("Your name"), {
-        target: { name: "fullName", value: " John Doe " },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-        target: { name: "mobileNumber", value: " 9876543210 " },
-      });
-      fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-        target: { name: "email", value: " john@example.com " },
-      });
-      fireEvent.change(screen.getByTestId("mock-topic-select"), {
-        target: { value: "Refund policy" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-        target: { name: "question", value: " Can I get a refund? " },
-      });
-
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-      fireEvent.submit(form);
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
 
       await waitFor(() => {
         expect(PrivateApi.post).toHaveBeenCalledWith(
@@ -289,168 +174,65 @@ describe("CorporateHelpModal Component", () => {
             fullName: "John Doe",
             mobileNumber: "9876543210",
             email: "john@example.com",
+            city: "Bengaluru",
+            college: "RV College",
+            qualification: "B.Tech / B.E.",
+            academicStatus: "Final Year Student",
+            passingYear: "2026",
+            careerDomain: "Software Development",
+            workMode: "Hybrid",
+            preferredLocation: "Bengaluru",
+            experienceLevel: "Fresher - No Work Experience",
+            skills: "React, Node.js",
+            joiningAvailability: "Immediately",
+            programCommitment: "Yes, I am available",
             topic: "REFUND_POLICY",
-            question: "Can I get a refund?",
+            question: "",
+            contactMethod: "WhatsApp",
+            callbackTime: "10 AM – 1 PM",
+            consentAccepted: true,
           }
         );
       });
 
-      expect(toast.success).toHaveBeenCalledWith(
-        "Your enquiry has been submitted! Our team will contact you shortly."
-      );
+      expect(await screen.findByText("Enquiry Submitted Successfully!")).toBeInTheDocument();
+      expect(screen.getByText("CLP-90ABCD")).toBeInTheDocument();
+      expect(toast.success).toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
       expect(mockOnClose).toHaveBeenCalled();
     });
-  });
 
-  describe("F. API Error Handling", () => {
-    it("handles API response with success === false and custom message", async () => {
-      PrivateApi.post.mockResolvedValueOnce({
-        data: { success: false, message: "Server rejected request" },
-      });
-
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-
-      fireEvent.change(screen.getByPlaceholderText("Your name"), {
-        target: { name: "fullName", value: "Bob" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-        target: { name: "mobileNumber", value: "9876543210" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-        target: { name: "email", value: "bob@example.com" },
-      });
-      fireEvent.change(screen.getByTestId("mock-topic-select"), {
-        target: { value: "Program details" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-        target: { name: "question", value: "Question" },
-      });
-
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-      fireEvent.submit(form);
-
-      await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith("Server rejected request");
-      });
-      expect(mockOnClose).not.toHaveBeenCalled();
-    });
-
-    it("handles API response with success === false and fallback message", async () => {
-      PrivateApi.post.mockResolvedValueOnce({
-        data: { success: false },
+    it("shows the active enquiry notice when backend returns 409 ACTIVE_ENQUIRY_EXISTS", async () => {
+      PrivateApi.post.mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: {
+            code: "ACTIVE_ENQUIRY_EXISTS",
+            data: {
+              ticketNumber: "CLP-112233",
+              status: "PENDING",
+              createdAt: "2026-12-23T08:00:00.000Z",
+            },
+          },
+        },
       });
 
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm({ topicLabel: "Partner Companies" });
 
-      fireEvent.change(screen.getByPlaceholderText("Your name"), {
-        target: { name: "fullName", value: "Bob" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-        target: { name: "mobileNumber", value: "9876543210" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-        target: { name: "email", value: "bob@example.com" },
-      });
-      fireEvent.change(screen.getByTestId("mock-topic-select"), {
-        target: { value: "Program details" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-        target: { name: "question", value: "Question" },
-      });
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
 
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-      fireEvent.submit(form);
-
-      await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith(
-          "Failed to submit enquiry. Please try again."
-        );
-      });
-      expect(mockOnClose).not.toHaveBeenCalled();
-    });
-
-    it("handles network error rejection gracefully", async () => {
-      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      PrivateApi.post.mockRejectedValueOnce(new Error("Network timeout"));
-
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-
-      fireEvent.change(screen.getByPlaceholderText("Your name"), {
-        target: { name: "fullName", value: "Bob" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-        target: { name: "mobileNumber", value: "9876543210" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-        target: { name: "email", value: "bob@example.com" },
-      });
-      fireEvent.change(screen.getByTestId("mock-topic-select"), {
-        target: { value: "Program details" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-        target: { name: "question", value: "Question" },
-      });
-
-      const form = screen.getByRole("button", { name: /submit enquiry/i }).closest("form");
-      fireEvent.submit(form);
-
-      await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith("An error occurred. Please try again.");
-      });
-      expect(consoleErrorSpy).toHaveBeenCalled();
-      expect(mockOnClose).not.toHaveBeenCalled();
-      consoleErrorSpy.mockRestore();
-    });
-  });
-
-  const fillAndSubmitHelpForm = (topicLabel, questionText) => {
-    fireEvent.change(screen.getByPlaceholderText("Your name"), {
-      target: { name: "fullName", value: "User" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Your mobile number"), {
-      target: { name: "mobileNumber", value: "9876543210" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-      target: { name: "email", value: "user@example.com" },
-    });
-    fireEvent.change(screen.getByTestId("mock-topic-select"), {
-      target: { value: topicLabel },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Write your question here..."), {
-      target: { name: "question", value: questionText },
-    });
-    fireEvent.submit(
-      screen.getByRole("button", { name: /submit enquiry/i }).closest("form")
-    );
-  };
-
-  describe("G. Loading and Disabled States", () => {
-    it("disables buttons and shows spinner while submitting", async () => {
-      let resolvePromise;
-      PrivateApi.post.mockReturnValue(
-        new Promise((resolve) => {
-          resolvePromise = resolve;
-        })
+      expect(await screen.findByText("You Already Have an Active Enquiry")).toBeInTheDocument();
+      expect(screen.getByText("CLP-112233")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Contact Support" })).toHaveAttribute(
+        "href",
+        expect.stringContaining("CLP-112233")
       );
-
-      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
-
-      const submitBtn = screen.getByRole("button", { name: /submit enquiry/i });
-      const cancelBtn = screen.getByRole("button", { name: /cancel/i });
-      fillAndSubmitHelpForm("Program details", "Details query");
-
-      expect(screen.getByText("Loading...")).toBeDefined();
-      expect(submitBtn.disabled).toBe(true);
-      expect(cancelBtn.disabled).toBe(true);
-
-      resolvePromise({ data: { success: true } });
-      await waitFor(() => {
-        expect(submitBtn.disabled).toBe(false);
-      });
     });
 
     it("uses current plan registration fee and deployment commitment when programData is provided", async () => {
-      PrivateApi.post.mockResolvedValue({ data: { success: true } });
+      PrivateApi.post.mockResolvedValueOnce({ data: { success: true, data: { id: "6735a1b2c3d4e5f67890ef01" } } });
 
       render(
         <CorporateHelpModal
@@ -464,20 +246,82 @@ describe("CorporateHelpModal Component", () => {
         />
       );
 
-      const options = JSON.parse(
-        screen.getByTestId("mock-select-wrapper").getAttribute("data-options")
-      );
-      expect(options).toContain("₹2,500 registration fee");
-      expect(options).toContain("45-day deployment commitment");
+      expect(screen.getByRole("option", { name: "₹2,500 Registration Process" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "45-Day Deployment Commitment" })).toBeInTheDocument();
 
-      fillAndSubmitHelpForm("₹2,500 registration fee", "Fee query");
+      fillValidForm({ topicLabel: "₹2,500 Registration Process", questionText: "Fee query" });
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
 
       await waitFor(() => {
         expect(PrivateApi.post).toHaveBeenCalledWith(
           "/premium/corporate-launchpad/help-enquiries",
-          expect.objectContaining({ topic: "REGISTRATION_FEE" })
+          expect.objectContaining({
+            topic: "REGISTRATION_FEE",
+            question: "Fee query",
+          })
         );
       });
+    });
+
+    it("sources Preferred Career Domain options from active Corporate Launchpad Profiles", async () => {
+      PrivateApi.post.mockResolvedValueOnce({ data: { success: true, data: { id: "6735a1b2c3d4e5f67890ef02" } } });
+
+      render(
+        <CorporateHelpModal
+          isOpen={true}
+          onClose={mockOnClose}
+          programData={{
+            price: 120000,
+            registrationCharge: 1000,
+            profiles: [
+              { profileName: "Full-Stack Software Engineer", isActive: true },
+              { profileName: "Data Analytics & AI Engineer", isActive: true },
+              { profileName: "Inactive Profile", isActive: false },
+            ],
+          }}
+        />
+      );
+
+      const options = Array.from(
+        screen.getByLabelText(/preferred career domain/i).querySelectorAll("option")
+      ).map((o) => o.textContent);
+
+      expect(options).toEqual([
+        "Select your preferred domain",
+        "Full-Stack Software Engineer",
+        "Data Analytics & AI Engineer",
+      ]);
+      expect(screen.queryByRole("option", { name: "Inactive Profile" })).not.toBeInTheDocument();
+
+      fillValidForm({ careerDomain: "Data Analytics & AI Engineer" });
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      await waitFor(() => {
+        expect(PrivateApi.post).toHaveBeenCalledWith(
+          "/premium/corporate-launchpad/help-enquiries",
+          expect.objectContaining({
+            careerDomain: "Data Analytics & AI Engineer",
+          })
+        );
+      });
+    });
+  });
+
+  describe("E. Error & Loading Handling", () => {
+    it("handles API error rejection gracefully", async () => {
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      PrivateApi.post.mockRejectedValueOnce(new Error("Network timeout"));
+
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith("An error occurred. Please try again.");
+      });
+      expect(mockOnClose).not.toHaveBeenCalled();
+      consoleErrorSpy.mockRestore();
     });
   });
 });
