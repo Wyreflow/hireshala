@@ -13,6 +13,9 @@ const { default: PricingModel } = await import(
 const { seedPricingModels, DEFAULT_LAUNCHPAD_PROFILES } = await import(
   "../src/modules/admin/content-management/helpers/seed-pricing.helper.js"
 );
+const { default: InternshipEnrollment } = await import(
+  "../src/modules/admin/enrollment-management/models/internship-enrollment.model.js"
+);
 
 const validate = (body) =>
   new Promise((resolve) => {
@@ -64,6 +67,7 @@ test("startup fills profiles only on a Launchpad record that never had any", asy
     insertMany: PricingModel.insertMany,
     updateOne: PricingModel.updateOne,
   };
+  const origEnrollmentUpdateMany = InternshipEnrollment.updateMany;
 
   PricingModel.countDocuments = async () => 1;
   PricingModel.find = () => ({
@@ -78,11 +82,13 @@ test("startup fills profiles only on a Launchpad record that never had any", asy
   PricingModel.updateOne = async (filter, update) => {
     calls.push({ filter, update });
   };
+  InternshipEnrollment.updateMany = async () => ({ modifiedCount: 0 });
 
   try {
     await seedPricingModels();
   } finally {
     Object.assign(PricingModel, originals);
+    InternshipEnrollment.updateMany = origEnrollmentUpdateMany;
   }
 
   const profileFill = calls.find((call) => call.update.$set.profiles);
@@ -100,6 +106,7 @@ test("startup adds a description to a default profile that has none, and never o
     insertMany: PricingModel.insertMany,
     updateOne: PricingModel.updateOne,
   };
+  const origEnrollmentUpdateMany = InternshipEnrollment.updateMany;
 
   PricingModel.countDocuments = async () => 1;
   PricingModel.find = () => ({ select: () => ({ lean: async () => [] }) });
@@ -107,11 +114,13 @@ test("startup adds a description to a default profile that has none, and never o
   PricingModel.updateOne = async (filter, update, options) => {
     calls.push({ filter, update, options });
   };
+  InternshipEnrollment.updateMany = async () => ({ modifiedCount: 0 });
 
   try {
     await seedPricingModels();
   } finally {
     Object.assign(PricingModel, originals);
+    InternshipEnrollment.updateMany = origEnrollmentUpdateMany;
   }
 
   const fills = calls.filter((call) => call.update.$set["profiles.$[p].description"]);
