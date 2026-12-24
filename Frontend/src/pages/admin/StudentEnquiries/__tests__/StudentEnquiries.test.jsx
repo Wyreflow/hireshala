@@ -143,6 +143,7 @@ describe('ContactUsEnquiries Component', () => {
         {
           _id: 'enq-001',
           enquiryId: 'ENQ12345',
+          ticketId: '#TK-12345',
           fullName: 'John Doe',
           email: 'john@example.com',
           whatsappNumber: '9876543210',
@@ -185,7 +186,7 @@ describe('ContactUsEnquiries Component', () => {
       render(<ContactUsEnquiries />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001').textContent).toBe('ENQ12345');
+        expect(screen.getByTestId('uniqueId-enq-001').textContent).toBe('TK-12345');
       });
 
       // Record 1 (Resolved, PM format)
@@ -223,6 +224,7 @@ describe('ContactUsEnquiries Component', () => {
         {
           _id: 'enq-001',
           enquiryId: 'ENQ12345',
+          ticketId: '#TK-12345',
           fullName: 'John Doe',
           status: 'PENDING',
         },
@@ -243,7 +245,7 @@ describe('ContactUsEnquiries Component', () => {
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
 
       await waitFor(() => {
-        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('ENQ12345', 'RESOLVED');
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'RESOLVED');
         expect(toast.success).toHaveBeenCalledWith('Enquiry status updated to Resolved');
       });
     });
@@ -253,6 +255,7 @@ describe('ContactUsEnquiries Component', () => {
         {
           _id: 'enq-001',
           enquiryId: 'ENQ12345',
+          ticketId: '#TK-12345',
           fullName: 'John Doe',
           status: 'RESOLVED',
         },
@@ -273,7 +276,7 @@ describe('ContactUsEnquiries Component', () => {
       fireEvent.click(screen.getByTestId('status-change-pending-btn'));
 
       await waitFor(() => {
-        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('ENQ12345', 'PENDING');
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'PENDING');
       });
     });
 
@@ -283,6 +286,7 @@ describe('ContactUsEnquiries Component', () => {
         {
           _id: 'enq-001',
           enquiryId: 'ENQ12345',
+          ticketId: '#TK-12345',
           fullName: 'John Doe',
           status: 'PENDING',
         },
