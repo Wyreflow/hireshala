@@ -9,10 +9,19 @@ export const getCareerLaunchpadQuote = async () =>
 /**
  * Create Razorpay order for Corporate Launchpad.
  */
-export const createCareerLaunchpadOrder = async ({ profile, candidateType } = {}) =>
+export const createCareerLaunchpadOrder = async ({
+  profile,
+  candidateType,
+  qualification,
+  careerDomain,
+  joiningAvailability,
+} = {}) =>
   PrivateApi.post("/premium/corporate-launchpad/payment/order", {
     profile: profile || undefined,
     candidateType: candidateType || undefined,
+    qualification: qualification || undefined,
+    careerDomain: careerDomain || undefined,
+    joiningAvailability: joiningAvailability || undefined,
   });
 
 /**

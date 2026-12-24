@@ -521,10 +521,12 @@ export default function ViewProfileModal({
           </div>
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-              Branch / Qualification
+              Qualification / Course
             </p>
             <p className="text-xs font-semibold text-slate-800 mt-1">
-              {student.branchQualification || student.degree || "—"}
+              {student.qualification && student.qualification !== "—"
+                ? student.qualification
+                : student.branchQualification || student.degree || "—"}
             </p>
           </div>
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
@@ -533,6 +535,14 @@ export default function ViewProfileModal({
             </p>
             <p className="text-xs font-bold text-slate-900 mt-1">
               {student.jobRole || "—"}
+            </p>
+          </div>
+          <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+              Joining Availability
+            </p>
+            <p className="text-xs font-semibold text-slate-800 mt-1">
+              {student.joiningAvailability || "—"}
             </p>
           </div>
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
