@@ -116,9 +116,9 @@ const getEnquiries = (serviceMethod, message) =>
 
 const getEnquiryById = (serviceMethod, message) =>
   asyncHandler(async (req, res) => {
-    const { enquiryId } = req.params;
+    const { ticketId } = req.params;
 
-    const enquiry = await serviceMethod(enquiryId);
+    const enquiry = await serviceMethod(ticketId);
 
     return res.status(200).json(
       new ApiResponse(200, enquiry, message)
@@ -127,11 +127,11 @@ const getEnquiryById = (serviceMethod, message) =>
 
 const updateEnquiryStatus = (serviceMethod, message) =>
   asyncHandler(async (req, res) => {
-    const { enquiryId } = req.params;
+    const { ticketId } = req.params;
     const { status } = req.body;
 
     const enquiry = await serviceMethod(
-      enquiryId,
+      ticketId,
       status
     );
 
@@ -206,18 +206,18 @@ const getPremiumInternshipEnquiries =
 
 const getPremiumInternshipEnquiryById =
   getEnquiryById(
-    (enquiryId) =>
+    (ticketId) =>
       premiumManagementService.getPremiumInternshipEnquiryById(
-        enquiryId
+        ticketId
       ),
     "Premium internship enquiry fetched successfully"
   );
 
 const updatePremiumInternshipEnquiryStatus =
   updateEnquiryStatus(
-    (enquiryId, status) =>
+    (ticketId, status) =>
       premiumManagementService.updatePremiumInternshipEnquiryStatus(
-        enquiryId,
+        ticketId,
         status
       ),
     "Premium internship enquiry status updated successfully"
@@ -281,18 +281,18 @@ const getCorporateLaunchpadEnquiries =
 
 const getCorporateLaunchpadEnquiryById =
   getEnquiryById(
-    (enquiryId) =>
+    (ticketId) =>
       premiumManagementService.getCorporateLaunchpadEnquiryById(
-        enquiryId
+        ticketId
       ),
     "Corporate Launchpad enquiry fetched successfully"
   );
 
 const updateCorporateLaunchpadEnquiryStatus =
   updateEnquiryStatus(
-    (enquiryId, status) =>
+    (ticketId, status) =>
       premiumManagementService.updateCorporateLaunchpadEnquiryStatus(
-        enquiryId,
+        ticketId,
         status
       ),
     "Corporate Launchpad enquiry status updated successfully"
@@ -351,18 +351,18 @@ const getContactUsEnquiries =
 
 const getContactUsEnquiryById =
   getEnquiryById(
-    (enquiryId) =>
+    (ticketId) =>
       premiumManagementService.getContactUsEnquiryById(
-        enquiryId
+        ticketId
       ),
     "Contact Us enquiry fetched successfully"
   );
 
 const updateContactUsEnquiryStatus =
   updateEnquiryStatus(
-    (enquiryId, status) =>
+    (ticketId, status) =>
       premiumManagementService.updateContactUsEnquiryStatus(
-        enquiryId,
+        ticketId,
         status
       ),
     "Contact Us enquiry status updated successfully"

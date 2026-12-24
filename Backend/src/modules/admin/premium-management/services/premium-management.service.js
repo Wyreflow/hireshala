@@ -111,17 +111,17 @@ const attachStudentIds = async (enquiries) => {
   }));
 };
 
-const getEnquiryById = async (program, enquiryId, programName) => {
+const getEnquiryByTicketId = async (program, ticketId, programName) => {
   const enquiry =
-    await premiumManagementRepository.findEnquiryById(
+    await premiumManagementRepository.findEnquiryByTicketId(
       program,
-      enquiryId
+      ticketId
     );
 
   if (!enquiry) {
     throw new ApiError(
       404,
-      `${programName} Enquiry with ID ${enquiryId} not found.`
+      `${programName} Enquiry with ticket ID ${ticketId} not found.`
     );
   }
 
@@ -133,14 +133,14 @@ const getEnquiryById = async (program, enquiryId, programName) => {
 
 const updateEnquiryStatus = async (
   program,
-  enquiryId,
+  ticketId,
   status,
   programName
 ) => {
   const enquiry =
     await premiumManagementRepository.updateEnquiryStatus(
       program,
-      enquiryId,
+      ticketId,
       status
     );
 
@@ -166,8 +166,8 @@ const exportEnquiries = async (program) => {
 
   const columns = [
     {
-      label: "Enquiry ID",
-      value: (item) => item.enquiryId,
+      label: "Ticket ID",
+      value: (item) => item.ticketId,
     },
     {
       label: "Full Name",
@@ -240,21 +240,21 @@ const getPremiumInternshipEnquiries = async (
   return { ...result, enquiries: await attachStudentIds(result.enquiries) };
 };
 
-const getPremiumInternshipEnquiryById = async (enquiryId) => {
-  return getEnquiryById(
+const getPremiumInternshipEnquiryById = async (ticketId) => {
+  return getEnquiryByTicketId(
     PROGRAMS.PREMIUM_INTERNSHIP,
-    enquiryId,
+    ticketId,
     "Premium Internship"
   );
 };
 
 const updatePremiumInternshipEnquiryStatus = async (
-  enquiryId,
+  ticketId,
   status
 ) => {
   return updateEnquiryStatus(
     PROGRAMS.PREMIUM_INTERNSHIP,
-    enquiryId,
+    ticketId,
     status,
     "Premium Internship"
   );
@@ -276,7 +276,8 @@ const fromLegacyEnquiry = (item) =>
   attachEnquiryResolution(
     {
       _id: item._id,
-      statusId: item.enquiryId,
+      statusId: item.ticketId || item.enquiryId,
+      ticketId: item.ticketId || null,
       enquiryId: item.enquiryId,
       fullName: item.fullName,
       email: item.email,
@@ -352,25 +353,25 @@ const getCorporateLaunchpadEnquiries = async (
   };
 };
 
-const getCorporateLaunchpadEnquiryById = async (enquiryId) => {
-  if (isObjectId(enquiryId)) {
-    const record = await premiumManagementRepository.findLaunchpadHelpEnquiryById(enquiryId);
+const getCorporateLaunchpadEnquiryById = async (ticketId) => {
+  if (isObjectId(ticketId)) {
+    const record = await premiumManagementRepository.findLaunchpadHelpEnquiryById(ticketId);
     if (record) return fromHelpEnquiry(record);
   }
-  const legacy = await getEnquiryById(PROGRAMS.CORPORATE_LAUNCHPAD, enquiryId, "Corporate Launchpad");
+  const legacy = await getEnquiryByTicketId(PROGRAMS.CORPORATE_LAUNCHPAD, ticketId, "Corporate Launchpad");
   return fromLegacyEnquiry(legacy);
 };
 
-const updateCorporateLaunchpadEnquiryStatus = async (enquiryId, status) => {
-  if (isObjectId(enquiryId)) {
+const updateCorporateLaunchpadEnquiryStatus = async (ticketId, status) => {
+  if (isObjectId(ticketId)) {
     const updated = await premiumManagementRepository.updateLaunchpadHelpEnquiryStatus(
-      enquiryId,
+      ticketId,
       // The help form has no PENDING; it calls that state NEW.
       status === "PENDING" ? "NEW" : status
     );
     if (updated) return fromHelpEnquiry(updated);
   }
-  const legacy = await updateEnquiryStatus(PROGRAMS.CORPORATE_LAUNCHPAD, enquiryId, status, "Corporate Launchpad");
+  const legacy = await updateEnquiryStatus(PROGRAMS.CORPORATE_LAUNCHPAD, ticketId, status, "Corporate Launchpad");
   return fromLegacyEnquiry(legacy);
 };
 
@@ -441,21 +442,21 @@ const getContactUsEnquiries = async (
   };
 };
 
-const getContactUsEnquiryById = async (enquiryId) => {
-  return getEnquiryById(
+const getContactUsEnquiryById = async (ticketId) => {
+  return getEnquiryByTicketId(
     PROGRAMS.GENERAL,
-    enquiryId,
+    ticketId,
     "Contact Us"
   );
 };
 
 const updateContactUsEnquiryStatus = async (
-  enquiryId,
+  ticketId,
   status
 ) => {
   return updateEnquiryStatus(
     PROGRAMS.GENERAL,
-    enquiryId,
+    ticketId,
     status,
     "Contact Us"
   );

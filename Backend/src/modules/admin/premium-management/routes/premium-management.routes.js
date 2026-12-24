@@ -300,7 +300,7 @@ router.get(
 
 /**
  * @swagger
- * /api/v1/admin/premium-management/enquiries/premium-internship/{enquiryId}:
+ * /api/v1/admin/premium-management/enquiries/premium-internship/{ticketId}:
  *   get:
  *     summary: Get Premium Internship enquiry details
  *     description: Fetch a single Premium Internship enquiry by enquiry ID.
@@ -308,7 +308,7 @@ router.get(
  *       - Admin - Premium Management
  *     parameters:
  *       - in: path
- *         name: enquiryId
+ *         name: ticketId
  *         required: true
  *         schema:
  *           type: string
@@ -379,7 +379,7 @@ router.get(
  *         description: Internal server error.
  */
 router.get(
-  "/enquiries/premium-internship/:enquiryId",
+  "/enquiries/premium-internship/:ticketId",
   premiumManagementController.getPremiumInternshipEnquiryById
 );
 
@@ -387,7 +387,7 @@ router.get(
 
 /**
  * @swagger
- * /api/v1/admin/premium-management/enquiries/premium-internship/{enquiryId}/status:
+ * /api/v1/admin/premium-management/enquiries/premium-internship/{ticketId}/status:
  *   patch:
  *     summary: Update Premium Internship enquiry status
  *     description: Update the status of a Premium Internship enquiry.
@@ -395,7 +395,7 @@ router.get(
  *       - Admin - Premium Management
  *     parameters:
  *       - in: path
- *         name: enquiryId
+ *         name: ticketId
  *         required: true
  *         schema:
  *           type: string
@@ -451,7 +451,7 @@ router.get(
  *         description: Internal server error.
  */
 router.patch(
-  "/enquiries/premium-internship/:enquiryId/status",
+  "/enquiries/premium-internship/:ticketId/status",
   premiumManagementController.updatePremiumInternshipEnquiryStatus
 );
 
@@ -628,7 +628,7 @@ router.get(
 
 /**
  * @swagger
- * /api/v1/admin/premium-management/enquiries/corporate-launchpad/{enquiryId}:
+ * /api/v1/admin/premium-management/enquiries/corporate-launchpad/{ticketId}:
  *   get:
  *     summary: Get Corporate Launchpad enquiry details
  *     description: Fetch a single Corporate Launchpad enquiry by enquiry ID.
@@ -636,7 +636,7 @@ router.get(
  *       - Admin - Corporate Launchpad Management
  *     parameters:
  *       - in: path
- *         name: enquiryId
+ *         name: ticketId
  *         required: true
  *         schema:
  *           type: string
@@ -702,13 +702,13 @@ router.get(
  *         description: Internal server error.
  */
 router.get(
-  "/enquiries/corporate-launchpad/:enquiryId",
+  "/enquiries/corporate-launchpad/:ticketId",
   premiumManagementController.getCorporateLaunchpadEnquiryById
 );
 
 /**
  * @swagger
- * /api/v1/admin/premium-management/enquiries/corporate-launchpad/{enquiryId}/status:
+ * /api/v1/admin/premium-management/enquiries/corporate-launchpad/{ticketId}/status:
  *   patch:
  *     summary: Update Corporate Launchpad enquiry status
  *     description: Update the status of a Corporate Launchpad enquiry.
@@ -716,7 +716,7 @@ router.get(
  *       - Admin - Corporate Launchpad Management
  *     parameters:
  *       - in: path
- *         name: enquiryId
+ *         name: ticketId
  *         required: true
  *         schema:
  *           type: string
@@ -749,7 +749,7 @@ router.get(
  *         description: Internal server error.
  */
 router.patch(
-  "/enquiries/corporate-launchpad/:enquiryId/status",
+  "/enquiries/corporate-launchpad/:ticketId/status",
   validate(updateCorporateLaunchpadEnquiryStatusSchema),
   premiumManagementController.updateCorporateLaunchpadEnquiryStatus
 );
@@ -848,14 +848,14 @@ router.get(
 
 /**
  * @swagger
- * /api/v1/admin/premium-management/enquiries/contact-us/{enquiryId}:
+ * /api/v1/admin/premium-management/enquiries/contact-us/{ticketId}:
  *   get:
  *     summary: Get Contact Us enquiry details
  *     tags:
  *       - Admin - Contact Us Management
  *     parameters:
  *       - in: path
- *         name: enquiryId
+ *         name: ticketId
  *         required: true
  *         schema:
  *           type: string
@@ -866,20 +866,20 @@ router.get(
  *         description: Contact Us enquiry not found.
  */
 router.get(
-  "/enquiries/contact-us/:enquiryId",
+  "/enquiries/contact-us/:ticketId",
   premiumManagementController.getContactUsEnquiryById
 );
 
 /**
  * @swagger
- * /api/v1/admin/premium-management/enquiries/contact-us/{enquiryId}/status:
+ * /api/v1/admin/premium-management/enquiries/contact-us/{ticketId}/status:
  *   patch:
  *     summary: Update Contact Us enquiry status
  *     tags:
  *       - Admin - Contact Us Management
  *     parameters:
  *       - in: path
- *         name: enquiryId
+ *         name: ticketId
  *         required: true
  *         schema:
  *           type: string
@@ -904,7 +904,7 @@ router.get(
  *         description: Contact Us enquiry status updated successfully.
  */
 router.patch(
-  "/enquiries/contact-us/:enquiryId/status",
+  "/enquiries/contact-us/:ticketId/status",
   validate(updateEnquiryStatusSchema),
   premiumManagementController.updateContactUsEnquiryStatus
 );
