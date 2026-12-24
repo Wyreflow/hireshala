@@ -323,21 +323,6 @@ async function sendCandidateLoginOtp({ email }) {
       { suppressErrorToast: true },
     );
     return ApiResponseMessage.success(response.data);
-  } catch (err) {
-    return ApiResponseMessage.err(err);
-  }
-}
-
-async function sendCandidateLoginOtp({ email }) {
-  try {
-    const normalizedEmail =
-      typeof email === "string" ? email.trim().toLowerCase() : email;
-    const response = await API.post(
-      "/auth/candidate/login-otp/send",
-      { email: normalizedEmail },
-      { suppressErrorToast: true },
-    );
-    return ApiResponseMessage.success(response.data);
   } catch (error) {
     return ApiResponseMessage.err(error);
   }
