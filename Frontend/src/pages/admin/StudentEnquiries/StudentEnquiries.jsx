@@ -35,8 +35,9 @@ const mapBackendToEnquiry = (item, index) => {
   const isResolved = item.status === 'RESOLVED' || item.status === 'CLOSED';
   return {
     id: item._id || item.enquiryId || `enq-${index + 1}`,
+    statusId: item.ticketId || item.enquiryId || item._id,
     sNo: index + 1,
-    uniqueId: item.enquiryId || item._id || '—',
+    uniqueId: item.ticketId?.replace(/^#/, '') || '—',
     name: item.fullName || 'Anonymous',
     email: item.email || '—',
     mobile: item.whatsappNumber || '',
@@ -97,9 +98,9 @@ export default function ContactUsEnquiries() {
     const item = data.find((e) => e.id === id);
     const backendStatus = newStatus === 'Resolved' ? 'RESOLVED' : 'PENDING';
 
-    if (item?.uniqueId && item.uniqueId !== '—') {
+    if (item?.statusId) {
       try {
-        const res = await updateContactUsEnquiryStatus(item.uniqueId, backendStatus);
+        const res = await updateContactUsEnquiryStatus(item.statusId, backendStatus);
         if (res?.success) {
           toast.success(`Enquiry status updated to ${newStatus}`);
           return extractServerEnquiryRecord(res);
@@ -121,6 +122,7 @@ export default function ContactUsEnquiries() {
       key={moduleKey}
       initialData={data}
       categoryColumn={{ key: 'subject', label: 'Subject' }}
+      uniqueIdLabel="Ticket ID"
       exportFilename="contact_us_enquiries"
       searchPlaceholder="Search by name, ID, email or mobile..."
       onStatusChange={handleStatusChange}
