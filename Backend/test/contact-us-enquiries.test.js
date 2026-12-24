@@ -240,15 +240,15 @@ test("candidate contact-us submissions persist a generated ticket ID", async () 
   const originalFindExistingRequest = premiumEnquiryRepository.findExistingRequest;
   const originalCreateNeedHelpRequest = premiumEnquiryRepository.createNeedHelpRequest;
   const originalCounterUpdate = EnquiryCounter.findOneAndUpdate;
-  let createdEnquiry;
+  const createdEnquiries = [];
 
   premiumEnquiryRepository.findExistingRequest = async () => null;
   premiumEnquiryRepository.createNeedHelpRequest = async (data) => {
-    createdEnquiry = data;
+    createdEnquiries.push(data);
     return data;
   };
   EnquiryCounter.findOneAndUpdate = async (filter, update) => {
-    assert.equal(filter.program, "GENERAL");
+    assert.ok(["GENERAL", "PREMIUM_INTERNSHIP"].includes(filter.program));
     assert.deepEqual(update, { $inc: { sequence: 1 } });
     return { sequence: 1 };
   };
@@ -261,8 +261,20 @@ test("candidate contact-us submissions persist a generated ticket ID", async () 
       program: "GENERAL",
     });
 
-    assert.match(result.ticketId, /^#TK-\d{5}$/);
-    assert.equal(createdEnquiry.ticketId, result.ticketId);
+    const premiumResult = await premiumEnquiryService.createNeedHelpRequest({
+      fullName: "Asha Verma",
+      email: "asha@example.com",
+      whatsappNumber: "9876543210",
+      program: "PREMIUM_INTERNSHIP",
+    });
+
+    for (const enquiryResult of [result, premiumResult]) {
+      assert.match(enquiryResult.ticketId, /^#TK-\d{5}$/);
+    }
+    assert.deepEqual(
+      createdEnquiries.map((enquiry) => enquiry.ticketId),
+      [result.ticketId, premiumResult.ticketId]
+    );
   } finally {
     premiumEnquiryRepository.findExistingRequest = originalFindExistingRequest;
     premiumEnquiryRepository.createNeedHelpRequest = originalCreateNeedHelpRequest;

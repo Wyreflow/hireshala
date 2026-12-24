@@ -6,6 +6,7 @@ const premiumEnquirySchema = new mongoose.Schema(
     ticketId: {
       type: String,
       trim: true,
+      required: true,
     },
 
     enquiryId: {

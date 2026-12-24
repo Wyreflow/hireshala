@@ -51,7 +51,7 @@ const generateEnquiryId = async (program) => {
   return `${prefix}-${year}-${sequence}`;
 };
 
-const createGeneralEnquiry = async (data) => {
+const createEnquiryWithTicketId = async (data) => {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const ticketId = `#TK-${randomInt(10000, 100000)}`;
     try {
@@ -106,12 +106,7 @@ const createNeedHelpRequest = async (needHelpData) => {
     ...normalizedData,
     enquiryId,
   };
-  const enquiry =
-    normalizedData.program === "GENERAL"
-      ? await createGeneralEnquiry(enquiryData)
-      : await premiumEnquiry.createNeedHelpRequest(enquiryData);
-
-  return enquiry;
+  return createEnquiryWithTicketId(enquiryData);
 };
 
 export default {
