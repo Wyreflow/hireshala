@@ -55,6 +55,24 @@ describe("job role shown for an enrollment", () => {
     expect(student.jobRole).toBe("—");
     expect(student.jobRole).not.toBe("Software Developer");
   });
+
+  it("maps candidateType, qualification, careerDomain into jobRole, and joiningAvailability from registration selections", () => {
+    const student = mapBackendToStudent(
+      row({
+        selectedCandidateType: "College Student",
+        selectedQualification: "B.Tech / B.E.",
+        selectedCareerDomain: "AI & Machine Learning",
+        selectedJoiningAvailability: "Within 15 Days",
+        candidate: { preferences: { preferredJobRole: "Finance" } },
+      })
+    );
+
+    expect(student.candidateType).toBe("College Student");
+    expect(student.qualification).toBe("B.Tech / B.E.");
+    expect(student.careerDomain).toBe("AI & Machine Learning");
+    expect(student.jobRole).toBe("AI & Machine Learning");
+    expect(student.joiningAvailability).toBe("Within 15 Days");
+  });
 });
 
 describe("the rest of the enrollment row still works alongside it", () => {

@@ -213,10 +213,17 @@ export const mapBackendToStudent = (item, idx = 0) => {
   const initials = `${firstName[0] || ""}${lastName[0] || ""}`.toUpperCase() || "C";
   const email = item.email || item.candidate?.email || item.user?.email || "—";
   const phone = item.candidate?.personal?.contactNumber || item.phone || "—";
-  // The profile the candidate chose when registering. Older enrollments that never
-  // saved one fall back to the career preference they filled in, else a dash.
+  // The profile or career domain the candidate chose when registering. Older enrollments
+  // that never saved one fall back to the career preference they filled in, else a dash.
+  const careerDomain =
+    item.selectedCareerDomain ||
+    item.application?.selectedCareerDomain ||
+    item.application?.careerPreferences?.preferredCareerDomain ||
+    "—";
   const jobRole =
     item.selectedProfile ||
+    item.selectedCareerDomain ||
+    item.application?.selectedCareerDomain ||
     item.jobRole ||
     item.application?.careerPreferences?.preferredJobRole ||
     item.candidate?.preferences?.preferredJobRole ||
@@ -338,14 +345,27 @@ export const mapBackendToStudent = (item, idx = 0) => {
 
   const highestEdu = item.candidate?.academics?.highestEducation || {};
   const branchParts = [highestEdu.course, highestEdu.specialization].filter(Boolean).join(" ");
-  const branchQualification = branchParts
+  const fallbackQualification = branchParts
     ? `${branchParts}${highestEdu.passingYear ? ` (${highestEdu.passingYear})` : ""}`
     : highestEdu.college || "—";
+  const qualification =
+    item.selectedQualification ||
+    item.application?.selectedQualification ||
+    fallbackQualification;
+  const branchQualification = qualification;
 
   const candidateType =
+    item.selectedCandidateType ||
+    item.application?.selectedCandidateType ||
     item.candidate?.personal?.candidateType ||
     item.candidateType ||
     (item.candidate?.experience?.isExperienced ? "Experienced" : "Fresher");
+
+  const joiningAvailability =
+    item.selectedJoiningAvailability ||
+    item.application?.selectedJoiningAvailability ||
+    item.application?.careerPreferences?.availabilityToJoin ||
+    "—";
 
   return {
     id: item._id || item.enrollmentId || idx + 1,
@@ -367,6 +387,9 @@ export const mapBackendToStudent = (item, idx = 0) => {
     phone,
     jobRole,
     candidateType,
+    qualification,
+    careerDomain,
+    joiningAvailability,
     branchQualification,
     workModeLocation: formatWorkModeLocation(item),
     registrationDate,

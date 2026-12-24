@@ -54,11 +54,19 @@ const programData = {
   price: 120000,
   registrationCharge: 1000,
   programDuration: 12,
+  deploymentCommitment: 60,
   description: "A 12-month career bootcamp with guaranteed deployment.",
-  candidateType: "Student / Fresher / Experienced",
   profiles: [
-    { profileName: "Full-Stack Software Engineer", locationAndWorkmode: "Hybrid, On-site | Bengaluru, Pune", description: "Build web products end to end." },
-    { profileName: "Backend & Cloud Engineer", locationAndWorkmode: "On-site | Bengaluru, Hyderabad", description: "Scalable APIs and cloud deployment." },
+    {
+      profileName: "Full-Stack Software Engineer",
+      locationAndWorkmode: "Hybrid, On-site | Bengaluru, Pune",
+      description: "Build web products end to end.",
+    },
+    {
+      profileName: "Backend & Cloud Engineer",
+      locationAndWorkmode: "On-site | Bengaluru, Hyderabad",
+      description: "Scalable APIs and cloud deployment.",
+    },
   ],
 };
 const quoteResponse = {
@@ -95,10 +103,12 @@ const setupRazorpay = () => {
 
 const fillValidForm = () => {
   fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "Test User" } });
-  fireEvent.change(screen.getByLabelText(/mobile no/i), { target: { value: "9876543210" } });
-  fireEvent.change(screen.getByLabelText(/email id/i), { target: { value: "test@example.com" } });
-  fireEvent.change(screen.getByLabelText(/candidate type/i), { target: { value: "Student" } });
-  fireEvent.change(screen.getByLabelText(/^profile/i), { target: { value: "Backend & Cloud Engineer" } });
+  fireEvent.change(screen.getByLabelText(/mobile number/i), { target: { value: "9876543210" } });
+  fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "test@example.com" } });
+  fireEvent.change(screen.getByLabelText(/candidate type/i), { target: { value: "College Student" } });
+  fireEvent.change(screen.getByLabelText(/qualification \/ course/i), { target: { value: "B.Tech / B.E." } });
+  fireEvent.change(screen.getByLabelText(/preferred career domain/i), { target: { value: "Backend & Cloud Engineer" } });
+  fireEvent.change(screen.getByLabelText(/when can you start/i), { target: { value: "Immediately" } });
   fireEvent.click(screen.getByRole("checkbox"));
 };
 
@@ -130,18 +140,24 @@ describe("CorporateRegistrationModal", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows the registration fee now and the remaining fee later", () => {
+  it("renders the updated registration form without the H brand logo mark", () => {
     renderModal();
-    expect(screen.getByRole("heading", { name: /corporate launchpad/i })).toBeInTheDocument();
+    expect(screen.getByText(/corporate launchpad · registration/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /start your corporate career journey/i })).toBeInTheDocument();
+    expect(screen.getByText("Personal & Career Details")).toBeInTheDocument();
+    expect(screen.getByText("Program Fee Summary")).toBeInTheDocument();
+    expect(screen.getByText("60-Day Deployment Commitment")).toBeInTheDocument();
     expect(screen.getAllByText(/₹1,000/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Adjusted against ₹1,20,000/)).toBeInTheDocument();
-    expect(screen.getByText(/Remaining Fee: ₹1,19,000/)).toBeInTheDocument();
+    expect(screen.getByText("₹1,20,000")).toBeInTheDocument();
+    expect(screen.getByText("− ₹1,000")).toBeInTheDocument();
+    expect(screen.getByText("₹1,19,000")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /proceed to pay/i })).toBeInTheDocument();
+    expect(screen.queryByText("H")).not.toBeInTheDocument();
   });
 
   it("uses the server quote when no program data is given", async () => {
     render(<CorporateRegistrationModal isOpen onClose={vi.fn()} />);
-    expect(await screen.findByText(/Remaining Fee: ₹1,19,000/)).toBeInTheDocument();
+    expect(await screen.findByText("₹1,19,000")).toBeInTheDocument();
     expect(mocks.getQuote).toHaveBeenCalled();
   });
 
@@ -149,7 +165,7 @@ describe("CorporateRegistrationModal", () => {
     mocks.getQuote.mockRejectedValueOnce(new Error("offline"));
     renderModal();
 
-    expect(await screen.findByText(/Registration charge: ₹1,000/)).toBeInTheDocument();
+    expect(await screen.findByText("₹1,19,000")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /proceed to pay ₹1,000/i })).toBeEnabled();
   });
 
@@ -192,7 +208,7 @@ describe("CorporateRegistrationModal", () => {
     };
     renderModal();
     expect(screen.getByLabelText(/full name/i)).toHaveValue("Prefilled Name");
-    expect(screen.getByLabelText(/email id/i)).toHaveValue("prefilled@example.com");
+    expect(screen.getByLabelText(/email address/i)).toHaveValue("prefilled@example.com");
   });
 
   it("locks page scroll while open and restores it on unmount", () => {
@@ -202,14 +218,16 @@ describe("CorporateRegistrationModal", () => {
     expect(document.body.style.overflow).toBe("");
   });
 
-  it("shows validation errors and does not start payment when the form is empty", () => {
+  it("shows validation errors for all required fields when empty", () => {
     renderModal();
     clickProceed();
     expect(screen.getByText("Please enter your full name (minimum 2 characters).")).toBeInTheDocument();
     expect(screen.getByText("Please enter a valid 10-digit Indian mobile number.")).toBeInTheDocument();
     expect(screen.getByText("Please enter a valid email address.")).toBeInTheDocument();
     expect(screen.getByText("Please select your candidate type.")).toBeInTheDocument();
-    expect(screen.getByText("Please select a profile to continue.")).toBeInTheDocument();
+    expect(screen.getByText("Please select your qualification or course.")).toBeInTheDocument();
+    expect(screen.getByText("Please select your preferred career domain.")).toBeInTheDocument();
+    expect(screen.getByText("Please select when you can start.")).toBeInTheDocument();
     expect(screen.getByText("Please accept the Terms & Conditions to proceed.")).toBeInTheDocument();
     expect(mocks.createOrder).not.toHaveBeenCalled();
   });
@@ -217,7 +235,7 @@ describe("CorporateRegistrationModal", () => {
   it("rejects an invalid email", () => {
     renderModal();
     fillValidForm();
-    fireEvent.change(screen.getByLabelText(/email id/i), { target: { value: "bad@" } });
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "bad@" } });
     clickProceed();
     expect(screen.getByText("Please enter a valid email address.")).toBeInTheDocument();
     expect(mocks.createOrder).not.toHaveBeenCalled();
@@ -226,97 +244,83 @@ describe("CorporateRegistrationModal", () => {
   it("keeps only digits in the mobile field and clears errors when typing", () => {
     renderModal();
     clickProceed();
-    const mobile = screen.getByLabelText(/mobile no/i);
+    const mobile = screen.getByLabelText(/mobile number/i);
     fireEvent.change(mobile, { target: { value: "98765abc43210" } });
     expect(mobile).toHaveValue("9876543210");
     expect(screen.queryByText("Please enter a valid 10-digit Indian mobile number.")).not.toBeInTheDocument();
   });
 
-  it("shows profile details when a profile is selected", () => {
+  it("renders the exact dropdown options for the new fields", () => {
     renderModal();
-    fireEvent.change(screen.getByLabelText(/^profile/i), { target: { value: "Backend & Cloud Engineer" } });
-    expect(screen.getByRole("heading", { name: "Backend & Cloud Engineer" })).toBeInTheDocument();
-    expect(screen.getByText("12 Months")).toBeInTheDocument();
-    expect(screen.getByText("On-site")).toBeInTheDocument();
-    expect(screen.getByText("Bengaluru, Hyderabad")).toBeInTheDocument();
-    expect(screen.getByText("Scalable APIs and cloud deployment.")).toBeInTheDocument();
-    expect(screen.queryByText("Build web products end to end.")).not.toBeInTheDocument();
-    expect(screen.queryByText(/A 12-month career bootcamp/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Eligible:/)).toBeInTheDocument();
-  });
-
-  it("shows no description when the admin did not write one for that profile", () => {
-    renderModal({
-      programData: { ...programData, profiles: [{ profileName: "Data Science", locationAndWorkmode: "Remote | Pan India" }] },
-    });
-    fireEvent.change(screen.getByLabelText(/^profile/i), { target: { value: "Data Science" } });
-
-    expect(screen.getByRole("heading", { name: "Data Science" })).toBeInTheDocument();
-    expect(screen.queryByText(/A 12-month career bootcamp/)).not.toBeInTheDocument();
-  });
-
-  it("offers exactly the profiles the admin has set up", () => {
-    renderModal({
-      programData: {
-        ...programData,
-        profiles: [
-          { profileName: "Data Science", locationAndWorkmode: "Remote | Pan India" },
-          { profileName: "  ", locationAndWorkmode: "ignored: no name" },
-          { profileName: "Cloud & DevOps", locationAndWorkmode: "" },
-        ],
-      },
-    });
-
-    const options = Array.from(screen.getByLabelText(/^profile/i).querySelectorAll("option")).map((o) => o.textContent);
-    expect(options).toEqual([
-      "Choose a Corporate Launchpad profile to view deployment details",
-      "Data Science",
-      "Cloud & DevOps",
+    const candidateOptions = Array.from(screen.getByLabelText(/candidate type/i).querySelectorAll("option")).map((o) => o.textContent);
+    expect(candidateOptions).toEqual([
+      "Select candidate type",
+      "College Student",
+      "Recent Graduate",
+      "Fresher",
+      "Working Professional",
     ]);
-    expect(screen.queryByRole("option", { name: "Full-Stack Software Engineer" })).not.toBeInTheDocument();
+
+    const qualOptions = Array.from(screen.getByLabelText(/qualification \/ course/i).querySelectorAll("option")).map((o) => o.textContent);
+    expect(qualOptions).toContain("B.Tech / B.E.");
+    expect(qualOptions).toContain("MCA");
+    expect(qualOptions).toContain("Diploma");
+
+    const domainOptions = Array.from(screen.getByLabelText(/preferred career domain/i).querySelectorAll("option")).map((o) => o.textContent);
+    expect(domainOptions).toEqual([
+      "Select your preferred domain",
+      "Full-Stack Software Engineer",
+      "Backend & Cloud Engineer",
+    ]);
+
+    const startOptions = Array.from(screen.getByLabelText(/when can you start/i).querySelectorAll("option")).map((o) => o.textContent);
+    expect(startOptions).toEqual([
+      "Select your availability",
+      "Immediately",
+      "Within 15 Days",
+      "Within 1 Month",
+      "Within 2 Months",
+      "Within 3 Months",
+      "After 3 Months",
+    ]);
   });
 
-  it("does not offer a profile the admin has set inactive", () => {
+  it("populates Preferred Career Domain only from active Corporate Launchpad Profiles and shows deployment details", () => {
     renderModal({
       programData: {
         ...programData,
         profiles: [
-          { profileName: "Data Science", locationAndWorkmode: "Remote | Pan India" },
-          { profileName: "Hidden Role", locationAndWorkmode: "Remote | Pan India", isActive: false },
+          {
+            profileName: "Data Science",
+            locationAndWorkmode: "Remote | Pan India",
+            description: "Applied ML and analytics.",
+          },
+          {
+            profileName: "Hidden Role",
+            locationAndWorkmode: "Remote | Pan India",
+            isActive: false,
+          },
         ],
       },
     });
 
-    expect(screen.getByRole("option", { name: "Data Science" })).toBeInTheDocument();
+    const domainOptions = Array.from(screen.getByLabelText(/preferred career domain/i).querySelectorAll("option")).map((o) => o.textContent);
+    expect(domainOptions).toEqual(["Select your preferred domain", "Data Science"]);
     expect(screen.queryByRole("option", { name: "Hidden Role" })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/preferred career domain/i), { target: { value: "Data Science" } });
+    expect(screen.getByRole("heading", { name: "Data Science" })).toBeInTheDocument();
+    expect(screen.getByText("12 Months")).toBeInTheDocument();
+    expect(screen.getByText("Remote")).toBeInTheDocument();
+    expect(screen.getByText("Pan India")).toBeInTheDocument();
+    expect(screen.getByText("Applied ML and analytics.")).toBeInTheDocument();
   });
 
-  it("builds the candidate type choices from the admin's text", () => {
-    renderModal({ programData: { ...programData, candidateType: "Student / Fresher" } });
-
-    const options = Array.from(screen.getByLabelText(/candidate type/i).querySelectorAll("option")).map((o) => o.textContent);
-    expect(options).toEqual(["Select candidate type", "Student", "Fresher"]);
-  });
-
-  it("falls back to Student, Fresher and Experienced when no candidate type is set", () => {
-    renderModal({ programData: { ...programData, candidateType: "" } });
-
-    const options = Array.from(screen.getByLabelText(/candidate type/i).querySelectorAll("option")).map((o) => o.textContent);
-    expect(options).toEqual(["Select candidate type", "Student", "Fresher", "Experienced"]);
-  });
-
-  it("does not ask for a profile when the admin has not added any", () => {
+  it("does not ask for Preferred Career Domain when no active profiles exist", () => {
     renderModal({ programData: { ...programData, profiles: [] } });
-
-    expect(screen.queryByLabelText(/^profile/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/preferred career domain/i)).not.toBeInTheDocument();
     clickProceed();
-    expect(screen.queryByText("Please select a profile to continue.")).not.toBeInTheDocument();
-  });
-
-  it("asks for a profile when the admin has added some", () => {
-    renderModal();
-    clickProceed();
-    expect(screen.getByText("Please select a profile to continue.")).toBeInTheDocument();
+    expect(screen.queryByText("Please select your preferred career domain.")).not.toBeInTheDocument();
   });
 
   it("closes with the Close button, Cancel button, backdrop and Escape key", () => {
@@ -329,7 +333,7 @@ describe("CorporateRegistrationModal", () => {
     expect(onClose).toHaveBeenCalledTimes(4);
   });
 
-  it("sends the chosen profile and candidate type with the payment order", async () => {
+  it("sends profile, candidateType, qualification, careerDomain, and joiningAvailability with the payment order", async () => {
     setupRazorpay();
     renderModal();
     fillValidForm();
@@ -338,7 +342,10 @@ describe("CorporateRegistrationModal", () => {
     await waitFor(() => expect(mocks.createOrder).toHaveBeenCalledTimes(1));
     expect(mocks.createOrder).toHaveBeenCalledWith({
       profile: "Backend & Cloud Engineer",
-      candidateType: "Student",
+      candidateType: "College Student",
+      qualification: "B.Tech / B.E.",
+      careerDomain: "Backend & Cloud Engineer",
+      joiningAvailability: "Immediately",
     });
   });
 

@@ -37,8 +37,10 @@ const sampleStudentDue = {
   name: "Kisan Sonawane",
   email: "kisansonawane700@gmail.com",
   phone: "9307342318",
-  jobRole: "Software Developer",
-  candidateType: "Fresher",
+  jobRole: "AI & Machine Learning",
+  candidateType: "College Student",
+  qualification: "B.Tech / B.E.",
+  joiningAvailability: "Within 15 Days",
   branchQualification: "B.E. IT (2025)",
   workModeLocation: "On-site — Pune",
   registrationDate: "26 Nov 2026",
@@ -107,6 +109,15 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     expect(screen.getByText("Payment Details")).toBeInTheDocument();
+    expect(screen.getByText("Job Role")).toBeInTheDocument();
+    expect(screen.getByText("Candidate Type")).toBeInTheDocument();
+    expect(screen.getByText("Qualification / Course")).toBeInTheDocument();
+    expect(screen.getByText("Joining Availability")).toBeInTheDocument();
+    expect(screen.getByText("College Student")).toBeInTheDocument();
+    expect(screen.getByText("B.Tech / B.E.")).toBeInTheDocument();
+    expect(screen.getByText("AI & Machine Learning")).toBeInTheDocument();
+    expect(screen.getByText("Within 15 Days")).toBeInTheDocument();
+    expect(screen.queryByText("Preferred Career Domain")).not.toBeInTheDocument();
     expect(screen.getByText("Last Payment & Date")).toBeInTheDocument();
     expect(screen.getByText("Last Payment Transaction ID")).toBeInTheDocument();
     expect(screen.getByText("Payment Mode")).toBeInTheDocument();
@@ -167,6 +178,13 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     expect(screen.getByText("Student & Enrollment Details")).toBeInTheDocument();
+    expect(screen.getByText("Qualification / Course")).toBeInTheDocument();
+    expect(screen.getByText("Applied Job Role")).toBeInTheDocument();
+    expect(screen.getByText("Joining Availability")).toBeInTheDocument();
+    expect(screen.getByText("B.Tech / B.E.")).toBeInTheDocument();
+    expect(screen.getAllByText(/AI & Machine Learning/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Within 15 Days")).toBeInTheDocument();
+    expect(screen.queryByText("Preferred Career Domain")).not.toBeInTheDocument();
     expect(screen.getByText("Approval & Lifecycle Action Bar")).toBeInTheDocument();
     expect(screen.getByText("Fee Summary & Record Offline Payment")).toBeInTheDocument();
     expect(screen.getByText("Last Payment & Date")).toBeInTheDocument();
