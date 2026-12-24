@@ -39,6 +39,12 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
         Pending
       </button>
       <button
+        data-testid="status-change-closed-btn"
+        onClick={() => props.onStatusChange && props.onStatusChange(props.initialData?.[0]?.id, 'Closed')}
+      >
+        Close
+      </button>
+      <button
         data-testid="status-change-invalid-btn"
         onClick={() => props.onStatusChange && props.onStatusChange('non-existent-id', 'Resolved')}
       >
@@ -68,6 +74,31 @@ const mockApiResponse = (enquiries = []) => ({
   success: true,
   data: { data: { enquiries } },
 });
+
+const mockStatusEnquiry = {
+  _id: 'enq-001',
+  enquiryId: 'ENQ12345',
+  ticketId: '#TK-12345',
+  fullName: 'John Doe',
+  status: 'PENDING',
+};
+
+const renderStatusChange = async ({ updateError } = {}) => {
+  getContactUsEnquiries.mockResolvedValueOnce(
+    mockApiResponse([mockStatusEnquiry])
+  );
+  if (updateError) {
+    updateContactUsEnquiryStatus.mockRejectedValueOnce(updateError);
+  } else {
+    updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
+  }
+
+  render(<ContactUsEnquiries />);
+
+  await waitFor(() => {
+    expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
+  });
+};
 
 describe('ContactUsEnquiries Component', () => {
   beforeEach(() => {
@@ -201,8 +232,8 @@ describe('ContactUsEnquiries Component', () => {
       expect(screen.getByTestId('rawDate-enq-001').textContent).toBe('2026-05-15');
       expect(screen.getByTestId('desc-enq-001').textContent).toBe('Need details about course');
 
-      // Record 2 (Closed -> Resolved, 00 hours -> 12 AM)
-      expect(screen.getByTestId('status-enq-002').textContent).toBe('Resolved');
+      // Closed remains distinct from Resolved when reloaded from the API.
+      expect(screen.getByTestId('status-enq-002').textContent).toBe('Closed');
 
       // Record 3 (Fallbacks: Anonymous, —, General Inquiry, Invalid date fallback)
       expect(screen.getByTestId('name-enq-003').textContent).toBe('Anonymous');
@@ -220,27 +251,8 @@ describe('ContactUsEnquiries Component', () => {
   });
 
   describe('D. Status Change Handler', () => {
-    const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          ticketId: '#TK-12345',
-          fullName: 'John Doe',
-          status: 'RESOLVED',
-        },
-      ];
     it('updates enquiry status to RESOLVED and shows success toast', async () => {
-
-      getContactUsEnquiries.mockResolvedValueOnce(
-        mockApiResponse(mockEnquiries)
-      );
-      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange();
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
 
@@ -251,17 +263,7 @@ describe('ContactUsEnquiries Component', () => {
     });
 
     it('updates enquiry status to PENDING when requested', async () => {
-
-      getContactUsEnquiries.mockResolvedValueOnce(
-        mockApiResponse(mockEnquiries)
-      );
-      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange();
 
       fireEvent.click(screen.getByTestId('status-change-pending-btn'));
 
@@ -269,29 +271,20 @@ describe('ContactUsEnquiries Component', () => {
         expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'PENDING');
       });
     });
+    it('sends CLOSED when the admin closes an enquiry', async () => {
+      await renderStatusChange();
+
+      fireEvent.click(screen.getByTestId('status-change-closed-btn'));
+
+      await waitFor(() => {
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'CLOSED');
+        expect(toast.success).toHaveBeenCalledWith('Enquiry status updated to Closed');
+      });
+    });
 
     it('handles status change errors gracefully', async () => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          ticketId: '#TK-12345',
-          fullName: 'John Doe',
-          status: 'PENDING',
-        },
-      ];
-
-      getContactUsEnquiries.mockResolvedValueOnce(
-        mockApiResponse(mockEnquiries)
-      );
-      updateContactUsEnquiryStatus.mockRejectedValueOnce(new Error('Update failed'));
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange({ updateError: new Error('Update failed') });
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
 
