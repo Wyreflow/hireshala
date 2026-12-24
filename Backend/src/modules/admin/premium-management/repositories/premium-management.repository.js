@@ -243,7 +243,7 @@ const findAllEnquiriesForExport = async (program) => {
 /* Corporate Launchpad "Help & Enquiry" form submissions (their own collection). */
 
 const LAUNCHPAD_HELP_FIELDS =
-  "fullName email mobileNumber topic question status createdAt updatedAt resolvedAt";
+  "fullName email mobileNumber city college qualification academicStatus passingYear careerDomain workMode preferredLocation experienceLevel skills joiningAvailability programCommitment topic question contactMethod callbackTime consentAccepted status createdAt updatedAt resolvedAt";
 
 const findLaunchpadHelpEnquiries = async ({
   limit = 100,

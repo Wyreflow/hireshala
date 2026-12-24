@@ -14,6 +14,12 @@ const helpRecord = (over = {}) => ({
   fullName: "Asha",
   email: "asha@example.com",
   mobileNumber: "9876543210",
+  city: "Bengaluru",
+  college: "RV College",
+  qualification: "B.Tech / B.E.",
+  careerDomain: "Software Development",
+  contactMethod: "WhatsApp",
+  consentAccepted: true,
   topic: "REFUND_POLICY",
   question: "How does the refund work?",
   status: "NEW",
@@ -157,7 +163,11 @@ test("the export includes both, with the mobile number and the question", async 
   );
 
   assert.match(csv, /Mobile Number/);
+  assert.match(csv, /Current City/);
+  assert.match(csv, /College \/ University/);
   assert.match(csv, /Asha/);
+  assert.match(csv, /Bengaluru/);
+  assert.match(csv, /RV College/);
   assert.match(csv, /9876543210/);
   assert.match(csv, /Ravi/);
   assert.match(csv, /Tell me more/);
