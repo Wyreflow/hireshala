@@ -44,8 +44,6 @@ import managedHiringRoutes from "./modules/managedHiring/index.js";
 
 import { setupSwagger } from "./config/swagger.config.js";
 
-import "./cron/listingExpiry.cron.js";
-
 const app = express();
 
 /* ===========================
