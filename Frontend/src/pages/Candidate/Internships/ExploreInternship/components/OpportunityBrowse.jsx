@@ -430,6 +430,8 @@ export default function OpportunityBrowse({
       (entry) => String(entry._id || entry.id || entry.slug) === idStr
     );
 
+    let isMounted = true;
+
     if (inCurrentItems) {
       const isJobItem = checkIsJob(inCurrentItems);
       const isManaged = isManagedOpportunity(inCurrentItems);
@@ -440,11 +442,10 @@ export default function OpportunityBrowse({
           return;
         }
         const targetType = isJobItem ? "job" : "internship";
-        let active = true;
         void Promise.resolve().then(() => {
-          if (!active) return;
+          if (!isMounted) return;
           setDetailedItem((prev) => {
-            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
+            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.aboutRole || prev.skills?.length > 0)) {
               return prev;
             }
             return isJobItem
@@ -454,10 +455,10 @@ export default function OpportunityBrowse({
         });
         if (!location.pathname.includes(`/premium-opportunities/${targetType}/${idStr}`)) {
           navigate(`/student/premium-opportunities/${targetType}/${idStr}`, { replace: true });
+          return () => {
+            isMounted = false;
+          };
         }
-        return () => {
-          active = false;
-        };
       } else if (isManaged) {
         navigate(`/student/premium-opportunities/${isJobItem ? "job" : "internship"}/${idStr}`, { replace: true });
         return;
@@ -468,11 +469,10 @@ export default function OpportunityBrowse({
         navigate(`/student/opportunities/internship/${idStr}`, { replace: true });
         return;
       } else {
-        let active = true;
         void Promise.resolve().then(() => {
-          if (!active) return;
+          if (!isMounted) return;
           setDetailedItem((prev) => {
-            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
+            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.aboutRole || prev.skills?.length > 0)) {
               return prev;
             }
             return isJobItem
@@ -480,16 +480,15 @@ export default function OpportunityBrowse({
               : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
           });
         });
-        return () => {
-          active = false;
-        };
       }
     }
 
     const isHexId = /^[0-9a-fA-F]{24}$/.test(idStr);
-    if (!isHexId) return;
-
-    let isMounted = true;
+    if (!isHexId) {
+      return () => {
+        isMounted = false;
+      };
+    }
 
     const handleResolvedItem = (item, isJob) => {
       if (!isMounted) return;

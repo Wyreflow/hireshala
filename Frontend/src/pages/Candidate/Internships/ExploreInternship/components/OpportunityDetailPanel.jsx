@@ -626,30 +626,6 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           }
         </div>
 
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-              <Info className="w-4 h-4 stroke-[2]" />
-            </div>
-            <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
-          </div>
-          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
-            <p className="min-w-0 wrap-anywhere">{companyDescription || "Not specified by company."}</p>
-            <p className="min-w-0 wrap-anywhere"><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
-            <p className="min-w-0 wrap-anywhere">
-              <span className="font-semibold">Website: </span>
-              {(() => {
-                const safeWebsite = safeExternalUrl(companyWebsite);
-                return safeWebsite ? (
-                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline wrap-anywhere break-all">{companyWebsite}</a>
-                ) : (
-                  companyWebsite || "Not specified by company"
-                );
-              })()}
-            </p>
-          </div>
-        </div>
-
         {missingDetailLabels.length > 0 && (
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-600">
             <span className="font-semibold text-slate-800">Not specified by company: </span>
@@ -885,6 +861,30 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
             </div>
           )
         }
+
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
+          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+              <Info className="w-4 h-4 stroke-[2]" />
+            </div>
+            <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
+          </div>
+          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+            <p className="min-w-0 wrap-anywhere">{companyDescription || "Not specified by company."}</p>
+            <p className="min-w-0 wrap-anywhere"><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
+            <p className="min-w-0 wrap-anywhere">
+              <span className="font-semibold">Website: </span>
+              {(() => {
+                const safeWebsite = safeExternalUrl(companyWebsite);
+                return safeWebsite ? (
+                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline wrap-anywhere break-all">{companyWebsite}</a>
+                ) : (
+                  companyWebsite || "Not specified by company"
+                );
+              })()}
+            </p>
+          </div>
+        </div>
       </div >
 
       {/* Modals */}

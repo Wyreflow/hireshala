@@ -173,10 +173,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
   const datePosted = opp.datePosted || opp.postedDate || opp.postDate || "Recently";
   const applicationEnd = opp.applicationDeadline || opp.deadline || opp.applicationEndDate || "N/A";
 
-  const defaultAboutRole = isJob
-    ? "Join our team to build scalable, high-quality software products."
-    : "Join our team for an exciting internship experience.";
-  const aboutRole = opp.aboutTheRole || opp.about || opp.description || opp.aboutRole || defaultAboutRole;
+  const aboutRole = opp.aboutTheRole || opp.about || opp.description || opp.aboutRole || "";
 
   // Safe list normalizer using formatArrayText
   const toList = (val, defaultList = []) => {
@@ -187,36 +184,22 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
   const responsibilities = toList(
     opp.roleResponsibilities || opp.rolesAndResponsibilities || opp.responsibilities,
-    [
-      "Collaborate with developers and product teams to build impactful solutions.",
-      "Write clean, efficient, and maintainable code under guidance.",
-      "Assist in designing, developing, testing, and deploying software applications."
-    ]
+    []
   );
 
   const requirements = toList(
     opp.requirements || opp.qualifications || opp.skills,
-    [
-      "Basics of Data Structures & Algorithms",
-      "Proficiency in JavaScript / Java / Python or C++",
-      "Strong problem-solving & analytical skills"
-    ]
+    []
   );
 
   const preferredQualifications = toList(
     opp.preferredQualifications || opp.preferredQualification || opp.preferred,
-    [
-      "Understanding of OOPs concepts and databases",
-      "Interest in emerging technologies and product development."
-    ]
+    []
   );
 
   const eligibility = toList(
     opp.eligibility,
-    [
-      "Open to freshers and early-career engineers.",
-      "Available for full-time commitment."
-    ]
+    []
   );
 
   // Internship perks
