@@ -89,7 +89,7 @@ describe("candidate-management service", () => {
     expect(apiMocks.post).toHaveBeenCalledWith(
       "/uploads/cloudinary",
       expect.any(FormData),
-      { headers: { "Content-Type": "multipart/form-data" } }
+      { headers: { "Content-Type": "multipart/form-data" }, skipToast: true }
     );
     expect(res.success).toBe(true);
   });
@@ -106,7 +106,7 @@ describe("candidate-management service", () => {
     const res = await fetchStudentResumeBlob("cand-1");
     expect(apiMocks.get).toHaveBeenCalledWith(
       "/admin/candidate-management/students/cand-1/resume",
-      { responseType: "blob" }
+      { responseType: "blob", skipToast: true }
     );
     expect(res.success).toBe(true);
     expect(res.data.blob).toBe(blob);
@@ -331,14 +331,21 @@ describe("CandidateViewModal", () => {
     expect(screen.getByText("APP-26-01")).toBeInTheDocument();
   });
 
-  it("uploads and replaces resume file via Cloudinary and opens View Resume securely", async () => {
-    const newUrl = "https://res.cloudinary.com/demo/image/upload/v2/hireshala/new_resume.pdf";
-    apiMocks.post.mockResolvedValueOnce({
-      data: { success: true, data: { url: newUrl, fileName: "new_resume.pdf" } },
-    });
-    apiMocks.patch.mockResolvedValueOnce({
-      data: { success: true, data: { _id: "cand-1", resume: { url: newUrl } } },
-    });
+  it("opens inline URL form on Replace without file picker and saves valid Google Docs, Drive, and PDF URLs", async () => {
+    const driveUrl = "https://drive.google.com/file/d/abc123def456/view";
+    const docsUrl = "https://docs.google.com/document/d/doc123def456/edit";
+    const pdfUrl = "https://res.cloudinary.com/demo/raw/upload/v2/hireshala/new_resume.pdf";
+
+    apiMocks.patch
+      .mockResolvedValueOnce({
+        data: { success: true, data: { _id: "cand-1", resume: { url: driveUrl } } },
+      })
+      .mockResolvedValueOnce({
+        data: { success: true, data: { _id: "cand-1", resume: { url: docsUrl } } },
+      })
+      .mockResolvedValueOnce({
+        data: { success: true, data: { _id: "cand-1", resume: { url: pdfUrl } } },
+      });
 
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:resume-preview");
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
@@ -346,26 +353,50 @@ describe("CandidateViewModal", () => {
     render(<CandidateViewModal user={baseStudent} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Work Experience & Resume" }));
 
-    const fileInput = screen.getByLabelText("Upload resume file");
-    const inputClickSpy = vi.spyOn(fileInput, "click").mockImplementation(() => {});
+    // Replace shows URL input, Save, and Cancel — never a file input or Upload File button
     fireEvent.click(screen.getByRole("button", { name: /replace/i }));
-    expect(inputClickSpy).toHaveBeenCalledTimes(1);
-    const file = new File(["pdf"], "new_resume.pdf", { type: "application/pdf" });
-    fireEvent.change(fileInput, { target: { files: [file] } });
+    expect(screen.queryByLabelText("Upload resume file")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Upload File/i })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Resume URL")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^save$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^cancel$/i })).toBeInTheDocument();
 
+    // Save Google Drive link
+    fireEvent.change(screen.getByLabelText("Resume URL"), { target: { value: driveUrl } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => {
-      expect(apiMocks.post).toHaveBeenCalledWith(
-        "/uploads/cloudinary",
-        expect.any(FormData),
-        { headers: { "Content-Type": "multipart/form-data" } }
-      );
       expect(apiMocks.patch).toHaveBeenCalledWith(
         "/admin/candidate-management/students/cand-1",
-        { resumeUrl: newUrl }
+        { resumeUrl: driveUrl }
       );
     });
+    expect(apiMocks.post).not.toHaveBeenCalled();
+    expect(await screen.findByText("Google Drive Resume")).toBeInTheDocument();
 
-    // View Resume fetches authenticated blob
+    // Save Google Docs link
+    fireEvent.click(screen.getByRole("button", { name: /replace/i }));
+    fireEvent.change(screen.getByLabelText("Resume URL"), { target: { value: docsUrl } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => {
+      expect(apiMocks.patch).toHaveBeenCalledWith(
+        "/admin/candidate-management/students/cand-1",
+        { resumeUrl: docsUrl }
+      );
+    });
+    expect(await screen.findByText("Google Docs Resume")).toBeInTheDocument();
+
+    // Save direct PDF URL and verify View Resume uses backend blob endpoint
+    fireEvent.click(screen.getByRole("button", { name: /replace/i }));
+    fireEvent.change(screen.getByLabelText("Resume URL"), { target: { value: pdfUrl } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => {
+      expect(apiMocks.patch).toHaveBeenCalledWith(
+        "/admin/candidate-management/students/cand-1",
+        { resumeUrl: pdfUrl }
+      );
+    });
+    expect(await screen.findByText("new_resume.pdf")).toBeInTheDocument();
+
     apiMocks.get.mockResolvedValueOnce({
       data: new Blob(["%PDF"], { type: "application/pdf" }),
       headers: {
@@ -435,29 +466,48 @@ describe("CandidateViewModal", () => {
     );
   });
 
-  it("handles resume URL manual save, upload error, and DOCX attachment download", async () => {
+  it("validates invalid resume URLs, preserves existing resume on Cancel or API failure, and supports DOCX download", async () => {
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:docx-download");
 
-    render(<CandidateViewModal user={{ ...baseStudent, resumeUrl: "" }} onClose={vi.fn()} />);
+    render(<CandidateViewModal user={baseStudent} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Work Experience & Resume" }));
+    expect(await screen.findByText("old_resume.pdf")).toBeInTheDocument();
 
+    // Clicking Replace opens inline URL form; Cancel closes it without modifying resume
     fireEvent.click(screen.getByRole("button", { name: /replace/i }));
-    apiMocks.post.mockRejectedValueOnce({ response: { data: { message: "Upload failed" } } });
-    fireEvent.change(screen.getByLabelText("Upload resume file"), {
-      target: { files: [new File(["x"], "bad.pdf", { type: "application/pdf" })] },
-    });
-    await waitFor(() => {
-      expect(toastMocks.error).toHaveBeenCalled();
-    });
+    fireEvent.change(screen.getByLabelText("Resume URL"), { target: { value: "https://example.com/temp.pdf" } });
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(screen.queryByLabelText("Resume URL")).not.toBeInTheDocument();
+    expect(apiMocks.patch).not.toHaveBeenCalled();
+    expect(screen.getByText("old_resume.pdf")).toBeInTheDocument();
 
+    // Invalid URLs fail validation and preserve existing resume
+    fireEvent.click(screen.getByRole("button", { name: /replace/i }));
+    for (const invalidUrl of ["   ", "ftp://example.com/resume.pdf", "not-a-valid-url", "resume.pdf"]) {
+      fireEvent.change(screen.getByLabelText("Resume URL"), { target: { value: invalidUrl } });
+      fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+      expect(toastMocks.error).toHaveBeenCalled();
+    }
+    expect(apiMocks.patch).not.toHaveBeenCalled();
+    expect(screen.getByText("old_resume.pdf")).toBeInTheDocument();
+
+    // API failure preserves existing resume
+    apiMocks.patch.mockRejectedValueOnce({ response: { data: { message: "Update failed" } } });
+    fireEvent.change(screen.getByLabelText("Resume URL"), {
+      target: { value: "https://res.cloudinary.com/demo/raw/upload/v1/resume.docx" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => {
+      expect(toastMocks.error).toHaveBeenCalledWith("Update failed");
+    });
+    expect(screen.getByText("old_resume.pdf")).toBeInTheDocument();
+
+    // Retry succeeds and updates resume immediately
     apiMocks.patch.mockResolvedValueOnce({
       data: {
         success: true,
         data: { _id: "cand-1", resume: { url: "https://res.cloudinary.com/demo/raw/upload/v1/resume.docx" } },
       },
-    });
-    fireEvent.change(screen.getByLabelText("Resume URL"), {
-      target: { value: "https://res.cloudinary.com/demo/raw/upload/v1/resume.docx" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => {
@@ -466,6 +516,7 @@ describe("CandidateViewModal", () => {
         { resumeUrl: "https://res.cloudinary.com/demo/raw/upload/v1/resume.docx" }
       );
     });
+    expect(await screen.findByText("resume.docx")).toBeInTheDocument();
 
     apiMocks.get.mockResolvedValueOnce({
       data: new Blob(["docx"], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
@@ -480,7 +531,7 @@ describe("CandidateViewModal", () => {
     });
   });
 
-  it("proxies Google Drive resume links via backend and validates file type/size on replace", async () => {
+  it("proxies Google Drive resume links via backend when View Resume is clicked", async () => {
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:drive-proxy");
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
 
@@ -508,27 +559,13 @@ describe("CandidateViewModal", () => {
     await waitFor(() => {
       expect(apiMocks.get).toHaveBeenCalledWith(
         "/admin/candidate-management/students/cand-1/resume",
-        { responseType: "blob" }
+        { responseType: "blob", skipToast: true }
       );
       expect(createObjectURLSpy).toHaveBeenCalled();
       expect(openSpy).toHaveBeenCalledWith("blob:drive-proxy", "_blank", "noopener,noreferrer");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /replace/i }));
-    const fileInput = screen.getByLabelText("Upload resume file");
-
-    // Unsupported file type
-    const pngFile = new File(["png"], "photo.png", { type: "image/png" });
-    fireEvent.change(fileInput, { target: { files: [pngFile] } });
-    expect(toastMocks.error).toHaveBeenCalledWith("Only PDF, DOC, and DOCX files are allowed");
-    expect(apiMocks.post).not.toHaveBeenCalled();
-
-    // Oversized file (> 5MB)
-    const bigFile = new File(["x"], "huge.pdf", { type: "application/pdf" });
-    Object.defineProperty(bigFile, "size", { value: 6 * 1024 * 1024 });
-    fireEvent.change(fileInput, { target: { files: [bigFile] } });
-    expect(toastMocks.error).toHaveBeenCalledWith("Resume file size must be 5MB or less");
-    expect(apiMocks.post).not.toHaveBeenCalled();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
   it("loads real payment history and clears stale rows when switching candidates", async () => {
@@ -917,5 +954,270 @@ describe("CandidateViewModal", () => {
     });
 
     localStorage.clear();
+  });
+
+  it("displays N/A for Open to Work when profile completion is below 100% and Yes/No when exactly 100%", async () => {
+    const mockProfileWithCompletion = (pct, openFlag) => ({
+      data: {
+        success: true,
+        data: {
+          _id: "cand-otw",
+          userId: { _id: "user-otw", email: "otw@example.com" },
+          firstName: "Neha",
+          lastName: "Verma",
+          profileCompletionPercentage: pct,
+          profileCompleted: pct === 100,
+          preferences: {
+            preferredRoles: ["Backend Developer"],
+            preferredJobTypes: ["Job"],
+            workMode: "Remote",
+            openToWork: openFlag,
+          },
+          programEnrollments: [],
+          paidServices: [],
+          applications: [],
+        },
+      },
+    });
+
+    // Incomplete profile (80%) with saved openToWork: true -> N/A in Overview & Career Preferences, no hero badge
+    apiMocks.get.mockResolvedValueOnce(mockProfileWithCompletion(80, true));
+    const { rerender } = render(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-otw",
+          candidateId: "cand-otw",
+          profileCompletionPercentage: 80,
+          openToWork: "Yes",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const openLabels = await screen.findAllByText("Open to Work");
+    expect(openLabels).toHaveLength(1); // Only the Overview field label, not the hero badge
+    expect(openLabels[0].nextElementSibling).toHaveTextContent("N/A");
+
+    // Edit mode preserves the saved Open to Work preference without overwriting it
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+    expect(screen.getByLabelText("Open to Work")).toHaveValue("Yes");
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Career Preferences" }));
+    expect(screen.getByText("Open to Work").nextElementSibling).toHaveTextContent("N/A");
+
+    // Complete profile (100%) with openToWork: true -> Yes + hero badge
+    apiMocks.get.mockResolvedValueOnce(mockProfileWithCompletion(100, true));
+    rerender(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-otw-yes",
+          candidateId: "cand-otw-yes",
+          profileCompletionPercentage: 100,
+          profileCompleted: true,
+          openToWork: "Yes",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    const openLabelsCompleteYes = await screen.findAllByText("Open to Work");
+    expect(openLabelsCompleteYes).toHaveLength(2); // Hero badge + Overview field label
+    expect(openLabelsCompleteYes[1].nextElementSibling).toHaveTextContent("Yes");
+
+    fireEvent.click(screen.getByRole("button", { name: "Career Preferences" }));
+    expect(screen.getAllByText("Open to Work")[1].nextElementSibling).toHaveTextContent("Yes");
+
+    // Complete profile (100%) with openToWork: false -> No, no hero badge
+    apiMocks.get.mockResolvedValueOnce(mockProfileWithCompletion(100, false));
+    rerender(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-otw-no",
+          candidateId: "cand-otw-no",
+          profileCompletionPercentage: 100,
+          profileCompleted: true,
+          openToWork: "No",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    const openLabelsCompleteNo = await screen.findAllByText("Open to Work");
+    expect(openLabelsCompleteNo).toHaveLength(1);
+    expect(openLabelsCompleteNo[0].nextElementSibling).toHaveTextContent("No");
+
+    fireEvent.click(screen.getByRole("button", { name: "Career Preferences" }));
+    expect(screen.getByText("Open to Work").nextElementSibling).toHaveTextContent("No");
+  });
+
+  it("opens normal external webpage URLs in a new tab with noopener,noreferrer when backend reports EXTERNAL_WEB_PAGE", async () => {
+    const vecteezyUrl = "https://www.vecteezy.com/vector-art/27806381-doraemon-cute-vector";
+    const htmlErr = {
+      response: {
+        status: 422,
+        data: new Blob(
+          [
+            JSON.stringify({
+              code: "EXTERNAL_WEB_PAGE",
+              message:
+                "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload.",
+            }),
+          ],
+          { type: "application/json" }
+        ),
+      },
+      status: 422,
+    };
+
+    const errSpy = vi.spyOn(toastMocks, "error");
+    apiMocks.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          _id: "cand-web-resume",
+          userId: { _id: "user-web", email: "web@example.com" },
+          firstName: "Rohan",
+          lastName: "Das",
+          resume: { url: vecteezyUrl },
+          programEnrollments: [],
+          paidServices: [],
+          applications: [],
+        },
+      },
+    });
+    apiMocks.get.mockRejectedValueOnce(htmlErr);
+
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+
+    render(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-web-resume",
+          candidateId: "cand-web-resume",
+          resumeUrl: vecteezyUrl,
+          resumeName: "27806381-doraemon-cute-vector",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Work Experience & Resume" }));
+    expect(await screen.findByText("27806381-doraemon-cute-vector")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: /view resume/i }));
+
+    await waitFor(() => {
+      expect(apiMocks.get).toHaveBeenCalledWith(
+        "/admin/candidate-management/students/cand-web-resume/resume",
+        { responseType: "blob", skipToast: true }
+      );
+      expect(openSpy).toHaveBeenCalledWith(vecteezyUrl, "_blank", "noopener,noreferrer");
+    });
+    expect(errSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid/unsafe URLs and displays a meaningful error when document retrieval fails", async () => {
+    const errSpy = vi.spyOn(toastMocks, "error");
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+
+    // 1. Unsafe scheme (javascript:) is blocked before calling backend or window.open
+    apiMocks.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          _id: "cand-unsafe",
+          firstName: "Unsafe",
+          lastName: "Link",
+          resume: { url: "javascript:alert(1)" },
+          programEnrollments: [],
+          paidServices: [],
+          applications: [],
+        },
+      },
+    });
+    const { rerender } = render(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-unsafe",
+          candidateId: "cand-unsafe",
+          resumeUrl: "javascript:alert(1)",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Work Experience & Resume" }));
+    await screen.findByRole("link", { name: /view resume/i });
+    fireEvent.click(screen.getByRole("link", { name: /view resume/i }));
+    expect(errSpy).toHaveBeenCalledWith(
+      "Stored resume URL is invalid or uses an unsupported protocol"
+    );
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(apiMocks.get).not.toHaveBeenCalledWith(
+      "/admin/candidate-management/students/cand-unsafe/resume",
+      expect.anything()
+    );
+
+    // 2. Failed document retrieval (e.g. private Drive or missing PDF) displays meaningful error and does NOT open window
+    errSpy.mockClear();
+    apiMocks.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          _id: "cand-doc-fail",
+          firstName: "Doc",
+          lastName: "Fail",
+          resume: { url: "https://drive.google.com/file/d/private123/view" },
+          programEnrollments: [],
+          paidServices: [],
+          applications: [],
+        },
+      },
+    });
+    apiMocks.get.mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: new Blob(
+          [
+            JSON.stringify({
+              code: "GOOGLE_DRIVE_PRIVATE",
+              message:
+                "This stored Google Drive resume link is private or requires Google login. Please replace it with a direct resume upload.",
+            }),
+          ],
+          { type: "application/json" }
+        ),
+      },
+      status: 422,
+    });
+
+    rerender(
+      <CandidateViewModal
+        user={{
+          ...baseStudent,
+          _id: "cand-doc-fail",
+          candidateId: "cand-doc-fail",
+          resumeUrl: "https://drive.google.com/file/d/private123/view",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    await waitFor(() =>
+      expect(apiMocks.get).toHaveBeenCalledWith("/admin/candidate-management/students/cand-doc-fail")
+    );
+    fireEvent.click(screen.getByRole("link", { name: /view resume/i }));
+
+    await waitFor(() => {
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      expect(errSpy).toHaveBeenCalledWith(
+        "This stored Google Drive resume link is private or requires Google login. Please replace it with a direct resume upload."
+      );
+    });
+    expect(openSpy).not.toHaveBeenCalled();
   });
 });

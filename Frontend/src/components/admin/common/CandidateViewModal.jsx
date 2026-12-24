@@ -1,20 +1,22 @@
-import { memo, useState, useEffect, useRef } from "react";
+import { memo, useState, useEffect } from "react";
 import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
-import { X, ExternalLink, Pencil, UploadCloud, Check } from "lucide-react";
+import { X, ExternalLink, Pencil, Link2, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   getStudentById,
   updateStudentProfile,
-  uploadStudentResumeFile,
   fetchStudentResumeBlob,
   getStudentPaymentHistory,
 } from "../../../services/admin/candidate-management";
+import { sanitizeAndValidateUrl } from "../../../utils/helper/resumeUrlValidator";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
 import {
   formatLastLogin,
   normalizePercentage,
+  resolveProfilePercentage,
 } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
-import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
+import { safeExternalUrl, openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
+import { isIpOrLocalhost } from "../../../utils/helper/resumeUrlValidator";
 
 const formatInrAmount = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -33,10 +35,44 @@ const joinArrayField = (value, fallback) => {
 
 const resolveResumeName = (nextUrl, prevUrl, fallbackName) => {
   if (nextUrl && nextUrl !== prevUrl) {
+    try {
+      const parsed = new URL(nextUrl);
+      if (parsed.hostname === "drive.google.com") return "Google Drive Resume";
+      if (parsed.hostname === "docs.google.com") return "Google Docs Resume";
+    } catch {
+      // Fall through to path segment extraction
+    }
     const rawSegment = nextUrl.split("/").pop()?.split("?")[0] || "";
     return decodeURIComponent(rawSegment) || fallbackName;
   }
   return fallbackName;
+};
+
+const isDocumentOrDriveResumeUrl = (urlStr) => {
+  try {
+    const parsed = new URL(urlStr);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "drive.google.com" ||
+      host === "docs.google.com" ||
+      host.endsWith(".cloudinary.com")
+    ) {
+      return true;
+    }
+    return /\.(pdf|doc|docx)$/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+};
+
+const shouldOpenWebpageFallback = (res, safeUrl) => {
+  if (!safeUrl || isDocumentOrDriveResumeUrl(safeUrl)) {
+    return false;
+  }
+  return (
+    res?.error?.code === "EXTERNAL_WEB_PAGE" ||
+    res?.error?.status === 422
+  );
 };
 
 const formatDob = (dateOfBirth, fallbackDob) => {
@@ -665,7 +701,7 @@ function OverviewTabContent({
   lookingFor,
   preferredRole,
   workMode,
-  isOpenToWork,
+  openToWorkDisplay,
   college,
   passingYear,
   accountCreated,
@@ -745,7 +781,7 @@ function OverviewTabContent({
             </div>
             <div>
               <span className="text-[11px] font-medium text-slate-400 block mb-0.5">Open to Work</span>
-              <span className="text-xs font-bold text-slate-900 block">{isOpenToWork ? "Yes" : "No"}</span>
+              <span className="text-xs font-bold text-slate-900 block">{openToWorkDisplay}</span>
             </div>
             <div>
               <span className="text-[11px] font-medium text-slate-400 block mb-0.5">College</span>
@@ -883,17 +919,14 @@ function WorkExperienceResumeTab({
   candidateData,
   candidateName,
   openingResume,
-  uploadingResume,
   savingResume,
   isReplacingResume,
-  setIsReplacingResume,
   resumeDraftUrl,
   setResumeDraftUrl,
-  resumeFileInputRef,
   onViewResume,
   onOpenReplaceResume,
-  onResumeFileChange,
   onSaveResume,
+  onCancelReplaceResume,
   resumePreviewUrl,
   onCloseResumePreview,
   canEdit = true,
@@ -924,14 +957,6 @@ function WorkExperienceResumeTab({
       )}
 
       <div className="p-4 bg-slate-50/60 rounded-xl border border-slate-200/70 space-y-3 mt-3">
-        <input
-          ref={resumeFileInputRef}
-          type="file"
-          aria-label="Upload resume file"
-          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          onChange={(e) => { void onResumeFileChange(e); }}
-          className="hidden"
-        />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
@@ -961,12 +986,12 @@ function WorkExperienceResumeTab({
             <button
               type="button"
               onClick={onOpenReplaceResume}
-              disabled={uploadingResume || savingResume || !canEdit}
+              disabled={savingResume || !canEdit}
               title={!canEdit ? "Edit permission is required to replace resume" : undefined}
               className="px-3.5 py-1.5 bg-white hover:bg-blue-50 text-[#0A58D0] border border-blue-200 rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <UploadCloud size={13} />
-              <span>Replace</span>
+              <Link2 size={13} />
+              <span>{savingResume ? "Saving..." : "Replace"}</span>
             </button>
           </div>
         </div>
@@ -974,28 +999,20 @@ function WorkExperienceResumeTab({
         {isReplacingResume && (
           <div className="pt-3 border-t border-slate-200/80 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <button
-                type="button"
-                onClick={() => resumeFileInputRef.current?.click()}
-                disabled={uploadingResume || savingResume}
-                className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60"
-              >
-                <UploadCloud size={13} />
-                <span>{uploadingResume ? "Uploading..." : "Upload File (PDF/DOC/DOCX)"}</span>
-              </button>
               <input
                 type="url"
                 aria-label="Resume URL"
                 value={resumeDraftUrl}
                 onChange={(e) => setResumeDraftUrl(e.target.value)}
-                placeholder="Or paste / edit resume URL..."
-                className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                placeholder="Paste resume URL (Google Drive, Google Docs, or PDF link)..."
+                disabled={savingResume}
+                className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:opacity-60"
               />
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => { void onSaveResume(); }}
-                  disabled={uploadingResume || savingResume}
+                  disabled={savingResume}
                   className="px-3.5 py-1.5 bg-[#0A58D0] hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <Check size={13} />
@@ -1003,9 +1020,9 @@ function WorkExperienceResumeTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsReplacingResume(false)}
-                  disabled={uploadingResume || savingResume}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  onClick={onCancelReplaceResume}
+                  disabled={savingResume}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
                 >
                   Cancel
                 </button>
@@ -1095,16 +1112,14 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
   const [isReplacingResume, setIsReplacingResume] = useState(false);
   const [resumeDraftUrl, setResumeDraftUrl] = useState("");
-  const [resumeDraftName, setResumeDraftName] = useState("");
-  const [uploadingResume, setUploadingResume] = useState(false);
   const [savingResume, setSavingResume] = useState(false);
   const [openingResume, setOpeningResume] = useState(false);
   const [resumePreviewUrl, setResumePreviewUrl] = useState("");
-  const resumeFileInputRef = useRef(null);
 
   if (user && user !== prevUserRef) {
     setPrevUserRef(user);
-    setLocalBlocked(Boolean(user.isBlocked || user.status === "Blocked"));
+    const nextBlocked = Boolean(user.isBlocked || user.status === "Blocked");
+    setLocalBlocked(nextBlocked);
 
     if (candidateIdentity !== prevCandidateId) {
       setPrevCandidateId(candidateIdentity);
@@ -1114,7 +1129,6 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       setSectionBaseline({});
       setIsReplacingResume(false);
       setResumeDraftUrl("");
-      setResumeDraftName("");
       setResumePreviewUrl("");
       setPaymentHistory([]);
       setPaymentHistoryLoading(activeTab === "Payment History");
@@ -1133,6 +1147,18 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       setApplicationsError("");
       setProfileLoadError("");
       setProfileLoading(shouldDeferToProfileFetch(user, requireFullProfile));
+    } else {
+      setCandidateData((prev) => ({
+        ...prev,
+        isBlocked: nextBlocked,
+        status: nextBlocked
+          ? "Blocked"
+          : user.status && user.status !== "Blocked"
+            ? user.status
+            : prev.status === "Blocked"
+              ? "Active"
+              : prev.status,
+      }));
     }
   }
 
@@ -1277,7 +1303,15 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
   const handleBlockClick = () => {
     if (onBlock) {
-      onBlock(candidateData);
+      onBlock({
+        ...candidateData,
+        isBlocked,
+        status: isBlocked
+          ? "Blocked"
+          : candidateData.status === "Blocked"
+            ? "Active"
+            : candidateData.status,
+      });
     } else {
       const nextBlocked = !isBlocked;
       setLocalBlocked(nextBlocked);
@@ -1368,107 +1402,58 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   };
 
   const handleOpenReplaceResume = () => {
-    const currentUrl = candidateData.resumeUrl || "";
-    setResumeDraftUrl(/drive\.google\.com/i.test(currentUrl) ? "" : currentUrl);
-    setResumeDraftName(candidateData.resumeName || "");
+    if (savingResume || !canEditStudent) return;
+    setResumeDraftUrl("");
     setIsReplacingResume(true);
-    resumeFileInputRef.current?.click();
   };
 
-  const handleResumeFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || uploadingResume || savingResume) return;
-
-    const allowedMimeTypes = new Set([
-      "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ]);
-    const hasAllowedExtension = /\.(pdf|doc|docx)$/i.test(file.name || "");
-    if (!allowedMimeTypes.has(file.type) && !hasAllowedExtension) {
-      toast.error("Only PDF, DOC, and DOCX files are allowed");
-      return;
-    }
-
-    if (file.size === 0) {
-      toast.error("Selected resume file is empty");
-      return;
-    }
-
-    const maxBytes = 5 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      toast.error("Resume file size must be 5MB or less");
-      return;
-    }
-
-    setUploadingResume(true);
-    const res = await uploadStudentResumeFile(file);
-
-    if (!res?.success) {
-      setUploadingResume(false);
-      toast.error(res?.error?.message || "Failed to upload resume file");
-      return;
-    }
-
-    const uploaded = res.data?.data;
-    const uploadedUrl = uploaded?.url?.trim();
-    if (!uploadedUrl) {
-      setUploadingResume(false);
-      toast.error("Upload succeeded but no file URL was returned");
-      return;
-    }
-
-    const uploadedFileName = uploaded.fileName || file.name;
-    setResumeDraftUrl(uploadedUrl);
-    setResumeDraftName(uploadedFileName);
-
-    setSavingResume(true);
-    const ok = await persistProfileChanges(
-      { resumeUrl: uploadedUrl },
-      { resumeUrl: uploadedUrl, resumeName: uploadedFileName },
-      { successMessage: "Resume replaced successfully" }
-    );
-    setSavingResume(false);
-    setUploadingResume(false);
-
-    if (ok) {
-      setIsReplacingResume(false);
-      if (resumePreviewUrl) {
-        setResumePreviewUrl("");
-      }
-    }
+  const handleCancelReplaceResume = () => {
+    if (savingResume) return;
+    setIsReplacingResume(false);
+    setResumeDraftUrl("");
   };
 
   const handleSaveResume = async () => {
-    if (uploadingResume || savingResume) return;
+    if (savingResume) return;
+
     const trimmedUrl = resumeDraftUrl.trim();
     if (!trimmedUrl) {
-      toast.error("Please upload a resume file or enter a valid resume URL");
+      toast.error("Please enter a valid resume URL");
       return;
     }
-    try {
-      const parsed = new URL(trimmedUrl);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        toast.error("Resume URL must start with http:// or https://");
-        return;
-      }
-    } catch {
-      toast.error("Please enter a valid HTTP/HTTPS resume URL");
+
+    if (/^[a-z][a-z0-9+.-]{1,}:/i.test(trimmedUrl) && !/^https?:\/\//i.test(trimmedUrl)) {
+      toast.error("Resume URL must start with http:// or https://");
       return;
     }
+
+    const validation = sanitizeAndValidateUrl(trimmedUrl);
+    if (!validation.isValid) {
+      toast.error(validation.message || "Please enter a valid resume URL");
+      return;
+    }
+
+    const formattedUrl = validation.formatted;
+    const nextName = resolveResumeName(
+      formattedUrl,
+      candidateData.resumeUrl,
+      candidateData.resumeName
+    );
+
     setSavingResume(true);
     const ok = await persistProfileChanges(
-      { resumeUrl: trimmedUrl },
-      {
-        resumeUrl: trimmedUrl,
-        ...(resumeDraftName ? { resumeName: resumeDraftName } : {}),
-      },
+      { resumeUrl: formattedUrl },
+      { resumeUrl: formattedUrl, resumeName: nextName },
       { successMessage: "Resume updated successfully" }
     );
     setSavingResume(false);
+
     if (ok) {
       setIsReplacingResume(false);
+      setResumeDraftUrl("");
+      if (resumePreviewUrl) {
+        setResumePreviewUrl("");
+      }
     }
   };
 
@@ -1480,13 +1465,19 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       return;
     }
 
+    e.preventDefault();
+
+    const safeUrl = safeExternalUrl(currentUrl);
+    if (!safeUrl || isIpOrLocalhost(currentUrl)) {
+      toast.error("Stored resume URL is invalid or uses an unsupported protocol");
+      return;
+    }
+
     if (!resolvedCandidateId) {
-      e.preventDefault();
       toast.error("Candidate record ID is missing");
       return;
     }
 
-    e.preventDefault();
     if (openingResume) return;
 
     setOpeningResume(true);
@@ -1494,6 +1485,12 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     setOpeningResume(false);
 
     if (!res?.success || !res.data?.blob) {
+      if (shouldOpenWebpageFallback(res, safeUrl)) {
+        if (!openSafeExternalUrl(safeUrl)) {
+          toast.error("Unable to open the stored resume URL");
+        }
+        return;
+      }
       toast.error(res?.error?.message || "Failed to open resume");
       return;
     }
@@ -1583,14 +1580,8 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       ? formatLastLogin(rawLastLoginVal)
       : rawLastLoginVal
     : "Never";
-  const rawCompletion =
-    candidateData.profileCompletionPercentage ?? candidateData.profilePercentage;
-  const parsedCompletion = Number(rawCompletion);
-  const profileCompletion = Number.isFinite(parsedCompletion)
-    ? Math.min(100, Math.max(0, Math.round(parsedCompletion)))
-    : candidateData.profileCompleted === true
-      ? 100
-      : 0;
+  const profileCompletion = resolveProfilePercentage(candidateData);
+  const isProfileComplete = profileCompletion === 100;
   const hasFullTime = String(candidateData.fullTimeExp || "").toLowerCase() === "yes";
   const hasInternship = String(candidateData.internshipExp || "").toLowerCase() === "yes";
   const candidateType = hasFullTime ? "Experienced" : hasInternship ? "Internship Exp." : "Fresher";
@@ -1602,6 +1593,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   const isOpenToWork =
     String(candidateData.openToWork || "").trim().toLowerCase() !== "no" &&
     String(candidateData.openToWork || "").trim().toLowerCase() !== "false";
+  const openToWorkDisplay = isProfileComplete ? (isOpenToWork ? "Yes" : "No") : "N/A";
 
   const canEditStudent = canCurrentUserEditModule("user_management");
   const isCurrentTabEditable = EDITABLE_TABS.has(activeTab);
@@ -1751,7 +1743,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       >
                         {isBlocked ? "Blocked Account" : "Active Account"}
                       </span>
-                      {isOpenToWork && (
+                      {isProfileComplete && isOpenToWork && (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                           Open to Work
                         </span>
@@ -1977,7 +1969,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                     lookingFor={lookingFor}
                     preferredRole={preferredRole}
                     workMode={workMode}
-                    isOpenToWork={isOpenToWork}
+                    openToWorkDisplay={openToWorkDisplay}
                     college={college}
                     passingYear={passingYear}
                     accountCreated={accountCreated}
@@ -2050,17 +2042,14 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                     candidateData={candidateData}
                     candidateName={candidateName}
                     openingResume={openingResume}
-                    uploadingResume={uploadingResume}
                     savingResume={savingResume}
                     isReplacingResume={isReplacingResume}
-                    setIsReplacingResume={setIsReplacingResume}
                     resumeDraftUrl={resumeDraftUrl}
                     setResumeDraftUrl={setResumeDraftUrl}
-                    resumeFileInputRef={resumeFileInputRef}
                     onViewResume={handleViewResume}
                     onOpenReplaceResume={handleOpenReplaceResume}
-                    onResumeFileChange={handleResumeFileChange}
                     onSaveResume={handleSaveResume}
+                    onCancelReplaceResume={handleCancelReplaceResume}
                     resumePreviewUrl={resumePreviewUrl}
                     onCloseResumePreview={handleCloseResumePreview}
                     canEdit={canEditStudent}
@@ -2083,7 +2072,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       { label: "Preferred Role", value: preferredRole },
                       { label: "Preferred Work Mode", value: workMode },
                       { label: "Current City", value: city },
-                      { label: "Open to Work", value: isOpenToWork ? "Yes, I'm open" : "Not now" },
+                      { label: "Open to Work", value: openToWorkDisplay },
                       { label: "Availability", value: candidateData.availability || "N/A" },
                     ]}
                   />

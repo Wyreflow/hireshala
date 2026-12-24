@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { Users, BarChart3 } from "lucide-react";
 import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import { isRequestCanceled } from "../../../utils/error/errorHandler";
@@ -570,6 +570,27 @@ const StudentAccountStatus = () => {
     [fetchUsers, fetchStats]
   );
 
+  // Derive the latest candidate record from users so Block/Unblock confirmation never reads stale status
+  const liveUserToActOn = useMemo(() => {
+    if (!userToActOn) return null;
+    const targetKeys = [
+      userToActOn.candidateId,
+      userToActOn._id,
+      userToActOn.id,
+      userToActOn.uniqueId,
+    ]
+      .filter(Boolean)
+      .map(String);
+    return (
+      users.find((u) =>
+        [u.candidateId, u._id, u.id, u.uniqueId]
+          .filter(Boolean)
+          .map(String)
+          .some((key) => targetKeys.includes(key))
+      ) || userToActOn
+    );
+  }, [users, userToActOn]);
+
   // Open Block / Unblock Modal
   const handleOpenBlock = useCallback((user) => {
     setUserToActOn(user);
@@ -582,7 +603,13 @@ const StudentAccountStatus = () => {
       const targetId = userId || fullUser?.candidateId || fullUser?.id || fullUser?._id;
       try {
         if (targetId) {
-          await apiToggleStudentStatus(targetId, { isBlocked: shouldBlock, reason });
+          const res = await apiToggleStudentStatus(targetId, { isBlocked: shouldBlock, reason });
+          if (res?.success === false) {
+            toast.error(
+              res?.error?.message || res?.message || "Failed to update candidate status"
+            );
+            return;
+          }
         }
         setUsers((prev) =>
           prev.map((u) => {
@@ -794,7 +821,7 @@ const StudentAccountStatus = () => {
         <Suspense fallback={null}>
           <BlockUserModal
             isOpen={isBlockModalOpen}
-            user={userToActOn}
+            user={liveUserToActOn}
             onClose={() => {
               setIsBlockModalOpen(false);
               setUserToActOn(null);
@@ -808,7 +835,7 @@ const StudentAccountStatus = () => {
         <Suspense fallback={null}>
           <DeleteUserModal
             isOpen={isDeleteModalOpen}
-            user={userToActOn}
+            user={liveUserToActOn}
             onClose={() => {
               setIsDeleteModalOpen(false);
               setUserToActOn(null);

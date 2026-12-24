@@ -845,4 +845,139 @@ describe("StudentAccounts - Recent Login filter", () => {
       );
     });
   });
+
+  it("displays N/A in Open to Work column when profile completion is below 100% and Yes/No when 100%", async () => {
+    const rows = [
+      {
+        _id: "otw-1",
+        name: "Incomplete Open",
+        email: "inc-yes@example.com",
+        profileCompletionPercentage: 80,
+        openToWork: true,
+      },
+      {
+        _id: "otw-2",
+        name: "Incomplete Closed",
+        email: "inc-no@example.com",
+        profileCompletionPercentage: 60,
+        openToWork: false,
+      },
+      {
+        _id: "otw-3",
+        name: "Complete Open",
+        email: "comp-yes@example.com",
+        profileCompletionPercentage: 100,
+        profileCompleted: true,
+        openToWork: true,
+      },
+      {
+        _id: "otw-4",
+        name: "Complete Closed",
+        email: "comp-no@example.com",
+        profileCompletionPercentage: 100,
+        profileCompleted: true,
+        openToWork: false,
+      },
+    ];
+
+    candidateApi.getCandidatesList.mockResolvedValueOnce({
+      success: true,
+      data: {
+        students: rows,
+        pagination: { total: rows.length, totalPages: 1 },
+      },
+    });
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Incomplete Open")).toBeInTheDocument());
+
+    const headers = screen.getAllByRole("columnheader");
+    const openToWorkColIndex = headers.findIndex(
+      (th) => th.textContent?.trim() === "Open to Work"
+    );
+    expect(openToWorkColIndex).toBeGreaterThan(-1);
+
+    const getOpenToWorkCellText = (studentName) => {
+      const tr = screen.getByText(studentName).closest("tr");
+      return tr.querySelectorAll("td")[openToWorkColIndex].textContent?.trim();
+    };
+
+    expect(getOpenToWorkCellText("Incomplete Open")).toBe("N/A");
+    expect(getOpenToWorkCellText("Incomplete Closed")).toBe("N/A");
+    expect(getOpenToWorkCellText("Complete Open")).toBe("Yes");
+    expect(getOpenToWorkCellText("Complete Closed")).toBe("No");
+  });
+
+  it("synchronizes Block and Unblock confirmation modal immediately without refreshing and preserves status on API failure", async () => {
+    candidateApi.toggleStudentStatus.mockResolvedValue({
+      success: true,
+      data: { isBlocked: true },
+    });
+
+    render(<StudentAccounts />);
+    await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
+
+    // Open Candidate Profile Details modal for active student s1
+    fireEvent.click(screen.getAllByRole("button", { name: /View/i })[0]);
+    expect(await screen.findByText(/Candidate Profile Details/i)).toBeInTheDocument();
+    expect(screen.getByText("Active Account")).toBeInTheDocument();
+
+    // Test 1: Active -> Block
+    fireEvent.click(screen.getByRole("button", { name: /^Block Account$/i }));
+    expect(await screen.findByText("Block Candidate Account")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Reason for blocking/i), {
+      target: { value: "Policy violation" },
+    });
+    const dialogButtons = screen.getAllByRole("button", { name: /^Block Account$/i });
+    fireEvent.click(dialogButtons[dialogButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(candidateApi.toggleStudentStatus).toHaveBeenCalledWith("s1", {
+        isBlocked: true,
+        reason: "Policy violation",
+      });
+    });
+    expect(await screen.findByText("Blocked Account")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Unblock Account$/i })).toBeInTheDocument();
+
+    // Test 2: Blocked -> click Unblock immediately without refresh -> shows Unblock Candidate Account popup
+    fireEvent.click(screen.getByRole("button", { name: /^Unblock Account$/i }));
+    expect(await screen.findByText("Unblock Candidate Account")).toBeInTheDocument();
+    expect(screen.queryByText("Block Candidate Account")).not.toBeInTheDocument();
+
+    // Test 5 (part A): Failed Unblock API response preserves Blocked status and Unblock action
+    candidateApi.toggleStudentStatus.mockResolvedValueOnce({
+      success: false,
+      message: "Unblock request failed",
+    });
+    const unblockDialogButtonsFail = screen.getAllByRole("button", { name: /^Unblock Account$/i });
+    fireEvent.click(unblockDialogButtonsFail[unblockDialogButtonsFail.length - 1]);
+
+    await waitFor(() => expect(candidateApi.toggleStudentStatus).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Blocked Account")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Unblock Account$/i }));
+    expect(await screen.findByText("Unblock Candidate Account")).toBeInTheDocument();
+
+    // Test 3: Blocked -> Unblock -> Active
+    candidateApi.toggleStudentStatus.mockResolvedValueOnce({
+      success: true,
+      data: { isBlocked: false },
+    });
+    const unblockDialogButtons = screen.getAllByRole("button", { name: /^Unblock Account$/i });
+    fireEvent.click(unblockDialogButtons[unblockDialogButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(candidateApi.toggleStudentStatus).toHaveBeenLastCalledWith("s1", {
+        isBlocked: false,
+        reason: "",
+      });
+    });
+    expect(await screen.findByText("Active Account")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Block Account$/i })).toBeInTheDocument();
+
+    // Test 4: Active -> click Block immediately without refresh -> shows Block Candidate Account popup
+    fireEvent.click(screen.getByRole("button", { name: /^Block Account$/i }));
+    expect(await screen.findByText("Block Candidate Account")).toBeInTheDocument();
+    expect(screen.queryByText("Unblock Candidate Account")).not.toBeInTheDocument();
+  });
 });
