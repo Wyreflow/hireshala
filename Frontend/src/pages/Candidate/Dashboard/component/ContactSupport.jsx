@@ -16,6 +16,10 @@ import {
   candidateProfile,
   getCandidateEmail,
 } from "../../../../services/candidate/candidateServices";
+import {
+  isValidEmailSyntax,
+  normalizeEmail,
+} from "../../../../utils/helper/validation";
 
 const CONFETTI = [
   "left-[40px] top-[6px] w-0 h-0 border-l-[6px] border-r-[6px] border-b-[10px] border-l-transparent border-r-transparent border-b-[#22C55E]",
@@ -187,9 +191,7 @@ export default function ContactSupport({ isOpen, onClose }) {
 
     if (!form.email.trim()) {
       newErrors.email = "Email address is required";
-    } else if (
-      !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(form.email.trim())
-    ) {
+    } else if (!isValidEmailSyntax(form.email)) {
       newErrors.email = "Enter a valid email address";
     }
 
@@ -231,7 +233,7 @@ export default function ContactSupport({ isOpen, onClose }) {
 
       const payload = {
         fullName: form.fullName.trim(),
-        email: form.email.trim(),
+        email: normalizeEmail(form.email),
         whatsappNumber: cleanPhone,
         supportSubject: form.subject,
         subject: form.subject,
@@ -282,6 +284,7 @@ export default function ContactSupport({ isOpen, onClose }) {
     placeholder,
     type = "text",
     wrapperClassName,
+    onBlur,
   }) => (
     <FormField
       id={id}
@@ -295,7 +298,9 @@ export default function ContactSupport({ isOpen, onClose }) {
         name={name}
         value={form[name]}
         onChange={handleChange}
+        onBlur={onBlur}
         placeholder={placeholder}
+        aria-invalid={Boolean(errors[name])}
         className={getFieldClassName(errors[name])}
       />
     </FormField>
@@ -411,6 +416,14 @@ export default function ContactSupport({ isOpen, onClose }) {
                   type: "email",
                   label: "Email Address",
                   placeholder: "Hireshala.com@gmail.com",
+                  onBlur: () => {
+                    if (form.email.trim() && !isValidEmailSyntax(form.email)) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        email: "Enter a valid email address",
+                      }));
+                    }
+                  },
                 })}
               </div>
 
