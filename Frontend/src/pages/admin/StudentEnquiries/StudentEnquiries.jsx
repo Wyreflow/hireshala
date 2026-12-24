@@ -32,8 +32,13 @@ const formatEnquiryDate = (dateString) => {
 };
 
 const mapBackendToEnquiry = (item, index) => {
-  const isResolved = item.status === 'RESOLVED' || item.status === 'CLOSED';
-  return {
+  const statusLabels = {
+    PENDING: 'Pending',
+    IN_PROGRESS: 'In Progress',
+    RESOLVED: 'Resolved',
+    CLOSED: 'Closed',
+    };
+    return {
     id: item._id || item.enquiryId || `enq-${index + 1}`,
     statusId: item.ticketId || item.enquiryId || item._id,
     sNo: index + 1,
@@ -49,7 +54,7 @@ const mapBackendToEnquiry = (item, index) => {
     updatedAt: item.updatedAt || '',
     resolvedAt: item.resolvedAt || null,
     pendingDays: calculatePendingDays(item),
-    status: isResolved ? 'Resolved' : 'Pending',
+    status: statusLabels[String(item.status || '').toUpperCase()] || 'Pending',
     description: item.messageDescription || item.querySummary || 'No description provided.',
     _raw: item,
   };
@@ -96,7 +101,7 @@ export default function ContactUsEnquiries() {
 
   const handleStatusChange = async (id, newStatus) => {
     const item = data.find((e) => e.id === id);
-    const backendStatus = newStatus === 'Resolved' ? 'RESOLVED' : 'PENDING';
+    const backendStatus = newStatus.toUpperCase().replace(/\s+/g, '_');
 
     if (item?.statusId) {
       try {
