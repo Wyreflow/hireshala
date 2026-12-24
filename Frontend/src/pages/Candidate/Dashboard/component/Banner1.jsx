@@ -146,8 +146,9 @@ const Banner1 = () => {
                 <div className="w-[28px] h-[28px] lg:w-[30px] lg:h-[30px] rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
                   <img
                     src={item.icon}
-                    alt={item.alt}
-                    className="w-3.5 h-3.5 lg:w-4 lg:h-4 object-contain" loading="lazy" decoding="async" />
+                    alt=""
+                    className="w-3.5 h-3.5 lg:w-4 lg:h-4 object-contain"
+                  />
                 </div>
                 <span className="font-medium text-[11px] lg:text-[12px] leading-[14px] lg:leading-[15px] text-white font-inter min-w-0">
                   {item.label}

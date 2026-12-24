@@ -1,4 +1,3 @@
-
 export default function PrimaryButton({
   children,
   type = "submit",
@@ -6,6 +5,8 @@ export default function PrimaryButton({
   disabled = false,
   loading = false,
   gradientClassName = "bg-[#004AC6] hover:bg-[#003AA3]",
+  heightClassName = "h-[48px] sm:h-[52px]",
+  shadowClassName = "shadow-[0_8px_20px_rgba(0,74,198,0.25)]",
   className = "",
 }) {
   return (
@@ -13,7 +14,7 @@ export default function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading}
-      className={`h-[48px] sm:h-[52px] w-full rounded-xl text-[16px] font-bold text-white font-inter shadow-[0_8px_20px_rgba(0,74,198,0.25)] transition-all duration-150 hover:-translate-y-px active:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2 cursor-pointer ${gradientClassName} ${className}`}
+      className={`${heightClassName} w-full rounded-xl text-[16px] font-bold text-white font-inter ${shadowClassName} transition-all duration-150 hover:-translate-y-px active:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2 cursor-pointer ${gradientClassName} ${className}`}
     >
       {loading ? (
         <span className="flex items-center justify-center gap-2 font-inter text-[16px] font-bold">

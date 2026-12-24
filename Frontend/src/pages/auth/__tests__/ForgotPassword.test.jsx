@@ -44,6 +44,7 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
   });
 
   it("shows the disabled-account message inline when forgot-password is rejected", async () => {
+    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
     const serverError = {
       status: 403,
       config: { responseType: "json", suppressErrorToast: true },
@@ -54,7 +55,10 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
       },
     };
 
-    mockPost.mockImplementation(rejectPostThroughInterceptor(serverError));
+    mockPost.mockImplementation(async (_url, _body, config) => {
+      const err = { ...serverError, config: { ...serverError.config, ...config } };
+      await rejectedInterceptor(err);
+    });
 
     render(<ForgotPassword onClose={vi.fn()} />);
 
