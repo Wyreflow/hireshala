@@ -2,6 +2,7 @@ export default function MockEnquiryModule({
   initialData,
   exportFilename,
   categoryColumn,
+  extraColumns = [],
   searchPlaceholder,
   uniqueIdLabel,
 }) {
@@ -11,6 +12,7 @@ export default function MockEnquiryModule({
       <span data-testid="unique-id-label">{uniqueIdLabel}</span>
       <span data-testid="category-column-key">{categoryColumn.key}</span>
       <span data-testid="category-column-label">{categoryColumn.label}</span>
+      <span data-testid="extra-column-keys">{extraColumns.map((c) => c.key).join(',')}</span>
       <span data-testid="search-placeholder">{searchPlaceholder}</span>
       <div data-testid="enquiry-rows">
         {initialData?.map((item, index) => {
@@ -29,6 +31,9 @@ export default function MockEnquiryModule({
               <span data-testid={`enquiryDate-${testKey}`}>{item.enquiryDate}</span>
               <span data-testid={`rawDate-${testKey}`}>{item.rawDate}</span>
               <span data-testid={`desc-${testKey}`}>{item.description}</span>
+              {extraColumns.map((col) => (
+                <span key={col.key} data-testid={`${col.key}-${testKey}`}>{item[col.key]}</span>
+              ))}
             </div>
           );
         })}
