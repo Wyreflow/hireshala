@@ -528,7 +528,70 @@ const buildAcademicConditions = ({ tenthPercentage, twelfthPercentage }) => {
   return conditions;
 };
 
-const buildExperienceConditions = ({ internshipExp, fullTimeExp, totalExp, openToWork }) => {
+const WORK_EXPERIENCE_CATEGORY_MAP = new Map([
+  ["student", "Student"],
+  ["college student", "Student"],
+  ["fresher", "Fresher"],
+  ["experienced", "Experienced"],
+]);
+
+const buildTotalExpCondition = (totalExp) => {
+  if (totalExp === undefined || totalExp === "" || totalExp === null) return null;
+
+  const rawExp = String(totalExp).trim();
+  if (!rawExp) return null;
+  const expStr = rawExp.toLowerCase();
+
+  const category = WORK_EXPERIENCE_CATEGORY_MAP.get(expStr);
+  if (category) {
+    return { resolvedWorkExperienceType: category };
+  }
+
+  if (totalExp === true || expStr === "true" || expStr === "yes") {
+    return {
+      $or: [
+        {
+          computedTotalExp: {
+            $not: { $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i },
+          },
+        },
+        { "experience.hasFullTimeExperience": true },
+        { "experience.hasInternshipExperience": true },
+        { "experience.hasExperience": true },
+      ],
+    };
+  }
+
+  if (totalExp === false || expStr === "false" || expStr === "no") {
+    return {
+      computedTotalExp: {
+        $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i,
+      },
+    };
+  }
+
+  if (expStr === "1+ yrs" || expStr === "1+ yr" || expStr === "1+") {
+    return {
+      computedTotalExp: {
+        $regex: /^(1\+\s*yrs?|1-2|2-3|3\+)/i,
+      },
+    };
+  }
+
+  return {
+    computedTotalExp: {
+      $regex: `^${escapeSearchTerm(rawExp)}$`,
+      $options: "i",
+    },
+  };
+};
+
+const buildExperienceConditions = ({
+  internshipExp,
+  fullTimeExp,
+  totalExp,
+  openToWork,
+}) => {
   const conditions = [];
 
   if (internshipExp !== undefined && internshipExp !== "" && internshipExp !== null) {
@@ -571,42 +634,9 @@ const buildExperienceConditions = ({ internshipExp, fullTimeExp, totalExp, openT
     );
   }
 
-  if (totalExp !== undefined && totalExp !== "" && totalExp !== null) {
-    const rawExp = String(totalExp).trim();
-    const expStr = rawExp.toLowerCase();
-    if (totalExp === true || expStr === "true" || expStr === "yes") {
-      conditions.push({
-        $or: [
-          {
-            computedTotalExp: {
-              $not: { $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i },
-            },
-          },
-          { "experience.hasFullTimeExperience": true },
-          { "experience.hasInternshipExperience": true },
-          { "experience.hasExperience": true },
-        ],
-      });
-    } else if (totalExp === false || expStr === "false" || expStr === "no") {
-      conditions.push({
-        computedTotalExp: {
-          $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i,
-        },
-      });
-    } else if (expStr === "1+ yrs" || expStr === "1+ yr" || expStr === "1+") {
-      conditions.push({
-        computedTotalExp: {
-          $regex: /^(1\+\s*yrs?|1-2|2-3|3\+)/i,
-        },
-      });
-    } else {
-      conditions.push({
-        computedTotalExp: {
-          $regex: `^${escapeSearchTerm(rawExp)}$`,
-          $options: "i",
-        },
-      });
-    }
+  const totalExpCondition = buildTotalExpCondition(totalExp);
+  if (totalExpCondition) {
+    conditions.push(totalExpCondition);
   }
 
   if (openToWork !== undefined && openToWork !== "" && openToWork !== null) {
@@ -822,6 +852,17 @@ const buildStudentPipeline = (filters = {}) => {
           ],
           "",
         ),
+        savedWorkExperienceRaw: firstNonEmptyExpr(
+          [
+            "$experience.workExperienceType",
+            "$experience.candidateType",
+            "$experience.workingExperience",
+            "$experience.totalExperience",
+            "$experience.experienceLevel",
+            "$workingExperience",
+          ],
+          "",
+        ),
         computedTotalExp: {
           $let: {
             vars: {
@@ -872,6 +913,32 @@ const buildStudentPipeline = (filters = {}) => {
                 },
               ],
             },
+          },
+        },
+        resolvedWorkExperienceType: {
+          $switch: {
+            branches: [
+              {
+                case: { $eq: ["$savedWorkExperienceRaw", ""] },
+                then: "",
+              },
+              {
+                case: {
+                  $in: [
+                    { $toLower: "$savedWorkExperienceRaw" },
+                    ["student", "college student"],
+                  ],
+                },
+                then: "Student",
+              },
+              {
+                case: {
+                  $eq: [{ $toLower: "$savedWorkExperienceRaw" }, "fresher"],
+                },
+                then: "Fresher",
+              },
+            ],
+            default: "Experienced",
           },
         },
         computedUniqueId: {
