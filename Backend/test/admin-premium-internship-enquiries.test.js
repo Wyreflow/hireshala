@@ -375,7 +375,7 @@ test("service: getPremiumInternshipEnquiries propagates repository errors", asyn
   }
 });
 
-test("service: premium internship enquiry list attaches student IDs by matching email", async () => {
+test("service: premium internship enquiry list attaches student IDs by matching email", async (t) => {
   const originalFindEnquiries = premiumManagementRepository.findEnquiries;
   const originalFindStudentIdsByEmails = premiumManagementRepository.findStudentIdsByEmails;
 
@@ -385,7 +385,7 @@ test("service: premium internship enquiry list attaches student IDs by matching 
       total: 2,
     });
 
-    test("service: premium internship detail and status operations resolve by ticket ID", async () => {
+    await t.test("service: premium internship detail and status operations resolve by ticket ID", async () => {
       const originalFindEnquiryByTicketId = premiumManagementRepository.findEnquiryByTicketId;
       const originalUpdateEnquiryStatus = premiumManagementRepository.updateEnquiryStatus;
       const calls = [];

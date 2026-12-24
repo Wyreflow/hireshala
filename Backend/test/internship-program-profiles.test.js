@@ -187,6 +187,7 @@ test("startup fills profiles only on an Internship Program record that never had
     insertMany: PricingModel.insertMany,
     updateOne: PricingModel.updateOne,
   };
+  const origEnrollmentUpdateMany = InternshipEnrollment.updateMany;
 
   PricingModel.countDocuments = async () => 1;
   PricingModel.find = () => ({ select: () => ({ lean: async () => [] }) });
@@ -194,11 +195,13 @@ test("startup fills profiles only on an Internship Program record that never had
   PricingModel.updateOne = async (filter, update, options) => {
     calls.push({ filter, update, options });
   };
+  InternshipEnrollment.updateMany = async () => ({ modifiedCount: 0 });
 
   try {
     await seedPricingModels();
   } finally {
     Object.assign(PricingModel, originals);
+    InternshipEnrollment.updateMany = origEnrollmentUpdateMany;
   }
 
   const internshipFill = calls.find(
