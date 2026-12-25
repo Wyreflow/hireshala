@@ -30,7 +30,7 @@ const ALPHA_TEXT_REGEX = /^[a-zA-Z\s.-]+$/;
 const COLLEGE_NAME_MAX_LENGTH = 200;
 
 const inputStyle =
-  "w-full h-11 md:h-[40px] mt-1 border border-[#C3C6D5] rounded-lg px-4 text-base md:text-sm " +
+  "w-full h-12 border border-[#C3C6D5] rounded-xl px-4 text-base md:text-sm " +
   "text-[#31373F] outline-none focus:border-[#012C95]";
 
 const sectionHeading =
@@ -63,7 +63,7 @@ const FIELD_SANITIZERS = {
 // ---------- Field Components ----------
 
 const Field = ({ label, required, error, children, className = "" }) => (
-  <div className={`md:col-span-1 ${className}`}>
+  <div className={`min-w-0 md:col-span-1 flex flex-col gap-1.5 ${className}`}>
     {label && (
       <label className="text-sm font-medium text-[#64748B]">
         <b>{label}</b>
@@ -73,7 +73,7 @@ const Field = ({ label, required, error, children, className = "" }) => (
 
     {children}
 
-    {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+    {error && <p className="text-red-500 text-sm mt-0.5">{error}</p>}
   </div>
 );
 
@@ -639,7 +639,7 @@ function AcademicCredentials() {
                 </Field>
               </div>
 
-              <div className="md:col-span-1">
+              <div className="min-w-0 md:col-span-1">
                 <CustomSelect
                   label="College State"
                   required
@@ -653,7 +653,7 @@ function AcademicCredentials() {
               </div>
 
               {/* Degree */}
-              <div className="md:col-span-1">
+              <div className="min-w-0 md:col-span-1">
                 <CustomSelect
                   label="Degree"
                   required
@@ -700,7 +700,7 @@ function AcademicCredentials() {
               </Field>
 
               {/* Passing Year */}
-              <div className="md:col-span-1">
+              <div className="min-w-0 md:col-span-1">
                 <CustomSelect
                   label="Passing Year"
                   required

@@ -196,9 +196,15 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    const nextValue =
+      name === "phoneNumber"
+        ? value.replace(/\D/g, "").slice(0, 10)
+        : type === "checkbox"
+          ? checked
+          : value;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? checked : value,
+      [name]: nextValue,
       ...(name === "domain" && value !== "Other" ? { otherDomain: "" } : {}),
       ...(name === "enquiryType" && value !== "Other"
         ? { otherEnquiryType: "" }
@@ -223,9 +229,11 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
     const newErrors = {};
     if (!formData.fullName.trim()) newErrors.fullName = "Full name is required";
 
-    const cleanPhone = formData.phoneNumber.replace(/\D/g, "").slice(-10);
-    if (!formData.phoneNumber.trim()) {
+    const cleanPhone = formData.phoneNumber.trim();
+    if (!cleanPhone) {
       newErrors.phoneNumber = "Mobile number is required";
+    } else if (!/^\d{10}$/.test(cleanPhone)) {
+      newErrors.phoneNumber = "Mobile number must be exactly 10 digits";
     } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
       newErrors.phoneNumber = "Enter a valid 10-digit Indian mobile number";
     }
@@ -641,6 +649,10 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                   <input
                     id="enquiry-phone"
                     type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    autoComplete="tel-national"
+                    aria-invalid={Boolean(errors.phoneNumber)}
                     name="phoneNumber"
                     maxLength={10}
                     value={formData.phoneNumber}

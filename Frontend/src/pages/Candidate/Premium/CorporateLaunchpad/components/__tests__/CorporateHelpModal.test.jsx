@@ -24,12 +24,13 @@ const candidateProfileHookMock = vi.hoisted(() => ({
 vi.mock("../../../../../../hooks/useCandidateProfile", () => candidateProfileHookMock);
 
 const fillValidForm = ({
+  mobileNumber = "9876543210",
   topicLabel = "Refund Policy & Terms",
   questionText = "",
   careerDomain = "Software Development",
 } = {}) => {
   fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "John Doe" } });
-  fireEvent.change(screen.getByLabelText(/mobile number/i), { target: { value: "9876543210" } });
+  fireEvent.change(screen.getByLabelText(/mobile number/i), { target: { value: mobileNumber } });
   fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "john@example.com" } });
   fireEvent.change(screen.getByLabelText(/current city/i), { target: { value: "Bengaluru" } });
   fireEvent.change(screen.getByLabelText(/college \/ university name/i), { target: { value: "RV College" } });
@@ -322,6 +323,48 @@ describe("CorporateHelpModal Component", () => {
       });
       expect(mockOnClose).not.toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
+    });
+  });
+
+  describe("F. Mobile Number Restriction & Responsive Modal", () => {
+    it("strips non-digits, prevents entering more than 10 digits, and enforces mobile input constraints", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+
+      const mobileInput = screen.getByLabelText(/mobile number/i);
+      expect(mobileInput).toHaveAttribute("maxLength", "10");
+      expect(mobileInput).toHaveAttribute("inputMode", "numeric");
+      expect(mobileInput).toHaveAttribute("pattern", "[0-9]{10}");
+
+      fireEvent.change(mobileInput, { target: { value: "abc987654321099!@#" } });
+      expect(mobileInput).toHaveValue("9876543210");
+    });
+
+    it("rejects fewer than 10 digits before submission", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm({ mobileNumber: "98765" });
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      expect(screen.getByText("Mobile number must be exactly 10 digits")).toBeInTheDocument();
+      expect(screen.getByLabelText(/mobile number/i)).toHaveAttribute("aria-invalid", "true");
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+    });
+
+    it("rejects an invalid 10-digit Indian mobile number before submission", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm({ mobileNumber: "1234567890" });
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      expect(screen.getByText("Please enter a valid 10-digit Indian mobile number")).toBeInTheDocument();
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+    });
+
+    it("applies responsive height and flex scrolling layout to the dialog", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveClass("w-full", "max-w-2xl", "flex", "flex-col", "sm:max-h-[92vh]");
     });
   });
 });
