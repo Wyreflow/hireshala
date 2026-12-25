@@ -420,6 +420,8 @@ export default function OpportunityBrowse({
     };
   }, [filter, search, filtered, checkIsJob, getBasePath, navigate, selectedSlug, urlId]);
 
+  const recordedViewIdsRef = useRef(new Set());
+
   // 1. Cross-type auto-detection & detail fetching:
   // Query primary service first to avoid 500 "Job opportunity not found" / "Internship not found" errors
   useEffect(() => {
@@ -546,7 +548,13 @@ export default function OpportunityBrowse({
       }
     };
 
-    const probeConfig = { suppressErrorToast: true };
+    const isAlreadyRecorded = recordedViewIdsRef.current.has(idStr);
+    if (!isAlreadyRecorded) {
+      recordedViewIdsRef.current.add(idStr);
+    }
+    const probeConfig = isAlreadyRecorded
+      ? { suppressErrorToast: true, params: { skipView: "1" } }
+      : { suppressErrorToast: true };
     const preferJobQuery =
       type === "job" ||
       location.pathname.includes("/job") ||
@@ -678,7 +686,8 @@ export default function OpportunityBrowse({
     if (urlId) return;
 
     const targetId = selected?.id || selected?._id;
-    const isValidId = Boolean(targetId && /^[0-9a-fA-F]{24}$/.test(String(targetId)));
+    const targetIdStr = targetId ? String(targetId) : "";
+    const isValidId = Boolean(targetIdStr && /^[0-9a-fA-F]{24}$/.test(targetIdStr));
     if (!isValidId) {
       let active = true;
       void Promise.resolve().then(() => {
@@ -689,13 +698,21 @@ export default function OpportunityBrowse({
       };
     }
 
+    const isAlreadyRecorded = recordedViewIdsRef.current.has(targetIdStr);
+    if (!isAlreadyRecorded) {
+      recordedViewIdsRef.current.add(targetIdStr);
+    }
+    const fallbackConfig = isAlreadyRecorded
+      ? { suppressErrorToast: true, params: { skipView: "1" } }
+      : { suppressErrorToast: true };
+
     let isMounted = true;
     const preferJobQuery =
       type === "job" ||
       location.pathname.includes("/job") ||
       Boolean(selected && checkIsJob(selected));
     if (preferJobQuery) {
-      getPublicJobById(targetId, { suppressErrorToast: true })
+      getPublicJobById(targetId, fallbackConfig)
         .then((res) => {
           if (!isMounted) return;
           const j = res.data?.data?.job || res.data?.data?.data || res.data?.data || res.data;
@@ -705,7 +722,7 @@ export default function OpportunityBrowse({
         })
         .catch(() => { });
     } else {
-      getPublicInternshipById(targetId, { suppressErrorToast: true })
+      getPublicInternshipById(targetId, fallbackConfig)
         .then((res) => {
           if (!isMounted) return;
           const item = res.data?.data?.internship || res.data?.data?.data || res.data?.data || res.data;
