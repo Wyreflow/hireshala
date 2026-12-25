@@ -2,6 +2,31 @@ import { GraduationCap, Landmark, Languages } from "lucide-react";
 import CandidateProfileSection from "./CandidateProfileSection";
 import ProfileFieldIcon from "./ProfileFieldIcon";
 
+const EducationDetailsGrid = ({ degree, branch, passingYear }) => (
+  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6 mt-3">
+    <div className="min-w-0 sm:order-1">
+      <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Degree</p>
+      <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
+        {degree || "NA"}
+      </p>
+    </div>
+
+    <div className="min-w-0 col-span-2 sm:col-span-1 sm:order-2">
+      <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Branch / Specialization</p>
+      <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
+        {branch || "NA"}
+      </p>
+    </div>
+
+    <div className="min-w-0 sm:order-3">
+      <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Year Of Passing</p>
+      <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155]">
+        {passingYear || "NA"}
+      </p>
+    </div>
+  </div>
+);
+
 const AcademicDetails = ({ profileData }) => {
   const academicDetails = profileData?.academics || {};
 
@@ -67,28 +92,11 @@ const AcademicDetails = ({ profileData }) => {
               </p>
             ) : null}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 mt-2.5">
-              <div className="col-span-1 sm:order-1">
-                <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Degree</p>
-                <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
-                  {higherEdu.degree || "NA"}
-                </p>
-              </div>
-
-              <div className="col-span-1 sm:order-3 ml-2 sm:ml-6">
-                <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Year Of Passing</p>
-                <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155]">
-                  {higherEdu.passingYear || higherEdu.year || "NA"}
-                </p>
-              </div>
-
-              <div className="col-span-2 sm:col-span-1 sm:order-2 sm:-ml-6">
-                <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Branch / Specialization</p>
-                <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
-                  {higherEdu.branch || "NA"}
-                </p>
-              </div>
-            </div>
+            <EducationDetailsGrid
+              degree={higherEdu.degree}
+              branch={higherEdu.branch}
+              passingYear={higherEdu.passingYear || higherEdu.year}
+            />
           </div>
         </div>
       </div>
@@ -108,28 +116,11 @@ const AcademicDetails = ({ profileData }) => {
                 {academicDetails.postGraduation?.location || ""}
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 mt-2.5">
-                <div className="col-span-1 sm:order-1">
-                  <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Degree</p>
-                  <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
-                    {academicDetails.postGraduation?.degree || "NA"}
-                  </p>
-                </div>
-
-                <div className="col-span-1 sm:order-3 ml-2 sm:ml-6">
-                  <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Year Of Passing</p>
-                  <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155]">
-                    {academicDetails.postGraduation?.year || "NA"}
-                  </p>
-                </div>
-
-                <div className="col-span-2 sm:col-span-1 sm:order-2 sm:-ml-6">
-                  <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Branch / Specialization</p>
-                  <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
-                    {academicDetails.postGraduation?.branch || "NA"}
-                  </p>
-                </div>
-              </div>
+              <EducationDetailsGrid
+                degree={academicDetails.postGraduation?.degree}
+                branch={academicDetails.postGraduation?.branch}
+                passingYear={academicDetails.postGraduation?.year}
+              />
             </div>
           </div>
         </div>
