@@ -81,6 +81,8 @@ const mapOpportunity = (item, isInternship) => ({
     item.applicantsCount ??
     item.totalApplicants ??
     0,
+  views: item.views ?? item.viewsCount ?? 0,
+  uniqueViews: item.uniqueViews ?? 0,
   isInternship,
   plan: item.plan || item.postingPlan,
   isPaid: Boolean(item.isPaid),
