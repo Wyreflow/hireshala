@@ -7,6 +7,7 @@ import igIcon from "../../../assets/icons/ig.svg";
 import LinkedinIcon from "../../../assets/icons/linkedin.svg";
 import WhatsappIcon from "../../../assets/icons/whatsapp.svg";
 import XIcon from "../../../assets/icons/x.svg";
+import YoutubeIcon from "../../../assets/icons/youtube.svg";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -95,6 +96,11 @@ export default function Footer() {
       label: "X",
       href: "https://x.com/Hireshala_india",
       icon: XIcon,
+    },
+    {
+      label: "YouTube",
+      href: "https://www.youtube.com/@Hireshala_India",
+      icon: YoutubeIcon,
     },
   ];
 
