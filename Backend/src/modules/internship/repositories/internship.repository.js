@@ -45,6 +45,7 @@ const detailFields = `
   plan
   isPaid
   views
+  uniqueViews
   applicationCount
   updatedAt`;
 
@@ -316,8 +317,9 @@ export const incrementApplicationCount = async (id) => {
 };
 
 // Fire and forget: a failed counter must never break the page.
-export const incrementInternshipViews = (id) => {
-  Internship.updateOne({ _id: id }, { $inc: { views: 1 } }).catch((error) =>
+export const incrementInternshipViews = (id, { isUnique = false } = {}) => {
+  const inc = isUnique ? { views: 1, uniqueViews: 1 } : { views: 1 };
+  Internship.updateOne({ _id: id }, { $inc: inc }).catch((error) =>
     logger.error("Failed to increment internship views", {
       message: error.message,
     }),

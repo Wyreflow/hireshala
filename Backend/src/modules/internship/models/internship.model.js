@@ -340,6 +340,13 @@ const internshipSchema = new mongoose.Schema(
     views: {
       type: Number,
       default: 0,
+      min: 0,
+    },
+
+    uniqueViews: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
 
     applicationCount: {
