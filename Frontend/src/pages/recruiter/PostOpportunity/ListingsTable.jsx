@@ -621,6 +621,7 @@ const ListingsTable = ({
                 <th className="py-2 px-4 text-left whitespace-nowrap">LOCATION</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">MODE</th>
                 <th className="py-2 px-4 text-center whitespace-nowrap">APPLICATIONS</th>
+                <th className="py-2 px-4 text-center whitespace-nowrap">VIEWS</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">POSTED ON</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">DEADLINE</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">STATUS</th>
@@ -630,14 +631,14 @@ const ListingsTable = ({
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan="12" className="py-10 text-center text-slate-400">
+                  <td colSpan="13" className="py-10 text-center text-slate-400">
                     <Loader size="medium" text="Loading opportunities..." />
                   </td>
                 </tr>
               )}
               {!loading && paginatedListings.length === 0 && (
                 <tr>
-                  <td colSpan="12" className="py-10 text-center text-slate-400 text-xs font-medium">
+                  <td colSpan="13" className="py-10 text-center text-slate-400 text-xs font-medium">
                     No posted opportunities found.
                   </td>
                 </tr>
@@ -801,6 +802,22 @@ const ListingsTable = ({
                         >
                           <span>{item.applicationsCount || 0}</span>
                         </button>
+                      </td>
+
+                      {/* VIEWS */}
+                      <td className="py-2.5 px-4 whitespace-nowrap text-center">
+                        <div
+                          className="inline-flex flex-col items-center justify-center leading-tight"
+                          title="Total Views & Unique Candidates"
+                        >
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 tabular-nums">
+                            <Eye className="size-3.5 text-[#2563EB]/80 shrink-0" />
+                            <span>{item.views || 0}</span>
+                          </span>
+                          <span className="mt-0.5 text-[10.5px] font-medium text-slate-400 tabular-nums">
+                            {item.uniqueViews || 0} unique
+                          </span>
+                        </div>
                       </td>
 
                       {/* POSTED ON */}
