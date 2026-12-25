@@ -75,6 +75,7 @@ const RecruiterJobBaseSelect = `
   numberOfOpenings
   status
   views
+  uniqueViews
   createdAt
   employmentType
   category
@@ -111,6 +112,7 @@ const RecruiterJobDetailSelect = `
   ${CandidateJobDetailSelect}
   status
   views
+  uniqueViews
   contactEmail
   applicationInstructions
   postingPlan
@@ -583,8 +585,9 @@ export const findPublicJobById = async (id) => {
 /*                              Update View                                    */
 /* -------------------------------------------------------------------------- */
 
-export const updateView = (jobId) => {
-  Job.updateOne({ _id: jobId }, { $inc: { views: 1 } }).catch((err) =>
+export const updateView = (jobId, { isUnique = false } = {}) => {
+  const inc = isUnique ? { views: 1, uniqueViews: 1 } : { views: 1 };
+  Job.updateOne({ _id: jobId }, { $inc: inc }).catch((err) =>
     logger.error(err),
   );
 };

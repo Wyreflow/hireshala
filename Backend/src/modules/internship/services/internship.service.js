@@ -42,6 +42,7 @@ import {
 import env from "../../../config/env.config.js";
 import logger from "../../../config/logger.config.js";
 import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 import {
   cached,
   publicListCacheKey,
@@ -156,7 +157,10 @@ export const getPublicInternships = async (filters = {}) => {
 /*                    Get Public Internship By Id                             */
 /* -------------------------------------------------------------------------- */
 
-export const getPublicInternshipByIdService = async (internshipId) => {
+export const getPublicInternshipByIdService = async (
+  internshipId,
+  viewerReq = null,
+) => {
   try {
     const internship = await getPublicInternshipById(internshipId);
 
@@ -164,7 +168,12 @@ export const getPublicInternshipByIdService = async (internshipId) => {
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    incrementInternshipViews(internship._id);
+    void recordUniqueOpportunityView({
+      targetType: "INTERNSHIP",
+      targetId: internship._id || internshipId,
+      req: viewerReq,
+      incrementFn: incrementInternshipViews,
+    });
 
     return internship;
   } catch (error) {

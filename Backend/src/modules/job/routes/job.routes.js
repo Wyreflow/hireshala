@@ -30,7 +30,7 @@ import { subscribeOpportunityEventsController } from "../events/opportunity.even
 import { allowRecruiter , allowRecruiterOrAdmin } from "../permissions/job.permissions.js";
 
 //======================middlewares=======================//
-import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../../../middlewares/auth.middleware.js";
 import { publicReadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = express.Router();
@@ -329,7 +329,7 @@ router.get(
  */
 
 //=====================get public job by id=======================//
-router.get("/:id", publicReadRateLimiter, validateJobParams, getPublicJobByIdController);
+router.get("/:id", publicReadRateLimiter, optionalAuthMiddleware, validateJobParams, getPublicJobByIdController);
 
 /**
  * @swagger

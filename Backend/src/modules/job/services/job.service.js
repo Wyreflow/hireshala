@@ -22,6 +22,7 @@ import { generateJobId } from "../utils/jobId.util.js";
 import ApiError from "../../../utils/apiError.util.js";
 
 import { ROLES } from "../../../constants/roles.constant.js";
+import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 
 import Job, { JOB_POSTED_BY_TYPES, JOB_STATUS } from "../models/job.model.js";
 import {
@@ -70,14 +71,19 @@ export const getPublicJobsService = async (filters = {}) => {
 
 // ========== getPublicJobById ========== //
 
-export const getPublicJobByIdService = async (jobId) => {
+export const getPublicJobByIdService = async (jobId, viewerReq = null) => {
   const job = await findPublicJobById(jobId);
 
   if (!job) {
     throw new ApiError(404, "Job opportunity not found.");
   }
 
-  updateView(jobId);
+  void recordUniqueOpportunityView({
+    targetType: "JOB",
+    targetId: job._id || jobId,
+    req: viewerReq,
+    incrementFn: updateView,
+  });
 
   return job;
 };
