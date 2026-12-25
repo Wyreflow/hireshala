@@ -33,7 +33,7 @@ export const getPublicJobsController = asyncHandler(async (req, res) => {
 });
 
 export const getPublicJobByIdController = asyncHandler(async (req, res) => {
-  const job = await getPublicJobByIdService(req.validatedParams.id);
+  const job = await getPublicJobByIdService(req.validatedParams.id, req);
 
   return res.status(200).json(
     new ApiResponse(
