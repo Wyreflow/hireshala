@@ -228,6 +228,7 @@ describe('mergeRecruiterOverview', () => {
     const merged = mergeRecruiterOverview(mapBackendRecruiter(row()), { profile: {}, company: {} });
 
     expect(merged.designation).toBe('');
+    expect(merged.registrationNumber).toBe('');
     expect(merged.cinNumber).toBe('');
     expect(merged.fullAddress).toBe('');
     expect(merged.stats).toBeNull();
@@ -235,6 +236,14 @@ describe('mergeRecruiterOverview', () => {
     expect(merged.company).toBe('Acme Corp');
     expect(merged.personalEmail).toBe('asha@gmail.com');
     expect(merged.accountCreationDate).toBe('2026-11-18');
+  });
+
+  it('falls back to company.cinNumber for unified registrationNumber when registrationNumber is absent', () => {
+    const merged = mergeRecruiterOverview(mapBackendRecruiter(row()), {
+      profile: {},
+      company: { cinNumber: 'C-ONLY-99' },
+    });
+    expect(merged.registrationNumber).toBe('C-ONLY-99');
   });
 
   it('copes with a missing profile section and a bad hired list', () => {

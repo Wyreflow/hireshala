@@ -212,7 +212,7 @@ export const mergeRecruiterOverview = (recruiter, overview) => {
     websiteUrl: company.website || recruiter.websiteUrl || "",
     linkedinCompanyPage: company.linkedin || "",
     instagramProfile: company.instagram || "",
-    registrationNumber: company.registrationNumber || "",
+    registrationNumber: company.registrationNumber || company.cinNumber || "",
     cinNumber: company.cinNumber || "",
     yearFounded: company.yearFounded || "",
     companySize: company.companySize || recruiter.companySize || "",
