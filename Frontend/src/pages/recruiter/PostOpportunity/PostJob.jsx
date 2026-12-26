@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Sparkles,
@@ -9,10 +9,10 @@ import toast from "react-hot-toast";
 import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import CustomSelect from "./components/CustomSelect";
 
-const RichTextArea = lazy(() => import("./components/RichTextArea"));
 import BackButton from "./components/BackButton";
 import PageHeader from "./components/PageHeader";
-import SkillsSection from "./components/SkillsSection";
+import SkillsEligibilitySection from "./components/SkillsEligibilitySection";
+import OpportunityDescriptionSection from "./components/OpportunityDescriptionSection";
 import FormFooter from "./components/FormFooter";
 import UnderReviewModal from "./components/UnderReviewModal";
 import PublishingPlanModal from "./components/PublishingPlanModal";
@@ -43,7 +43,6 @@ import {
   hasRichTextContent,
   cleanArrayText,
   skillsArrayToRichText,
-  richTextToSkillsArray,
   formatDeadlineDate,
   INDIAN_CITIES,
   resolveJobObjectId,
@@ -1052,45 +1051,18 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                 </div>
               </div>
 
-              <div className="space-y-6">
-                {/* About the Role * */}
-                <div>
-                  <Suspense
-                    fallback={
-                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
-                    }
-                  >
-                    <RichTextArea
-                      label="About the Role"
-                      value={formData.aboutRole}
-                      onChange={(val) => handleInputChange("aboutRole", val)}
-                      placeholder="Describe the job role, the team, project scope, and company vision..."
-                      maxLength={4000}
-                      required
-                      error={aboutRoleError}
-                    />
-                  </Suspense>
-                </div>
-
-                {/* Roles and Responsibility * */}
-                <div>
-                  <Suspense
-                    fallback={
-                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
-                    }
-                  >
-                    <RichTextArea
-                      label="Roles and Responsibility"
-                      value={formData.rolesResp}
-                      onChange={(val) => handleInputChange("rolesResp", val)}
-                      placeholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
-                      maxLength={4000}
-                      required
-                      error={rolesRespError}
-                    />
-                  </Suspense>
-                </div>
-              </div>
+              <OpportunityDescriptionSection
+                formData={formData}
+                handleInputChange={handleInputChange}
+                aboutLabel="About the Role"
+                aboutPlaceholder="Describe the job role, the team, project scope, and company vision..."
+                aboutMaxLength={4000}
+                aboutError={aboutRoleError}
+                responsibilitiesLabel="Roles and Responsibility"
+                responsibilitiesPlaceholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
+                responsibilitiesMaxLength={4000}
+                responsibilitiesError={rolesRespError}
+              />
             </section>
 
             {/* ================= SECTION 03: SKILLS & ELIGIBILITY ================= */}
@@ -1107,60 +1079,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                 </div>
               </div>
 
-              <div className="space-y-5">
-                {/* Required Skills * */}
-                <div>
-                  <SkillsSection
-                    value={formData.requiredSkills}
-                    onChange={(value) => {
-                      hasUserEditedRef.current = true;
-                      setFormData((prev) => ({ ...prev, requiredSkills: value }));
-                      setSkills(richTextToSkillsArray(value));
-                    }}
-                    error={requiredSkillsError}
-                  />
-                </div>
-
-                {/* Preferred Qualifications */}
-                <div>
-                  <Suspense
-                    fallback={
-                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
-                    }
-                  >
-                    <RichTextArea
-                      label="Preferred Qualifications"
-                      value={formData.preferredQual}
-                      onChange={(value) =>
-                        handleInputChange("preferredQual", value)
-                      }
-                      placeholder="List preferred degrees, certifications, experience, or additional qualifications..."
-                      maxLength={4000}
-                    />
-                  </Suspense>
-                </div>
-
-                {/* Who Can Apply / Eligibility * */}
-                <div>
-                  <label htmlFor="eligibility" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                    Who Can Apply? <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    id="eligibility"
-                    rows={3}
-                    value={formData.eligibility}
-                    maxLength={1000}
-                    onChange={(e) => handleInputChange("eligibility", e.target.value)}
-                    placeholder="Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."
-                    className="w-full bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl p-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200 resize-none"
-                    required
-                  />
-                  <div className="flex justify-between items-center text-[11px] text-slate-400 mt-1">
-                    <span>Clearly explain who is eligible to apply.</span>
-                    <span>{formData.eligibility.length}/1000 characters</span>
-                  </div>
-                </div>
-              </div>
+              <SkillsEligibilitySection
+                formData={formData}
+                setFormData={setFormData}
+                setSkills={setSkills}
+                requiredSkillsError={requiredSkillsError}
+                handleInputChange={handleInputChange}
+                hasUserEditedRef={hasUserEditedRef}
+                eligibilityPlaceholder="Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."
+              />
             </section>
 
             {/* ================= SECTION 04: PERKS & BENEFITS ================= */}
