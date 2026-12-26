@@ -345,4 +345,20 @@ describe("RecruiterForm designation and employeeId validation", () => {
       );
     }
   });
+
+  it("hides WhatsApp number and omits it from submission when isManagedPortal is true", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    await renderRecruiterForm(
+      { whatsappNo: "", workLocation: "", governmentIdType: "", idNumber: "" },
+      { isManagedPortal: true }
+    );
+
+    expect(screen.queryByLabelText(/whatsapp number/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /save & finish/i }));
+    await waitFor(() => expect(recruiterProfileInfo).toHaveBeenCalledTimes(1));
+
+    const submittedPayload = recruiterProfileInfo.mock.calls[0][0];
+    expect(submittedPayload).not.toHaveProperty("whatsappNumber");
+  });
 });
