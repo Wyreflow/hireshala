@@ -16,11 +16,15 @@ const h = vi.hoisted(() => ({
   toastInfo: vi.fn(),
 }));
 
-vi.mock("react-hot-toast", () => {
-  const toastFn = (...args) => h.toastInfo(...args);
-  toastFn.success = (...args) => h.toastSuccess(...args);
-  toastFn.error = (...args) => h.toastError(...args);
-  return { default: toastFn };
+vi.mock("react-hot-toast", async () => {
+  const { createReactHotToastMock } = await import(
+    "../../../../../test-utils/reactHotToastMock"
+  );
+  return createReactHotToastMock({
+    toastInfo: h.toastInfo,
+    toastSuccess: h.toastSuccess,
+    toastError: h.toastError,
+  });
 });
 
 vi.mock("../../../Navbar/RecruiterNavbar", () => ({
@@ -127,6 +131,23 @@ const LocationObserver = () => {
   );
 };
 
+const renderDraftJobDetails = (additionalRoutes = []) =>
+  render(
+    <MemoryRouter
+      initialEntries={[
+        {
+          pathname: `/recruiter/jobs/details/${draftJobRecord._id}`,
+          state: { jobData: draftJobRecord, jobId: draftJobRecord._id },
+        },
+      ]}
+    >
+      <Routes>
+        <Route path="/recruiter/jobs/details/:id" element={<JobDetails />} />
+        {additionalRoutes}
+      </Routes>
+    </MemoryRouter>
+  );
+
 describe("Draft Job Details Edit Flow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -144,20 +165,7 @@ describe("Draft Job Details Edit Flow", () => {
   });
 
   it("renders Edit Job immediately to the left of Delete Job on Draft Job Details and shows Draft badge", async () => {
-    render(
-      <MemoryRouter
-        initialEntries={[
-          {
-            pathname: `/recruiter/jobs/details/${draftJobRecord._id}`,
-            state: { jobData: draftJobRecord, jobId: draftJobRecord._id },
-          },
-        ]}
-      >
-        <Routes>
-          <Route path="/recruiter/jobs/details/:id" element={<JobDetails />} />
-        </Routes>
-      </MemoryRouter>
-    );
+    renderDraftJobDetails();
 
     const editBtn = await screen.findByRole("button", { name: /^Edit Job$/i });
     const deleteBtn = screen.getByRole("button", { name: /^Delete Job$/i });
@@ -271,8 +279,8 @@ describe("Draft Job Details Edit Flow", () => {
     expect(screen.getByLabelText("Roles and Responsibility").value).toBe(
       "<ul><li>Own React workflows</li></ul>"
     );
-    expect(screen.getByText("React")).toBeInTheDocument();
-    expect(screen.getByText("TailwindCSS")).toBeInTheDocument();
+    expect(screen.getByLabelText("Required Skills").value).toContain("React");
+    expect(screen.getByLabelText("Required Skills").value).toContain("TailwindCSS");
     expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("B.Tech / B.E. or equivalent");
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe("Learning budget");
     expect(screen.getByLabelText("Additional Information").value).toBe("Flexible working hours");
@@ -327,21 +335,13 @@ describe("Draft Job Details Edit Flow", () => {
   });
 
   it("keeps existing Delete Job action working cleanly for Draft jobs", async () => {
-    render(
-      <MemoryRouter
-        initialEntries={[
-          {
-            pathname: `/recruiter/jobs/details/${draftJobRecord._id}`,
-            state: { jobData: draftJobRecord, jobId: draftJobRecord._id },
-          },
-        ]}
-      >
-        <Routes>
-          <Route path="/recruiter/jobs/details/:id" element={<JobDetails />} />
-          <Route path="/recruiter/jobs" element={<div data-testid="jobs-after-delete" />} />
-        </Routes>
-      </MemoryRouter>
-    );
+    renderDraftJobDetails([
+      <Route
+        key="jobs-after-delete"
+        path="/recruiter/jobs"
+        element={<div data-testid="jobs-after-delete" />}
+      />,
+    ]);
 
     const deleteBtn = await screen.findByRole("button", { name: /^Delete Job$/i });
     fireEvent.click(deleteBtn);

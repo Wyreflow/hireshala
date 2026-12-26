@@ -33,11 +33,15 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
-vi.mock("react-hot-toast", () => {
-  const toastFn = (...args) => h.toastInfo(...args);
-  toastFn.success = (...args) => h.toastSuccess(...args);
-  toastFn.error = (...args) => h.toastError(...args);
-  return { default: toastFn };
+vi.mock("react-hot-toast", async () => {
+  const { createReactHotToastMock } = await import(
+    "../../../../test-utils/reactHotToastMock"
+  );
+  return createReactHotToastMock({
+    toastInfo: h.toastInfo,
+    toastSuccess: h.toastSuccess,
+    toastError: h.toastError,
+  });
 });
 
 vi.mock("../../Navbar/RecruiterNavbar", () => ({ default: () => <div /> }));

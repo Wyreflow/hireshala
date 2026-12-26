@@ -103,13 +103,6 @@ const JobSummary = ({
     "Collaborate with the team on product improvements.",
   ];
 
-  const defaultSkills = [
-    "JavaScript and modern frontend development.",
-    "React or a similar frontend framework.",
-    "Backend APIs and database fundamentals.",
-    "Problem-solving and communication skills.",
-  ];
-
   const displayResponsibilities =
     keyResponsibilities && keyResponsibilities.length > 0
       ? keyResponsibilities
@@ -126,6 +119,7 @@ const JobSummary = ({
   // Requirements & Eligibility list/text
   const hasRequirements = requirements && requirements.length > 0;
   const hasEligibility = eligibility && eligibility.length > 0;
+  const seenRequirements = new Set();
   const combinedReqEligibility = [
     ...(hasRequirements ? requirements : []),
     ...(hasEligibility ? eligibility : []),
@@ -139,8 +133,7 @@ const JobSummary = ({
     return true;
   });
 
-  const defaultReqEligibilityText =
-    "Applicants should have relevant development skills, a willingness to learn, and the ability to work collaboratively.";
+  const emptyFieldText = "Not specified by company.";
 
   return (
     <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
