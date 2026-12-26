@@ -97,10 +97,16 @@ const buildJobData = (job) => {
   const allCandidatesCount = getAllCandidatesCount(job);
   const newCandidatesCount = getNewCandidatesCount(job);
 
-  const respText = formatArrayText(
-    job.rolesAndResponsibilities || job.roleResponsibilities || job.keyResponsibilities
-  );
-  const keyResponsibilities = respText;
+  const rawResponsibilities =
+    job.rolesAndResponsibilities ||
+    job.roleResponsibilities ||
+    job.keyResponsibilities ||
+    [];
+  const keyResponsibilities = Array.isArray(rawResponsibilities)
+    ? rawResponsibilities
+    : typeof rawResponsibilities === "string" && rawResponsibilities.trim()
+      ? [rawResponsibilities]
+      : [];
 
   let empTypeInput = job.employmentType || job.type;
   if (!empTypeInput && job.internshipDuration) {

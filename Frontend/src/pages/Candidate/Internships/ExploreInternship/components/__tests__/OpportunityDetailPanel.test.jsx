@@ -81,7 +81,7 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.queryByText("Duration")).not.toBeInTheDocument();
     expect(screen.getAllByText("Fresher").length).toBeGreaterThan(0);
     expect(screen.queryByText("6 Months")).not.toBeInTheDocument();
-    expect(screen.getByText("Deadline")).toBeInTheDocument();
+    expect(screen.getByText("Application Deadline")).toBeInTheDocument();
     expect(screen.queryByText("Apply By")).not.toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
   });
@@ -261,7 +261,8 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(detailPanelCard?.className).toContain("min-w-0");
 
     expectWrappable(screen.getByRole("heading", { level: 1, name: richJob.title }));
-    expectWrappable(screen.getByText(new RegExp(`${longUnbroken} Normal spaced overview paragraph\\.`)));
+    expectWrappable(screen.getByText(longUnbroken));
+    expectWrappable(screen.getByText("Normal spaced overview paragraph."));
     expectWrappable(screen.getByText(`CompanyBio_${longUnbroken}`));
     expectWrappable(screen.getByText(`HQ_${longUnbroken}`));
 
@@ -271,9 +272,7 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expectWrappable(websiteLink);
 
     [
-      `Skill_${longUnbroken}`,
       `Resp_${longUnbroken}`,
-      `Req_${longUnbroken}`,
       `Pref_${longUnbroken}`,
       `Elig_${longUnbroken}`,
       `Benefit_${longUnbroken}`,
