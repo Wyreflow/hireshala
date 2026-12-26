@@ -150,12 +150,8 @@ export default function ViewRecruiterModal({
   // 4. Business & Registration Details (Matching Image 4)
   const businessDetailsFields = [
     {
-      label: 'Registration Number',
-      value: recruiter.registrationNumber || '234565434567890',
-    },
-    {
-      label: 'CIN Number',
-      value: recruiter.cinNumber || '234567876543234567',
+      label: 'CIN/REGISTRATION NUMBER',
+      value: recruiter.registrationNumber || recruiter.cinNumber || '—',
     },
     {
       label: 'Year Founded',

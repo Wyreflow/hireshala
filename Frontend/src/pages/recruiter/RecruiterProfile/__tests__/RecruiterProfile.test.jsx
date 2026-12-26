@@ -92,14 +92,37 @@ describe("RecruiterProfile", () => {
     expect(screen.queryByText("Under review")).toBeNull();
   });
 
-  it("shows masked ID and real company address", async () => {
+  it("shows masked ID and real company address with a single CIN/REGISTRATION NUMBER field", async () => {
     render(<RecruiterProfile />);
 
     expect(await screen.findByText("••••••••9012")).toBeDefined();
     expect(screen.getAllByText("MG Road, Bengaluru").length).toBeGreaterThan(0);
-    expect(screen.getByText("REG-123")).toBeDefined();
+    expect(screen.getByText("CIN/REGISTRATION NUMBER")).toBeDefined();
+    expect(screen.getAllByText("REG-123")).toHaveLength(1);
+    expect(screen.queryByText("CIN Number")).toBeNull();
+    expect(screen.queryByText("Registration Number")).toBeNull();
     expect(screen.getAllByText("Action needed").length).toBeGreaterThan(0);
     expect(screen.getByText(/Pending: Profile: Designation/)).toBeDefined();
+  });
+
+  it("displays legacy cinNumber once under CIN/REGISTRATION NUMBER without duplicate display", async () => {
+    getMyCompany.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          ...company,
+          registrationNumber: "",
+          cinNumber: "U72900KA2021PTC123456",
+        },
+      },
+    });
+
+    render(<RecruiterProfile />);
+
+    expect(await screen.findByText("CIN/REGISTRATION NUMBER")).toBeDefined();
+    expect(screen.getAllByText("U72900KA2021PTC123456")).toHaveLength(1);
+    expect(screen.queryByText("CIN Number")).toBeNull();
+    expect(screen.queryByText("Registration Number")).toBeNull();
   });
 
   it("keeps the static help copy but navigates via real callbacks", async () => {

@@ -132,8 +132,11 @@ describe('RecruiterAccountDetails - real data', () => {
     expect(screen.getByText('111222')).toBeInTheDocument();
     expect(screen.getByText('333444')).toBeInTheDocument();
     expect(screen.getByText('edunova.in')).toBeInTheDocument();
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
     expect(screen.getByText('REG-1')).toBeInTheDocument();
-    expect(screen.getByText('CIN-1')).toBeInTheDocument();
+    expect(screen.queryByText('CIN Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('Registration Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('CIN-1')).not.toBeInTheDocument();
     expect(screen.getByText('2018')).toBeInTheDocument();
     expect(screen.getByText('11-50')).toBeInTheDocument();
     expect(screen.getByText('Baner, Pune')).toBeInTheDocument();
@@ -634,5 +637,87 @@ describe('RecruiterAccountDetails - dynamic Plan Limits & company persistence', 
     );
     expect(screen.queryByText('Listed')).not.toBeInTheDocument();
     expect(screen.queryByText('Not Listed')).not.toBeInTheDocument();
+  });
+
+  it('handles all four legacy CIN/registration data cases in Account Details and Edit Company modal', async () => {
+    const onUpdateCompany = vi.fn().mockResolvedValue({ success: true });
+
+    // 1. Only registrationNumber
+    const r1 = renderPage(fullRecruiter({ registrationNumber: 'REG-ONLY', cinNumber: '' }), { onUpdateCompany });
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('REG-ONLY')).toHaveLength(1);
+    r1.unmount();
+
+    // 2. Only cinNumber -> displays once in details and loads in Edit modal
+    const r2 = renderPage(fullRecruiter({ registrationNumber: '', cinNumber: 'CIN-ONLY-77' }), { onUpdateCompany });
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('CIN-ONLY-77')).toHaveLength(1);
+    fireEvent.click(screen.getByText('Edit Company'));
+    const editInput = screen.getByLabelText('CIN/REGISTRATION NUMBER');
+    expect(editInput).toHaveValue('CIN-ONLY-77');
+    expect(screen.queryByLabelText('CIN Number')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Registration Number')).not.toBeInTheDocument();
+    fireEvent.change(editInput, { target: { value: 'UPDATED-88' } });
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() =>
+      expect(onUpdateCompany).toHaveBeenCalledWith(
+        'rec1',
+        expect.objectContaining({ registrationNumber: 'UPDATED-88' })
+      )
+    );
+    expect(onUpdateCompany.mock.calls[0][1].cinNumber).toBeUndefined();
+    r2.unmount();
+
+    // 3. Both populated -> displays primary registrationNumber once
+    const r3 = renderPage(fullRecruiter({ registrationNumber: 'REG-PRIMARY', cinNumber: 'CIN-OLD' }));
+    expect(screen.getByText('REG-PRIMARY')).toBeInTheDocument();
+    expect(screen.queryByText('CIN-OLD')).not.toBeInTheDocument();
+    r3.unmount();
+
+    // 4. Both empty -> displays Not provided
+    renderPage(fullRecruiter({ registrationNumber: '', cinNumber: '' }));
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('Not provided').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('displays single CIN/REGISTRATION NUMBER field inside ViewRecruiterModal for all four legacy data cases', async () => {
+    const { default: ViewRecruiterModal } = await import('../ViewRecruiterModal');
+
+    // Only cinNumber
+    const m1 = render(
+      <ViewRecruiterModal
+        isOpen
+        onClose={vi.fn()}
+        recruiter={{ name: 'R1', company: 'C1', registrationNumber: '', cinNumber: 'U12345DL' }}
+      />
+    );
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('U12345DL')).toHaveLength(1);
+    expect(screen.queryByText('CIN Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('Registration Number')).not.toBeInTheDocument();
+    m1.unmount();
+
+    // Both populated -> shows registrationNumber once
+    const m2 = render(
+      <ViewRecruiterModal
+        isOpen
+        onClose={vi.fn()}
+        recruiter={{ name: 'R2', company: 'C2', registrationNumber: 'REG-222', cinNumber: 'CIN-111' }}
+      />
+    );
+    expect(screen.getByText('REG-222')).toBeInTheDocument();
+    expect(screen.queryByText('CIN-111')).not.toBeInTheDocument();
+    m2.unmount();
+
+    // Both empty -> shows —
+    render(
+      <ViewRecruiterModal
+        isOpen
+        onClose={vi.fn()}
+        recruiter={{ name: 'R3', company: 'C3', registrationNumber: '', cinNumber: '' }}
+      />
+    );
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getByText('CIN/REGISTRATION NUMBER').nextElementSibling?.textContent).toBe('—');
   });
 });

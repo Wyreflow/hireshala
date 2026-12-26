@@ -59,7 +59,6 @@ const FORM_TO_COMPANY_FIELD = {
   instagram: "instagram",
   websiteUrl: "website",
   registrationNumber: "registrationNumber",
-  cinNumber: "cinNumber",
   yearFounded: "yearFounded",
   companySize: "companySize",
   headquartersLocation: "headquartersLocation",
@@ -187,8 +186,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
             linkedin: apiData.linkedin || "",
             instagram: apiData.instagram || "",
             websiteUrl: apiData.website || apiData.websiteUrl || "",
-            registrationNumber: apiData.registrationNumber || "",
-            cinNumber: apiData.cinNumber || "",
+            registrationNumber: apiData.registrationNumber || apiData.cinNumber || "",
             yearFounded: apiData.yearFounded || "",
             companySize: apiData.companySize || "",
             headquartersLocation:
@@ -247,8 +245,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
         linkedin: data.linkedin || "",
         instagram: data.instagram || "",
         website: data.websiteUrl || "",
-        registrationNumber: data.registrationNumber || "",
-        cinNumber: data.cinNumber || "",
+        registrationNumber: (data.registrationNumber || "").trim(),
         yearFounded: data.yearFounded || "",
         companySize: data.companySize,
         location: trimmedHeadquarters,
@@ -697,39 +694,21 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
 
         {/* Fields Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
-          {/* Registration Number */}
-          <div>
+          {/* CIN / Registration Number */}
+          <div className="sm:col-span-2">
             <label
               htmlFor="registrationNumber"
               className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
             >
-              REGISTRATION NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
+              CIN/REGISTRATION NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
             </label>
             <input
               id="registrationNumber"
               type="text"
-              placeholder="Company registration number"
+              placeholder="Enter CIN or registration number"
               className={getInputClass(errors.registrationNumber)}
               {...lockProps("registrationNumber")}
               {...register("registrationNumber")}
-            />
-          </div>
-
-          {/* CIN Number */}
-          <div>
-            <label
-              htmlFor="cinNumber"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              CIN NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <input
-              id="cinNumber"
-              type="text"
-              placeholder="Corporate Identity Number"
-              className={getInputClass(errors.cinNumber)}
-              {...lockProps("cinNumber")}
-              {...register("cinNumber")}
             />
           </div>
 
@@ -855,7 +834,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
             <strong className="text-[#101828] font-semibold">
               Use official company information.
             </strong>{" "}
-            Provide registration and CIN details where applicable to your
+            Provide your CIN or registration number where applicable to your
             organization&apos;s legal structure.
           </p>
         </div>

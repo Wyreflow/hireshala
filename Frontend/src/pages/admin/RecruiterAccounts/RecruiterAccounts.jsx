@@ -339,7 +339,12 @@ export default function RecruiterAccountStatus() {
       websiteUrl: saved.website ?? rec.websiteUrl,
       linkedinCompanyPage: saved.linkedin ?? rec.linkedinCompanyPage,
       instagramProfile: saved.instagram ?? rec.instagramProfile,
-      registrationNumber: saved.registrationNumber ?? rec.registrationNumber,
+      registrationNumber:
+        saved.registrationNumber ??
+        saved.cinNumber ??
+        rec.registrationNumber ??
+        rec.cinNumber ??
+        "",
       cinNumber: saved.cinNumber ?? rec.cinNumber,
       yearFounded: saved.yearFounded ?? rec.yearFounded,
       companySize: saved.companySize ?? rec.companySize,
