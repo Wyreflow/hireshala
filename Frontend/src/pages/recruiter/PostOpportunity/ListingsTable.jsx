@@ -204,6 +204,7 @@ const ListingsTable = ({
   position: propPosition,
   onPositionChange: propOnPositionChange,
   positionOptions: propPositionOptions,
+  onViewApplications,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -344,6 +345,10 @@ const ListingsTable = ({
 
   // The Applications page filters by jobId (it matches jobs and internships).
   const handleViewApplications = (item) => {
+    if (typeof onViewApplications === "function") {
+      onViewApplications(item);
+      return;
+    }
     void navigate(`${basePath}/applications?jobId=${item.id || item._id}`);
   };
 
