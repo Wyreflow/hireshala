@@ -220,7 +220,6 @@ const OpportunityCard = memo(function OpportunityCard({
         >
           {title}
         </h3>
-
         <p
           title={company}
           className="
