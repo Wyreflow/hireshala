@@ -116,19 +116,34 @@ export const isCompanyListedInPartnerDirectory = (company) =>
 
 /** Company details from the company record, falling back to what the recruiter entered. */
 export const mapRecruiterCompany = (company, recruiter, { isListed = null } = {}) => {
-  const record = company || {};
+  const isOwnedByAnotherRecruiter = Boolean(
+    company &&
+      company.createdByModel === "Recruiter" &&
+      company.createdBy &&
+      recruiter?._id &&
+      String(company.createdBy) !== String(recruiter._id)
+  );
+  const record = isOwnedByAnotherRecruiter ? {} : (company || {});
   const resolvedListed =
     typeof isListed === "boolean"
       ? isListed
-      : isCompanyListedInPartnerDirectory(company);
+      : isCompanyListedInPartnerDirectory(isOwnedByAnotherRecruiter ? null : company);
+  const loginEmail = text(recruiter?.userId?.email).toLowerCase();
+  const personalEmail = text(recruiter?.personalEmail).toLowerCase();
+  const cleanRecruiterCompanyEmail =
+    recruiter?.companyEmail && text(recruiter.companyEmail).toLowerCase() !== personalEmail
+      ? text(recruiter.companyEmail).toLowerCase()
+      : "";
 
   return {
     name: text(record.organizationName || recruiter.companyName),
     isListed: resolvedListed,
     logo: text(record.logo),
-    officialEmail: text(record.officialEmail || recruiter.companyEmail),
-    contactNumber: text(record.contactNumber),
-    whatsappNumber: text(record.whatsappNumber),
+    officialEmail: text(
+      loginEmail || record.officialEmail || cleanRecruiterCompanyEmail
+    ),
+    contactNumber: text(record.contactNumber || (isOwnedByAnotherRecruiter ? recruiter.contactNumber : "")),
+    whatsappNumber: text(record.whatsappNumber || (isOwnedByAnotherRecruiter ? recruiter.whatsappNumber : "")),
     website: text(record.website || recruiter.website),
     linkedin: text(record.linkedin),
     instagram: text(record.instagram),

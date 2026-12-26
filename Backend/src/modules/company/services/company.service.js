@@ -9,6 +9,11 @@ import {
   validateWebsiteLogoPayload,
 } from "../utils/websiteLogo.validation.js";
 import { calculateCompanyCompletion } from "../../recruiter/helper/profileCompletion.helper.js";
+import {
+  normalizeEmailValue,
+  resolveRecruiterCompanyEmail,
+  resolveUserLoginEmail,
+} from "../../recruiter/helper/recruiterEmail.helper.js";
 import { escapeRegExp } from "../../../utils/regex.util.js";
 import {
   CACHE_KEYS,
@@ -487,15 +492,30 @@ const findViewingRecruiter = async (recruiterIdOrUserId) => {
   let rec = await Recruiter.findOne({
     userId: new mongoose.Types.ObjectId(recruiterIdOrUserId),
   })
-    .select("_id accountStatus isManagedHiringHr isAdminManaged managedHiringHrId")
+    .select(
+      "_id userId personalEmail companyEmail corporateEmail accountStatus isManagedHiringHr isAdminManaged managedHiringHrId",
+    )
     .lean();
 
   if (!rec) {
     rec = await Recruiter.findById(recruiterIdOrUserId)
-      .select("_id accountStatus isManagedHiringHr isAdminManaged managedHiringHrId")
+      .select(
+        "_id userId personalEmail companyEmail corporateEmail accountStatus isManagedHiringHr isAdminManaged managedHiringHrId",
+      )
       .lean();
   }
   return rec;
+};
+
+const resolveAuthoritativeCompanyEmail = async (
+  recruiter,
+  authenticatedEmail = null,
+) => {
+  const loginEmail = await resolveUserLoginEmail(recruiter, authenticatedEmail);
+  return resolveRecruiterCompanyEmail({
+    recruiter,
+    authenticatedEmail: loginEmail,
+  });
 };
 
 /*
@@ -622,7 +642,11 @@ const resubmitRejectedRecruiterIfNeeded = async (recruiter) => {
   });
 };
 
-export const createCompanyService = async (companyData, recruiterId) => {
+export const createCompanyService = async (
+  companyData,
+  recruiterId,
+  authenticatedEmail = null,
+) => {
   try {
     const Recruiter = (await import("../../recruiter/models/recruiter.model.js")).default;
     const isObjId = mongoose.Types.ObjectId.isValid(recruiterId);
@@ -651,13 +675,32 @@ export const createCompanyService = async (companyData, recruiterId) => {
       payload.officialEmail ||
         payload.contactNumber ||
         payload.fullAddress ||
-        payload.headquartersLocation
+        payload.headquartersLocation ||
+        payload.companySize ||
+        payload.website ||
+        payload.companyDescription ||
+        payload.whatsappNumber ||
+        payload.cinNumber ||
+        payload.registrationNumber ||
+        payload.yearFounded ||
+        payload.linkedin ||
+        payload.instagram
     );
     if (payload.companyId && !hasCompanyFormDetails) {
       const selectedCompany = await getVerifiedSelectedCompany(payload);
       await linkRecruiterToCompany(Recruiter, recruiter._id, selectedCompany);
       await resubmitRejectedRecruiterIfNeeded(recruiter);
       return formatCompanyDetails(selectedCompany);
+    }
+
+    const authoritativeEmail = await resolveAuthoritativeCompanyEmail(
+      recruiter,
+      authenticatedEmail,
+    );
+    if (authoritativeEmail) {
+      payload.officialEmail = authoritativeEmail;
+      delete payload.contactEmail;
+      delete payload.workEmail;
     }
 
     // Option A: Each unapproved recruiter manages their own PENDING company submission
@@ -726,22 +769,22 @@ export const createCompanyService = async (companyData, recruiterId) => {
   }
 };
 
-export const getMyCompanyService = async (recruiterId) => {
+export const getMyCompanyService = async (
+  recruiterId,
+  authenticatedEmail = null,
+) => {
   const company = await findCompanyByRecruiterId(recruiterId);
   if (!company) return null;
 
   const recruiter = await findViewingRecruiter(recruiterId);
-  if (
-    recruiter &&
-    !isCompanyLockedForRecruiter(recruiter) &&
-    !isManagedPremiumRecruiter(recruiter)
-  ) {
+  if (recruiter && !isManagedPremiumRecruiter(recruiter)) {
     const isCreator = isCompanyCreator(company, recruiter);
     const isOwnedByAnotherRecruiter =
       company.createdByModel === "Recruiter" &&
       Boolean(company.createdBy) &&
       String(company.createdBy) !== String(recruiter._id);
     const isSharedVerified =
+      !isCompanyLockedForRecruiter(recruiter) &&
       String(company.verificationStatus || "").toLowerCase() === "verified" &&
       !isCreator;
 
@@ -750,8 +793,23 @@ export const getMyCompanyService = async (recruiterId) => {
     }
   }
 
+  const formatted = formatCompanyDetails(company);
+  const authoritativeEmail = await resolveAuthoritativeCompanyEmail(
+    recruiter,
+    authenticatedEmail,
+  );
+  const resolvedOfficialEmail =
+    authoritativeEmail || normalizeEmailValue(formatted?.officialEmail);
+
   return {
-    ...formatCompanyDetails(company),
+    ...formatted,
+    ...(resolvedOfficialEmail
+      ? {
+          officialEmail: resolvedOfficialEmail,
+          contactEmail: resolvedOfficialEmail,
+          workEmail: resolvedOfficialEmail,
+        }
+      : {}),
     isCompanyLocked: isCompanyLockedForRecruiter(recruiter),
     lockedFields: getLockedCompanyFields(company, recruiter),
   };
@@ -803,6 +861,7 @@ export const updateCompanyService = async (
   companyId,
   recruiterId,
   updateData,
+  authenticatedEmail = null,
 ) => {
   try {
     const company = await getCompanyOrThrow(companyId);
@@ -850,6 +909,13 @@ export const updateCompanyService = async (
     const allowedUpdate = await resolveCompanyPayloadLogos(
       pickKeys(normalizedUpdate, RECRUITER_CREATABLE_COMPANY_FIELDS)
     );
+    const authoritativeEmail = await resolveAuthoritativeCompanyEmail(
+      recruiter,
+      authenticatedEmail,
+    );
+    if (authoritativeEmail) {
+      allowedUpdate.officialEmail = authoritativeEmail;
+    }
 
     /*
      * Ownership verify hone ke baad allowlisted profile update.

@@ -651,7 +651,14 @@ export const findJobById = async (jobId, populateFields = []) => {
   let query = Job.findById(jobId);
 
   populateFields.forEach((field) => {
-    query = query.populate(field);
+    if (field === "recruiterId") {
+      query = query.populate({
+        path: "recruiterId",
+        populate: { path: "userId", select: "email" },
+      });
+    } else {
+      query = query.populate(field);
+    }
   });
 
   return await query;
@@ -764,7 +771,10 @@ export const incrementViews = async (jobId) => {
 export const getAllJobs = async (query) => {
   return await Job.find(query)
     .populate("companyId")
-    .populate("recruiterId")
+    .populate({
+      path: "recruiterId",
+      populate: { path: "userId", select: "email" },
+    })
     .sort({ createdAt: -1 });
 };
 
