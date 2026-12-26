@@ -12,8 +12,6 @@ const VALID_ID_CASES = [
   ["Aadhaar Card", "134567890124", "134567890124"],
   ["Aadhaar Card", "223456789922", "223456789922"],
   ["Aadhaar Card", "234567890124", "234567890124"],
-  ["Aadhaar Card", "2345 6789 0124", "234567890124"],
-  ["Aadhaar Card", "4991-1866-5246", "499118665246"],
   ["PAN Card", "abcde1234f", "ABCDE1234F"],
   ["Passport", "a1234567", "A1234567"],
   ["Passport", "Z0123456", "Z0123456"],
@@ -26,6 +24,11 @@ const VALID_ID_CASES = [
 const INVALID_ID_CASES = [
   ["Aadhaar Card", "034567890124", "Enter valid Aadhaar number"],
   ["Aadhaar Card", "23456789012", "Enter valid Aadhaar number"],
+  ["Aadhaar Card", "2345678901245", "Enter valid Aadhaar number"],
+  ["Aadhaar Card", "23456789012456", "Enter valid Aadhaar number"],
+  ["Aadhaar Card", "23456789012a", "Enter valid Aadhaar number"],
+  ["Aadhaar Card", "2345-6789-0124", "Enter valid Aadhaar number"],
+  ["Aadhaar Card", "2345@6789012", "Enter valid Aadhaar number"],
   ["PAN Card", "AB1DE1234F", "Enter valid PAN number"],
   ["PAN Card", "ABCDE 1234F", "Enter valid PAN number"],
   ["Voter ID", "AB1234567", "Enter valid Voter ID number"],
@@ -59,7 +62,10 @@ describe("governmentIdValidator", () => {
     expect(prepareGovernmentIdForSubmit("Aadhaar Card", "XXXX XXXX 0124")).toBe("XXXX XXXX 0124");
   });
 
-  it("uppercases typed input for alphanumeric IDs and exposes metadata", () => {
+  it("uppercases typed input for alphanumeric IDs, caps Aadhaar to 12 digits, and exposes metadata", () => {
+    expect(formatGovernmentIdInput("Aadhaar Card", "23456789012345")).toBe("234567890123");
+    expect(formatGovernmentIdInput("Aadhaar Card", "23ab45-67@8901234")).toBe("234567890123");
+    expect(getGovernmentIdMeta("Aadhaar Card").maxLength).toBe(12);
     expect(formatGovernmentIdInput("PAN Card", "abcd1234e")).toBe("ABCD1234E");
     expect(formatGovernmentIdInput("Voter ID", "abc 1234567")).toBe("ABC 1234567");
     expect(formatGovernmentIdInput("Driving License", "mh-12 20180012345")).toBe("MH-12 20180012345");
