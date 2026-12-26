@@ -222,6 +222,8 @@ describe("RecruiterProfile", () => {
     expect(screen.queryByText(/Identity Verification/i)).toBeNull();
     expect(screen.queryByText(/Profile Verification/i)).toBeNull();
     expect(screen.queryByText(/Company Information/i)).toBeNull();
+    expect(screen.queryByText("WhatsApp Number")).toBeNull();
+    expect(screen.queryByText("9876543211")).toBeNull();
     expect(screen.queryByText("MG Road, Bengaluru")).toBeNull();
     expect(screen.queryByText("REG-123")).toBeNull();
     expect(screen.queryByText("Pending")).toBeNull();
