@@ -183,6 +183,7 @@ const recruiterSchema = new mongoose.Schema(
     companyEmail: {
       type: String,
       trim: true,
+      lowercase: true,
       default: "",
     },
 

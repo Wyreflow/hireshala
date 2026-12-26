@@ -6,7 +6,6 @@ import {
 } from "../repositories/recruiter.repository.js";
 
 import ApiError from "../../../utils/apiError.util.js";
-import { escapeRegExp } from "../../../utils/regex.util.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { sendOtp } from "../../auth/services/otp.service.js";
@@ -127,6 +126,7 @@ export const registerRecruiter = async(data)=>{
       userId: createdUser._id,
       firstName,
       lastName,
+      companyEmail: normalizedEmail,
       companyName: selectedCompany ? selectedCompany.organizationName : companyName,
     };
 
@@ -136,36 +136,27 @@ export const registerRecruiter = async(data)=>{
 
     const recruiter = await createRecruiter(recruiterPayload);
 
-    // If company was unlisted, create PENDING company document so it appears in Admin Not Listed
+    // If company was unlisted, create a per-recruiter PENDING company document
+    // without linking to another recruiter's existing Company by organizationName.
     if (!selectedCompany && companyName && typeof companyName === "string" && companyName.trim()) {
       try {
         const Company = (await import("../../company/models/company.model.js")).default;
         const { COMPANY_VERIFICATION_STATUS } = await import("../../company/models/company.model.js");
-        const { normalizeCompanyName } = await import("../../company/services/company.service.js");
 
         const unlistedTrimmed = companyName.trim();
-        const norm = normalizeCompanyName(unlistedTrimmed);
-        const escaped = escapeRegExp(String(norm || unlistedTrimmed).slice(0, 200));
-        const nameRegex = new RegExp(`^${escaped}$`, "i");
-
-        let existingComp = await Company.findOne({
-          organizationName: { $regex: nameRegex },
+        const existingComp = await Company.create({
+          organizationName: unlistedTrimmed,
+          industry: "Technology",
+          officialEmail: normalizedEmail,
+          contactNumber: "0000000000",
+          location: "India",
+          verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
+          createdBy: recruiter._id,
+          createdByModel: "Recruiter",
+          recruiterId: recruiter._id,
+          showOnWebsite: false,
+          showInDirectory: false,
         });
-
-        if (!existingComp) {
-          existingComp = await Company.create({
-            organizationName: unlistedTrimmed,
-            industry: "Technology",
-            officialEmail: email.toLowerCase().trim(),
-            contactNumber: "0000000000",
-            location: "India",
-            verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
-            createdBy: recruiter._id,
-            createdByModel: "Recruiter",
-            recruiterId: recruiter._id,
-            showOnWebsite: false,
-          });
-        }
 
         const Recruiter = (await import("../models/recruiter.model.js")).default;
         await Recruiter.findByIdAndUpdate(recruiter._id, {
