@@ -25,7 +25,7 @@ const enquiryPayload = {
 describe("EnquiryManagementSection", () => {
   it("renders empty-state table row cleanly when no enquiry data exists", () => {
     render(<EnquiryManagementSection />);
-    expect(screen.getByText("02. Enquiry Management")).toBeTruthy();
+    expect(screen.getByText("03. Enquiry Management")).toBeTruthy();
     expect(screen.getByText("Pending Enquiries")).toBeTruthy();
     expect(screen.queryByText("Status")).toBeNull();
     expect(screen.getAllByText("No enquiry records found yet.").length).toBeGreaterThanOrEqual(1);
