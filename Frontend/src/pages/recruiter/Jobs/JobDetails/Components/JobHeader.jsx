@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 
 /**
  * JobHeader Component
@@ -16,6 +16,8 @@ const JobHeader = ({
   status = "Active",
   isClosed = false,
   onBack = () => {},
+  onEdit,
+  editLabel = "Edit Job",
   onDelete = () => {},
   deleteLabel = "Delete Job",
   planLabel = "",
@@ -33,6 +35,7 @@ const JobHeader = ({
   const isRecheck = normalizedStatus === "RECHECK" || normalizedStatus.includes("RECHECK");
   const isRejected = normalizedStatus === "REJECTED";
   const isUnderReview = normalizedStatus.includes("REVIEW");
+  const isDraft = normalizedStatus === "DRAFT";
   const isCurrentlyClosed = isClosed || isDeleted || isRejected || isRecheck || normalizedStatus === "CLOSED";
 
   return (
@@ -86,6 +89,10 @@ const JobHeader = ({
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200">
                 Under Review
               </span>
+            ) : isDraft ? (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-slate-100 text-slate-700 border-slate-200">
+                Draft
+              </span>
             ) : isCurrentlyClosed ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200">
                 Closed
@@ -126,8 +133,18 @@ const JobHeader = ({
           </div>
         </div>
 
-        {/* Right Side: Delete Action */}
-        <div className="flex items-center self-start sm:self-center shrink-0">
+        {/* Right Side: Edit & Delete Actions */}
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center shrink-0">
+          {typeof onEdit === "function" && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[#155EEF] hover:text-blue-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 shrink-0" />
+              <span>{editLabel}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onDelete}

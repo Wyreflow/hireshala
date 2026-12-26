@@ -231,8 +231,14 @@ const JobDetails = ({ jobDetails }) => {
   // Always keep listing Active by default (no automatic expired/closed override)
   const job = {
     ...rawJobData,
-    status: rawJobData?.status === "CLOSED" ? "CLOSED" : (rawJobData?.status || "ACTIVE"),
-    rawStatus: rawJobData?.rawStatus === "CLOSED" ? "CLOSED" : (rawJobData?.rawStatus || "ACTIVE"),
+    status:
+      rawJobData?.status === "CLOSED"
+        ? "CLOSED"
+        : rawJobData?.status || rawJobData?.rawStatus || "ACTIVE",
+    rawStatus:
+      rawJobData?.rawStatus === "CLOSED"
+        ? "CLOSED"
+        : rawJobData?.rawStatus || rawJobData?.status || "ACTIVE",
   };
   const data = buildJobData(job);
 
@@ -240,6 +246,7 @@ const JobDetails = ({ jobDetails }) => {
     job?.stipend || job?.internshipDuration || location.pathname.includes("internship")
   );
   const jobStatus = String(job?.status || job?.rawStatus || "ACTIVE").toUpperCase();
+  const isDraftJob = !isIntern && jobStatus === "DRAFT";
   const isRecheck = jobStatus === "RECHECK";
   const isNoticeStatus = jobStatus === "DELETED" || jobStatus === "REJECTED" || isRecheck;
   const noticeTheme = isRecheck
@@ -376,6 +383,13 @@ const JobDetails = ({ jobDetails }) => {
 
   const handleDelete = () => {
     setShowDeleteModal(true);
+  };
+
+  const handleEdit = () => {
+    const editId = targetJobId || liveJob?._id || job?._id || job?.id || "";
+    const editPath = `${basePath}/post-job`;
+    const targetUrl = editId ? `${editPath}?edit=${encodeURIComponent(editId)}` : editPath;
+    navigate(targetUrl, { state: { editItem: job } });
   };
 
   const handleDeleteConfirm = async () => {
@@ -555,6 +569,8 @@ const JobDetails = ({ jobDetails }) => {
           status={job.status || "Active"}
           isClosed={jobStatus === "CLOSED"}
           onBack={handleBack}
+          onEdit={isDraftJob ? handleEdit : undefined}
+          editLabel="Edit Job"
           onDelete={handleDelete}
           deleteLabel={isIntern ? "Delete Internship" : "Delete Job"}
           planLabel={planLabel}
