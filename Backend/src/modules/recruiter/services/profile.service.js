@@ -129,6 +129,8 @@ export const updateRecruiterProfile = async (
   }
 
   if (isManagedHr) {
+    delete normalizedData.whatsappNumber;
+    delete normalizedData.whatsappNo;
     delete normalizedData.employeeId;
     delete normalizedData.linkedinUrl;
     delete normalizedData.linkedInUrl;
