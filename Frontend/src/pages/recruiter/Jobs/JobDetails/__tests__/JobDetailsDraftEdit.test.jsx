@@ -28,53 +28,40 @@ vi.mock("../../../Navbar/RecruiterNavbar", () => ({
 }));
 
 vi.mock("../../../PostOpportunity/components/RichTextArea", () => ({
-  default: ({ label, value, onChange, required, error }) => (
-    <div>
-      <label>
-        <span>{label}</span>
-        <textarea
-          aria-label={label}
-          aria-required={required}
-          aria-invalid={Boolean(error)}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </label>
-      {error && <span role="alert">{error}</span>}
-    </div>
+  default: ({ label, value = "", onChange }) => (
+    <textarea
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   ),
 }));
 
 vi.mock("../../../PostOpportunity/components/CustomSelect", () => ({
-  default: ({ label, value, onChange, options = [] }) => (
-    <label>
-      <span>{label}</span>
-      <input
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        data-options-count={options.length}
-      />
-    </label>
+  default: ({ label, value = "", onChange }) => (
+    <input
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   ),
 }));
 
 vi.mock("../../../../../services/recruiter/recruiter-job", () => ({
-  getRecruiterPostedJobById: (...args) => h.getRecruiterPostedJobById(...args),
-  createJob: (...args) => h.createJob(...args),
-  updateJob: (...args) => h.updateJob(...args),
-  deleteJob: (...args) => h.deleteJob(...args),
+  getRecruiterPostedJobById: h.getRecruiterPostedJobById,
+  createJob: h.createJob,
+  updateJob: h.updateJob,
+  deleteJob: h.deleteJob,
 }));
 
 vi.mock("../../../../../services/recruiter/recruiter-internship", () => ({
-  getRecruiterPostedInternshipById: (...args) =>
-    h.getRecruiterPostedInternshipById(...args),
-  updateInternship: (...args) => h.updateInternship(...args),
-  deleteInternship: (...args) => h.deleteInternship(...args),
+  getRecruiterPostedInternshipById: h.getRecruiterPostedInternshipById,
+  updateInternship: h.updateInternship,
+  deleteInternship: h.deleteInternship,
 }));
 
 vi.mock("../../../../../services/recruiter/recruiter-candidate&interview", () => ({
-  getRecruiterApplications: (...args) => h.getRecruiterApplications(...args),
+  getRecruiterApplications: h.getRecruiterApplications,
 }));
 
 vi.mock("../../../../../hooks/usePostingQuota", () => ({
