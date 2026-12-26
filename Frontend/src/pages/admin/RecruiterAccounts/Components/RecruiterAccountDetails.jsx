@@ -253,6 +253,9 @@ export default function RecruiterAccountDetails({
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    const trimmedDesignation = String(profileForm.designation || '').trim();
+    const trimmedEmployeeId = String(profileForm.employeeId || '').trim();
+    const initialDesignation = String(recruiter?.designation || '').trim();
     if (onUpdateProfile && recruiter?.id) {
       const payload = {
         firstName: profileForm.firstName,
@@ -260,8 +263,10 @@ export default function RecruiterAccountDetails({
         personalEmail: profileForm.workEmail,
         contactNumber: profileForm.phone,
         whatsappNumber: profileForm.whatsapp,
-        designation: profileForm.designation,
-        employeeId: profileForm.employeeId,
+        ...(trimmedDesignation || initialDesignation
+          ? { designation: trimmedDesignation }
+          : {}),
+        employeeId: trimmedEmployeeId,
         workLocation: profileForm.location,
         linkedinUrl: profileForm.linkedinUrl,
       };
@@ -279,8 +284,8 @@ export default function RecruiterAccountDetails({
       email: profileForm.workEmail,
       mobile: profileForm.phone,
       whatsappNo: profileForm.whatsapp,
-      designation: profileForm.designation,
-      employeeId: profileForm.employeeId,
+      designation: trimmedDesignation,
+      employeeId: trimmedEmployeeId,
       location: profileForm.location,
       linkedinUrl: profileForm.linkedinUrl,
     };
