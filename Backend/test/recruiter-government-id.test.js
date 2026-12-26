@@ -102,7 +102,7 @@ test("Verhoeff and format validation accept valid IDs and reject invalid IDs acr
   assert.equal(verifyVerhoeff("999941057059"), false);
 
   const validCases = [
-    { governmentIdType: "Aadhaar Card", idNumber: " 9999 4105-7058 " },
+    { governmentIdType: "Aadhaar Card", idNumber: " 999941057058 " },
     { governmentIdType: "PAN Card", idNumber: " abcde1234f " },
     { governmentIdType: "Passport", idNumber: " k1234567 " },
     { governmentIdType: "Voter ID", idNumber: " abc 1234567 " },
@@ -128,6 +128,11 @@ test("Verhoeff and format validation accept valid IDs and reject invalid IDs acr
     { governmentIdType: "Aadhaar Card", idNumber: "199941057058", expected: "Enter valid Aadhaar number (12 digits)" }, // starts with 1
     { governmentIdType: "Aadhaar Card", idNumber: "999941057059", expected: "Enter valid Aadhaar number (12 digits)" }, // fails Verhoeff
     { governmentIdType: "Aadhaar Card", idNumber: "99994105705", expected: "Enter valid Aadhaar number (12 digits)" }, // 11 digits
+    { governmentIdType: "Aadhaar Card", idNumber: "9999410570581", expected: "Enter valid Aadhaar number (12 digits)" }, // 13 digits
+    { governmentIdType: "Aadhaar Card", idNumber: "99994105705812", expected: "Enter valid Aadhaar number (12 digits)" }, // 14 digits
+    { governmentIdType: "Aadhaar Card", idNumber: "99994105705a", expected: "Enter valid Aadhaar number (12 digits)" }, // alphabetic
+    { governmentIdType: "Aadhaar Card", idNumber: "9999-4105-7058", expected: "Enter valid Aadhaar number (12 digits)" }, // hyphen/special
+    { governmentIdType: "Aadhaar Card", idNumber: "9999@4105705", expected: "Enter valid Aadhaar number (12 digits)" }, // special char
     { governmentIdType: "PAN Card", idNumber: "ABCD12345F", expected: "Enter valid PAN number (10 characters)" },
     { governmentIdType: "Passport", idNumber: "A0123456", expected: "Enter valid Passport number (8 characters)" }, // 2nd digit 0
     { governmentIdType: "Passport", idNumber: "A1234560", expected: "Enter valid Passport number (8 characters)" }, // last digit 0
@@ -176,7 +181,7 @@ test("updateRecruiterProfile stores masked Aadhaar and HMAC hash, never plaintex
   try {
     const updated = await updateRecruiterProfile("user-id", {
       governmentIdType: "Aadhaar Card",
-      idNumber: "9999 4105-7058",
+      idNumber: "999941057058",
     });
 
     assert.equal(capturedSet.governmentIdType, "Aadhaar Card");
@@ -363,6 +368,65 @@ test("updateRecruiterProfile allows empty governmentIdType and idNumber (optiona
     assert.equal(capturedSet.idNumberHash, "");
     assert.equal(updated.designation, "Talent Partner");
     assert.equal(updated.idNumber, "");
+  } finally {
+    Recruiter.findOne = originalFindOne;
+    Recruiter.findOneAndUpdate = originalUpdate;
+  }
+});
+
+test("switching Government ID Type with empty idNumber clears stored ID and unrelated updates preserve legacy IDs", async () => {
+  const originalFindOne = Recruiter.findOne;
+  const originalUpdate = Recruiter.findOneAndUpdate;
+  let capturedSet = null;
+
+  const existingWithVoter = {
+    ...baseRecruiter,
+    governmentIdType: "Voter ID",
+    idProofType: "Voter ID",
+    idNumber: "ABC1234567",
+  };
+
+  Recruiter.findOne = async () => ({
+    ...existingWithVoter,
+    toObject: () => ({ ...existingWithVoter }),
+  });
+  Recruiter.findOneAndUpdate = async (_filter, update) => {
+    capturedSet = update.$set;
+    return { ...existingWithVoter, ...capturedSet };
+  };
+
+  try {
+    // Switching type and sending cleared idNumber through Zod schema clears old ID cleanly
+    const schemaCheck = runValidate(updateRecruiterProfileSchema, {
+      governmentIdType: "PAN Card",
+      idNumber: "",
+    });
+    assert.equal(schemaCheck.nextCalled, true);
+
+    const switched = await updateRecruiterProfile("user-id", {
+      governmentIdType: "PAN Card",
+      idNumber: "",
+    });
+    assert.equal(capturedSet.governmentIdType, "PAN Card");
+    assert.equal(capturedSet.idNumber, "");
+    assert.equal(switched.idNumber, "");
+
+    // Unrelated update preserves existing legacy ID untouched
+    const legacyRecruiter = {
+      ...baseRecruiter,
+      governmentIdType: "Aadhaar Card",
+      idProofType: "Aadhaar Card",
+      idNumber: "LEGACY-1234",
+    };
+    Recruiter.findOne = async () => ({
+      ...legacyRecruiter,
+      toObject: () => ({ ...legacyRecruiter }),
+    });
+    capturedSet = null;
+
+    await updateRecruiterProfile("user-id", { workLocation: "Mumbai" });
+    assert.equal(capturedSet.governmentIdType, undefined);
+    assert.equal(capturedSet.idNumber, undefined);
   } finally {
     Recruiter.findOne = originalFindOne;
     Recruiter.findOneAndUpdate = originalUpdate;

@@ -10,7 +10,8 @@ export const ALLOWED_GOVERNMENT_ID_TYPES = Object.freeze([
   "Driving License",
 ]);
 
-const AADHAAR_FORMAT_REGEX = /^[2-9][0-9]{3}[ -]?[0-9]{4}[ -]?[0-9]{4}$/;
+const AADHAAR_FORMAT_REGEX = /^[2-9][0-9]{11}$/;
+const LEGACY_AADHAAR_DISPLAY_REGEX = /^[2-9][0-9]{3}[ -]?[0-9]{4}[ -]?[0-9]{4}$/;
 const MASKED_AADHAAR_REGEX = /^X{4}\s+X{4}\s+([0-9]{4})$/i;
 const PAN_FORMAT_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 const PASSPORT_FORMAT_REGEX = /^[A-Z][1-9][0-9][0-9]{4}[1-9]$/;
@@ -106,7 +107,7 @@ export const sanitizeIdNumberForDisplay = (idType, idNumber) => {
   }
 
   const digits = trimmed.replace(/[\s-]+/g, "");
-  if (!idType && AADHAAR_FORMAT_REGEX.test(trimmed) && /^[0-9]{12}$/.test(digits)) {
+  if (!idType && LEGACY_AADHAAR_DISPLAY_REGEX.test(trimmed) && /^[0-9]{12}$/.test(digits)) {
     return `XXXX XXXX ${digits.slice(-4)}`;
   }
 
@@ -129,34 +130,30 @@ export const sanitizeRecruiterGovernmentId = (recruiter) => {
   return sanitized;
 };
 
-const emptyStringToUndefined = (value) => {
-  if (typeof value === "string" && value.trim() === "") {
-    return undefined;
-  }
-  return value;
-};
+const trimStringToValue = (value) =>
+  typeof value === "string" ? value.trim() : value;
 
 const idTypeEnumSchema = z.preprocess(
-  emptyStringToUndefined,
+  trimStringToValue,
   z
-    .enum(ALLOWED_GOVERNMENT_ID_TYPES, {
-      error: "Select a valid government ID type",
-    })
+    .union([
+      z.literal(""),
+      z.enum(ALLOWED_GOVERNMENT_ID_TYPES, {
+        error: "Select a valid government ID type",
+      }),
+    ])
     .optional(),
 );
 
 export const governmentIdZodFields = {
   governmentIdType: idTypeEnumSchema,
   idProofType: idTypeEnumSchema,
-  idNumber: z.preprocess(
-    emptyStringToUndefined,
-    z.string().trim().optional(),
-  ),
+  idNumber: z.preprocess(trimStringToValue, z.string().optional()),
 };
 
 export const refineGovernmentIdPayload = (data, ctx) => {
   const effectiveType = data.governmentIdType || data.idProofType;
-  if (data.idNumber === undefined || !effectiveType) {
+  if (!data.idNumber || !effectiveType) {
     return;
   }
 
@@ -233,6 +230,12 @@ export const resolveGovernmentIdUpdate = ({
   }
 
   if (incomingIdNumber !== undefined) {
+    if (trimmedIncomingNumber === "") {
+      updates.idNumber = "";
+      updates.idNumberHash = "";
+      return updates;
+    }
+
     const result = validateAndNormalizeGovernmentId(
       effectiveIdType,
       incomingIdNumber,
@@ -271,11 +274,9 @@ export const resolveGovernmentIdUpdate = ({
   } else if (
     incomingIdType !== undefined &&
     existingRecruiter?.idNumber &&
-    !validateAndNormalizeGovernmentId(effectiveIdType, existingRecruiter.idNumber, {
-      allowMaskedAadhaar: isAadhaarIdType(existingIdType),
-    }).valid
+    trimmedIncomingType !== existingIdType
   ) {
-    // Switching ID type without submitting a new ID number clears stale incompatible ID values.
+    // Switching ID type without submitting a new ID number clears stale ID values.
     updates.idNumber = "";
     updates.idNumberHash = "";
   }
