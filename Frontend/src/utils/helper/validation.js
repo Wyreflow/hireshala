@@ -218,3 +218,58 @@ export const isAllowedExpiryPaste = (rawText) => {
   }
   return false;
 };
+
+export const DESIGNATION_MIN_LENGTH = 2;
+export const DESIGNATION_MAX_LENGTH = 100;
+export const EMPLOYEE_ID_MAX_LENGTH = 50;
+
+export const DESIGNATION_REGEX = /^[A-Za-z ]+$/;
+export const EMPLOYEE_ID_REGEX = /^[A-Za-z0-9_/-]+$/;
+
+export const DESIGNATION_ERROR_MESSAGE =
+  "Designation must contain only alphabets and spaces (2–100 characters).";
+export const EMPLOYEE_ID_ERROR_MESSAGE =
+  "Employee ID must contain only letters, numbers, hyphens, underscores or forward slashes (maximum 50 characters).";
+
+/**
+ * Validates recruiter designation (2-100 alphabets and spaces after trim).
+ * @param {string|null|undefined} value
+ * @param {{ required?: boolean }} options
+ * @returns {string} Error message or empty string if valid
+ */
+export const validateRecruiterDesignation = (value, { required = false } = {}) => {
+  const raw = typeof value === "string" ? value : "";
+  const trimmed = raw.trim();
+
+  if (!trimmed) {
+    if (required) return "Designation is required";
+    if (raw.length > 0) return DESIGNATION_ERROR_MESSAGE;
+    return "";
+  }
+
+  if (
+    trimmed.length < DESIGNATION_MIN_LENGTH ||
+    trimmed.length > DESIGNATION_MAX_LENGTH ||
+    !DESIGNATION_REGEX.test(trimmed)
+  ) {
+    return DESIGNATION_ERROR_MESSAGE;
+  }
+
+  return "";
+};
+
+/**
+ * Validates optional recruiter Employee ID (1-50 letters, numbers, -, _, / after trim).
+ * @param {string|null|undefined} value
+ * @returns {string} Error message or empty string if valid
+ */
+export const validateRecruiterEmployeeId = (value) => {
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  if (!trimmed) return "";
+
+  if (trimmed.length > EMPLOYEE_ID_MAX_LENGTH || !EMPLOYEE_ID_REGEX.test(trimmed)) {
+    return EMPLOYEE_ID_ERROR_MESSAGE;
+  }
+
+  return "";
+};

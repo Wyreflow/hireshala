@@ -122,11 +122,19 @@ export const mapBackendJob = (job) => {
     responsibilities: Array.isArray(job.roleResponsibilities) ? job.roleResponsibilities : [],
     whoCanApply: joinTextList(job.eligibility) || joinTextList(job.requirements),
     skillsRequired: Array.isArray(job.skills) ? job.skills : [],
+    preferredQualifications:
+      joinTextList(job.preferredQualifications) ||
+      joinTextList(job.preferredQualification) ||
+      joinTextList(job.preferred_qualifications) ||
+      "",
     perks: formatJobPerks(job.employeeBenefits, job.additionalEmployeeBenefits),
     category: job.category || "",
     location: formatLocation(job.location),
     openings: job.numberOfOpenings ?? job.openings ?? null,
-    additionalInfo: job.additionalInfo || "",
+    additionalInfo:
+      job.additionalInfo ||
+      job.additionalInformation ||
+      "",
     recruiterID: String(recruiter._id || job.recruiterId || ""),
     recruiterUniqueId: recruiter.recruiterUniqueId || "",
     managedHiringHrId: recruiter.managedHiringHrId || "",

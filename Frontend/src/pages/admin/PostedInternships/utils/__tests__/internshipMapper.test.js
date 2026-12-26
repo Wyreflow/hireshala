@@ -139,6 +139,17 @@ describe('mapBackendInternship', () => {
     expect(managed.recruiter.isManaged).toBe(true);
   });
 
+  it('maps preferred qualifications from plural or singular backend fields', () => {
+    expect(
+      mapBackendInternship(backendInternship({ preferredQualifications: ['MCA'] }))
+        .preferredQualifications,
+    ).toBe('MCA');
+    expect(
+      mapBackendInternship(backendInternship({ preferredQualification: ['MBA'] }))
+        .preferredQualifications,
+    ).toBe('MBA');
+  });
+
   it('shows unpaid internships as Unpaid', () => {
     expect(mapBackendInternship(backendInternship({ internshipType: 'UNPAID' })).stipend).toBe('Unpaid');
   });

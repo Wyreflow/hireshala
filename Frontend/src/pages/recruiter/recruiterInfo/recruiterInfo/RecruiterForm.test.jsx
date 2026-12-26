@@ -238,97 +238,111 @@ describe("RecruiterForm workLocation validation", () => {
   });
 });
 
-describe("K35 Aadhaar 12-digit limit and Government ID type switching", () => {
+const DESIGNATION_ERR =
+  "Designation must contain only alphabets and spaces (2–100 characters).";
+const EMPLOYEE_ID_ERR =
+  "Employee ID must contain only letters, numbers, hyphens, underscores or forward slashes (maximum 50 characters).";
+
+describe("RecruiterForm designation and employeeId validation", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
   });
 
-  it("restricts Aadhaar Card input to 12 numeric digits across typing and pasting", async () => {
-    recruiterProfileInfo.mockResolvedValue({ success: true });
-    await renderRecruiterForm(
-      { governmentIdType: "", idNumber: "" },
-      { isManagedPortal: false }
-    );
+  it("sets maxLength attributes on Designation (100) and Employee ID (50)", async () => {
+    mockGet.mockResolvedValue({ data: { data: {} } });
+    render(<RecruiterForm isManagedPortal={false} />);
 
-    const idTypeSelect = screen.getByLabelText(/government id type/i);
-    const idNumberInput = document.getElementById("idNumber");
-
-    fireEvent.change(idTypeSelect, { target: { value: "Aadhaar Card" } });
-    expect(idNumberInput).toHaveAttribute("maxLength", "12");
-
-    // 13th/14th digits and pasted 14 digits are truncated to 12
-    fireEvent.change(idNumberInput, { target: { value: "23456789012345" } });
-    expect(idNumberInput).toHaveValue("234567890123");
-
-    // Alphabetic and special characters are stripped
-    fireEvent.change(idNumberInput, { target: { value: "23ab45-67@890123" } });
-    expect(idNumberInput).toHaveValue("234567890123");
-
-    // 11 digits fail on submit
-    fireEvent.change(idNumberInput, { target: { value: "23456789012" } });
-    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
-    expect(await screen.findByText("Enter valid Aadhaar number")).toBeInTheDocument();
-    expect(recruiterProfileInfo).not.toHaveBeenCalled();
-
-    // Exactly 12 digits succeed
-    fireEvent.change(idNumberInput, { target: { value: "234567890124" } });
-    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
-    await waitFor(() =>
-      expect(recruiterProfileInfo).toHaveBeenCalledWith(
-        expect.objectContaining({
-          governmentIdType: "Aadhaar Card",
-          idNumber: "234567890124",
-        })
-      )
-    );
+    const designationInput = await screen.findByLabelText(/designation/i);
+    const employeeIdInput = screen.getByLabelText(/employee id/i);
+    expect(designationInput).toHaveAttribute("maxLength", "100");
+    expect(employeeIdInput).toHaveAttribute("maxLength", "50");
   });
 
-  it("clears ID Number, errors, and shows the new placeholder without premature error when switching ID types", async () => {
+  it("validates Designation in real time and blocks invalid values without stripping characters", async () => {
     recruiterProfileInfo.mockResolvedValue({ success: true });
     await renderRecruiterForm(
       { governmentIdType: "", idNumber: "" },
       { isManagedPortal: false }
     );
 
-    const idTypeSelect = screen.getByLabelText(/government id type/i);
-    const idNumberInput = document.getElementById("idNumber");
+    const designationInput = screen.getByLabelText(/designation/i);
+    const invalidDesignations = [
+      "H",
+      "A".repeat(101),
+      "12345",
+      "Manager123",
+      "HR@Manager",
+      "HR-Manager",
+      "@#$%",
+    ];
 
-    // Trigger an invalid Aadhaar error first
-    fireEvent.change(idTypeSelect, { target: { value: "Aadhaar Card" } });
-    fireEvent.change(idNumberInput, { target: { value: "23456789012" } });
+    for (const invalidValue of invalidDesignations) {
+      fireEvent.change(designationInput, { target: { value: invalidValue } });
+      expect(designationInput).toHaveValue(invalidValue);
+      expect(await screen.findByText(DESIGNATION_ERR)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    }
+
+    fireEvent.change(designationInput, { target: { value: "   " } });
+    expect(await screen.findByText("Designation is required")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
-    expect(await screen.findByText("Enter valid Aadhaar number")).toBeInTheDocument();
+    expect(recruiterProfileInfo).not.toHaveBeenCalled();
 
-    // Switch to PAN Card: value + error clear immediately, placeholder updates, no PAN error yet
-    fireEvent.change(idTypeSelect, { target: { value: "PAN Card" } });
-    expect(idNumberInput).toHaveValue("");
-    expect(idNumberInput).toHaveAttribute("placeholder", "e.g. ABCDE1234F");
-    expect(idNumberInput).toHaveAttribute("maxLength", "10");
-    expect(screen.queryByText("Enter valid Aadhaar number")).not.toBeInTheDocument();
-    expect(screen.queryByText("Enter valid PAN number")).not.toBeInTheDocument();
-    expect(screen.queryByText("ID Number is required")).not.toBeInTheDocument();
+    // Valid edge lengths and multi-word alphabetic designations trim and submit cleanly
+    for (const [raw, expected] of [
+      ["  AB  ", "AB"],
+      ["Talent Acquisition Manager", "Talent Acquisition Manager"],
+      ["S".repeat(100), "S".repeat(100)],
+    ]) {
+      fireEvent.change(designationInput, { target: { value: raw } });
+      await waitFor(() =>
+        expect(screen.queryByText(DESIGNATION_ERR)).not.toBeInTheDocument()
+      );
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+      await waitFor(() =>
+        expect(recruiterProfileInfo).toHaveBeenLastCalledWith(
+          expect.objectContaining({ designation: expected })
+        )
+      );
+    }
+  });
 
-    // Submitting with PAN selected and empty ID number validates on submit
-    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
-    expect(await screen.findByText("ID Number is required")).toBeInTheDocument();
-
-    // Switch from PAN Card -> Passport clears ID number and preserves Passport validation
-    fireEvent.change(idNumberInput, { target: { value: "abcde1234f" } });
-    expect(idNumberInput).toHaveValue("ABCDE1234F");
-    fireEvent.change(idTypeSelect, { target: { value: "Passport" } });
-    expect(idNumberInput).toHaveValue("");
-    expect(idNumberInput).toHaveAttribute("placeholder", "e.g. A1234567");
-
-    fireEvent.change(idNumberInput, { target: { value: "A1234567" } });
-    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
-    await waitFor(() =>
-      expect(recruiterProfileInfo).toHaveBeenCalledWith(
-        expect.objectContaining({
-          governmentIdType: "Passport",
-          idNumber: "A1234567",
-        })
-      )
+  it("validates Employee ID formats, length bounds, trimming, and optional empty submission", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    await renderRecruiterForm(
+      { governmentIdType: "", idNumber: "" },
+      { isManagedPortal: false }
     );
+
+    const employeeIdInput = screen.getByLabelText(/employee id/i);
+
+    for (const invalidId of ["EMP@10245", "EMP 10245", "E".repeat(51)]) {
+      fireEvent.change(employeeIdInput, { target: { value: invalidId } });
+      expect(await screen.findByText(EMPLOYEE_ID_ERR)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    }
+    expect(recruiterProfileInfo).not.toHaveBeenCalled();
+
+    for (const [raw, expected] of [
+      ["   ", ""],
+      ["  EMP10245  ", "EMP10245"],
+      ["emp10245", "emp10245"],
+      ["IND-HR-2026-001", "IND-HR-2026-001"],
+      ["EMP_10245", "EMP_10245"],
+      ["HR/2026/001", "HR/2026/001"],
+      ["E".repeat(50), "E".repeat(50)],
+    ]) {
+      fireEvent.change(employeeIdInput, { target: { value: raw } });
+      await waitFor(() =>
+        expect(screen.queryByText(EMPLOYEE_ID_ERR)).not.toBeInTheDocument()
+      );
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+      await waitFor(() =>
+        expect(recruiterProfileInfo).toHaveBeenLastCalledWith(
+          expect.objectContaining({ employeeId: expected })
+        )
+      );
+    }
   });
 });

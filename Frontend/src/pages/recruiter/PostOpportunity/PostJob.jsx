@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Sparkles,
@@ -9,10 +9,10 @@ import toast from "react-hot-toast";
 import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import CustomSelect from "./components/CustomSelect";
 
-const RichTextArea = lazy(() => import("./components/RichTextArea"));
 import BackButton from "./components/BackButton";
 import PageHeader from "./components/PageHeader";
-import SkillsSection from "./components/SkillsSection";
+import SkillsEligibilitySection from "./components/SkillsEligibilitySection";
+import OpportunityDescriptionSection from "./components/OpportunityDescriptionSection";
 import FormFooter from "./components/FormFooter";
 import UnderReviewModal from "./components/UnderReviewModal";
 import PublishingPlanModal from "./components/PublishingPlanModal";
@@ -33,7 +33,6 @@ import usePostingQuota from "../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../hooks/useProgramPricing";
 import {
   BENEFITS_LIST,
-  RECOMMENDED_SKILLS,
   INITIAL_JOB_BENEFITS,
   safeParse,
   parseLocationString,
@@ -43,6 +42,7 @@ import {
   cleanSingleText,
   hasRichTextContent,
   cleanArrayText,
+  skillsArrayToRichText,
   formatDeadlineDate,
   INDIAN_CITIES,
   resolveJobObjectId,
@@ -71,6 +71,7 @@ const INITIAL_JOB_FORM_DATA = {
   deadline: "",
   aboutRole: "",
   rolesResp: "",
+  requiredSkills: "",
   requirements: "",
   preferredQual: "",
   eligibility: "",
@@ -159,8 +160,19 @@ const getInitialJobData = (editItem) => {
       deadline: formattedDeadline,
       aboutRole: editItem.aboutTheRole || editItem.aboutRole || editItem.description || "",
       rolesResp: rolesRespVal,
+      requiredSkills: skillsArrayToRichText(
+        Array.isArray(editItem.skills) ? editItem.skills : [],
+      ),
       requirements: reqVal,
-      preferredQual: prefVal,
+      preferredQual: skillsArrayToRichText(
+        Array.isArray(editItem.preferredQualifications)
+          ? editItem.preferredQualifications
+          : Array.isArray(editItem.preferredQualification)
+          ? editItem.preferredQualification
+          : prefVal
+          ? [prefVal]
+          : [],
+      ),
       eligibility: eligVal,
       additionalInfo: editItem.additionalInfo || "",
       contactEmail: editItem.contactEmail || editItem.applicationContactEmail || "",
@@ -219,10 +231,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   // Benefits Toggles
   const [selectedBenefits, setSelectedBenefits] = useState(INITIAL_JOB_BENEFITS);
 
-  // Dynamic Skill Pills State
+  // Skill state synchronized with the rich-text Required Skills field
   const [skills, setSkills] = useState([]);
-  const [skillInput, setSkillInput] = useState("");
-  const recommendedSkills = RECOMMENDED_SKILLS;
 
   // Dynamic Highlights Pill State
   const [hiringHighlights, setHiringHighlights] = useState([]);
@@ -350,6 +360,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
       ? "Roles and Responsibility is required."
       : "";
+  const requiredSkillsError =
+    showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
+      ? "Required Skills is required."
+      : "";
 
   // Input Handlers
   const handleInputChange = (field, value) => {
@@ -365,21 +379,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const handleBenefitToggle = (key) => {
     hasUserEditedRef.current = true;
     setSelectedBenefits((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  // Skill Management
-  const addSkill = (skill) => {
-    const sanitized = skill.replace(/\d/g, "").trim();
-    if (sanitized && !skills.includes(sanitized)) {
-      hasUserEditedRef.current = true;
-      setSkills([...skills, sanitized]);
-      setSkillInput("");
-    }
-  };
-
-  const removeSkill = (skillToRemove) => {
-    hasUserEditedRef.current = true;
-    setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
   };
 
   // Tab Switching
@@ -445,9 +444,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       requirements: isDraft
         ? (cleanedReq ? [cleanedReq] : [])
         : cleanArrayText(formData.requirements || formData.eligibility, "Role requirements"),
-      preferredQualifications: isDraft
-        ? (cleanedPref ? [cleanedPref] : [])
-        : cleanArrayText(formData.preferredQual, "Preferred qualifications"),
+      preferredQualifications: cleanedPref ? [cleanedPref] : [],
+      preferredQualification: cleanedPref ? [cleanedPref] : [],
       eligibility: isDraft
         ? (cleanedElig ? [cleanedElig] : [])
         : cleanArrayText(formData.eligibility, "Eligibility criteria"),
@@ -546,7 +544,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Please list 'Roles & Responsibilities'.");
       return false;
     }
-    if (skills.length === 0) {
+    if (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) {
       toast.error("Please add at least one Required Skill.");
       return false;
     }
@@ -1053,45 +1051,18 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                 </div>
               </div>
 
-              <div className="space-y-6">
-                {/* About the Role * */}
-                <div>
-                  <Suspense
-                    fallback={
-                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
-                    }
-                  >
-                    <RichTextArea
-                      label="About the Role"
-                      value={formData.aboutRole}
-                      onChange={(val) => handleInputChange("aboutRole", val)}
-                      placeholder="Describe the job role, the team, project scope, and company vision..."
-                      maxLength={4000}
-                      required
-                      error={aboutRoleError}
-                    />
-                  </Suspense>
-                </div>
-
-                {/* Roles and Responsibility * */}
-                <div>
-                  <Suspense
-                    fallback={
-                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
-                    }
-                  >
-                    <RichTextArea
-                      label="Roles and Responsibility"
-                      value={formData.rolesResp}
-                      onChange={(val) => handleInputChange("rolesResp", val)}
-                      placeholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
-                      maxLength={4000}
-                      required
-                      error={rolesRespError}
-                    />
-                  </Suspense>
-                </div>
-              </div>
+              <OpportunityDescriptionSection
+                formData={formData}
+                handleInputChange={handleInputChange}
+                aboutLabel="About the Role"
+                aboutPlaceholder="Describe the job role, the team, project scope, and company vision..."
+                aboutMaxLength={4000}
+                aboutError={aboutRoleError}
+                responsibilitiesLabel="Roles and Responsibility"
+                responsibilitiesPlaceholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
+                responsibilitiesMaxLength={4000}
+                responsibilitiesError={rolesRespError}
+              />
             </section>
 
             {/* ================= SECTION 03: SKILLS & ELIGIBILITY ================= */}
@@ -1108,45 +1079,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                 </div>
               </div>
 
-              <div className="space-y-5">
-                {/* Required Skills * */}
-                <div>
-                  <SkillsSection
-                    skills={skills}
-                    skillInput={skillInput}
-                    setSkillInput={setSkillInput}
-                    addSkill={addSkill}
-                    removeSkill={removeSkill}
-                    clearSkills={() => setSkills([])}
-                    recommendedSkills={recommendedSkills}
-                    pillBorderColor="border-blue-200"
-                  />
-                  <span className="text-[11px] text-slate-400 mt-1 block">
-                    Add relevant technical skills, tools, or domain proficiencies.
-                  </span>
-                </div>
-
-                {/* Who Can Apply / Eligibility * */}
-                <div>
-                  <label htmlFor="eligibility" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                    Who Can Apply? <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    id="eligibility"
-                    rows={3}
-                    value={formData.eligibility}
-                    maxLength={1000}
-                    onChange={(e) => handleInputChange("eligibility", e.target.value)}
-                    placeholder="Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."
-                    className="w-full bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl p-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200 resize-none"
-                    required
-                  />
-                  <div className="flex justify-between items-center text-[11px] text-slate-400 mt-1">
-                    <span>Clearly explain who is eligible to apply.</span>
-                    <span>{formData.eligibility.length}/1000 characters</span>
-                  </div>
-                </div>
-              </div>
+              <SkillsEligibilitySection
+                formData={formData}
+                setFormData={setFormData}
+                setSkills={setSkills}
+                requiredSkillsError={requiredSkillsError}
+                handleInputChange={handleInputChange}
+                hasUserEditedRef={hasUserEditedRef}
+                eligibilityPlaceholder="Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."
+              />
             </section>
 
             {/* ================= SECTION 04: PERKS & BENEFITS ================= */}

@@ -79,6 +79,11 @@ export default function ViewJobModal({
     ? job.skillsRequired.join(', ')
     : (job.skills || 'Not specified');
 
+  const preferredQualifications =
+    job.preferredQualifications ||
+    job.preferredQualification ||
+    'Not specified';
+
   const perks = job.perks || 'Not specified';
 
   const additionalInfo = job.additionalInfo || 'Not specified';
@@ -112,10 +117,13 @@ export default function ViewJobModal({
       }}
       detailCards={detailCards}
       detailSections={{
+        aboutTitle: 'About the Role',
+        responsibilitiesTitle: 'Roles and Responsibility',
         about,
         responsibilities: normalizedResponsibilities,
-        whoCanApply,
         skills,
+        preferredQualifications,
+        whoCanApply,
         perks,
         additionalInfo,
       }}
