@@ -1,9 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { Navigate } from "react-router-dom";
-import { Check, AlertCircle, RefreshCw } from "lucide-react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { Check, AlertCircle, RefreshCw, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { getInternshipProgramStatus } from "../../../../services/student/internshipProgramPayment.service";
-import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
-import useProgramPricing from "../../../../hooks/useProgramPricing";
 import Loader from "../../../../components/Common_ui/Loader/Loader";
 
 const formatDateValue = (isoValue, monthFormat = "short") => {
@@ -113,8 +111,7 @@ const getVerificationErrorMessage = (err) => {
 };
 
 export default function InternshipEnrollmentDashboard() {
-  const { profile, isLoading: isProfileLoading } = useCandidateProfile();
-  const { internshipProgram } = useProgramPricing();
+  const navigate = useNavigate();
 
   const [enrollment, setEnrollment] = useState(null);
   const [isEnrolled, setIsEnrolled] = useState(false);
@@ -231,64 +228,44 @@ export default function InternshipEnrollmentDashboard() {
     return <Navigate to="/student/internship-program" replace />;
   }
 
-  const progressPercentage =
-    enrollment.totalDays > 0
-      ? Math.min(
-          100,
-          Math.max(0, Math.round((enrollment.daysPassed / enrollment.totalDays) * 100))
-        )
-      : 0;
   const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);
-  const currentProgramFee =
-    enrollment.currentProgramFee ?? internshipProgram?.price;
-  const currentProgramCurrency =
-    enrollment.currentProgramCurrency ?? internshipProgram?.currency;
-  const formattedCurrentProgramFee =
-    Number.isFinite(Number(currentProgramFee)) && Number(currentProgramFee) > 0
-      ? `${currentProgramCurrency === "INR" ? "₹" : `${currentProgramCurrency} `}${Number(currentProgramFee).toLocaleString("en-IN")}`
-      : "Not available";
 
   return (
-    <div className="w-full min-h-full bg-[#F8FAFD] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 font-['Inter',sans-serif]">
+    <div className="w-full min-h-full bg-[#F5F8FC] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 font-['Inter',sans-serif]">
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #enrollment-confirmation-print,
+          #enrollment-confirmation-print * {
+            visibility: visible !important;
+          }
+          #enrollment-confirmation-print {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            padding: 16px !important;
+            background: #ffffff !important;
+          }
+        }
+      `}</style>
       <div className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
-        {/* ========================================================
-            TOP BRAND HEADER
-        ======================================================== */}
-        <div className="flex items-center justify-between pb-2">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#012C95]">
-            Hireshala
-          </h1>
-          <span className="text-xs sm:text-sm font-semibold text-slate-600">
-            Student ID: {isProfileLoading
-              ? "Loading..."
-              : profile?.studentId || "Unavailable"}
-          </span>
-        </div>
-
-        {/* ========================================================
-            PAGE TITLE & SUBTITLE
-        ======================================================== */}
-        <div className="space-y-1">
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Internship Enrollment
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 font-normal">
-            Track your enrollment and internship selection status.
-          </p>
-        </div>
-
-        {/* ========================================================
-            PAYMENT SUCCESS BANNER
-        ======================================================== */}
-        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200/80 bg-[#F0FDF4] px-4 py-3.5 text-xs sm:text-sm font-medium text-emerald-800 shadow-2xs">
-          <Check className="h-4 w-4 shrink-0 text-emerald-600 stroke-[2.5]" />
-          <span>Payment successful! Your internship enrollment is confirmed.</span>
-        </div>
+        {/* Back to Dashboard */}
+        <button
+          type="button"
+          onClick={() => navigate("/student/dashboard")}
+          className="print:hidden inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Dashboard</span>
+        </button>
 
         {verificationError && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm font-medium text-amber-900"
+            className="print:hidden flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm font-medium text-amber-900"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -306,154 +283,108 @@ export default function InternshipEnrollmentDashboard() {
           </div>
         )}
 
+        <div id="enrollment-confirmation-print" className="space-y-5 sm:space-y-6">
         {/* ========================================================
-            CARD 1: SELECTION STATUS
+            CARD 1: ENROLLMENT CONFIRMED & SELECTION STATUS
         ======================================================== */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900">
-              Selection Status
-            </h3>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border ${statusTone.pill}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${statusTone.dot}`} />
-              {enrollment.status}
-            </span>
-          </div>
-
-          {/* 3 Stats Boxes */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-xl bg-[#F8FAFC] p-4 border border-slate-100/90">
-              <span className="text-xs font-medium text-slate-400">
-                Enrollment Date
-              </span>
-              <p className="mt-1 text-lg sm:text-xl font-bold text-slate-900">
-                {enrollment.enrollmentDate}
-              </p>
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-2xs space-y-6">
+          {/* Top Confirmed Banner */}
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-100/90 text-emerald-600">
+              <Check className="h-6 w-6 stroke-[2.5]" />
             </div>
-
-            <div className="rounded-xl bg-[#F8FAFC] p-4 border border-slate-100/90">
-              <span className="text-xs font-medium text-slate-400">
-                Commitment Period
-              </span>
-              <p className="mt-1 text-lg sm:text-xl font-bold text-slate-900">
-                {enrollment.commitmentPeriod}
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-[#F8FAFC] p-4 border border-slate-100/90">
-              <span className="text-xs font-medium text-slate-400">
-                Remaining Time
-              </span>
-              <p className="mt-1 text-lg sm:text-xl font-bold text-[#2563EB]">
-                {enrollment.remainingDays} Days
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                Enrollment Confirmed!
+              </h1>
+              <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+                Your payment was successful. Welcome to the Hireshala Internship Program.
               </p>
             </div>
           </div>
 
-          {/* Selection Timeline */}
-          <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-bold text-slate-800">
-                Selection Timeline
-              </span>
-              <span className="text-xs font-medium text-slate-500">
-                Day {enrollment.daysPassed} / {enrollment.totalDays}
+          <hr className="border-slate-100" />
+
+          {/* Internship Selection Status */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                Internship Selection Status
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border ${statusTone.pill}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${statusTone.dot}`} />
+                {enrollment.status}
               </span>
             </div>
 
-            {/* Timeline Bar */}
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-[#2563EB] transition-all duration-500"
-                style={{ width: `${progressPercentage}%` }}
-              />
-            </div>
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-500">
+              Your enrollment is confirmed. Our team will assist you with the internship selection process. You will receive updates on your registered contact details.
+            </p>
 
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>{enrollment.enrollmentDate}</span>
-              <span>{enrollment.shortDeadline}</span>
-            </div>
+            <p className="pt-1 text-xs sm:text-sm text-slate-600">
+              Enrollment ID:{" "}
+              <span className="font-bold text-slate-900">{enrollment.enrollmentId}</span>
+            </p>
           </div>
         </div>
 
         {/* ========================================================
-            CARD 2: ENROLLMENT DETAILS
+            CARD 2: ENROLLMENT OVERVIEW
         ======================================================== */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-2xs">
           <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-6">
-            Enrollment Details
+            Enrollment Overview
           </h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8">
-            {/* Enrollment ID */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-y-6 gap-x-8">
             <div>
-              <span className="text-xs font-medium text-slate-400">
-                Enrollment ID
-              </span>
-              <p className="mt-1 text-sm font-bold text-slate-900">
-                {enrollment.enrollmentId}
-              </p>
-            </div>
-
-            {/* Internship Program */}
-            <div>
-              <span className="text-xs font-medium text-slate-400">
-                Internship Program
-              </span>
-              <p className="mt-1 text-sm font-bold text-slate-900">
+              <span className="text-xs font-medium text-slate-400">Program</span>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
                 {enrollment.programName}
               </p>
             </div>
 
-            {/* Selected Role */}
             <div>
-              <span className="text-xs font-medium text-slate-400">
-                Selected Role
-              </span>
-              <p className="mt-1 text-sm font-bold text-slate-900">
+              <span className="text-xs font-medium text-slate-400">Selected Role</span>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
                 {enrollment.role}
               </p>
             </div>
 
-            {/* Current Program Fee */}
             <div>
-              <span className="text-xs font-medium text-slate-400">
-                Current Program Fee
-              </span>
-              <p className="mt-1 text-sm font-bold text-slate-900">
-                {formattedCurrentProgramFee}
+              <span className="text-xs font-medium text-slate-400">Candidate Type</span>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
+                {enrollment.candidateType}
               </p>
             </div>
 
-            {/* Amount Paid */}
             <div>
-              <span className="text-xs font-medium text-slate-400">
-                Amount Paid
-              </span>
-              <p className="mt-1 text-sm font-bold text-slate-900">
-                {enrollment.fee}
+              <span className="text-xs font-medium text-slate-400">Enrollment Date</span>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
+                {enrollment.enrollmentDate}
               </p>
             </div>
 
-            {/* Selection Deadline */}
             <div>
-              <span className="text-xs font-medium text-slate-400">
-                Selection Deadline
-              </span>
-              <p className="mt-1 text-sm font-bold text-slate-900">
+              <span className="text-xs font-medium text-slate-400">Selection Deadline</span>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
                 {enrollment.deadline}
               </p>
             </div>
 
-            {/* Current Status */}
             <div>
-              <span className="text-xs font-medium text-slate-400">
-                Current Status
-              </span>
-              <p className={`mt-1 text-sm font-bold ${statusTone.text}`}>
-                {enrollment.status}
+              <span className="text-xs font-medium text-slate-400">Commitment Period</span>
+              <p className="mt-1 text-sm sm:text-base font-bold text-slate-900">
+                {enrollment.commitmentPeriod}
+              </p>
+            </div>
+
+            <div>
+              <span className="text-xs font-medium text-slate-400">Amount Paid</span>
+              <p className="mt-1 text-sm sm:text-base font-bold text-emerald-600">
+                {enrollment.fee}
               </p>
             </div>
           </div>
@@ -462,20 +393,48 @@ export default function InternshipEnrollmentDashboard() {
         {/* ========================================================
             CARD 3: SELECTION ASSURANCE
         ======================================================== */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-          <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-2">
-            {enrollment.commitmentDays > 0
-              ? `${enrollment.commitmentDays}-Day Selection Assurance`
-              : "Selection Assurance"}
-          </h3>
-          <p className="text-xs sm:text-sm leading-relaxed text-slate-500 font-normal">
-            Hireshala will support your internship selection{" "}
-            {enrollment.commitmentDays > 0
-              ? `within ${enrollment.commitmentDays} days of enrollment`
-              : "within the commitment period"}
-            . If you are not selected within this period, a 100% refund of the
-            program service charge applies, subject to applicable program terms.
-          </p>
+        <div className="rounded-2xl border border-blue-100 bg-[#F4F8FF] p-5 sm:p-6 shadow-2xs flex items-start gap-3.5">
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-blue-100 text-[#1E3A8A] shadow-2xs">
+            <ShieldCheck className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h3 className="text-sm sm:text-base font-bold text-[#0F3388]">
+              {enrollment.commitmentDays > 0
+                ? `${enrollment.commitmentDays}-Day Selection Assurance`
+                : "Selection Assurance"}
+            </h3>
+            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600">
+              Hireshala provides selection support{" "}
+              {enrollment.commitmentDays > 0
+                ? `within ${enrollment.commitmentDays} days of enrollment`
+                : "within the commitment period"}
+              . If you are not selected within this period, you are eligible for a 100% refund of the program service charge, subject to applicable program terms.
+            </p>
+          </div>
+        </div>
+
+        </div>
+
+        {/* ========================================================
+            BOTTOM ACTIONS
+        ======================================================== */}
+        <div className="print:hidden flex flex-wrap items-center gap-3 pt-1">
+          <button
+            type="button"
+            onClick={() => navigate("/student/dashboard")}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
+          >
+            <span>Go to Dashboard</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer"
+          >
+            <span>Download Confirmation</span>
+          </button>
         </div>
       </div>
     </div>
