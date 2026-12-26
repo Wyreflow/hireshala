@@ -2,12 +2,14 @@ import { useState } from "react";
 import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { UserCheck, Copy, Check } from "lucide-react";
 import { ProfileCard, CardHeader } from "./ProfileSection";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const AccountDetailsCard = ({ data, accountStatusLabel, profileStatusLabel }) => {
   const scheduleTimeout = useSafeTimeout();
   const [copied, setCopied] = useState(false);
   const loginEmail =
-    data?.personalEmailId ||
+    data?.loginEmail ||
+    tokenStorage.getRecruiterLoginEmail() ||
     data?.companyEmailId ||
     "Not provided";
 
