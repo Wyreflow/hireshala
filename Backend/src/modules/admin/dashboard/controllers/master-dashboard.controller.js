@@ -7,6 +7,8 @@ export const getMasterDashboardController = async (req, res, next) => {
     const payload = await getMasterDashboardService({
       month: query.month || "ALL_MONTHS",
       date: query.date || "",
+      trafficStartDate: query.trafficStartDate || "",
+      trafficEndDate: query.trafficEndDate || "",
     });
     return res
       .status(200)
