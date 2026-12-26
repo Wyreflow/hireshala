@@ -35,9 +35,7 @@ export const mockJobDetailsData = {
     "Applicants should have relevant development skills, a willingness to learn, and the ability to work collaboratively."
   ],
   eligibility: [],
-  preferredQualifications: [
-    "Experience with AI integrations, cloud services, or personal development projects is a plus."
-  ],
+  preferredQualifications: [],
   additionalInfo:
     "Compensation and other benefits are subject to the details confirmed by the employer.",
   employeeBenefits: []

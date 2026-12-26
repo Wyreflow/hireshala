@@ -120,6 +120,17 @@ describe('mapBackendJob', () => {
     expect(mapped.perks).toBe('Health Insurance, Flexible Hours\nAnnual learning budget');
   });
 
+  it('maps preferred qualifications from plural or singular backend fields', () => {
+    expect(
+      mapBackendJob(backendJob({ preferredQualifications: ['MCA'] }))
+        .preferredQualifications,
+    ).toBe('MCA');
+    expect(
+      mapBackendJob(backendJob({ preferredQualification: ['MBA'] }))
+        .preferredQualifications,
+    ).toBe('MBA');
+  });
+
   it('tolerates unpopulated company and recruiter references', () => {
     const job = mapBackendJob(backendJob({ companyId: 'c1', recruiterId: 'r1', numberOfOpenings: undefined }));
     expect(job.company).toBe('');

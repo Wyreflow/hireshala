@@ -32,7 +32,6 @@ import usePostingQuota from "../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../hooks/useProgramPricing";
 import {
   BENEFITS_LIST,
-  RECOMMENDED_SKILLS,
   INITIAL_JOB_BENEFITS,
   safeParse,
   parseLocationString,
@@ -42,6 +41,8 @@ import {
   cleanSingleText,
   hasRichTextContent,
   cleanArrayText,
+  skillsArrayToRichText,
+  richTextToSkillsArray,
   formatDeadlineDate,
   INDIAN_CITIES,
   resolveJobObjectId,
@@ -69,6 +70,7 @@ const INITIAL_JOB_FORM_DATA = {
   deadline: "",
   aboutRole: "",
   rolesResp: "",
+  requiredSkills: "",
   requirements: "",
   preferredQual: "",
   eligibility: "",
@@ -157,8 +159,19 @@ const getInitialJobData = (editItem) => {
       deadline: formattedDeadline,
       aboutRole: editItem.aboutTheRole || editItem.aboutRole || editItem.description || "",
       rolesResp: rolesRespVal,
+      requiredSkills: skillsArrayToRichText(
+        Array.isArray(editItem.skills) ? editItem.skills : [],
+      ),
       requirements: reqVal,
-      preferredQual: prefVal,
+      preferredQual: skillsArrayToRichText(
+        Array.isArray(editItem.preferredQualifications)
+          ? editItem.preferredQualifications
+          : Array.isArray(editItem.preferredQualification)
+          ? editItem.preferredQualification
+          : prefVal
+          ? [prefVal]
+          : [],
+      ),
       eligibility: eligVal,
       additionalInfo: editItem.additionalInfo || "",
       contactEmail: editItem.contactEmail || editItem.applicationContactEmail || "",
@@ -216,10 +229,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   // Benefits Toggles
   const [selectedBenefits, setSelectedBenefits] = useState(INITIAL_JOB_BENEFITS);
 
-  // Dynamic Skill Pills State
+  // Skill state synchronized with the rich-text Required Skills field
   const [skills, setSkills] = useState([]);
-  const [skillInput, setSkillInput] = useState("");
-  const recommendedSkills = RECOMMENDED_SKILLS;
 
   // Dynamic Highlights Pill State
   const [hiringHighlights, setHiringHighlights] = useState([]);
@@ -347,6 +358,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
       ? "Roles and Responsibility is required."
       : "";
+  const requiredSkillsError =
+    showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
+      ? "Required Skills is required."
+      : "";
 
   // Input Handlers
   const handleInputChange = (field, value) => {
@@ -362,21 +377,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const handleBenefitToggle = (key) => {
     hasUserEditedRef.current = true;
     setSelectedBenefits((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  // Skill Management
-  const addSkill = (skill) => {
-    const sanitized = skill.replace(/\d/g, "").trim();
-    if (sanitized && !skills.includes(sanitized)) {
-      hasUserEditedRef.current = true;
-      setSkills([...skills, sanitized]);
-      setSkillInput("");
-    }
-  };
-
-  const removeSkill = (skillToRemove) => {
-    hasUserEditedRef.current = true;
-    setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
   };
 
   // Tab Switching
@@ -442,9 +442,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       requirements: isDraft
         ? (cleanedReq ? [cleanedReq] : [])
         : cleanArrayText(formData.requirements || formData.eligibility, "Role requirements"),
-      preferredQualifications: isDraft
-        ? (cleanedPref ? [cleanedPref] : [])
-        : cleanArrayText(formData.preferredQual, "Preferred qualifications"),
+      preferredQualifications: cleanedPref ? [cleanedPref] : [],
+      preferredQualification: cleanedPref ? [cleanedPref] : [],
       eligibility: isDraft
         ? (cleanedElig ? [cleanedElig] : [])
         : cleanArrayText(formData.eligibility, "Eligibility criteria"),
@@ -544,7 +543,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Please list 'Roles & Responsibilities'.");
       return false;
     }
-    if (skills.length === 0) {
+    if (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) {
       toast.error("Please add at least one Required Skill.");
       return false;
     }
@@ -1094,18 +1093,33 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                 {/* Required Skills * */}
                 <div>
                   <SkillsSection
-                    skills={skills}
-                    skillInput={skillInput}
-                    setSkillInput={setSkillInput}
-                    addSkill={addSkill}
-                    removeSkill={removeSkill}
-                    clearSkills={() => setSkills([])}
-                    recommendedSkills={recommendedSkills}
-                    pillBorderColor="border-blue-200"
+                    value={formData.requiredSkills}
+                    onChange={(value) => {
+                      hasUserEditedRef.current = true;
+                      setFormData((prev) => ({ ...prev, requiredSkills: value }));
+                      setSkills(richTextToSkillsArray(value));
+                    }}
+                    error={requiredSkillsError}
                   />
-                  <span className="text-[11px] text-slate-400 mt-1 block">
-                    Add relevant technical skills, tools, or domain proficiencies.
-                  </span>
+                </div>
+
+                {/* Preferred Qualifications */}
+                <div>
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="Preferred Qualifications"
+                      value={formData.preferredQual}
+                      onChange={(value) =>
+                        handleInputChange("preferredQual", value)
+                      }
+                      placeholder="List preferred degrees, certifications, experience, or additional qualifications..."
+                      maxLength={4000}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Who Can Apply / Eligibility * */}

@@ -45,7 +45,6 @@ export default function DescriptionSection({
   responsibilities,
   qualifications,
   eligibility,
-  skills,
 }) {
   return (
     <div className="mt-10 space-y-8 text-slate-700 leading-relaxed text-[15px] min-w-0 wrap-anywhere">
@@ -80,26 +79,6 @@ export default function DescriptionSection({
         <div className="flex flex-col gap-3 min-w-0">
           <h2 className="text-lg font-bold text-[#0D1B3E]">Who Can Apply</h2>
           {renderHtmlOrList(eligibility)}
-        </div>
-      )}
-
-      {/* Requirements & Skills (Pills) */}
-      {skills && skills.length > 0 && (
-        <div className="flex flex-col gap-3 min-w-0">
-          <h2 className="text-lg font-bold text-[#0D1B3E]">Requirements & Skills</h2>
-          <div className="flex flex-wrap gap-2.5 min-w-0">
-            {skills.map((skill) => (
-              <span
-                key={skill}
-                className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none flex items-center gap-1.5 max-w-full min-w-0"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="#0D6EFD" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3 shrink-0">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span className="min-w-0 wrap-anywhere">{skill}</span>
-              </span>
-            ))}
-          </div>
         </div>
       )}
     </div>

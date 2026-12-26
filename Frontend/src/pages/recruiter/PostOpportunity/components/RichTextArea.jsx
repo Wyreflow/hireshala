@@ -147,7 +147,7 @@ const RichTextArea = ({
     <div className="flex flex-col mb-4">
       {label && (
         <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-          {label} <span className="text-red-500">*</span>
+          {label} {required && <span className="text-red-500">*</span>}
         </label>
       )}
       <div className={`border rounded-xl overflow-hidden bg-white hover:border-[#9CA3AF] focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 transition-all [&_.ProseMirror]:outline-none [&_.ProseMirror]:border-none [&_.ProseMirror-focused]:outline-none [&_.ProseMirror_ul]:list-disc [&_.ProseMirror_ul]:pl-5 [&_.ProseMirror_ul]:my-1.5 [&_.ProseMirror_ol]:list-decimal [&_.ProseMirror_ol]:pl-5 [&_.ProseMirror_li]:my-0.5 [&_.ProseMirror_strong]:font-bold [&_.ProseMirror_b]:font-bold [&_.ProseMirror_em]:italic [&_.ProseMirror_i]:italic [&_.ProseMirror_u]:underline [&_.ProseMirror_[style*='text-align:_center']]:text-center [&_.ProseMirror_[style*='text-align:center']]:text-center [&_.ProseMirror_[style*='text-align:_right']]:text-right [&_.ProseMirror_[style*='text-align:right']]:text-right ${error ? 'border-red-500' : 'border-[#D1D5DB]'}`}>

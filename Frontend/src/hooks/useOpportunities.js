@@ -27,9 +27,6 @@ const DEFAULT_REQUIREMENTS = [
   "Bachelor's degree in Computer Science or related field.",
   "Familiarity with JavaScript, React and Node.js.",
 ];
-const DEFAULT_PREFERRED = [
-  "Internship or project experience building web apps.",
-];
 const DEFAULT_ELIGIBILITY = [
   "Open to freshers and early-career engineers.",
 ];
@@ -193,7 +190,7 @@ function resolveLists(j) {
   const skls = resolveArrayField(j.skills, DEFAULT_SKILLS);
   const resp = resolveListField(j.rolesAndResponsibilities || j.roleResponsibilities, DEFAULT_RESPONSIBILITIES);
   const reqs = resolveListField(j.requirements, DEFAULT_REQUIREMENTS);
-  const pref = resolveListField(j.preferredQualification || j.preferredQualifications, DEFAULT_PREFERRED);
+  const pref = resolveListField(j.preferredQualification || j.preferredQualifications, []);
   const elig = resolveListField(j.eligibility, DEFAULT_ELIGIBILITY);
   const bnft = resolveBenefits(j.perks, j.employeeBenefits);
   const gns = resolveArrayField(j.gains, DEFAULT_GAINS);

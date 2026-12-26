@@ -111,8 +111,20 @@ export const mapBackendInternship = (internship) => {
     skills: Array.isArray(internship.skills)
       ? internship.skills.filter(Boolean).join(", ")
       : (internship.skills || ""),
+    preferredQualifications:
+      Array.isArray(internship.preferredQualifications)
+        ? internship.preferredQualifications.join("\n")
+        : Array.isArray(internship.preferredQualification)
+        ? internship.preferredQualification.join("\n")
+        : internship.preferredQualifications ||
+          internship.preferredQualification ||
+          internship.preferred_qualifications ||
+          "",
     perks: formatInternshipPerks(internship.perks, internship.additionalPerks),
-    additionalInfo: internship.additionalInfo || "",
+    additionalInfo:
+      internship.additionalInfo ||
+      internship.additionalInformation ||
+      "",
     recruiterID: String(recruiter._id || ""),
     recruiterUniqueId: recruiter.recruiterUniqueId || "",
     managedHiringHrId: recruiter.managedHiringHrId || "",

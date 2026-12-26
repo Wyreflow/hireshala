@@ -183,7 +183,6 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
     responsibilities,
     qualifications,
     eligibility,
-    skills,
     benefits,
     datePosted,
     applicationDeadline,
@@ -340,7 +339,6 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
               responsibilities={responsibilities}
               qualifications={qualifications}
               eligibility={eligibility}
-              skills={skills}
             />
             <BenefitsSection
               isJob={isJob}
@@ -377,7 +375,6 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
             responsibilities={responsibilities}
             qualifications={qualifications}
             eligibility={eligibility}
-            skills={skills}
           />
           <BenefitsSection
             isJob={isJob}

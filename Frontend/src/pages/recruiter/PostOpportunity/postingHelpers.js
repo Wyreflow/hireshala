@@ -79,21 +79,6 @@ export const DOMAIN_OPTIONS = [
 
 export const WORK_MODE_OPTIONS = ["On-site", "Remote", "Hybrid", "Open to all"];
 
-export const RECOMMENDED_SKILLS = [
-  "HTML",
-  "CSS",
-  "Tailwind CSS",
-  "Redux",
-  "REST API",
-  "Next.js",
-  "Docker",
-  "GraphQL",
-  "PostgreSQL",
-  "Kubernetes",
-  "Python",
-  "Figma",
-];
-
 export const AVAILABLE_HIGHLIGHTS = [
   "Fast Hiring",
   "Immediate Joiners Preferred",
@@ -255,6 +240,38 @@ export const hasRichTextContent = (htmlStr) => {
   return stripHtmlTags(cleaned)
     .replace(/&nbsp;|&#160;/gi, " ")
     .trim().length > 0;
+};
+
+export const skillsArrayToRichText = (skills) => {
+  if (!Array.isArray(skills)) return "";
+  const items = skills
+    .map((skill) => String(skill || "").replace(/<[^>]*>/g, "").trim())
+    .filter(Boolean);
+  if (!items.length) return "";
+
+  const escapeHtml = (value) =>
+    value
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  return `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+};
+
+export const richTextToSkillsArray = (htmlStr) => {
+  if (!htmlStr || typeof htmlStr !== "string") return [];
+  const cleaned = cleanSingleText(htmlStr);
+  const text = stripHtmlTags(cleaned, {
+    newlineTags: new Set(["li", "p", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6"]),
+  });
+  return Array.from(
+    new Set(
+      text
+        .replace(/&nbsp;|&#160;/gi, " ")
+        .split(/\n+/)
+        .map((item) => item.replace(/\uFFFC/g, "").trim())
+        .filter(Boolean),
+    ),
+  );
 };
 
 export const cleanArrayText = (val, defaultVal) => {

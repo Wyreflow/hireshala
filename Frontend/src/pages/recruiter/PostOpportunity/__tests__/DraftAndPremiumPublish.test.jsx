@@ -200,10 +200,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText("Roles and Responsibility"), {
       target: { value: "<ul><li>Build React apps</li></ul>" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "TypeScript" },
+    fireEvent.change(screen.getByLabelText("Required Skills"), {
+      target: { value: "<p>TypeScript</p>" },
     });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
     fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
       target: { value: "3+ years React experience" },
     });
@@ -265,7 +264,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
       expect(screen.getByLabelText("About the Role").value).toBe("<p>Lead frontend architecture</p>");
     });
     expect(screen.getByLabelText("Roles and Responsibility").value).toBe("<ul><li>Build React apps</li></ul>");
-    expect(screen.getByText("TypeScript")).toBeInTheDocument();
+    expect(screen.getByLabelText("Required Skills").value).toBe(
+      "<ul><li>TypeScript</li></ul>",
+    );
     expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("3+ years React experience");
     expect(screen.getByLabelText("Health Insurance").checked).toBe(true);
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe("Home office setup stipend");
@@ -304,10 +305,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText("Roles & Responsibilities"), {
       target: { value: "<ul><li>Create Figma prototypes</li></ul>" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "Figma" },
+    fireEvent.change(screen.getByLabelText("Required Skills"), {
+      target: { value: "<p>Figma</p>" },
     });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
     fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
       target: { value: "Design students" },
     });
@@ -370,7 +370,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     expect(screen.getByLabelText("Roles & Responsibilities").value).toBe(
       "<ul><li>Create Figma prototypes</li></ul>"
     );
-    expect(screen.getAllByText("Figma").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText("Required Skills").value).toBe(
+      "<ul><li>Figma</li></ul>",
+    );
     expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("Design students");
     expect(screen.getByLabelText("Mentorship").checked).toBe(true);
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe(
@@ -456,10 +458,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText("Roles and Responsibility"), {
       target: { value: "<p>Scale services</p>" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "Node.js" },
+    fireEvent.change(screen.getByLabelText("Required Skills"), {
+      target: { value: "<p>Node.js</p>" },
     });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
     fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
       target: { value: "B.Tech CS" },
     });
@@ -603,10 +604,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText("Roles & Responsibilities"), {
       target: { value: "<p>Ship UI components</p>" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "React" },
+    fireEvent.change(screen.getByLabelText("Required Skills"), {
+      target: { value: "<p>React</p>" },
     });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
     fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
       target: { value: "B.Tech students" },
     });

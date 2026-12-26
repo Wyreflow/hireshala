@@ -38,11 +38,12 @@ import usePostingQuota from '../../../hooks/usePostingQuota';
 import useProgramPricing from '../../../hooks/useProgramPricing';
 import {
   DURATION_OPTIONS,
-  RECOMMENDED_SKILLS,
   safeParse,
   parseLocationString,
   cleanSingleText,
   hasRichTextContent,
+  skillsArrayToRichText,
+  richTextToSkillsArray,
   formatDeadlineDate,
   INDIAN_CITIES,
   MAX_OPENINGS,
@@ -142,6 +143,18 @@ const getInitialFormData = (editItem) => {
     deadline: formattedDeadline,
     aboutRole: editItem.aboutRole || editItem.aboutTheRole || editItem.description || '',
     rolesResp: rolesRespVal,
+    requiredSkills: skillsArrayToRichText(
+      Array.isArray(editItem.skills) ? editItem.skills : [],
+    ),
+    preferredQual: skillsArrayToRichText(
+      Array.isArray(editItem.preferredQualifications)
+        ? editItem.preferredQualifications
+        : Array.isArray(editItem.preferredQualification)
+        ? editItem.preferredQualification
+        : editItem.preferredQualifications || editItem.preferredQualification
+        ? [editItem.preferredQualifications || editItem.preferredQualification]
+        : [],
+    ),
     eligibility: eligVal,
     additionalBenefits: editItem.additionalPerks || editItem.additionalEmployeeBenefits || '',
     additionalInfo: editItem.additionalInfo || '',
@@ -176,6 +189,7 @@ const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'fre
 
   const cleanedAboutRole = cleanSingleText(formData.aboutRole);
   const cleanedRolesResp = cleanSingleText(formData.rolesResp);
+  const cleanedPreferredQual = cleanSingleText(formData.preferredQual);
   const trimmedElig = formData.eligibility.trim();
 
   return {
@@ -195,6 +209,8 @@ const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'fre
     rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || 'Design, develop, and maintain components.'),
     requirements: isDraft ? trimmedElig : (trimmedElig || 'Pursuing or completed a Bachelor degree in related field.'),
     eligibility: isDraft ? trimmedElig : (trimmedElig || 'Open to all eligible candidates.'),
+    preferredQualifications: cleanedPreferredQual ? [cleanedPreferredQual] : [],
+    preferredQualification: cleanedPreferredQual ? [cleanedPreferredQual] : [],
     additionalInfo: formData.additionalInfo.trim(),
     additionalPerks: (formData.additionalBenefits || '').trim(),
     applicationInstructions: formData.applicationInstructions.trim(),
@@ -261,6 +277,8 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     deadline: '',
     aboutRole: '',
     rolesResp: '',
+    requiredSkills: '',
+    preferredQual: '',
     eligibility: '',
     additionalBenefits: '',
     additionalInfo: '',
@@ -273,7 +291,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const [department, setDepartment] = useState('');
   const [skills, setSkills] = useState([]);
-  const [skillInput, setSkillInput] = useState('');
 
   const initialPerksState = {};
   INTERNSHIP_PERKS.forEach((p) => {
@@ -407,6 +424,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
       ? 'Roles & Responsibilities is required.'
       : '';
+  const requiredSkillsError =
+    showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
+      ? 'Required Skills is required.'
+      : '';
 
   const validateStipend = (minStr, maxStr, type) => {
     if (type !== 'Paid') {
@@ -440,18 +461,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const togglePerk = (key) => {
     setPerks((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const addSkill = (skill) => {
-    const sanitized = skill.replace(/\d/g, '').trim();
-    if (sanitized && !skills.includes(sanitized)) {
-      setSkills([...skills, sanitized]);
-      setSkillInput('');
-    }
-  };
-
-  const removeSkill = (skillToRemove) => {
-    setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
   };
 
   const handleTabChange = (tab) => {
@@ -523,7 +532,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error('Please list "Roles & Responsibilities".');
       return false;
     }
-    if (skills.length === 0) {
+    if (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) {
       toast.error('Please add at least one Required Skill.');
       return false;
     }
@@ -1084,18 +1093,33 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                 {/* Required Skills * */}
                 <div>
                   <SkillsSection
-                    skills={skills}
-                    skillInput={skillInput}
-                    setSkillInput={setSkillInput}
-                    addSkill={addSkill}
-                    removeSkill={removeSkill}
-                    clearSkills={() => setSkills([])}
-                    recommendedSkills={RECOMMENDED_SKILLS}
-                    pillBorderColor="border-blue-200"
+                    value={formData.requiredSkills}
+                    onChange={(value) => {
+                      hasUserEditedRef.current = true;
+                      setFormData((prev) => ({ ...prev, requiredSkills: value }));
+                      setSkills(richTextToSkillsArray(value));
+                    }}
+                    error={requiredSkillsError}
                   />
-                  <span className="text-[11px] text-slate-400 mt-1 block">
-                    Add relevant technical skills, tools, or soft skills.
-                  </span>
+                </div>
+
+                {/* Preferred Qualifications */}
+                <div>
+                  <Suspense
+                    fallback={
+                      <div className="h-[180px] w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+                    }
+                  >
+                    <RichTextArea
+                      label="Preferred Qualifications"
+                      value={formData.preferredQual}
+                      onChange={(value) =>
+                        handleInputChange("preferredQual", value)
+                      }
+                      placeholder="List preferred degrees, certifications, experience, or additional qualifications..."
+                      maxLength={4000}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Who Can Apply? * */}

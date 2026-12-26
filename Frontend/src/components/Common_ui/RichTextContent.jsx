@@ -26,24 +26,39 @@ function toStableKeyedItems(items) {
  * Shared detail sections rendered by Admin ViewJobModal and ViewInternshipModal.
  */
 export function OpportunityDetailSections({ details, ...rest }) {
-  const { about, responsibilities, whoCanApply, skills, perks, additionalInfo } = details || rest;
+  const {
+    aboutTitle = 'About the Role',
+    responsibilitiesTitle = 'Roles and Responsibility',
+    about,
+    responsibilities,
+    skills,
+    preferredQualifications,
+    whoCanApply,
+    perks,
+    additionalInfo,
+  } = details || rest;
   const sections = [
-    { title: 'About the role', content: about, wrapperClass: 'space-y-1 pt-1' },
+    { title: aboutTitle, content: about, wrapperClass: 'space-y-1 pt-1' },
     {
-      title: 'Roles and responsibilities',
+      title: responsibilitiesTitle,
       content: responsibilities,
       asList: true,
       wrapperClass: 'space-y-1.5',
     },
-    { title: 'Who can apply', content: whoCanApply, wrapperClass: 'space-y-1' },
     {
-      title: 'Requirements and skills',
+      title: 'Required Skills',
       content: skills,
       plainOnly: true,
       wrapperClass: 'space-y-1',
     },
-    { title: 'Perks and benefits', content: perks, wrapperClass: 'space-y-1' },
-    { title: 'Additional information', content: additionalInfo, wrapperClass: 'space-y-1' },
+    {
+      title: 'Preferred Qualifications',
+      content: preferredQualifications,
+      wrapperClass: 'space-y-1',
+    },
+    { title: 'Who Can Apply?', content: whoCanApply, wrapperClass: 'space-y-1' },
+    { title: 'Perks and Benefits', content: perks, wrapperClass: 'space-y-1' },
+    { title: 'Additional Information', content: additionalInfo, wrapperClass: 'space-y-1' },
   ];
 
   return (

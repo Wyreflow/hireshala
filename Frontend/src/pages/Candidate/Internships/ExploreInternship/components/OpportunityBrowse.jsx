@@ -162,7 +162,11 @@ const buildDetailedJobItem = (j, selected) => {
 
   const resp = resolveArrayField(j.roleResponsibilities, selected?.roleResponsibilities, DEFAULT_JOB_DEFAULTS.responsibilities);
   const reqs = resolveArrayField(j.requirements, selected?.requirements, DEFAULT_JOB_DEFAULTS.requirements);
-  const pref = resolveArrayField(j.preferredQualifications, selected?.preferredQualifications, DEFAULT_JOB_DEFAULTS.preferred);
+  const pref = resolveArrayField(
+    j.preferredQualification || j.preferredQualifications,
+    selected?.preferredQualification || selected?.preferredQualifications,
+    [],
+  );
   const elig = resolveArrayField(j.eligibility, selected?.eligibility, DEFAULT_JOB_DEFAULTS.eligibility);
   const skls = resolveArrayField(j.skills, selected?.skills, DEFAULT_JOB_DEFAULTS.skills);
   const bnft = resolveArrayField(j.employeeBenefits, selected?.employeeBenefits, DEFAULT_JOB_DEFAULTS.benefits);
@@ -242,9 +246,15 @@ const buildDetailedInternshipItem = (item, selected) => {
     ? [item.requirements]
     : resolveArrayField(selected?.requirements, null, []);
 
-  const pref = item.preferredQualification
-    ? [item.preferredQualification]
-    : resolveArrayField(selected?.preferredQualifications, null, []);
+  const pref = item.preferredQualification || item.preferredQualifications
+    ? (Array.isArray(item.preferredQualification || item.preferredQualifications)
+      ? (item.preferredQualification || item.preferredQualifications)
+      : [item.preferredQualification || item.preferredQualifications])
+    : resolveArrayField(
+      selected?.preferredQualification || selected?.preferredQualifications,
+      null,
+      [],
+    );
 
   const elig = item.eligibility
     ? [item.eligibility]

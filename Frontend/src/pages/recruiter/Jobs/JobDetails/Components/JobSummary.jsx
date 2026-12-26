@@ -6,7 +6,7 @@ const renderFormattedText = (content) => {
   if (typeof content === "string" && (content.includes("<") || content.includes(">"))) {
     return (
       <div
-        className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_p]:mb-2 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+        className="font-inter font-normal text-sm leading-relaxed text-slate-600 [&_p]:mb-2 [&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:font-bold [&_h3]:text-slate-900 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1"
         dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
       />
     );
@@ -42,7 +42,8 @@ const renderListItem = (item) => {
  *     - Required Skills (with bullet points)
  *     - Requirements & Eligibility
  *     - Preferred Qualifications
- *     - Benefits & Additional Information
+ *     - Benefits & Perks
+ *     - Additional Information
  * - Right column (col-span-4):
  *   Card 1: Job Details / Internship Details (Company, Job Type, Work Mode, Location, Salary, Posted On, Deadline)
  *   Card 2: Manage Job / Manage Internship (Publication status, Close/Reopen Job button, Subtext)
@@ -95,12 +96,6 @@ const JobSummary = ({
           ? "Closed"
           : "Live";
 
-  // Fallbacks matching Image 4
-  const defaultAboutRole =
-    isIntern
-      ? "We are looking for an Intern to help build, improve, and maintain modern web applications and features."
-      : "We are looking for an AI Full Stack Developer to help build, improve, and maintain modern web applications and AI-powered features.";
-
   const defaultResponsibilities = [
     "Develop and maintain frontend and backend features.",
     "Integrate APIs, databases, and AI capabilities.",
@@ -119,6 +114,11 @@ const JobSummary = ({
     keyResponsibilities && keyResponsibilities.length > 0
       ? keyResponsibilities
       : defaultResponsibilities;
+  const responsibilitiesContent = Array.isArray(displayResponsibilities)
+    ? displayResponsibilities.join("")
+    : String(displayResponsibilities || "");
+  const responsibilitiesAreRichText =
+    /<[a-z][^>]*>/i.test(responsibilitiesContent);
 
   const displaySkills =
     requiredSkills && requiredSkills.length > 0 ? requiredSkills : defaultSkills;
@@ -143,14 +143,6 @@ const JobSummary = ({
   const defaultReqEligibilityText =
     "Applicants should have relevant development skills, a willingness to learn, and the ability to work collaboratively.";
 
-  // Preferred qualifications
-  const defaultPreferred =
-    "Experience with AI integrations, cloud services, or personal development projects is a plus.";
-
-  // Benefits & additional info
-  const defaultBenefitsText =
-    "Compensation and other benefits are subject to the details confirmed by the employer.";
-
   return (
     <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
       {/* ── LEFT COLUMN: Job Description Card ── */}
@@ -162,23 +154,35 @@ const JobSummary = ({
 
         {/* 1. About the Role */}
         <div className="space-y-2 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">About the Role</h3>
+          <h3 className="text-sm font-bold text-slate-900">
+            {isIntern ? "About the Internship" : "About the Role"}
+          </h3>
           <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-            {aboutRole ? renderFormattedText(aboutRole) : defaultAboutRole}
+            {aboutRole ? (
+              renderFormattedText(aboutRole)
+            ) : (
+              <p className="text-sm text-slate-400 italic">Not specified by company.</p>
+            )}
           </div>
         </div>
 
-        {/* 2. Key Responsibilities */}
+        {/* 2. Roles and Responsibilities */}
         <div className="space-y-2 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">Key Responsibilities</h3>
-          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-            {displayResponsibilities.map((resp, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                <span className="text-slate-800 select-none shrink-0">•</span>
-                <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
-              </li>
-            ))}
-          </ul>
+          <h3 className="text-sm font-bold text-slate-900">
+            {isIntern ? "Roles & Responsibilities" : "Roles and Responsibility"}
+          </h3>
+          {responsibilitiesAreRichText ? (
+            renderFormattedText(responsibilitiesContent)
+          ) : (
+            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
+              {displayResponsibilities.map((resp, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                  <span className="text-slate-800 select-none shrink-0">•</span>
+                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* 3. Required Skills */}
@@ -229,17 +233,13 @@ const JobSummary = ({
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {defaultPreferred}
-            </p>
-          )}
+          ) : null}
         </div>
 
-        {/* 6. Benefits & Additional Information */}
+        {/* 6. Benefits & Perks */}
         <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">
-            Benefits &amp; Additional Information
+            Benefits &amp; Perks
           </h3>
           {employeeBenefits && employeeBenefits.length > 0 ? (
             <div className="space-y-2 min-w-0">
@@ -264,12 +264,19 @@ const JobSummary = ({
                 )}
               </ul>
             </div>
-          ) : (
-            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {additionalInfo || defaultBenefitsText}
-            </p>
-          )}
+          ) : null}
         </div>
+
+        {additionalInfo && (
+          <div className="space-y-2 min-w-0">
+            <h3 className="text-sm font-bold text-slate-900">
+              Additional Information
+            </h3>
+            <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+              {renderListItem(additionalInfo)}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── RIGHT COLUMN: Job Details & Manage Job Cards ── */}
