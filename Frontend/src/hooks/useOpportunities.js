@@ -17,6 +17,24 @@ function isPublishedStatus(j) {
   return true;
 }
 
+const DEFAULT_SKILLS = ["React.js", "JavaScript", "Node.js", "AWS"];
+const DEFAULT_RESPONSIBILITIES = [
+  "Design, develop, and maintain scalable web applications.",
+  "Collaborate with cross-functional teams to define and ship new features.",
+  "Write clean, maintainable code and participate in code reviews.",
+];
+const DEFAULT_REQUIREMENTS = [
+  "Bachelor's degree in Computer Science or related field.",
+  "Familiarity with JavaScript, React and Node.js.",
+];
+const DEFAULT_ELIGIBILITY = [
+  "Open to freshers and early-career engineers.",
+];
+const DEFAULT_BENEFITS = [
+  "Health Insurance",
+  "Flexible Work Hours",
+  "Certificate",
+];
 const DEFAULT_GAINS = [];
 
 function formatOpportunityWorkMode(workMode) {
@@ -169,11 +187,11 @@ function resolveCompanyDetails(j) {
 }
 
 function resolveLists(j) {
-  const skls = resolveArrayField(j.skills, []);
-  const resp = resolveListField(j.rolesAndResponsibilities || j.roleResponsibilities, []);
-  const reqs = resolveListField(j.requirements, []);
+  const skls = resolveArrayField(j.skills, DEFAULT_SKILLS);
+  const resp = resolveListField(j.rolesAndResponsibilities || j.roleResponsibilities, DEFAULT_RESPONSIBILITIES);
+  const reqs = resolveListField(j.requirements, DEFAULT_REQUIREMENTS);
   const pref = resolveListField(j.preferredQualification || j.preferredQualifications, []);
-  const elig = resolveListField(j.eligibility, []);
+  const elig = resolveListField(j.eligibility, DEFAULT_ELIGIBILITY);
   const bnft = resolveBenefits(j.perks, j.employeeBenefits);
   const gns = resolveArrayField(j.gains, DEFAULT_GAINS);
   return { skls, resp, reqs, pref, elig, bnft, gns };

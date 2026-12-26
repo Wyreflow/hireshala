@@ -83,7 +83,9 @@ describe("PostJob Starter Plan checkout", () => {
       fireEvent.change(el, { target: { value } });
     }
 
-    fireEvent.click(screen.getByRole("button", { name: /\+?\s*HTML/i }));
+    fireEvent.change(screen.getByLabelText("Required Skills"), {
+      target: { value: "<p>HTML</p>" },
+    });
     fireEvent.click(screen.getByRole("checkbox", { name: /I confirm that the information is accurate/i }));
   };
 

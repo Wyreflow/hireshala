@@ -60,6 +60,11 @@ export default function ViewInternshipModal({
     ? internship.skills.join(', ')
     : (internship.skills || 'Not specified');
 
+  const preferredQualifications =
+    internship.preferredQualifications ||
+    internship.preferredQualification ||
+    'Not specified';
+
   const perks = internship.perks || 'Not specified';
 
   const additionalInfo = internship.additionalInfo || 'Not specified';
@@ -100,10 +105,13 @@ export default function ViewInternshipModal({
       }}
       detailCards={detailCards}
       detailSections={{
+        aboutTitle: 'About the Internship',
+        responsibilitiesTitle: 'Roles & Responsibilities',
         about,
         responsibilities: normalizedResponsibilities,
-        whoCanApply,
         skills,
+        preferredQualifications,
+        whoCanApply,
         perks,
         additionalInfo,
       }}
