@@ -56,7 +56,7 @@
    * GET /api/v1/recruiter/profile
    */
   export const getProfile = asyncHandler(async (req, res) => {
-    const recruiter = await getRecruiterProfile(req.user.id);
+    const recruiter = await getRecruiterProfile(req.user.id, req.user?.email);
     const profileObj = recruiter?.toObject ? recruiter.toObject() : { ...recruiter };
 
     const isManaged = isManagedHiringRecruiter(profileObj, req.user?.email);
@@ -84,7 +84,8 @@
   export const updateProfile = asyncHandler(async (req, res) => {
     const recruiter = await updateRecruiterProfile(
       req.user.id,
-      req.body
+      req.body,
+      req.user?.email,
     );
 
     return res.status(200).json(

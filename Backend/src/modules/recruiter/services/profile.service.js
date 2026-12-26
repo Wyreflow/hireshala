@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Recruiter from "../models/recruiter.model.js";
 import {
   findRecruiterByUserId,
   findRecruiterProfileByUserId,
@@ -6,7 +7,6 @@ import {
 } from "../repositories/recruiter.repository.js";
 
 import ApiError from "../../../utils/apiError.util.js";
-import { escapeRegExp } from "../../../utils/regex.util.js";
 import { buildPrefixedId } from "../../auth/utils/student-id.util.js";
 import Company, {
   COMPANY_VERIFICATION_STATUS,
@@ -19,12 +19,18 @@ import {
   resolveGovernmentIdUpdate,
   sanitizeRecruiterGovernmentId,
 } from "../helper/governmentId.helper.js";
+import {
+  buildRecruiterEmailFields,
+  normalizeEmailValue,
+  resolveRecruiterCompanyEmail,
+  resolveUserLoginEmail,
+} from "../helper/recruiterEmail.helper.js";
 
 
 /**
  * Get recruiter profile
  */
-export const getRecruiterProfile = async (userId) => {
+export const getRecruiterProfile = async (userId, authenticatedEmail = null) => {
   const recruiter = await findRecruiterProfileByUserId(userId);
 
   if (!recruiter) {
@@ -40,6 +46,30 @@ export const getRecruiterProfile = async (userId) => {
 
   const recruiterObj = sanitizeRecruiterGovernmentId(recruiter);
   delete recruiterObj.recruiterUniqueId;
+  const loginEmail = await resolveUserLoginEmail(
+    { userId: recruiter.userId || userId },
+    authenticatedEmail,
+  );
+  const emailFields = buildRecruiterEmailFields({
+    recruiter: recruiterObj,
+    company,
+    authenticatedEmail: loginEmail,
+  });
+
+  const canPersistBackfill =
+    mongoose.connection?.readyState !== 0 ||
+    Recruiter.updateOne !== mongoose.Model.updateOne;
+  if (
+    canPersistBackfill &&
+    recruiter._id &&
+    emailFields.companyEmail &&
+    normalizeEmailValue(recruiter.companyEmail) !== emailFields.companyEmail
+  ) {
+    await Recruiter.updateOne(
+      { _id: recruiter._id },
+      { $set: { companyEmail: emailFields.companyEmail } },
+    );
+  }
   const uniqueId =
     recruiter.recruiterUniqueId ||
     buildPrefixedId(recruiter._id, "HSR");
@@ -80,6 +110,20 @@ export const getRecruiterProfile = async (userId) => {
 
   return {
     ...recruiterObj,
+    ...emailFields,
+    ...(company
+      ? {
+          company: {
+            _id: company._id,
+            organizationName: company.organizationName || "",
+            officialEmail:
+              loginEmail ||
+              emailFields.companyEmail ||
+              normalizeEmailValue(company.officialEmail),
+            verificationStatus: company.verificationStatus || "",
+          },
+        }
+      : {}),
     recruiterId: recruiter.managedHiringHrId || uniqueId,
     uniqueId,
     isCompanyLocked,
@@ -95,7 +139,8 @@ export const getRecruiterProfile = async (userId) => {
  */
 export const updateRecruiterProfile = async (
   userId,
-  profileData
+  profileData,
+  authenticatedEmail = null,
 ) => {
 
   // Find existing recruiter
@@ -115,6 +160,8 @@ export const updateRecruiterProfile = async (
       recruiter.managedHiringHrId
   );
 
+  const loginEmail = await resolveUserLoginEmail(recruiter, authenticatedEmail);
+
   const normalizedData = {
     ...profileData,
     contactNumber: profileData.contactNumber || profileData.contactNo,
@@ -122,6 +169,20 @@ export const updateRecruiterProfile = async (
     linkedinUrl: profileData.linkedinUrl || profileData.linkedInUrl,
     profileCompleted: true,
   };
+
+  delete normalizedData.corporateEmail;
+  delete normalizedData.email;
+  delete normalizedData.officialEmail;
+  if (loginEmail) {
+    normalizedData.companyEmail = loginEmail;
+  } else {
+    const existingCompanyEmail = resolveRecruiterCompanyEmail({ recruiter });
+    if (existingCompanyEmail) {
+      normalizedData.companyEmail = existingCompanyEmail;
+    } else {
+      delete normalizedData.companyEmail;
+    }
+  }
 
   if (String(recruiter.accountStatus || "").toLowerCase() === "rejected") {
     normalizedData.accountStatus = "under_review";
@@ -191,20 +252,22 @@ export const updateRecruiterProfile = async (
   ) {
     try {
       const unlistedName = profileData.companyName.trim();
-      const { normalizeCompanyName } = await import("../../company/services/company.service.js");
-      const norm = normalizeCompanyName(unlistedName);
-      const escaped = escapeRegExp(String(norm || unlistedName).slice(0, 200));
-      const nameRegex = new RegExp(`^${escaped}$`, "i");
-
       let existingComp = await Company.findOne({
-        organizationName: { $regex: nameRegex },
+        $or: [
+          { createdBy: recruiter._id, createdByModel: "Recruiter" },
+          { recruiterId: recruiter._id },
+        ],
       });
 
       if (!existingComp) {
         existingComp = await Company.create({
           organizationName: unlistedName,
           industry: profileData.industry || "Technology",
-          officialEmail: profileData.officialEmail || recruiter.personalEmail || recruiter.corporateEmail || "contact@company.com",
+          officialEmail:
+            loginEmail ||
+            resolveRecruiterCompanyEmail({ recruiter }) ||
+            normalizeEmailValue(profileData.officialEmail) ||
+            "contact@company.com",
           contactNumber: profileData.contactNumber || recruiter.contactNumber || "0000000000",
           location: profileData.location || "India",
           verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
@@ -212,6 +275,7 @@ export const updateRecruiterProfile = async (
           createdByModel: "Recruiter",
           recruiterId: recruiter._id,
           showOnWebsite: false,
+          showInDirectory: false,
         });
       }
 
@@ -247,5 +311,12 @@ normalizedData.profileCompleted =
 
   const sanitizedUpdated = sanitizeRecruiterGovernmentId(updatedRecruiter);
   delete sanitizedUpdated.recruiterUniqueId;
-  return sanitizedUpdated;
+  const emailFields = buildRecruiterEmailFields({
+    recruiter: sanitizedUpdated,
+    authenticatedEmail: loginEmail,
+  });
+  return {
+    ...sanitizedUpdated,
+    ...emailFields,
+  };
 };
