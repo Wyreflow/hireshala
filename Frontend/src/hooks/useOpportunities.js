@@ -119,7 +119,7 @@ function formatLocationString(location) {
 function resolveBenefits(perks, employeeBenefits) {
   if (Array.isArray(perks) && perks.length > 0) return perks;
   if (Array.isArray(employeeBenefits) && employeeBenefits.length > 0) return employeeBenefits;
-  return DEFAULT_BENEFITS;
+  return [];
 }
 
 function resolveDisplayType(isInternship, employmentType) {
@@ -197,12 +197,8 @@ function resolveLists(j) {
   return { skls, resp, reqs, pref, elig, bnft, gns };
 }
 
-function resolveAboutRole(j, isInternship) {
-  if (j.aboutRole) return j.aboutRole;
-  if (j.aboutTheRole) return j.aboutTheRole;
-  return isInternship
-    ? "Join our team for an exciting internship experience."
-    : "Join our team to build scalable, high-quality software products.";
+function resolveAboutRole(j) {
+  return j.aboutRole || j.aboutTheRole || "";
 }
 
 function resolveDatesAndTerms(j, isInternship) {
@@ -232,7 +228,7 @@ function formatRawOpportunity(j, fetchFn, opportunityType) {
   const loc = formatLocationString(j.location);
   const { company, isManaged, badge } = resolveCompanyDetails(j);
   const { skls, resp, reqs, pref, elig, bnft, gns } = resolveLists(j);
-  const roleAbout = resolveAboutRole(j, isInternship);
+  const roleAbout = resolveAboutRole(j);
   const displayType = resolveDisplayType(isInternship, j.employmentType);
   const { postedDate, postDate, deadline, duration, experience } = resolveDatesAndTerms(j, isInternship);
 

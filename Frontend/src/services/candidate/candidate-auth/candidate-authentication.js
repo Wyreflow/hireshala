@@ -323,35 +323,35 @@ async function sendCandidateLoginOtp({ email }) {
       { suppressErrorToast: true },
     );
     return ApiResponseMessage.success(response.data);
-  } catch (err) {
-    return ApiResponseMessage.err(err);
+  } catch (error) {
+    return ApiResponseMessage.err(error);
   }
 }
 
-async function verifyCandidateLoginOtp({
-  email,
-  otp,
-  preserveUnrelatedAuthStorage = false,
-}) {
+async function verifyCandidateLoginOtp({ email, otp }) {
   try {
     const normalizedEmail =
       typeof email === "string" ? email.trim().toLowerCase() : email;
-    const trimmedOtp = typeof otp === "string" ? otp.trim() : String(otp || "");
     const response = await API.post(
       "/auth/candidate/login-otp/verify",
-      {
-        email: normalizedEmail,
-        otp: trimmedOtp,
-      },
+      { email: normalizedEmail, otp },
       { suppressErrorToast: true },
     );
-    return await finalizeCandidateLoginResponse(
-      response,
-      normalizedEmail,
-      preserveUnrelatedAuthStorage,
-    );
-  } catch (err) {
-    return ApiResponseMessage.err(err);
+    if (response.data?.data?.accessToken) {
+      const token = response.data.data.accessToken;
+      const { detectedRole, error } = validateCandidateLogin(
+        response.data,
+        token,
+      );
+      if (error) return error;
+
+      await initializeCandidateSession(response.data, token, detectedRole, {
+        fallbackEmail: normalizedEmail,
+      });
+    }
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    return ApiResponseMessage.err(error);
   }
 }
 

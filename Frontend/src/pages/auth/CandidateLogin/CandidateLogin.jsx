@@ -1,12 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
-import LeftPanel from "./components/LeftPanel";
+import AuthSplitLayout from "../components/AuthSplitLayout";
 import AuthInput from "./components/AuthInput";
 import GoogleButton from "./components/GoogleButton";
 import AuthDivider from "./components/AuthDivider";
-import BackButton from "./components/BackButton";
 import PrimaryButton from "./components/PrimaryButton";
 import ForgotPassword from "../ForgotPassword/ForgotPassword";
 import OtpInputGroup from "../components/OtpInputGroup";
@@ -67,9 +66,24 @@ function CandidateLogin() {
   //I called the api-error hook
   const { handleError } = useApiError();
 
+  useEffect(() => {
+    if (resendCountdown === 0) return undefined;
+
+    const timerId = setTimeout(() => {
+      setResendCountdown((remaining) => Math.max(remaining - 1, 0));
+    }, 1000);
+    return () => clearTimeout(timerId);
+  }, [resendCountdown]);
+
   const handleEmailChange = (e) => {
     const val = e.target.value.slice(0, EMAIL_MAX);
     setEmail(val);
+    if (otpSent) {
+      setOtpSent(false);
+      resetOtp();
+      setOtpError("");
+      setResendCountdown(0);
+    }
     if (touched.email || errors.email) {
       setErrors((prev) => ({
         ...prev,
@@ -285,29 +299,16 @@ function CandidateLogin() {
   };
 
   return (
-    <div
-      className="flex min-h-dvh min-h-screen lg:h-screen lg:max-h-screen w-full flex-col bg-white lg:flex-row overflow-x-hidden lg:overflow-hidden"
-      style={{
-        fontFamily:
-          "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-      }}
-    >
-      <LeftPanel widthClassName="w-full lg:w-1/2 min-h-[550px] sm:min-h-[650px] lg:min-h-screen" />
-
-      <main className="relative z-10 flex w-full justify-center bg-white px-5 py-7 sm:py-8 lg:w-1/2 lg:px-12 lg:py-8 xl:py-10 lg:h-screen lg:overflow-y-auto rounded-t-[24px] lg:rounded-none -mt-[40px] lg:mt-0 border-t-[3px] border-t-[#0070FF] lg:border-t-0 shadow-[0_-8px_20px_rgba(0,0,0,0.1)] lg:shadow-none">
-        <BackButton
-          onClick={() => navigate("/")}
-          className="left-5 top-5 lg:left-12 lg:top-8"
-        />
-
-        <div className="w-full max-w-lg xl:max-w-[520px] mt-10 sm:mt-12 lg:mt-12 xl:mt-16">
-          <h2 className="mb-1 text-2xl font-semibold text-slate-900 lg:text-3xl xl:text-4xl lg:mb-2">
-            Welcome Candidate
-          </h2>
-          <p className="mb-4 font-['Inter'] font-normal text-sm leading-relaxed tracking-normal align-middle text-slate-500 lg:text-base lg:mb-5">
-            Every Great Career Begins with One Click. <br />
-            Login to explore new opportunities at Hireshala platform.
-          </p>
+    <>
+      <AuthSplitLayout onBack={() => navigate("/")}>
+        <h2 className="mb-1 text-[25px] font-semibold leading-tight text-[#101828] sm:text-[28px]">
+          Welcome Candidate
+        </h2>
+        <p className="mb-4 text-[14px] leading-5 text-[#667085] sm:text-[15px]">
+          Every Great Career Begins with One Click.
+          <br className="hidden sm:block" /> Login to explore new opportunities
+          at Hireshala platform.
+        </p>
 
           <div
             role="tablist"
@@ -344,8 +345,9 @@ function CandidateLogin() {
 
           {loginMode === "password" ? (
             <form
+              id="candidate-login-form"
               onSubmit={handleSubmit}
-              className="flex flex-col gap-2.5 lg:gap-4"
+              className="flex flex-col gap-3 sm:gap-3.5"
             >
               <AuthInput
                 id="email"
@@ -359,6 +361,8 @@ function CandidateLogin() {
                 placeholder="Enter Your Email"
                 autoComplete="email"
                 maxLength={EMAIL_MAX}
+                roundedClassName="rounded-[12px]"
+                containerClassName="h-[50px] sm:h-[52px]"
               />
 
               <div className="flex flex-col gap-1">
@@ -374,6 +378,8 @@ function CandidateLogin() {
                   placeholder="Enter Your Password"
                   autoComplete="current-password"
                   maxLength={PASSWORD_MAX}
+                  roundedClassName="rounded-[12px]"
+                  containerClassName="h-[50px] sm:h-[52px]"
                   rightElement={
                     <button
                       type="button"
@@ -381,7 +387,7 @@ function CandidateLogin() {
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
-                      className="flex items-center text-[#94A3B8] hover:text-[#334155] transition-colors p-1 cursor-pointer"
+                      className="flex cursor-pointer items-center p-1 text-[#94A3B8] transition-colors hover:text-[#334155]"
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -391,7 +397,7 @@ function CandidateLogin() {
                   <button
                     type="button"
                     onClick={() => setShowForgotPassword(true)}
-                    className="text-[11px] font-semibold text-[#2563EB] hover:text-[#1d46b0] hover:underline transition-colors cursor-pointer font-inter uppercase tracking-wider"
+                    className="cursor-pointer font-inter text-[11px] font-semibold tracking-wider text-[#2563EB] transition-colors hover:text-[#1d46b0] hover:underline sm:text-[12px]"
                   >
                     FORGOT PASSWORD?
                   </button>
@@ -399,7 +405,9 @@ function CandidateLogin() {
               </div>
 
               <PrimaryButton
-                className="mt-1 lg:mt-3"
+                heightClassName="h-[50px] sm:h-[54px]"
+                shadowClassName="shadow-[0_4px_12px_rgba(0,74,198,0.16)]"
+                className="mt-1 rounded-[10px] text-[15px]"
                 gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
                 disabled={isSubmitting}
                 loading={isSubmitting}
@@ -410,7 +418,7 @@ function CandidateLogin() {
           ) : !otpSent ? (
             <form
               onSubmit={handleSendOtp}
-              className="flex flex-col gap-2.5 lg:gap-4"
+              className="flex flex-col gap-3 sm:gap-3.5"
             >
               <AuthInput
                 id="email"
@@ -424,10 +432,14 @@ function CandidateLogin() {
                 placeholder="Enter Your Email"
                 autoComplete="email"
                 maxLength={EMAIL_MAX}
+                roundedClassName="rounded-[12px]"
+                containerClassName="h-[50px] sm:h-[52px]"
               />
 
               <PrimaryButton
-                className="mt-1 lg:mt-3"
+                heightClassName="h-[50px] sm:h-[54px]"
+                shadowClassName="shadow-[0_4px_12px_rgba(0,74,198,0.16)]"
+                className="mt-1 rounded-[10px] text-[15px]"
                 gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
                 disabled={isSubmitting}
                 loading={isSubmitting}
@@ -438,7 +450,7 @@ function CandidateLogin() {
           ) : (
             <form
               onSubmit={handleVerifyOtp}
-              className="flex flex-col gap-3 lg:gap-4"
+              className="flex flex-col gap-3 sm:gap-3.5"
             >
               <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs sm:text-sm text-slate-600 border border-slate-200">
                 <span className="truncate">
@@ -499,7 +511,9 @@ function CandidateLogin() {
               </div>
 
               <PrimaryButton
-                className="mt-1 lg:mt-2"
+                heightClassName="h-[50px] sm:h-[54px]"
+                shadowClassName="shadow-[0_4px_12px_rgba(0,74,198,0.16)]"
+                className="mt-1 rounded-[10px] text-[15px]"
                 gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
                 disabled={isSubmitting || !isOtpComplete || otpExpiry <= 0}
                 loading={isSubmitting}
@@ -509,23 +523,25 @@ function CandidateLogin() {
             </form>
           )}
 
-          <AuthDivider text="OR" className="my-3 lg:my-4" />
+          <AuthDivider text="OR" className="my-2 sm:my-3" />
 
           <div className="relative z-20">
-            <GoogleButton />
+            <GoogleButton
+              buttonClassName="h-[50px] sm:h-[54px]"
+              shadowClassName="shadow-none hover:shadow-sm"
+            />
           </div>
 
-          <p className="mt-3 text-center text-sm lg:text-base text-slate-500 lg:mt-5">
+          <p className="mt-3 text-center text-[13px] text-[#667085] sm:text-[14px]">
             Don&apos;t have an account?
             <Link
               to="/candidate-signup"
-              className="ml-1.5 font-semibold text-[#004AC6] hover:underline font-inter"
+              className="ml-1.5 font-semibold text-[#004AC6] hover:underline"
             >
               SignUp
             </Link>
           </p>
-        </div>
-      </main>
+      </AuthSplitLayout>
 
       {showForgotPassword && (
         <ForgotPassword
@@ -533,7 +549,7 @@ function CandidateLogin() {
           onClose={() => setShowForgotPassword(false)}
         />
       )}
-    </div>
+    </>
   );
 }
 

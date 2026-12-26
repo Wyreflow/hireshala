@@ -19,6 +19,7 @@ import {
   getMyCompany,
 } from "../../../services/recruiter/recruiter-profile";
 import { formatDateStr } from "../../../utils/helper/detailsDataHelper";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import { RecruiterPageHeader } from "../common";
 
 // Empty, non-identifying initial state. Real data comes from the backend only.
@@ -66,7 +67,6 @@ const emptyProfileData = {
     facebook: "",
     websiteUrl: "",
     registrationNumber: "",
-    cinNumber: "",
     yearFounded: "",
     companySize: "",
     industry: "",
@@ -106,12 +106,24 @@ const mapRecruiterDetails = (data = {}) => ({
   canPostOpportunities: data.canPostOpportunities,
   firstName: data.firstName || "",
   lastName: data.lastName || "",
-  personalEmailId: data.personalEmail || data.personalEmailId || data.email || "",
+  personalEmailId: data.personalEmail || data.personalEmailId || "",
   contactNo: data.contactNo || data.contactNumber || "",
   whatsappNo: data.whatsappNo || data.whatsappNumber || "",
   linkedinUrl: data.linkedinUrl || data.linkedInUrl || "",
   companyName: data.companyName || "",
-  companyEmailId: data.companyEmail || data.corporateEmail || data.companyEmailId || "",
+  companyEmailId:
+    data.email ||
+    data.companyEmail ||
+    data.corporateEmail ||
+    data.companyEmailId ||
+    "",
+  loginEmail:
+    data.email ||
+    tokenStorage.getRecruiterLoginEmail() ||
+    data.corporateEmail ||
+    data.companyEmail ||
+    data.companyEmailId ||
+    "",
   designation: data.designation || "",
   employeeId: data.employeeId || "",
   joiningDate: formatDateStr(data.joiningDate) || "",
@@ -137,7 +149,6 @@ const mapCompanyDetails = (data = {}) => ({
   websiteUrl: data.website || data.websiteUrl || "",
   registrationNumber: data.registrationNumber || data.cinNumber || "",
   companyRegistrationDate: formatDateStr(data.registrationDate || data.companyRegistrationDate) || "",
-  cinNumber: data.cinNumber || "",
   yearFounded: data.yearFounded || data.foundedYear || "",
   companySize: data.companySize || data.numberOfEmployees || "",
   industry: data.industry || data.domain || "",
@@ -211,6 +222,11 @@ const RecruiterProfile = () => {
           const cleanCompany = companyData
             ? Object.fromEntries(Object.entries(companyData).filter(([, v]) => Boolean(v)))
             : {};
+          const effectiveLoginEmail =
+            cleanRecruiter.loginEmail || tokenStorage.getRecruiterLoginEmail() || "";
+          if (effectiveLoginEmail) {
+            cleanCompany.officeEmail = effectiveLoginEmail;
+          }
 
           return {
             recruiterDetails: { ...emptyProfileData.recruiterDetails, ...cleanRecruiter },
@@ -363,6 +379,7 @@ const RecruiterProfile = () => {
               {!isManagedRecruiter && (
                 <CompanyDetails
                   data={profileData.companyDetails}
+                  loginEmail={recruiter.loginEmail}
                   onEdit={isCompanyLocked ? undefined : handleEditCompanyDetails}
                 />
               )}

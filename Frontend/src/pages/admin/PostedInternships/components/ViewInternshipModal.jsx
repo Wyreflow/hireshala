@@ -45,7 +45,7 @@ export default function ViewInternshipModal({
   const postType = internship.postType || 'Free';
   const status = internship.status || 'Under Review';
   const mobile = internship.mobile || '9876543210';
-  const email = internship.email || 'contact@example.com';
+  const email = internship.recruiter?.email || internship.email || 'contact@example.com';
 
   // Only the total is known here; the status breakdown lives in the Applications popup.
   const activity = internship.activity || {

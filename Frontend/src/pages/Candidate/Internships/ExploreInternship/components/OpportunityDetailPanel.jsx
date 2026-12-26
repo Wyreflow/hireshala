@@ -382,6 +382,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
             </div>
 
             <div className="min-w-0 flex-1">
+                <h1 className="font-bold text-xl sm:text-2xl text-slate-950 mt-1 leading-snug tracking-tight wrap-anywhere">
+                  {positionTitle}
+                </h1>
               <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <h2 className="font-bold text-base sm:text-lg text-slate-800 leading-snug wrap-anywhere min-w-0 capitalize">
                   {item.company || item.companyId?.organizationName || item.companyId?.companyName || item.recruiterId?.companyName || "HireShala"}
@@ -392,15 +395,12 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                     <span>HireShala Verified</span>
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Actively Hiring</span>
-                </span>
+                <span className="sm:ml-6 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+  <span>Actively Hiring</span>
+</span>
               </div>
 
-              <h1 className="font-bold text-xl sm:text-2xl text-slate-950 mt-1 leading-snug tracking-tight wrap-anywhere">
-                {positionTitle}
-              </h1>
 
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-2.5 text-xs text-slate-600 min-w-0">
                 {/* Work Mode */}
@@ -431,17 +431,21 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   </span>
                 )}
 
-                {/* Openings */}
-                {openingsDisplay && openingsDisplay !== "-" && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                    <Users className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span>
-                      {Number.isNaN(Number(openingsDisplay))
-                        ? openingsDisplay
-                        : Number(openingsDisplay).toLocaleString()}
+                <div className="inline-flex items-center gap-2 min-w-0 max-w-full">
+                  <Banknote
+                    className="h-4 w-4 shrink-0 text-emerald-600"
+                    strokeWidth={1.8}
+                  />
+
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span
+                      className="text-xs sm:text-sm font-bold text-emerald-700 break-words"
+                      title={stipendDisplay}
+                    >
+                      {stipendDisplay || "Not specified"}
                     </span>
-                  </span>
-                )}
+                  </div>
+                </div>
 
                 {postedTime && (
                   <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
@@ -536,23 +540,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 </p>
               </div>
             </div>
-
-            {/* 3. Stipend / Salary */}
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100/80">
-                <Banknote className="h-4 w-4" strokeWidth={1.8} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  {isJob ? "Salary" : "Stipend"}
-                </p>
-                <p className="mt-0.5 text-xs sm:text-sm font-extrabold text-emerald-700 truncate" title={stipendDisplay}>
-                  {stipendDisplay || "-"}
-                </p>
-              </div>
-            </div>
-
-            {/* 4. Apply By / Deadline */}
+            {/* 4. Deadline */}
             <div className="flex items-center gap-3">
               <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${isExpired
                 ? "bg-red-50 text-red-600 border-red-200"
@@ -562,7 +550,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Apply By
+                  Application Deadline
                 </p>
                 <p className={`mt-0.5 text-xs sm:text-sm font-bold truncate ${isExpired ? "text-red-600" : "text-slate-900"
                   }`} title={deadlineDisplay}>
@@ -872,6 +860,30 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
             </div>
           )
         }
+
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
+          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+              <Info className="w-4 h-4 stroke-[2]" />
+            </div>
+            <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
+          </div>
+          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+            <p className="min-w-0 wrap-anywhere">{companyDescription || "Not specified by company."}</p>
+            <p className="min-w-0 wrap-anywhere"><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
+            <p className="min-w-0 wrap-anywhere">
+              <span className="font-semibold">Website: </span>
+              {(() => {
+                const safeWebsite = safeExternalUrl(companyWebsite);
+                return safeWebsite ? (
+                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline wrap-anywhere break-all">{companyWebsite}</a>
+                ) : (
+                  companyWebsite || "Not specified by company"
+                );
+              })()}
+            </p>
+          </div>
+        </div>
       </div >
 
       {/* Modals */}

@@ -182,6 +182,16 @@ describe('mapBackendInternship', () => {
     expect(empty.uniqueId).toBe('');
     expect(missing.uniqueId).not.toContain('ABCD');
   });
+
+  it('prefers recruiter login email over company officialEmail and personalEmail', () => {
+    const { email, recruiter } = mapBackendInternship(
+      backendInternship({
+        companyId: { organizationName: 'Acme', officialEmail: 'hr@acme.com' },
+        recruiterId: { _id: 'rec1', email: 'login@svecw.edu.in', personalEmail: 'personal@acme.com' },
+      })
+    );
+    expect([email, recruiter.email]).toEqual(['login@svecw.edu.in', 'login@svecw.edu.in']);
+  });
 });
 
 describe('mapBackendInternships', () => {

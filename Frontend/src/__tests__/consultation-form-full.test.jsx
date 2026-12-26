@@ -35,10 +35,20 @@ const fillValidForm = () => {
     { label: /full name/i, name: "fullName", value: "John Doe" },
     { label: /mobile number/i, name: "mobile", value: "9876543210" },
     { label: /email address/i, name: "email", value: "john@example.com" },
-    { label: /tell us about your goals/i, name: "goals", value: "Looking for career transition advice." },
+    { label: /candidate type/i, name: "candidateType", value: "College Student" },
+    { label: /qualification/i, name: "qualification", value: "B.Tech / B.E." },
+    { label: /preferred career domain/i, name: "preferredDomain", value: "Software Development" },
+    { label: /current career status/i, name: "careerStatus", value: "Looking for Internship" },
+    { label: /what support do you need/i, name: "supportNeeded", value: "Career Guidance" },
+    { label: /tell us about your career goals/i, name: "goals", value: "Looking for career transition advice." },
+    { label: /preferred contact method/i, name: "preferredContactMethod", value: "WhatsApp" },
   ].forEach(({ label, name, value }) => {
     fireEvent.change(screen.getByLabelText(label), { target: { name, value } });
   });
+  const termsCheckbox = screen.getByRole("checkbox");
+  if (!termsCheckbox.checked) {
+    fireEvent.click(termsCheckbox);
+  }
 };
 
 describe("ConsultationForm full coverage", () => {
@@ -99,7 +109,7 @@ describe("ConsultationForm full coverage", () => {
 
     render(<ConsultationForm selectedPlan={selectedPlan} onSuccess={onSuccess} />);
 
-    const submitButton = screen.getByRole("button", { name: /proceed to payment/i });
+    const submitButton = screen.getByRole("button", { name: /proceed to pay/i });
     fireEvent.click(submitButton);
     expect(await screen.findByText(/full name is required/i)).toBeInTheDocument();
 
@@ -112,7 +122,14 @@ describe("ConsultationForm full coverage", () => {
       fullName: "John Doe",
       mobileNumber: "9876543210",
       emailAddress: "john@example.com",
+      candidateType: "College Student",
+      qualification: "B.Tech / B.E.",
+      preferredDomain: "Software Development",
+      careerStatus: "Looking for Internship",
+      supportNeeded: "Career Guidance",
       goalsAndChallenges: "Looking for career transition advice.",
+      preferredContactMethod: "WhatsApp",
+      termsAccepted: true,
     });
     // The price the candidate was looking at is sent along, so the server can refuse a stale one.
     expect(createPaymentOrder).toHaveBeenCalledWith("c123", "oneMonth", 349);
@@ -167,7 +184,7 @@ describe("ConsultationForm full coverage", () => {
         "John Doe"
       );
     });
-    expect(screen.getByPlaceholderText("Enter your mobile number")).toHaveValue(
+    expect(screen.getByPlaceholderText("10-digit mobile number")).toHaveValue(
       "9876543210"
     );
     expect(
@@ -201,9 +218,9 @@ describe("ConsultationForm full coverage", () => {
   it("requires a selected plan before starting payment", async () => {
     render(<ConsultationForm />);
     fillValidForm();
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/select an available/i);
+    expect(await screen.findByText(/please select a career support plan/i)).toBeInTheDocument();
     expect(createConsultationDetails).not.toHaveBeenCalled();
   });
 
@@ -243,7 +260,7 @@ describe("ConsultationForm full coverage", () => {
 
     render(<ConsultationForm selectedPlan={{ planId: "oneMonth", name: "One Month" }} />);
     fillValidForm();
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(expectedMessage);
   });
 
@@ -271,7 +288,7 @@ describe("ConsultationForm full coverage", () => {
 
       render(<ConsultationForm selectedPlan={stalePlan} onPriceChanged={onPriceChanged} />);
       fillValidForm();
-      fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+      fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/changed to ₹349/i);
       expect(onPriceChanged).toHaveBeenCalledTimes(1);
@@ -288,7 +305,7 @@ describe("ConsultationForm full coverage", () => {
 
       render(<ConsultationForm selectedPlan={stalePlan} onPriceChanged={onPriceChanged} />);
       fillValidForm();
-      fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+      fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/i);
       expect(onPriceChanged).not.toHaveBeenCalled();
@@ -303,7 +320,7 @@ describe("ConsultationForm full coverage", () => {
 
       render(<ConsultationForm selectedPlan={stalePlan} />);
       fillValidForm();
-      fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+      fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/changed to ₹349/i);
     });
@@ -328,7 +345,7 @@ describe("ConsultationForm full coverage", () => {
     });
     render(<ConsultationForm selectedPlan={{ planId: "oneMonth", name: "One Month" }} />);
     fillValidForm();
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
     await waitFor(() => expect(razorpayOptions).toBeDefined());
 
     act(() => razorpayOptions.handler({

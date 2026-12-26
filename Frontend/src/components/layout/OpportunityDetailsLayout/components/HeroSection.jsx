@@ -17,10 +17,10 @@ export default function HeroSection({
         <CompanyLogo company={company} logo={logo} item={item} className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex-shrink-0" />
         <div className="flex flex-col min-w-0 flex-1">
           <h1 className="text-[16px] sm:text-[20px] md:text-2xl font-bold text-[#0D1B3E] tracking-tight leading-tight mb-1 pr-20 sm:pr-0 wrap-anywhere">
-            {title}
+            {company}
           </h1>
           <p className="text-[13px] sm:text-[16px] font-semibold text-[#576985] mb-1.5 wrap-anywhere">
-            {company}
+            {title}
           </p>
           <Badge type="managed" isManaged={isManaged} />
         </div>

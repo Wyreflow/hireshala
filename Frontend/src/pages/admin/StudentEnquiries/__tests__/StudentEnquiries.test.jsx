@@ -39,6 +39,12 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
         Pending
       </button>
       <button
+        data-testid="status-change-closed-btn"
+        onClick={() => props.onStatusChange && props.onStatusChange(props.initialData?.[0]?.id, 'Closed')}
+      >
+        Close
+      </button>
+      <button
         data-testid="status-change-invalid-btn"
         onClick={() => props.onStatusChange && props.onStatusChange('non-existent-id', 'Resolved')}
       >
@@ -64,6 +70,35 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
     </div>
   ),
 }));
+const mockApiResponse = (enquiries = []) => ({
+  success: true,
+  data: { data: { enquiries } },
+});
+
+const mockStatusEnquiry = {
+  _id: 'enq-001',
+  enquiryId: 'ENQ12345',
+  ticketId: '#TK-12345',
+  fullName: 'John Doe',
+  status: 'PENDING',
+};
+
+const renderStatusChange = async ({ updateError } = {}) => {
+  getContactUsEnquiries.mockResolvedValueOnce(
+    mockApiResponse([mockStatusEnquiry])
+  );
+  if (updateError) {
+    updateContactUsEnquiryStatus.mockRejectedValueOnce(updateError);
+  } else {
+    updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
+  }
+
+  render(<ContactUsEnquiries />);
+
+  await waitFor(() => {
+    expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
+  });
+};
 
 describe('ContactUsEnquiries Component', () => {
   beforeEach(() => {
@@ -72,10 +107,9 @@ describe('ContactUsEnquiries Component', () => {
 
   describe('A. Props and Layout Configuration', () => {
     it('passes correct configuration props to EnquiryModule', async () => {
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { data: { enquiries: [] } },
-      });
+      getContactUsEnquiries.mockResolvedValueOnce(
+        mockApiResponse()
+      );
 
       render(<ContactUsEnquiries />);
 
@@ -106,10 +140,9 @@ describe('ContactUsEnquiries Component', () => {
     });
 
     it('sets empty enquiries list when API returns empty enquiries list', async () => {
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { data: { enquiries: [] } },
-      });
+      getContactUsEnquiries.mockResolvedValueOnce(
+        mockApiResponse()
+      );
 
       render(<ContactUsEnquiries />);
 
@@ -143,6 +176,7 @@ describe('ContactUsEnquiries Component', () => {
         {
           _id: 'enq-001',
           enquiryId: 'ENQ12345',
+          ticketId: '#TK-12345',
           fullName: 'John Doe',
           email: 'john@example.com',
           whatsappNumber: '9876543210',
@@ -177,15 +211,14 @@ describe('ContactUsEnquiries Component', () => {
         },
       ];
 
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { enquiries: mockEnquiries },
-      });
+      getContactUsEnquiries.mockResolvedValueOnce(
+        mockApiResponse(mockEnquiries)
+      );
 
       render(<ContactUsEnquiries />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001').textContent).toBe('ENQ12345');
+        expect(screen.getByTestId('uniqueId-enq-001').textContent).toBe('TK-12345');
       });
 
       // Record 1 (Resolved, PM format)
@@ -199,8 +232,8 @@ describe('ContactUsEnquiries Component', () => {
       expect(screen.getByTestId('rawDate-enq-001').textContent).toBe('2026-05-15');
       expect(screen.getByTestId('desc-enq-001').textContent).toBe('Need details about course');
 
-      // Record 2 (Closed -> Resolved, 00 hours -> 12 AM)
-      expect(screen.getByTestId('status-enq-002').textContent).toBe('Resolved');
+      // Closed remains distinct from Resolved when reloaded from the API.
+      expect(screen.getByTestId('status-enq-002').textContent).toBe('Closed');
 
       // Record 3 (Fallbacks: Anonymous, —, General Inquiry, Invalid date fallback)
       expect(screen.getByTestId('name-enq-003').textContent).toBe('Anonymous');
@@ -219,86 +252,39 @@ describe('ContactUsEnquiries Component', () => {
 
   describe('D. Status Change Handler', () => {
     it('updates enquiry status to RESOLVED and shows success toast', async () => {
-      const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          fullName: 'John Doe',
-          status: 'PENDING',
-        },
-      ];
-
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { data: { enquiries: mockEnquiries } },
-      });
-      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange();
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
 
       await waitFor(() => {
-        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('ENQ12345', 'RESOLVED');
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'RESOLVED');
         expect(toast.success).toHaveBeenCalledWith('Enquiry status updated to Resolved');
       });
     });
 
     it('updates enquiry status to PENDING when requested', async () => {
-      const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          fullName: 'John Doe',
-          status: 'RESOLVED',
-        },
-      ];
-
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { data: { enquiries: mockEnquiries } },
-      });
-      updateContactUsEnquiryStatus.mockResolvedValueOnce({ success: true });
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange();
 
       fireEvent.click(screen.getByTestId('status-change-pending-btn'));
 
       await waitFor(() => {
-        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('ENQ12345', 'PENDING');
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'PENDING');
+      });
+    });
+    it('sends CLOSED when the admin closes an enquiry', async () => {
+      await renderStatusChange();
+
+      fireEvent.click(screen.getByTestId('status-change-closed-btn'));
+
+      await waitFor(() => {
+        expect(updateContactUsEnquiryStatus).toHaveBeenCalledWith('#TK-12345', 'CLOSED');
+        expect(toast.success).toHaveBeenCalledWith('Enquiry status updated to Closed');
       });
     });
 
     it('handles status change errors gracefully', async () => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const mockEnquiries = [
-        {
-          _id: 'enq-001',
-          enquiryId: 'ENQ12345',
-          fullName: 'John Doe',
-          status: 'PENDING',
-        },
-      ];
-
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { data: { enquiries: mockEnquiries } },
-      });
-      updateContactUsEnquiryStatus.mockRejectedValueOnce(new Error('Update failed'));
-
-      render(<ContactUsEnquiries />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('uniqueId-enq-001')).toBeDefined();
-      });
+      await renderStatusChange({ updateError: new Error('Update failed') });
 
       fireEvent.click(screen.getByTestId('status-change-resolved-btn'));
 
@@ -310,10 +296,9 @@ describe('ContactUsEnquiries Component', () => {
     });
 
     it('ignores status change when item is not found', async () => {
-      getContactUsEnquiries.mockResolvedValueOnce({
-        success: true,
-        data: { data: { enquiries: [] } },
-      });
+      getContactUsEnquiries.mockResolvedValueOnce(
+        mockApiResponse()
+      );
 
       render(<ContactUsEnquiries />);
 

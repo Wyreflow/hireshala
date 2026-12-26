@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Check, Sparkles, X } from "lucide-react";
+import { Loader2, Check, Sparkles, X, AlertCircle, Mail } from "lucide-react";
 import toast from "react-hot-toast";
 import { submitNeedHelp } from "../../../../../services/candidate/candidate-needhelp";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
 import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSync";
+import {
+  isValidEmailSyntax,
+  normalizeEmail,
+} from "../../../../../utils/helper/validation";
 
 const EDUCATION_OPTIONS = [
   "B.Tech / B.E.",
@@ -66,6 +70,34 @@ const CONTACT_METHOD_OPTIONS = ["Phone Call", "WhatsApp", "Email"];
 
 const CALLBACK_TIME_OPTIONS = ["10 AM – 1 PM", "1 PM – 4 PM", "4 PM – 6 PM"];
 
+const ACTIVE_ENQUIRY_STORAGE_KEY = "hireshala_active_internship_enquiry";
+
+const readStoredActiveEnquiry = (email) => {
+  try {
+    const raw = localStorage.getItem(ACTIVE_ENQUIRY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      email &&
+      parsed?.email &&
+      parsed.email.toLowerCase() !== email.trim().toLowerCase()
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const saveStoredActiveEnquiry = (meta) => {
+  try {
+    localStorage.setItem(ACTIVE_ENQUIRY_STORAGE_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore storage errors
+  }
+};
+
 const INITIAL_FORM_DATA = {
   fullName: "",
   phoneNumber: "",
@@ -87,7 +119,7 @@ const INITIAL_FORM_DATA = {
 };
 
 const fieldClass = (hasError) =>
-  `w-full rounded-[7px] border px-[12px] py-[11px] text-[12px] outline-none bg-white text-[#26364c] placeholder:text-[#98a1af] transition focus:shadow-[0_0_0_3px_rgba(23,101,197,0.08)] ${
+  `w-full rounded-[5px] border px-[12px] py-[11px] text-[12px] outline-none bg-white text-[#26364c] placeholder:text-[#98a1af] transition focus:shadow-[0_0_0_3px_rgba(23,101,197,0.08)] ${
     hasError
       ? "border-red-400 focus:border-red-500"
       : "border-[#dce3ed] focus:border-[#1765c5]"
@@ -103,6 +135,8 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submittedMeta, setSubmittedMeta] = useState(null);
+  const [activeEnquiry, setActiveEnquiry] = useState(null);
   const [errors, setErrors] = useState({});
 
   const domainOptions = useMemo(() => {
@@ -154,15 +188,23 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
   const handleClose = () => {
     setSubmitted(false);
+    setSubmittedMeta(null);
+    setActiveEnquiry(null);
     setErrors({});
     onClose();
   };
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    const nextValue =
+      name === "phoneNumber"
+        ? value.replace(/\D/g, "").slice(0, 10)
+        : type === "checkbox"
+          ? checked
+          : value;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? checked : value,
+      [name]: nextValue,
       ...(name === "domain" && value !== "Other" ? { otherDomain: "" } : {}),
       ...(name === "enquiryType" && value !== "Other"
         ? { otherEnquiryType: "" }
@@ -187,16 +229,18 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
     const newErrors = {};
     if (!formData.fullName.trim()) newErrors.fullName = "Full name is required";
 
-    const cleanPhone = formData.phoneNumber.replace(/\D/g, "").slice(-10);
-    if (!formData.phoneNumber.trim()) {
+    const cleanPhone = formData.phoneNumber.trim();
+    if (!cleanPhone) {
       newErrors.phoneNumber = "Mobile number is required";
+    } else if (!/^\d{10}$/.test(cleanPhone)) {
+      newErrors.phoneNumber = "Mobile number must be exactly 10 digits";
     } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
       newErrors.phoneNumber = "Enter a valid 10-digit Indian mobile number";
     }
 
     if (!formData.email.trim()) {
       newErrors.email = "Email address is required";
-    } else if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(formData.email)) {
+    } else if (!isValidEmailSyntax(formData.email)) {
       newErrors.email = "Enter a valid email address";
     }
 
@@ -277,7 +321,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
       const payload = {
         fullName: formData.fullName.trim(),
-        email: formData.email.trim().toLowerCase(),
+        email: normalizeEmail(formData.email),
         whatsappNumber: cleanPhone,
         program: "PREMIUM_INTERNSHIP",
         supportSubject: resolvedDomain,
@@ -290,13 +334,75 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
       const res = await submitNeedHelp(payload);
       if (res && res.success !== false) {
+        const record = res?.data?.data || res?.data || {};
+        const now = record.createdAt ? new Date(record.createdAt) : new Date();
+        const ticketNumber =
+          record.enquiryId ||
+          record.ticketId ||
+          (record._id
+            ? `PIP-${String(record._id).slice(-6).toUpperCase()}`
+            : "Submitted");
+        const formattedDate = now.toLocaleString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        });
+        const rawStatus = String(record.status || "Pending");
+        const formattedStatus = rawStatus
+          .toLowerCase()
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+
+        const meta = {
+          ticketNumber,
+          enquiryDateTime: formattedDate,
+          status: formattedStatus,
+          email: payload.email,
+        };
+        saveStoredActiveEnquiry(meta);
+        setSubmittedMeta(meta);
         toast.success(
           "Your enquiry has been submitted! Our team will contact you shortly."
         );
         setSubmitted(true);
         setFormData(INITIAL_FORM_DATA);
       } else {
-        toast.error(res?.message || "Failed to submit enquiry. Please try again.");
+        const errMsg = String(res?.message || res?.error?.message || "");
+        if (/active enquiry|already exists/i.test(errMsg)) {
+          const errData = res?.data?.data || res?.data || {};
+          const stored = readStoredActiveEnquiry(payload.email);
+          const created = errData.createdAt ? new Date(errData.createdAt) : null;
+          setActiveEnquiry({
+            ticketNumber:
+              errData.enquiryId ||
+              errData.ticketId ||
+              stored?.ticketNumber ||
+              "Active Ticket",
+            enquiryDateTime: created
+              ? created.toLocaleString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                })
+              : stored?.enquiryDateTime || "Previously Submitted",
+            status:
+              (errData.status &&
+                String(errData.status)
+                  .toLowerCase()
+                  .replace(/_/g, " ")
+                  .replace(/\b\w/g, (c) => c.toUpperCase())) ||
+              stored?.status ||
+              "Pending",
+          });
+        } else {
+          toast.error(errMsg || "Failed to submit enquiry. Please try again.");
+        }
       }
     } catch (err) {
       console.error("Enquiry submission error:", err);
@@ -315,7 +421,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
         className="fixed inset-0 bg-[#091830]/55 backdrop-blur-[3px] border-0 cursor-default"
       />
 
-      <div className="relative z-10 w-full max-w-[550px] max-h-[92vh] overflow-y-auto overflow-x-hidden no-scrollbar rounded-[14px] bg-white shadow-[0_20px_70px_rgba(0,0,0,0.2)] font-['Inter',Arial,sans-serif] text-[#17243a] animate-scaleUp">
+      <div className="relative z-10 w-full max-w-[490px] max-h-[95vh] overflow-y-auto overflow-x-hidden no-scrollbar rounded-[8px] bg-white shadow-[0_20px_70px_rgba(0,0,0,0.2)] font-['Inter',Arial,sans-serif] text-[#17243a] animate-scaleUp">
         {/* Header */}
         <div className="relative overflow-hidden bg-[linear-gradient(135deg,#0B2A6F_0%,#1348A8_55%,#1D63DC_100%)] px-5 py-5 sm:px-[27px] sm:py-[24px] text-white">
           {/* Subtle ambient glow accents */}
@@ -338,7 +444,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                 type="button"
                 onClick={handleClose}
                 aria-label="Close popup"
-                className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[8px] border border-white/20 bg-white/10 text-white/90 backdrop-blur-xs transition hover:bg-white/20 hover:text-white cursor-pointer"
+                className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[5px] border border-white/20 bg-white/10 text-white/90 backdrop-blur-xs transition hover:bg-white/20 hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -356,9 +462,93 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
           </div>
         </div>
 
-        {/* Success Screen */}
-        {submitted ? (
-          <div className="px-[25px] py-[40px] text-center">
+        {/* Active Enquiry Exists Screen */}
+        {activeEnquiry ? (
+          <div className="px-5 py-5 sm:px-6 sm:py-5 text-center">
+            <div className="mx-auto mb-3 grid h-[48px] w-[48px] place-items-center rounded-full border border-[#fde68a] bg-[#fef3c7] text-[#d97706] shadow-[0_0_0_4px_rgba(254,243,199,0.55)]">
+              <AlertCircle className="h-6 w-6 stroke-[2.2]" />
+            </div>
+            <h3 className="m-0 mb-1.5 text-[18px] font-bold text-[#17243a]">
+              You Already Have an Active Enquiry
+            </h3>
+            <p className="m-0 text-[11.5px] leading-[1.6] text-[#718096]">
+              Your previous enquiry is still being processed. To avoid duplicate
+              requests, you can submit a new enquiry only after this one has
+              been resolved.
+            </p>
+
+            <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
+              <div className="rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
+                <div className="text-[10.5px] font-medium text-[#64748b]">
+                  Ticket Number
+                </div>
+                <div className="mt-0.5 text-[12px] font-bold text-[#17243a] truncate">
+                  {activeEnquiry.ticketNumber}
+                </div>
+              </div>
+
+              <div className="rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
+                <div className="text-[10.5px] font-medium text-[#64748b]">
+                  Enquiry Date &amp; Time
+                </div>
+                <div className="mt-0.5 text-[12px] font-bold text-[#17243a]">
+                  {activeEnquiry.enquiryDateTime}
+                </div>
+              </div>
+
+              <div className="rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
+                <div className="text-[10.5px] font-medium text-[#64748b]">
+                  Status
+                </div>
+                <div className="mt-1">
+                  <span className="inline-block rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[10.5px] font-bold text-[#b45309]">
+                    {activeEnquiry.status}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3 rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] p-3 text-left text-[11px] leading-[1.55] text-[#475569]">
+              <p className="m-0">
+                For an update on your enquiry, please contact our support team
+                using the email address below. Make sure to include your ticket
+                number so we can assist you faster.
+              </p>
+              <p className="mt-1.5 mb-0">
+                Email:{" "}
+                <a
+                  href={`mailto:support@hireshala.com?subject=${encodeURIComponent(
+                    `Internship Enquiry Update (${activeEnquiry.ticketNumber})`
+                  )}`}
+                  className="font-bold text-[#0758c9] hover:underline"
+                >
+                  support@hireshala.com
+                </a>
+              </p>
+            </div>
+
+            <div className="mt-3.5 flex flex-col-reverse sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="w-full sm:w-1/3 rounded-[5px] border border-[#e2e8f0] bg-white p-[11px] text-[12.5px] font-bold text-[#334155] transition hover:bg-[#f8fafc] cursor-pointer"
+              >
+                Close
+              </button>
+
+              <a
+                href={`mailto:support@hireshala.com?subject=${encodeURIComponent(
+                  `Internship Enquiry Update (${activeEnquiry.ticketNumber})`
+                )}`}
+                className="flex w-full sm:w-2/3 items-center justify-center gap-2 rounded-[5px] bg-[#0758c9] p-[11px] text-[12.5px] font-bold text-white no-underline transition hover:bg-[#0647a5]"
+              >
+                <Mail className="h-4 w-4" />
+                <span>Contact Support</span>
+              </a>
+            </div>
+          </div>
+        ) : submitted ? (
+          <div className="px-[25px] py-[32px] text-center">
             <div className="mx-auto mb-[15px] grid h-[50px] w-[50px] place-items-center rounded-full bg-[#e5f7ed] text-[#15945a]">
               <Check className="h-6 w-6 stroke-[2.5]" />
             </div>
@@ -366,13 +556,47 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
               Enquiry Submitted Successfully!
             </h3>
             <p className="m-0 text-[12px] leading-[1.7] text-[#718096]">
-              Thank you for your interest in the Hireshala Internship Program.
-              Our team will contact you regarding your enquiry.
+              Thank you for contacting Hireshala. Your enquiry has been recorded.
+              Please keep your ticket number for future communication.
             </p>
+
+            {submittedMeta && (
+              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                <div className="rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5">
+                  <div className="text-[11px] font-medium text-[#64748b]">
+                    Ticket Number
+                  </div>
+                  <div className="mt-0.5 text-[12.5px] font-bold text-[#17243a]">
+                    {submittedMeta.ticketNumber}
+                  </div>
+                </div>
+
+                <div className="rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5">
+                  <div className="text-[11px] font-medium text-[#64748b]">
+                    Enquiry Date &amp; Time
+                  </div>
+                  <div className="mt-0.5 text-[12.5px] font-bold text-[#17243a]">
+                    {submittedMeta.enquiryDateTime}
+                  </div>
+                </div>
+
+                <div className="rounded-[6px] border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5">
+                  <div className="text-[11px] font-medium text-[#64748b]">
+                    Status
+                  </div>
+                  <div className="mt-1">
+                    <span className="inline-block rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-bold text-[#b45309]">
+                      {submittedMeta.status}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handleClose}
-              className="mt-5 w-full rounded-[7px] bg-[#0758c9] p-[14px] text-[13px] font-bold text-white transition hover:bg-[#0647a5] cursor-pointer"
+              className="mt-5 w-full rounded-[5px] bg-[#0758c9] p-[14px] text-[13px] font-bold text-white transition hover:bg-[#0647a5] cursor-pointer"
             >
               Done
             </button>
@@ -425,6 +649,10 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                   <input
                     id="enquiry-phone"
                     type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    autoComplete="tel-national"
+                    aria-invalid={Boolean(errors.phoneNumber)}
                     name="phoneNumber"
                     maxLength={10}
                     value={formData.phoneNumber}
@@ -784,7 +1012,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-[7px] bg-[#0758c9] p-[14px] text-[13px] font-bold text-white transition hover:bg-[#0647a5] disabled:opacity-60 cursor-pointer"
+                className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-[#0758c9] p-[14px] text-[13px] font-bold text-white transition hover:bg-[#0647a5] disabled:opacity-60 cursor-pointer"
               >
                 {loading ? (
                   <>

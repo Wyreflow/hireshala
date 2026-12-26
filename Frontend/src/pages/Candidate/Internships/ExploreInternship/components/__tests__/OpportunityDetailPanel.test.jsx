@@ -81,6 +81,8 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.queryByText("Duration")).not.toBeInTheDocument();
     expect(screen.getAllByText("Fresher").length).toBeGreaterThan(0);
     expect(screen.queryByText("6 Months")).not.toBeInTheDocument();
+    expect(screen.getByText("Deadline")).toBeInTheDocument();
+    expect(screen.queryByText("Apply By")).not.toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
   });
 

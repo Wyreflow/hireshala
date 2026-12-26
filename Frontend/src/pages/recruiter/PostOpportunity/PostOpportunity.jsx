@@ -143,6 +143,7 @@ const formatListingItem = (item, isInternship) => {
     rawStatus: statusKey,
 
     views: item.views || item.viewsCount || 0,
+    uniqueViews: item.uniqueViews || 0,
 
     datePosted: item.createdAt || item.publishedAt || item.datePosted
       ? new Date(item.createdAt || item.publishedAt || item.datePosted).toISOString().split("T")[0]

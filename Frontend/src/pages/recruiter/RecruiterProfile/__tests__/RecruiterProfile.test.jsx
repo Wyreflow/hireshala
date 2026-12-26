@@ -69,6 +69,10 @@ describe("RecruiterProfile", () => {
   });
 
   it("renders real profile data and real verification status", async () => {
+    recruiterProfile.mockResolvedValueOnce({
+      success: true,
+      data: { data: { ...recruiter, email: "24b01a4585@svecw.edu.in" } },
+    });
     render(<RecruiterProfile />);
 
     expect((await screen.findAllByText("Asha Rao")).length).toBeGreaterThan(0);
@@ -78,6 +82,15 @@ describe("RecruiterProfile", () => {
     expect(screen.queryByText("Verification Under Review")).toBeNull();
     expect(screen.queryByText("Active")).toBeNull();
     expect(screen.getAllByText("Action needed").length).toBeGreaterThan(0);
+
+    const loginEmailHeading = screen.getByText("Login Email");
+    expect(loginEmailHeading.parentElement).toHaveTextContent("24b01a4585@svecw.edu.in");
+    expect(loginEmailHeading.parentElement).not.toHaveTextContent("harleenk@gmail.com");
+    expect(loginEmailHeading.parentElement).not.toHaveTextContent("asha@acme.com");
+
+    const officialEmailHeading = screen.getByText("Official/Login Email");
+    expect(officialEmailHeading.parentElement).toHaveTextContent("24b01a4585@svecw.edu.in");
+    expect(officialEmailHeading.parentElement).not.toHaveTextContent("hr@acme.com");
   });
 
   it("shows Verified once the admin approved the recruiter, even if the company is still pending", async () => {
@@ -92,14 +105,37 @@ describe("RecruiterProfile", () => {
     expect(screen.queryByText("Under review")).toBeNull();
   });
 
-  it("shows masked ID and real company address", async () => {
+  it("shows masked ID and real company address with a single CIN/REGISTRATION NUMBER field", async () => {
     render(<RecruiterProfile />);
 
     expect(await screen.findByText("••••••••9012")).toBeDefined();
     expect(screen.getAllByText("MG Road, Bengaluru").length).toBeGreaterThan(0);
-    expect(screen.getByText("REG-123")).toBeDefined();
+    expect(screen.getByText("CIN/REGISTRATION NUMBER")).toBeDefined();
+    expect(screen.getAllByText("REG-123")).toHaveLength(1);
+    expect(screen.queryByText("CIN Number")).toBeNull();
+    expect(screen.queryByText("Registration Number")).toBeNull();
     expect(screen.getAllByText("Action needed").length).toBeGreaterThan(0);
     expect(screen.getByText(/Pending: Profile: Designation/)).toBeDefined();
+  });
+
+  it("displays legacy cinNumber once under CIN/REGISTRATION NUMBER without duplicate display", async () => {
+    getMyCompany.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          ...company,
+          registrationNumber: "",
+          cinNumber: "U72900KA2021PTC123456",
+        },
+      },
+    });
+
+    render(<RecruiterProfile />);
+
+    expect(await screen.findByText("CIN/REGISTRATION NUMBER")).toBeDefined();
+    expect(screen.getAllByText("U72900KA2021PTC123456")).toHaveLength(1);
+    expect(screen.queryByText("CIN Number")).toBeNull();
+    expect(screen.queryByText("Registration Number")).toBeNull();
   });
 
   it("keeps the static help copy but navigates via real callbacks", async () => {
@@ -171,6 +207,7 @@ describe("RecruiterProfile", () => {
       data: {
         data: {
           ...recruiter,
+          companyEmail: "managed-hr@acme.com",
           isManagedHiringHr: true,
           isAdminManaged: true,
           managedHiringHrId: "HSMR-042",
@@ -191,5 +228,8 @@ describe("RecruiterProfile", () => {
     expect(screen.getAllByText("HSMR-042").length).toBeGreaterThan(0);
     expect(screen.getByText(/Recruiter Information/i)).toBeDefined();
     expect(screen.getByText("Account Details")).toBeDefined();
+    expect(screen.getByText("Login Email").parentElement).toHaveTextContent(
+      "managed-hr@acme.com"
+    );
   });
 });

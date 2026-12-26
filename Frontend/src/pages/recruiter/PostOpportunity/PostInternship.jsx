@@ -22,6 +22,7 @@ import SkillsSection from './components/SkillsSection';
 import FormFooter from './components/FormFooter';
 import UnderReviewModal from './components/UnderReviewModal';
 import PublishingPlanModal from './components/PublishingPlanModal';
+import FreePostConfirmModal from './components/FreePostConfirmModal';
 import OpeningsInput from './components/OpeningsInput';
 import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
@@ -50,6 +51,7 @@ import {
   MAX_OPENINGS_ERROR,
   getOpeningsError,
   normalizeOpeningsPayload,
+  getOpportunityApiError,
 } from './postingHelpers';
 
 // Perks list specified for internships
@@ -265,6 +267,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   const [workMode, setWorkMode] = useState('Remote');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const [isFreeConfirmModalOpen, setIsFreeConfirmModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
 
@@ -480,6 +483,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error('Please enter an Internship Title (at least 3 characters) to save a draft.');
       return;
     }
+    if (formData.title.trim().length > 120) {
+      toast.error('Internship Title cannot exceed 120 characters.');
+      return;
+    }
     if (formData.openings && Number(formData.openings) > MAX_OPENINGS) {
       toast.error(MAX_OPENINGS_ERROR);
       return;
@@ -497,7 +504,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
         toast.success('Internship draft saved successfully!');
         navigate(isManagedHiring ? `${basePath}/internships` : '/recruiter/internships');
       } else {
-        toast.error(res.message || 'Failed to save draft.');
+        toast.error(getOpportunityApiError(res, 'Failed to save draft.'));
       }
     } catch (err) {
       toast.error('An error occurred: ' + err.message);
@@ -565,8 +572,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
           toast.success('Internship updated and resubmitted for review!');
           setIsModalOpen(true);
         } else {
-          const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
-          toast.error(firstErr || res.message || res.error?.message || 'Failed to resubmit internship.');
+          toast.error(getOpportunityApiError(res, 'Failed to resubmit internship.'));
         }
       } catch (err) {
         toast.error('An unexpected error occurred: ' + err.message);
@@ -735,6 +741,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const handlePublishWithPlan = async (chosenPlan) => {
     setPostingPlan(chosenPlan);
+    if (chosenPlan !== 'premium' && !isManagedHiring) {
+      setIsFreeConfirmModalOpen(true);
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -746,6 +756,18 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     } catch (err) {
       toast.error('An unexpected error occurred: ' + err.message);
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmFreePost = async () => {
+    setSubmitting(true);
+    try {
+      await publishFreeInternship();
+    } catch (err) {
+      toast.error('An unexpected error occurred: ' + err.message);
+      setSubmitting(false);
+    } finally {
+      setIsFreeConfirmModalOpen(false);
     }
   };
 
@@ -1305,20 +1327,31 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       </div>
 
       {!isManagedHiring && (
-        <PublishingPlanModal
-          isOpen={isPlanModalOpen}
-          onClose={() => setIsPlanModalOpen(false)}
-          onSelectPlan={handlePublishWithPlan}
-          opportunityType="internship"
-          isSubmitting={submitting}
-          usedCount={postingQuota.used}
-          remainingCount={postingQuota.remaining}
-          freeLimit={postingQuota.total}
-          isQuotaDisabled={postingQuota.isQuotaDisabled}
-          disabledNote={postingQuota.disabledNote}
-          appsPerPost={postingQuota.appsPerPost}
-          selectedPlan={postingPlan}
-        />
+        <>
+          <PublishingPlanModal
+            isOpen={isPlanModalOpen}
+            onClose={() => setIsPlanModalOpen(false)}
+            onSelectPlan={handlePublishWithPlan}
+            opportunityType="internship"
+            isSubmitting={submitting}
+            usedCount={postingQuota.used}
+            remainingCount={postingQuota.remaining}
+            freeLimit={postingQuota.total}
+            isQuotaDisabled={postingQuota.isQuotaDisabled}
+            disabledNote={postingQuota.disabledNote}
+            appsPerPost={postingQuota.appsPerPost}
+            selectedPlan={postingPlan}
+          />
+          <FreePostConfirmModal
+            isOpen={isFreeConfirmModalOpen}
+            onClose={() => setIsFreeConfirmModalOpen(false)}
+            onConfirm={handleConfirmFreePost}
+            opportunityType="internship"
+            opportunityTitle={formData.title}
+            remainingCount={postingQuota.remaining}
+            isSubmitting={submitting}
+          />
+        </>
       )}
 
       <UnderReviewModal

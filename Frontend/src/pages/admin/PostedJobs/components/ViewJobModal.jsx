@@ -18,19 +18,7 @@ export default function ViewJobModal({
   // Normalize responsibilities: preserve HTML strings intact; otherwise normalize plain-text bullets
   const normalizedResponsibilities = useMemo(() => {
     if (!job) return [];
-    const fallback = job.description
-      ? [
-          job.description,
-          'Collaborate with cross-functional engineering teams to architect scalable solutions.',
-          'Participate in agile development, sprint planning, and thorough peer code reviews.',
-          'Troubleshoot, debug, and optimize application throughput and responsiveness.',
-        ]
-      : [
-          'Design, build, and maintain efficient, reusable, and reliable code.',
-          'Collaborate with product managers and designers to implement innovative features.',
-          'Ensure the best possible performance, quality, and responsiveness of applications.',
-        ];
-    return normalizeResponsibilities(job.responsibilities, fallback);
+    return normalizeResponsibilities(job.responsibilities, []);
   }, [job]);
 
   const rawStatus = (job?.status || 'Under Review');

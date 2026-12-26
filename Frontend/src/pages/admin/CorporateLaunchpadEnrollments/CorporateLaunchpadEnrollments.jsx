@@ -176,6 +176,10 @@ export default function EnrollLaunchpadProgram() {
           s.phone.toLowerCase().includes(q) ||
           s.uniqueId.toLowerCase().includes(q) ||
           (s.studentId || "").toLowerCase().includes(q) ||
+          (s.jobRole || "").toLowerCase().includes(q) ||
+          (s.candidateType || "").toLowerCase().includes(q) ||
+          (s.qualification || "").toLowerCase().includes(q) ||
+          (s.joiningAvailability || "").toLowerCase().includes(q) ||
           (s.lastOfflinePayment?.reference || "").toLowerCase().includes(q)
       );
     }
@@ -301,6 +305,9 @@ export default function EnrollLaunchpadProgram() {
       "Email",
       "Phone",
       "Job Role",
+      "Candidate Type",
+      "Qualification / Course",
+      "Joining Availability",
       "Registration Date",
       "Approved Date",
       "Total Paid",
@@ -321,6 +328,9 @@ export default function EnrollLaunchpadProgram() {
       s.email || "",
       s.phone || "",
       s.jobRole || "",
+      s.candidateType || "—",
+      s.qualification && s.qualification !== "—" ? s.qualification : s.branchQualification || "—",
+      s.joiningAvailability || "—",
       s.registrationDate || "—",
       s.approvedDate || "—",
       s.totalPaid ?? 1000,

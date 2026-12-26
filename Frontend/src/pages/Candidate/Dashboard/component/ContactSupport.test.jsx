@@ -203,6 +203,36 @@ describe("ContactSupport", () => {
     }
   );
 
+  it.each([
+    "user..name@example.com",
+    ".user@example.com",
+    "user.@example.com",
+    "user@-example.com",
+    "user@example-.com",
+    "user@example..com",
+    "user@example.123",
+    "user@example.c",
+  ])("rejects syntactically invalid email (%s) on blur and submit", async (badEmail) => {
+    api.candidateProfile.mockResolvedValue(EMPTY_PROFILE);
+    const user = userEvent.setup();
+    renderOpen();
+    await waitFor(() => expect(api.candidateProfile).toHaveBeenCalled());
+
+    await user.type(nameInput(), "Asha");
+    await user.type(emailInput(), badEmail);
+    fireEvent.blur(emailInput());
+
+    expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
+    expect(emailInput()).toHaveAttribute("aria-invalid", "true");
+
+    await user.type(phoneInput(), "9876543210");
+    await fillRest(user);
+    await user.click(submitBtn());
+
+    expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
+    expect(api.submitNeedHelp).not.toHaveBeenCalled();
+  });
+
   it("clears a field error as soon as the user types", async () => {
     api.candidateProfile.mockResolvedValue(EMPTY_PROFILE);
     const user = userEvent.setup();

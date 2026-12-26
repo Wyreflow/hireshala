@@ -38,7 +38,7 @@ import CandidateLogin from "../CandidateLogin/CandidateLogin";
 import API from "../../../utils/api";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
-describe("CandidateLogin single error toast", () => {
+describe("CandidateLogin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockPost.mockReset();

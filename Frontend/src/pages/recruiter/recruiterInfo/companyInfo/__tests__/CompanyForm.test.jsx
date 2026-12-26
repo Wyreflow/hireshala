@@ -89,6 +89,41 @@ describe("CompanyForm - editable before admin approval (no freezing)", () => {
     expect(screen.getByLabelText(/company size/i)).not.toHaveAttribute("aria-readonly", "true");
   });
 
+  it("prefills Official Company Email from the recruiter's login email and keeps it non-editable", async () => {
+    localStorage.setItem(
+      "recruiter-signup-info",
+      JSON.stringify({ email: "login@acme.com", companyName: "Acme Inc" })
+    );
+    h.get.mockImplementation(async (url) => {
+      if (url === "/recruiter/profile") {
+        return { data: { data: { email: "login@acme.com", personalEmail: "personal@gmail.com" } } };
+      }
+      return {
+        data: {
+          data: {
+            ...filledCompany,
+            officialEmail: "other@acme.com",
+            isCompanyLocked: false,
+          },
+        },
+      };
+    });
+    h.save.mockResolvedValue({ success: true, data: {} });
+
+    render(<CompanyForm onSubmitSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    const emailField = await screen.findByLabelText(/official company email/i);
+    await waitFor(() => expect(emailField).toHaveValue("login@acme.com"));
+    expect(emailField).toHaveAttribute("readonly");
+    expect(emailField).toHaveAttribute("aria-readonly", "true");
+    expect(screen.getByLabelText(/company name/i)).not.toHaveAttribute("readonly");
+
+    fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][0].officialEmail).toBe("login@acme.com");
+  });
+
   it("stays editable for a recruiter with no company yet", async () => {
     h.get.mockRejectedValue(new Error("not found"));
 
@@ -178,4 +213,84 @@ describe("CompanyForm - headquartersLocation validation", () => {
       expect(onSubmitSuccess).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("CompanyForm - single CIN/REGISTRATION NUMBER field", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  const fillOtherRequiredFields = () => {
+    fireEvent.change(screen.getByLabelText(/company name/i), {
+      target: { value: "Acme Inc" },
+    });
+    fireEvent.change(screen.getByLabelText(/official company email/i), {
+      target: { value: "hr@acme.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/company contact number/i), {
+      target: { value: "9876543210" },
+    });
+    fireEvent.change(screen.getByLabelText(/company size/i), {
+      target: { value: "51-200" },
+    });
+    fireEvent.change(screen.getByLabelText(/headquarters location/i), {
+      target: { value: "Bengaluru" },
+    });
+    fireEvent.change(screen.getByLabelText(/full company address/i), {
+      target: { value: "MG Road, Bengaluru" },
+    });
+  };
+
+  it("renders a single CIN/REGISTRATION NUMBER field with no separate CIN Number input", async () => {
+    h.get.mockRejectedValue(new Error("not found"));
+
+    render(<CompanyForm onSubmitSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    const idInput = await screen.findByLabelText(/CIN\/REGISTRATION NUMBER/);
+    expect(idInput).toBeInTheDocument();
+    expect(screen.getByText("CIN/REGISTRATION NUMBER")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^cin number/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^registration number/i)).not.toBeInTheDocument();
+  });
+
+  it("submits a single identification number across entity formats without sending duplicate cinNumber", async () => {
+    h.get.mockRejectedValue(new Error("not found"));
+    h.save.mockResolvedValue({ success: true, data: {} });
+    const onSubmitSuccess = vi.fn();
+
+    render(<CompanyForm onSubmitSuccess={onSubmitSuccess} onCancel={vi.fn()} />);
+    await screen.findByRole("button", { name: /complete profile/i });
+
+    fillOtherRequiredFields();
+    const idInput = screen.getByLabelText(/CIN\/REGISTRATION NUMBER/);
+    fireEvent.change(idInput, { target: { value: "U72900KA2021PTC123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][0].registrationNumber).toBe("U72900KA2021PTC123456");
+    expect(h.save.mock.calls[0][0].cinNumber).toBeUndefined();
+    expect(onSubmitSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads legacy cinNumber into the single field and saves edited values cleanly", async () => {
+    respondWith({
+      ...filledCompany,
+      cinNumber: "LLPIN-AAA-1234",
+      isCompanyLocked: false,
+    });
+    h.save.mockResolvedValue({ success: true, data: {} });
+
+    render(<CompanyForm onSubmitSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    const idInput = await screen.findByLabelText(/CIN\/REGISTRATION NUMBER/);
+    await waitFor(() => expect(idInput).toHaveValue("LLPIN-AAA-1234"));
+
+    fireEvent.change(idInput, { target: { value: "REG-2026-999" } });
+    fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][0].registrationNumber).toBe("REG-2026-999");
+    expect(h.save.mock.calls[0][0].cinNumber).toBeUndefined();
+  });
 });

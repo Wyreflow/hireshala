@@ -121,12 +121,11 @@ const JobSummary = ({
     /<[a-z][^>]*>/i.test(responsibilitiesContent);
 
   const displaySkills =
-    requiredSkills && requiredSkills.length > 0 ? requiredSkills : defaultSkills;
+    requiredSkills && requiredSkills.length > 0 ? requiredSkills : [];
 
   // Requirements & Eligibility list/text
   const hasRequirements = requirements && requirements.length > 0;
   const hasEligibility = eligibility && eligibility.length > 0;
-  const seenRequirements = new Set();
   const combinedReqEligibility = [
     ...(hasRequirements ? requirements : []),
     ...(hasEligibility ? eligibility : []),
@@ -188,14 +187,20 @@ const JobSummary = ({
         {/* 3. Required Skills */}
         <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">Required Skills</h3>
-          <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-            {displaySkills.map((skill, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                <span className="text-slate-800 select-none shrink-0">•</span>
-                <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(skill)}</span>
-              </li>
-            ))}
-          </ul>
+          {displaySkills.length > 0 ? (
+            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
+              {displaySkills.map((skill, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                  <span className="text-slate-800 select-none shrink-0">•</span>
+                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(skill)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+              {emptyFieldText}
+            </p>
+          )}
         </div>
 
         {/* 4. Requirements & Eligibility */}
@@ -214,7 +219,7 @@ const JobSummary = ({
             </ul>
           ) : (
             <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {defaultReqEligibilityText}
+              {emptyFieldText}
             </p>
           )}
         </div>

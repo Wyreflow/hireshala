@@ -1,5 +1,5 @@
 import { formatStipendOrSalary } from "../../../../utils/helper/opportunityFormatter";
-import { lookup, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import { lookup, resolveOpportunityRecruiterEmail, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend internship status -> label used by the Posted Internships UI.
@@ -84,6 +84,7 @@ export const mapBackendInternship = (internship) => {
   const id = String(internship._id || internship.id);
   const isManaged = internship.postedByType === "MANAGED_BY_HIRESHALA";
   const recruiterName = [recruiter.firstName, recruiter.lastName].filter(Boolean).join(" ");
+  const contactEmail = resolveOpportunityRecruiterEmail(internship, recruiter, company);
 
   return {
     id,
@@ -129,7 +130,7 @@ export const mapBackendInternship = (internship) => {
     recruiterUniqueId: recruiter.recruiterUniqueId || "",
     managedHiringHrId: recruiter.managedHiringHrId || "",
     recruiterName,
-    email: recruiter.personalEmail || "",
+    email: contactEmail,
     mobile: recruiter.contactNumber || "",
     recruiter: {
       id: String(recruiter._id || ""),
@@ -137,7 +138,7 @@ export const mapBackendInternship = (internship) => {
       managedHiringHrId: recruiter.managedHiringHrId || "",
       name: recruiterName,
       role: recruiter.designation || "",
-      email: recruiter.personalEmail || "",
+      email: contactEmail,
       phone: recruiter.contactNumber || "",
       isManaged,
     },

@@ -1,5 +1,5 @@
 import { formatStipendOrSalary } from "../../../../utils/helper/opportunityFormatter";
-import { lookup, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import { lookup, resolveOpportunityRecruiterEmail, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend job status -> label used by the Posted Jobs UI.
@@ -144,7 +144,7 @@ export const mapBackendJob = (job) => {
       managedHiringHrId: recruiter.managedHiringHrId || "",
       name: recruiterName || recruiter.companyName || "",
       role: recruiter.designation || "",
-      email: recruiter.personalEmail || job.contactEmail || "",
+      email: resolveOpportunityRecruiterEmail(job, recruiter, company),
       phone: recruiter.contactNumber || "",
       isManaged,
     },

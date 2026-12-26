@@ -40,32 +40,32 @@ export async function getContactUsEnquiries(params = {}) {
 }
 
 /**
- * Fetch single Contact Us enquiry by ID
- * @param {string} enquiryId
+ * Fetch a single Contact Us enquiry by ticket ID
+ * @param {string} ticketId
  */
-export async function getContactUsEnquiryById(enquiryId) {
+export async function getContactUsEnquiryById(ticketId) {
   try {
-    const response = await API.get(`${BASE_URL}/${enquiryId}`);
+    const response = await API.get(`${BASE_URL}/${encodeURIComponent(ticketId)}`);
     return ApiResponseMessage.success(response.data);
   } catch (err) {
-    console.error(`Failed to fetch contact us enquiry ${enquiryId}:`, err);
+    console.error(`Failed to fetch contact us enquiry ${ticketId}:`, err);
     return ApiResponseMessage.err(err);
   }
 }
 
 /**
  * Update status of a Contact Us enquiry
- * @param {string} enquiryId
+ * @param {string} ticketId
  * @param {string} status - PENDING, IN_PROGRESS, RESOLVED, CLOSED
  */
-export async function updateContactUsEnquiryStatus(enquiryId, status) {
+export async function updateContactUsEnquiryStatus(ticketId, status) {
   try {
-    const response = await API.patch(`${BASE_URL}/${enquiryId}/status`, {
+    const response = await API.patch(`${BASE_URL}/${encodeURIComponent(ticketId)}/status`, {
       status,
     });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
-    console.error(`Failed to update contact us enquiry ${enquiryId} status:`, err);
+    console.error(`Failed to update contact us enquiry ${ticketId} status:`, err);
     return ApiResponseMessage.err(err);
   }
 }

@@ -1,4 +1,3 @@
-
 /**
  * Label + (optional icon) input used by every text field across the
  * candidate auth forms. Focus styling is handled purely with Tailwind's
@@ -15,8 +14,11 @@ export default function AuthInput({
   placeholder,
   rightElement,
   autoComplete,
+  inputMode,
   error,
+  maxLength,
   roundedClassName = "rounded-2xl",
+  containerClassName = "h-[46px] sm:h-12",
 }) {
   return (
     <div>
@@ -29,7 +31,7 @@ export default function AuthInput({
         </label>
       )}
       <div
-        className={`flex h-[46px] sm:h-12 items-center gap-3 border bg-[#F8FAFC] px-3.5 transition-all duration-150 focus-within:border-[#004AC6] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(0,74,198,0.06)] ${roundedClassName} ${error ? "border-red-400" : "border-[#E2E8F0]"
+        className={`flex ${containerClassName} items-center gap-3 border bg-[#F8FAFC] px-3.5 transition-all duration-150 focus-within:border-[#004AC6] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(0,74,198,0.06)] ${roundedClassName} ${error ? "border-red-400" : "border-[#E2E8F0]"
           }`}
       >
         {Icon && <Icon size={18} className="shrink-0 text-[#94A3B8]" />}
@@ -42,6 +44,8 @@ export default function AuthInput({
           onBlur={onBlur}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          inputMode={inputMode}
+          maxLength={maxLength}
           className="w-full flex-1 border-none bg-transparent text-[15px] sm:text-[16px] font-normal text-[#191C1E] outline-none placeholder:text-[#94A3B8] font-inter"
         />
         {rightElement}
