@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import {
   getRecruiterBasePath,
@@ -9,6 +9,7 @@ import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import VerificationPending from "./VerificationPending";
 import OpportunityModerationBanners from "../common/OpportunityModerationBanners";
 import ListingsTable from "./ListingsTable";
+import Applications from "../Applications/Applications";
 import {
   getRecruiterPostedJobs,
   updateJob,
@@ -220,6 +221,11 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [opportunityTypeFilter, setOpportunityTypeFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
+  const [selectedApplicationsItem, setSelectedApplicationsItem] = useState(null);
+
+  useEffect(() => {
+    setSelectedApplicationsItem(null);
+  }, [location.key]);
 
   const mountedRef = useMountedRef();
   const requestIdRef = useRef(0);
@@ -346,6 +352,21 @@ const PostOpportunity = ({ listType = "all" }) => {
     }
   };
 
+  if (!isManagedPortal && selectedApplicationsItem) {
+    return (
+      <Applications
+        jobId={selectedApplicationsItem.id || selectedApplicationsItem._id}
+        postTitle={
+          selectedApplicationsItem.jobTitle ||
+          selectedApplicationsItem.title ||
+          ""
+        }
+        onBack={() => setSelectedApplicationsItem(null)}
+        backLabel="Back to Jobs & Internships"
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6 w-full">
       <OpportunityModerationBanners items={listings} basePath={basePath} />
@@ -381,6 +402,11 @@ const PostOpportunity = ({ listType = "all" }) => {
         onDeleteJob={handleDeleteJob}
         onToggleCloseJob={handleToggleCloseJob}
         onRefresh={fetchJobs}
+        onViewApplications={
+          !isManagedPortal
+            ? (item) => setSelectedApplicationsItem(item)
+            : undefined
+        }
         newOpportunityPath={listType === "internships" ? `${basePath}/post-internship` : `${basePath}/post-job`}
         listingDetailsPath={listType === "internships" ? `${basePath}/internships/details` : `${basePath}/jobs/details`}
       />

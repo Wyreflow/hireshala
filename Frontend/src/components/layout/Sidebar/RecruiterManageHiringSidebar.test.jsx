@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import RecruiterManageHiringSidebar from "./RecruiterManageHiringSidebar";
+import RecruiterSidebar from "./RecruiterSidebar";
 
 describe("RecruiterManageHiringSidebar", () => {
   it("shows Premium-HR-Recruiter instead of Navigation in desktop and mobile headers", () => {
@@ -38,5 +39,23 @@ describe("RecruiterManageHiringSidebar", () => {
 
     expect(screen.queryByText("Premium-HR-Recruiter")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
+  });
+
+  it("keeps Applications in Managed Hiring sidebar but hides it in standard Recruiter sidebar", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/premium-hr-recruiter/dashboard"]}>
+        <RecruiterManageHiringSidebar isCollapsed={false} onToggleCollapse={vi.fn()} />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("link", { name: "Applications" })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/recruiter/jobs"]}>
+        <RecruiterSidebar isCollapsed={false} onToggleCollapse={vi.fn()} />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole("link", { name: "Applications" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Jobs & Internships" })).toBeInTheDocument();
   });
 });

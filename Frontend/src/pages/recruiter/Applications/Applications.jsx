@@ -73,13 +73,18 @@ const matchesCandidateSearch = (candidate, searchTerm) => {
   return phoneMatchesSearch(candidate?.phone || candidate?.mobile, q);
 };
 
-const Applications = () => {
+const Applications = ({
+  jobId: propJobId = "",
+  postTitle: propPostTitle = "",
+  onBack: propOnBack = null,
+  backLabel: propBackLabel = "All Applications",
+} = {}) => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
-  // jobId passed via URL query (?jobId=...) or navigation state (e.g. from JobDetails)
+  // jobId passed via prop, URL query (?jobId=...), or navigation state (e.g. from JobDetails)
   const jobIdFilter =
-    searchParams.get("jobId") || location.state?.jobId || "";
+    propJobId || searchParams.get("jobId") || location.state?.jobId || "";
   const prevJobIdRef = useRef(jobIdFilter);
 
   // Filter state
@@ -496,6 +501,7 @@ const Applications = () => {
   };
 
   const postTitle =
+    propPostTitle ||
     stats?.opportunityTitle ||
     location.state?.role ||
     (jobIdFilter ? allCandidatesPool[0]?.role : "") ||
@@ -508,6 +514,8 @@ const Applications = () => {
         isPostScoped={Boolean(jobIdFilter)}
         postTitle={postTitle}
         allApplicationsPath={`${basePath}/applications`}
+        onBack={propOnBack}
+        backLabel={propBackLabel}
       />
 
       {/* Stats Cards */}

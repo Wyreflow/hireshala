@@ -249,7 +249,9 @@ const RecruiterSidebar = ({
   const menuItems = [
     { name: 'Dashboard', path: `${basePath}/dashboard`, icon: LayoutGrid },
     { name: 'Jobs & Internships', path: `${basePath}/jobs`, icon: FileText },
-    { name: 'Applications', path: `${basePath}/applications`, icon: List },
+    ...(isManagedPortal
+      ? [{ name: 'Applications', path: `${basePath}/applications`, icon: List }]
+      : []),
     { name: 'Shortlisted', path: `${basePath}/shortlisted`, icon: Star },
     { name: 'Selected', path: `${basePath}/selected`, icon: Check },
   ];
