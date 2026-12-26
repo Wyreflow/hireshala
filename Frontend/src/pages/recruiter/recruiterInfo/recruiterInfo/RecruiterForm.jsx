@@ -155,7 +155,6 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         lastName: data.lastName,
         personalEmail: data.personalEmail,
         contactNumber: data.contactNo,
-        whatsappNumber: data.whatsappNo || data.contactNo,
         designation: (data.designation || "").trim(),
         companyName: data.companyName || "",
         companyEmail: data.companyEmail || accountLoginEmail || "",
@@ -163,6 +162,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         ...(isManagedPortal
           ? {}
           : {
+              whatsappNumber: data.whatsappNo || data.contactNo,
               linkedinUrl: data.linkedInUrl || "",
               employeeId: (data.employeeId || "").trim(),
               workLocation: data.workLocation,
@@ -387,31 +387,33 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
           </div>
 
           {/* Whatsapp Number */}
-          <div>
-            <label
-              htmlFor="whatsappNo"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              WHATSAPP NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <input
-              id="whatsappNo"
-              type="tel"
-              maxLength={10}
-              placeholder="+91 98765 43210"
-              className={getInputClass(errors.whatsappNo)}
-              onInput={(e) => handlePhoneInput(e, 10)}
-              {...register("whatsappNo", {
-                pattern: {
-                  value: PHONE_REGEX,
-                  message: FIELD_ERROR_MESSAGES.whatsapp,
-                },
-              })}
-            />
-            {errors.whatsappNo && (
-              <span className={ERROR_CLASSES}>{errors.whatsappNo.message}</span>
-            )}
-          </div>
+          {!isManagedPortal && (
+            <div>
+              <label
+                htmlFor="whatsappNo"
+                className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
+              >
+                WHATSAPP NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
+              </label>
+              <input
+                id="whatsappNo"
+                type="tel"
+                maxLength={10}
+                placeholder="+91 98765 43210"
+                className={getInputClass(errors.whatsappNo)}
+                onInput={(e) => handlePhoneInput(e, 10)}
+                {...register("whatsappNo", {
+                  pattern: {
+                    value: PHONE_REGEX,
+                    message: FIELD_ERROR_MESSAGES.whatsapp,
+                  },
+                })}
+              />
+              {errors.whatsappNo && (
+                <span className={ERROR_CLASSES}>{errors.whatsappNo.message}</span>
+              )}
+            </div>
+          )}
 
           {/* Designation */}
           <div>

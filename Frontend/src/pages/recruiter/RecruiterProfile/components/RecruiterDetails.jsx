@@ -27,7 +27,9 @@ const RecruiterDetails = ({ data, isManagedRecruiter = false }) => {
         <DetailItem label="Personal / Work Email" value={data.personalEmailId} />
         <DetailItem label="Phone Number" value={data.contactNo} />
 
-        <DetailItem label="WhatsApp Number" value={data.whatsappNo} />
+        {!isManagedRecruiter && (
+          <DetailItem label="WhatsApp Number" value={data.whatsappNo} />
+        )}
         <DetailItem label="Designation" value={data.designation} />
 
         {!isManagedRecruiter && (
