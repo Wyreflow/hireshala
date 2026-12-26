@@ -89,6 +89,41 @@ describe("CompanyForm - editable before admin approval (no freezing)", () => {
     expect(screen.getByLabelText(/company size/i)).not.toHaveAttribute("aria-readonly", "true");
   });
 
+  it("prefills Official Company Email from the recruiter's login email and keeps it non-editable", async () => {
+    localStorage.setItem(
+      "recruiter-signup-info",
+      JSON.stringify({ email: "login@acme.com", companyName: "Acme Inc" })
+    );
+    h.get.mockImplementation(async (url) => {
+      if (url === "/recruiter/profile") {
+        return { data: { data: { email: "login@acme.com", personalEmail: "personal@gmail.com" } } };
+      }
+      return {
+        data: {
+          data: {
+            ...filledCompany,
+            officialEmail: "other@acme.com",
+            isCompanyLocked: false,
+          },
+        },
+      };
+    });
+    h.save.mockResolvedValue({ success: true, data: {} });
+
+    render(<CompanyForm onSubmitSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    const emailField = await screen.findByLabelText(/official company email/i);
+    await waitFor(() => expect(emailField).toHaveValue("login@acme.com"));
+    expect(emailField).toHaveAttribute("readonly");
+    expect(emailField).toHaveAttribute("aria-readonly", "true");
+    expect(screen.getByLabelText(/company name/i)).not.toHaveAttribute("readonly");
+
+    fireEvent.click(screen.getByRole("button", { name: /complete profile/i }));
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][0].officialEmail).toBe("login@acme.com");
+  });
+
   it("stays editable for a recruiter with no company yet", async () => {
     h.get.mockRejectedValue(new Error("not found"));
 

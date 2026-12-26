@@ -126,6 +126,20 @@ describe('mapBackendJob', () => {
     expect(job.recruiter.name).toBe('');
     expect(job.openings).toBeNull();
   });
+
+  it('prefers recruiter login/company email over shared company or personal email', () => {
+    const sharedCompany = { organizationName: 'Acme', officialEmail: 'harleenk@gmail.com' };
+    const mapped = mapBackendJob(
+      backendJob({
+        companyId: sharedCompany,
+        recruiterId: { _id: 'r1', email: '24b01a4585@svecw.edu.in', personalEmail: 'asha@acme.com' },
+      })
+    );
+    expect(mapped.recruiter.email).toBe('24b01a4585@svecw.edu.in');
+    expect(
+      mapBackendJob(backendJob({ companyId: sharedCompany, recruiterId: { _id: 'r1' } })).recruiter.email
+    ).toBe('harleenk@gmail.com');
+  });
 });
 
 describe('mapBackendJobs', () => {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Building2, X, Image as ImageIcon } from "lucide-react";
 import { ProfileCard, CardHeader, DetailItem } from "./ProfileSection";
 
-const CompanyDetails = ({ data, onEdit }) => {
+const CompanyDetails = ({ data, loginEmail = "", onEdit }) => {
   const [isLogoModalOpen, setIsLogoModalOpen] = useState(false);
 
   if (!data) return null;
@@ -63,8 +63,8 @@ const CompanyDetails = ({ data, onEdit }) => {
           </div>
 
           <DetailItem
-            label="Official Email"
-            value={data.officeEmail || data.officialEmail}
+            label="Official/Login Email"
+            value={loginEmail || data.officeEmail || data.officialEmail}
             fallback="Not provided"
           />
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { ArrowRight, Loader2, Lock, Eye, EyeOff } from "lucide-react";
 import { recruiterProfileInfo } from "../../../../services/recruiter/recruiter-profile";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import {
   formatGovernmentIdInput,
   getGovernmentIdMeta,
@@ -53,6 +54,9 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   const [initialIdNumber, setInitialIdNumber] = useState("");
   const [accountStatus, setAccountStatus] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
+  const [accountLoginEmail, setAccountLoginEmail] = useState(() =>
+    tokenStorage.getRecruiterLoginEmail()
+  );
   const selectedIdType = useWatch({ control, name: "governmentIdType" });
   const idMeta = getGovernmentIdMeta(selectedIdType);
 
@@ -69,6 +73,15 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
           const apiData = response.data.data;
           setAccountStatus(String(apiData.accountStatus || "").toLowerCase());
           setRejectionReason(String(apiData.rejectionReason || "").trim());
+          const resolvedCompanyEmail =
+            apiData.email ||
+            tokenStorage.getRecruiterLoginEmail() ||
+            apiData.corporateEmail ||
+            apiData.companyEmail ||
+            "";
+          if (resolvedCompanyEmail) {
+            setAccountLoginEmail(resolvedCompanyEmail);
+          }
           const formData = {
             firstName: apiData.firstName || "",
             lastName: apiData.lastName || "",
@@ -82,7 +95,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             governmentIdType: apiData.governmentIdType || apiData.idProofType || "",
             idNumber: apiData.idNumber || "",
             companyName: apiData.companyName || "",
-            companyEmail: apiData.corporateEmail || apiData.companyEmail || "",
+            companyEmail: resolvedCompanyEmail,
             joiningDate: apiData.joiningDate || "",
           };
           setInitialIdNumber(formData.idNumber);
@@ -139,7 +152,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         whatsappNumber: data.whatsappNo || data.contactNo,
         designation: data.designation,
         companyName: data.companyName || "",
-        companyEmail: data.companyEmail || data.personalEmail,
+        companyEmail: data.companyEmail || accountLoginEmail || "",
         joiningDate: data.joiningDate || new Date().toISOString().split("T")[0],
         ...(isManagedPortal
           ? {}

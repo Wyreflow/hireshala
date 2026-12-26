@@ -20,8 +20,9 @@ const RecruiterHeroCard = ({
     "Organization";
 
   const email =
-    recruiterData?.personalEmailId ||
+    recruiterData?.loginEmail ||
     recruiterData?.companyEmailId ||
+    recruiterData?.personalEmailId ||
     companyData?.officeEmail ||
     "—";
 
