@@ -10,6 +10,8 @@ export async function getMasterAdminDashboard(params = {}, config = {}) {
     const query = {};
     if (params.month) query.month = params.month;
     if (params.date) query.date = params.date;
+    if (params.trafficStartDate) query.trafficStartDate = params.trafficStartDate;
+    if (params.trafficEndDate) query.trafficEndDate = params.trafficEndDate;
 
     const res = await PrivateApi.get("/admin/dashboard/master", {
       params: query,
