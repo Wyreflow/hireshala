@@ -237,3 +237,112 @@ describe("RecruiterForm workLocation validation", () => {
     ).toBeInTheDocument();
   });
 });
+
+const DESIGNATION_ERR =
+  "Designation must contain only alphabets and spaces (2–100 characters).";
+const EMPLOYEE_ID_ERR =
+  "Employee ID must contain only letters, numbers, hyphens, underscores or forward slashes (maximum 50 characters).";
+
+describe("RecruiterForm designation and employeeId validation", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("sets maxLength attributes on Designation (100) and Employee ID (50)", async () => {
+    mockGet.mockResolvedValue({ data: { data: {} } });
+    render(<RecruiterForm isManagedPortal={false} />);
+
+    const designationInput = await screen.findByLabelText(/designation/i);
+    const employeeIdInput = screen.getByLabelText(/employee id/i);
+    expect(designationInput).toHaveAttribute("maxLength", "100");
+    expect(employeeIdInput).toHaveAttribute("maxLength", "50");
+  });
+
+  it("validates Designation in real time and blocks invalid values without stripping characters", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    await renderRecruiterForm(
+      { governmentIdType: "", idNumber: "" },
+      { isManagedPortal: false }
+    );
+
+    const designationInput = screen.getByLabelText(/designation/i);
+    const invalidDesignations = [
+      "H",
+      "A".repeat(101),
+      "12345",
+      "Manager123",
+      "HR@Manager",
+      "HR-Manager",
+      "@#$%",
+    ];
+
+    for (const invalidValue of invalidDesignations) {
+      fireEvent.change(designationInput, { target: { value: invalidValue } });
+      expect(designationInput).toHaveValue(invalidValue);
+      expect(await screen.findByText(DESIGNATION_ERR)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    }
+
+    fireEvent.change(designationInput, { target: { value: "   " } });
+    expect(await screen.findByText("Designation is required")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    expect(recruiterProfileInfo).not.toHaveBeenCalled();
+
+    // Valid edge lengths and multi-word alphabetic designations trim and submit cleanly
+    for (const [raw, expected] of [
+      ["  AB  ", "AB"],
+      ["Talent Acquisition Manager", "Talent Acquisition Manager"],
+      ["S".repeat(100), "S".repeat(100)],
+    ]) {
+      fireEvent.change(designationInput, { target: { value: raw } });
+      await waitFor(() =>
+        expect(screen.queryByText(DESIGNATION_ERR)).not.toBeInTheDocument()
+      );
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+      await waitFor(() =>
+        expect(recruiterProfileInfo).toHaveBeenLastCalledWith(
+          expect.objectContaining({ designation: expected })
+        )
+      );
+    }
+  });
+
+  it("validates Employee ID formats, length bounds, trimming, and optional empty submission", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    await renderRecruiterForm(
+      { governmentIdType: "", idNumber: "" },
+      { isManagedPortal: false }
+    );
+
+    const employeeIdInput = screen.getByLabelText(/employee id/i);
+
+    for (const invalidId of ["EMP@10245", "EMP 10245", "E".repeat(51)]) {
+      fireEvent.change(employeeIdInput, { target: { value: invalidId } });
+      expect(await screen.findByText(EMPLOYEE_ID_ERR)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    }
+    expect(recruiterProfileInfo).not.toHaveBeenCalled();
+
+    for (const [raw, expected] of [
+      ["   ", ""],
+      ["  EMP10245  ", "EMP10245"],
+      ["emp10245", "emp10245"],
+      ["IND-HR-2026-001", "IND-HR-2026-001"],
+      ["EMP_10245", "EMP_10245"],
+      ["HR/2026/001", "HR/2026/001"],
+      ["E".repeat(50), "E".repeat(50)],
+    ]) {
+      fireEvent.change(employeeIdInput, { target: { value: raw } });
+      await waitFor(() =>
+        expect(screen.queryByText(EMPLOYEE_ID_ERR)).not.toBeInTheDocument()
+      );
+      fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+      await waitFor(() =>
+        expect(recruiterProfileInfo).toHaveBeenLastCalledWith(
+          expect.objectContaining({ employeeId: expected })
+        )
+      );
+    }
+  });
+});

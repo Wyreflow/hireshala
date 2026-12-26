@@ -11,6 +11,12 @@ import {
   prepareGovernmentIdForSubmit,
   validateGovernmentId,
 } from "../../../../utils/helper/governmentIdValidator";
+import {
+  DESIGNATION_MAX_LENGTH,
+  EMPLOYEE_ID_MAX_LENGTH,
+  validateRecruiterDesignation,
+  validateRecruiterEmployeeId,
+} from "../../../../utils/helper/validation";
 
 import {
   EMAIL_REGEX,
@@ -150,7 +156,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         personalEmail: data.personalEmail,
         contactNumber: data.contactNo,
         whatsappNumber: data.whatsappNo || data.contactNo,
-        designation: data.designation,
+        designation: (data.designation || "").trim(),
         companyName: data.companyName || "",
         companyEmail: data.companyEmail || accountLoginEmail || "",
         joiningDate: data.joiningDate || new Date().toISOString().split("T")[0],
@@ -158,7 +164,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
           ? {}
           : {
               linkedinUrl: data.linkedInUrl || "",
-              employeeId: data.employeeId || "",
+              employeeId: (data.employeeId || "").trim(),
               workLocation: data.workLocation,
               governmentIdType: data.governmentIdType || "",
               idNumber: preparedIdNumber,
@@ -418,14 +424,21 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             <input
               id="designation"
               type="text"
+              maxLength={DESIGNATION_MAX_LENGTH}
+              aria-invalid={Boolean(errors.designation)}
               placeholder="e.g. HR Manager"
               className={getInputClass(errors.designation)}
               {...register("designation", {
                 required: FIELD_ERROR_MESSAGES.required("Designation"),
+                validate: (value) =>
+                  validateRecruiterDesignation(value, { required: true }) || true,
+                onChange: () => {
+                  void trigger("designation");
+                },
               })}
             />
             {errors.designation && (
-              <span className={ERROR_CLASSES}>
+              <span role="alert" className={ERROR_CLASSES}>
                 {errors.designation.message}
               </span>
             )}
@@ -444,10 +457,22 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                 <input
                   id="employeeId"
                   type="text"
+                  maxLength={EMPLOYEE_ID_MAX_LENGTH}
+                  aria-invalid={Boolean(errors.employeeId)}
                   placeholder="Your company employee ID"
                   className={getInputClass(errors.employeeId)}
-                  {...register("employeeId")}
+                  {...register("employeeId", {
+                    validate: (value) => validateRecruiterEmployeeId(value) || true,
+                    onChange: () => {
+                      void trigger("employeeId");
+                    },
+                  })}
                 />
+                {errors.employeeId && (
+                  <span role="alert" className={ERROR_CLASSES}>
+                    {errors.employeeId.message}
+                  </span>
+                )}
               </div>
 
               {/* LinkedIn Profile */}

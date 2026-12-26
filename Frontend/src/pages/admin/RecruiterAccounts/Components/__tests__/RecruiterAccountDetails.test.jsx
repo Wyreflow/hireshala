@@ -720,4 +720,62 @@ describe('RecruiterAccountDetails - dynamic Plan Limits & company persistence', 
     expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
     expect(screen.getByText('CIN/REGISTRATION NUMBER').nextElementSibling?.textContent).toBe('—');
   });
+
+  it('validates Designation and Employee ID in EditRecruiterProfileModal and preserves empty legacy designation on unrelated updates', async () => {
+    const onUpdateProfile = vi.fn().mockResolvedValue({ success: true });
+    const firstRender = renderPage(fullRecruiter(), { onUpdateProfile });
+
+    fireEvent.click(screen.getByText('Edit Details'));
+    const designationInput = screen.getByLabelText('Designation');
+    const employeeIdInput = screen.getByLabelText('Employee ID');
+
+    expect(designationInput).toHaveAttribute('maxLength', '100');
+    expect(employeeIdInput).toHaveAttribute('maxLength', '50');
+
+    // Invalid Designation blocks submit
+    fireEvent.change(designationInput, { target: { value: 'Manager123' } });
+    expect(
+      screen.getByText('Designation must contain only alphabets and spaces (2–100 characters).')
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    expect(onUpdateProfile).not.toHaveBeenCalled();
+
+    // Invalid Employee ID blocks submit
+    fireEvent.change(designationInput, { target: { value: '  Senior Manager  ' } });
+    fireEvent.change(employeeIdInput, { target: { value: 'EMP@10245' } });
+    expect(
+      screen.getByText(
+        'Employee ID must contain only letters, numbers, hyphens, underscores or forward slashes (maximum 50 characters).'
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    expect(onUpdateProfile).not.toHaveBeenCalled();
+
+    // Valid trimmed values save cleanly
+    fireEvent.change(employeeIdInput, { target: { value: '  IND-HR-2026-001  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    await waitFor(() =>
+      expect(onUpdateProfile).toHaveBeenCalledWith(
+        'rec1',
+        expect.objectContaining({
+          designation: 'Senior Manager',
+          employeeId: 'IND-HR-2026-001',
+        })
+      )
+    );
+    firstRender.unmount();
+
+    // Empty legacy designation omitted when Admin edits unrelated fields
+    onUpdateProfile.mockClear();
+    renderPage(
+      fullRecruiter({ designation: '', employeeId: '' }),
+      { onUpdateProfile }
+    );
+    fireEvent.click(screen.getByText('Edit Details'));
+    fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Updated' } });
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    await waitFor(() => expect(onUpdateProfile).toHaveBeenCalledTimes(1));
+    expect(onUpdateProfile.mock.calls[0][1].firstName).toBe('Updated');
+    expect('designation' in onUpdateProfile.mock.calls[0][1]).toBe(false);
+  });
 });
