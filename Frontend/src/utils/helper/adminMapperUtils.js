@@ -250,3 +250,25 @@ export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false 
     nonOpportunityUniqueId;
   return formatRecruiterId(rawId, { managed });
 };
+
+/**
+ * Resolve the recruiter contact email for a job or internship record,
+ * preferring the recruiter's login/company email over shared company or personal email.
+ */
+export const resolveOpportunityRecruiterEmail = (
+  item,
+  recruiter = {},
+  company = {}
+) =>
+  String(
+    recruiter?.email ||
+      recruiter?.companyEmail ||
+      recruiter?.corporateEmail ||
+      recruiter?.officialEmail ||
+      company?.officialEmail ||
+      company?.officeEmail ||
+      company?.email ||
+      item?.contactEmail ||
+      recruiter?.personalEmail ||
+      ""
+  ).trim();

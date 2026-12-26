@@ -11,6 +11,7 @@ import {
 import { companyInfo } from "../../../../services/recruiter/recruiter-profile";
 import { isCompanyLockedForRecruiter } from "./utils/companyLock";
 import { isRequestCanceled } from "../../../../utils/error/errorHandler";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const sanitizePhoneNumber = (value, maxLength = 10) =>
   value.replace(/\D/g, "").slice(0, maxLength);
@@ -67,9 +68,12 @@ const FORM_TO_COMPANY_FIELD = {
 };
 
 const LOCKED_FIELD_HINT = "Already filled in. Contact the HireShala admin to change it.";
+const LOGIN_EMAIL_LOCK_HINT =
+  "Official company email matches your recruiter login email and cannot be edited.";
 
 const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const initialComp = getInitialCompanyName();
+  const initialLoginEmail = tokenStorage.getRecruiterLoginEmail();
 
   const {
     register,
@@ -82,6 +86,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
     mode: "onTouched",
     defaultValues: {
       organizationName: initialComp || "",
+      officeEmail: initialLoginEmail || "",
     },
   });
 
@@ -89,6 +94,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const [isLocked, setIsLocked] = useState(false);
   // Details this recruiter may not change because they already hold a real value.
   const [lockedFields, setLockedFields] = useState([]);
+  const [loginCompanyEmail, setLoginCompanyEmail] = useState(initialLoginEmail);
   const [isCompanyDropdownOpen, setIsCompanyDropdownOpen] = useState(false);
   const companyDropdownRef = useRef(null);
   const inputRef = useRef(null);
@@ -153,16 +159,44 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
 
     const loadCompanyData = async () => {
       const defaultComp = getInitialCompanyName();
+      const storedLoginEmail = tokenStorage.getRecruiterLoginEmail();
       try {
         const { default: PrivateApi } = await import(
           "../../../../utils/privateApi"
         );
-        const response = await PrivateApi.get("/company-info", {
-          signal: controller.signal,
-        });
+        const [companyRes, profileRes] = await Promise.allSettled([
+          PrivateApi.get("/company-info", { signal: controller.signal }),
+          PrivateApi.get("/recruiter/profile", { signal: controller.signal }),
+        ]);
         if (controller.signal.aborted) return;
 
-        const rawData = response.data?.data;
+        const companyErr =
+          companyRes.status === "rejected" ? companyRes.reason : null;
+        if (isRequestCanceled(companyErr)) return;
+
+        const profileRaw =
+          profileRes.status === "fulfilled"
+            ? profileRes.value?.data?.data
+            : null;
+        const resolvedLoginEmail = String(
+          profileRaw?.email ||
+            storedLoginEmail ||
+            profileRaw?.corporateEmail ||
+            profileRaw?.companyEmail ||
+            ""
+        ).trim();
+
+        if (resolvedLoginEmail) {
+          setLoginCompanyEmail(resolvedLoginEmail);
+          setValue("officeEmail", resolvedLoginEmail, {
+            shouldValidate: true,
+            shouldDirty: false,
+            shouldTouch: false,
+          });
+        }
+
+        const rawData =
+          companyRes.status === "fulfilled" ? companyRes.value?.data?.data : null;
         if (rawData && !Array.isArray(rawData)) {
           const apiData = rawData.company || rawData;
           setIsLocked(isCompanyLockedForRecruiter(apiData));
@@ -179,7 +213,11 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
           const formData = {
             organizationName: compName,
             officeEmail:
-              apiData.officialEmail || apiData.officeEmail || apiData.email || "",
+              resolvedLoginEmail ||
+              apiData.officialEmail ||
+              apiData.officeEmail ||
+              apiData.email ||
+              "",
             contactNo:
               apiData.contactNumber || apiData.contactNo || "",
             whatsappNo:
@@ -241,7 +279,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
       const trimmedHeadquarters = (data.headquartersLocation || "").trim();
       const apiPayload = {
         organizationName: data.organizationName,
-        officialEmail: data.officeEmail,
+        officialEmail: loginCompanyEmail || data.officeEmail,
         contactNumber: data.contactNo,
         whatsappNumber: data.whatsappNo || "",
         linkedin: data.linkedin || "",
@@ -292,11 +330,23 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   };
 
   // Thin, clean 1px border styling with subtle focus ring (never thick/mota)
-  const isFieldLocked = (name) => lockedFields.includes(FORM_TO_COMPANY_FIELD[name]);
+  const isFieldLocked = (name) =>
+    lockedFields.includes(FORM_TO_COMPANY_FIELD[name]) ||
+    (name === "officeEmail" && Boolean(loginCompanyEmail));
 
   // Already-filled details are shown but cannot be edited; empty ones stay open.
   const lockProps = (name) =>
-    isFieldLocked(name) ? { readOnly: true, tabIndex: -1, title: LOCKED_FIELD_HINT } : {};
+    isFieldLocked(name)
+      ? {
+          readOnly: true,
+          tabIndex: -1,
+          "aria-readonly": true,
+          title:
+            name === "officeEmail" && loginCompanyEmail
+              ? LOGIN_EMAIL_LOCK_HINT
+              : LOCKED_FIELD_HINT,
+        }
+      : {};
 
   // A select has no read-only state, so its changes are blocked instead.
   const selectLockProps = (name) =>

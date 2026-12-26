@@ -161,12 +161,37 @@ describe("RecruiterForm government ID validation", () => {
         expect.objectContaining({
           firstName: "Asha",
           lastName: "Rao",
+          companyEmail: "",
           governmentIdType: "",
           idNumber: "",
         })
       )
     );
     expect(onSubmitSuccess).toHaveBeenCalled();
+  });
+
+  it("keeps companyEmail bound to login/corporate email instead of personalEmail", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    await renderRecruiterForm(
+      {
+        email: "hr@acme.com",
+        personalEmail: "personal@gmail.com",
+        governmentIdType: "",
+        idNumber: "",
+      },
+      { isManagedPortal: false }
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+
+    await waitFor(() =>
+      expect(recruiterProfileInfo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          personalEmail: "personal@gmail.com",
+          companyEmail: "hr@acme.com",
+        })
+      )
+    );
   });
 
   it("shows rejection reason and Resubmit button when accountStatus is rejected", async () => {
