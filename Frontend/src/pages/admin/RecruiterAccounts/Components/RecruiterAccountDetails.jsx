@@ -146,7 +146,6 @@ export default function RecruiterAccountDetails({
     linkedinCompanyPage: '',
     instagramProfile: '',
     registrationNumber: '',
-    cinNumber: '',
     yearFounded: '',
     companySize: '',
     headquarters: '',
@@ -299,8 +298,7 @@ export default function RecruiterAccountDetails({
       websiteUrl: recruiter?.website || '',
       linkedinCompanyPage: recruiter?.linkedinCompanyPage || '',
       instagramProfile: recruiter?.instagramProfile || '',
-      registrationNumber: recruiter?.registrationNumber || '',
-      cinNumber: recruiter?.cinNumber || '',
+      registrationNumber: recruiter?.registrationNumber || recruiter?.cinNumber || '',
       yearFounded: recruiter?.yearFounded || '',
       companySize: recruiter?.companySize || '',
       headquarters: recruiter?.headquarters || formatLocation(recruiter?.location),
@@ -321,7 +319,6 @@ export default function RecruiterAccountDetails({
         linkedin: companyForm.linkedinCompanyPage,
         instagram: companyForm.instagramProfile,
         registrationNumber: companyForm.registrationNumber,
-        cinNumber: companyForm.cinNumber,
         yearFounded: companyForm.yearFounded,
         companySize: companyForm.companySize,
         headquartersLocation: companyForm.headquarters,
@@ -343,7 +340,6 @@ export default function RecruiterAccountDetails({
       linkedinCompanyPage: companyForm.linkedinCompanyPage,
       instagramProfile: companyForm.instagramProfile,
       registrationNumber: companyForm.registrationNumber,
-      cinNumber: companyForm.cinNumber,
       yearFounded: companyForm.yearFounded,
       companySize: companyForm.companySize,
       headquarters: companyForm.headquarters,
@@ -955,15 +951,9 @@ export default function RecruiterAccountDetails({
                 <p className="font-medium text-slate-700 mt-0.5">{show(recruiter.instagramProfile)}</p>
               </div>
               <div>
-                <p className="text-slate-400 text-[11px] font-normal">Registration Number</p>
+                <p className="text-slate-400 text-[11px] font-normal">CIN/REGISTRATION NUMBER</p>
                 <p className="font-medium text-slate-700 mt-0.5">
-                  {show(recruiter.registrationNumber)}
-                </p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-[11px] font-normal">CIN Number</p>
-                <p className="font-medium text-slate-700 mt-0.5">
-                  {show(recruiter.cinNumber)}
+                  {show(recruiter.registrationNumber || recruiter.cinNumber)}
                 </p>
               </div>
               <div>

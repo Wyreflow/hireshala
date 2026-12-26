@@ -125,17 +125,13 @@ const CompanyDetails = ({ data, onEdit }) => {
             />
           </div>
 
-          <DetailItem
-            label="Registration Number"
-            value={data.registrationNumber}
-            fallback="Not provided"
-          />
-
-          <DetailItem
-            label="CIN Number"
-            value={data.cinNumber}
-            fallback="Not provided"
-          />
+          <div className="sm:col-span-2">
+            <DetailItem
+              label="CIN/REGISTRATION NUMBER"
+              value={data.registrationNumber || data.cinNumber}
+              fallback="Not provided"
+            />
+          </div>
 
           <DetailItem
             label="Year Founded"
