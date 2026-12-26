@@ -224,7 +224,7 @@ function EnquiryManagementSection({ data }) {
     <section id="sec-enquiry-management" className="space-y-4 min-w-0">
       <div>
         <h2 className="text-base sm:text-lg font-bold text-slate-900">
-          02. Enquiry Management
+          03. Enquiry Management
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           Inbound query volume and category-wise source breakdown

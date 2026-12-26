@@ -372,12 +372,12 @@ function OverviewAndRevenueSection({
 
   return (
     <>
-      {/* 01. Platform Overview */}
+      {/* 02. Platform Overview */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              01. Platform Overview
+              02. Platform Overview
             </h2>
             <p className="text-xs font-normal text-slate-500 mt-0.5">
               Overall HireShala platform statistics across students, recruiters, active listings, and internal teams
@@ -397,13 +397,13 @@ function OverviewAndRevenueSection({
 
       {enquirySection}
 
-      {/* 03. Model-wise Business Overview */}
+      {/* 04. Model-wise Business Overview */}
       <section id="sec-models" className="space-y-5">
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                03. Model-wise Business Overview
+                04. Model-wise Business Overview
               </h2>
               <span
                 id="modelPeriodBadge"
@@ -470,11 +470,11 @@ function OverviewAndRevenueSection({
         </div>
       </section>
 
-      {/* 04. Revenue & Payment Analysis */}
+      {/* 05. Revenue & Payment Analysis */}
       <section id="sec-revenue" className="space-y-4 min-w-0">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900">
-            04. Revenue &amp; Payment Analysis
+            05. Revenue &amp; Payment Analysis
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Successful payments, monthly revenue growth bar graph, and service-wise revenue breakdown

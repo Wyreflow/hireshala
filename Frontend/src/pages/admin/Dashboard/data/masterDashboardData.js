@@ -324,10 +324,49 @@ export const createEmptyPendingActions = () => [
   },
 ];
 
+const EMPTY_PORTAL_LOGIN_WINDOW = () => ({
+  student: { unique: 0, total: 0 },
+  recruiter: { unique: 0, total: 0 },
+  combined: { unique: 0, total: 0 },
+});
+
+const EMPTY_DEFAULT_DAY_TREND = () =>
+  ["Morning", "Afternoon", "Evening", "Night"].map((label) => ({
+    label,
+    loginsTotal: 0,
+    loginsUnique: 0,
+    studentTotal: 0,
+    studentUnique: 0,
+    recruiterTotal: 0,
+    recruiterUnique: 0,
+    visitsTotal: 0,
+    visitsUnique: 0,
+  }));
+
+export const createEmptyPortalTraffic = () => ({
+  logins: {
+    today: EMPTY_PORTAL_LOGIN_WINDOW(),
+    thisMonth: EMPTY_PORTAL_LOGIN_WINDOW(),
+    thisYear: EMPTY_PORTAL_LOGIN_WINDOW(),
+  },
+  preLoginVisits: {
+    today: { uniqueVisitors: 0, overallViews: 0 },
+    thisMonth: { uniqueVisitors: 0, overallViews: 0 },
+    thisYear: { uniqueVisitors: 0, overallViews: 0 },
+  },
+  trends: {
+    today: EMPTY_DEFAULT_DAY_TREND(),
+    thisMonth: [],
+    thisYear: [],
+  },
+  custom: null,
+});
+
 export const createEmptyMasterDashboardData = () => ({
   generatedAt: null,
   appliedFilter: { mode: "all", month: "ALL_MONTHS", date: "", label: "All Months" },
   availableMonths: [],
+  portalTraffic: createEmptyPortalTraffic(),
   overview: createEmptyOverviewCards(),
   modelWiseBusiness: createEmptyModelWiseCards(),
   revenueAnalysis: createEmptyRevenueAnalysis(),
