@@ -3,6 +3,8 @@ import {
   parseRequestPart,
   strictQueryString,
   strictIntQuery,
+  optionalRecruiterDesignation,
+  optionalRecruiterEmployeeId,
 } from "../../../../utils/validation.util.js";
 
 export const getManagedHrAccountsQuerySchema = z
@@ -97,8 +99,8 @@ export const updateRecruiterProfileSchema = z
     personalEmail: optionalProfileEmail,
     contactNumber: optionalCompanyText("Phone number", 30),
     whatsappNumber: optionalCompanyText("WhatsApp number", 30),
-    designation: optionalCompanyText("Designation", 150),
-    employeeId: optionalCompanyText("Employee ID", 100),
+    designation: optionalRecruiterDesignation(),
+    employeeId: optionalRecruiterEmployeeId(),
     workLocation: optionalCompanyText("Work location", 200),
     linkedinUrl: optionalSafeUrl("LinkedIn URL"),
   })
