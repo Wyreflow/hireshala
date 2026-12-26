@@ -40,12 +40,12 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   const {
     register,
     handleSubmit,
+    resetField,
     setValue,
     setError,
     clearErrors,
     control,
     getValues,
-    trigger,
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm({ mode: "onTouched" });
 
@@ -555,11 +555,24 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                       }
                       return true;
                     },
-                    onChange: () => {
-                      clearErrors("idNumber");
-                      if (getValues("idNumber")) {
-                        void trigger("idNumber");
+                    onChange: (event) => {
+                      const nextType = String(event.target.value || "");
+                      if (String(selectedIdType || "") !== nextType) {
+                        setInitialIdNumber("");
+                        setShowIdNumber(false);
+                        resetField("idNumber", {
+                          defaultValue: "",
+                          keepError: false,
+                          keepDirty: false,
+                          keepTouched: false,
+                        });
+                        setValue("idNumber", "", {
+                          shouldValidate: false,
+                          shouldDirty: false,
+                          shouldTouch: false,
+                        });
                       }
+                      clearErrors(["idNumber", "governmentIdType"]);
                     },
                   })}
                 >
@@ -594,6 +607,15 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                   autoComplete="new-password"
                   aria-invalid={Boolean(errors.idNumber)}
                   className={`${getInputClass(errors.idNumber)} pr-10`}
+                  onInput={(event) => {
+                    const formatted = formatGovernmentIdInput(
+                      getValues("governmentIdType"),
+                      event.target.value
+                    );
+                    if (formatted !== event.target.value) {
+                      event.target.value = formatted;
+                    }
+                  }}
                   {...register("idNumber", {
                     validate: (value, formValues) => {
                       const hasIdType = Boolean(String(formValues?.governmentIdType || "").trim());
@@ -611,8 +633,12 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
                       );
                       if (formatted !== event.target.value) {
                         event.target.value = formatted;
+                        setValue("idNumber", formatted, {
+                          shouldValidate: false,
+                          shouldDirty: true,
+                        });
                       }
-                      if (!event.target.value.trim()) {
+                      if (!formatted.trim()) {
                         clearErrors("governmentIdType");
                       }
                     },

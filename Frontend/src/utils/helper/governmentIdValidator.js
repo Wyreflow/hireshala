@@ -11,13 +11,15 @@ const idSpec = (regex, placeholder, message, normalize, maxLength) => ({
   maxLength,
 });
 
+const AADHAAR_MAX_LENGTH = 12;
+
 const ID_RULES = {
   "aadhaar card": idSpec(
-    /^[1-9][0-9]{3}[ -]?[0-9]{4}[ -]?[0-9]{4}$/,
-    "e.g. 2345 6789 0123",
+    /^[1-9][0-9]{11}$/,
+    "e.g. 234567890123",
     "Enter valid Aadhaar number",
     trimRaw,
-    14
+    AADHAAR_MAX_LENGTH
   ),
   "pan card": idSpec(
     /^[A-Z]{5}[0-9]{4}[A-Z]$/,
@@ -111,7 +113,10 @@ export const maskGovernmentIdNumber = (idType, value) => {
 export const formatGovernmentIdInput = (idType, value) => {
   const str = String(value ?? "");
   const key = resolveRuleKey(idType);
-  if (!key || key === "aadhaar card") return str;
+  if (!key) return str;
+  if (key === "aadhaar card") {
+    return str.replace(/\D/g, "").slice(0, AADHAAR_MAX_LENGTH);
+  }
   return str.toUpperCase();
 };
 

@@ -237,3 +237,98 @@ describe("RecruiterForm workLocation validation", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("K35 Aadhaar 12-digit limit and Government ID type switching", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("restricts Aadhaar Card input to 12 numeric digits across typing and pasting", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    await renderRecruiterForm(
+      { governmentIdType: "", idNumber: "" },
+      { isManagedPortal: false }
+    );
+
+    const idTypeSelect = screen.getByLabelText(/government id type/i);
+    const idNumberInput = document.getElementById("idNumber");
+
+    fireEvent.change(idTypeSelect, { target: { value: "Aadhaar Card" } });
+    expect(idNumberInput).toHaveAttribute("maxLength", "12");
+
+    // 13th/14th digits and pasted 14 digits are truncated to 12
+    fireEvent.change(idNumberInput, { target: { value: "23456789012345" } });
+    expect(idNumberInput).toHaveValue("234567890123");
+
+    // Alphabetic and special characters are stripped
+    fireEvent.change(idNumberInput, { target: { value: "23ab45-67@890123" } });
+    expect(idNumberInput).toHaveValue("234567890123");
+
+    // 11 digits fail on submit
+    fireEvent.change(idNumberInput, { target: { value: "23456789012" } });
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    expect(await screen.findByText("Enter valid Aadhaar number")).toBeInTheDocument();
+    expect(recruiterProfileInfo).not.toHaveBeenCalled();
+
+    // Exactly 12 digits succeed
+    fireEvent.change(idNumberInput, { target: { value: "234567890124" } });
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    await waitFor(() =>
+      expect(recruiterProfileInfo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          governmentIdType: "Aadhaar Card",
+          idNumber: "234567890124",
+        })
+      )
+    );
+  });
+
+  it("clears ID Number, errors, and shows the new placeholder without premature error when switching ID types", async () => {
+    recruiterProfileInfo.mockResolvedValue({ success: true });
+    await renderRecruiterForm(
+      { governmentIdType: "", idNumber: "" },
+      { isManagedPortal: false }
+    );
+
+    const idTypeSelect = screen.getByLabelText(/government id type/i);
+    const idNumberInput = document.getElementById("idNumber");
+
+    // Trigger an invalid Aadhaar error first
+    fireEvent.change(idTypeSelect, { target: { value: "Aadhaar Card" } });
+    fireEvent.change(idNumberInput, { target: { value: "23456789012" } });
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    expect(await screen.findByText("Enter valid Aadhaar number")).toBeInTheDocument();
+
+    // Switch to PAN Card: value + error clear immediately, placeholder updates, no PAN error yet
+    fireEvent.change(idTypeSelect, { target: { value: "PAN Card" } });
+    expect(idNumberInput).toHaveValue("");
+    expect(idNumberInput).toHaveAttribute("placeholder", "e.g. ABCDE1234F");
+    expect(idNumberInput).toHaveAttribute("maxLength", "10");
+    expect(screen.queryByText("Enter valid Aadhaar number")).not.toBeInTheDocument();
+    expect(screen.queryByText("Enter valid PAN number")).not.toBeInTheDocument();
+    expect(screen.queryByText("ID Number is required")).not.toBeInTheDocument();
+
+    // Submitting with PAN selected and empty ID number validates on submit
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    expect(await screen.findByText("ID Number is required")).toBeInTheDocument();
+
+    // Switch from PAN Card -> Passport clears ID number and preserves Passport validation
+    fireEvent.change(idNumberInput, { target: { value: "abcde1234f" } });
+    expect(idNumberInput).toHaveValue("ABCDE1234F");
+    fireEvent.change(idTypeSelect, { target: { value: "Passport" } });
+    expect(idNumberInput).toHaveValue("");
+    expect(idNumberInput).toHaveAttribute("placeholder", "e.g. A1234567");
+
+    fireEvent.change(idNumberInput, { target: { value: "A1234567" } });
+    fireEvent.click(screen.getByRole("button", { name: /save & continue/i }));
+    await waitFor(() =>
+      expect(recruiterProfileInfo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          governmentIdType: "Passport",
+          idNumber: "A1234567",
+        })
+      )
+    );
+  });
+});
