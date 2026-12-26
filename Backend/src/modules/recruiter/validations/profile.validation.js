@@ -4,6 +4,10 @@ import {
   governmentIdZodFields,
   refineGovernmentIdPayload,
 } from "../helper/governmentId.helper.js";
+import {
+  optionalRecruiterDesignation,
+  optionalRecruiterEmployeeId,
+} from "../../../utils/validation.util.js";
 
 const emptyStringToUndefined = (value) => {
   if (typeof value === "string" && value.trim() === "") {
@@ -82,15 +86,9 @@ export const updateRecruiterProfileSchema = z
       z.string().trim().optional(),
     ),
 
-    designation: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(100).optional(),
-    ),
+    designation: optionalRecruiterDesignation(),
 
-    employeeId: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
+    employeeId: optionalRecruiterEmployeeId(),
 
     workLocation: z.preprocess(
       emptyStringToUndefined,
