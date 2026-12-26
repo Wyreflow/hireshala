@@ -39,6 +39,17 @@ vi.mock("../ListingsTable", () => ({
   },
 }));
 
+vi.mock("../../Applications/Applications", () => ({
+  default: ({ jobId, postTitle, onBack, backLabel }) => (
+    <div data-testid="inline-applications">
+      <span>{`${jobId}:${postTitle}`}</span>
+      <button type="button" onClick={onBack}>
+        {backLabel}
+      </button>
+    </div>
+  ),
+}));
+
 const ok = (data) => ({ success: true, data });
 
 const job = (overrides = {}) => ({
@@ -413,6 +424,37 @@ describe("PostOpportunity (recruiter listings)", () => {
       expect(adminRow).toBeDefined();
       expect(adminRow.status).toBe("Deleted by Admin");
       expect(adminRow.isDeletedByAdmin).toBe(true);
+    });
+
+    it("opens inline job-scoped Applications with a Back button in standard recruiter portal", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [job({ _id: "job-42", title: "Frontend Engineer" })],
+            pagination: { totalJobs: 1, totalPages: 1 },
+          },
+        })
+      );
+      getRecruiterPostedInternships.mockResolvedValue(
+        ok({ data: { internships: [], pagination: { totalInternships: 0, totalPages: 1 } } })
+      );
+
+      await renderPage();
+      expect(typeof tableProps.onViewApplications).toBe("function");
+
+      act(() => {
+        tableProps.onViewApplications(tableProps.listings[0]);
+      });
+
+      expect(screen.getByTestId("inline-applications")).toHaveTextContent("job-42:Frontend Engineer");
+      expect(screen.queryByTestId("listings-table")).not.toBeInTheDocument();
+
+      act(() => {
+        screen.getByRole("button", { name: "Back to Jobs & Internships" }).click();
+      });
+
+      expect(screen.getByTestId("listings-table")).toBeInTheDocument();
+      expect(screen.queryByTestId("inline-applications")).not.toBeInTheDocument();
     });
   });
 });

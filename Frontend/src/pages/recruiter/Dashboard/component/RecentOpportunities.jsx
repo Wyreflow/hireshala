@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../../utils/helper/recruiterBasePath";
 import {
@@ -20,21 +20,29 @@ const RecentOpportunities = ({
   const navigate = useNavigate();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
-  const selectedTab = "all";
+  const [selectedTab, setSelectedTab] = useState("all");
 
-  // Base top 5 recent opportunities
-  const recentTop5 = useMemo(() => {
-    return (opportunities || []).slice(0, 5);
+  const tabCounts = useMemo(() => {
+    const list = opportunities || [];
+    const internships = list.filter((item) => item.type === "Internship").length;
+    const jobs = list.filter((item) => item.type === "Job").length;
+    return {
+      all: list.length,
+      internship: internships,
+      job: jobs,
+    };
   }, [opportunities]);
 
-  // Filtered by tab
+  // Filtered by tab, then top 5 recent opportunities
   const filteredList = useMemo(() => {
-    return recentTop5.filter((item) => {
-      if (selectedTab === "job" && item.type !== "Job") return false;
-      if (selectedTab === "internship" && item.type !== "Internship") return false;
-      return true;
-    });
-  }, [recentTop5, selectedTab]);
+    return (opportunities || [])
+      .filter((item) => {
+        if (selectedTab === "job" && item.type !== "Job") return false;
+        if (selectedTab === "internship" && item.type !== "Internship") return false;
+        return true;
+      })
+      .slice(0, 5);
+  }, [opportunities, selectedTab]);
 
   let listContent;
   if (loading) {
@@ -127,6 +135,35 @@ const RecentOpportunities = ({
       </div>
 
       {/* Filter Tabs Row */}
+      <div
+        role="tablist"
+        aria-label="Filter recent opportunities"
+        className="flex items-center gap-5 border-b border-slate-100 -mt-1 overflow-x-auto"
+      >
+        {[
+          { key: "all", label: "All", count: tabCounts.all },
+          { key: "internship", label: "Internships", count: tabCounts.internship },
+          { key: "job", label: "Jobs", count: tabCounts.job },
+        ].map((tab) => {
+          const isActive = selectedTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setSelectedTab(tab.key)}
+              className={`pb-2.5 text-xs sm:text-[13px] whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                isActive
+                  ? "border-blue-600 text-blue-600 font-semibold"
+                  : "border-transparent text-slate-500 hover:text-slate-800 font-medium"
+              }`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          );
+        })}
+      </div>
 
 
       {/* List of Opportunities */}
