@@ -22,9 +22,9 @@ import {
   MAX_OTP_ATTEMPTS,
 } from "../../../utils/otpRedis.util.js";
 import { findUserByEmailWithoutPassword } from "../repositories/auth.repository.js";
-import User from "../models/user.model.js";
 import {
   persistRefreshToken,
+  recordUserLogin,
   throwDisabledAccountError,
 } from "./login.service.js";
 
@@ -172,8 +172,7 @@ export const verifyCandidateLoginOtpService = async ({ email, otp }) => {
   await persistRefreshToken(user._id, refreshToken, null, {
     persistent: CANDIDATE_ROLES.has(user.role),
   });
-  const loggedInAt = new Date();
-  await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
+  const loggedInAt = await recordUserLogin(user);
 
   return {
     user: {

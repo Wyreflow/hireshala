@@ -39,6 +39,7 @@ import careerGuidanceRoutes from "./modules/career-guidance/index.js";
 import paymentRoutes from "./modules/payment/index.js";
 import managedPaymentRoutes from "./modules/managed-payment/index.js";
 import jobEventRouter from "./modules/analytics/routes/jobEvents.routes.js";
+import analyticsRouter from "./modules/analytics/routes/analytics.routes.js";
 import managedHiringRoutes from "./modules/managedHiring/index.js";
 
 
@@ -171,6 +172,9 @@ app.use("/api/v1/interviews", interviewRouter);
 
 // Job Events (impressions, clicks, apply started, performance stats)
 app.use("/api/v1/job-events", jobEventRouter);
+
+// Analytics (pre-login public website visits)
+app.use("/api/v1/analytics", analyticsRouter);
 
 // Admin APIs
 app.use("/api/admin/managers", authMiddleware, allowAdminOrManager, managerRoutes);

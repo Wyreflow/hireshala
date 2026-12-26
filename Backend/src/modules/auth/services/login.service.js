@@ -19,6 +19,7 @@ import { isManagedHiringRecruiter } from "../../recruiter/services/managedHiring
 
 import { storeRefreshToken } from "../../../utils/refreshTokenRedis.util.js";
 import User from "../models/user.model.js";
+import { recordPortalLoginEvent } from "../../analytics/services/loginTracking.service.js";
 import { getAccessBlockMessage } from "../../admin/recruiter-management/services/recruiter-access.service.js";
 import {
   ACCOUNT_DELETED_CODE,
@@ -193,6 +194,14 @@ export const assertSubAdminLoginAllowed = async (user) => {
   return subAdminProfile;
 };
 
+export const recordUserLogin = async (user, loggedInAt = new Date()) => {
+  await Promise.all([
+    User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } }),
+    recordPortalLoginEvent({ userId: user._id, role: user.role, loggedInAt }),
+  ]);
+  return loggedInAt;
+};
+
 export const loginUser = async (data, requestMeta = {}) => {
   const { email, password } = data;
   const normalizedEmail = email.toLowerCase().trim();
@@ -212,8 +221,7 @@ export const loginUser = async (data, requestMeta = {}) => {
     persistent: STUDENT_ROLES.includes(user.role),
   });
   const isFirstLogin = !user.lastLogin;
-  const loggedInAt = new Date();
-  await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
+  const loggedInAt = await recordUserLogin(user);
 
   const userResponse = {
     id: user._id,

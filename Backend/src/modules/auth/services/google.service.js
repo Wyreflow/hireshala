@@ -21,6 +21,7 @@ import {
   attachRecruiterLoginMeta,
   createAdminSession,
   persistRefreshToken,
+  recordUserLogin,
   throwDisabledAccountError,
 } from "./login.service.js";
 
@@ -201,7 +202,7 @@ export const googleLoginService = async (token, requestMeta = {}) => {
     persistRefreshToken(user._id, refreshToken, session, {
       persistent: STUDENT_ROLES.includes(user.role),
     }),
-    User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } }),
+    recordUserLogin(user),
   ]);
 
   return {
