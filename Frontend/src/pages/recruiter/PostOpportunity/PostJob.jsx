@@ -16,6 +16,7 @@ import SkillsSection from "./components/SkillsSection";
 import FormFooter from "./components/FormFooter";
 import UnderReviewModal from "./components/UnderReviewModal";
 import PublishingPlanModal from "./components/PublishingPlanModal";
+import FreePostConfirmModal from "./components/FreePostConfirmModal";
 import OpeningsInput from "./components/OpeningsInput";
 import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
@@ -206,6 +207,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [ctcToggle, setCtcToggle] = useState("offered");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const [isFreeConfirmModalOpen, setIsFreeConfirmModalOpen] = useState(false);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
   const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
 
@@ -734,6 +736,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   const handlePublishWithPlan = async (chosenPlan) => {
     setPostingPlan(chosenPlan);
+    if (chosenPlan !== "premium" && !isManagedHiring) {
+      setIsFreeConfirmModalOpen(true);
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -745,6 +751,18 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     } catch (err) {
       toast.error("An unexpected error occurred: " + err.message);
       setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmFreePost = async () => {
+    setIsSubmitting(true);
+    try {
+      await publishFreeJob();
+    } catch (err) {
+      toast.error("An unexpected error occurred: " + err.message);
+      setIsSubmitting(false);
+    } finally {
+      setIsFreeConfirmModalOpen(false);
     }
   };
 
@@ -1297,20 +1315,31 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       </div>
 
       {!isManagedHiring && (
-        <PublishingPlanModal
-          isOpen={isPlanModalOpen}
-          onClose={() => setIsPlanModalOpen(false)}
-          onSelectPlan={handlePublishWithPlan}
-          opportunityType="job"
-          isSubmitting={isSubmitting}
-          usedCount={postingQuota.used}
-          remainingCount={postingQuota.remaining}
-          freeLimit={postingQuota.total}
-          isQuotaDisabled={postingQuota.isQuotaDisabled}
-          disabledNote={postingQuota.disabledNote}
-          appsPerPost={postingQuota.appsPerPost}
-          selectedPlan={postingPlan}
-        />
+        <>
+          <PublishingPlanModal
+            isOpen={isPlanModalOpen}
+            onClose={() => setIsPlanModalOpen(false)}
+            onSelectPlan={handlePublishWithPlan}
+            opportunityType="job"
+            isSubmitting={isSubmitting}
+            usedCount={postingQuota.used}
+            remainingCount={postingQuota.remaining}
+            freeLimit={postingQuota.total}
+            isQuotaDisabled={postingQuota.isQuotaDisabled}
+            disabledNote={postingQuota.disabledNote}
+            appsPerPost={postingQuota.appsPerPost}
+            selectedPlan={postingPlan}
+          />
+          <FreePostConfirmModal
+            isOpen={isFreeConfirmModalOpen}
+            onClose={() => setIsFreeConfirmModalOpen(false)}
+            onConfirm={handleConfirmFreePost}
+            opportunityType="job"
+            opportunityTitle={formData.jobTitle}
+            remainingCount={postingQuota.remaining}
+            isSubmitting={isSubmitting}
+          />
+        </>
       )}
 
       <UnderReviewModal
