@@ -1,6 +1,8 @@
 import { z } from "zod";
 import ApiError from "../../../../utils/apiError.util.js";
 
+const OPTIONAL_DATE_REGEX = /^(\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))?$/;
+
 const masterDashboardQuerySchema = z.object({
   month: z
     .string()
@@ -15,11 +17,27 @@ const masterDashboardQuerySchema = z.object({
     .string()
     .trim()
     .regex(
-      /^(\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))?$/,
+      OPTIONAL_DATE_REGEX,
       "Invalid date format. Expected YYYY-MM-DD."
     )
     .optional()
     .default(""),
+  trafficStartDate: z
+    .string()
+    .trim()
+    .regex(
+      OPTIONAL_DATE_REGEX,
+      "Invalid trafficStartDate format. Expected YYYY-MM-DD."
+    )
+    .optional(),
+  trafficEndDate: z
+    .string()
+    .trim()
+    .regex(
+      OPTIONAL_DATE_REGEX,
+      "Invalid trafficEndDate format. Expected YYYY-MM-DD."
+    )
+    .optional(),
 });
 
 export const validateMasterDashboardQuery = (req, _res, next) => {
