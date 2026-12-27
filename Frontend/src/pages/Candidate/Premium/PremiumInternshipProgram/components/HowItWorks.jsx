@@ -1,14 +1,13 @@
 
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
+
 export default function HowItWorks({ programData }) {
   const formattedPrice =
     programData?.price != null
       ? `₹${Number(programData.price).toLocaleString("en-IN")}`
       : "₹10,000";
 
-  const selectionTimeline = Math.max(
-    Number(programData?.selectionTimeline) || 0,
-    100
-  );
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
 
   const steps = [
     {

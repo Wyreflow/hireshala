@@ -84,8 +84,9 @@ const ticketId = () => {
   return `#TK-${10000 + (n % 90000)}`;
 };
 
-const submittedAt = () => {
-  const date = new Date();
+const submittedAt = (value) => {
+  const parsed = value ? new Date(value) : new Date();
+  const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   return `${date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -256,13 +257,34 @@ export default function ContactSupport({ isOpen, onClose }) {
         return;
       }
 
-      toast.success(
-        response.message || "Support request submitted successfully."
-      );
+      const payloadRoot = response?.data || {};
+      const record =
+        (payloadRoot?.data && typeof payloadRoot.data === "object"
+          ? payloadRoot.data
+          : null) ||
+        (typeof payloadRoot === "object" ? payloadRoot : null) ||
+        response ||
+        {};
+      const resolvedTicketId =
+        record.ticketId ||
+        payloadRoot.ticketId ||
+        response?.ticketId ||
+        record.enquiryId ||
+        payloadRoot.enquiryId ||
+        response?.enquiryId ||
+        ticketId();
+      const successMessage =
+        (response?.message && response.message !== "Success"
+          ? response.message
+          : null) ||
+        payloadRoot?.message ||
+        "Support request submitted successfully.";
+
+      toast.success(successMessage);
 
       setTicket({
-        id: ticketId(),
-        at: submittedAt(),
+        id: resolvedTicketId,
+        at: submittedAt(record.createdAt || payloadRoot.createdAt),
       });
     } catch (error) {
       console.error("Support request submission failed:", error);
