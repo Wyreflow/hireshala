@@ -40,6 +40,14 @@ const STATUS_THEME = {
     soft: "bg-emerald-50 text-emerald-700",
     Icon: Check,
   },
+  ONBOARDED: {
+    edge: "from-emerald-500 to-teal-400",
+    badge: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    tile: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+    dot: "bg-emerald-500",
+    soft: "bg-emerald-50 text-emerald-700",
+    Icon: BadgeCheck,
+  },
   REJECTED: {
     edge: "from-rose-500 to-rose-300",
     badge: "bg-rose-50 text-rose-700 ring-rose-200",
@@ -64,6 +72,10 @@ const HEADLINES = {
   COMPLETED: {
     title: "Your program payment is complete",
     text: "Every step of your registration has been completed.",
+  },
+  ONBOARDED: {
+    title: "You have been onboarded",
+    text: "Your Corporate Launchpad enrollment is now onboarded.",
   },
   REJECTED: {
     title: "Your registration was not approved",
