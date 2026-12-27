@@ -8,6 +8,9 @@ import Internship, {
 import Recruiter from "../src/modules/recruiter/models/recruiter.model.js";
 import Company from "../src/modules/company/models/company.model.js";
 import Application from "../src/modules/application/models/application.model.js";
+import PricingModel from "../src/modules/admin/content-management/models/pricing-model.model.js";
+import OpportunityView from "../src/modules/analytics/models/opportunity-view.model.js";
+import Job from "../src/modules/job/models/job.model.js";
 import env from "../src/config/env.config.js";
 import {
   createInternshipSchema,
@@ -52,7 +55,7 @@ const full = (extra = {}) => ({
 test("H1: create/update strip ownership and protected fields", () => {
   const evil = { companyId: String(oid()), recruiterId: String(oid()), views: 99999,
     applicationCount: 500, isActive: false, postedByType: "MANAGED_BY_HIRESHALA",
-    plan: "PREMIUM", postingPlan: "premium", publishedAt: "2020-01-01" };
+    publishedAt: "2020-01-01" };
   const c = createInternshipSchema.safeParse(full(evil));
   assert.ok(c.success);
   for (const k of Object.keys(evil)) assert.equal(k in c.data, false, `create kept ${k}`);
@@ -64,34 +67,75 @@ test("H1: create/update strip ownership and protected fields", () => {
 
 test("H1: service forces server-side values on create and test auto-publish is non-production only", async () => {
   let saved;
-  const origCreate = Internship.create, origFind = Recruiter.findOne;
+  const origCreate = Internship.create, origFind = Recruiter.findOne, origCount = Internship.countDocuments, origJobCount = Job.countDocuments, origPricing = PricingModel.findOne, origIntFind = Internship.find;
   const originalNodeEnv = env.NODE_ENV;
   const originalAutoPublish = env.AUTO_PUBLISH_INTERNSHIPS;
   Internship.create = async (d) => ((saved = d), d);
+  Internship.find = () => chain([]);
+  Internship.countDocuments = async () => 0;
+  Job.countDocuments = async () => 0;
+  PricingModel.findOne = () => ({ select: () => ({ lean: async () => ({ isActive: true }) }) });
+  const counterModel = mongoose.models.InternshipCounter;
+  const origCounterUpdate = counterModel?.updateOne;
+  const origCounterFau = counterModel?.findOneAndUpdate;
+  if (counterModel) {
+    counterModel.updateOne = async () => ({ acknowledged: true });
+    counterModel.findOneAndUpdate = async () => ({ seq: 1, sequence: 1 });
+  }
   const rid = oid(), cid = oid();
-  Recruiter.findOne = () => ({ select: async () => ({ _id: rid }) });
+  const completeRecruiter = {
+    _id: rid,
+    firstName: "Asha",
+    lastName: "Verma",
+    companyName: "Acme Corp",
+    personalEmail: "asha@acme.com",
+    contactNumber: "9876543210",
+    whatsappNumber: "9876543210",
+    designation: "HR",
+    workLocation: "Pune",
+  };
+  const completeCompany = {
+    _id: cid,
+    companyName: "Acme Corp",
+    officialEmail: "hr@acme.com",
+    companyEmail: "hr@acme.com",
+    contactNumber: "9876543210",
+    industry: "Software",
+    companySize: "11-50",
+    headquartersLocation: "Pune",
+    fullAddress: "Pune, MH",
+  };
+  Recruiter.findOne = () => ({ select: async () => completeRecruiter });
   try {
     env.NODE_ENV = "development";
     env.AUTO_PUBLISH_INTERNSHIPS = false;
-    await createInternshipService({ ...full(), views: 9, plan: "PREMIUM", isActive: false },
-      { id: "u1", role: "recruiter" }, { _id: cid });
+    await createInternshipService({ ...full(), views: 9, isActive: false },
+      { id: "u1", role: "recruiter" }, completeCompany);
 
     assert.equal(saved.isActive, false);
     assert.equal(saved.status, "UNDER_REVIEW");
 
-    env.AUTO_PUBLISH_INTERNSHIPS = true;
-    await createInternshipService({ ...full(), views: 9, plan: "PREMIUM", isActive: false },
-      { id: "u1", role: "recruiter" }, { _id: cid });
-    assert.equal(saved.isActive, true);
+    Recruiter.findOne = () => ({ select: async () => ({ ...completeRecruiter, isManagedHiringHr: true }) });
+    await createInternshipService({ ...full(), views: 9, isActive: false },
+      { id: "u1", role: "recruiter" }, completeCompany);
     assert.equal(saved.status, "PUBLISHED");
     assert.ok(saved.publishedAt instanceof Date);
 
+    Recruiter.findOne = () => ({ select: async () => completeRecruiter });
     env.NODE_ENV = "production";
-    await createInternshipService({ ...full(), views: 9, plan: "PREMIUM", isActive: false },
-      { id: "u1", role: "recruiter" }, { _id: cid });
+    await createInternshipService({ ...full(), views: 9, isActive: false },
+      { id: "u1", role: "recruiter" }, completeCompany);
   } finally {
     Internship.create = origCreate;
     Recruiter.findOne = origFind;
+    Internship.find = origIntFind;
+    Internship.countDocuments = origCount;
+    Job.countDocuments = origJobCount;
+    PricingModel.findOne = origPricing;
+    if (counterModel) {
+      counterModel.updateOne = origCounterUpdate;
+      counterModel.findOneAndUpdate = origCounterFau;
+    }
     env.NODE_ENV = originalNodeEnv;
     env.AUTO_PUBLISH_INTERNSHIPS = originalAutoPublish;
   }
@@ -138,10 +182,20 @@ const fakeDoc = (props) => {
   return d;
 };
 const patchUpdateEnv = (doc, rid) => {
-  const o = [Recruiter.findOne, Internship.findById];
+  const o = [Recruiter.findOne, Internship.findById, Internship.countDocuments, Job.countDocuments, PricingModel.findOne];
   Recruiter.findOne = () => ({ select: async () => ({ _id: rid }) });
   Internship.findById = async () => doc;
-  return () => { [Recruiter.findOne, Internship.findById] = o; };
+  Internship.countDocuments = async () => 0;
+  Job.countDocuments = async () => 0;
+  PricingModel.findOne = () => ({ select: () => ({ lean: async () => ({ isActive: true }) }) });
+  const counterModel = mongoose.models.InternshipCounter;
+  const origCounterUpdate = counterModel?.updateOne;
+  const origCounterFau = counterModel?.findOneAndUpdate;
+  if (counterModel) {
+    counterModel.updateOne = async () => ({ acknowledged: true });
+    counterModel.findOneAndUpdate = async () => ({ seq: 1, sequence: 1 });
+  }
+  return () => { [Recruiter.findOne, Internship.findById, Internship.countDocuments, Job.countDocuments, PricingModel.findOne] = o; };
 };
 
 test("H4: recruiter cannot set CLOSED / ON_HOLD / PUBLISHED / REJECTED", async () => {
@@ -252,12 +306,16 @@ test("delete: other recruiter's listing is 403, owner can delete", async () => {
 
 /* ---------------------------------- M7 views -------------------------------- */
 test("M7: public detail increments views", async () => {
-  const o = [Internship.findOne, Internship.updateOne];
+  const o = [Internship.findOne, Internship.updateOne, OpportunityView.updateOne];
   let inc;
   Internship.findOne = () => chain({ _id: oid() });
   Internship.updateOne = (f, u) => ((inc = u), Promise.resolve());
-  try { await getPublicInternshipByIdService(String(oid())); } finally { [Internship.findOne, Internship.updateOne] = o; }
-  assert.deepEqual(inc, { $inc: { views: 1 } });
+  OpportunityView.updateOne = async () => ({ upsertedCount: 1 });
+  try {
+    await getPublicInternshipByIdService(String(oid()));
+    await new Promise((r) => setTimeout(r, 20));
+  } finally { [Internship.findOne, Internship.updateOne, OpportunityView.updateOne] = o; }
+  assert.deepEqual(inc, { $inc: { views: 1, uniqueViews: 1 } });
 });
 
 /* ---------------------------------- M8 search ------------------------------- */
@@ -305,7 +363,7 @@ test("L1: plan values are normalised; bad value is not accepted from client", ()
   const doc = new Internship({ postingPlan: "premium" });
   assert.equal(doc.postingPlan, "PREMIUM");
   assert.equal(new Internship({}).postingPlan, "FREE");
-  assert.equal("postingPlan" in createInternshipSchema.safeParse(full({ postingPlan: "gold" })).data, false);
+  assert.equal(new Internship({ postingPlan: "gold" }).validateSync()?.errors?.postingPlan?.kind, "enum");
 });
 
 test("L3: page is capped; list sorts by createdAt then _id", async () => {

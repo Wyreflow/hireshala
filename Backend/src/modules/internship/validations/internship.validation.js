@@ -90,6 +90,17 @@ export const internshipIdParamSchema = z.object({
 /*                              Base Schema                                   */
 /* -------------------------------------------------------------------------- */
 
+const preferredQualificationSchema = z.preprocess(
+  (val) =>
+    Array.isArray(val)
+      ? val
+          .map((item) => (typeof item === "string" ? item.trim() : ""))
+          .filter(Boolean)
+          .join("\n")
+      : val,
+  z.string().trim().max(4000).optional(),
+);
+
 const internshipBaseSchema = z
   .object({
     title: z
@@ -141,7 +152,7 @@ const internshipBaseSchema = z
       .min(3, "Requirements must be at least 3 characters")
       .max(4000),
 
-    preferredQualification: z.string().trim().max(4000).optional().default(""),
+    preferredQualification: preferredQualificationSchema.default(""),
 
     eligibility: z
       .string()
@@ -404,12 +415,12 @@ export const updateInternshipSchema = z
       .partial()
       .extend({
         status: z.literal(INTERNSHIP_STATUS.DRAFT),
-        preferredQualification: z.string().trim().max(4000).optional(),
+        preferredQualification: preferredQualificationSchema,
       }),
     internshipBaseSchema
       .partial()
       .extend({
-        preferredQualification: z.string().trim().max(4000).optional(),
+        preferredQualification: preferredQualificationSchema,
       }),
   ]))
   .refine(
