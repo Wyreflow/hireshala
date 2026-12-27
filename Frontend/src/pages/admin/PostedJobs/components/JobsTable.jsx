@@ -7,8 +7,7 @@ import JobApplicationsModal from './JobApplicationsModal';
 import {
   CommonPagination,
   DateRangePickerPopover,
-  ViewButton,
-  ApplicationsCountButton,
+  OpportunityMetricsCells,
   AdminSelect,
   AdminSearchBar,
   ExportButton,
@@ -21,6 +20,7 @@ import { OpportunityPostTypeBadge } from '../../../../components/admin/common/Op
 import {
   buildOpportunityCsvHeaders,
   buildOpportunityTableColumns,
+  filterOpportunityTableColumns,
   exportOpportunityCsv,
   formatOpenings,
   resolvePostType,
@@ -103,9 +103,7 @@ export default function JobsTable({
   showApplications = true,
 }) {
   const dataSource = jobs;
-  const visibleColumns = showApplications
-    ? JOB_TABLE_COLUMNS
-    : JOB_TABLE_COLUMNS.filter((col) => col.key !== 'applications');
+  const visibleColumns = filterOpportunityTableColumns(JOB_TABLE_COLUMNS, showApplications);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
@@ -600,7 +598,6 @@ export default function JobsTable({
                   : (item.location || 'Remote');
                 const postedDate = item.postedDate || '28 Oct 2026';
                 const rawStatus = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
-                const activity = getJobActivity(item);
 
                 return (
                   <tr
@@ -681,23 +678,8 @@ export default function JobsTable({
                       {getStatusBadge(rawStatus)}
                     </td>
 
-                    {/* 14. APPLICATIONS / ACTIVITY */}
-                    {showApplications && (
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                        <ApplicationsCountButton
-                          total={activity.totalApplications ?? 0}
-                          onClick={() => handleOpenApplicationsModal(item)}
-                        />
-                      </td>
-                    )}
-
-                    {/* 15. ACTION */}
-                    <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-                      <ViewButton
-                        onClick={() => handleOpenViewModal(item)}
-                        label="View"
-                      />
-                    </td>
+                    {/* 14. APPLICATIONS / ACTIVITY, TOTAL VIEWS & ACTION */}
+                    <OpportunityMetricsCells show={showApplications} item={item} onOpenApplications={handleOpenApplicationsModal} onView={handleOpenViewModal} />
                   </tr>
                 );
               })

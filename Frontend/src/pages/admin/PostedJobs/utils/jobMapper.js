@@ -111,6 +111,7 @@ export const mapBackendJob = (job) => {
     deadline: toDateOnly(job.applicationEndDate),
     rawApplicationEndDate: job.applicationEndDate || null,
     application: job.applicationCount ?? job.application ?? 0,
+    views: Number(job.views ?? 0),
     ...(job.activity ? { activity: job.activity } : {}),
     status: toUiJobStatus(job.status),
     recheckReason: job.recheckReason || "",

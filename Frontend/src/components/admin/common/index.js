@@ -10,6 +10,7 @@ export { default as StatusFilterDropdown } from "./StatusFilterDropdown.jsx";
 export { default as ViewButton } from "./ViewButton.jsx";
 export { default as ExportButton } from "./ExportButton.jsx";
 export { default as ApplicationsCountButton } from "./ApplicationsCountButton.jsx";
+export { default as OpportunityMetricsCells } from "./OpportunityMetricsCells.jsx";
 export { default as EmptyTableRow } from "./EmptyTableRow.jsx";
 export { default as OpportunityTableHead } from "./OpportunityTableHead.jsx";
 
