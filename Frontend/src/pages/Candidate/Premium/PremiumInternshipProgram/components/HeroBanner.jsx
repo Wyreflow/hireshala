@@ -1,4 +1,5 @@
 import { ArrowRight, Users, Check, CircleDot, Building2, User } from "lucide-react";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
 export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
   const formattedPrice =
@@ -7,10 +8,7 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
       : "₹10,000";
 
   const programName = programData?.name || "Internship Program";
-  const selectionTimeline = Math.max(
-    Number(programData?.selectionTimeline) || 0,
-    100
-  );
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
   const isAvailable = programData ? programData.isActive !== false : true;
   return (
     <div className="w-full">

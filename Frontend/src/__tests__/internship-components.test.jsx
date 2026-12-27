@@ -22,6 +22,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import AssuranceBanner from "../pages/Candidate/Premium/PremiumInternshipProgram/components/AssuranceBanner";
 import EnrollmentBar from "../pages/Candidate/Premium/PremiumInternshipProgram/components/EnrollmentBar";
+import FaqSection from "../pages/Candidate/Premium/PremiumInternshipProgram/components/FaqSection";
 import HeroBanner from "../pages/Candidate/Premium/PremiumInternshipProgram/components/HeroBanner";
 import HowItWorks from "../pages/Candidate/Premium/PremiumInternshipProgram/components/HowItWorks";
 
@@ -220,6 +221,27 @@ describe("Internship presentational components", () => {
     expect(
       screen.getAllByText("View Enrollment Notice").length
     ).toBeGreaterThan(0);
+  });
+
+  it("uses the exact selectionTimeline from programData without clamping values below 100", () => {
+    const customProgram = { ...data, selectionTimeline: 45 };
+
+    render(
+      <MemoryRouter>
+        <HeroBanner onEnroll={vi.fn()} onHowItWorks={vi.fn()} programData={customProgram} />
+        <HowItWorks programData={customProgram} />
+        <AssuranceBanner programData={customProgram} />
+        <FaqSection programData={customProgram} />
+        <EnrollmentModal isOpen={true} onClose={vi.fn()} programData={customProgram} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getAllByText(/45-Day Selection Guarantee/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("45-Day Guarantee")).toBeInTheDocument();
+    expect(screen.getByText(/Selection Within 45 Days/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Your 45-Day Internship Assurance/i })).toBeInTheDocument();
+    expect(screen.getByText(/What is the 45-day guarantee\?/i)).toBeInTheDocument();
+    expect(screen.queryByText(/100-Day/i)).not.toBeInTheDocument();
   });
 });
 

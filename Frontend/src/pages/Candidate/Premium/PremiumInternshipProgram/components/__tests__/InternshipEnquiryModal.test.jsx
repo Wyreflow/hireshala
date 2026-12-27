@@ -365,5 +365,22 @@ describe("InternshipEnquiryModal Component", () => {
         expect(onClose).toHaveBeenCalledTimes(2);
       }
     });
+
+    it("renders selection guarantee enquiry option matching programData.selectionTimeline", () => {
+      render(
+        <InternshipEnquiryModal
+          isOpen={true}
+          onClose={vi.fn()}
+          programData={{ selectionTimeline: 45 }}
+        />
+      );
+
+      expect(
+        screen.getByRole("option", { name: "45-Day Selection Guarantee" })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("option", { name: "100-Day Selection Guarantee" })
+      ).not.toBeInTheDocument();
+    });
   });
 });

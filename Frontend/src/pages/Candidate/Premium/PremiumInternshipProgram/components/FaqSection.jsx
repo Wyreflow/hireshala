@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { Plus, Minus } from "lucide-react";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
 export default function FaqSection({ programData }) {
-  const selectionTimeline = Math.max(
-    Number(programData?.selectionTimeline) || 0,
-    100
-  );
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
   const faqs = [
     {
       id: 1,

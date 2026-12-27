@@ -16,6 +16,7 @@ import {
   usePurchaseProfileGate,
 } from "../../../../../hooks/usePurchaseProfileGate";
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
 const CANDIDATE_TYPES = [
   "Student",
@@ -113,10 +114,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
-  const selectionTimeline = Math.max(
-    Number(programData?.selectionTimeline) || 0,
-    100
-  );
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
   const profiles = useMemo(() => readProfiles(programData), [programData]);
   const selectedProfile = profiles.find((profile) => profile.name === form.profile);
   const profileFullName =

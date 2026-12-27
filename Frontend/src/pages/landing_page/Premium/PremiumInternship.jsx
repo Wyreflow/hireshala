@@ -1,6 +1,7 @@
 import  { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useProgramPricing from "../../../hooks/useProgramPricing";
+import { resolveSelectionTimelineDays } from "../../Candidate/Premium/PremiumInternshipProgram/utils/selectionTimeline";
 
 
 import goldenHat from "../../../assets/icons/golden-hat.svg";
@@ -43,9 +44,9 @@ const INTERNSHIP_FEATURES = [
   },
 ];
 
-const PRICING_BENEFITS = [
+const getPricingBenefits = (selectionTimeline) => [
   "Select the domains as per your interest",
-  "100% refund if not placed within 100 days",
+  `100% refund if not placed within ${selectionTimeline} days`,
   "Industry relevant work",
   "Verified Partnered companies",
 ];
@@ -77,6 +78,8 @@ const PremiumInternship = () => {
   const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { internshipProgram } = useProgramPricing();
+  const selectionTimeline = resolveSelectionTimelineDays(internshipProgram);
+  const pricingBenefits = getPricingBenefits(selectionTimeline);
 
   const internshipPrice = internshipProgram?.price != null
     ? `₹${Number(internshipProgram.price).toLocaleString("en-IN")}`
@@ -143,7 +146,7 @@ const PremiumInternship = () => {
             increasing your chances of securing an{" "}
             <span className="text-[#0049C5]">
               internship<br className="hidden md:inline" />
-              opportunity within 100 days.
+              opportunity within {selectionTimeline} days.
             </span>
           </>
         }
@@ -157,7 +160,7 @@ const PremiumInternship = () => {
         sectionTitle="UNLOCK YOUR FUTURE"
         priceLabel="PREMIUM ACCESS"
         priceValue={internshipPrice}
-        features={PRICING_BENEFITS}
+        features={pricingBenefits}
         ctaText="Explore More"
         ctaOnClick={handleExploreClick}
       />
