@@ -829,7 +829,7 @@ export const deleteLaunchpadOfflinePayment = async (
 // internship
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const MIN_SELECTION_TIMELINE_DAYS = 100;
+const DEFAULT_SELECTION_TIMELINE_DAYS = 100;
 const IST_TIMEZONE = "Asia/Kolkata";
 const istDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: IST_TIMEZONE,
@@ -943,10 +943,8 @@ const resolveTimeCycleFields = (enrollment, paymentTimestamp, referenceNow) => {
   const recordedDurationDays = parseValidDurationDays(
     enrollment?.enrolledDurationDays
   );
-  const enrolledDurationDays = Math.max(
-    recordedDurationDays || MIN_SELECTION_TIMELINE_DAYS,
-    MIN_SELECTION_TIMELINE_DAYS
-  );
+  const enrolledDurationDays =
+    recordedDurationDays || DEFAULT_SELECTION_TIMELINE_DAYS;
   const startTimestamp =
     paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
   const computedCycle = startTimestamp
@@ -1612,8 +1610,7 @@ export const reconcileEnrollmentsService = async ({
       } else {
         const result = await ensureEnrollmentAtomic(
           candidateId,
-          applicationId,
-          { enrolledDurationDays: MIN_SELECTION_TIMELINE_DAYS }
+          applicationId
         );
 
         if (result.linkStatus === "CREATED") {

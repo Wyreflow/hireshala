@@ -809,7 +809,7 @@ test("Time Cycle Snapshot: InternshipEnrollment validates enrolledDurationDays s
   }
 });
 
-test("Time Cycle Snapshot: enforces the 100-day minimum and preserves existing snapshots across pricing changes", async () => {
+test("Time Cycle Snapshot: captures configured timeline and preserves existing snapshots across pricing changes", async () => {
   const origPricingFindOne = PricingModel.findOne;
   const origFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
 
@@ -853,24 +853,24 @@ test("Time Cycle Snapshot: enforces the 100-day minimum and preserves existing s
       return { value: { ...created }, lastErrorObject: { updatedExisting: false, upserted: created._id } };
     };
 
-    // New enrollments use the minimum 100-day guarantee even if admin data is stale.
+    // New enrollments capture the admin-configured timeline without clamping to 100.
     const firstResult = await ensureEnrollmentAtomic(studentA);
     assert.equal(firstResult.linkStatus, "CREATED");
-    assert.equal(firstResult.enrollment.enrolledDurationDays, 100);
+    assert.equal(firstResult.enrollment.enrolledDurationDays, 65);
 
-    // Admin increases the configured timeline; existing enrollment snapshots are not shortened.
+    // Admin increases the configured timeline; existing enrollment snapshots stay unchanged.
     configuredTimeline = 100;
 
-    // Repeated ensure/link for Student A preserves its 100-day snapshot.
+    // Repeated ensure/link for Student A preserves its 65-day snapshot.
     const linkResult = await ensureEnrollmentAtomic(studentA, appA);
     assert.equal(linkResult.linkStatus, "LINKED");
-    assert.equal(store.get(String(studentA)).enrolledDurationDays, 100);
+    assert.equal(store.get(String(studentA)).enrolledDurationDays, 65);
 
     // 3. New Student B enrolls after change and receives 100-day snapshot
     const secondResult = await ensureEnrollmentAtomic(studentB);
     assert.equal(secondResult.linkStatus, "CREATED");
     assert.equal(secondResult.enrollment.enrolledDurationDays, 100);
-    assert.equal(store.get(String(studentA)).enrolledDurationDays, 100);
+    assert.equal(store.get(String(studentA)).enrolledDurationDays, 65);
   } finally {
     PricingModel.findOne = origPricingFindOne;
     InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;
