@@ -12,6 +12,7 @@ const SORTABLE_COLUMNS = [
   { key: "timeCycle", label: "Time Cycle" },
   { key: "selectedProfile", label: "Profile Name" },
   { key: "qualification", label: "Qualification" },
+  { key: "joiningDate", label: "Joining Date" },
   { key: "internshipEndDate", label: "Internship End Date" },
   { key: "internshipDuration", label: "Internship Duration (Days Left)" },
   { key: "status", label: "Status" },
@@ -55,20 +56,22 @@ const STATUS_BADGE_MAP = {
   },
 };
 
-const STATUS_LABEL_TO_KEY = Object.entries(STATUS_BADGE_MAP).reduce(
-  (acc, [key, cfg]) => {
-    acc[cfg.label.toUpperCase()] = key;
-    return acc;
-  },
-  {}
-);
+const STATUS_ALIASES = {
+  "ONGOING INTERNSHIP": "ONGOING",
+  "RUNNING INTERNSHIP": "RUNNING",
+  "ACCEPTED / ONBOARDING PENDING": "SELECTED",
+  "PAYMENT COMPLETED / UNDER REVIEW": "PENDING",
+  "REJECTED / REFUND PENDING": "REJECTED",
+  "INTERNSHIP CLOSED": "COMPLETED",
+  REFUNDED: "REFUND",
+};
 
 const resolveStatusConfig = (status) => {
   const normalized = String(status || "").trim().toUpperCase();
   if (!normalized) return null;
   if (STATUS_BADGE_MAP[normalized]) return STATUS_BADGE_MAP[normalized];
-  const mappedKey = STATUS_LABEL_TO_KEY[normalized];
-  return mappedKey ? STATUS_BADGE_MAP[mappedKey] : null;
+  const aliasKey = STATUS_ALIASES[normalized];
+  return aliasKey ? STATUS_BADGE_MAP[aliasKey] : null;
 };
 
 const parseLocalDateMidnight = (value) => {
@@ -93,12 +96,25 @@ const formatTableDate = (value) => {
       timeZone: "UTC",
     });
   }
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      });
+    }
+  }
   return value;
 };
 
 const getInternshipDurationDisplay = (row) => {
   if (row.internshipDuration) return row.internshipDuration;
-  if (String(row.status || "").toUpperCase() === "COMPLETED") return "Completed";
+  if (resolveStatusConfig(row.status)?.label === "Internship Closed") {
+    return "Completed";
+  }
 
   const now = new Date();
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -275,6 +291,11 @@ export default function EnrollInternshipTable({
           {/* QUALIFICATION */}
           <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
             {row.qualification || row.course || "—"}
+          </td>
+
+          {/* JOINING DATE */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {formatTableDate(row.internshipStartDate || row.joiningDate)}
           </td>
 
           {/* INTERNSHIP END DATE */}

@@ -67,11 +67,15 @@ export async function getInternshipEnrollmentProfile(enrollmentId) {
  * @param {string} enrollmentId - MongoDB _id of the InternshipEnrollment
  * @param {string} status - One of PENDING, SELECTED, REFUND, ONGOING, RUNNING, COMPLETED
  */
-export async function updateInternshipEnrollmentStatus(enrollmentId, status) {
+export async function updateInternshipEnrollmentStatus(
+  enrollmentId,
+  status,
+  extraData = {}
+) {
   try {
     const response = await PrivateApi.patch(
       `/admin/enrollment-management/internships/${enrollmentId}/status`,
-      { status: String(status).toUpperCase() },
+      { status: String(status).toUpperCase(), ...extraData },
       { skipToast: true }
     );
     return ApiResponseMessage.success(response.data);
