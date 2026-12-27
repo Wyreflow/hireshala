@@ -102,6 +102,11 @@ export const buildOpportunityTableColumns = ({
   });
 };
 
+export const filterOpportunityTableColumns = (columns, showApplications = true) =>
+  showApplications
+    ? columns
+    : columns.filter((col) => col.key !== "applications" && col.key !== "views");
+
 /**
  * Shared CSV export workflow for admin job and internship tables.
  */

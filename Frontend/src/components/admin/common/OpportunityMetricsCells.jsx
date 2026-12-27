@@ -2,10 +2,12 @@ import { Eye } from "lucide-react";
 import ApplicationsCountButton from "./ApplicationsCountButton";
 
 export default function OpportunityMetricsCells({
+  show = true,
   totalApplications = 0,
   totalViews = 0,
   onOpenApplications,
 }) {
+  if (!show) return null;
   return (
     <>
       <td className="px-3 py-2.5 text-center whitespace-nowrap">

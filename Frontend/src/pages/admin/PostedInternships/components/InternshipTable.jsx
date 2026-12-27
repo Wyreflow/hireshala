@@ -20,6 +20,7 @@ import {
   exportOpportunityCsv,
   buildOpportunityCsvHeaders,
   buildOpportunityTableColumns,
+  filterOpportunityTableColumns,
   resolveRecruiterDisplay,
 } from '../../../../utils/helper/adminMapperUtils';
 import EmptyTableRow from '../../../../components/admin/common/EmptyTableRow';
@@ -76,9 +77,7 @@ export default function InternshipTable({
   allowRecheck = true,
   showApplications = true,
 }) {
-  const visibleColumns = showApplications
-    ? INTERNSHIP_TABLE_COLUMNS
-    : INTERNSHIP_TABLE_COLUMNS.filter((col) => col.key !== 'applications' && col.key !== 'views');
+  const visibleColumns = filterOpportunityTableColumns(INTERNSHIP_TABLE_COLUMNS, showApplications);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
   const [workModeFilter, setWorkModeFilter] = useState('All work modes');
@@ -623,13 +622,12 @@ export default function InternshipTable({
                     </td>
 
                     {/* 14. APPLICATIONS / ACTIVITY & TOTAL VIEWS */}
-                    {showApplications && (
-                      <OpportunityMetricsCells
-                        totalApplications={item.application ?? item.activity?.totalApplications ?? 0}
-                        totalViews={item.views ?? 0}
-                        onOpenApplications={() => handleOpenApplicationsModal(item)}
-                      />
-                    )}
+                    <OpportunityMetricsCells
+                      show={showApplications}
+                      totalApplications={item.application ?? item.activity?.totalApplications ?? 0}
+                      totalViews={item.views ?? 0}
+                      onOpenApplications={() => handleOpenApplicationsModal(item)}
+                    />
 
                     {/* 15. ACTION */}
                     <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">

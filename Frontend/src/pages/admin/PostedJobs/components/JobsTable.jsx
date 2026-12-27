@@ -21,6 +21,7 @@ import { OpportunityPostTypeBadge } from '../../../../components/admin/common/Op
 import {
   buildOpportunityCsvHeaders,
   buildOpportunityTableColumns,
+  filterOpportunityTableColumns,
   exportOpportunityCsv,
   formatOpenings,
   resolvePostType,
@@ -103,9 +104,7 @@ export default function JobsTable({
   showApplications = true,
 }) {
   const dataSource = jobs;
-  const visibleColumns = showApplications
-    ? JOB_TABLE_COLUMNS
-    : JOB_TABLE_COLUMNS.filter((col) => col.key !== 'applications' && col.key !== 'views');
+  const visibleColumns = filterOpportunityTableColumns(JOB_TABLE_COLUMNS, showApplications);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
@@ -682,13 +681,12 @@ export default function JobsTable({
                     </td>
 
                     {/* 14. APPLICATIONS / ACTIVITY & TOTAL VIEWS */}
-                    {showApplications && (
-                      <OpportunityMetricsCells
-                        totalApplications={activity.totalApplications ?? 0}
-                        totalViews={item.views ?? 0}
-                        onOpenApplications={() => handleOpenApplicationsModal(item)}
-                      />
-                    )}
+                    <OpportunityMetricsCells
+                      show={showApplications}
+                      totalApplications={activity.totalApplications ?? 0}
+                      totalViews={item.views ?? 0}
+                      onOpenApplications={() => handleOpenApplicationsModal(item)}
+                    />
 
                     {/* 15. ACTION */}
                     <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
