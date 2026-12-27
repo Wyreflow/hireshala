@@ -94,12 +94,18 @@ export const buildOpportunityTableColumns = ({
     "datePosted|Date Posted|text-left min-w-[105px] whitespace-nowrap",
     "status|Status|text-center min-w-[110px] whitespace-nowrap",
     "applications|Applications|text-center min-w-[110px] whitespace-nowrap",
+    "views|Total Views|text-center min-w-[100px] whitespace-nowrap",
   ];
   return specs.map((spec) => {
     const [key, label, layout] = spec.split("|");
     return { key, label, className: `px-3 py-3 ${layout}` };
   });
 };
+
+export const filterOpportunityTableColumns = (columns, showApplications = true) =>
+  showApplications
+    ? columns
+    : columns.filter((col) => col.key !== "applications" && col.key !== "views");
 
 /**
  * Shared CSV export workflow for admin job and internship tables.

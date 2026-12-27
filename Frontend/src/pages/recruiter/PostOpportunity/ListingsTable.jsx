@@ -811,18 +811,13 @@ const ListingsTable = ({
 
                       {/* VIEWS */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-center">
-                        <div
-                          className="inline-flex flex-col items-center justify-center leading-tight"
-                          title="Total Views & Unique Candidates"
+                        <span
+                          className="h-6 px-2.5 bg-slate-50 text-slate-700 font-semibold text-xs rounded-md inline-flex items-center gap-1.5 border border-slate-200/70 tabular-nums"
+                          title="Total Views"
                         >
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 tabular-nums">
-                            <Eye className="size-3.5 text-[#2563EB]/80 shrink-0" />
-                            <span>{item.views || 0}</span>
-                          </span>
-                          <span className="mt-0.5 text-[10.5px] font-medium text-slate-400 tabular-nums">
-                            {item.uniqueViews || 0} unique
-                          </span>
-                        </div>
+                          <Eye className="size-3.5 text-[#2563EB]/80 shrink-0" />
+                          <span>{item.views || 0}</span>
+                        </span>
                       </td>
 
                       {/* POSTED ON */}

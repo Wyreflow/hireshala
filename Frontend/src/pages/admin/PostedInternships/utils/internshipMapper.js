@@ -100,6 +100,7 @@ export const mapBackendInternship = (internship) => {
     applicationEndDate: toDateOnly(internship.applicationDeadline),
     rawApplicationDeadline: internship.applicationDeadline || null,
     application: internship.applicationCount ?? 0,
+    views: Number(internship.views ?? 0),
     status: toUiInternshipStatus(internship.status),
     recheckReason: internship.recheckReason || "",
     rejectionReason: internship.rejectionReason || "",
