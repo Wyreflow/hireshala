@@ -41,6 +41,7 @@ const sampleJobs = [
   {
     _id: "6b218987e9717486c8809784",
     title: "Frontend Developer",
+    postedByType: "MANAGED_BY_HIRESHALA",
     postingPlan: "PREMIUM",
     status: "CLOSED",
     createdAt: thisMonthDate,
@@ -68,6 +69,18 @@ const sampleJobs = [
     createdAt: thisMonthDate,
     recruiterId: { _id: "rec-3", firstName: "Free", lastName: "User" },
     companyId: { organizationName: "FreeCo" },
+  },
+  {
+    _id: "paid-standard-job",
+    title: "Paid Standard Job",
+    isManaged: false,
+    postedByType: "COMPANY",
+    postingPlan: "PREMIUM",
+    plan: "PREMIUM",
+    status: "PUBLISHED",
+    createdAt: thisMonthDate,
+    recruiterId: { _id: "rec-4", firstName: "Paid", lastName: "User" },
+    companyId: { organizationName: "PaidCo" },
   },
 ];
 

@@ -45,8 +45,6 @@ export const buildPremiumOpportunityMongoFilter = (managedRecruiterIds = []) => 
     { badge: "Managed by Hireshala" },
     { postedByType: JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
     { postedByType: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
-    { postingPlan: { $regex: /^PREMIUM$/i } },
-    { plan: { $regex: /^PREMIUM$/i } },
   ];
   if (Array.isArray(managedRecruiterIds) && managedRecruiterIds.length > 0) {
     orClauses.push({ recruiterId: { $in: managedRecruiterIds } });
