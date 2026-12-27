@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Eye, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ViewInternshipModal from './ViewInternshipModal';
 import { useRouteModalId } from '../../../../components/admin/common/useRouteModalId';
@@ -8,7 +8,7 @@ import {
   CommonPagination,
   DateRangePickerPopover,
   ViewButton,
-  ApplicationsCountButton,
+  OpportunityMetricsCells,
   AdminSelect,
   AdminSearchBar,
   ExportButton,
@@ -622,25 +622,13 @@ export default function InternshipTable({
                       {getStatusBadge(item.status)}
                     </td>
 
-                    {/* 14. APPLICATIONS / ACTIVITY */}
+                    {/* 14. APPLICATIONS / ACTIVITY & TOTAL VIEWS */}
                     {showApplications && (
-                      <>
-                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                          <ApplicationsCountButton
-                            total={item.application ?? item.activity?.totalApplications ?? 0}
-                            onClick={() => handleOpenApplicationsModal(item)}
-                          />
-                        </td>
-                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                          <span
-                            title="Total Views"
-                            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-200/80 bg-slate-50/90 px-2.5 py-1 text-[12px] font-medium text-slate-700 tabular-nums"
-                          >
-                            <Eye className="size-3.5 text-[#2563EB]/80 shrink-0" />
-                            <span>{item.views ?? 0}</span>
-                          </span>
-                        </td>
-                      </>
+                      <OpportunityMetricsCells
+                        totalApplications={item.application ?? item.activity?.totalApplications ?? 0}
+                        totalViews={item.views ?? 0}
+                        onOpenApplications={() => handleOpenApplicationsModal(item)}
+                      />
                     )}
 
                     {/* 15. ACTION */}
