@@ -11,17 +11,37 @@ export default function EnrollFilterTabs({
 
   const tabs = [
     { id: "All", label: "All", count: formatCount(counts.All) },
-    { id: "Selected", label: "Selected", count: formatCount(counts.Selected) },
-    { id: "Pending", label: "Pending", count: formatCount(counts.Pending) },
-    { id: "Ongoing", label: "Ongoing", count: formatCount(counts.Ongoing) },
-    { id: "Running", label: "Running", count: formatCount(counts.Running) },
-    { id: "Completed", label: "Completed", count: formatCount(counts.Completed) },
-    { id: "Refund", label: "Refund", count: formatCount(counts.Refund) },
+    {
+      id: "Pending",
+      label: "Payment Completed / Under Review",
+      count: formatCount(counts.Pending),
+    },
+    {
+      id: "Selected",
+      label: "Accepted / Onboarding Pending",
+      count: formatCount(counts.Selected),
+    },
+    {
+      id: "Ongoing",
+      label: "Ongoing Internship",
+      count: formatCount(counts.Ongoing),
+    },
+    {
+      id: "Completed",
+      label: "Internship Closed",
+      count: formatCount(counts.Completed),
+    },
+    {
+      id: "Rejected",
+      label: "Rejected / Refund Pending",
+      count: formatCount(counts.Rejected ?? counts.Running),
+    },
+    { id: "Refund", label: "Refunded", count: formatCount(counts.Refund) },
   ];
 
   return (
-    <div className="w-full rounded-xl border border-[#DCE3EC] bg-white p-1.5 shadow-2xs overflow-x-auto scrollbar-none">
-      <div className="flex items-center gap-2 min-w-max">
+    <div className="w-full overflow-x-auto scrollbar-none pb-1">
+      <div className="flex flex-wrap items-center gap-2 min-w-max">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
 
@@ -31,11 +51,11 @@ export default function EnrollFilterTabs({
               type="button"
               onClick={() => onTabChange(tab.id)}
               className={`
-                py-2 px-5 sm:px-7 rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 flex items-center gap-2.5 cursor-pointer
+                py-2 px-3.5 sm:px-4 rounded-xl text-xs sm:text-[13px] font-medium transition-all duration-150 flex items-center gap-2 cursor-pointer
                 ${
                   isActive
                     ? "bg-[#165DF5] text-white font-semibold shadow-xs"
-                    : "text-[#475569] hover:text-[#0F172A] hover:bg-slate-50"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80"
                 }
               `}
             >
@@ -43,8 +63,8 @@ export default function EnrollFilterTabs({
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
                   isActive
-                    ? "bg-[#0D44B8] text-white"
-                    : "bg-[#0F172A] text-white"
+                    ? "bg-white text-[#165DF5]"
+                    : "bg-[#EEF4FF] text-[#165DF5]"
                 }`}
               >
                 {tab.count}

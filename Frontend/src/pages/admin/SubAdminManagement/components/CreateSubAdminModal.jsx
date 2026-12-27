@@ -23,7 +23,7 @@ const EXPIRY_PAST_ERROR =
   "Expiry date cannot be earlier than the current date.";
 
 const INPUT_BASE =
-  "w-full px-3.5 py-2.5 text-[13.5px] bg-white border rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1565D8]/15 transition";
+  "w-full px-3.5 py-2.5 text-[13.5px] bg-white border rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1565D8]/15 transition disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-default";
 
 const getInputClass = (hasError) =>
   `${INPUT_BASE} ${
@@ -130,7 +130,7 @@ const ExpiryDatePicker = memo(function ExpiryDatePicker({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full px-3.5 py-2.5 text-[13.5px] bg-white border rounded-xl flex items-center justify-between text-left transition cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#1565D8]/15 ${
+        className={`w-full px-3.5 py-2.5 text-[13.5px] bg-white border rounded-xl flex items-center justify-between text-left transition cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#1565D8]/15 disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-default ${
           error
             ? "border-rose-400 focus:border-rose-500"
             : "border-slate-200 hover:border-slate-300 focus:border-[#1565D8]"
@@ -220,6 +220,7 @@ const ExpiryDatePicker = memo(function ExpiryDatePicker({
 const PermissionRow = memo(function PermissionRow({
   module,
   perm,
+  isReadOnly = false,
   onTogglePage,
   onToggleField,
 }) {
@@ -234,11 +235,15 @@ const PermissionRow = memo(function PermissionRow({
             type="checkbox"
             checked={isPageGranted}
             onChange={() => onTogglePage(module.id)}
-            className="w-4 h-4 rounded border-slate-300 text-[#1565D8] focus:ring-[#1565D8]/20 cursor-pointer accent-[#1565D8] shrink-0"
+            className={`w-4 h-4 rounded border-slate-300 text-[#1565D8] focus:ring-[#1565D8]/20 accent-[#1565D8] shrink-0 ${
+              isReadOnly ? "cursor-default" : "cursor-pointer"
+            }`}
           />
           <label
             htmlFor={`module-page-${module.id}`}
-            className="flex flex-wrap items-center gap-2 cursor-pointer"
+            className={`flex flex-wrap items-center gap-2 ${
+              isReadOnly ? "cursor-default" : "cursor-pointer"
+            }`}
           >
             <span className="text-[13px] font-medium text-slate-700">
               {module.label}
@@ -266,9 +271,13 @@ const PermissionRow = memo(function PermissionRow({
         <td key={field} className="py-3 px-4 whitespace-nowrap">
           <div
             className={`inline-flex items-center gap-2 select-none ${
-              isPageGranted
-                ? "cursor-pointer"
-                : "cursor-not-allowed opacity-45 pointer-events-none"
+              isReadOnly
+                ? isPageGranted
+                  ? "cursor-default"
+                  : "cursor-default opacity-45 pointer-events-none"
+                : isPageGranted
+                  ? "cursor-pointer"
+                  : "cursor-not-allowed opacity-45 pointer-events-none"
             }`}
           >
             <input
@@ -282,7 +291,13 @@ const PermissionRow = memo(function PermissionRow({
             <label
               htmlFor={`module-${field}-${module.id}`}
               className={`text-[13px] capitalize ${
-                isPageGranted ? "text-slate-600 cursor-pointer" : "text-slate-400"
+                isReadOnly
+                  ? isPageGranted
+                    ? "text-slate-600 cursor-default"
+                    : "text-slate-400 cursor-default"
+                  : isPageGranted
+                    ? "text-slate-600 cursor-pointer"
+                    : "text-slate-400"
               }`}
             >
               {field}
@@ -364,6 +379,29 @@ const validateSubAdminForm = (
   return errors;
 };
 
+const buildInitialFormData = (initialData, roles) => {
+  const safeRoles = Array.isArray(roles) ? roles : [];
+  const matchedRole =
+    !initialData?.roleId && initialData?.role
+      ? safeRoles.find((r) => r.name === initialData.role)
+      : null;
+
+  return {
+    fullName: initialData?.name || "",
+    email: initialData?.email || "",
+    roleId: initialData?.roleId || matchedRole?.id || "",
+    password: "",
+    confirmPassword: "",
+    expiryDate: initialData?.date || "",
+    accountStatus: initialData
+      ? initialData.isActive
+        ? "Active"
+        : "Inactive"
+      : "Active",
+    canExportCsv: Boolean(initialData?.canExportCsv),
+  };
+};
+
 export default function CreateSubAdminModal({
   isOpen = true,
   mode = "create",
@@ -372,28 +410,17 @@ export default function CreateSubAdminModal({
   rolesLoading = false,
   onClose,
   onSave,
+  onDelete,
+  onRequestEdit,
+  onCancelEdit,
 }) {
+  const isView = mode === "view";
   const isEdit = mode === "edit";
+  const isExistingAccount = isView || isEdit;
 
-  const [formData, setFormData] = useState(() => {
-    const matchedRole =
-      !initialData?.roleId && initialData?.role
-        ? roles.find((r) => r.name === initialData.role)
-        : null;
-
-    return {
-      fullName: initialData?.name || "",
-      email: initialData?.email || "",
-      roleId: initialData?.roleId || matchedRole?.id || "",
-      password: "",
-      confirmPassword: "",
-      expiryDate: initialData?.date || "",
-      accountStatus: initialData
-        ? (initialData.isActive ? "Active" : "Inactive")
-        : "Active",
-      canExportCsv: Boolean(initialData?.canExportCsv),
-    };
-  });
+  const [formData, setFormData] = useState(() =>
+    buildInitialFormData(initialData, roles)
+  );
 
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
@@ -402,13 +429,13 @@ export default function CreateSubAdminModal({
     normalizePermissions(initialData?.permissions)
   );
 
-  // Roles are loaded asynchronously. In edit mode the account may already have
+  // Roles are loaded asynchronously. In view/edit mode the account may already have
   // a role name but no role id yet; resolve it from the loaded roles during
-  // render so saving does not fail with "Role is required".
+  // render so display and saving do not fail with "Role is required".
   const initialRoleName = initialData?.role || "";
   const resolvedRoleId =
     formData.roleId ||
-    (isEdit && initialRoleName && roles.length
+    (isExistingAccount && initialRoleName && roles.length
       ? roles.find((role) => role.name === initialRoleName)?.id || ""
       : "");
 
@@ -520,33 +547,82 @@ export default function CreateSubAdminModal({
     }
   };
 
+  const handleCancelEditClick = useCallback(() => {
+    setFormData(buildInitialFormData(initialData, roles));
+    setPermissions(normalizePermissions(initialData?.permissions));
+    setErrors({});
+    setShowPassword(false);
+    if (onCancelEdit) {
+      onCancelEdit();
+    } else {
+      onClose?.();
+    }
+  }, [initialData, roles, onCancelEdit, onClose]);
+
   const isStatusActive = formData.accountStatus === "Active";
 
   const modalFooter = (
-    <>
-      <button
-        type="button"
-        onClick={onClose}
-        disabled={isSubmitting}
-        className="px-4 py-2 text-[13.5px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={isSubmitting}
-        className="px-5 py-2 text-[13.5px] font-semibold text-white bg-[#012C95] hover:bg-[#002068] rounded-xl shadow-xs transition cursor-pointer active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        {isSubmitting
-          ? isEdit
-            ? "Saving..."
-            : "Creating..."
-          : isEdit
-            ? "Save Changes"
-            : "Create Account"}
-      </button>
-    </>
+    <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+      <div>
+        {isExistingAccount && onDelete && initialData && (
+          <button
+            type="button"
+            onClick={() => onDelete(initialData)}
+            disabled={isSubmitting}
+            className="px-4 py-2 text-[13.5px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-xl transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            Delete
+          </button>
+        )}
+      </div>
+      <div className="flex items-center gap-2.5 ml-auto">
+        {isView ? (
+          <>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-[13.5px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition cursor-pointer"
+            >
+              Close
+            </button>
+            {onRequestEdit && (
+              <button
+                type="button"
+                onClick={() => onRequestEdit(initialData)}
+                className="px-5 py-2 text-[13.5px] font-semibold text-white bg-[#012C95] hover:bg-[#002068] rounded-xl shadow-xs transition cursor-pointer active:scale-[0.98]"
+              >
+                Edit
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={isEdit && onCancelEdit ? handleCancelEditClick : onClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 text-[13.5px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              className="px-5 py-2 text-[13.5px] font-semibold text-white bg-[#012C95] hover:bg-[#002068] rounded-xl shadow-xs transition cursor-pointer active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isSubmitting
+                ? isEdit
+                  ? "Saving..."
+                  : "Creating..."
+                : isEdit
+                  ? "Save Changes"
+                  : "Create Account"}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   );
 
   return (
@@ -554,10 +630,11 @@ export default function CreateSubAdminModal({
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="max-w-4xl"
-      title={isEdit ? "Sub Admin Account Details" : "Create Sub Admin Account"}
+      title={isExistingAccount ? "Sub Admin Account Details" : "Create Sub Admin Account"}
       footer={modalFooter}
     >
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit}>
+        <fieldset disabled={isView} className="space-y-6">
         {/* SECTION 1: ACCOUNT DETAILS */}
         <div>
           <h3 className="text-[14px] font-semibold text-slate-800 mb-3.5">
@@ -615,54 +692,64 @@ export default function CreateSubAdminModal({
               </select>
             </FormField>
 
-            <FormField
-              label={isEdit ? "New Password" : "Password"}
-              htmlFor="subadmin-password"
-              required={!isEdit}
-              error={errors.password}
-            >
-              <div className="flex items-center gap-2">
-                <input
-                  id="subadmin-password"
-                  type={showPassword ? "text" : "password"}
-                  value={formData.password}
-                  onChange={(e) => handleChange("password", e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? "Leave blank to keep current"
-                      : "Minimum 8 characters"
-                  }
-                  className={getInputClass(errors.password)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="px-3.5 py-2.5 text-[13px] font-medium text-slate-600 hover:text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition cursor-pointer shrink-0"
+            {!isView && (
+              <>
+                <FormField
+                  label={isExistingAccount ? "New Password" : "Password"}
+                  htmlFor="subadmin-password"
+                  required={!isExistingAccount}
+                  error={errors.password}
                 >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </FormField>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="subadmin-password"
+                      type={showPassword ? "text" : "password"}
+                      value={formData.password}
+                      onChange={(e) => handleChange("password", e.target.value)}
+                      placeholder={
+                        isExistingAccount
+                          ? "Leave blank to keep current"
+                          : "Minimum 8 characters"
+                      }
+                      className={getInputClass(errors.password)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="px-3.5 py-2.5 text-[13px] font-medium text-slate-600 hover:text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition cursor-pointer shrink-0"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </FormField>
 
-            <FormField
-              label={isEdit ? "Confirm New Password" : "Confirm Password"}
-              htmlFor="subadmin-confirm-password"
-              required={!isEdit}
-              error={errors.confirmPassword}
-            >
-              <input
-                id="subadmin-confirm-password"
-                type="password"
-                value={formData.confirmPassword}
-                onChange={(e) =>
-                  handleChange("confirmPassword", e.target.value)
-                }
-                placeholder={
-                  isEdit ? "Confirm new password" : "Re-enter password"
-                }
-                className={getInputClass(errors.confirmPassword)}
-              />
-            </FormField>
+                <FormField
+                  label={
+                    isExistingAccount
+                      ? "Confirm New Password"
+                      : "Confirm Password"
+                  }
+                  htmlFor="subadmin-confirm-password"
+                  required={!isExistingAccount}
+                  error={errors.confirmPassword}
+                >
+                  <input
+                    id="subadmin-confirm-password"
+                    type="password"
+                    value={formData.confirmPassword}
+                    onChange={(e) =>
+                      handleChange("confirmPassword", e.target.value)
+                    }
+                    placeholder={
+                      isExistingAccount
+                        ? "Confirm new password"
+                        : "Re-enter password"
+                    }
+                    className={getInputClass(errors.confirmPassword)}
+                  />
+                </FormField>
+              </>
+            )}
 
             <FormField label="Expiry Date" required error={errors.expiryDate}>
               <ExpiryDatePicker
@@ -673,7 +760,7 @@ export default function CreateSubAdminModal({
             </FormField>
 
             <FormField label="Account Status">
-              {isEdit ? (
+              {isExistingAccount ? (
                 <div className="flex items-center gap-3 h-[42px]">
                   <button
                     type="button"
@@ -747,22 +834,24 @@ export default function CreateSubAdminModal({
             <h3 className="text-[14px] font-semibold text-slate-800">
               {isEdit ? "Assign Permissions" : "Module Permissions"}
             </h3>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleSetAllPermissions(true)}
-                className="px-3 py-1.5 text-[12.5px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition cursor-pointer"
-              >
-                Select All
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetAllPermissions(false)}
-                className="px-3 py-1.5 text-[12.5px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition cursor-pointer"
-              >
-                Clear All
-              </button>
-            </div>
+            {!isView && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSetAllPermissions(true)}
+                  className="px-3 py-1.5 text-[12.5px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetAllPermissions(false)}
+                  className="px-3 py-1.5 text-[12.5px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+                >
+                  Clear All
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="border border-slate-200/90 rounded-xl overflow-x-auto bg-white">
@@ -783,6 +872,7 @@ export default function CreateSubAdminModal({
                     key={module.id}
                     module={module}
                     perm={permissions[module.id]}
+                    isReadOnly={isView}
                     onTogglePage={handleToggleModulePage}
                     onToggleField={handleTogglePermissionField}
                   />
@@ -803,6 +893,7 @@ export default function CreateSubAdminModal({
         </div>
 
         <button type="submit" className="hidden" />
+        </fieldset>
       </form>
     </AdminModal>
   );
