@@ -356,8 +356,9 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     const viewBtn = within(poojaRow).getByRole("button", { name: "View" });
     fireEvent.click(viewBtn);
 
-    const markSelectedBtn = await screen.findByRole("button", { name: "Mark as Selected" });
+    const markSelectedBtn = await screen.findByRole("button", { name: "Select" });
     fireEvent.click(markSelectedBtn);
+    fireEvent.click(await screen.findByRole("button", { name: "Update Status" }));
 
     await waitFor(() => {
       expect(enrollService.updateInternshipEnrollmentStatus).toHaveBeenCalledWith(
@@ -392,8 +393,9 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     const viewBtn = within(poojaRow).getByRole("button", { name: "View" });
     fireEvent.click(viewBtn);
 
-    const markRefundBtn = await screen.findByRole("button", { name: "Mark as Refund" });
-    fireEvent.click(markRefundBtn);
+    const markRejectBtn = await screen.findByRole("button", { name: "Reject" });
+    fireEvent.click(markRejectBtn);
+    fireEvent.click(await screen.findByRole("button", { name: "Update Status" }));
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith("Database connection failed");

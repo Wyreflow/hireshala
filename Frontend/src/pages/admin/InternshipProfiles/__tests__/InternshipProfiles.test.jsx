@@ -131,6 +131,7 @@ describe("Internship Profiles page", () => {
     await screen.findByText("Data Science");
 
     fireEvent.click(screen.getByRole("button", { name: "Edit Data Science" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
     const description = screen.getByLabelText("Description");
     expect(description).toHaveValue("Python and ML projects.");
     expect(screen.getByLabelText("This profile is for")).toHaveValue("EXPERIENCED");
@@ -153,9 +154,11 @@ describe("Internship Profiles page", () => {
     await screen.findByText("Data Science");
 
     fireEvent.click(screen.getByRole("button", { name: "Set inactive: Data Science" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Set Inactive" }));
     await waitFor(() => expect(api.updateInternshipProfile).toHaveBeenCalledWith("p1", { isActive: false }));
 
     fireEvent.click(screen.getByRole("button", { name: "Set active: Cyber Security" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Set Active" }));
     await waitFor(() => expect(api.updateInternshipProfile).toHaveBeenCalledWith("p2", { isActive: true }));
   });
 

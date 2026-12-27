@@ -17,6 +17,7 @@ import {
   mapBackendToStudent,
 } from "../data/launchpadHelpers";
 import { StatusBadge } from "./LaunchpadEnrollmentTable";
+import ConfirmModal from "../../../../components/Common_ui/Modal/ConfirmModal";
 
 const getTodayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -104,6 +105,7 @@ export default function ViewProfileModal({
 
   const [editingPaymentId, setEditingPaymentId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [pendingStatusTransition, setPendingStatusTransition] = useState(null);
   const [deletingPaymentId, setDeletingPaymentId] = useState(null);
 
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -713,7 +715,7 @@ export default function ViewProfileModal({
               <button
                 type="button"
                 disabled={isUpdatingStatus}
-                onClick={() => void handleStatusTransition("ONGOING")}
+                onClick={() => setPendingStatusTransition("ONGOING")}
                 className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
               >
                 {isUpdatingStatus ? "Updating..." : "Approve Enrollment"}
@@ -810,7 +812,7 @@ export default function ViewProfileModal({
             <button
               type="button"
               disabled={isUpdatingStatus}
-              onClick={() => void handleStatusTransition("ONBOARDED")}
+              onClick={() => setPendingStatusTransition("ONBOARDED")}
               className="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
             >
               {isUpdatingStatus ? "Updating..." : "Mark as Onboarded"}
@@ -1309,6 +1311,31 @@ export default function ViewProfileModal({
           </div>
         </div>
       </section>
+
+      <ConfirmModal
+        isOpen={Boolean(pendingStatusTransition)}
+        onClose={() => setPendingStatusTransition(null)}
+        onConfirm={async () => {
+          if (!pendingStatusTransition) return;
+          await handleStatusTransition(pendingStatusTransition);
+          setPendingStatusTransition(null);
+        }}
+        isLoading={isUpdatingStatus}
+        variant={pendingStatusTransition === "ONGOING" ? "success" : "primary"}
+        title={
+          pendingStatusTransition === "ONGOING"
+            ? "Approve Enrollment"
+            : "Mark Candidate as Onboarded"
+        }
+        message={
+          pendingStatusTransition === "ONGOING"
+            ? "Are you sure you want to approve this Corporate Launchpad enrollment?"
+            : "Are you sure you want to mark this candidate as Onboarded?"
+        }
+        confirmLabel={
+          pendingStatusTransition === "ONGOING" ? "Approve Enrollment" : "Mark as Onboarded"
+        }
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { ArrowDownToLine, RefreshCw } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import TicketStatsCards from "./components/TicketStatsCards";
@@ -30,6 +31,7 @@ export default function CareerSupportTickets() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
+  const [pendingToggleTicket, setPendingToggleTicket] = useState(null);
 
   // Filters State
   const [search, setSearch] = useState("");
@@ -203,32 +205,40 @@ export default function CareerSupportTickets() {
 
   // Closes the ticket, or puts it back to pending, then reloads so the list and totals are the server's.
   const handleToggleStatus = useCallback(
-    async (ticketId) => {
+    (ticketId) => {
       const target = tickets.find((t) => t.id === ticketId);
       if (!target || updatingId) return;
-
-      const nextStatus = target.status === "Closed" ? "Pending" : "Closed";
-      setUpdatingId(ticketId);
-      const result = await updateCareerSupportTicketStatus(ticketId, nextStatus);
-
-      if (!result?.success) {
-        setUpdatingId(null);
-        toast.error(result?.message || "Could not update the ticket. Please try again.");
-        return;
-      }
-
-      const fresh = await fetchTickets();
-      setUpdatingId(null);
-      if (fresh.ok) {
-        applyResult(fresh);
-        setSelectedTicket((prev) =>
-          prev ? fresh.tickets.find((t) => t.id === prev.id) || prev : prev
-        );
-      }
-      toast.success(`Ticket ${target.ticketId} is now ${nextStatus}`);
+      setPendingToggleTicket(target);
     },
-    [tickets, updatingId, fetchTickets, applyResult]
+    [tickets, updatingId]
   );
+
+  const handleConfirmToggleStatus = useCallback(async () => {
+    const target = pendingToggleTicket;
+    if (!target || updatingId) return;
+
+    const nextStatus = target.status === "Closed" ? "Pending" : "Closed";
+    setUpdatingId(target.id);
+    const result = await updateCareerSupportTicketStatus(target.id, nextStatus);
+
+    if (!result?.success) {
+      setUpdatingId(null);
+      setPendingToggleTicket(null);
+      toast.error(result?.message || "Could not update the ticket. Please try again.");
+      return;
+    }
+
+    const fresh = await fetchTickets();
+    setUpdatingId(null);
+    setPendingToggleTicket(null);
+    if (fresh.ok) {
+      applyResult(fresh);
+      setSelectedTicket((prev) =>
+        prev ? fresh.tickets.find((t) => t.id === prev.id) || prev : prev
+      );
+    }
+    toast.success(`Ticket ${target.ticketId} is now ${nextStatus}`);
+  }, [pendingToggleTicket, updatingId, fetchTickets, applyResult]);
 
   const handleExportTickets = useCallback(() => {
     if (!canCurrentUserExportCsv()) {
@@ -400,6 +410,29 @@ export default function CareerSupportTickets() {
         ticket={activeTicket}
         onToggleStatus={handleToggleStatus}
         isUpdating={Boolean(updatingId) && updatingId === activeTicket?.id}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingToggleTicket)}
+        onClose={() => setPendingToggleTicket(null)}
+        onConfirm={handleConfirmToggleStatus}
+        isLoading={Boolean(updatingId)}
+        variant={pendingToggleTicket?.status === "Closed" ? "primary" : "warning"}
+        title={
+          pendingToggleTicket?.status === "Closed"
+            ? "Reopen Support Ticket"
+            : "Close Support Ticket"
+        }
+        message={
+          pendingToggleTicket
+            ? `Are you sure you want to mark ticket ${pendingToggleTicket.ticketId} as ${
+                pendingToggleTicket.status === "Closed" ? "Pending" : "Closed"
+              }?`
+            : ""
+        }
+        confirmLabel={
+          pendingToggleTicket?.status === "Closed" ? "Reopen Ticket" : "Close Ticket"
+        }
       />
     </div>
   );

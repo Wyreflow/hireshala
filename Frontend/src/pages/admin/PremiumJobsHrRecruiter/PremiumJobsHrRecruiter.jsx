@@ -16,6 +16,7 @@ import {
   saveStoredHrAccounts,
 } from "../../../utils/helper/managedHiringAccounts";
 import { exportToCsv } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { formatHrId } from "../../../utils/helper/adminMapperUtils";
@@ -85,6 +86,7 @@ export default function ManagedHiring() {
   // Modal states
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingHr, setEditingHr] = useState(null);
+  const [pendingEditHr, setPendingEditHr] = useState(null);
 
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [viewingHr, setViewingHr] = useState(null);
@@ -127,9 +129,15 @@ export default function ManagedHiring() {
 
   // Open Edit modal (Screenshot 4)
   const handleOpenEdit = useCallback((hr) => {
-    setEditingHr(hr);
-    setIsEditOpen(true);
+    setPendingEditHr(hr);
   }, []);
+
+  const handleConfirmEditHr = useCallback(() => {
+    if (!pendingEditHr) return;
+    setEditingHr(pendingEditHr);
+    setIsEditOpen(true);
+    setPendingEditHr(null);
+  }, [pendingEditHr]);
 
   // Open View modal
   const handleOpenView = useCallback((hr) => {
@@ -444,6 +452,15 @@ export default function ManagedHiring() {
           />
         </Suspense>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingEditHr)}
+        onClose={() => setPendingEditHr(null)}
+        onConfirm={handleConfirmEditHr}
+        title="Edit HR Account"
+        message={`Are you sure you want to edit ${pendingEditHr?.name || "this HR account"}?`}
+        confirmLabel="Yes, Edit"
+      />
     </div>
   );
 }
