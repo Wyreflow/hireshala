@@ -17,8 +17,26 @@ const STATUS_LABEL_MAP = {
   REFUND: "Refunded",
 };
 
-const getEnrollmentStatusLabel = (status) => {
-  const key = String(status || "").toUpperCase();
+const normalizeStatusKey = (status, rawStatus) => {
+  const candidates = [rawStatus, status];
+  for (const val of candidates) {
+    const upper = String(val || "").trim().toUpperCase();
+    if (!upper) continue;
+    if (STATUS_LABEL_MAP[upper]) return upper;
+    if (upper === "ONGOING INTERNSHIP" || upper === "RUNNING INTERNSHIP") {
+      return "ONGOING";
+    }
+    if (upper === "ACCEPTED / ONBOARDING PENDING") return "SELECTED";
+    if (upper === "PAYMENT COMPLETED / UNDER REVIEW") return "PENDING";
+    if (upper === "INTERNSHIP CLOSED") return "COMPLETED";
+    if (upper === "REJECTED / REFUND PENDING") return "REJECTED";
+    if (upper === "REFUNDED") return "REFUND";
+  }
+  return String(rawStatus || status || "PENDING").trim().toUpperCase();
+};
+
+const getEnrollmentStatusLabel = (status, rawStatus) => {
+  const key = normalizeStatusKey(status, rawStatus);
   return STATUS_LABEL_MAP[key] || status || "Payment Completed / Under Review";
 };
 
@@ -33,7 +51,41 @@ const formatDisplayDate = (value) => {
       timeZone: "UTC",
     });
   }
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      });
+    }
+  }
   return value;
+};
+
+const formatDisplayTime = (value) => {
+  if (!value) return "Time not recorded";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "Time not recorded";
+  return parsed.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  });
+};
+
+const formatTimelineTimestamp = (dateVal, timeVal, fallbackIsoTime) => {
+  const formattedDate = formatDisplayDate(dateVal);
+  const resolvedTime =
+    timeVal || (fallbackIsoTime ? formatDisplayTime(fallbackIsoTime) : null);
+  return (
+    [formattedDate, resolvedTime]
+      .filter((v) => v && v !== "—" && v !== "Time not recorded")
+      .join(", ") || "—"
+  );
 };
 
 const REFUND_MODES = [
@@ -101,7 +153,9 @@ export default function CandidateDetailModal({
   const [refundDate, setRefundDate] = useState(candidate?.refundDate || "");
   const [transactionId, setTransactionId] = useState(candidate?.transactionId || "");
   const [refundNotes, setRefundNotes] = useState(candidate?.refundNotes || "");
-  const [feedback, setFeedback] = useState(candidate?.feedback || candidate?.notes || "");
+  const [feedback, setFeedback] = useState(
+    candidate?.feedbackNotes || candidate?.feedback || candidate?.notes || ""
+  );
 
   if (candidateId !== prevCandidateId) {
     setPrevCandidateId(candidateId);
@@ -111,12 +165,14 @@ export default function CandidateDetailModal({
     setRefundDate(candidate?.refundDate || "");
     setTransactionId(candidate?.transactionId || "");
     setRefundNotes(candidate?.refundNotes || "");
-    setFeedback(candidate?.feedback || candidate?.notes || "");
+    setFeedback(
+      candidate?.feedbackNotes || candidate?.feedback || candidate?.notes || ""
+    );
   }
 
   const currentStatus = candidate?.status || "Pending";
-  const statusKey = String(currentStatus).toUpperCase();
-  const statusLabel = getEnrollmentStatusLabel(currentStatus);
+  const statusKey = normalizeStatusKey(currentStatus, candidate?.rawStatus);
+  const statusLabel = getEnrollmentStatusLabel(currentStatus, candidate?.rawStatus);
 
   const detailItems = useMemo(() => {
     if (!candidate) return [];
@@ -126,7 +182,14 @@ export default function CandidateDetailModal({
       { label: "Name", value: candidate.name || "Not provided" },
       { label: "Email ID", value: candidate.email || "—", valueClass: "break-all" },
       { label: "Mobile number", value: candidate.mobile || candidate.phone || "—" },
-      { label: "Qualification", value: candidate.qualification || candidate.course || "—" },
+      {
+        label: "Qualification",
+        value:
+          candidate.qualification ||
+          candidate.degree ||
+          candidate.course ||
+          "—",
+      },
       {
         label: "Internship profile",
         value: candidate.selectedProfile || candidate.internshipProfile || "Not assigned",
@@ -151,47 +214,71 @@ export default function CandidateDetailModal({
       {
         label: "Enrolled",
         date: candidate.enrollmentDate || "—",
-        time: candidate.enrollmentTime || "Time not recorded",
+        time:
+          candidate.enrollmentTime ||
+          formatDisplayTime(candidate.createdAt),
       },
       {
         label: "Payment",
-        date: candidate.paymentCompletedDate || candidate.enrollmentDate || "—",
-        time: candidate.paymentTime || "Time not recorded",
+        date:
+          candidate.paymentCompletedDate ||
+          (candidate.paymentDate ? formatDisplayDate(candidate.paymentDate) : null) ||
+          candidate.enrollmentDate ||
+          "—",
+        time:
+          candidate.paymentTime ||
+          formatDisplayTime(candidate.paymentDate),
       },
     ];
     if (["SELECTED", "ONGOING", "RUNNING", "COMPLETED"].includes(statusKey)) {
       cards.push({
         label: "Accepted",
-        date: candidate.acceptedDate || candidate.enrollmentDate || "—",
-        time: candidate.acceptedTime || "Time not recorded",
+        date:
+          candidate.acceptedDate ||
+          (candidate.acceptedAt ? formatDisplayDate(candidate.acceptedAt) : null) ||
+          candidate.enrollmentDate ||
+          "—",
+        time:
+          candidate.acceptedTime ||
+          formatDisplayTime(candidate.acceptedAt),
       });
     }
     if (["ONGOING", "RUNNING", "COMPLETED"].includes(statusKey)) {
+      const onboardingTime =
+        candidate.startTime || formatDisplayTime(candidate.startedAt);
       cards.push(
         {
           label: "Internship starts",
           date: formatDisplayDate(startDate || candidate.joiningDate),
-          time: candidate.startTime || "Time not recorded",
+          time: onboardingTime,
         },
         {
           label: "Internship ends",
           date: formatDisplayDate(endDate),
-          time: candidate.endTime || "Time not recorded",
+          time: candidate.endTime || onboardingTime,
         }
       );
     }
     if (statusKey === "COMPLETED") {
       cards.push({
         label: "Closed",
-        date: formatDisplayDate(candidate.closedDate || endDate),
-        time: candidate.closedTime || "Time not recorded",
+        date: formatDisplayDate(
+          candidate.closedDate || candidate.completedAt || endDate
+        ),
+        time:
+          candidate.closedTime ||
+          formatDisplayTime(candidate.completedAt),
       });
     }
     if (statusKey === "REFUND") {
       cards.push({
         label: "Refunded",
-        date: formatDisplayDate(refundDate || candidate.refundDate),
-        time: candidate.refundTime || "Time not recorded",
+        date: formatDisplayDate(
+          refundDate || candidate.refundDate || candidate.refundedAt
+        ),
+        time:
+          candidate.refundTime ||
+          formatDisplayTime(candidate.refundedAt),
       });
     }
     return cards;
@@ -241,6 +328,16 @@ export default function CandidateDetailModal({
   };
 
   const handleSaveFeedback = () => {
+    if (onUpdateStatus) {
+      const targetStatus = candidate?.rawStatus || statusKey || "PENDING";
+      const extra = { feedbackNotes: feedback.trim() };
+      if (targetStatus === "ONGOING" || targetStatus === "RUNNING") {
+        if (startDate) extra.internshipStartDate = startDate;
+        if (endDate) extra.internshipEndDate = endDate;
+      }
+      triggerStatusUpdate(targetStatus, extra);
+      return;
+    }
     toast.success("Candidate feedback saved");
   };
 
@@ -411,49 +508,54 @@ export default function CandidateDetailModal({
               <TimelineList
                 rows={[
                   {
-                    label: "Enrollment submitted",
-                    timestamp: [
-                      formatDisplayDate(candidate.enrollmentDate),
-                      candidate.enrollmentTime,
-                    ]
-                      .filter((v) => v && v !== "—")
-                      .join(", ") || "—",
-                  },
-                  {
-                    label: "Payment completed",
-                    timestamp: [
-                      formatDisplayDate(candidate.paymentCompletedDate || candidate.enrollmentDate),
-                      candidate.paymentTime,
-                    ]
-                      .filter((v) => v && v !== "—")
-                      .join(", ") || "—",
-                  },
-                  {
                     label: "Application accepted",
-                    timestamp: [
-                      formatDisplayDate(candidate.acceptedDate),
+                    timestamp: formatTimelineTimestamp(
+                      candidate.acceptedDate || candidate.acceptedAt,
                       candidate.acceptedTime,
-                    ]
-                      .filter((v) => v && v !== "—")
-                      .join(", ") || "—",
+                      candidate.acceptedAt
+                    ),
                   },
                   {
-                    label: "Internship started",
-                    timestamp: [
-                      formatDisplayDate(startDate || candidate.joiningDate),
+                    label: "Onboarding details saved",
+                    timestamp: formatTimelineTimestamp(
+                      candidate.startedAt || startDate || candidate.joiningDate,
                       candidate.startTime,
-                    ]
-                      .filter((v) => v && v !== "—")
-                      .join(", ") || "—",
+                      candidate.startedAt
+                    ),
+                  },
+                  {
+                    label: "Internship start/end dates set",
+                    timestamp: formatTimelineTimestamp(
+                      candidate.startedAt || startDate || candidate.joiningDate,
+                      candidate.endTime || candidate.startTime,
+                      candidate.startedAt
+                    ),
                   },
                   {
                     label: "Internship closed",
-                    timestamp: [
-                      formatDisplayDate(candidate.closedDate || endDate),
+                    timestamp: formatTimelineTimestamp(
+                      candidate.closedDate || candidate.completedAt || endDate,
                       candidate.closedTime,
-                    ]
-                      .filter((v) => v && v !== "—")
-                      .join(", ") || "—",
+                      candidate.completedAt
+                    ),
+                  },
+                  {
+                    label: "Enrollment submitted",
+                    timestamp: formatTimelineTimestamp(
+                      candidate.enrollmentDate,
+                      candidate.enrollmentTime,
+                      candidate.createdAt
+                    ),
+                  },
+                  {
+                    label: "Payment completed",
+                    timestamp: formatTimelineTimestamp(
+                      candidate.paymentCompletedDate ||
+                        candidate.paymentDate ||
+                        candidate.enrollmentDate,
+                      candidate.paymentTime,
+                      candidate.paymentDate
+                    ),
                   },
                 ]}
               />
