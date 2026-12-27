@@ -55,7 +55,7 @@ export default function AuthSplitLayout({
       <section
         className={`relative z-10 flex w-full flex-col justify-center text-white lg:h-full lg:w-[55%] lg:py-12 lg:pr-8 ${
           mobileHeroLogoOnly
-            ? "px-7 pt-5 pb-4 sm:px-12 sm:pt-7 sm:pb-5"
+            ? "px-6 pr-24 pt-6 pb-5 sm:px-12 sm:pr-28 sm:pt-7 sm:pb-6"
             : "px-7 pt-20 pb-10 sm:px-12 sm:pt-20 sm:pb-10"
         } ${heroBrand ? "lg:pl-[7%]" : "lg:pl-[16%]"}`}
       >
@@ -78,25 +78,21 @@ export default function AuthSplitLayout({
 
         <div className="relative z-10 flex flex-col">
           {heroBrand && (
-            <div className={mobileHeroLogoOnly ? "mb-0 lg:mb-6" : "mb-6"}>
-              <Link to="/" className="inline-block" aria-label="Hireshala home">
+            <div className={mobileHeroLogoOnly ? "mb-0 w-fit max-w-full lg:mb-6" : "mb-6"}>
+              <Link to="/" className="inline-block max-w-full" aria-label="Hireshala home">
                 <img
                   src={HireshalaLogo}
                   alt="Hireshala"
                   className={
                     mobileHeroLogoOnly
-                      ? "w-44 sm:w-52 lg:w-56 object-contain"
-                      : "w-56 object-contain"
+                      ? "w-52 sm:w-56 max-w-full h-auto object-contain"
+                      : "w-56 h-auto object-contain"
                   }
                 />
               </Link>
-              <div
-                className={`${
-                  mobileHeroLogoOnly ? "hidden lg:flex" : "flex"
-                } mt-1 items-center gap-1.5`}
-              >
+              <div className="mt-1 flex items-center gap-1.5">
                 <span aria-hidden="true" className="h-px w-4 bg-[#4DA7FB]" />
-                <p className="text-[9px] font-bold uppercase leading-none tracking-[0.2em] text-white">
+                <p className="text-[8.5px] sm:text-[9px] font-bold uppercase leading-none tracking-[0.18em] sm:tracking-[0.2em] text-white whitespace-nowrap">
                   Recruit. Connect. Grow.
                 </p>
                 <span aria-hidden="true" className="h-px w-4 bg-[#4DA7FB]" />
