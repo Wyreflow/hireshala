@@ -160,9 +160,7 @@ export const isPremiumRecord = (record) => {
     Boolean(recruiter.managedHiringHrId) ||
     record.badge === "Managed by Hireshala" ||
     record.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
-    record.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
-    String(record.postingPlan || "").toUpperCase() === "PREMIUM" ||
-    String(record.plan || "").toUpperCase() === "PREMIUM"
+    record.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA
   );
 };
 

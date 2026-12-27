@@ -172,8 +172,6 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
           ],
         },
       },
-      { postingPlan: /^PREMIUM$/i },
-      { plan: /^PREMIUM$/i },
       { recruiterId: { $in: recruiterIds } },
     ],
   };

@@ -176,6 +176,7 @@ export const getAdminInternships = async ({
         "applicationDeadline",
         "plan",
         "isPaid",
+        "views",
         "createdAt",
         "status",
         "rejectionReason",
