@@ -984,8 +984,18 @@ const formatEnrollmentFields = (
   else if (displayStatus === "RUNNING") displayStatus = "Running Internship";
   else if (displayStatus === "PENDING") displayStatus = "Pending";
   else if (displayStatus === "SELECTED") displayStatus = "Selected";
+  else if (displayStatus === "REJECTED") displayStatus = "Rejected";
   else if (displayStatus === "REFUND") displayStatus = "Refund";
   else if (displayStatus === "COMPLETED") displayStatus = "Completed";
+
+  const formatIsoDateOnly = (val) => {
+    const parsed = parseValidDate(val);
+    return parsed ? parsed.toISOString().slice(0, 10) : null;
+  };
+  const formatIsoTimestamp = (val) => {
+    const parsed = parseValidDate(val);
+    return parsed ? parsed.toISOString() : null;
+  };
 
   const paymentTimestamp = getSuccessfulPaymentTimestamp(payment);
   const { enrolledDurationDays, remainingDays, timeCycle } =
@@ -1012,6 +1022,14 @@ const formatEnrollmentFields = (
     remainingDays,
     enrolledDurationDays,
     paymentDate: paymentTimestamp ? paymentTimestamp.toISOString() : null,
+    paymentCompletedDate: paymentTimestamp
+      ? paymentTimestamp.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          timeZone: IST_TIMEZONE,
+        })
+      : null,
     feePaid,
     internshipProfile,
     // The profile (role) the student picked in the enrollment form; null for
@@ -1020,7 +1038,9 @@ const formatEnrollmentFields = (
     college: candidate?.academics?.higherEducation?.collegeName || null,
     branch: candidate?.academics?.higherEducation?.stream || null,
     degree: candidate?.academics?.higherEducation?.degree || null,
+    qualification: candidate?.academics?.higherEducation?.degree || null,
     yearOfPassing: candidate?.academics?.higherEducation?.passingYear || null,
+    createdAt: formatIsoTimestamp(enrollmentDateSource),
     enrollmentDate: enrollmentDateSource
       ? enrollmentDateSource.toLocaleDateString("en-GB", {
           day: "2-digit",
@@ -1031,6 +1051,18 @@ const formatEnrollmentFields = (
       : null,
     applicationId: enrollment.applicationId?._id || enrollment.applicationId || null,
     candidateId: candidate?._id || null,
+    internshipStartDate: formatIsoDateOnly(enrollment.internshipStartDate),
+    internshipEndDate: formatIsoDateOnly(enrollment.internshipEndDate),
+    refundMode: enrollment.refundMode || "",
+    refundDate: formatIsoDateOnly(enrollment.refundDate),
+    transactionId: enrollment.transactionId || "",
+    refundNotes: enrollment.refundNotes || "",
+    feedbackNotes: enrollment.feedbackNotes || "",
+    acceptedAt: formatIsoTimestamp(enrollment.acceptedAt),
+    startedAt: formatIsoTimestamp(enrollment.startedAt),
+    rejectedAt: formatIsoTimestamp(enrollment.rejectedAt),
+    refundedAt: formatIsoTimestamp(enrollment.refundedAt),
+    completedAt: formatIsoTimestamp(enrollment.completedAt),
   };
 };
 
@@ -1431,7 +1463,11 @@ export const getInternshipEnrollmentProfileService = async (enrollmentId) => {
   };
 };
 
-export const updateEnrollmentStatusService = async (enrollmentId, status) => {
+export const updateEnrollmentStatusService = async (
+  enrollmentId,
+  status,
+  extraData = {}
+) => {
   if (!enrollmentId || !mongoose.Types.ObjectId.isValid(enrollmentId)) {
     throw new ApiError(400, "Invalid internship enrollment ID format.");
   }
@@ -1439,6 +1475,7 @@ export const updateEnrollmentStatusService = async (enrollmentId, status) => {
   const allowedStatuses = [
     "PENDING",
     "SELECTED",
+    "REJECTED",
     "REFUND",
     "ONGOING",
     "RUNNING",
@@ -1455,9 +1492,71 @@ export const updateEnrollmentStatusService = async (enrollmentId, status) => {
     );
   }
 
+  const updateFields = {};
+  const now = new Date();
+
+  if (extraData && typeof extraData === "object") {
+    if (extraData.internshipStartDate !== undefined) {
+      const parsed = parseValidDate(extraData.internshipStartDate);
+      if (extraData.internshipStartDate && !parsed) {
+        throw new ApiError(400, "Invalid internship start date.");
+      }
+      updateFields.internshipStartDate = parsed || null;
+    }
+    if (extraData.internshipEndDate !== undefined) {
+      const parsed = parseValidDate(extraData.internshipEndDate);
+      if (extraData.internshipEndDate && !parsed) {
+        throw new ApiError(400, "Invalid internship end date.");
+      }
+      updateFields.internshipEndDate = parsed || null;
+    }
+    if (extraData.refundDate !== undefined) {
+      const parsed = parseValidDate(extraData.refundDate);
+      if (extraData.refundDate && !parsed) {
+        throw new ApiError(400, "Invalid refund date.");
+      }
+      updateFields.refundDate = parsed || null;
+    }
+    if (typeof extraData.refundMode === "string") {
+      updateFields.refundMode = extraData.refundMode.trim();
+    }
+    if (typeof extraData.transactionId === "string") {
+      updateFields.transactionId = extraData.transactionId.trim();
+    }
+    if (typeof extraData.refundNotes === "string") {
+      updateFields.refundNotes = extraData.refundNotes.trim();
+    }
+    if (typeof extraData.feedbackNotes === "string") {
+      updateFields.feedbackNotes = extraData.feedbackNotes.trim();
+    }
+  }
+
+  if (normalizedStatus === "ONGOING" || normalizedStatus === "RUNNING") {
+    if (!updateFields.internshipStartDate || !updateFields.internshipEndDate) {
+      throw new ApiError(
+        400,
+        "Internship start date and end date are required for ongoing status."
+      );
+    }
+    if (updateFields.internshipEndDate < updateFields.internshipStartDate) {
+      throw new ApiError(
+        400,
+        "Internship end date cannot be before start date."
+      );
+    }
+  }
+
+  if (normalizedStatus === "SELECTED") updateFields.acceptedAt = now;
+  else if (normalizedStatus === "ONGOING" || normalizedStatus === "RUNNING") {
+    updateFields.startedAt = now;
+  } else if (normalizedStatus === "REJECTED") updateFields.rejectedAt = now;
+  else if (normalizedStatus === "REFUND") updateFields.refundedAt = now;
+  else if (normalizedStatus === "COMPLETED") updateFields.completedAt = now;
+
   const updatedEnrollment = await updateEnrollmentStatus(
     enrollmentId,
-    normalizedStatus
+    normalizedStatus,
+    updateFields
   );
 
   if (!updatedEnrollment) {
