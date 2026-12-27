@@ -212,8 +212,8 @@ export default function ContactSupport({ isOpen, onClose }) {
 
     if (!form.message.trim()) {
       newErrors.message = "Message / Description is required";
-    } else if (form.message.trim().length < 200) {
-      newErrors.message = "Description must be at least 200 characters";
+    } else if (form.message.trim().length < 50) {
+      newErrors.message = "Description must be at least 50 characters";
     } else if (form.message.trim().length > 500) {
       newErrors.message = "Description cannot exceed 500 characters";
     }
@@ -333,8 +333,12 @@ export default function ContactSupport({ isOpen, onClose }) {
       />
 
       {/* Modal Container */}
-      <div className="fixed inset-0 z-[100001] flex items-center justify-center p-2.5 sm:p-5 pointer-events-none">
-        <div className="pointer-events-auto flex flex-col w-full max-w-[1020px] max-h-[calc(100dvh-1.25rem)] sm:max-h-[92vh] overflow-hidden rounded-2xl sm:rounded-[24px] border border-[#DCE6FF] bg-[#F0F5FF] shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="fixed inset-0 z-[100001] flex items-center justify-center p-2.5 sm:p-5 pointer-events-none"
+      >
+        <div className="pointer-events-auto flex flex-col w-full max-w-[1020px] max-h-[calc(100dvh-1.25rem)] sm:max-h-[92vh] overflow-hidden rounded-2xl sm:rounded-[24px] border border-[#DCE6FF] bg-[#F0F5FF] shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)] min-w-0">
           {/* ================= HEADER ================= */}
           <div className="shrink-0 flex items-start justify-between gap-3 sm:gap-4 px-4 pt-4 pb-3 sm:px-8 sm:pt-8 sm:pb-4 border-b border-[#DCE6FF]/70 sm:border-b-0">
             <div className="min-w-0">
@@ -356,7 +360,7 @@ export default function ContactSupport({ isOpen, onClose }) {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-3 sm:px-8 sm:pb-8 sm:pt-2">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-3 sm:px-8 sm:pb-8 sm:pt-2 min-w-0 break-words [overflow-wrap:anywhere]">
             {/* ================= TOP ROW: 3 QUICK SUPPORT CARDS ================= */}
             <div className="grid grid-cols-3 gap-2 md:gap-4">
               {QUICK_SUPPORT_CARDS.map(
@@ -465,7 +469,7 @@ export default function ContactSupport({ isOpen, onClose }) {
                   onChange={handleChange}
                   rows={4}
                   maxLength={500}
-                  placeholder="Describe your issue in 200 to 500 characters..."
+                  placeholder="Describe your issue in 50 to 500 characters..."
                   className={getFieldClassName(errors.message, "resize-none")}
                 />
 
@@ -478,7 +482,7 @@ export default function ContactSupport({ isOpen, onClose }) {
 
                   <span
                     className={`ml-auto text-xs ${
-                      form.message.trim().length < 200
+                      form.message.trim().length < 50
                         ? "text-red-500"
                         : "text-green-600"
                     }`}
@@ -518,14 +522,18 @@ export default function ContactSupport({ isOpen, onClose }) {
 
       {/* Success Modal */}
       {ticket && (
-        <div className="fixed inset-0 z-[100002] flex items-center justify-center p-2.5 sm:p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[100002] flex items-center justify-center p-2.5 sm:p-4"
+        >
           <Backdrop
             onClose={close}
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
           />
 
           <div
-            className="relative w-full max-w-[480px] max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-[24px] bg-white px-4 py-6 sm:px-6 sm:py-7 shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)]"
+            className="relative w-full max-w-[480px] max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl sm:rounded-[24px] bg-white px-4 py-6 sm:px-6 sm:py-7 shadow-[0px_25px_50px_-12px_rgba(0,0,0,0.25)] min-w-0 break-words [overflow-wrap:anywhere]"
             style={{ animation: "dissolve 300ms linear" }}
           >
             <button

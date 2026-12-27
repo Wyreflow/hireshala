@@ -62,14 +62,18 @@ const CareerSupportEnrollBanner = ({
 
       {/* ================= ENROLLMENT MODAL ================= */}
       {showModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto px-4 py-6">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto px-4 py-6"
+        >
           <button
             type="button"
             aria-label="Dismiss modal"
             onClick={() => setShowModal(false)}
             className="fixed inset-0 bg-black/60 cursor-default border-0"
           />
-          <div className="relative z-10 w-full max-w-[760px] max-h-[90vh] overflow-y-auto rounded-[20px] bg-white shadow-2xl transition-all">
+          <div className="relative z-10 w-full max-w-[760px] max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-[20px] bg-white shadow-2xl transition-all min-w-0 break-words [overflow-wrap:anywhere]">
             {/* Close Button */}
             <button
               type="button"

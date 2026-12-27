@@ -407,10 +407,10 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
       <dialog
         open
         aria-labelledby="launchpad-help-title"
-        className="relative z-10 w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] flex flex-col bg-white text-slate-900 [color-scheme:light] rounded-3xl shadow-2xl border border-slate-200 overflow-hidden m-0 p-0"
+        className="relative z-10 w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] flex flex-col bg-white text-slate-900 [color-scheme:light] rounded-3xl shadow-2xl border border-slate-200 overflow-hidden m-0 p-0 min-w-0"
       >
-        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4 shrink-0">
-          <div>
+        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4 shrink-0 min-w-0">
+          <div className="min-w-0 flex-1">
             <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-1 rounded-md text-blue-100">
               Corporate Launchpad
             </span>
@@ -433,7 +433,7 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
         </div>
 
         {viewMode === "form" ? (
-          <form onSubmit={handleSubmit} noValidate className="px-6 sm:px-8 py-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
+          <form onSubmit={handleSubmit} noValidate className="px-6 sm:px-8 py-6 space-y-5 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden break-words [overflow-wrap:anywhere]">
             <div>
               <h3 className="text-base font-bold text-slate-900">Corporate Launchpad Enquiry</h3>
               <p className="text-xs text-slate-500 mt-0.5">Complete the form and our team will contact you.</p>
