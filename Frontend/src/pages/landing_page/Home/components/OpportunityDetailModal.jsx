@@ -405,6 +405,8 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             flex-1
             min-h-0
             min-w-0
+            break-words
+            [overflow-wrap:anywhere]
             [&::-webkit-scrollbar]:hidden
             [-ms-overflow-style:none]
             [scrollbar-width:none]

@@ -143,7 +143,8 @@ describe("RecruiterProfile", () => {
     await screen.findAllByText("Asha Rao");
 
     const editButtons = screen.getAllByRole("button", { name: /edit/i });
-    editButtons[0].click();
+    fireEvent.click(editButtons[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
     expect(h.navigate).toHaveBeenCalledWith("/recruiter/info");
   });
 
@@ -186,8 +187,10 @@ describe("RecruiterProfile", () => {
     const completeButtons = screen.getAllByRole("button", { name: /complete/i });
     expect(completeButtons.length).toBe(2);
     fireEvent.click(completeButtons[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
     expect(h.navigate).toHaveBeenCalledWith("/recruiter/info");
     fireEvent.click(completeButtons[1]);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
     expect(h.navigate).toHaveBeenCalledWith("/recruiter/company-info");
   });
 

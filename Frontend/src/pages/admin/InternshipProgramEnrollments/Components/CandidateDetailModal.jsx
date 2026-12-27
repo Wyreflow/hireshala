@@ -1,12 +1,8 @@
 import { X, Mail, Phone, Award } from "lucide-react";
 
 const STATUS_BUTTONS = [
-  { status: "Selected", label: "Mark as Selected", activeClass: "bg-[#059669] text-white shadow-xs" },
-  { status: "Pending", label: "Mark as Pending", activeClass: "bg-[#D97706] text-white shadow-xs" },
-  { status: "Ongoing", label: "Mark as Ongoing", activeClass: "bg-[#2563EB] text-white shadow-xs" },
-  { status: "Running", label: "Mark as Running", activeClass: "bg-[#4F46E5] text-white shadow-xs" },
-  { status: "Completed", label: "Mark as Completed", activeClass: "bg-[#0D9488] text-white shadow-xs" },
-  { status: "Refund", label: "Mark as Refund", activeClass: "bg-[#DC2626] text-white shadow-xs" },
+  { status: "Selected", label: "Select", activeClass: "bg-[#059669] text-white shadow-xs" },
+  { status: "Rejected", label: "Reject", activeClass: "bg-[#DC2626] text-white shadow-xs" },
 ];
 
 export default function CandidateDetailModal({
@@ -34,6 +30,7 @@ export default function CandidateDetailModal({
         return "bg-emerald-50 text-emerald-600 border border-emerald-200";
       case "PENDING":
         return "bg-amber-50 text-amber-600 border border-amber-200";
+      case "REJECTED":
       case "REFUND":
         return "bg-red-50 text-red-600 border border-red-200";
       case "ONGOING":
@@ -47,7 +44,7 @@ export default function CandidateDetailModal({
     }
   };
 
-  const isClosed = ["SELECTED", "REFUND", "COMPLETED"].includes(String(currentStatus).toUpperCase());
+  const isClosed = ["SELECTED", "REJECTED", "REFUND", "COMPLETED"].includes(String(currentStatus).toUpperCase());
   const parsedTimeCycleDays = Number.parseInt(candidate.timeCycle, 10);
   let timeCycleClass = "text-[#165DF5]";
   if (isClosed || Number.isNaN(parsedTimeCycleDays)) {
@@ -67,14 +64,14 @@ export default function CandidateDetailModal({
 
       <div className="relative z-10 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
         {/* HEADER */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-[#F8FAFC]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EEF4FF] text-[#165DF5] flex items-center justify-center font-bold text-base border border-[#D0E2FF]">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 bg-[#F8FAFC]">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-[#EEF4FF] text-[#165DF5] flex items-center justify-center font-bold text-base border border-[#D0E2FF]">
               {candidate.name ? candidate.name.charAt(0).toUpperCase() : "C"}
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-[#0F172A]">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h3 className="text-base font-bold text-[#0F172A] break-words [overflow-wrap:anywhere]">
                   {candidate.name || "Enrolled Candidate"}
                 </h3>
                 {(candidate.studentId || candidate.uniqueId) && (
@@ -88,7 +85,7 @@ export default function CandidateDetailModal({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-[#64748B] mt-0.5">
+              <p className="text-xs text-[#64748B] mt-0.5 break-words [overflow-wrap:anywhere]">
                 {candidate.internshipProfile || "Premium Internship Program"}
               </p>
             </div>
@@ -104,7 +101,7 @@ export default function CandidateDetailModal({
         </div>
 
         {/* BODY */}
-        <div className="p-6 max-h-[75vh] overflow-y-auto space-y-5">
+        <div className="p-6 max-h-[75vh] overflow-y-auto overflow-x-hidden space-y-5 min-w-0 break-words [overflow-wrap:anywhere]">
           {/* TOP HIGHLIGHT CARD */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-100">
             <div>
@@ -156,22 +153,22 @@ export default function CandidateDetailModal({
           </div>
 
           {/* CONTACT & PROGRAM DETAILS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl border border-slate-100 space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
+            <div className="p-4 rounded-xl border border-slate-100 space-y-2.5 min-w-0">
               <h4 className="text-xs font-semibold text-slate-500 mb-2">
                 Contact Information
               </h4>
-              <div className="flex items-center gap-2.5 text-xs text-slate-700">
+              <div className="flex items-center gap-2.5 text-xs text-slate-700 min-w-0">
                 <Mail size={15} className="text-[#165DF5] shrink-0" />
-                <span className="font-medium truncate">{candidate.email || "—"}</span>
+                <span className="font-medium break-all">{candidate.email || "—"}</span>
               </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-700">
+              <div className="flex items-center gap-2.5 text-xs text-slate-700 min-w-0">
                 <Phone size={15} className="text-[#165DF5] shrink-0" />
-                <span className="font-medium">{candidate.mobile || candidate.phone || "—"}</span>
+                <span className="font-medium break-words [overflow-wrap:anywhere]">{candidate.mobile || candidate.phone || "—"}</span>
               </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-700">
+              <div className="flex items-center gap-2.5 text-xs text-slate-700 min-w-0">
                 <Award size={15} className="text-[#165DF5] shrink-0" />
-                <span>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                   Program Fee:{" "}
                   <strong className="text-slate-900">
                     {candidate.feePaid || "—"}
@@ -180,23 +177,23 @@ export default function CandidateDetailModal({
               </div>
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-100 space-y-2">
+            <div className="p-4 rounded-xl border border-slate-100 space-y-2 min-w-0">
               <h4 className="text-xs font-semibold text-slate-500 mb-2">
                 Candidate Profile
               </h4>
-              <p className="text-xs text-slate-700">
+              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
                 <strong className="text-slate-900">College:</strong> {candidate.college || "—"}
               </p>
-              <p className="text-xs text-slate-700">
+              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
                 <strong className="text-slate-900">Branch:</strong> {candidate.branch || "—"}
               </p>
-              <p className="text-xs text-slate-700">
+              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
                 <strong className="text-slate-900">Batch / Passing Year:</strong> {candidate.yearOfPassing || "—"}
               </p>
-              <p className="text-xs text-slate-700">
+              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
                 <strong className="text-slate-900">Qualification:</strong> {candidate.qualification || candidate.course || "—"}
               </p>
-              <p className="text-xs text-slate-700">
+              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
                 <strong className="text-slate-900">Joining Availability:</strong> {candidate.joiningAvailability || candidate.joining || "—"}
               </p>
             </div>

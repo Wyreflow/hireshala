@@ -416,12 +416,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
       />
       <dialog
         open
-        className="relative w-full max-w-2xl bg-white text-slate-900 [color-scheme:light] rounded-3xl p-0 overflow-hidden shadow-2xl border border-slate-200 m-0 z-10"
+        className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white text-slate-900 [color-scheme:light] rounded-3xl p-0 shadow-2xl border border-slate-200 m-0 z-10 min-w-0 break-words [overflow-wrap:anywhere]"
         aria-labelledby="corporate-enrollment-title"
       >
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4">
-          <div>
+        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4 min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-[10.5px] font-bold uppercase tracking-wider text-blue-200">
               Corporate Launchpad · Registration
             </p>

@@ -167,16 +167,16 @@ const StatusConfirmModal = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-4">
+        <div className="p-6 space-y-4 min-w-0 max-h-[70vh] overflow-y-auto overflow-x-hidden break-words [overflow-wrap:anywhere]">
           {/* Candidate Card Chip */}
-          <div className="relative overflow-hidden p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 shadow-2xs">
-            <div className="flex items-center gap-3">
+          <div className="relative overflow-hidden p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 shadow-2xs min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
               <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold text-base flex items-center justify-center shrink-0 shadow-xs">
                 {candidateInitial}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <h4 className="text-sm sm:text-base font-bold text-slate-900 min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                     {candidate.name}
                   </h4>
                   {candidate.experience && (
@@ -198,7 +198,7 @@ const StatusConfirmModal = ({
             </div>
 
             {/* Status Transition Visual Banner */}
-            <div className="mt-3 pt-3 border-t border-slate-200/70 flex items-center justify-between text-xs">
+            <div className="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] font-medium text-slate-400">Current:</span>
                 <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-medium text-[11px]">
@@ -216,9 +216,9 @@ const StatusConfirmModal = ({
           </div>
 
           {/* Context / Informative Box */}
-          <div className={`p-3 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${config.infoBg}`}>
+          <div className={`p-3 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 min-w-0 ${config.infoBg}`}>
             <Sparkles size={15} className="shrink-0 mt-0.5 opacity-80" />
-            <p className="flex-1">{config.description}</p>
+            <p className="flex-1 min-w-0 break-words [overflow-wrap:anywhere]">{config.description}</p>
           </div>
         </div>
 

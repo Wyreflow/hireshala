@@ -527,7 +527,7 @@ export default function ConfirmManagedHiringModal({
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-default"
       />
       {/* Modal Card */}
-      <div className="relative z-10 w-full max-w-[480px] bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in zoom-in-95 duration-200 font-sans">
+      <div className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 transform transition-all animate-in zoom-in-95 duration-200 font-sans min-w-0 break-words [overflow-wrap:anywhere]">
         {/* Header - Royal Brand Blue Gradient with clean accents */}
         <div className="relative bg-gradient-to-r from-[#003896] via-[#0047BA] to-[#0A58CA] px-5 sm:px-6 py-4 text-white overflow-hidden">
           {/* Subtle Ambient Glow */}

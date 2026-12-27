@@ -346,7 +346,7 @@ export default function PremiumApplyModal({
       />
       <dialog
         open
-        className="relative w-full max-w-[500px] bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,18,60,0.25)] border border-slate-150/70 m-0 z-10"
+        className="relative w-full max-w-[500px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,18,60,0.25)] border border-slate-150/70 m-0 z-10 min-w-0 break-words [overflow-wrap:anywhere]"
         aria-labelledby="premium-apply-title"
       >
         <div className="flex items-center justify-between gap-3">
@@ -373,11 +373,11 @@ export default function PremiumApplyModal({
           Apply for Premium Opportunity
         </h2>
 
-        <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider break-words [overflow-wrap:anywhere]">
             {companyName}
           </p>
-          <p className="text-sm font-bold text-slate-900 mt-0.5 line-clamp-1">
+          <p className="text-sm font-bold text-slate-900 mt-0.5 break-words [overflow-wrap:anywhere]">
             {opportunityTitle}
           </p>
         </div>

@@ -9,6 +9,7 @@ import {
   updateAdminPricingModel,
 } from "../../../services/programPricing.service";
 import { announceProgramPricingChange } from "../../../hooks/useProgramPricing";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 
 const PROGRAM_KEYS = {
   internshipProgram: "INTERNSHIP_PROGRAM",
@@ -177,6 +178,8 @@ export default function PricingControls() {
   });
 
   const [activeModalSection, setActiveModalSection] = useState(null);
+  const [pendingPricingAction, setPendingPricingAction] = useState(null);
+  const [isSavingConfirm, setIsSavingConfirm] = useState(false);
   const [pricingIds, setPricingIds] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -255,7 +258,7 @@ export default function PricingControls() {
   }, []);
 
   const handleEdit = useCallback((sectionData) => {
-    setActiveModalSection(sectionData);
+    setPendingPricingAction({ type: "edit", section: sectionData });
   }, []);
 
   const handleCloseModal = useCallback(() => {
@@ -305,7 +308,7 @@ export default function PricingControls() {
     [pricingIds]
   );
 
-  const handleQuickToggle = useCallback(
+  const executeQuickToggle = useCallback(
     async (sectionId) => {
       const target = pricingData[sectionId];
       if (!target) return;
@@ -350,6 +353,30 @@ export default function PricingControls() {
     },
     [pricingData, pricingIds]
   );
+
+  const handleQuickToggle = useCallback(
+    (sectionId) => {
+      const target = pricingData[sectionId];
+      if (!target) return;
+      setPendingPricingAction({ type: "toggle", section: target });
+    },
+    [pricingData]
+  );
+
+  const handleConfirmPricingAction = useCallback(async () => {
+    if (!pendingPricingAction) return;
+    setIsSavingConfirm(true);
+    try {
+      if (pendingPricingAction.type === "edit") {
+        setActiveModalSection(pendingPricingAction.section);
+      } else if (pendingPricingAction.type === "toggle") {
+        await executeQuickToggle(pendingPricingAction.section.id);
+      }
+    } finally {
+      setIsSavingConfirm(false);
+      setPendingPricingAction(null);
+    }
+  }, [pendingPricingAction, executeQuickToggle]);
 
   const recruiterCards = useMemo(
     () =>
@@ -435,6 +462,40 @@ export default function PricingControls() {
           onSave={handleSaveSection}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingPricingAction)}
+        onClose={() => setPendingPricingAction(null)}
+        onConfirm={handleConfirmPricingAction}
+        isLoading={isSavingConfirm}
+        variant={
+          pendingPricingAction?.type === "toggle" &&
+          pendingPricingAction?.section?.isAvailable
+            ? "warning"
+            : "primary"
+        }
+        title={
+          pendingPricingAction?.type === "toggle"
+            ? pendingPricingAction?.section?.isAvailable
+              ? `Disable ${pendingPricingAction?.section?.title || "Service"}`
+              : `Enable ${pendingPricingAction?.section?.title || "Service"}`
+            : `Edit ${pendingPricingAction?.section?.title || "Pricing"}`
+        }
+        message={
+          pendingPricingAction?.type === "toggle"
+            ? `Are you sure you want to mark ${pendingPricingAction?.section?.title} as ${
+                pendingPricingAction?.section?.isAvailable ? "Disabled" : "Active"
+              }?`
+            : `Are you sure you want to edit ${pendingPricingAction?.section?.title || "these"} settings?`
+        }
+        confirmLabel={
+          pendingPricingAction?.type === "toggle"
+            ? pendingPricingAction?.section?.isAvailable
+              ? "Disable"
+              : "Enable"
+            : "Yes, Edit"
+        }
+      />
     </div>
   );
 }

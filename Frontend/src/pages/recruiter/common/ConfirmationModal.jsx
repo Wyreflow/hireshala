@@ -144,7 +144,11 @@ const ConfirmationModal = ({
   const resolvedButtonStyle = confirmButtonStyle || preset.confirmButtonStyle;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
+    >
       <button
         type="button"
         aria-label="Close modal"
@@ -158,14 +162,14 @@ const ConfirmationModal = ({
       />
       <div className="relative z-10 bg-white rounded-2xl max-w-md w-full border border-slate-200/90 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="relative px-6 pt-6 pb-4 border-b border-slate-100 flex items-start justify-between">
-          <div className="flex items-center gap-3.5">
+        <div className="relative px-6 pt-6 pb-4 border-b border-slate-100 flex items-start justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <div
               className={`w-11 h-11 rounded-2xl ${resolvedIconBgColor} ${resolvedIconColor} ring-8 ring-slate-100/70 flex items-center justify-center shrink-0`}
             >
               <ModalIcon size={20} strokeWidth={2.2} />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Confirmation
@@ -175,7 +179,7 @@ const ConfirmationModal = ({
                   Opportunity
                 </span>
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
                 {resolvedTitle}
               </h3>
             </div>
@@ -184,7 +188,7 @@ const ConfirmationModal = ({
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="p-1.5 -mr-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 -mr-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
             aria-label="Close dialog"
           >
             <X size={18} />
@@ -192,19 +196,19 @@ const ConfirmationModal = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 space-y-3.5">
+        <div className="p-6 space-y-3.5 min-w-0 max-h-[65vh] overflow-y-auto overflow-x-hidden break-words [overflow-wrap:anywhere]">
           {itemName && (
-            <div className="p-3 bg-slate-50/90 rounded-xl border border-slate-200/80">
+            <div className="p-3 bg-slate-50/90 rounded-xl border border-slate-200/80 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
                 Target Listing
               </span>
-              <p className="text-sm font-bold text-slate-900 truncate">
+              <p className="text-sm font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                 {itemName}
               </p>
             </div>
           )}
 
-          <div className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          <div className="text-xs sm:text-sm text-slate-600 leading-relaxed min-w-0 break-words [overflow-wrap:anywhere]">
             {children || message || (preset.renderMessage && preset.renderMessage(itemName))}
           </div>
         </div>

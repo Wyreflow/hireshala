@@ -84,8 +84,8 @@ const ENROLLED_STATUS_FIXTURE = {
   programName: "Premium Internship Program",
   selectedRole: "Full-Stack Developer",
   selectedCandidateType: "Student",
-  status: "SELECTED",
-  statusLabel: "Selected",
+  status: "ONGOING",
+  statusLabel: "Ongoing",
   enrollmentDate: "2026-12-01T00:00:00.000Z",
   selectionDeadline: "2027-03-11T00:00:00.000Z",
   commitmentDays: 100,
@@ -171,7 +171,7 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
 
     expect(screen.getByText("HS-INT-2026-0000E1")).toBeInTheDocument();
     expect(screen.getByText("Full-Stack Developer")).toBeInTheDocument();
-    expect(screen.getByText("Selected")).toBeInTheDocument();
+    expect(screen.getByText("Ongoing")).toBeInTheDocument();
     expect(screen.getByText("1 Dec 2026")).toBeInTheDocument();
     expect(screen.getByText("11 March 2027")).toBeInTheDocument();
     expect(screen.getByText("100 Days")).toBeInTheDocument();
@@ -180,6 +180,32 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     expect(screen.getByRole("button", { name: /Go to Dashboard/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Download Confirmation/i })).toBeInTheDocument();
     expect(localStorage.getItem("internshipProgramEnrolled")).toBe("true");
+  });
+
+  it("renders Congratulations and Refer & Earn page permanently when candidate status is SELECTED", async () => {
+    getInternshipProgramStatus.mockResolvedValueOnce({
+      data: {
+        data: {
+          ...ENROLLED_STATUS_FIXTURE,
+          status: "SELECTED",
+          statusLabel: "Selected",
+          referralCode: "HSR-REF-2026",
+        },
+      },
+    });
+
+    renderEnrollmentDashboard();
+
+    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
+    expect(screen.getByText("Thank You for Choosing Hireshala.")).toBeInTheDocument();
+    expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
+    expect(screen.getByText("HS-INT-2026-0000E1")).toBeInTheDocument();
+    expect(screen.getByText("1 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Full-Stack Developer")).toBeInTheDocument();
+    expect(screen.getByText("HSR-REF-2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy Code/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Share on WhatsApp/i })).toBeInTheDocument();
+    expect(screen.queryByText("Enrollment Confirmed!")).not.toBeInTheDocument();
   });
 
   it("clears stale localStorage keys and redirects to /student/internship-program when enrolled is false", async () => {

@@ -12,6 +12,7 @@ import ManageRecruiterPlanView from "./components/ManageRecruiterPlanView";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import LoadErrorBanner from "../../../components/admin/common/LoadErrorBanner";
 import { AdminSearchBar } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { RotateCcw } from "lucide-react";
 
 const RecruiterPlanManagement = () => {
@@ -123,7 +124,9 @@ const RecruiterPlanManagement = () => {
     closeRouteId();
   }, [closeRouteId]);
 
-  const handleSavePlan = useCallback(
+  const [pendingPlanSave, setPendingPlanSave] = useState(null);
+
+  const executeSavePlan = useCallback(
     async (recruiterId, payload) => {
       setSaving(true);
       const res = await updateAdminRecruiterPlan(recruiterId, payload);
@@ -145,6 +148,16 @@ const RecruiterPlanManagement = () => {
     },
     [fetchPlans]
   );
+
+  const handleSavePlan = useCallback((recruiterId, payload) => {
+    setPendingPlanSave({ recruiterId, payload });
+  }, []);
+
+  const handleConfirmSavePlan = useCallback(async () => {
+    if (!pendingPlanSave) return;
+    await executeSavePlan(pendingPlanSave.recruiterId, pendingPlanSave.payload);
+    setPendingPlanSave(null);
+  }, [pendingPlanSave, executeSavePlan]);
 
   const renderMainContent = () => {
     if (loadingDetail) {
@@ -260,6 +273,21 @@ const RecruiterPlanManagement = () => {
       )}
 
       {renderMainContent()}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingPlanSave)}
+        onClose={() => setPendingPlanSave(null)}
+        onConfirm={handleConfirmSavePlan}
+        isLoading={saving}
+        variant="primary"
+        title="Confirm Plan Changes"
+        message={`Are you sure you want to save these plan configuration changes${
+          selectedRecruiter?.companyName || selectedRecruiter?.name
+            ? ` for ${selectedRecruiter.companyName || selectedRecruiter.name}`
+            : ""
+        }?`}
+        confirmLabel="Save Changes"
+      />
     </div>
   );
 };

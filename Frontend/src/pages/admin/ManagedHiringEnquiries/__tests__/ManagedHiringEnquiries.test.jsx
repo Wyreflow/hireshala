@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, act } from "@testing-library/react";
+import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
 
 // ---------------------------------------------------------------------------
 // Shared mock state (hoisted so vi.mock factories can use it)
@@ -623,10 +623,17 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       await loadWith([A, B]);
     });
 
-    const change = (id, status) =>
-      act(async () => {
-        await captured.table.onStatusChange(id, status);
+    const change = async (id, status) => {
+      await act(async () => {
+        captured.table.onStatusChange(id, status);
       });
+      const confirmBtn = screen.queryByRole("button", { name: "Update Status" });
+      if (confirmBtn) {
+        await act(async () => {
+          fireEvent.click(confirmBtn);
+        });
+      }
+    };
 
     it.each([
       ["missing id", undefined, "CLOSED"],
@@ -696,9 +703,11 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       let resolve;
       h.updateStatus.mockReturnValue(new Promise((r) => (resolve = r)));
 
-      let pending;
       act(() => {
-        pending = captured.table.onStatusChange("a", "CLOSED");
+        captured.table.onStatusChange("a", "CLOSED");
+      });
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Update Status" }));
       });
       expect(captured.table.updatingStatusId).toBe("a");
       expect(captured.table.enquiries[0]).toMatchObject({
@@ -708,7 +717,6 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
 
       await act(async () => {
         resolve({ success: false, message: "Nope" });
-        await pending;
       });
       expect(captured.table.enquiries[0].status).toBe("NEW");
     });
@@ -947,6 +955,9 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       h.updateStatus.mockReturnValue(new Promise(() => {}));
       act(() => {
         captured.table.onStatusChange("a", "CLOSED");
+      });
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Update Status" }));
       });
       expect(captured.table.updatingStatusId).toBe("a");
 

@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import EnrollStatsCards from "./Components/EnrollStatsCards";
@@ -15,7 +16,7 @@ import {
   updateInternshipEnrollmentStatus,
 } from "../../../services/admin/internship-program-enrollments";
 
-const CLOSED_STATUSES = new Set(["SELECTED", "REFUND", "COMPLETED"]);
+const CLOSED_STATUSES = new Set(["SELECTED", "REJECTED", "REFUND", "COMPLETED"]);
 
 const isClosedStatus = (status) =>
   CLOSED_STATUSES.has(String(status || "").toUpperCase());
@@ -217,8 +218,10 @@ export default function EnrollInternshipProgram() {
   }, []);
 
   // Fetch Paginated Enrollments
-  const fetchEnrollments = useCallback(async () => {
-    setIsLoading(true);
+  const fetchEnrollments = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setIsLoading(true);
+    }
     try {
       const params = {
         page: currentPage,
@@ -257,7 +260,9 @@ export default function EnrollInternshipProgram() {
       setTotalRecords(0);
       toast.error(err?.message || "Failed to fetch enrollments");
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
   }, [currentPage, rowsPerPage, search, activeTab, startDate, endDate]);
 
@@ -360,7 +365,9 @@ export default function EnrollInternshipProgram() {
     }
   }, [openRouteId]);
 
-  const handleUpdateStatus = useCallback(
+  const [pendingStatusUpdate, setPendingStatusUpdate] = useState(null);
+
+  const executeUpdateStatus = useCallback(
     async (id, nextStatus) => {
       if (!id) return;
       const previousCandidate = selectedCandidate;
@@ -380,7 +387,7 @@ export default function EnrollInternshipProgram() {
         }
         toast.success(`Enrollment status updated to ${nextStatus} successfully`);
         void fetchStats();
-        void fetchEnrollments();
+        void fetchEnrollments({ silent: true });
       } catch (err) {
         // Rollback on failure
         setCandidates((prev) =>
@@ -399,6 +406,17 @@ export default function EnrollInternshipProgram() {
     },
     [selectedCandidate, fetchStats, fetchEnrollments]
   );
+
+  const handleUpdateStatus = useCallback((id, nextStatus) => {
+    if (!id) return;
+    setPendingStatusUpdate({ id, nextStatus });
+  }, []);
+
+  const handleConfirmUpdateStatus = useCallback(async () => {
+    if (!pendingStatusUpdate) return;
+    await executeUpdateStatus(pendingStatusUpdate.id, pendingStatusUpdate.nextStatus);
+    setPendingStatusUpdate(null);
+  }, [pendingStatusUpdate, executeUpdateStatus]);
 
   const handleResetFilters = useCallback(() => {
     setActiveTab("All");
@@ -516,6 +534,27 @@ export default function EnrollInternshipProgram() {
         }}
         onUpdateStatus={handleUpdateStatus}
         isUpdating={isUpdatingStatus}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingStatusUpdate)}
+        onClose={() => setPendingStatusUpdate(null)}
+        onConfirm={handleConfirmUpdateStatus}
+        isLoading={isUpdatingStatus}
+        variant={
+          ["REFUND", "REJECTED"].includes(
+            String(pendingStatusUpdate?.nextStatus || "").toUpperCase()
+          )
+            ? "danger"
+            : "primary"
+        }
+        title="Confirm Status Change"
+        message={
+          pendingStatusUpdate
+            ? `Are you sure you want to update this enrollment status to "${pendingStatusUpdate.nextStatus}"?`
+            : ""
+        }
+        confirmLabel="Update Status"
       />
     </div>
   );

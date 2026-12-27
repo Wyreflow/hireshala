@@ -1,4 +1,4 @@
-import { X, CheckCircle2, Clock, LoaderCircle } from 'lucide-react';
+import { CheckCircle2, Clock } from 'lucide-react';
 import AdminModal from '../common/AdminModal';
 import AdminDetailList from '../common/AdminDetailList';
 
@@ -55,17 +55,14 @@ export default function EnquiryModal({
           <div className="flex flex-wrap items-center justify-end gap-2">
             {[
               { label: 'Pending', icon: Clock, active: 'bg-amber-500 text-white border-amber-500' },
-              { label: 'In Progress', icon: LoaderCircle, active: 'bg-blue-600 text-white border-blue-600' },
               { label: 'Resolved', icon: CheckCircle2, active: 'bg-emerald-600 text-white border-emerald-600' },
-              { label: 'Closed', icon: X, active: 'bg-slate-600 text-white border-slate-600' },
             ].map(({ label, icon: StatusIcon, active }) => (
               <button
                 key={label}
                 type="button"
                 onClick={() => onStatusChange(enquiry.id, label)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-normal border transition-all cursor-pointer ${
-                  enquiry.status === label ? `${active} shadow-xs` : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-normal border transition-all cursor-pointer ${enquiry.status === label ? `${active} shadow-xs` : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
                 aria-pressed={enquiry.status === label}
               >
                 <StatusIcon className="w-3.5 h-3.5" />
@@ -77,28 +74,28 @@ export default function EnquiryModal({
       }
     >
       {/* User profile summary */}
-      <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+      <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 min-w-0">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0A58D0] text-white shadow-sm font-medium text-lg">
           {enquiry.name ? enquiry.name.charAt(0) : 'U'}
         </div>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="flex items-center gap-2.5">
-            <span className="text-base font-medium text-slate-800">{enquiry.name}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <span className="text-base font-medium text-slate-800 break-words [overflow-wrap:anywhere]">{enquiry.name}</span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-normal ${statusTone}`}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-normal ${statusTone}`}
             >
               {enquiry.status}
             </span>
           </div>
-          <span className="text-xs text-slate-500 font-normal">{enquiry.email}</span>
+          <span className="text-xs text-slate-500 font-normal break-all">{enquiry.email}</span>
         </div>
       </div>
 
       {/* Details list */}
       <AdminDetailList rows={detailRows}>
-        <div className="flex flex-col gap-1 pt-1">
+        <div className="flex flex-col gap-1 pt-1 min-w-0">
           <span className="text-slate-500 font-normal">Description</span>
-          <p className="text-slate-600 bg-white p-3 rounded-xl border border-slate-200/80 leading-relaxed font-normal">
+          <p className="text-slate-600 bg-white p-3 rounded-xl border border-slate-200/80 leading-relaxed font-normal break-words [overflow-wrap:anywhere]">
             {enquiry.description || 'No description provided.'}
           </p>
         </div>

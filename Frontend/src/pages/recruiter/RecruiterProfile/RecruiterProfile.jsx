@@ -21,6 +21,7 @@ import {
 import { formatDateStr } from "../../../utils/helper/detailsDataHelper";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import { RecruiterPageHeader } from "../common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 
 // Empty, non-identifying initial state. Real data comes from the backend only.
 const emptyProfileData = {
@@ -262,12 +263,23 @@ const RecruiterProfile = () => {
     };
   }, [isManagedPortal]);
 
+  const [pendingEditTarget, setPendingEditTarget] = useState(null);
+
   const handleEditRecruiterDetails = () => {
-    void navigate(`${basePath}/info`);
+    setPendingEditTarget("recruiter");
   };
 
   const handleEditCompanyDetails = () => {
-    void navigate(`${basePath}/company-info`);
+    setPendingEditTarget("company");
+  };
+
+  const handleConfirmEdit = () => {
+    if (pendingEditTarget === "recruiter") {
+      void navigate(`${basePath}/info`);
+    } else if (pendingEditTarget === "company") {
+      void navigate(`${basePath}/company-info`);
+    }
+    setPendingEditTarget(null);
   };
 
   const handleHelpSupport = () => {
@@ -404,6 +416,23 @@ const RecruiterProfile = () => {
           </p>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingEditTarget)}
+        onClose={() => setPendingEditTarget(null)}
+        onConfirm={handleConfirmEdit}
+        title={
+          pendingEditTarget === "company"
+            ? "Edit Company Details"
+            : "Edit Recruiter Details"
+        }
+        message={
+          pendingEditTarget === "company"
+            ? "Are you sure you want to edit your company details?"
+            : "Are you sure you want to edit your recruiter profile details?"
+        }
+        confirmLabel="Yes, Edit"
+      />
     </div>
   );
 };

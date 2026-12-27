@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DeletePostModal from './DeletePostModal';
 import ReasonConfirmModal from './ReasonConfirmModal';
 import RejectPostModal from './RejectPostModal';
+import ConfirmModal from '../../Common_ui/Modal/ConfirmModal';
 
 const RECHECK_PRESET_REASONS = [
   'Incomplete or unclear role description',
@@ -32,6 +33,7 @@ export default function OpportunityModalFooter({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [isRecheckModalOpen, setIsRecheckModalOpen] = useState(false);
+  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
 
   const normalizedStatus = String(status || '').trim().toLowerCase();
   const isAlreadyLive =
@@ -102,7 +104,7 @@ export default function OpportunityModalFooter({
             <button
               type="button"
               disabled={isUpdating}
-              onClick={() => handleUpdateStatus('Live')}
+              onClick={() => setIsApproveModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <span>✓ Approve / Live</span>
@@ -183,6 +185,20 @@ export default function OpportunityModalFooter({
           onConfirm={handleConfirmDelete}
         />
       )}
+
+      <ConfirmModal
+        isOpen={isApproveModalOpen}
+        onClose={() => setIsApproveModalOpen(false)}
+        onConfirm={async () => {
+          await handleUpdateStatus('Live');
+          setIsApproveModalOpen(false);
+        }}
+        isLoading={isUpdating}
+        variant="success"
+        title={`Approve & Publish ${entityLabel}`}
+        message={`Are you sure you want to approve and publish this ${entityLabel} live?`}
+        confirmLabel="Approve & Live"
+      />
     </>
   );
 }

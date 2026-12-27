@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import {
@@ -201,8 +202,10 @@ export default function CompanyLogoManagement() {
       });
   }, [companies, searchTerm, visibilityFilter, sortBy]);
 
+  const [pendingPartnerConfirm, setPendingPartnerConfirm] = useState(null);
+
   // Toggle Visibility (Website Logo) - connected to backend API
-  const handleToggleVisibility = async (id) => {
+  const executeToggleVisibility = async (id) => {
     if (!id || String(id).startsWith("comp-")) {
       toast.error("Cannot update visibility: Company does not have a valid database ID.");
       return;
@@ -235,6 +238,17 @@ export default function CompanyLogoManagement() {
       );
       toast.error(err.message || "Failed to update visibility");
     }
+  };
+
+  const handleToggleVisibility = (id) => {
+    const target = companies.find((c) => c.id === id);
+    if (!target) return;
+    setPendingPartnerConfirm({
+      type: "toggle",
+      id,
+      company: target,
+      nextVisible: !target.visible,
+    });
   };
 
   // Add / Edit Save (Website Logo)
@@ -311,10 +325,30 @@ export default function CompanyLogoManagement() {
     setEditingCompany(null);
   };
 
+  const handleConfirmPartnerAction = async () => {
+    if (!pendingPartnerConfirm) return;
+    if (pendingPartnerConfirm.type === "toggle") {
+      await executeToggleVisibility(pendingPartnerConfirm.id);
+    } else if (pendingPartnerConfirm.type === "edit") {
+      setEditingCompany(pendingPartnerConfirm.company);
+      setIsAddEditModalOpen(true);
+    } else if (pendingPartnerConfirm.type === "edit-directory") {
+      setIsViewModalOpen(false);
+      setViewingCompany(null);
+      closeRouteId();
+      setSelectedNotListedForAdd(null);
+      setEditingDirectoryCompany(pendingPartnerConfirm.company);
+      setIsAddDirectoryModalOpen(true);
+    }
+    setPendingPartnerConfirm(null);
+  };
+
   // Open Edit (Website Logo)
   const handleOpenEdit = (company) => {
-    setEditingCompany(company);
-    setIsAddEditModalOpen(true);
+    setPendingPartnerConfirm({
+      type: "edit",
+      company,
+    });
   };
 
   // Open Add (Website Logo)
@@ -408,12 +442,10 @@ export default function CompanyLogoManagement() {
 
   // Open Edit from View modal in Directory table (opens AddDirectoryCompanyModal prefilled to edit)
   const handleOpenEditDirectoryModal = (company) => {
-    setIsViewModalOpen(false);
-    setViewingCompany(null);
-    closeRouteId();
-    setSelectedNotListedForAdd(null);
-    setEditingDirectoryCompany(company);
-    setIsAddDirectoryModalOpen(true);
+    setPendingPartnerConfirm({
+      type: "edit-directory",
+      company,
+    });
   };
 
   // Confirm adding to directory list with uploaded icon and updated details
@@ -797,6 +829,42 @@ export default function CompanyLogoManagement() {
           />
         </Suspense>
       )}
+      <ConfirmModal
+        isOpen={Boolean(pendingPartnerConfirm)}
+        onClose={() => setPendingPartnerConfirm(null)}
+        onConfirm={handleConfirmPartnerAction}
+        variant={
+          pendingPartnerConfirm?.type === "toggle" && !pendingPartnerConfirm?.nextVisible
+            ? "warning"
+            : "primary"
+        }
+        title={
+          pendingPartnerConfirm?.type === "toggle"
+            ? pendingPartnerConfirm?.nextVisible
+              ? "Show Partner Logo"
+              : "Hide Partner Logo"
+            : "Edit Partner Company"
+        }
+        message={
+          pendingPartnerConfirm?.type === "toggle"
+            ? `Are you sure you want to mark ${pendingPartnerConfirm?.company?.name} as ${
+                pendingPartnerConfirm?.nextVisible ? "Visible" : "Hidden"
+              } on the website?`
+            : `Are you sure you want to edit ${
+                pendingPartnerConfirm?.company?.name ||
+                pendingPartnerConfirm?.company?.companyName ||
+                pendingPartnerConfirm?.company?.organizationName ||
+                "this partner company"
+              }?`
+        }
+        confirmLabel={
+          pendingPartnerConfirm?.type === "toggle"
+            ? pendingPartnerConfirm?.nextVisible
+              ? "Show Logo"
+              : "Hide Logo"
+            : "Yes, Edit"
+        }
+      />
     </div>
   );
 }

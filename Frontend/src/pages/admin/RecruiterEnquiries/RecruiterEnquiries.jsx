@@ -15,6 +15,7 @@ import RecruiterEnquiriesStats from "./components/RecruiterEnquiriesStats";
 import RecruiterEnquiriesFilter from "./components/RecruiterEnquiriesFilter";
 import RecruiterEnquiriesTable from "./components/RecruiterEnquiriesTable";
 import RecruiterEnquiryModal from "./components/RecruiterEnquiryModal";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import {
   fetchRecruiterEnquiryTickets,
   updateTicketStatus,
@@ -269,7 +270,9 @@ export default function RecruiterEnquiries() {
   const activeEnquiry = selectedEnquiry || routeMatchedEnquiry;
   const effectiveModalOpen = isModalOpen || Boolean(routeMatchedEnquiry);
 
-  const handleToggleStatus = useCallback(
+  const [pendingToggleEnquiry, setPendingToggleEnquiry] = useState(null);
+
+  const executeToggleStatus = useCallback(
     async (id) => {
       const currentItem = enquiries.find((e) => e.id === id);
       if (!currentItem) return;
@@ -315,6 +318,21 @@ export default function RecruiterEnquiries() {
     },
     [enquiries, loadLiveEnquiries]
   );
+
+  const handleToggleStatus = useCallback(
+    (id) => {
+      const currentItem = enquiries.find((e) => e.id === id);
+      if (!currentItem) return;
+      setPendingToggleEnquiry(currentItem);
+    },
+    [enquiries]
+  );
+
+  const handleConfirmToggleStatus = useCallback(async () => {
+    if (!pendingToggleEnquiry) return;
+    await executeToggleStatus(pendingToggleEnquiry.id);
+    setPendingToggleEnquiry(null);
+  }, [pendingToggleEnquiry, executeToggleStatus]);
 
   const handleExportCsv = useCallback(() => {
     if (!canCurrentUserExportCsv()) {
@@ -406,6 +424,30 @@ export default function RecruiterEnquiries() {
         onClose={handleCloseModal}
         enquiry={activeEnquiry}
         onToggleStatus={handleToggleStatus}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingToggleEnquiry)}
+        onClose={() => setPendingToggleEnquiry(null)}
+        onConfirm={handleConfirmToggleStatus}
+        variant={pendingToggleEnquiry?.status === "Pending" ? "success" : "warning"}
+        title={
+          pendingToggleEnquiry?.status === "Pending"
+            ? "Mark Enquiry as Resolved"
+            : "Reopen Enquiry"
+        }
+        message={
+          pendingToggleEnquiry
+            ? `Are you sure you want to mark enquiry ${
+                pendingToggleEnquiry.ticketId ||
+                pendingToggleEnquiry.recruiterId ||
+                pendingToggleEnquiry.uniqueId
+              } as ${pendingToggleEnquiry.status === "Pending" ? "Resolved" : "Pending"}?`
+            : ""
+        }
+        confirmLabel={
+          pendingToggleEnquiry?.status === "Pending" ? "Mark as Resolved" : "Reopen Enquiry"
+        }
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { Check, AlertCircle, RefreshCw, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { getInternshipProgramStatus } from "../../../../services/student/internshipProgramPayment.service";
 import Loader from "../../../../components/Common_ui/Loader/Loader";
+import SelectedEnrollmentView from "./components/SelectedEnrollmentView";
 
 const formatDateValue = (isoValue, monthFormat = "short") => {
   if (!isoValue) return "—";
@@ -90,6 +91,12 @@ const mapStatusToEnrollment = (data) => {
     daysPassed,
     totalDays: commitmentDays,
     isExpired: Boolean(data?.isExpired),
+    referralCode:
+      data?.referralCode ||
+      data?.studentReferralCode ||
+      data?.candidateReferralCode ||
+      data?.user?.referralCode ||
+      "—",
   };
 };
 
@@ -226,6 +233,10 @@ export default function InternshipEnrollmentDashboard() {
   // If not enrolled, do not show enrollment dashboard — redirect to program page
   if (!isEnrolled || !enrollment) {
     return <Navigate to="/student/internship-program" replace />;
+  }
+
+  if (String(enrollment.statusCode || "").toUpperCase() === "SELECTED") {
+    return <SelectedEnrollmentView enrollment={enrollment} />;
   }
 
   const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);

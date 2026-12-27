@@ -215,15 +215,19 @@ export default function JobPostsModal({ isOpen = true, onClose, hr }) {
   const totalInterviews = jobPosts.reduce((acc, j) => acc + (j.interviews || 0), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs font-['Inter',sans-serif]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs font-['Inter',sans-serif]"
+    >
       <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-slate-100">
-          <div>
-            <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+        <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4 border-b border-slate-100 min-w-0 shrink-0">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg font-bold text-slate-900 tracking-tight break-words [overflow-wrap:anywhere]">
               Job Posts — {hr.name}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5 break-words [overflow-wrap:anywhere]">
               {hr.hrId} · Opportunities posted by this HR account
             </p>
           </div>
@@ -231,14 +235,14 @@ export default function JobPostsModal({ isOpen = true, onClose, hr }) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-6 overflow-y-auto overflow-x-hidden space-y-5 min-w-0 break-words [overflow-wrap:anywhere]">
           {/* Top 3 Stat Cards Row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4">

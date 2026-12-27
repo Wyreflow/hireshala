@@ -68,7 +68,9 @@ describe('OpportunityModalFooter', () => {
     const approveBtn = screen.getByRole('button', { name: /Approve \/ Live/i });
 
     fireEvent.click(approveBtn);
-    fireEvent.click(approveBtn);
+    const confirmBtn = await screen.findByRole('button', { name: /Approve & Live/i });
+    fireEvent.click(confirmBtn);
+    fireEvent.click(confirmBtn);
     fireEvent.click(recheckBtn);
 
     expect(onStatusChange).toHaveBeenCalledTimes(1);

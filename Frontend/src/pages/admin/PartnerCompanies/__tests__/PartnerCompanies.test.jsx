@@ -207,6 +207,7 @@ describe("PartnerCompanies list removal workflow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /view/i }));
     fireEvent.click(await screen.findByRole("button", { name: /^edit$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /yes, edit/i }));
 
     expect(await screen.findByText("Edit Directory Company")).toBeTruthy();
 
@@ -262,6 +263,7 @@ describe("PartnerCompanies list removal workflow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /view/i }));
     fireEvent.click(await screen.findByRole("button", { name: /^edit$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /yes, edit/i }));
 
     expect(await screen.findByText("Edit Directory Company")).toBeTruthy();
 

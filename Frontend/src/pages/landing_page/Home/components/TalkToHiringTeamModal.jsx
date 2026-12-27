@@ -243,8 +243,12 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
   // ================= THANK YOU SUCCESS POPUP =================
   if (isSubmitted) {
     return (
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-        <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 p-6 sm:p-8 text-center my-auto animate-in zoom-in-95 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="fixed inset-0 z-[9999] flex items-center justify-center p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      >
+        <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-8 text-center my-auto animate-in zoom-in-95 duration-200 min-w-0 break-words [overflow-wrap:anywhere]">
           <button type="button" onClick={handleDone} className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-full transition cursor-pointer">
             <X className="w-5 h-5" />
           </button>
@@ -272,8 +276,12 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-100 my-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+    >
+      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-100 my-auto min-w-0">
         {/* HEADER */}
         <div className="relative bg-white px-6 pt-6 pb-3 sm:px-8 sm:pt-7 sm:pb-4 shrink-0">
           <button
@@ -293,7 +301,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
         </div>
 
         {/* FORM BODY */}
-        <div className="flex-1 overflow-y-auto px-6 pt-2 pb-6 sm:px-8 sm:pt-2 sm:pb-8 text-slate-800">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 pt-2 pb-6 sm:px-8 sm:pt-2 sm:pb-8 text-slate-800 min-w-0 break-words [overflow-wrap:anywhere]">
           <form id="hiringRequirementForm" onSubmit={handleSubmit} noValidate className="space-y-6">
             {/* Section 1 */}
             <div>

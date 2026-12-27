@@ -517,6 +517,8 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "Mark as Onboarded" }));
+    const onboardBtns = await screen.findAllByRole("button", { name: "Mark as Onboarded" });
+    fireEvent.click(onboardBtns[onboardBtns.length - 1]);
     await waitFor(() => expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith("LPE-2026-0005", { status: "ONBOARDED" }));
 
     cleanup();
@@ -575,6 +577,8 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Approve Enrollment" }));
+    const approveBtns = await screen.findAllByRole("button", { name: "Approve Enrollment" });
+    fireEvent.click(approveBtns[approveBtns.length - 1]);
 
     await waitFor(() => {
       expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith(

@@ -25,6 +25,13 @@ body {
   font-family: 'Inter', sans-serif;
 }
 
+/* Prevent long unbroken strings from overflowing modal boxes */
+[role="dialog"] :is(p, h1, h2, h3, h4, h5, h6, li, dd, td, a),
+dialog :is(p, h1, h2, h3, h4, h5, h6, li, dd, td, a) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
 /* Hide native browser date picker black indicator icon */
 input[type="date"]::-webkit-calendar-picker-indicator {
   display: none !important;
