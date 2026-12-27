@@ -7,7 +7,6 @@ import JobApplicationsModal from './JobApplicationsModal';
 import {
   CommonPagination,
   DateRangePickerPopover,
-  ViewButton,
   OpportunityMetricsCells,
   AdminSelect,
   AdminSearchBar,
@@ -680,21 +679,14 @@ export default function JobsTable({
                       {getStatusBadge(rawStatus)}
                     </td>
 
-                    {/* 14. APPLICATIONS / ACTIVITY & TOTAL VIEWS */}
+                    {/* 14. APPLICATIONS / ACTIVITY, TOTAL VIEWS & ACTION */}
                     <OpportunityMetricsCells
                       show={showApplications}
                       totalApplications={activity.totalApplications ?? 0}
                       totalViews={item.views ?? 0}
                       onOpenApplications={() => handleOpenApplicationsModal(item)}
+                      onView={() => handleOpenViewModal(item)}
                     />
-
-                    {/* 15. ACTION */}
-                    <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-                      <ViewButton
-                        onClick={() => handleOpenViewModal(item)}
-                        label="View"
-                      />
-                    </td>
                   </tr>
                 );
               })
