@@ -26,11 +26,13 @@ import internshipListRoutes from "./internship-list/index.js";
 import premiumManagementRoutes from "./premium-management/index.js";
 import candidateManagementRoutes from "./candidate-management/index.js";
 import { authMiddleware } from "../../middlewares/auth.middleware.js";
+import { passiveAdminAccountabilityMiddleware } from "../security/services/adminAccountability.service.js";
 // import { autoAuditLogMiddleware } from "../../middlewares/audit-log.middleware.js";
 import dashboardRouter from "./dashboard/routes/dashboard.routes.js";
 
 // Newly implemented modules
 import auditLogsRouter from "./audit-logs/index.js";
+import securityDashboardRouter from "../security/routes/securityDashboard.routes.js";
 import reportsRouter from "./reports/index.js";
 import supportManagementRouter from "./support-management/index.js";
 import interviewManagementRouter from "./interview-management/index.js";
@@ -59,6 +61,9 @@ router.post("/signup",
 
 // Auto-record audit logs for all successful mutating admin requests
 // router.use(autoAuditLogMiddleware);
+
+// Passive security accountability for sensitive administrative actions (preserves existing AuditLog)
+router.use(passiveAdminAccountabilityMiddleware);
 
 router.use("/profile", 
   authMiddleware, 
@@ -187,6 +192,8 @@ router.use("/audit-logs",
   requireAdminModulePermission("audit-logs"),
   auditLogsRouter
 );
+
+router.use("/security", securityDashboardRouter);
 
 router.use("/reports",
   authMiddleware,

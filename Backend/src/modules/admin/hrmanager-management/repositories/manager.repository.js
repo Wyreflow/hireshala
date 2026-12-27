@@ -8,6 +8,9 @@ import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import Target from "../models/target.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { ROLES } from "../../../../constants/roles.constant.js";
+import { detectOwnershipViolation } from "../../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../../security/utils/passiveTelemetry.util.js";
 
 export const generateManagerID = async (session = null) => {
   const counter = await Counter.findOneAndUpdate(
@@ -1130,6 +1133,21 @@ export const setHrTarget = async ({
     enforceOwnership &&
     String(recruiter.manager || "") !== String(manager._id)
   ) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOwnershipViolation({
+          user: { id: manager.userId || managerId, role: ROLES.MANAGER },
+          resourceType: "MANAGED_HR",
+          resourceId: recruiter._id,
+          ownerExists: Boolean(recruiter.manager),
+          isCrossTenant: Boolean(recruiter.manager),
+          actorTenantId: manager._id,
+          targetTenantId: recruiter.manager,
+          decisionSource: "manager.repository.setHrTarget",
+          reason: "CROSS_MANAGER_TARGET_UPDATE",
+        }),
+      "manager.repository.setHrTarget",
+    );
     throw new Error("You are not authorized to update targets for this HR Recruiter");
   }
 
@@ -1205,6 +1223,21 @@ export const getHrJobPosts = async (recruiterIdOrHrId, { managerUserId = null } 
   if (managerUserId) {
     const manager = await findManagerByIdOrManagerID(managerUserId);
     if (!manager || String(recruiter.manager || "") !== String(manager._id)) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: { id: managerUserId, role: ROLES.MANAGER },
+            resourceType: "MANAGED_HR",
+            resourceId: recruiter._id,
+            ownerExists: Boolean(recruiter.manager),
+            isCrossTenant: Boolean(recruiter.manager),
+            actorTenantId: manager?._id || managerUserId,
+            targetTenantId: recruiter.manager,
+            decisionSource: "manager.repository.getHrJobPosts",
+            reason: "CROSS_MANAGER_HR_POSTS_ACCESS",
+          }),
+        "manager.repository.getHrJobPosts",
+      );
       return [];
     }
   }
@@ -1310,6 +1343,21 @@ export const getManagedOpportunityById = async (
     const manager = await findManagerByIdOrManagerID(managerUserId);
     const assignedManagerId = opportunity.recruiterId?.manager;
     if (!manager || !assignedManagerId || String(assignedManagerId) !== String(manager._id)) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: { id: managerUserId, role: ROLES.MANAGER },
+            resourceType: target.normalizedType,
+            resourceId: opportunity._id || opportunityId,
+            ownerExists: Boolean(assignedManagerId),
+            isCrossTenant: Boolean(assignedManagerId),
+            actorTenantId: manager?._id || managerUserId,
+            targetTenantId: assignedManagerId,
+            decisionSource: "manager.repository.getManagedOpportunityById",
+            reason: "CROSS_MANAGER_OPPORTUNITY_ACCESS",
+          }),
+        "manager.repository.getManagedOpportunityById",
+      );
       throw new ApiError(403, "You are not authorized to view this opportunity.", "FORBIDDEN");
     }
   }

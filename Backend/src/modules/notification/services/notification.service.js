@@ -1,5 +1,7 @@
 import ApiError from "../../../utils/apiError.util.js";
 import logger from "../../../config/logger.config.js";
+import { detectOwnershipViolation } from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 import { STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import { emitNotificationCreated } from "../events/notification.events.js";
 import * as notificationRepository from "../repositories/notification.repository.js";
@@ -108,6 +110,19 @@ export const createNotificationServices = ({
     }
 
     if (notification.recipient.toString() !== recipient.toString()) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user,
+            resourceType: "NOTIFICATION",
+            resourceId: notification._id || notificationId,
+            ownerExists: Boolean(notification.recipient),
+            isCrossTenant: false,
+            decisionSource: "notification.service.markAsRead",
+            reason: "NOTIFICATION_NOT_RECIPIENT",
+          }),
+        "notification.service.markAsRead",
+      );
       throw new ApiError(403, "You can only access your own notifications.");
     }
 

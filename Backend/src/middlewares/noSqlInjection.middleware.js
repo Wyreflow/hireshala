@@ -1,4 +1,5 @@
 import ApiError from "../utils/apiError.util.js";
+import { detectNoSqlOrPrototypeRejection } from "../modules/security/services/applicationAttackDetection.service.js";
 
 const MAX_INSPECTION_DEPTH = 20;
 const BRACKET_OPERATOR_KEY_REGEX = /\[\s*(?:\$|(?:__proto__|constructor|prototype)\s*\])/i;
@@ -133,6 +134,13 @@ export const rejectNoSqlOperators = (req, _res, next) => {
       checkBracketOperators: part.checkBracketOperators,
     });
     if (unsafeKey) {
+      void Promise.resolve(
+        detectNoSqlOrPrototypeRejection({
+          req,
+          partName: part.name,
+          unsafeKey,
+        }),
+      ).catch(() => {});
       return next(
         new ApiError(
           400,

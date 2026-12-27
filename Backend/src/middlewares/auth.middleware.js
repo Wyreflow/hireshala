@@ -18,6 +18,17 @@ import {
   getAccessBlockMessage,
   verifyRecruiterPortalExpiry,
 } from "../modules/admin/recruiter-management/services/recruiter-access.service.js";
+import { detectAccessTokenThreat } from "../modules/security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../modules/security/utils/passiveTelemetry.util.js";
+
+const buildRequestMeta = (req) => ({
+  requestId: req.headers?.["x-request-id"],
+  ipAddress: req.ip,
+  userAgent: req.headers?.["user-agent"],
+  origin: req.headers?.origin,
+  path: req.originalUrl || req.path,
+  method: req.method,
+});
 
 export const authMiddleware = asyncHandler(async (req, res, next) => {
   // Extract token from cookie first, fall back to Authorization header
@@ -36,6 +47,7 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
   }
 
   let decoded;
+  const requestMeta = buildRequestMeta(req);
 
   try {
     decoded = jwt.verify(token, jwtConfig.secret);
@@ -43,10 +55,28 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
     if (error.name === "TokenExpiredError") {
       throw new ApiError(401, "Access token expired", "ACCESS_TOKEN_EXPIRED");
     }
+    dispatchPassiveTelemetry(
+      () =>
+        detectAccessTokenThreat({
+          reason: "INVALID_JWT",
+          token,
+          requestMeta,
+        }),
+      "authMiddleware.INVALID_JWT",
+    );
     throw new ApiError(401, "Invalid access token", "ACCESS_TOKEN_INVALID");
   }
 
   if (!decoded || typeof decoded.id !== "string" || !decoded.id) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectAccessTokenThreat({
+          reason: "INVALID_JWT",
+          token,
+          requestMeta,
+        }),
+      "authMiddleware.INVALID_JWT_CLAIMS",
+    );
     throw new ApiError(401, "Invalid token claims", "ACCESS_TOKEN_INVALID");
   }
 
@@ -75,6 +105,17 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
   if (user.passwordChangedAt && decoded.iat) {
     const changedAtSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
     if (decoded.iat < changedAtSec) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectAccessTokenThreat({
+            reason: "PASSWORD_CHANGED",
+            user,
+            sessionId: decoded.sessionId,
+            token,
+            requestMeta,
+          }),
+        "authMiddleware.PASSWORD_CHANGED",
+      );
       throw new ApiError(
         401,
         "Password was recently changed. Please log in again.",
@@ -86,6 +127,16 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
   // For admin/sub-admin: Validate session
   if (user.role === ROLES.ADMIN || user.role === ROLES.SUB_ADMIN) {
     if (!decoded.sessionId || typeof decoded.sessionId !== "string") {
+      dispatchPassiveTelemetry(
+        () =>
+          detectAccessTokenThreat({
+            reason: "INVALID_JWT",
+            user,
+            token,
+            requestMeta,
+          }),
+        "authMiddleware.INVALID_JWT_SESSION",
+      );
       throw new ApiError(401, "Invalid session", "SESSION_INVALID");
     }
 
@@ -95,6 +146,17 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
     });
 
     if (!session) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectAccessTokenThreat({
+            reason: "SESSION_REVOKED",
+            user,
+            sessionId: decoded.sessionId,
+            token,
+            requestMeta,
+          }),
+        "authMiddleware.SESSION_REVOKED",
+      );
       throw new ApiError(401, "Session has been revoked. Please log in again.", "SESSION_REVOKED");
     }
 

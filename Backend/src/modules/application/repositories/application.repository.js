@@ -7,6 +7,8 @@ import Candidate from "../../candidate/models/candidate.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import ApiError from "../../../utils/apiError.util.js";
 import { escapeSearchTerm } from "../../../utils/regex.util.js";
+import { detectOwnershipViolation } from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 /**
  * Determine whether a Job or Internship document is a HireShala-managed
@@ -634,6 +636,21 @@ const verifyRecruiterOwnership = async (applicationId, recruiterIdOrUserId) => {
     const oppRecruiterId = application.jobId?.recruiterId?.toString() || application.internshipId?.recruiterId?.toString();
 
     if (!oppRecruiterId || oppRecruiterId !== effectiveRecruiterId) {
+        dispatchPassiveTelemetry(
+          () =>
+            detectOwnershipViolation({
+              user: { id: recruiterIdOrUserId, role: "recruiter" },
+              resourceType: "APPLICATION",
+              resourceId: application._id || applicationId,
+              ownerExists: Boolean(oppRecruiterId),
+              isCrossTenant: Boolean(oppRecruiterId),
+              actorTenantId: effectiveRecruiterId,
+              targetTenantId: oppRecruiterId,
+              decisionSource: "application.repository.verifyRecruiterOwnership",
+              reason: "APPLICATION_NOT_RECRUITER_OWNER",
+            }),
+          "application.repository.verifyRecruiterOwnership",
+        );
         throw new ApiError(403, "Unauthorized: You do not own this application");
     }
 

@@ -8,8 +8,10 @@ import {
   incrementOtpAttempts,
   markOtpVerified,
 } from "../../../utils/otpRedis.util.js";
+import { detectOtpVerificationOutcome } from "../../security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
-export const verifyResetOtpService = async (email, otp) => {
+export const verifyResetOtpService = async (email, otp, requestMeta = {}) => {
   email = email.toLowerCase().trim();
 
   // Get reset OTP from Redis
@@ -19,6 +21,16 @@ export const verifyResetOtpService = async (email, otp) => {
   );
 
   if (!otpRecord) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOtpVerificationOutcome({
+          identifier: email,
+          purpose: OTP_PURPOSE.FORGOT_PASSWORD,
+          outcome: "EXPIRED",
+          requestMeta,
+        }),
+      "verifyResetOtpService.EXPIRED",
+    );
     throw new ApiError(404, "OTP not found or expired");
   }
 
@@ -29,6 +41,17 @@ export const verifyResetOtpService = async (email, otp) => {
 
   // Check max attempts
   if (otpRecord.attempts >= 5) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOtpVerificationOutcome({
+          identifier: email,
+          purpose: OTP_PURPOSE.FORGOT_PASSWORD,
+          outcome: "LOCKED",
+          attempts: otpRecord.attempts,
+          requestMeta,
+        }),
+      "verifyResetOtpService.LOCKED",
+    );
     throw new ApiError(
       400,
       "Too many attempts. Request new OTP",
@@ -42,9 +65,21 @@ export const verifyResetOtpService = async (email, otp) => {
   );
 
   if (!isValidOTP) {
-    await incrementOtpAttempts(
+    const updated = await incrementOtpAttempts(
       email,
       OTP_PURPOSE.FORGOT_PASSWORD,
+    );
+    const attempts = updated?.attempts ?? (Number(otpRecord.attempts) || 0) + 1;
+    dispatchPassiveTelemetry(
+      () =>
+        detectOtpVerificationOutcome({
+          identifier: email,
+          purpose: OTP_PURPOSE.FORGOT_PASSWORD,
+          outcome: attempts >= 5 ? "LOCKED" : "INVALID",
+          attempts,
+          requestMeta,
+        }),
+      "verifyResetOtpService.INVALID",
     );
 
     throw new ApiError(400, "Invalid OTP");

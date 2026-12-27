@@ -1,6 +1,11 @@
 import ApiError from "../../../utils/apiError.util.js";
 import { ROLES } from "../../../constants/roles.constant.js";
 import { requireAccessPermission } from "../../../middlewares/sub-admin-access.middleware.js";
+import {
+  detectOwnershipViolation,
+  detectRbacViolation,
+} from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 import {
   findCompanyById,
@@ -36,6 +41,18 @@ export const adminMiddleware = async (
       )(req, res, next);
     }
 
+    dispatchPassiveTelemetry(
+      () =>
+        detectRbacViolation({
+          user: req.user,
+          requiredRole: ROLES.ADMIN,
+          requiredModule: "industry-partner-management",
+          requiredAction: actionForMethod(req.method),
+          decisionSource: "company.adminMiddleware",
+          req,
+        }),
+      "company.adminMiddleware",
+    );
     throw new ApiError(
       403,
       "Only admin can perform this action."
@@ -57,6 +74,16 @@ export const recruiterOrAdminMiddleware = async (
   try {
     const role = String(req.user?.role || "").toLowerCase();
     if (![ROLES.RECRUITER, ROLES.ADMIN].includes(role)) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user: req.user,
+            requiredRole: "recruiter_or_admin",
+            decisionSource: "company.recruiterOrAdminMiddleware",
+            req,
+          }),
+        "company.recruiterOrAdminMiddleware",
+      );
       throw new ApiError(
         403,
         "Only recruiters or admins can perform this action."
@@ -94,6 +121,22 @@ export const companyOwnerMiddleware = async (
       company.createdBy.toString() !==
       req.user.id.toString()
     ) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: req.user,
+            resourceType: "COMPANY",
+            resourceId: company._id || req.validatedParams.id,
+            ownerExists: Boolean(company.createdBy),
+            isCrossTenant: Boolean(company.createdBy),
+            actorTenantId: req.user.id,
+            targetTenantId: company.createdBy,
+            decisionSource: "company.companyOwnerMiddleware",
+            reason: "COMPANY_NOT_OWNER",
+            req,
+          }),
+        "company.companyOwnerMiddleware",
+      );
       throw new ApiError(
         403,
         "You are not authorized to access this company."
@@ -136,6 +179,22 @@ export const adminOrCompanyOwnerMiddleware =
         company.createdBy.toString() !==
         req.user.id.toString()
       ) {
+        dispatchPassiveTelemetry(
+          () =>
+            detectOwnershipViolation({
+              user: req.user,
+              resourceType: "COMPANY",
+              resourceId: company._id || req.validatedParams.id,
+              ownerExists: Boolean(company.createdBy),
+              isCrossTenant: Boolean(company.createdBy),
+              actorTenantId: req.user.id,
+              targetTenantId: company.createdBy,
+              decisionSource: "company.adminOrCompanyOwnerMiddleware",
+              reason: "COMPANY_NOT_OWNER",
+              req,
+            }),
+          "company.adminOrCompanyOwnerMiddleware",
+        );
         throw new ApiError(
           403,
           "You are not authorized to perform this action."

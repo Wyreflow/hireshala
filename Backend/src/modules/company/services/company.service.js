@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 import ApiError from "../../../utils/apiError.util.js";
 import logger from "../../../config/logger.config.js";
 import { ROLES } from "../../../constants/roles.constant.js";
+import {
+  detectOwnershipViolation,
+  detectRbacViolation,
+} from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 import Company, { COMPANY_VERIFICATION_STATUS } from "../models/company.model.js";
 import {
@@ -182,6 +187,19 @@ const validateCompanyOwner = (company, recruiterId) => {
     company.createdBy.toString() !== recruiterId.toString() ||
     company.createdByModel !== "Recruiter"
   ) {
+    void Promise.resolve(
+      detectOwnershipViolation({
+        user: { id: recruiterId, role: ROLES.RECRUITER },
+        resourceType: "COMPANY",
+        resourceId: company._id,
+        ownerExists: Boolean(company.createdBy),
+        isCrossTenant: Boolean(company.createdBy && company.createdByModel === "Recruiter"),
+        actorTenantId: recruiterId,
+        targetTenantId: company.createdBy,
+        decisionSource: "company.service.validateCompanyOwner",
+        reason: "COMPANY_NOT_OWNER",
+      }),
+    ).catch(() => {});
     throw new ApiError(403, "You are not authorized to access this company.");
   }
 };
@@ -891,6 +909,21 @@ export const updateCompanyService = async (
       String(company.createdBy) === String(resolvedRecruiterId);
 
     if (!isOwner) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: { id: resolvedRecruiterId, role: ROLES.RECRUITER },
+            resourceType: "COMPANY",
+            resourceId: company._id,
+            ownerExists: Boolean(company.createdBy),
+            isCrossTenant: Boolean(company.createdBy && company.createdByModel === "Recruiter"),
+            actorTenantId: resolvedRecruiterId,
+            targetTenantId: company.createdBy,
+            decisionSource: "company.service.updateCompanyByRecruiter",
+            reason: "COMPANY_NOT_OWNER",
+          }),
+        "company.service.updateCompanyByRecruiter.owner",
+      );
       throw new ApiError(403, "You are not authorized to access this company.");
     }
 
@@ -898,6 +931,18 @@ export const updateCompanyService = async (
       PROTECTED_COMPANY_FIELDS.includes(key),
     );
     if (attemptedProtectedField) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user: { id: resolvedRecruiterId, role: ROLES.RECRUITER },
+            requiredRole: ROLES.ADMIN,
+            requiredModule: "industry-partner-management",
+            requiredAction: "edit",
+            decisionSource: "company.service.updateCompanyByRecruiter",
+            reason: "COMPANY_PROTECTED_FIELD",
+          }),
+        "company.service.updateCompanyByRecruiter.protectedField",
+      );
       throw new ApiError(
         403,
         "Recruiters cannot modify company verification or public visibility settings.",
@@ -1194,6 +1239,17 @@ export const deleteCompanyService = async (companyId, userOrRole) => {
     const role = typeof userOrRole === "object" ? userOrRole?.role : null;
     const userId = typeof userOrRole === "object" ? userOrRole?.id || userOrRole?._id : userOrRole;
     if (role && String(role).toLowerCase() !== ROLES.ADMIN) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user: { id: userId, role },
+            requiredRole: ROLES.ADMIN,
+            requiredModule: "industry-partner-management",
+            requiredAction: "delete",
+            decisionSource: "company.service.deletePendingCompany",
+          }),
+        "company.service.deletePendingCompany",
+      );
       throw new ApiError(403, "Only admin can perform this action.");
     }
 

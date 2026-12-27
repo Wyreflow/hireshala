@@ -1,4 +1,5 @@
 import ApiError from "../../../utils/apiError.util.js";
+import { detectRbacViolation } from "../../security/services/accessControlThreatDetection.service.js";
 
 export const allowRoles = (...roles) => {
   return (req, res, next) => {
@@ -13,6 +14,14 @@ export const allowRoles = (...roles) => {
     }
 
     if (!roles.includes(req.user.role)) {
+      void Promise.resolve(
+        detectRbacViolation({
+          user: req.user,
+          requiredRole: roles.join("|"),
+          decisionSource: "internship.allowRoles",
+          req,
+        }),
+      ).catch(() => {});
       return next(
         new ApiError(
           403,
