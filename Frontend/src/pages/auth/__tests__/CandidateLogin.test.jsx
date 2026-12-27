@@ -245,13 +245,11 @@ describe("CandidateLogin", () => {
       screen.queryByText(/Hire the right talent/i),
     ).not.toBeInTheDocument();
 
-    // Mobile view hides hero copy, feature list, footer, tagline, and decorative rings while keeping logo visible
+    // Mobile view hides hero copy, feature list, footer, and decorative rings while keeping full Hireshala logo lockup visible
     const heroContentWrapper = heading.parentElement;
     expect(heroContentWrapper).toHaveClass("hidden", "lg:block");
-    expect(screen.getByText("Recruit. Connect. Grow.").parentElement).toHaveClass(
-      "hidden",
-      "lg:flex",
-    );
+    expect(logo).toHaveClass("w-52", "sm:w-56", "max-w-full", "h-auto", "object-contain");
+    expect(screen.getByText("Recruit. Connect. Grow.").parentElement).toHaveClass("flex");
     expect(screen.getByRole("heading", { name: "Welcome Candidate" })).toBeVisible();
   });
 });
