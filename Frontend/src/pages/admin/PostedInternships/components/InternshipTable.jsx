@@ -621,13 +621,7 @@ export default function InternshipTable({
                     </td>
 
                     {/* 14. APPLICATIONS / ACTIVITY, TOTAL VIEWS & ACTION */}
-                    <OpportunityMetricsCells
-                      show={showApplications}
-                      totalApplications={item.application ?? item.activity?.totalApplications ?? 0}
-                      totalViews={item.views ?? 0}
-                      onOpenApplications={() => handleOpenApplicationsModal(item)}
-                      onView={() => handleOpenViewModal(item)}
-                    />
+                    <OpportunityMetricsCells show={showApplications} item={item} onOpenApplications={handleOpenApplicationsModal} onView={handleOpenViewModal} />
                   </tr>
                 );
               })

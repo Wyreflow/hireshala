@@ -598,7 +598,6 @@ export default function JobsTable({
                   : (item.location || 'Remote');
                 const postedDate = item.postedDate || '28 Oct 2026';
                 const rawStatus = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
-                const activity = getJobActivity(item);
 
                 return (
                   <tr
@@ -680,13 +679,7 @@ export default function JobsTable({
                     </td>
 
                     {/* 14. APPLICATIONS / ACTIVITY, TOTAL VIEWS & ACTION */}
-                    <OpportunityMetricsCells
-                      show={showApplications}
-                      totalApplications={activity.totalApplications ?? 0}
-                      totalViews={item.views ?? 0}
-                      onOpenApplications={() => handleOpenApplicationsModal(item)}
-                      onView={() => handleOpenViewModal(item)}
-                    />
+                    <OpportunityMetricsCells show={showApplications} item={item} onOpenApplications={handleOpenApplicationsModal} onView={handleOpenViewModal} />
                   </tr>
                 );
               })
