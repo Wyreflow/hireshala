@@ -215,6 +215,17 @@ describe("LaunchpadStatusCard", () => {
     expect(await screen.findByText("Approved/Payment Due")).toBeInTheDocument();
   });
 
+  it("shows the Onboarded status and headline when enrollment is onboarded", async () => {
+    getStatus.mockResolvedValue(
+      reply(registered({ status: { code: "ONBOARDED", label: "Onboarded" } }))
+    );
+
+    renderCard();
+
+    expect(await screen.findByText("Onboarded")).toBeInTheDocument();
+    expect(screen.getByText("You have been onboarded")).toBeInTheDocument();
+  });
+
   it("shows a rejection plainly", async () => {
     getStatus.mockResolvedValue(
       reply(
