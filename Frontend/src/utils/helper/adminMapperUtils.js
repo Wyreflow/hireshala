@@ -94,6 +94,7 @@ export const buildOpportunityTableColumns = ({
     "datePosted|Date Posted|text-left min-w-[105px] whitespace-nowrap",
     "status|Status|text-center min-w-[110px] whitespace-nowrap",
     "applications|Applications|text-center min-w-[110px] whitespace-nowrap",
+    "views|Total Views|text-center min-w-[100px] whitespace-nowrap",
   ];
   return specs.map((spec) => {
     const [key, label, layout] = spec.split("|");

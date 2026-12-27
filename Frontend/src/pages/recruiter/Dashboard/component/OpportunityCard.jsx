@@ -48,7 +48,6 @@ const OpportunityCard = ({
     (Array.isArray(item.applications) ? item.applications.length : 0);
 
   const viewsCount = item.views ?? item.viewsCount ?? 0;
-  const uniqueViewsCount = item.uniqueViews ?? 0;
 
   return (
     <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 group">
@@ -133,16 +132,12 @@ const OpportunityCard = ({
 
           <div
             className="inline-flex items-center gap-1.5 text-slate-500 font-normal tabular-nums"
-            title="Total Views & Unique Candidates"
+            title="Total Views"
           >
             <Eye size={13} className="text-[#2563EB]/75 shrink-0" />
             <span>
               <span className="font-medium text-slate-700">{viewsCount}</span>{" "}
               {viewsCount === 1 ? "View" : "Views"}
-            </span>
-            <span className="text-slate-300" aria-hidden="true">&middot;</span>
-            <span className="text-slate-500">
-              {uniqueViewsCount} Unique
             </span>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Eye, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ViewJobModal from './ViewJobModal';
 import { useRouteModalId } from '../../../../components/admin/common/useRouteModalId';
@@ -105,7 +105,7 @@ export default function JobsTable({
   const dataSource = jobs;
   const visibleColumns = showApplications
     ? JOB_TABLE_COLUMNS
-    : JOB_TABLE_COLUMNS.filter((col) => col.key !== 'applications');
+    : JOB_TABLE_COLUMNS.filter((col) => col.key !== 'applications' && col.key !== 'views');
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
@@ -683,12 +683,23 @@ export default function JobsTable({
 
                     {/* 14. APPLICATIONS / ACTIVITY */}
                     {showApplications && (
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                        <ApplicationsCountButton
-                          total={activity.totalApplications ?? 0}
-                          onClick={() => handleOpenApplicationsModal(item)}
-                        />
-                      </td>
+                      <>
+                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                          <ApplicationsCountButton
+                            total={activity.totalApplications ?? 0}
+                            onClick={() => handleOpenApplicationsModal(item)}
+                          />
+                        </td>
+                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                          <span
+                            title="Total Views"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-200/80 bg-slate-50/90 px-2.5 py-1 text-[12px] font-medium text-slate-700 tabular-nums"
+                          >
+                            <Eye className="size-3.5 text-[#2563EB]/80 shrink-0" />
+                            <span>{item.views ?? 0}</span>
+                          </span>
+                        </td>
+                      </>
                     )}
 
                     {/* 15. ACTION */}
