@@ -115,47 +115,49 @@ export default function PostLoginHeader({
 
   return (
     <header
-      className={`sticky top-0 z-40 flex h-[60px] w-full shrink-0 items-center justify-between border-b px-4 font-inter shadow-sm transition-all duration-200 md:h-[90px] lg:px-12 ${
+      className={`sticky top-0 z-40 flex h-[60px] w-full shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4 font-inter shadow-sm transition-all duration-200 md:h-[90px] lg:px-12 ${
         isPremiumTheme
           ? "border-[#1B3A8A] bg-[#06328A]"
           : "border-[#002A6A] bg-[#012C95]"
       }`}
     >
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="shrink-0 rounded-lg p-1 text-white transition-colors hover:bg-white/10 md:hidden"
-        aria-label="Toggle Navigation Menu"
-      >
-        <Menu size={28} />
-      </button>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3 md:flex-none">
+        <button
+          type="button"
+          onClick={handleToggle}
+          className="shrink-0 rounded-lg p-1 text-white transition-colors hover:bg-white/10 md:hidden"
+          aria-label="Toggle Navigation Menu"
+        >
+          <Menu size={26} className="sm:h-7 sm:w-7" />
+        </button>
 
-      <Link
-        to="/student/dashboard"
-        aria-label="Go to candidate dashboard"
-        className="absolute left-1/2 -translate-x-1/2 -ml-10 md:static md:translate-x-0 shrink-0"
-      >
-        <img
-          src={logoImg}
-          alt="Hireshala Logo"
-          className="w-[240px] xs:w-[260px] sm:w-[280px] h-auto max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-center md:object-left lg:-ml-14 xl:-ml-15" loading="lazy" decoding="async" />
-      </Link>
+        <Link
+          to="/student/dashboard"
+          aria-label="Go to candidate dashboard"
+          className="flex min-w-0 shrink items-center md:shrink-0"
+        >
+          <img
+            src={logoImg}
+            alt="Hireshala Logo"
+            className="h-auto max-h-[42px] w-[136px] max-w-full sm:w-[190px] md:max-h-[60px] md:w-[22vw] md:max-w-[260px] lg:max-w-[290px] xl:max-w-[320px] object-contain object-left lg:-ml-14 xl:-ml-15" loading="lazy" decoding="async" />
+        </Link>
+      </div>
       <h1 className="sr-only">{headerTitle}</h1>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3 md:gap-4">
+      <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3 md:gap-4">
           <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
               aria-label={`View notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
-              className="relative flex shrink-0 cursor-pointer items-center justify-center rounded-full p-2 transition-all duration-200 hover:bg-white/10 active:scale-[0.98]"
+              className="relative flex shrink-0 cursor-pointer items-center justify-center rounded-full p-1.5 sm:p-2 transition-all duration-200 hover:bg-white/10 active:scale-[0.98]"
             >
               <img
                 src={bellIcon}
                 alt="Notifications"
-                className="h-6 w-5 shrink-0 object-contain brightness-0 invert" loading="lazy" decoding="async" />
+                className="h-5 w-5 sm:h-6 sm:w-5 shrink-0 object-contain brightness-0 invert" loading="lazy" decoding="async" />
               {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm">
+                <span className="absolute right-0.5 top-0.5 sm:right-1 sm:top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm">
                   {displayUnreadCount}
                 </span>
               )}
@@ -176,7 +178,7 @@ export default function PostLoginHeader({
               aria-expanded={isProfileDropdownOpen}
               aria-haspopup="menu"
               aria-label="User profile menu"
-              className="group relative z-10 flex h-[36px] max-w-[132px] shrink-0 cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[#DBEAFE]/90 bg-white/95 px-2.5 shadow-[0_2px_8px_rgba(2,18,66,0.14)] transition-all duration-200 hover:border-[#93C5FD] hover:bg-[#F5F8FF] hover:shadow-[0_4px_12px_rgba(2,18,66,0.18)] active:scale-[0.98] sm:h-[42px] sm:max-w-[232px] sm:gap-3 sm:px-3.5 md:h-[46px] md:min-w-[186px] md:max-w-[250px] md:rounded-[12px]"
+              className="group relative z-10 flex h-[36px] max-w-[112px] shrink-0 cursor-pointer items-center justify-between gap-1.5 rounded-[10px] border border-[#DBEAFE]/90 bg-white/95 px-2 shadow-[0_2px_8px_rgba(2,18,66,0.14)] transition-all duration-200 hover:border-[#93C5FD] hover:bg-[#F5F8FF] hover:shadow-[0_4px_12px_rgba(2,18,66,0.18)] active:scale-[0.98] sm:h-[42px] sm:max-w-[232px] sm:gap-3 sm:px-3.5 md:h-[46px] md:min-w-[186px] md:max-w-[250px] md:rounded-[12px]"
             >
               <div className="flex min-w-0 flex-col justify-center text-left">
                 <span className="truncate text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A] sm:text-[13.5px]">

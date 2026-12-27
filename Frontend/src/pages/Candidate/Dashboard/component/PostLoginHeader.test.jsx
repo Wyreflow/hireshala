@@ -342,10 +342,13 @@ describe("PostLoginHeader", () => {
     expect(screen.queryByText("Sign Out")).not.toBeInTheDocument();
   });
 
-  it("links the mobile Hireshala logo to /student/dashboard", async () => {
+  it("links the mobile Hireshala logo to /student/dashboard without overlapping the notification icon", async () => {
     await renderHeader({}, "/student/opportunities/internship");
     const logoLink = screen.getByRole("link", { name: /go to candidate dashboard/i });
     expect(logoLink).toHaveAttribute("href", "/student/dashboard");
+    expect(logoLink.className).not.toContain("absolute");
+    expect(logoLink.parentElement).toHaveClass("flex", "min-w-0", "flex-1");
+    expect(bellButton().closest("div").parentElement).toHaveClass("flex", "shrink-0", "items-center");
   });
 
   it("wires the logout modal cancel and confirm actions", async () => {
