@@ -89,6 +89,18 @@ test("a finished program is shown as completed with its date", async () => {
   assert.equal(result.history.find((s) => s.key === "completed").date.toISOString(), "2027-02-01T09:00:00.000Z");
 });
 
+test("an onboarded enrollment is shown as Onboarded even when application reviewStatus is ACCEPTED", async () => {
+  const result = build({
+    payment: paid,
+    application: { careerPreferences: {}, reviewStatus: "ACCEPTED" },
+    enrollment: { status: "ONBOARDED", startDate: "2026-12-03T09:00:00.000Z", completedAt: "2027-02-05T09:00:00.000Z" },
+  });
+
+  assert.deepEqual(result.status, { code: "ONBOARDED", label: "Onboarded" });
+  assert.equal(stateOf(result, "decision"), "done");
+  assert.equal(stateOf(result, "completed"), "done");
+});
+
 test("a rejected application ends in a rejected step, with no later steps", async () => {
   const result = build({
     payment: paid,
