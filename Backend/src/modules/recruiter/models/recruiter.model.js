@@ -387,6 +387,16 @@ recruiterSchema.index(
   { unique: true, sparse: true }
 );
 
+recruiterSchema.index(
+  { managedHiringHrId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      managedHiringHrId: { $type: "string", $gt: "" },
+    },
+  }
+);
+
 recruiterSchema.pre("save", assignRecruiterUniqueIdBeforeSave);
 
 recruiterSchema.statics.createWithRecruiterUniqueId = async function (

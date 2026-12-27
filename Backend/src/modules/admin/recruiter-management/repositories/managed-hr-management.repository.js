@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
+import { generateNextManagedHrId } from "../../../recruiter/models/managedHrCounter.model.js";
 import User from "../../../auth/models/user.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../../job/models/job.model.js";
@@ -487,8 +488,7 @@ export const createManagedHrAccount = async (data = {}) => {
   const firstName = nameParts[0] || "HR";
   const lastName = nameParts.slice(1).join(" ") || "Recruiter";
 
-  const assignedHrId =
-    hrId || `HSMR-${crypto.randomInt(100, 1000)}`;
+  const assignedHrId = await generateNextManagedHrId(Recruiter);
 
   let recruiter = await Recruiter.findOne({
     $or: [{ userId: user._id }, { personalEmail: normalizedEmail }],
@@ -653,7 +653,16 @@ export const updateManagedHrAccount = async (recruiterId, data = {}) => {
     recruiter.designation = data.role;
   }
 
-  if (data.hrId) {
+  if (data.hrId && data.hrId !== recruiter.managedHiringHrId) {
+    const duplicateHrId = await Recruiter.findOne({
+      managedHiringHrId: data.hrId,
+      _id: { $ne: recruiter._id },
+    })
+      .select("_id")
+      .lean();
+    if (duplicateHrId) {
+      throw new ApiError(409, `HR ID ${data.hrId} is already assigned to another account.`);
+    }
     recruiter.managedHiringHrId = data.hrId;
   }
 
