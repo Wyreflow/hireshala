@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
 import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
@@ -61,7 +61,17 @@ const getTimeCycleSortValue = (candidate) => {
 
 const resolveSortValue = (candidate, key) => {
   if (key === "enrollmentDate") {
-    return parseDateToTime(candidate[key]) || 0;
+    return parseDateToTime(candidate.createdAt || candidate[key]) || 0;
+  }
+  if (key === "joiningDate") {
+    return (
+      parseDateToTime(candidate.internshipStartDate || candidate.joiningDate) || 0
+    );
+  }
+  if (key === "internshipEndDate") {
+    return (
+      parseDateToTime(candidate.internshipEndDate || candidate.endDate) || 0
+    );
   }
   if (key === "timeCycle") {
     return getTimeCycleSortValue(candidate);
@@ -152,11 +162,11 @@ const mergeCandidateProfile = (prev, profileData) => {
   };
 };
 
-const applyCandidateStatusUpdate = (list, id, status, rawStatus) =>
+const applyCandidateStatusUpdate = (list, id, status, rawStatus, extraData = {}) =>
   list.map((c) => {
     const isMatch = c.id === id || c._id === id || c.uniqueId === id;
     if (!isMatch) return c;
-    return { ...c, status, rawStatus };
+    return { ...c, status, rawStatus, ...extraData };
   });
 
 const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
@@ -203,6 +213,7 @@ export default function EnrollInternshipProgram() {
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const { openRouteId, closeRouteId } = useRouteModalId("internship-program-enrollments");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   // Fetch Dashboard Statistics
   const fetchStats = useCallback(async () => {
@@ -218,6 +229,7 @@ export default function EnrollInternshipProgram() {
 
   // Fetch Paginated Enrollments
   const fetchEnrollments = useCallback(async ({ silent = false } = {}) => {
+    const requestSeq = ++fetchSeqRef.current;
     if (!silent) {
       setIsLoading(true);
     }
@@ -244,6 +256,7 @@ export default function EnrollInternshipProgram() {
       }
 
       const res = await getInternshipEnrollments(params);
+      if (requestSeq !== fetchSeqRef.current) return;
       if (res?.success) {
         const payload = res.data?.data || res.data || {};
         const studentsList = resolveStudentsList(payload);
@@ -255,11 +268,12 @@ export default function EnrollInternshipProgram() {
         setTotalRecords(0);
       }
     } catch (err) {
+      if (requestSeq !== fetchSeqRef.current) return;
       setCandidates([]);
       setTotalRecords(0);
       toast.error(err?.message || "Failed to fetch enrollments");
     } finally {
-      if (!silent) {
+      if (!silent && requestSeq === fetchSeqRef.current) {
         setIsLoading(false);
       }
     }
@@ -271,9 +285,16 @@ export default function EnrollInternshipProgram() {
   }, [fetchStats]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchEnrollments();
-  }, [fetchEnrollments]);
+    if (!search.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void fetchEnrollments();
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      void fetchEnrollments();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [fetchEnrollments, search]);
 
   // Tab counts for all 6 statuses + All
   const tabCounts = useMemo(() => {
@@ -284,6 +305,7 @@ export default function EnrollInternshipProgram() {
       Ongoing: statsData?.byStatus?.ONGOING ?? 0,
       Running: statsData?.byStatus?.RUNNING ?? 0,
       Completed: statsData?.byStatus?.COMPLETED ?? statsData?.completedInternships ?? 0,
+      Rejected: statsData?.byStatus?.REJECTED ?? statsData?.rejectedInternships ?? 0,
       Refund: statsData?.byStatus?.REFUND ?? statsData?.refundInternships ?? 0,
     };
   }, [statsData]);
@@ -336,9 +358,7 @@ export default function EnrollInternshipProgram() {
 
       // Safe optimistic update
       setCandidates((prev) =>
-        applyCandidateStatusUpdate(prev, id, nextStatus, upperStatus).map((c) =>
-          c.id === id || c._id === id || c.uniqueId === id ? { ...c, ...extraData } : c
-        )
+        applyCandidateStatusUpdate(prev, id, nextStatus, upperStatus, extraData)
       );
       setSelectedCandidate((prev) =>
         prev ? { ...prev, status: nextStatus, rawStatus: upperStatus, ...extraData } : null
@@ -346,9 +366,26 @@ export default function EnrollInternshipProgram() {
 
       setIsUpdatingStatus(true);
       try {
-        const res = await updateInternshipEnrollmentStatus(id, upperStatus);
+        const hasExtraData =
+          extraData && typeof extraData === "object" && Object.keys(extraData).length > 0;
+        const res = hasExtraData
+          ? await updateInternshipEnrollmentStatus(id, upperStatus, extraData)
+          : await updateInternshipEnrollmentStatus(id, upperStatus);
         if (!res?.success) {
           throw new Error(res?.message || "Failed to update enrollment status");
+        }
+        const updatedDoc = res?.data?.data || res?.data || {};
+        const serverTimestamps = {
+          ...(updatedDoc.acceptedAt ? { acceptedAt: updatedDoc.acceptedAt } : {}),
+          ...(updatedDoc.startedAt ? { startedAt: updatedDoc.startedAt } : {}),
+          ...(updatedDoc.completedAt ? { completedAt: updatedDoc.completedAt } : {}),
+          ...(updatedDoc.rejectedAt ? { rejectedAt: updatedDoc.rejectedAt } : {}),
+          ...(updatedDoc.refundedAt ? { refundedAt: updatedDoc.refundedAt } : {}),
+        };
+        if (Object.keys(serverTimestamps).length > 0) {
+          setSelectedCandidate((prev) =>
+            prev ? { ...prev, ...serverTimestamps } : null
+          );
         }
         toast.success(`Enrollment status updated to ${nextStatus} successfully`);
         void fetchStats();
