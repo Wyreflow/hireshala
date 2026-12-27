@@ -54,7 +54,10 @@ const OpportunityCard = ({
       {/* Left Column: Details */}
       <div className="flex flex-col min-w-0 flex-1">
         {/* Title */}
-        <h3 className="text-base font-semibold text-slate-900 tracking-tight">
+        <h3
+          title={displayTitle}
+          className="text-base font-semibold text-slate-900 tracking-tight max-w-[360px] truncate"
+        >
           {displayTitle}
         </h3>
 

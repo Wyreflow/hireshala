@@ -67,9 +67,9 @@ if (!displayTitle) {
 
         {/* Subtext Description */}
         {isPublishedDirectly ? (
-          <p className="text-black text-xs sm:text-base leading-relaxed max-w-[390px] mb-6">
+          <p className="text-black text-xs sm:text-base leading-relaxed w-full max-w-[390px] break-words mb-6">
             Your{' '}
-            <span className="text-[#005DF6] font-semibold">
+            <span className="text-[#005DF6] font-semibold break-all">
               &lsquo;{displayTitle}&rsquo;
             </span>{' '}
             listing is now{' '}
@@ -77,9 +77,9 @@ if (!displayTitle) {
             <span className="text-[#005DF6] font-semibold">Premium Opportunities</span>.
           </p>
         ) : (
-          <p className="text-black text-xs sm:text-base leading-relaxed max-w-[390px] mb-6">
+          <p className="text-black text-xs sm:text-base leading-relaxed w-full max-w-[390px] break-words mb-6">
             Your{' '}
-            <span className="text-[#005DF6] font-semibold">
+            <span className="text-[#005DF6] font-semibold break-all">
               &lsquo;{displayTitle}&rsquo;
             </span>{' '}
             listing has been submitted. We will review and publish it within{' '}
