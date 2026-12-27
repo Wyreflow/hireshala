@@ -27,6 +27,7 @@ const internshipEnrollmentSchema = new mongoose.Schema(
       enum: [
         "PENDING",
         "SELECTED",
+        "REJECTED",
         "REFUND",
         "ONGOING",
         "RUNNING",
@@ -62,6 +63,58 @@ const internshipEnrollmentSchema = new mongoose.Schema(
     companyId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",
+      default: null,
+    },
+    internshipStartDate: {
+      type: Date,
+      default: null,
+    },
+    internshipEndDate: {
+      type: Date,
+      default: null,
+    },
+    refundMode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    refundDate: {
+      type: Date,
+      default: null,
+    },
+    transactionId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    refundNotes: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    feedbackNotes: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    acceptedAt: {
+      type: Date,
+      default: null,
+    },
+    startedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+    refundedAt: {
+      type: Date,
+      default: null,
+    },
+    completedAt: {
+      type: Date,
       default: null,
     },
   },
