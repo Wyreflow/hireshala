@@ -28,7 +28,7 @@ const ListingFilterSelect = ({ ariaLabel, value, onChange, icon, options }) => (
       aria-label={ariaLabel}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full sm:w-auto h-8.5 appearance-none bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-medium rounded-md pl-7.5 pr-7.5 transition-all cursor-pointer focus:outline-none focus:border-blue-500"
+      className="w-full sm:w-auto sm:max-w-[190px] truncate h-8.5 appearance-none bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-medium rounded-md pl-7.5 pr-7.5 transition-all cursor-pointer focus:outline-none focus:border-blue-500"
     >
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>
@@ -259,6 +259,24 @@ const ListingsTable = ({
     }
   };
 
+  const handleStatCardTypeClick = (targetType) => {
+    const isAlreadySolo =
+      activeOpportunityType === targetType && activeStatusFilter === "All";
+    handleOpportunityTypeChange(isAlreadySolo ? "All" : targetType);
+    if (activeStatusFilter !== "All") {
+      handleStatusFilterChange("All");
+    }
+  };
+
+  const handleStatCardStatusClick = (targetStatus) => {
+    const isAlreadySolo =
+      activeStatusFilter === targetStatus && activeOpportunityType === "All";
+    handleStatusFilterChange(isAlreadySolo ? "All" : targetStatus);
+    if (activeOpportunityType !== "All") {
+      handleOpportunityTypeChange("All");
+    }
+  };
+
   const postRef = useRef(null);
   const actionMenuRef = useRef(null);
 
@@ -285,13 +303,26 @@ const ListingsTable = ({
     };
   }, []);
 
-  const statsCounts = useMemo(() => {
+  const [cachedTotals, setCachedTotals] = useState(null);
+
+  const liveCounts = useMemo(() => {
     const jobs = listings.filter((item) => !item.isInternship).length;
     const internships = listings.filter((item) => item.isInternship).length;
     const active = listings.filter((item) => item.status === "Active").length;
     const closed = listings.filter((item) => item.status === "Closed").length;
     return { jobs, internships, active, closed };
   }, [listings]);
+
+  useEffect(() => {
+    if (activeOpportunityType === "All" && activeStatusFilter === "All") {
+      setCachedTotals(liveCounts);
+    }
+  }, [activeOpportunityType, activeStatusFilter, liveCounts]);
+
+  const statsCounts =
+    activeOpportunityType === "All" && activeStatusFilter === "All"
+      ? liveCounts
+      : cachedTotals || liveCounts;
 
   // Filter listings by Search + Opportunity Type + Status + Position
   const filteredListings = useMemo(() => {
@@ -450,12 +481,8 @@ const ListingsTable = ({
         {/* Jobs Card */}
         <button
           type="button"
-          onClick={() =>
-            handleOpportunityTypeChange(
-              activeOpportunityType === "Jobs" ? "All" : "Jobs"
-            )
-          }
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeOpportunityType === "Jobs"
+          onClick={() => handleStatCardTypeClick("Jobs")}
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeOpportunityType === "Jobs" && activeStatusFilter === "All"
             ? "border-blue-500 bg-blue-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-blue-200 hover:shadow-xs"
             }`}
@@ -475,12 +502,8 @@ const ListingsTable = ({
         {/* Internships Card */}
         <button
           type="button"
-          onClick={() =>
-            handleOpportunityTypeChange(
-              activeOpportunityType === "Internships" ? "All" : "Internships"
-            )
-          }
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeOpportunityType === "Internships"
+          onClick={() => handleStatCardTypeClick("Internships")}
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeOpportunityType === "Internships" && activeStatusFilter === "All"
             ? "border-purple-500 bg-purple-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-purple-200 hover:shadow-xs"
             }`}
@@ -500,12 +523,8 @@ const ListingsTable = ({
         {/* Active Card */}
         <button
           type="button"
-          onClick={() =>
-            handleStatusFilterChange(
-              activeStatusFilter === "Active" ? "All" : "Active"
-            )
-          }
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeStatusFilter === "Active"
+          onClick={() => handleStatCardStatusClick("Active")}
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeStatusFilter === "Active" && activeOpportunityType === "All"
             ? "border-emerald-500 bg-emerald-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-emerald-200 hover:shadow-xs"
             }`}
@@ -525,12 +544,8 @@ const ListingsTable = ({
         {/* Closed Card */}
         <button
           type="button"
-          onClick={() =>
-            handleStatusFilterChange(
-              activeStatusFilter === "Closed" ? "All" : "Closed"
-            )
-          }
-          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeStatusFilter === "Closed"
+          onClick={() => handleStatCardStatusClick("Closed")}
+          className={`bg-white rounded-xl border p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between h-[90px] relative overflow-hidden group cursor-pointer transition-all text-left w-full ${activeStatusFilter === "Closed" && activeOpportunityType === "All"
             ? "border-rose-500 bg-rose-50/20 shadow-xs"
             : "border-slate-200/90 hover:border-rose-200 hover:shadow-xs"
             }`}
@@ -568,7 +583,7 @@ const ListingsTable = ({
         </div>
 
         {/* Dropdown Filters Container */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
           <ListingFilterSelect
             ariaLabel="Filter by position"
             value={position}
@@ -576,7 +591,10 @@ const ListingsTable = ({
             icon={<Filter size={13} />}
             options={[
               { value: "All", label: "All Positions" },
-              ...positionOptions.map((pos) => ({ value: pos, label: pos })),
+              ...positionOptions.map((pos) => ({
+                value: pos,
+                label: pos.length > 28 ? `${pos.slice(0, 28)}...` : pos,
+              })),
             ]}
           />
           <ListingFilterSelect

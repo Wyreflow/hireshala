@@ -30,13 +30,20 @@ const JobHeader = ({
   const displayCompany = company || "edunova";
   const displayLocation = location || "";
 
-  const normalizedStatus = String(status).toUpperCase();
+  const normalizedStatus = String(status || "").toUpperCase();
   const isDeleted = normalizedStatus === "DELETED";
   const isRecheck = normalizedStatus === "RECHECK" || normalizedStatus.includes("RECHECK");
   const isRejected = normalizedStatus === "REJECTED";
   const isUnderReview = normalizedStatus.includes("REVIEW");
   const isDraft = normalizedStatus === "DRAFT";
-  const isCurrentlyClosed = isClosed || isDeleted || isRejected || isRecheck || normalizedStatus === "CLOSED";
+  const isCurrentlyClosed =
+    isClosed ||
+    isDeleted ||
+    isRejected ||
+    isRecheck ||
+    normalizedStatus === "CLOSED" ||
+    normalizedStatus === "EXPIRED";
+  const isStatusLoading = !normalizedStatus && !isClosed;
 
   return (
     <div className="w-full">
@@ -92,6 +99,10 @@ const JobHeader = ({
             ) : isDraft ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-slate-100 text-slate-700 border-slate-200">
                 Draft
+              </span>
+            ) : isStatusLoading ? (
+              <span className="px-3 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-500 border-slate-200 animate-pulse">
+                Loading...
               </span>
             ) : isCurrentlyClosed ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200">
