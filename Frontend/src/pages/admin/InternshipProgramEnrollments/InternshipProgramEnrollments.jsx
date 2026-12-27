@@ -4,7 +4,6 @@ import { exportToCsv } from "../../../components/admin/common";
 import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
-import EnrollStatsCards from "./Components/EnrollStatsCards";
 import EnrollFilterTabs from "./Components/EnrollFilterTabs";
 import EnrollTableToolbar from "./Components/EnrollTableToolbar";
 import EnrollInternshipTable from "./Components/EnrollInternshipTable";
@@ -276,44 +275,6 @@ export default function EnrollInternshipProgram() {
     void fetchEnrollments();
   }, [fetchEnrollments]);
 
-  // Dynamic stats cards based on actual backend stats
-  const statsCards = useMemo(() => {
-    return [
-      {
-        id: "total",
-        label: "Total Candidates Enrolled",
-        value: (statsData?.totalCandidates ?? 0).toLocaleString("en-IN"),
-        type: "user",
-        iconBg: "bg-[#EBF3FF]",
-        iconColor: "text-[#1E60F2]",
-      },
-      {
-        id: "today",
-        label: "Enrolled Today",
-        value: (statsData?.enrolledToday ?? 0).toLocaleString("en-IN"),
-        type: "calendar-green",
-        iconBg: "bg-[#E6F9F0]",
-        iconColor: "text-[#059669]",
-      },
-      {
-        id: "month",
-        label: "Enrolled This Month",
-        value: (statsData?.enrolledThisMonth ?? 0).toLocaleString("en-IN"),
-        type: "calendar-purple",
-        iconBg: "bg-[#F3E8FF]",
-        iconColor: "text-[#9333EA]",
-      },
-      {
-        id: "year",
-        label: "Enrolled This Year",
-        value: (statsData?.enrolledThisYear ?? 0).toLocaleString("en-IN"),
-        type: "calendar-blue",
-        iconBg: "bg-[#EFF6FF]",
-        iconColor: "text-[#2563EB]",
-      },
-    ];
-  }, [statsData]);
-
   // Tab counts for all 6 statuses + All
   const tabCounts = useMemo(() => {
     return {
@@ -368,15 +329,19 @@ export default function EnrollInternshipProgram() {
   const [pendingStatusUpdate, setPendingStatusUpdate] = useState(null);
 
   const executeUpdateStatus = useCallback(
-    async (id, nextStatus) => {
+    async (id, nextStatus, extraData = {}) => {
       if (!id) return;
       const previousCandidate = selectedCandidate;
       const upperStatus = String(nextStatus).toUpperCase();
 
       // Safe optimistic update
-      setCandidates((prev) => applyCandidateStatusUpdate(prev, id, nextStatus, upperStatus));
+      setCandidates((prev) =>
+        applyCandidateStatusUpdate(prev, id, nextStatus, upperStatus).map((c) =>
+          c.id === id || c._id === id || c.uniqueId === id ? { ...c, ...extraData } : c
+        )
+      );
       setSelectedCandidate((prev) =>
-        prev ? { ...prev, status: nextStatus, rawStatus: upperStatus } : null
+        prev ? { ...prev, status: nextStatus, rawStatus: upperStatus, ...extraData } : null
       );
 
       setIsUpdatingStatus(true);
@@ -407,14 +372,18 @@ export default function EnrollInternshipProgram() {
     [selectedCandidate, fetchStats, fetchEnrollments]
   );
 
-  const handleUpdateStatus = useCallback((id, nextStatus) => {
+  const handleUpdateStatus = useCallback((id, nextStatus, extraData) => {
     if (!id) return;
-    setPendingStatusUpdate({ id, nextStatus });
+    setPendingStatusUpdate({ id, nextStatus, extraData });
   }, []);
 
   const handleConfirmUpdateStatus = useCallback(async () => {
     if (!pendingStatusUpdate) return;
-    await executeUpdateStatus(pendingStatusUpdate.id, pendingStatusUpdate.nextStatus);
+    await executeUpdateStatus(
+      pendingStatusUpdate.id,
+      pendingStatusUpdate.nextStatus,
+      pendingStatusUpdate.extraData
+    );
     setPendingStatusUpdate(null);
   }, [pendingStatusUpdate, executeUpdateStatus]);
 
@@ -430,9 +399,9 @@ export default function EnrollInternshipProgram() {
   }, []);
 
   const handleRowsPerPageChange = useCallback((newSize) => {
-  setRowsPerPage(Number(newSize));
-  setCurrentPage(1);
-}, []);
+    setRowsPerPage(Number(newSize));
+    setCurrentPage(1);
+  }, []);
 
   const handleExport = useCallback(() => {
     if (!canCurrentUserExportCsv()) {
@@ -472,9 +441,8 @@ export default function EnrollInternshipProgram() {
   }, [sortedCandidates, currentPage, rowsPerPage]);
 
   return (
-    <div className="w-full space-y-6 pb-10">
-      {/* ================= 4 STAT CARDS ================= */}
-      <EnrollStatsCards stats={statsCards} />
+    <div className="w-full space-y-5 pb-10">
+
 
       {/* ================= FILTER TABS BAR ================= */}
       <EnrollFilterTabs
