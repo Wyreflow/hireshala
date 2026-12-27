@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { X, Target, Loader2 } from 'lucide-react';
+import ConfirmModal from '../../../components/Common_ui/Modal/ConfirmModal';
 
 export default function SetTargetModal({
   isOpen = true,
@@ -57,11 +58,16 @@ export default function SetTargetModal({
   const [reportMonth, setReportMonth] = useState(initialMonth);
   const [note, setNote] = useState(() => hr ? `Monthly target updated for ${hr.name}` : 'Monthly target updated');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   if (!isOpen || !hr) return null;
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
+    setShowConfirm(true);
+  };
+
+  const handleConfirmSave = async () => {
     const saveFn = onSave || onSaveTarget;
     if (saveFn) {
       try {
@@ -73,6 +79,7 @@ export default function SetTargetModal({
           changedBy: managerName,
           note: note.trim(),
         });
+        setShowConfirm(false);
         onClose();
       } catch (err) {
         console.error('Failed to save target:', err);
@@ -80,24 +87,29 @@ export default function SetTargetModal({
         setIsSubmitting(false);
       }
     } else {
+      setShowConfirm(false);
       onClose();
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs font-['Inter',sans-serif]">
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs font-['Inter',sans-serif]"
+    >
+      <div className="relative w-full max-w-md max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-slate-100 min-w-0 shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <Target size={18} />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 leading-tight">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-bold text-slate-900 leading-tight break-words [overflow-wrap:anywhere]">
                 Set Target — {hr.name}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">{hr.managedHiringHrId || hr.hrId || 'HR Account'}</p>
+              <p className="text-xs text-slate-500 mt-0.5 break-words [overflow-wrap:anywhere]">{hr.managedHiringHrId || hr.hrId || 'HR Account'}</p>
             </div>
           </div>
           <button
@@ -105,14 +117,14 @@ export default function SetTargetModal({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close set target modal"
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           >
             <X size={17} />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
+        <form onSubmit={handleSubmit} className="p-5 space-y-3.5 min-w-0 overflow-y-auto overflow-x-hidden break-words [overflow-wrap:anywhere]">
           {/* Target Month Dropdown */}
           <div>
             <label htmlFor="target-report-month" className="block text-xs font-medium text-slate-700 mb-1">
@@ -212,6 +224,15 @@ export default function SetTargetModal({
           </div>
         </form>
       </div>
+      <ConfirmModal
+        isOpen={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={handleConfirmSave}
+        isLoading={isSubmitting}
+        title="Confirm Target Update"
+        message={`Are you sure you want to update the monthly target for ${hr?.name || 'this HR'} to ${targetValue} (${reportMonth})?`}
+        confirmLabel="Yes, Update"
+      />
     </div>
   );
 }

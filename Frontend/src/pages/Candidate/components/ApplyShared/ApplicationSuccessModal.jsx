@@ -18,8 +18,12 @@ const ApplicationSuccessModal = ({
   const typeLabel = type === "Internship" ? "Internship" : type;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px]">
-      <div className="relative w-full max-w-[355px] sm:max-w-[390px] bg-white rounded-[20px] border border-[#C3C6D7]/40 shadow-2xl p-5 overflow-hidden flex flex-col justify-between">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px]"
+    >
+      <div className="relative w-full max-w-[355px] sm:max-w-[390px] max-h-[90vh] overflow-y-auto overflow-x-hidden bg-white rounded-[20px] border border-[#C3C6D7]/40 shadow-2xl p-5 flex flex-col justify-between min-w-0 break-words [overflow-wrap:anywhere]">
         {/* Close Button */}
         <button
           type="button"
@@ -60,7 +64,7 @@ const ApplicationSuccessModal = ({
             </div>
 
             <div className="min-w-0 flex-1">
-              <h3 className="text-[14px] font-bold text-[#0F172A] truncate">
+              <h3 className="text-[14px] font-bold text-[#0F172A] break-words [overflow-wrap:anywhere]">
                 {data.title}
               </h3>
               <p className="text-[12px] font-medium text-[#64748B] mt-0.5 truncate">

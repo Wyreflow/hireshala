@@ -78,6 +78,7 @@ describe("Corporate Launchpad Profiles page", () => {
     await screen.findByText("Full-Stack Software Engineer");
 
     fireEvent.click(screen.getByRole("button", { name: /Set inactive/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Set Inactive" }));
     await waitFor(() => expect(api.updateLaunchpadProfile).toHaveBeenCalledWith("l1", { isActive: false }));
 
     fireEvent.click(screen.getByRole("button", { name: /Delete Full-Stack/ }));

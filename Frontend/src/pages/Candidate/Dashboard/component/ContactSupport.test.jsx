@@ -47,7 +47,7 @@ const subjectInput = () =>
 const summaryInput = () =>
   screen.getByPlaceholderText("Briefly tell us what you need help with");
 const messageInput = () =>
-  screen.getByPlaceholderText("Describe your issue in 200 to 500 characters...");
+  screen.getByPlaceholderText("Describe your issue in 50 to 500 characters...");
 const submitBtn = () =>
   screen.getByRole("button", { name: /submit support request/i });
 
@@ -197,7 +197,7 @@ describe("ContactSupport", () => {
         screen.getByText("Please enter a valid 10-digit mobile number")
       ).toBeInTheDocument();
       expect(
-        screen.getByText("Description must be at least 200 characters")
+        screen.getByText("Description must be at least 50 characters")
       ).toBeInTheDocument();
       expect(api.submitNeedHelp).not.toHaveBeenCalled();
     }

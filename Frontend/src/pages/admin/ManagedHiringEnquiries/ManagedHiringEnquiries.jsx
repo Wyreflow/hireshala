@@ -28,6 +28,7 @@ import {
 } from "./constants";
 import CompanyStatsCards from "./components/CompanyStatsCards";
 import CompanyEnquiriesFilter from "./components/CompanyEnquiriesFilter";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import CompanyEnquiriesTable from "./components/CompanyEnquiriesTable";
 import CompanyDetailModal from "./components/CompanyDetailModal";
 
@@ -553,7 +554,9 @@ export default function CompanyEnquiries() {
     if (selectedEnquiry) handleViewDetails(selectedEnquiry);
   }, [handleViewDetails, selectedEnquiry]);
 
-  const handleStatusChange = useCallback(
+  const [pendingStatusChange, setPendingStatusChange] = useState(null);
+
+  const executeStatusChange = useCallback(
     async (id, nextStatus) => {
       if (!id || !nextStatus) return;
 
@@ -619,6 +622,24 @@ export default function CompanyEnquiries() {
     },
     [enquiries, fetchEnquiries, filters.status]
   );
+
+  const handleStatusChange = useCallback(
+    (id, nextStatus) => {
+      if (!id || !nextStatus) return;
+      const currentEnquiry = enquiries.find(
+        (item) => String(item.id) === String(id)
+      );
+      if (!currentEnquiry || currentEnquiry.status === nextStatus) return;
+      setPendingStatusChange({ id, nextStatus, currentEnquiry });
+    },
+    [enquiries]
+  );
+
+  const handleConfirmStatusChange = useCallback(async () => {
+    if (!pendingStatusChange) return;
+    await executeStatusChange(pendingStatusChange.id, pendingStatusChange.nextStatus);
+    setPendingStatusChange(null);
+  }, [pendingStatusChange, executeStatusChange]);
 
   const handleExportCSV = useCallback(async () => {
     if (!canCurrentUserExportCsv()) {
@@ -778,6 +799,23 @@ export default function CompanyEnquiries() {
         isLoading={isDetailLoading}
         error={detailError}
         onRetry={handleRetryDetails}
+      />
+      <ConfirmModal
+        isOpen={Boolean(pendingStatusChange)}
+        onClose={() => setPendingStatusChange(null)}
+        onConfirm={handleConfirmStatusChange}
+        isLoading={Boolean(updatingStatusId)}
+        variant="primary"
+        title="Confirm Status Change"
+        message={
+          pendingStatusChange
+            ? `Are you sure you want to change the enquiry status to "${labelFor(
+                pendingStatusChange.nextStatus,
+                STATUS_LABELS
+              )}"?`
+            : ""
+        }
+        confirmLabel="Update Status"
       />
     </div>
   );

@@ -9,6 +9,7 @@ import {
   ExportButton,
 } from "../../../components/admin/common";
 import CreateSubAdminModal from "./components/CreateSubAdminModal";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { countGrantedPages } from "./subAdminModules";
 import { useSubAdmins } from "./hooks/useSubAdmins";
@@ -150,9 +151,17 @@ export default function SubAdminManagement() {
     setModalState({ open: true, mode: "create", selectedAdmin: null });
   }, []);
 
+  const [pendingEditAdmin, setPendingEditAdmin] = useState(null);
+
   const openEditModal = useCallback((admin) => {
-    setModalState({ open: true, mode: "edit", selectedAdmin: admin });
+    setPendingEditAdmin(admin);
   }, []);
+
+  const handleConfirmEditAdmin = useCallback(() => {
+    if (!pendingEditAdmin) return;
+    setModalState({ open: true, mode: "edit", selectedAdmin: pendingEditAdmin });
+    setPendingEditAdmin(null);
+  }, [pendingEditAdmin]);
 
   const closeModal = useCallback(() => {
     setModalState({ open: false, mode: "create", selectedAdmin: null });
@@ -383,6 +392,19 @@ export default function SubAdminManagement() {
           onSave={handleSave}
         />
       )}
+      <ConfirmModal
+        isOpen={Boolean(pendingEditAdmin)}
+        onClose={() => setPendingEditAdmin(null)}
+        onConfirm={handleConfirmEditAdmin}
+        variant="primary"
+        title="Edit Sub Admin Account"
+        message={
+          pendingEditAdmin
+            ? `Are you sure you want to edit ${pendingEditAdmin.name || pendingEditAdmin.email || "this sub-admin"}?`
+            : ""
+        }
+        confirmLabel="Yes, Edit"
+      />
     </div>
   );
 }

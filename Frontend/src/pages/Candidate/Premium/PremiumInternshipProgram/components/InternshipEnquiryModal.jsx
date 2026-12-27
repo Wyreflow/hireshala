@@ -421,7 +421,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
         className="fixed inset-0 bg-[#091830]/55 backdrop-blur-[3px] border-0 cursor-default"
       />
 
-      <div className="relative z-10 w-full max-w-[490px] max-h-[95vh] overflow-y-auto overflow-x-hidden no-scrollbar rounded-[8px] bg-white shadow-[0_20px_70px_rgba(0,0,0,0.2)] font-['Inter',Arial,sans-serif] text-[#17243a] animate-scaleUp">
+      <div className="relative z-10 w-full max-w-[490px] max-h-[95vh] overflow-y-auto overflow-x-hidden no-scrollbar rounded-[8px] bg-white shadow-[0_20px_70px_rgba(0,0,0,0.2)] font-['Inter',Arial,sans-serif] text-[#17243a] animate-scaleUp min-w-0 break-words [overflow-wrap:anywhere]">
         {/* Header */}
         <div className="relative overflow-hidden bg-[linear-gradient(135deg,#0B2A6F_0%,#1348A8_55%,#1D63DC_100%)] px-5 py-5 sm:px-[27px] sm:py-[24px] text-white">
           {/* Subtle ambient glow accents */}

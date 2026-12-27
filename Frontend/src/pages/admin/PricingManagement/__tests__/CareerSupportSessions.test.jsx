@@ -125,6 +125,7 @@ describe("Career Support plans: sessions included", () => {
     render(<PricingManagement />);
     const heading = await screen.findByText("Career Support");
     fireEvent.click(within(heading.closest("div.bg-white")).getByRole("button", { name: /edit settings/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
 
     // Nothing was saved yet, so the boxes show the usual allocation for each plan.
     expect(["oneMonth", "threeMonths", "sixMonths", "oneYear"].map((key) => sessionsBox(key).value)).toEqual([
@@ -162,6 +163,7 @@ describe("Career Support plans: sessions included", () => {
     render(<PricingManagement />);
     const heading = await screen.findByText("Career Support");
     fireEvent.click(within(heading.closest("div.bg-white")).getByRole("button", { name: /edit settings/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
 
     expect(sessionsBox("oneMonth").value).toBe("7");
     expect(sessionsBox("threeMonths").value).toBe("5");

@@ -16,12 +16,12 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket, onToggleStatus, isUpdatin
       />
       <div className="relative z-10 w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden my-6 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
-        <div className="px-6 py-4 sm:py-5 border-b border-slate-100 flex items-start justify-between bg-white shrink-0">
-          <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight">
+        <div className="px-6 py-4 sm:py-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-white shrink-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight break-words [overflow-wrap:anywhere]">
               Career Support Ticket — {ticket.studentName}
             </h2>
-            <p className="text-xs text-[#64748B] mt-1">
+            <p className="text-xs text-[#64748B] mt-1 break-words [overflow-wrap:anywhere]">
               {ticket.ticketId ? `Ticket ID: ${ticket.ticketId} · ` : ""}Ticket received on {ticket.submittedOn || "—"} · {ticket.uniqueId}
             </p>
           </div>
@@ -36,7 +36,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket, onToggleStatus, isUpdatin
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 bg-white">
+        <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-6 flex-1 bg-white min-w-0 break-words [overflow-wrap:anywhere]">
           {/* Section 1: Ticket Information */}
           <div>
             <div className="flex items-center gap-2 mb-3">

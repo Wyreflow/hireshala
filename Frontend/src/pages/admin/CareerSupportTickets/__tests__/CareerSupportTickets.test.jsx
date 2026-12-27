@@ -215,6 +215,7 @@ describe("admin Career Support Tickets page", () => {
       reply([ticket({ status: "Closed" }), two()[1]], { closed: 2, pending: 0 })
     );
     fireEvent.click(screen.getByRole("button", { name: "Mark as Closed" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close Ticket" }));
 
     await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledWith("t1", "Closed"));
     await waitFor(() => expect(mocks.getTickets).toHaveBeenCalledTimes(2));
@@ -274,6 +275,8 @@ describe("admin Career Support Tickets page", () => {
 
     fireEvent.click(screen.getByText("Vikram Nair"));
     fireEvent.click(screen.getByRole("button", { name: "Reopen Ticket" }));
+    const reopenButtons = await screen.findAllByRole("button", { name: "Reopen Ticket" });
+    fireEvent.click(reopenButtons[reopenButtons.length - 1]);
 
     await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledWith("t2", "Pending"));
   });
@@ -287,6 +290,8 @@ describe("admin Career Support Tickets page", () => {
 
     fireEvent.click(screen.getByText("Vikram Nair"));
     fireEvent.click(screen.getByRole("button", { name: "Reopen Ticket" }));
+    const reopenButtons2 = await screen.findAllByRole("button", { name: "Reopen Ticket" });
+    fireEvent.click(reopenButtons2[reopenButtons2.length - 1]);
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith("This student already has another open ticket. Close it first.")

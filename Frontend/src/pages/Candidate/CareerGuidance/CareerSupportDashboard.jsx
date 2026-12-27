@@ -522,17 +522,21 @@ export default function CareerSupportDashboard() {
           MODAL: RAISE A SUPPORT TICKET
       ======================================================== */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
           <button
             type="button"
             aria-label="Close modal"
             onClick={() => setShowModal(false)}
             className="fixed inset-0 bg-black/60 cursor-default border-0"
           />
-          <div className="relative z-10 w-full max-w-xl rounded-2xl bg-white p-6 sm:p-8 shadow-2xl transition-all">
+          <div className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-2xl bg-white p-6 sm:p-8 shadow-2xl transition-all min-w-0 break-words [overflow-wrap:anywhere]">
             {/* Modal Header */}
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-3 min-w-0">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-xl font-bold text-[#0F172A]">
                   Raise a Support Ticket
                 </h3>
