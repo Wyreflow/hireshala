@@ -300,7 +300,21 @@ function CandidateLogin() {
 
   return (
     <>
-      <AuthSplitLayout onBack={() => navigate("/")}>
+      <AuthSplitLayout
+        onBack={() => navigate("/")}
+        heroTitle="Your next career step starts"
+        heroAccent="here."
+        heroAccentClassName="block text-[#8CE7FF]"
+        heroDescription=""
+        heroFeatureItems={null}
+        heroBenefits={[
+          "Explore Exciting Career Opportunities",
+          "Unlock Exclusive Premium Opportunities",
+          "Get the Career Support You Need",
+        ]}
+        heroFooter="Jobs. Internships. Career Support."
+        mobileHeroLogoOnly
+      >
         <h2 className="mb-1 text-[25px] font-semibold leading-tight text-[#101828] sm:text-[28px]">
           Welcome Candidate
         </h2>

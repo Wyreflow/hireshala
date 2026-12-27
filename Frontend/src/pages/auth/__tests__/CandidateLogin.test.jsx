@@ -213,4 +213,45 @@ describe("CandidateLogin", () => {
       expect(mockNavigate).toHaveBeenCalledWith("/student/dashboard");
     });
   });
+
+  it("renders the career hero content on desktop while displaying only the Hireshala logo in mobile hero view", () => {
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    const logo = screen.getByAltText("Hireshala");
+    expect(logo).toBeInTheDocument();
+
+    const heading = screen.getByRole("heading", {
+      name: /Your next career step starts here\./i,
+    });
+    expect(heading).toBeInTheDocument();
+    expect(
+      screen.getByText("Explore Exciting Career Opportunities"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Unlock Exclusive Premium Opportunities"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Get the Career Support You Need"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Jobs. Internships. Career Support."),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByText(/Hire the right talent/i),
+    ).not.toBeInTheDocument();
+
+    // Mobile view hides hero copy, feature list, footer, tagline, and decorative rings while keeping logo visible
+    const heroContentWrapper = heading.parentElement;
+    expect(heroContentWrapper).toHaveClass("hidden", "lg:block");
+    expect(screen.getByText("Recruit. Connect. Grow.").parentElement).toHaveClass(
+      "hidden",
+      "lg:flex",
+    );
+    expect(screen.getByRole("heading", { name: "Welcome Candidate" })).toBeVisible();
+  });
 });
