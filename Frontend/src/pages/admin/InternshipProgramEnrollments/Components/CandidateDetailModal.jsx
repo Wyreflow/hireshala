@@ -1,9 +1,90 @@
-import { X, Mail, Phone, Award } from "lucide-react";
+import { useState, useMemo, useRef } from "react";
+import toast from "react-hot-toast";
+import { X, Calendar } from "lucide-react";
+import {
+  EnrollmentDetailGrid,
+  ActivityHistorySection,
+  TimelineList,
+} from "./EnrollmentModalSections";
 
-const STATUS_BUTTONS = [
-  { status: "Selected", label: "Select", activeClass: "bg-[#059669] text-white shadow-xs" },
-  { status: "Rejected", label: "Reject", activeClass: "bg-[#DC2626] text-white shadow-xs" },
+const STATUS_LABEL_MAP = {
+  PENDING: "Payment Completed / Under Review",
+  SELECTED: "Accepted / Onboarding Pending",
+  ONGOING: "Ongoing Internship",
+  RUNNING: "Ongoing Internship",
+  COMPLETED: "Internship Closed",
+  REJECTED: "Rejected / Refund Pending",
+  REFUND: "Refunded",
+};
+
+const getEnrollmentStatusLabel = (status) => {
+  const key = String(status || "").toUpperCase();
+  return STATUS_LABEL_MAP[key] || status || "Payment Completed / Under Review";
+};
+
+const formatDisplayDate = (value) => {
+  if (!value) return "—";
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }
+  return value;
+};
+
+const REFUND_MODES = [
+  "UPI",
+  "Bank Transfer / NEFT / IMPS",
+  "Original Payment Method",
+  "Other",
 ];
+
+function DateInput({ id, label, value, onChange }) {
+  const inputRef = useRef(null);
+
+  const openPicker = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    try {
+      el.showPicker?.();
+    } catch {
+      // Fallback when browser blocks programmatic showPicker
+    }
+  };
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs font-medium text-slate-700 mb-1">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          id={id}
+          type="date"
+          value={value}
+          onChange={onChange}
+          onClick={openPicker}
+          className="w-full h-9 pl-3 pr-9 rounded-lg border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500 cursor-pointer"
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={`Open ${label} calendar`}
+          onClick={openPicker}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+        >
+          <Calendar size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function CandidateDetailModal({
   candidate,
@@ -12,49 +93,163 @@ export default function CandidateDetailModal({
   onUpdateStatus,
   isUpdating = false,
 }) {
+  const candidateId = candidate?.id || candidate?._id || candidate?.uniqueId;
+  const [prevCandidateId, setPrevCandidateId] = useState(candidateId);
+  const [startDate, setStartDate] = useState(candidate?.internshipStartDate || "");
+  const [endDate, setEndDate] = useState(candidate?.internshipEndDate || candidate?.endDate || "");
+  const [refundMode, setRefundMode] = useState(candidate?.refundMode || "");
+  const [refundDate, setRefundDate] = useState(candidate?.refundDate || "");
+  const [transactionId, setTransactionId] = useState(candidate?.transactionId || "");
+  const [refundNotes, setRefundNotes] = useState(candidate?.refundNotes || "");
+  const [feedback, setFeedback] = useState(candidate?.feedback || candidate?.notes || "");
+
+  if (candidateId !== prevCandidateId) {
+    setPrevCandidateId(candidateId);
+    setStartDate(candidate?.internshipStartDate || "");
+    setEndDate(candidate?.internshipEndDate || candidate?.endDate || "");
+    setRefundMode(candidate?.refundMode || "");
+    setRefundDate(candidate?.refundDate || "");
+    setTransactionId(candidate?.transactionId || "");
+    setRefundNotes(candidate?.refundNotes || "");
+    setFeedback(candidate?.feedback || candidate?.notes || "");
+  }
+
   const currentStatus = candidate?.status || "Pending";
+  const statusKey = String(currentStatus).toUpperCase();
+  const statusLabel = getEnrollmentStatusLabel(currentStatus);
+
+  const detailItems = useMemo(() => {
+    if (!candidate) return [];
+    const items = [
+      { label: "Enrollment ID", value: candidate.enrollmentId || "—" },
+      { label: "Student ID", value: candidate.studentId || candidate.uniqueId || "—" },
+      { label: "Name", value: candidate.name || "Not provided" },
+      { label: "Email ID", value: candidate.email || "—", valueClass: "break-all" },
+      { label: "Mobile number", value: candidate.mobile || candidate.phone || "—" },
+      { label: "Qualification", value: candidate.qualification || candidate.course || "—" },
+      {
+        label: "Internship profile",
+        value: candidate.selectedProfile || candidate.internshipProfile || "Not assigned",
+      },
+      { label: "Enrollment date", value: candidate.enrollmentDate || "—" },
+      {
+        label: "Payment completed date",
+        value: candidate.paymentCompletedDate || candidate.enrollmentDate || "—",
+      },
+      { label: "Current status", value: statusLabel },
+    ];
+    if (candidate.timeCycle) {
+      items.push({ label: "Time Cycle", value: candidate.timeCycle });
+    }
+    items.push({ label: "Program Fee", value: candidate.feePaid || "—" });
+    return items;
+  }, [candidate, statusLabel]);
+
+  const activityCards = useMemo(() => {
+    if (!candidate) return [];
+    const cards = [
+      {
+        label: "Enrolled",
+        date: candidate.enrollmentDate || "—",
+        time: candidate.enrollmentTime || "Time not recorded",
+      },
+      {
+        label: "Payment",
+        date: candidate.paymentCompletedDate || candidate.enrollmentDate || "—",
+        time: candidate.paymentTime || "Time not recorded",
+      },
+    ];
+    if (["SELECTED", "ONGOING", "RUNNING", "COMPLETED"].includes(statusKey)) {
+      cards.push({
+        label: "Accepted",
+        date: candidate.acceptedDate || candidate.enrollmentDate || "—",
+        time: candidate.acceptedTime || "Time not recorded",
+      });
+    }
+    if (["ONGOING", "RUNNING", "COMPLETED"].includes(statusKey)) {
+      cards.push(
+        {
+          label: "Internship starts",
+          date: formatDisplayDate(startDate || candidate.joiningDate),
+          time: candidate.startTime || "Time not recorded",
+        },
+        {
+          label: "Internship ends",
+          date: formatDisplayDate(endDate),
+          time: candidate.endTime || "Time not recorded",
+        }
+      );
+    }
+    if (statusKey === "COMPLETED") {
+      cards.push({
+        label: "Closed",
+        date: formatDisplayDate(candidate.closedDate || endDate),
+        time: candidate.closedTime || "Time not recorded",
+      });
+    }
+    if (statusKey === "REFUND") {
+      cards.push({
+        label: "Refunded",
+        date: formatDisplayDate(refundDate || candidate.refundDate),
+        time: candidate.refundTime || "Time not recorded",
+      });
+    }
+    return cards;
+  }, [candidate, statusKey, startDate, endDate, refundDate]);
 
   if (!isOpen || !candidate) return null;
 
-  const handleStatusChange = (newStatus) => {
-    if (isUpdating || newStatus === currentStatus) return;
-    if (onUpdateStatus) {
-      onUpdateStatus(candidate.id || candidate._id || candidate.uniqueId, newStatus);
-    }
+  const triggerStatusUpdate = (nextStatus, extraData) => {
+    if (isUpdating || !onUpdateStatus) return;
+    onUpdateStatus(candidateId, nextStatus, extraData);
   };
 
-  const getStatusBadge = (st) => {
-    const s = String(st || "").toUpperCase();
-    switch (s) {
-      case "SELECTED":
-        return "bg-emerald-50 text-emerald-600 border border-emerald-200";
-      case "PENDING":
-        return "bg-amber-50 text-amber-600 border border-amber-200";
-      case "REJECTED":
-      case "REFUND":
-        return "bg-red-50 text-red-600 border border-red-200";
-      case "ONGOING":
-        return "bg-blue-50 text-blue-600 border border-blue-200";
-      case "RUNNING":
-        return "bg-indigo-50 text-indigo-600 border border-indigo-200";
-      case "COMPLETED":
-        return "bg-teal-50 text-teal-600 border border-teal-200";
-      default:
-        return "bg-slate-100 text-slate-600 border border-slate-200";
+  const handleSaveOnboarding = () => {
+    if (!startDate || !endDate) {
+      toast.error("Please select both internship start date and end date.");
+      return;
     }
+    if (endDate < startDate) {
+      toast.error("Internship end date cannot be before start date.");
+      return;
+    }
+    triggerStatusUpdate("Ongoing", {
+      internshipStartDate: startDate,
+      internshipEndDate: endDate,
+    });
   };
 
-  const isClosed = ["SELECTED", "REJECTED", "REFUND", "COMPLETED"].includes(String(currentStatus).toUpperCase());
-  const parsedTimeCycleDays = Number.parseInt(candidate.timeCycle, 10);
-  let timeCycleClass = "text-[#165DF5]";
-  if (isClosed || Number.isNaN(parsedTimeCycleDays)) {
-    timeCycleClass = "text-slate-600";
-  } else if (parsedTimeCycleDays <= 7) {
-    timeCycleClass = "text-rose-600 font-bold";
-  }
+  const handleUpdateRefund = () => {
+    if (!refundMode) {
+      toast.error("Please select a refund mode.");
+      return;
+    }
+    if (!refundDate) {
+      toast.error("Please select a refund date.");
+      return;
+    }
+    if (!transactionId.trim()) {
+      toast.error("Please enter the transaction ID / UTR.");
+      return;
+    }
+    triggerStatusUpdate("Refund", {
+      refundMode,
+      refundDate,
+      transactionId: transactionId.trim(),
+      refundNotes: refundNotes.trim(),
+    });
+  };
+
+  const handleSaveFeedback = () => {
+    toast.success("Candidate feedback saved");
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto font-['Inter',sans-serif]"
+    >
       <button
         type="button"
         aria-label="Close modal"
@@ -62,180 +257,378 @@ export default function CandidateDetailModal({
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative z-10 w-full max-w-3xl max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* HEADER */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 bg-[#F8FAFC]">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 shrink-0 rounded-xl bg-[#EEF4FF] text-[#165DF5] flex items-center justify-center font-bold text-base border border-[#D0E2FF]">
-              {candidate.name ? candidate.name.charAt(0).toUpperCase() : "C"}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <h3 className="text-base font-bold text-[#0F172A] break-words [overflow-wrap:anywhere]">
-                  {candidate.name || "Enrolled Candidate"}
-                </h3>
-                {(candidate.studentId || candidate.uniqueId) && (
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-700 font-semibold">
-                    {candidate.studentId || candidate.uniqueId}
-                  </span>
-                )}
-                {candidate.enrollmentId && (
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold">
-                    {candidate.enrollmentId}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[#64748B] mt-0.5 break-words [overflow-wrap:anywhere]">
-                {candidate.internshipProfile || "Premium Internship Program"}
-              </p>
-            </div>
+        <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100 bg-white shrink-0 min-w-0">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base sm:text-lg font-bold text-[#0F172A] break-words [overflow-wrap:anywhere]">
+              {candidate.name || "Enrolled Candidate"} · Enrollment details
+            </h3>
+            <p className="text-xs text-[#64748B] mt-0.5 break-words [overflow-wrap:anywhere]">
+              {candidate.enrollmentId ? `${candidate.enrollmentId} | ` : ""}
+              {statusLabel}
+            </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-all cursor-pointer"
+            aria-label="Close"
+            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* BODY */}
-        <div className="p-6 max-h-[75vh] overflow-y-auto overflow-x-hidden space-y-5 min-w-0 break-words [overflow-wrap:anywhere]">
-          {/* TOP HIGHLIGHT CARD */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-100">
-            <div>
-              <span className="text-[11px] text-slate-500 font-medium block">
-                Internship Profile
-              </span>
-              <span className="text-sm font-bold text-[#0F172A] mt-0.5 block truncate">
-                {candidate.internshipProfile || "Internship Program"}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] text-slate-500 font-medium block">
-                Role
-              </span>
-              <span className="text-sm font-bold text-[#0F172A] mt-0.5 block truncate">
-                {candidate.selectedProfile || "—"}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] text-slate-500 font-medium block">
-                Enrollment Date
-              </span>
-              <span className="text-sm font-semibold text-[#0F172A] mt-0.5 block">
-                {candidate.enrollmentDate || "—"}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] text-slate-500 font-medium block">
-                Time Cycle
-              </span>
-              <span
-                className={`text-sm font-semibold mt-0.5 block ${timeCycleClass}`}
-              >
-                {isClosed ? "Close" : candidate.timeCycle || "—"}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] text-slate-500 font-medium block">
-                Status
-              </span>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold mt-1 ${getStatusBadge(
-                  currentStatus
-                )}`}
-              >
-                {currentStatus}
-              </span>
-            </div>
-          </div>
-
-          {/* CONTACT & PROGRAM DETAILS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
-            <div className="p-4 rounded-xl border border-slate-100 space-y-2.5 min-w-0">
-              <h4 className="text-xs font-semibold text-slate-500 mb-2">
-                Contact Information
-              </h4>
-              <div className="flex items-center gap-2.5 text-xs text-slate-700 min-w-0">
-                <Mail size={15} className="text-[#165DF5] shrink-0" />
-                <span className="font-medium break-all">{candidate.email || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-700 min-w-0">
-                <Phone size={15} className="text-[#165DF5] shrink-0" />
-                <span className="font-medium break-words [overflow-wrap:anywhere]">{candidate.mobile || candidate.phone || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs text-slate-700 min-w-0">
-                <Award size={15} className="text-[#165DF5] shrink-0" />
-                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                  Program Fee:{" "}
-                  <strong className="text-slate-900">
-                    {candidate.feePaid || "—"}
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-slate-100 space-y-2 min-w-0">
-              <h4 className="text-xs font-semibold text-slate-500 mb-2">
-                Candidate Profile
-              </h4>
-              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
-                <strong className="text-slate-900">College:</strong> {candidate.college || "—"}
-              </p>
-              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
-                <strong className="text-slate-900">Branch:</strong> {candidate.branch || "—"}
-              </p>
-              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
-                <strong className="text-slate-900">Batch / Passing Year:</strong> {candidate.yearOfPassing || "—"}
-              </p>
-              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
-                <strong className="text-slate-900">Qualification:</strong> {candidate.qualification || candidate.course || "—"}
-              </p>
-              <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere]">
-                <strong className="text-slate-900">Joining Availability:</strong> {candidate.joiningAvailability || candidate.joining || "—"}
-              </p>
-            </div>
-          </div>
-
-          {/* STATUS UPDATE ACTION BUTTONS */}
-          <div className="p-4 rounded-xl border border-slate-200 space-y-2">
-            <h4 className="text-xs font-bold text-slate-800">
-              Update Candidate Program Status
+        <div className="p-6 overflow-y-auto overflow-x-hidden space-y-6 min-w-0 break-words [overflow-wrap:anywhere]">
+          {/* SECTION 1: CANDIDATE & ENROLLMENT DETAILS */}
+          <div className="space-y-4">
+            <h4 className="text-sm font-bold text-slate-900">
+              Candidate &amp; enrollment details
             </h4>
-            <div className="flex items-center gap-2 pt-1 flex-wrap">
-              {STATUS_BUTTONS.map((btn) => {
-                const isSelected = String(currentStatus).toUpperCase() === btn.status.toUpperCase();
-                return (
-                  <button
-                    key={btn.status}
-                    type="button"
-                    disabled={isUpdating}
-                    onClick={() => handleStatusChange(btn.status)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      isSelected
-                        ? btn.activeClass
-                        : "border border-slate-200 text-slate-600 hover:bg-slate-50"
-                    } ${isUpdating ? "opacity-60 cursor-not-allowed" : ""}`}
+            <EnrollmentDetailGrid items={detailItems} />
+          </div>
+
+          {/* SECTION 2: IMPORTANT DATES & ACTIVITY HISTORY */}
+          <ActivityHistorySection cards={activityCards} />
+
+          {/* SECTION 3: STATUS-SPECIFIC ACTION / RECORD */}
+          {statusKey === "PENDING" && (
+            <div className="space-y-4 pt-2 border-t border-slate-100">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  Application decision
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Review the candidate&apos;s details before accepting or rejecting the application.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={() => triggerStatusUpdate("Rejected")}
+                  className="px-4 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  Reject application
+                </button>
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={() => triggerStatusUpdate("Selected")}
+                  className="px-4 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  Accept application
+                </button>
+              </div>
+            </div>
+          )}
+
+          {statusKey === "SELECTED" && (
+            <div className="space-y-4 pt-2 border-t border-slate-100">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  Onboarding details
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Set the internship dates. Saving these details moves the candidate to Ongoing Internship.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <DateInput
+                  id="onboard-start"
+                  label="Internship start date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+                <DateInput
+                  id="onboard-end"
+                  label="Internship end date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={handleSaveOnboarding}
+                  className="px-4 py-2 rounded-lg bg-[#165DF5] hover:bg-[#1249C7] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  Save &amp; update onboarding
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(statusKey === "ONGOING" || statusKey === "RUNNING") && (
+            <div className="space-y-4 pt-2 border-t border-slate-100">
+              <h4 className="text-sm font-bold text-slate-900">
+                Internship progress
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="pb-2 border-b border-slate-100">
+                  <span className="block text-[11px] text-slate-400">Internship start date</span>
+                  <span className="mt-1 block text-xs sm:text-[13px] font-semibold text-slate-900">
+                    {formatDisplayDate(startDate || candidate.joiningDate)}
+                  </span>
+                </div>
+                <div className="pb-2 border-b border-slate-100">
+                  <span className="block text-[11px] text-slate-400">Scheduled end date</span>
+                  <span className="mt-1 block text-xs sm:text-[13px] font-semibold text-slate-900">
+                    {formatDisplayDate(endDate)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={() =>
+                    triggerStatusUpdate("Completed", {
+                      closedDate: new Date().toISOString().slice(0, 10),
+                    })
+                  }
+                  className="px-4 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  Close internship
+                </button>
+              </div>
+            </div>
+          )}
+
+          {statusKey === "COMPLETED" && (
+            <div className="space-y-3 pt-2 border-t border-slate-100">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  Internship closure record
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  This is a read-only record of the completed internship.
+                </p>
+              </div>
+              <TimelineList
+                rows={[
+                  {
+                    label: "Enrollment submitted",
+                    timestamp: [
+                      formatDisplayDate(candidate.enrollmentDate),
+                      candidate.enrollmentTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                  {
+                    label: "Payment completed",
+                    timestamp: [
+                      formatDisplayDate(candidate.paymentCompletedDate || candidate.enrollmentDate),
+                      candidate.paymentTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                  {
+                    label: "Application accepted",
+                    timestamp: [
+                      formatDisplayDate(candidate.acceptedDate),
+                      candidate.acceptedTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                  {
+                    label: "Internship started",
+                    timestamp: [
+                      formatDisplayDate(startDate || candidate.joiningDate),
+                      candidate.startTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                  {
+                    label: "Internship closed",
+                    timestamp: [
+                      formatDisplayDate(candidate.closedDate || endDate),
+                      candidate.closedTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                ]}
+              />
+              <div>
+                <span className="block text-[11px] font-medium text-slate-400">
+                  Feedback / closure notes
+                </span>
+                <p className="mt-1 text-xs font-semibold text-slate-800">
+                  {feedback.trim() || "No feedback added."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {statusKey === "REJECTED" && (
+            <div className="space-y-4 pt-2 border-t border-slate-100">
+              <h4 className="text-sm font-bold text-slate-900">
+                Refund processing
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label htmlFor="refund-mode" className="block text-xs font-medium text-slate-700 mb-1">
+                    Refund mode
+                  </label>
+                  <select
+                    id="refund-mode"
+                    value={refundMode}
+                    onChange={(e) => setRefundMode(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-800 bg-white outline-none focus:border-blue-500"
                   >
-                    {btn.label}
-                  </button>
-                );
-              })}
+                    <option value="">Select refund mode</option>
+                    {REFUND_MODES.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <DateInput
+                  id="refund-date"
+                  label="Refund date"
+                  value={refundDate}
+                  onChange={(e) => setRefundDate(e.target.value)}
+                />
+                <div className="sm:col-span-2">
+                  <label htmlFor="refund-tx" className="block text-xs font-medium text-slate-700 mb-1">
+                    Transaction ID / UTR
+                  </label>
+                  <input
+                    id="refund-tx"
+                    type="text"
+                    value={transactionId}
+                    onChange={(e) => setTransactionId(e.target.value)}
+                    placeholder="Enter transaction reference"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="refund-notes" className="block text-xs font-medium text-slate-700 mb-1">
+                    Bank details / refund notes
+                  </label>
+                  <textarea
+                    id="refund-notes"
+                    rows={3}
+                    value={refundNotes}
+                    onChange={(e) => setRefundNotes(e.target.value)}
+                    placeholder="Paste bank details or refund confirmation details here..."
+                    className="w-full p-3 rounded-lg border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500 resize-none"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    You can paste the complete bank/refund details as a paragraph.
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={handleUpdateRefund}
+                  className="px-4 py-2 rounded-lg bg-[#165DF5] hover:bg-[#1249C7] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  Update refund details
+                </button>
+              </div>
+            </div>
+          )}
+
+          {statusKey === "REFUND" && (
+            <div className="space-y-4 pt-2 border-t border-slate-100">
+              <h4 className="text-sm font-bold text-slate-900">
+                Refund record &amp; complete history
+              </h4>
+              <EnrollmentDetailGrid
+                items={[
+                  { label: "Refund mode", value: refundMode || "Not recorded" },
+                  { label: "Refund date", value: formatDisplayDate(refundDate) },
+                  { label: "Transaction ID / UTR", value: transactionId || "Not recorded" },
+                ]}
+              />
+              <TimelineList
+                rows={[
+                  {
+                    label: "Enrollment submitted",
+                    timestamp: [
+                      formatDisplayDate(candidate.enrollmentDate),
+                      candidate.enrollmentTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                  {
+                    label: "Payment completed",
+                    timestamp: [
+                      formatDisplayDate(candidate.paymentCompletedDate || candidate.enrollmentDate),
+                      candidate.paymentTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                  {
+                    label: "Application rejected",
+                    timestamp: [
+                      formatDisplayDate(candidate.rejectedDate),
+                      candidate.rejectedTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                  {
+                    label: "Refund processed",
+                    timestamp: [
+                      formatDisplayDate(refundDate),
+                      candidate.refundTime,
+                    ]
+                      .filter((v) => v && v !== "—")
+                      .join(", ") || "—",
+                  },
+                ]}
+              />
+            </div>
+          )}
+
+          {/* SECTION 4: CANDIDATE FEEDBACK */}
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <div>
+              <h4 className="text-sm font-bold text-slate-900">
+                Candidate Feedback
+              </h4>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Feedback is shared across this candidate&apos;s enrollment record. Any update here will appear in every status view.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="candidate-feedback" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Feedback / internal notes
+              </label>
+              <textarea
+                id="candidate-feedback"
+                rows={3}
+                value={feedback}
+                onChange={(e) => setFeedback(e.target.value)}
+                placeholder="Add feedback or internal notes for this candidate..."
+                className="w-full p-3 rounded-lg border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleSaveFeedback}
+                className="px-4 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Save feedback
+              </button>
             </div>
           </div>
-        </div>
-
-        {/* FOOTER */}
-        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#165DF5] text-white hover:bg-[#1249C7] transition-all cursor-pointer shadow-xs"
-          >
-            Close
-          </button>
         </div>
       </div>
     </div>

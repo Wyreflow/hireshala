@@ -1,9 +1,8 @@
-import ViewButton from "../../../../components/admin/common/ViewButton";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import { SortableHeaderCell } from "../../../../components/admin/common/SortableTableHeader";
 
 const SORTABLE_COLUMNS = [
-  { key: "sNo", label: "S.No." },
+  { key: "sNo", label: "S. No." },
   { key: "enrollmentId", label: "Enrollment ID" },
   { key: "name", label: "Name" },
   { key: "studentId", label: "Student ID" },
@@ -11,43 +10,114 @@ const SORTABLE_COLUMNS = [
   { key: "mobile", label: "Mobile No." },
   { key: "enrollmentDate", label: "Enrollment Date" },
   { key: "timeCycle", label: "Time Cycle" },
-  { key: "selectedProfile", label: "Role" },
+  { key: "selectedProfile", label: "Profile Name" },
   { key: "qualification", label: "Qualification" },
-  { key: "joiningAvailability", label: "Joining" },
+  { key: "internshipEndDate", label: "Internship End Date" },
+  { key: "internshipDuration", label: "Internship Duration (Days Left)" },
   { key: "status", label: "Status" },
 ];
 
 const STATUS_BADGE_MAP = {
   SELECTED: {
-    label: "Selected",
-    pillClass: "bg-emerald-50 text-emerald-600 border border-emerald-200/60",
-    dotClass: "bg-emerald-500",
+    label: "Accepted / Onboarding Pending",
+    pillClass: "bg-[#EEF4FF] text-[#1D4ED8] border border-[#BFDBFE]",
+    dotClass: "bg-[#2563EB]",
   },
   PENDING: {
-    label: "Pending",
-    pillClass: "bg-amber-50 text-amber-700 border border-amber-200/60",
-    dotClass: "bg-amber-500",
+    label: "Payment Completed / Under Review",
+    pillClass: "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]",
+    dotClass: "bg-[#D97706]",
+  },
+  REJECTED: {
+    label: "Rejected / Refund Pending",
+    pillClass: "bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]",
+    dotClass: "bg-[#E11D48]",
   },
   REFUND: {
-    label: "Refund",
-    pillClass: "bg-rose-50 text-rose-600 border border-rose-200/60",
-    dotClass: "bg-rose-500",
+    label: "Refunded",
+    pillClass: "bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE]",
+    dotClass: "bg-[#7C3AED]",
   },
   ONGOING: {
-    label: "Ongoing",
-    pillClass: "bg-blue-50 text-blue-600 border border-blue-200/60",
-    dotClass: "bg-blue-500",
+    label: "Ongoing Internship",
+    pillClass: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]",
+    dotClass: "bg-[#059669]",
   },
   RUNNING: {
-    label: "Running",
-    pillClass: "bg-indigo-50 text-indigo-600 border border-indigo-200/60",
-    dotClass: "bg-indigo-500",
+    label: "Ongoing Internship",
+    pillClass: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]",
+    dotClass: "bg-[#059669]",
   },
   COMPLETED: {
-    label: "Completed",
-    pillClass: "bg-teal-50 text-teal-600 border border-teal-200/60",
-    dotClass: "bg-teal-500",
+    label: "Internship Closed",
+    pillClass: "bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]",
+    dotClass: "bg-[#64748B]",
   },
+};
+
+const STATUS_LABEL_TO_KEY = Object.entries(STATUS_BADGE_MAP).reduce(
+  (acc, [key, cfg]) => {
+    acc[cfg.label.toUpperCase()] = key;
+    return acc;
+  },
+  {}
+);
+
+const resolveStatusConfig = (status) => {
+  const normalized = String(status || "").trim().toUpperCase();
+  if (!normalized) return null;
+  if (STATUS_BADGE_MAP[normalized]) return STATUS_BADGE_MAP[normalized];
+  const mappedKey = STATUS_LABEL_TO_KEY[normalized];
+  return mappedKey ? STATUS_BADGE_MAP[mappedKey] : null;
+};
+
+const parseLocalDateMidnight = (value) => {
+  if (!value) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(y, m - 1, d).getTime();
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+};
+
+const formatTableDate = (value) => {
+  if (!value) return "—";
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }
+  return value;
+};
+
+const getInternshipDurationDisplay = (row) => {
+  if (row.internshipDuration) return row.internshipDuration;
+  if (String(row.status || "").toUpperCase() === "COMPLETED") return "Completed";
+
+  const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startTs = parseLocalDateMidnight(row.internshipStartDate || row.joiningDate);
+  const endTs = parseLocalDateMidnight(row.internshipEndDate || row.endDate);
+
+  if (startTs !== null && startTs > todayMidnight) {
+    return "Not started yet";
+  }
+
+  if (endTs !== null) {
+    const diffDays = Math.round((endTs - todayMidnight) / 86400000);
+    if (diffDays < 0) return "Completed";
+    if (diffDays === 0) return "Ends today";
+    if (diffDays === 1) return "1 day left";
+    return `${diffDays} days left`;
+  }
+
+  return "—";
 };
 
 const getTimeCycleBadgeClass = (rawTimeCycle) => {
@@ -78,8 +148,7 @@ export default function EnrollInternshipTable({
   const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
 
   const getStatusBadge = (status) => {
-    const key = String(status || "").toUpperCase();
-    const config = STATUS_BADGE_MAP[key];
+    const config = resolveStatusConfig(status);
     if (!config) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
@@ -138,9 +207,19 @@ export default function EnrollInternshipTable({
             {displayIndex}
           </td>
 
-          {/* ENROLLMENT ID (left blank when not yet issued) */}
-          <td className="px-3 py-2.5 text-blue-600 font-normal whitespace-nowrap">
-            {row.enrollmentId || ""}
+          {/* ENROLLMENT ID */}
+          <td className="px-3 py-2.5 whitespace-nowrap">
+            {row.enrollmentId ? (
+              <button
+                type="button"
+                onClick={() => onView(row)}
+                className="text-[#165DF5] hover:underline font-semibold cursor-pointer"
+              >
+                {row.enrollmentId}
+              </button>
+            ) : (
+              "—"
+            )}
           </td>
 
           {/* NAME */}
@@ -171,9 +250,8 @@ export default function EnrollInternshipTable({
           {/* TIME CYCLE */}
           <td className="px-3 py-2.5 whitespace-nowrap">
             {isClosed ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-normal text-[10px]">
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                <span>Close</span>
+              <span className="text-slate-600 font-normal text-[11px]">
+                Closed
               </span>
             ) : (
               <span
@@ -186,7 +264,7 @@ export default function EnrollInternshipTable({
             )}
           </td>
 
-          {/* ROLE: the profile the student picked when enrolling */}
+          {/* PROFILE NAME */}
           <td
             className="px-3 py-2.5 text-slate-700 font-normal whitespace-nowrap truncate max-w-[220px]"
             title={row.selectedProfile || undefined}
@@ -199,9 +277,14 @@ export default function EnrollInternshipTable({
             {row.qualification || row.course || "—"}
           </td>
 
-          {/* JOINING AVAILABILITY */}
+          {/* INTERNSHIP END DATE */}
           <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
-            {row.joiningAvailability || row.joining || "—"}
+            {formatTableDate(row.internshipEndDate || row.endDate)}
+          </td>
+
+          {/* INTERNSHIP DURATION (DAYS LEFT) */}
+          <td className="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">
+            {getInternshipDurationDisplay(row)}
           </td>
 
           {/* STATUS BADGE */}
@@ -211,7 +294,13 @@ export default function EnrollInternshipTable({
 
           {/* FIXED / STICKY ACTION BUTTON */}
           <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-            <ViewButton onClick={() => onView(row)} label="View" />
+            <button
+              type="button"
+              onClick={() => onView(row)}
+              className="rounded-lg bg-[#EEF4FF] hover:bg-[#DCEAFE] text-[#165DF5] px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+            >
+              View details
+            </button>
           </td>
         </tr>
       );

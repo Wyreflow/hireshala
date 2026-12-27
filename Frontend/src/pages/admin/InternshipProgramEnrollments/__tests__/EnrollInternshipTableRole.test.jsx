@@ -62,16 +62,16 @@ describe("Internship enrollments Role column", () => {
     renderTable();
 
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent.trim());
-    expect(headers.slice(0, 4)).toEqual(["S.No.", "Enrollment ID", "Name", "Student ID"]);
+    expect(headers.slice(0, 4)).toEqual(["S. No.", "Enrollment ID", "Name", "Student ID"]);
     expect(headers).not.toContain("Internship Profile");
     expect(screen.queryByText("PREMIUM_INTERNSHIP_PROGRAM")).not.toBeInTheDocument();
   });
 
-  it("sorts by role when the Role header is clicked", () => {
+  it("sorts by role when the Profile Name header is clicked", () => {
     const onSort = vi.fn();
     renderTable({ onSort });
 
-    fireEvent.click(screen.getByText("Role"));
+    fireEvent.click(screen.getByText("Profile Name"));
 
     expect(onSort).toHaveBeenCalledWith("selectedProfile");
   });
@@ -106,7 +106,7 @@ describe("Internship enrollments Role column", () => {
   it("shows the role in the candidate detail view", () => {
     render(<CandidateDetailModal isOpen candidate={rows[0]} onClose={vi.fn()} />);
 
-    expect(screen.getByText("Role")).toBeInTheDocument();
+    expect(screen.getByText("Internship profile")).toBeInTheDocument();
     expect(screen.getByText("Cyber Security")).toBeInTheDocument();
   });
 });
