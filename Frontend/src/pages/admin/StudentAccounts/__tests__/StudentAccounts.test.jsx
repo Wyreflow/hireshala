@@ -17,6 +17,11 @@ vi.mock("../../../../services/admin/candidate-management", () => ({
   fetchStudentResumeBlob: vi.fn(),
 }));
 
+vi.mock("../../../../services/admin/candidate-feedback.service", () => ({
+  getCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+  updateCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+}));
+
 vi.mock("../components/StudentAccountsAnalytics", () => ({
   default: () => <div data-testid="analytics-mock" />,
 }));

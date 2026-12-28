@@ -988,11 +988,11 @@ export default function RecruiterAccountDetails({
             </div>
           </div>
 
-          {/* 3. Hired Candidates Table Card */}
+          {/* 3. Selected Candidates Table Card */}
           <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-sm font-semibold text-slate-800">Hired Candidates</h3>
+                <h3 className="text-sm font-semibold text-slate-800">Selected Candidates</h3>
                 <p className="text-[11px] text-slate-400 mt-0.5 font-normal">Candidate selection and joining tracker</p>
               </div>
 
@@ -1277,7 +1277,10 @@ export default function RecruiterAccountDetails({
                         isCustomExpired ? 'text-rose-600' : 'text-slate-700'
                       }`}
                     >
-                      {customPlan.expiryDate}
+                      {typeof customPlan.expiryDate === 'string' &&
+                      /^\d{4}-\d{2}-\d{2}T/.test(customPlan.expiryDate)
+                        ? customPlan.expiryDate.slice(0, 10)
+                        : customPlan.expiryDate}
                     </span>
                   </div>
                 )}

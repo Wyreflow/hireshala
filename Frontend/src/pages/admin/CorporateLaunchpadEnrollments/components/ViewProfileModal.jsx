@@ -18,6 +18,7 @@ import {
 } from "../data/launchpadHelpers";
 import { StatusBadge } from "./LaunchpadEnrollmentTable";
 import ConfirmModal from "../../../../components/Common_ui/Modal/ConfirmModal";
+import CandidateFeedbackSection from "../../../../components/admin/common/CandidateFeedbackSection";
 
 const getTodayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -1310,6 +1311,15 @@ export default function ViewProfileModal({
             </table>
           </div>
         </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <CandidateFeedbackSection
+          candidateId={student?.candidateId || student?.candidate?._id}
+          userId={student?.userId}
+          email={student?.email}
+          initialFeedback={student?.adminFeedback || student?.feedbackNotes || ""}
+        />
       </section>
 
       <ConfirmModal

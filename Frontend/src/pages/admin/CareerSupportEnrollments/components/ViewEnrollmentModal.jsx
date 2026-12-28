@@ -12,6 +12,7 @@ import {
   LifeBuoy,
 } from "lucide-react";
 import { formatStudentIdValue } from "../../StudentAccounts/utils/studentAccountUtils";
+import CandidateFeedbackSection from "../../../../components/admin/common/CandidateFeedbackSection";
 
 const DetailRow = ({ icon: Icon, label, value }) => (
   <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-normal min-w-0">
@@ -47,9 +48,9 @@ function ViewEnrollmentModal({
       />
 
       {/* Modal Card */}
-      <div className="relative z-10 w-full max-w-2xl bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 my-8 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative z-10 w-full max-w-2xl bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header: Avatar, Name, UniqueId Badge & Close Button */}
-        <div className="flex items-start justify-between gap-3 pb-5 border-b border-slate-100 min-w-0">
+        <div className="flex items-start justify-between gap-3 pb-5 border-b border-slate-100 min-w-0 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#005DF6] flex items-center justify-center font-bold text-lg shrink-0">
               {enrollment.name ? enrollment.name.charAt(0).toUpperCase() : "A"}
@@ -86,7 +87,8 @@ function ViewEnrollmentModal({
           </button>
         </div>
 
-        {/* Top 4-Column Summary Card */}
+        <div className="flex-1 overflow-y-auto pr-1 space-y-5 pt-4">
+          {/* Top 4-Column Summary Card */}
         <div className="rounded-2xl border border-slate-100 bg-[#FAFCFF] p-5 mt-5">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
             {/* Subscription Plan */}
@@ -242,6 +244,25 @@ function ViewEnrollmentModal({
               {enrollment.termsAccepted ? "Accepted" : "—"}
             </span>
           </div>
+
+          <CandidateFeedbackSection
+            candidateId={enrollment?.candidateId}
+            userId={enrollment?.userId}
+            email={enrollment?.email}
+            initialFeedback={enrollment?.adminFeedback || enrollment?.feedbackNotes || ""}
+          />
+        </div>
+        </div>
+
+        {/* Footer */}
+        <div className="pt-4 mt-4 border-t border-slate-100 flex justify-end shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

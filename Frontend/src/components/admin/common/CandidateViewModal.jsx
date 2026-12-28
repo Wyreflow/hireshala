@@ -17,6 +17,7 @@ import {
 } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
 import { safeExternalUrl, openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
 import { isIpOrLocalhost } from "../../../utils/helper/resumeUrlValidator";
+import CandidateFeedbackSection from "./CandidateFeedbackSection";
 
 const formatInrAmount = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -2334,6 +2335,15 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                 )}
 
               </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">
+              <CandidateFeedbackSection
+                candidateId={candidateData?.candidateId || candidateData?._id || candidateData?.id}
+                userId={candidateData?.userId}
+                email={candidateData?.email}
+                initialFeedback={candidateData?.adminFeedback || candidateData?.feedbackNotes || ""}
+              />
             </div>
               </>
             )}
