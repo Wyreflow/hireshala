@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock } from 'lucide-react';
 import AdminModal from '../common/AdminModal';
 import AdminDetailList from '../common/AdminDetailList';
+import CandidateFeedbackSection from '../common/CandidateFeedbackSection';
 
 export default function EnquiryModal({
   enquiry,
@@ -100,6 +101,13 @@ export default function EnquiryModal({
           </p>
         </div>
       </AdminDetailList>
+
+      <CandidateFeedbackSection
+        candidateId={enquiry?.candidateId}
+        userId={enquiry?.userId}
+        email={enquiry?.email}
+        initialFeedback={enquiry?.adminFeedback || enquiry?.feedbackNotes || ''}
+      />
     </AdminModal>
   );
 }

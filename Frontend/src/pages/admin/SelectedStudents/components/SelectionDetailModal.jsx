@@ -1,5 +1,6 @@
 import { User, Briefcase, IndianRupee, MapPin, Calendar, Building, Phone, Mail, CheckCircle2 } from "lucide-react";
 import AdminModal from "../../../../components/admin/common/AdminModal";
+import CandidateFeedbackSection from "../../../../components/admin/common/CandidateFeedbackSection";
 
 export default function SelectionDetailModal({ isOpen, onClose, selection }) {
   if (!isOpen || !selection) return null;
@@ -150,6 +151,13 @@ export default function SelectionDetailModal({ isOpen, onClose, selection }) {
               </div>
             </div>
           </div>
+
+          <CandidateFeedbackSection
+            candidateId={selection?.candidateId}
+            userId={selection?.userId}
+            email={selection?.email}
+            initialFeedback={selection?.adminFeedback || selection?.feedbackNotes || ""}
+          />
     </AdminModal>
   );
 }

@@ -21,6 +21,11 @@ vi.mock("../utils/privateApi", () => ({
   default: apiMocks,
 }));
 
+vi.mock("../services/admin/candidate-feedback.service", () => ({
+  getCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+  updateCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+}));
+
 vi.mock("react-hot-toast", () => ({
   default: toastMocks,
 }));

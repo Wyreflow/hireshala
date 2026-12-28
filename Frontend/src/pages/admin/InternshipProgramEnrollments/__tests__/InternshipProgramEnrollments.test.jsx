@@ -16,6 +16,11 @@ vi.mock("../../../../services/admin/internship-program-enrollments", () => ({
   updateInternshipEnrollmentStatus: vi.fn(),
 }));
 
+vi.mock("../../../../services/admin/candidate-feedback.service", () => ({
+  getCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+  updateCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+}));
+
 vi.mock("react-hot-toast", () => ({
   default: {
     error: vi.fn(),
