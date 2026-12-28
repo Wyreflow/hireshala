@@ -234,24 +234,23 @@ const JobDetails = ({ jobDetails }) => {
 
   // Combine live API data with passedData / mock fallback
   const rawJobData = liveJob || passedData;
-  // Always keep listing Active by default (no automatic expired/closed override)
+  const rawStatusValue = rawJobData?.status || rawJobData?.rawStatus || "";
+  const normalizedRawStatus = String(rawStatusValue).toUpperCase();
+  const resolvedStatus =
+    normalizedRawStatus === "CLOSED" || normalizedRawStatus === "EXPIRED"
+      ? "CLOSED"
+      : rawStatusValue;
   const job = {
     ...rawJobData,
-    status:
-      rawJobData?.status === "CLOSED"
-        ? "CLOSED"
-        : rawJobData?.status || rawJobData?.rawStatus || "ACTIVE",
-    rawStatus:
-      rawJobData?.rawStatus === "CLOSED"
-        ? "CLOSED"
-        : rawJobData?.rawStatus || rawJobData?.status || "ACTIVE",
+    status: resolvedStatus,
+    rawStatus: resolvedStatus,
   };
   const data = buildJobData(job);
 
   const isIntern = Boolean(
     job?.stipend || job?.internshipDuration || location.pathname.includes("internship")
   );
-  const jobStatus = String(job?.status || job?.rawStatus || "ACTIVE").toUpperCase();
+  const jobStatus = String(job?.status || job?.rawStatus || "").toUpperCase();
   const isDraftJob = !isIntern && jobStatus === "DRAFT";
   const isRecheck = jobStatus === "RECHECK";
   const isNoticeStatus = jobStatus === "DELETED" || jobStatus === "REJECTED" || isRecheck;
@@ -528,7 +527,14 @@ const JobDetails = ({ jobDetails }) => {
     ["premium", "starter", "paid", "pro", "featured"].includes(planStr) ||
     ["PAID", "COMPLETED", "SUCCESS", "PENDING_PAYMENT"].includes(paymentStatusStr) ||
     jobStatus === "PENDING_PAYMENT";
-  const planLabel = isPaidPlan ? "Paid Plan" : "Free Plan";
+  const isManagedPortal =
+    basePath === "/premium-hr-recruiter" ||
+    basePath === "/recruiter-manage-hiring";
+  const planLabel = isManagedPortal
+    ? ""
+    : isPaidPlan
+      ? "Paid Plan"
+      : "Free Plan";
 
   const rawAppLimit =
     job?.applicationLimit ??
@@ -543,9 +549,10 @@ const JobDetails = ({ jobDetails }) => {
     const num = Number(val);
     return Number.isNaN(num) ? String(val) : String(num);
   };
-  const applicationLimitLabel =
-    resolveLimitText(rawAppLimit) ??
-    (isPaidPlan ? "Unlimited" : resolveLimitText(quota?.appsPerPost) ?? "50");
+  const applicationLimitLabel = isManagedPortal
+    ? ""
+    : resolveLimitText(rawAppLimit) ??
+      (isPaidPlan ? "Unlimited" : resolveLimitText(quota?.appsPerPost) ?? "50");
 
   const displayOpportunityId =
     (isIntern
@@ -572,8 +579,8 @@ const JobDetails = ({ jobDetails }) => {
           mode={data.mode}
           company={data.company}
           location={data.locationStr}
-          status={job.status || "Active"}
-          isClosed={jobStatus === "CLOSED"}
+          status={job.status || ""}
+          isClosed={jobStatus === "CLOSED" || jobStatus === "EXPIRED"}
           onBack={handleBack}
           onEdit={isDraftJob ? handleEdit : undefined}
           editLabel="Edit Job"
@@ -650,8 +657,8 @@ const JobDetails = ({ jobDetails }) => {
           company={data.company}
           mode={data.mode}
           location={data.locationStr}
-          status={job.status || "Active"}
-          isClosed={jobStatus === "CLOSED"}
+          status={job.status || ""}
+          isClosed={jobStatus === "CLOSED" || jobStatus === "EXPIRED"}
           onToggleClose={handleToggleClose}
           isUpdatingStatus={isUpdatingStatus}
         />
