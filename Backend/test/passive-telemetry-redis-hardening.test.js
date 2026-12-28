@@ -7,7 +7,7 @@ import bcrypt from "bcrypt";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET =
-  process.env.JWT_SECRET || "audit-jwt-".padEnd(40, "0");
+  process.env.JWT_SECRET || "audit1-audit2-test-jwt-secret-at-least-32-chars";
 
 import {
   acquireDetectionDedup,

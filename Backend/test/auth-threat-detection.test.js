@@ -5,7 +5,7 @@ import bcrypt from "bcrypt";
 import crypto from "node:crypto";
 
 process.env.SKIP_DB_CONNECTION = "true";
-process.env.JWT_SECRET = process.env.JWT_SECRET || "task4-jwt-".padEnd(40, "0");
+process.env.JWT_SECRET = process.env.JWT_SECRET || "task4-test-jwt-secret-key-at-least-32-chars";
 
 import {
   AUTH_DETECTION_THRESHOLDS,
