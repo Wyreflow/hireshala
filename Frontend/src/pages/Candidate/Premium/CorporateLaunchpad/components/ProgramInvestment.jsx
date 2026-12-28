@@ -1,5 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { formatLaunchpadPricing, readLaunchpadPricing } from "../utils/launchpadPricing";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../../components/InternshipDiscountBadges";
 
 const REVIEW_PAYMENT_TERMS_DESC =
   "The timing of the remaining fee, refund process and eligibility must be provided in writing before payment.";
@@ -13,6 +17,9 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
 
   const {
     formattedTotal,
+    formattedActualTotal,
+    discountPctLabel,
+    offerDaysLabel,
     formattedReg,
     formattedAmount,
     formattedRemaining,
@@ -116,11 +123,22 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
               <>
                 <div className="mt-4 space-y-2.5 text-xs sm:text-[13px] text-slate-600 font-normal">
                   {feeSummaryRows.map((row) => (
-                    <div key={row.label} className="flex items-center justify-between">
+                    <div key={row.label} className="flex items-center justify-between gap-2">
                       <span>{row.label}</span>
-                      <span className={`font-bold ${row.valueClass}`}>{row.value}</span>
+                      {row.label === "Total program fee" && formattedActualTotal ? (
+                        <span className="inline-flex flex-wrap items-baseline justify-end gap-1.5">
+                          <span className="text-[11px] font-medium text-slate-400 line-through">
+                            {formattedActualTotal}
+                          </span>
+                          <span className={`font-bold ${row.valueClass}`}>{row.value}</span>
+                          <DiscountPercentBadge label={discountPctLabel} compact />
+                        </span>
+                      ) : (
+                        <span className={`font-bold ${row.valueClass}`}>{row.value}</span>
+                      )}
                     </div>
                   ))}
+                  <OfferCountdownBadge label={offerDaysLabel} className="mt-1" />
                 </div>
 
                 <div className="border-t border-slate-200/80 my-4" />

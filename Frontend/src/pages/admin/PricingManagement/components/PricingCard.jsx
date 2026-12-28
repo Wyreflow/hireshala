@@ -108,7 +108,7 @@ function PricingCardComponent({ data, onEdit, onToggle }) {
                 let discountStatusSuffix = "";
                 if (f.key === "discountedAmount" && hasVal) {
                   const pctLabel = formatDiscountPercentage(
-                    computeDiscountPercentage(data.programAmount, val)
+                    computeDiscountPercentage(data.programAmount ?? data.totalAmount, val)
                   );
                   if (pctLabel) discountStatusSuffix = ` (${pctLabel})`;
                 } else if (f.key === "discountDurationDays" && hasVal) {

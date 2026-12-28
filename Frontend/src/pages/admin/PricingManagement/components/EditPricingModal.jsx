@@ -49,7 +49,17 @@ const FIELD_GROUPS = {
     { title: "Program information", hint: "Shown on the student page.", columns: 1, keys: ["programName", "description"] },
   ],
   corporateLaunchpad: [
-    { title: "Program fees", hint: "What candidates pay, and when.", columns: 2, keys: ["totalAmount", "registrationCharge"] },
+    {
+      title: "Program fees",
+      hint: "What candidates pay, optional time-limited discount, and when.",
+      columns: 2,
+      keys: [
+        "totalAmount",
+        "registrationCharge",
+        "discountedAmount",
+        "discountDurationDays",
+      ],
+    },
     { title: "Program setup", hint: "Duration, seats and deployment.", columns: 3, keys: ["programDuration", "candidateWaitlist", "deploymentCommitment"] },
     { title: "Who can join", hint: "Choices candidates see in the registration form.", columns: 1, keys: ["candidateType"] },
     { title: "Program information", hint: "Shown on the candidate page.", columns: 1, keys: ["programName", "description"] },
@@ -172,8 +182,8 @@ const isWholePositiveDays = (rawValue) => {
 const hasPresentValue = (value) =>
   value !== "" && value !== null && value !== undefined;
 
-const getInternshipDiscountSummary = (formData, initialSection) => {
-  const actualFee = Number(formData.programAmount) || 0;
+const getProgramDiscountSummary = (formData, initialSection, amountKey) => {
+  const actualFee = Number(formData[amountKey]) || 0;
   const hasDiscount = hasPresentValue(formData.discountedAmount);
   const discountedFee = hasDiscount ? Number(formData.discountedAmount) : null;
   const hasDuration = hasPresentValue(formData.discountDurationDays);
@@ -226,6 +236,36 @@ const getInternshipDiscountSummary = (formData, initialSection) => {
     discountPctLabel,
     offerText,
   };
+};
+
+const validateDiscountFields = (formData, amountKey, minAllowedAmount = 0) => {
+  const hasDiscount = hasPresentValue(formData.discountedAmount);
+  const hasDiscountDays = hasPresentValue(formData.discountDurationDays);
+
+  if (hasDiscount) {
+    const discountedFee = Number(formData.discountedAmount);
+    const actualFee = Number(formData[amountKey]);
+    if (!Number.isFinite(discountedFee) || discountedFee <= 0) {
+      return "Discounted amount must be greater than zero.";
+    }
+    if (Number.isFinite(actualFee) && discountedFee >= actualFee) {
+      return "Discounted amount must be less than actual amount.";
+    }
+    if (minAllowedAmount > 0 && discountedFee < minAllowedAmount) {
+      return "Registration charge cannot exceed discounted total amount.";
+    }
+  }
+
+  if (hasDiscountDays) {
+    if (!hasDiscount) {
+      return "Enter a discounted amount before setting discount duration.";
+    }
+    if (!isWholePositiveDays(formData.discountDurationDays)) {
+      return "Enter a whole number of days greater than zero.";
+    }
+  }
+
+  return null;
 };
 
 // Keeps empty string as-is so the input can be cleared, otherwise converts to Number
@@ -413,10 +453,10 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
           .filter(Boolean),
       }))
     : [{ title: null, fields }];
-  const launchpadTotal = Number(formData.totalAmount) || 0;
+  const launchpadSummary = getProgramDiscountSummary(formData, section, "totalAmount");
   const launchpadRegistration = Number(formData.registrationCharge) || 0;
-  const launchpadRemaining = Math.max(0, launchpadTotal - launchpadRegistration);
-  const internshipSummary = getInternshipDiscountSummary(formData, section);
+  const launchpadRemaining = Math.max(0, launchpadSummary.effectiveFee - launchpadRegistration);
+  const internshipSummary = getProgramDiscountSummary(formData, section, "programAmount");
   const internshipTimeline = Number(formData.selectionTimeline) || 0;
   const IconComponent = ICONS_MAP[formData.iconType] || IndianRupee;
   const isStarIcon = formData.iconType === "star";
@@ -514,32 +554,20 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
       return;
     }
 
-    if (formData.id === "internshipProgram") {
-      const hasDiscount = hasPresentValue(formData.discountedAmount);
-      const hasDiscountDays = hasPresentValue(formData.discountDurationDays);
-
-      if (hasDiscount) {
-        const discountedFee = Number(formData.discountedAmount);
-        const actualFee = Number(formData.programAmount);
-        if (!Number.isFinite(discountedFee) || discountedFee <= 0) {
-          toast.error("Discounted amount must be greater than zero.");
-          return;
-        }
-        if (Number.isFinite(actualFee) && discountedFee >= actualFee) {
-          toast.error("Discounted amount must be less than actual amount.");
-          return;
-        }
-      }
-
-      if (hasDiscountDays) {
-        if (!hasDiscount) {
-          toast.error("Enter a discounted amount before setting discount duration.");
-          return;
-        }
-        if (!isWholePositiveDays(formData.discountDurationDays)) {
-          toast.error("Enter a whole number of days greater than zero.");
-          return;
-        }
+    if (
+      formData.id === "internshipProgram" ||
+      formData.id === "corporateLaunchpad"
+    ) {
+      const amountKey =
+        formData.id === "internshipProgram" ? "programAmount" : "totalAmount";
+      const minAllowed =
+        formData.id === "corporateLaunchpad"
+          ? Number(formData.registrationCharge) || 0
+          : 0;
+      const discountError = validateDiscountFields(formData, amountKey, minAllowed);
+      if (discountError) {
+        toast.error(discountError);
+        return;
       }
     }
 
@@ -713,11 +741,33 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
               )}
 
               {formData.id === "corporateLaunchpad" && section.title === "Program fees" && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl bg-gradient-to-r from-blue-50/80 to-slate-50 p-3 ring-1 ring-inset ring-blue-100/70">
+                <div
+                  className={`grid grid-cols-1 ${
+                    launchpadSummary.offerText ? "sm:grid-cols-4" : "sm:grid-cols-3"
+                  } gap-2 rounded-xl bg-gradient-to-r from-blue-50/80 to-slate-50 p-3 ring-1 ring-inset ring-blue-100/70`}
+                >
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Total program fee</span>
-                    <span className="text-sm font-semibold text-slate-800 tabular-nums">{formatRupees(launchpadTotal)}</span>
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-sm font-semibold text-slate-800 tabular-nums">
+                        {formatRupees(launchpadSummary.effectiveFee)}
+                      </span>
+                      {launchpadSummary.showStrikeActual && (
+                        <span className="text-xs font-medium text-slate-400 line-through tabular-nums">
+                          {formatRupees(launchpadSummary.actualFee)}
+                        </span>
+                      )}
+                      <DiscountPercentBadge label={launchpadSummary.discountPctLabel} compact />
+                    </div>
                   </div>
+                  {launchpadSummary.offerText && (
+                    <div>
+                      <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Discount offer</span>
+                      <span className="text-sm font-semibold text-slate-800">
+                        {launchpadSummary.offerText}
+                      </span>
+                    </div>
+                  )}
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Payable now</span>
                     <span className="text-sm font-semibold text-[#005DF6] tabular-nums">{formatRupees(launchpadRegistration)}</span>
