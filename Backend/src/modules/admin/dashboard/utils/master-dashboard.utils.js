@@ -8,6 +8,7 @@ import {
   getPlanDurationMonths,
 } from "../../../career-guidance/career-guidance-plans.util.js";
 import { resolvePortalForRole } from "../../../analytics/services/loginTracking.service.js";
+import { resolveEffectiveProgramPricing } from "../../content-management/helpers/program-pricing.util.js";
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -798,8 +799,9 @@ const buildModelWiseCards = (ctx) => {
   const internEnquiriesCount =
     ctx.enquiryChannels.find((c) => c.id === "internship-program")?.total || 0;
   const internRev = sumConfirmedRevenue(ctx.confirmedPayments, range, "Internship Program");
-  const internPriceBadge = internPricing?.price
-    ? `${formatInrCurrency(internPricing.price)} / seat`
+  const internEffectivePrice = resolveEffectiveProgramPricing(internPricing)?.effectivePrice;
+  const internPriceBadge = internEffectivePrice
+    ? `${formatInrCurrency(internEffectivePrice)} / seat`
     : "Paid Program";
   const maxInternStage = Math.max(
     activeInternEnrolls,

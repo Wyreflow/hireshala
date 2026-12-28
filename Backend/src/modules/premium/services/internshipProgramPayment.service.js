@@ -10,6 +10,7 @@ import {
 import PricingModel, {
   PRICING_KEYS,
 } from "../../admin/content-management/models/pricing-model.model.js";
+import { resolveEffectiveProgramPricing } from "../../admin/content-management/helpers/program-pricing.util.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
 import InternshipEnrollment, {
@@ -326,10 +327,13 @@ const getInternshipProgramFee = async () => {
     );
   }
 
+  const resolved = resolveEffectiveProgramPricing(pricing);
+  const effectiveAmount = resolved?.effectivePrice;
+
   if (
     !pricing ||
-    !Number.isFinite(Number(pricing.price)) ||
-    Number(pricing.price) <= 0
+    !Number.isFinite(Number(effectiveAmount)) ||
+    Number(effectiveAmount) <= 0
   ) {
     throw new ApiError(
       503,
@@ -339,7 +343,9 @@ const getInternshipProgramFee = async () => {
   }
 
   return {
-    amount: Number(pricing.price),
+    amount: Number(effectiveAmount),
+    actualAmount: resolved.actualPrice,
+    hasActiveDiscount: resolved.hasActiveDiscount,
     currency: pricing.currency || "INR",
     activeProfiles: Array.isArray(pricing.profiles)
       ? pricing.profiles
@@ -449,10 +455,12 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     isExpired,
     amount: Number(payment.amount),
     currency: payment.currency || "INR",
-    currentProgramFee:
-      Number.isFinite(Number(pricing?.price)) && Number(pricing.price) > 0
-        ? Number(pricing.price)
-        : null,
+    currentProgramFee: (() => {
+      const resolvedFee = resolveEffectiveProgramPricing(pricing, now)?.effectivePrice;
+      return Number.isFinite(Number(resolvedFee)) && Number(resolvedFee) > 0
+        ? Number(resolvedFee)
+        : null;
+    })(),
     currentProgramCurrency: pricing?.currency || "INR",
     paymentStatus: payment.paymentStatus,
     razorpayPaymentId: payment.razorpayPaymentId || null,

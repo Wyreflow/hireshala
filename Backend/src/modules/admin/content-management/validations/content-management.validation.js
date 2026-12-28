@@ -198,6 +198,19 @@ const pricingEditableFields = {
 
   price: z.number().min(0, "Price cannot be negative").optional(),
 
+  discountedPrice: z
+    .number()
+    .min(0, "Discounted amount cannot be negative")
+    .nullable()
+    .optional(),
+
+  discountDurationDays: z
+    .number()
+    .int("Discount duration must be a whole number")
+    .positive("Discount duration must be greater than zero")
+    .nullable()
+    .optional(),
+
   currency: optionalText("Currency", 10),
 
   selectionTimeline: z.number()
@@ -309,7 +322,42 @@ const createPricingSchema = z
   })
   .strict();
 
-const updatePricingSchema = z.object(pricingEditableFields);
+const updatePricingSchema = z
+  .object(pricingEditableFields)
+  .superRefine((data, ctx) => {
+    if (data.discountedPrice !== undefined && data.discountedPrice !== null) {
+      if (data.discountedPrice <= 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["discountedPrice"],
+          message: "Discounted amount must be greater than zero",
+        });
+      }
+      if (
+        data.price !== undefined &&
+        data.price !== null &&
+        data.discountedPrice >= data.price
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["discountedPrice"],
+          message: "Discounted amount must be less than actual amount",
+        });
+      }
+    }
+
+    if (
+      data.discountedPrice === null &&
+      data.discountDurationDays !== undefined &&
+      data.discountDurationDays !== null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["discountDurationDays"],
+        message: "Enter a discounted amount before setting discount duration",
+      });
+    }
+  });
 
 export const validatePricingParams = parseRequestPart(
   pricingParamsSchema,
