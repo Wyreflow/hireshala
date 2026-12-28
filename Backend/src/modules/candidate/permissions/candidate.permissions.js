@@ -3,6 +3,7 @@
 // src/modules/candidate/permissions/candidate.permission.js
 
 import ApiError from "../../../utils/apiError.util.js";
+import { detectRbacViolation } from "../../security/services/accessControlThreatDetection.service.js";
 const requireCandidate = (req, res, next) => {
   if (!req.user?.userId) {
     return next(
@@ -11,6 +12,14 @@ const requireCandidate = (req, res, next) => {
   }
 
   if (req.user.role !== "candidate") {
+    void Promise.resolve(
+      detectRbacViolation({
+        user: req.user,
+        requiredRole: "candidate",
+        decisionSource: "candidate.requireCandidate",
+        req,
+      }),
+    ).catch(() => {});
     return next(
       new ApiError(
         403,

@@ -28,6 +28,9 @@ const env = {
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_ACCESS_EXPIRY: process.env.JWT_ACCESS_EXPIRY || "15m",
   JWT_REFRESH_EXPIRY: process.env.JWT_REFRESH_EXPIRY || "7d",
+  AUDIT_CHECKPOINT_HMAC_SECRET: process.env.AUDIT_CHECKPOINT_HMAC_SECRET,
+  SECURITY_CHECKPOINT_SINK_URL: process.env.SECURITY_CHECKPOINT_SINK_URL,
+  SECURITY_DEVICE_FINGERPRINT_SECRET: process.env.SECURITY_DEVICE_FINGERPRINT_SECRET,
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
 
@@ -101,6 +104,23 @@ if (!trimmedJwtSecret) {
     throw new Error("JWT_SECRET must be defined and non-empty in production.");
   }
   logger.warn("JWT_SECRET is not defined. Auth-protected flows will not work until it is set.");
+}
+
+const trimmedDeviceSecret =
+  typeof env.SECURITY_DEVICE_FINGERPRINT_SECRET === "string"
+    ? env.SECURITY_DEVICE_FINGERPRINT_SECRET.trim()
+    : "";
+const trimmedCheckpointSecret =
+  typeof env.AUDIT_CHECKPOINT_HMAC_SECRET === "string"
+    ? env.AUDIT_CHECKPOINT_HMAC_SECRET.trim()
+    : "";
+
+if (trimmedDeviceSecret && trimmedJwtSecret && trimmedDeviceSecret === trimmedJwtSecret) {
+  logger.warn("SECURITY_DEVICE_FINGERPRINT_SECRET must be distinct from JWT_SECRET; ignoring reused secret.");
+} else if (isStrictProdStartup && !trimmedDeviceSecret && !trimmedCheckpointSecret) {
+  logger.warn(
+    "SECURITY_DEVICE_FINGERPRINT_SECRET is not configured in production; device profile fingerprinting will stay disabled rather than using an ephemeral key.",
+  );
 }
 
 export default env;

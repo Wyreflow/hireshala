@@ -29,6 +29,7 @@ import { ROLES, STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { sendWelcomeEmail } from "../../../services/email.service.js";
 import logger from "../../../config/logger.config.js";
+import { detectAuthContextAnomalies } from "../../security/services/authContextAnomaly.service.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -204,6 +205,14 @@ export const googleLoginService = async (token, requestMeta = {}) => {
     }),
     recordUserLogin(user),
   ]);
+
+  void Promise.resolve(
+    detectAuthContextAnomalies({
+      user,
+      extraPortalMeta: userResponse,
+      requestMeta,
+    }),
+  ).catch(() => {});
 
   return {
     user: userResponse,

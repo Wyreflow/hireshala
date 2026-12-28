@@ -4,6 +4,7 @@ import { actionForMethod, adminMiddleware } from "../../../../middlewares/admin.
 import { requireAccessPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { detectRbacViolation } from "../../../security/services/accessControlThreatDetection.service.js";
 
 import {
   validateCreateManager,
@@ -58,6 +59,16 @@ export const allowAdminOrManager = (req, res, next) => {
       actionForMethod(req.method)
     )(req, res, next);
   }
+
+  void Promise.resolve(
+    detectRbacViolation({
+      user: req.user,
+      requiredRole: "admin_or_manager",
+      decisionSource: "allowAdminOrManager",
+      reason: "NON_MANAGER_OR_ADMIN_ROLE",
+      req,
+    }),
+  ).catch(() => {});
 
   return next(
     new ApiError(403, "Admin or Manager access required.")

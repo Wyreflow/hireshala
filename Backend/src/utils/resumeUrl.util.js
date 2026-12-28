@@ -4,6 +4,7 @@ import https from "node:https";
 import net from "node:net";
 import { Readable } from "node:stream";
 import ApiError from "./apiError.util.js";
+import { detectSsrfAttempt } from "../modules/security/services/applicationAttackDetection.service.js";
 
 const NATIVE_FETCH = globalThis.fetch;
 
@@ -131,9 +132,19 @@ export const assertSafeExternalUrl = (rawUrl, invalidMessage = "Invalid resume U
     throw new ApiError(400, invalidMessage);
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    void Promise.resolve(
+      detectSsrfAttempt({ rawUrl, reason: "disallowed_url_scheme" }),
+    ).catch(() => {});
     throw new ApiError(400, "Resume URL must use http:// or https://");
   }
   if (parsed.username || parsed.password || isPrivateOrLocalHost(parsed.hostname)) {
+    const reason =
+      parsed.username || parsed.password
+        ? "url_embedded_credentials"
+        : parsed.hostname === "169.254.169.254" || parsed.hostname === "metadata.google.internal"
+          ? "metadata_host_targeted"
+          : "private_or_local_host_targeted";
+    void Promise.resolve(detectSsrfAttempt({ rawUrl, reason })).catch(() => {});
     throw new ApiError(400, "Resume URL host is not allowed");
   }
   return parsed;
@@ -276,6 +287,12 @@ export const resolveAndValidateHost = async (hostname, lookupImpl = dns.lookup) 
 
   for (const record of list) {
     if (isPrivateOrLocalHost(record.address)) {
+      void Promise.resolve(
+        detectSsrfAttempt({
+          rawUrl: `https://${cleanHost}`,
+          reason: "dns_resolved_private_ip",
+        }),
+      ).catch(() => {});
       throw new ApiError(400, "Resume URL host is not allowed");
     }
   }
@@ -385,6 +402,15 @@ export const fetchResumeUpstream = async (
       const location = response.headers?.get?.("location");
       await cancelResponseBody(response);
       if (!location || hop === MAX_REDIRECT_HOPS) {
+        if (hop === MAX_REDIRECT_HOPS) {
+          void Promise.resolve(
+            detectSsrfAttempt({
+              rawUrl: currentParsed.toString(),
+              reason: "redirect_limit_exceeded",
+              hopCount: hop,
+            }),
+          ).catch(() => {});
+        }
         throw new ApiError(502, failureMessage);
       }
       const nextUrl = new URL(location, currentParsed.toString()).toString();
