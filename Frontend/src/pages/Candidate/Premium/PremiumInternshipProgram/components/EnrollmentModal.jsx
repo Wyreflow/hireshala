@@ -158,6 +158,9 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
       candidateType: CANDIDATE_TYPES.includes(form.candidateType)
         ? ""
         : "Select your candidate type.",
+      joiningAvailability: JOINING_OPTIONS.includes(form.joiningAvailability)
+        ? ""
+        : "Please select when you can start.", 
       profile:
         profiles.length === 0 || profiles.some(({ name }) => name === form.profile)
           ? ""
@@ -176,6 +179,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         mobile: cleanMobile,
         email: cleanEmail,
         profile: form.profile,
+        joiningAvailability :form.joiningAvailability,
         candidateType: form.candidateType,
         agreed: form.agreed,
       });
@@ -569,15 +573,19 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
           <div className="sm:col-span-2 min-w-0">
             <label
               htmlFor="joiningAvailability"
-              className="block text-[13px] font-semibold text-[#172033] mb-[7px]"
+              className="block text-[13px] font-semibold text-[#172033] mb-[7px]" 
             >
-              When Can You Join?
+              When Can You Start?
+              <span className="text-[#dc2626]">*</span>
+
             </label>
             <select
               id="joiningAvailability"
               name="joiningAvailability"
               value={form.joiningAvailability}
               onChange={handleChange}
+              required
+              aria-invalid={Boolean(errors.joiningAvailability)}
               className="w-full h-[43px] rounded-[8px] border border-[#dbe2ea] bg-white px-[12px] text-[13px] text-[#172033] outline-none transition focus:border-[#2563eb] focus:shadow-[0_0_0_3px_rgba(37,99,235,0.08)]"
             >
               <option value="">Select joining availability</option>
@@ -587,6 +595,11 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
                 </option>
               ))}
             </select>
+            {errors.joiningAvailability && (
+              <p className="mt-1 text-xs text-red-600">
+                {errors.joiningAvailability}
+              </p>
+            )}
           </div>
         </div>
 
