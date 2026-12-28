@@ -452,14 +452,6 @@ export default function InternshipEnrollmentDashboard() {
             <span>Go to Dashboard</span>
             <ArrowRight className="h-4 w-4" />
           </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer"
-          >
-            <span>Download Confirmation</span>
-          </button>
         </div>
       </div>
     </div>

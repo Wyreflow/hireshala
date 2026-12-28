@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import ResumeUpload from "./ResumeUpload";
 import { sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValidator";
@@ -59,6 +59,7 @@ const ApplyOpportunityPage = ({
   continuePath,
   continueButtonText,
 }) => {
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [resume, setResume] = useState(null);
@@ -185,12 +186,20 @@ const isManagedHiring =
   };
 
   const isJob = String(type || "").toLowerCase() === "job";
-  const defaultReturnPath =
-    isManaged || isManagedHiring
-      ? "/student/premium-opportunities"
-      : isJob
-        ? "/student/opportunities/job"
-        : "/student/opportunities/internship";
+  const isManagedTarget =
+    isManaged ||
+    isManagedHiring ||
+    location.pathname.includes("premium-opportunities");
+  const defaultReturnPath = isManagedTarget
+    ? "/student/premium-opportunities"
+    : isJob
+      ? "/student/opportunities/job"
+      : "/student/opportunities/internship";
+  const defaultContinuePath = isManagedTarget
+    ? "/student/premium-opportunities"
+    : isJob
+      ? "/student/opportunities/job-openings"
+      : "/student/opportunities/internships";
 
   const handleCancel = () => {
     setResume(null);
@@ -282,7 +291,8 @@ const isManagedHiring =
         onClose={() => setIsSubmitted(false)}
         data={data}
         type={type}
-        continuePath={continuePath}
+        isManaged={isManagedTarget}
+        continuePath={continuePath || defaultContinuePath}
         continueButtonText={continueButtonText}
         formattedDate={formattedDate}
       />
