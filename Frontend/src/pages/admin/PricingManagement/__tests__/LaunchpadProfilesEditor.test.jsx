@@ -151,4 +151,30 @@ describe("Corporate Launchpad profiles editor", () => {
 
     expect(screen.queryByText("Profiles shown to candidates")).not.toBeInTheDocument();
   });
+
+  it("supports discounted amount, percentage, countdown and remaining fee preview for Corporate Launchpad", async () => {
+    const onSave = renderEditor();
+
+    const spinbuttons = screen.getAllByRole("spinbutton");
+    // [0]=Actual total amount, [1]=Registration charge, [2]=Discounted total amount, [3]=Discount duration
+    fireEvent.change(spinbuttons[2], { target: { value: "90000" } });
+    fireEvent.change(spinbuttons[3], { target: { value: "7" } });
+
+    expect(screen.getByText("₹90,000")).toBeInTheDocument();
+    expect(screen.getByText("₹1,20,000", { selector: "span.line-through" })).toBeInTheDocument();
+    expect(screen.getByText("25% OFF")).toBeInTheDocument();
+    expect(screen.getByText("7 days, then ₹1,20,000")).toBeInTheDocument();
+    expect(screen.getByText("₹89,000")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          totalAmount: 120000,
+          discountedAmount: 90000,
+          discountDurationDays: 7,
+        })
+      )
+    );
+  });
 });

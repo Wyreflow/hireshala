@@ -1,5 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { formatLaunchpadPricing, readLaunchpadPricing } from "../utils/launchpadPricing";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../../components/InternshipDiscountBadges";
 
 export default function CorporateHeroBanner({
   onQuestion,
@@ -17,6 +21,9 @@ export default function CorporateHeroBanner({
 
   const {
     formattedTotal,
+    formattedActualTotal,
+    discountPctLabel,
+    offerDaysLabel,
     formattedReg,
     formattedAmount,
     formattedRemaining,
@@ -128,9 +135,18 @@ export default function CorporateHeroBanner({
             </span>
 
             {/* Price */}
-            <div className="mt-1.5 font-semibold text-3xl sm:text-4xl lg:text-[40px] text-slate-950 tracking-tight leading-none">
-              {formattedTotal}
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-2xl sm:text-3xl lg:text-[32px] text-slate-950 tracking-tight leading-none whitespace-nowrap">
+                {formattedTotal}
+              </span>
+              {formattedActualTotal && (
+                <span className="text-base sm:text-lg font-medium text-slate-400 line-through whitespace-nowrap">
+                  {formattedActualTotal}
+                </span>
+              )}
+              <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
+            <OfferCountdownBadge label={offerDaysLabel} />
 
             {/* Subtitle */}
             <p className="mt-1.5 text-xs text-slate-400 font-medium">

@@ -20,6 +20,10 @@ import {
   formatLaunchpadPricing,
   mergeLaunchpadQuote,
 } from "../utils/launchpadPricing";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../../components/InternshipDiscountBadges";
 
 const CANDIDATE_TYPE_OPTIONS = [
   "College Student",
@@ -134,6 +138,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
   const {
     formattedTotal: formattedProgramFee,
+    formattedActualTotal,
+    discountPctLabel,
+    offerDaysLabel,
     formattedReg,
     formattedAmount,
     formattedRemaining,
@@ -649,19 +656,30 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
           {/* Program Fee Summary */}
           <section className="rounded-2xl border border-slate-200 overflow-hidden bg-white">
-            <div className="bg-slate-50 border-b border-slate-200 px-5 py-3.5">
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-                Program Fee Summary
-              </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {programDuration}-month Corporate Launchpad program
-              </p>
+            <div className="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                  Program Fee Summary
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {programDuration}-month Corporate Launchpad program
+                </p>
+              </div>
+              <OfferCountdownBadge label={offerDaysLabel} className="mt-0" />
             </div>
 
             <div className="px-5 py-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-3 text-slate-600">
                 <span>Total Program Fee</span>
-                <strong className="font-semibold text-slate-900">{formattedProgramFee}</strong>
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <strong className="font-semibold text-slate-900">{formattedProgramFee}</strong>
+                  {formattedActualTotal && (
+                    <span className="text-[11px] font-medium text-slate-400 line-through">
+                      {formattedActualTotal}
+                    </span>
+                  )}
+                  <DiscountPercentBadge label={discountPctLabel} compact />
+                </span>
               </div>
               <div className="flex items-center justify-between gap-3 text-slate-600">
                 <span>Registration Fee</span>

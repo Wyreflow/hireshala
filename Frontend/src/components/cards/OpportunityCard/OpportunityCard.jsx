@@ -12,6 +12,7 @@ import { formatPackageStr } from "../../../utils/helper/detailsDataHelper";
 const OpportunityCard = memo(function OpportunityCard({
   opportunity,
   type = "internship",
+  showTypeBadge = false,
   onClick,
 }) {
   const { pathname } = useLocation();
@@ -55,6 +56,7 @@ const OpportunityCard = memo(function OpportunityCard({
   const isPremiumPage =
     pathname.includes("premium-opportunities") ||
     pathname.includes("managed");
+  const shouldShowTypeBadge = Boolean(showTypeBadge || isPremiumPage);
 
   const getToUrl = () => {
     const oppId = opportunity._id || opportunity.id || slug;
@@ -153,9 +155,9 @@ const OpportunityCard = memo(function OpportunityCard({
           "
         />
 
-        {/* Opportunity Type (Premium Grid) & Work Mode */}
+        {/* Opportunity Type (Premium Grid / Managed) & Work Mode */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {isPremiumPage && (
+          {shouldShowTypeBadge && (
             <span
               className={`inline-flex h-[24px] items-center justify-center rounded-[6px] border px-2 text-[10px] font-bold uppercase tracking-[0.4px] whitespace-nowrap ${
                 isJob

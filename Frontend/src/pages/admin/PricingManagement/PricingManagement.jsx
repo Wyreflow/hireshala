@@ -28,27 +28,50 @@ const withSessions = (plans) =>
     ])
   );
 
+const mapDiscountFields = (pricing) => {
+  const expiryMs = pricing.discountExpiresAt
+    ? new Date(pricing.discountExpiresAt).getTime()
+    : null;
+  const remainingMs =
+    expiryMs && !Number.isNaN(expiryMs) ? expiryMs - Date.now() : null;
+  const isDiscountExpired = Boolean(remainingMs !== null && remainingMs <= 0);
+  const discountDaysLeft =
+    remainingMs !== null && remainingMs > 0
+      ? Math.max(1, Math.ceil(remainingMs / 86_400_000))
+      : null;
+
+  return {
+    discountedAmount: pricing.discountedPrice ?? "",
+    discountDurationDays: pricing.discountDurationDays ?? "",
+    discountExpiresAt: pricing.discountExpiresAt ?? null,
+    isDiscountExpired,
+    discountDaysLeft,
+  };
+};
+
+const applyDiscountPayload = (payload, section) => {
+  const hasDiscount =
+    section.discountedAmount !== "" &&
+    section.discountedAmount !== null &&
+    section.discountedAmount !== undefined;
+  payload.discountedPrice = hasDiscount ? Number(section.discountedAmount) : null;
+  const hasDiscountDuration =
+    hasDiscount &&
+    section.discountDurationDays !== "" &&
+    section.discountDurationDays !== null &&
+    section.discountDurationDays !== undefined;
+  payload.discountDurationDays = hasDiscountDuration
+    ? Number(section.discountDurationDays)
+    : null;
+};
+
 const mapApiPricingToSection = (pricing, sectionId) => {
   if (sectionId === "internshipProgram") {
-    const expiryMs = pricing.discountExpiresAt
-      ? new Date(pricing.discountExpiresAt).getTime()
-      : null;
-    const remainingMs =
-      expiryMs && !Number.isNaN(expiryMs) ? expiryMs - Date.now() : null;
-    const isDiscountExpired = Boolean(remainingMs !== null && remainingMs <= 0);
-    const discountDaysLeft =
-      remainingMs !== null && remainingMs > 0
-        ? Math.max(1, Math.ceil(remainingMs / 86_400_000))
-        : null;
     return {
       title: pricing.name || "Internship Program",
       programName: pricing.name || "Internship Program",
       programAmount: pricing.price ?? "",
-      discountedAmount: pricing.discountedPrice ?? "",
-      discountDurationDays: pricing.discountDurationDays ?? "",
-      discountExpiresAt: pricing.discountExpiresAt ?? null,
-      isDiscountExpired,
-      discountDaysLeft,
+      ...mapDiscountFields(pricing),
       selectionTimeline: pricing.selectionTimeline ?? "",
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
@@ -61,6 +84,7 @@ const mapApiPricingToSection = (pricing, sectionId) => {
       title: pricing.name || "Corporate Launchpad",
       programName: pricing.name || "Corporate Launchpad",
       totalAmount: pricing.price ?? "",
+      ...mapDiscountFields(pricing),
       programDuration: pricing.programDuration ?? "",
       registrationCharge: pricing.registrationCharge ?? 0,
       candidateWaitlist: pricing.candidateWaitlist ?? 500,
@@ -133,24 +157,13 @@ const buildApiPayload = (sectionId, section) => {
 
   if (sectionId === "internshipProgram") {
     payload.price = Number(section.programAmount);
-    const hasDiscount =
-      section.discountedAmount !== "" &&
-      section.discountedAmount !== null &&
-      section.discountedAmount !== undefined;
-    payload.discountedPrice = hasDiscount ? Number(section.discountedAmount) : null;
-    const hasDiscountDuration =
-      hasDiscount &&
-      section.discountDurationDays !== "" &&
-      section.discountDurationDays !== null &&
-      section.discountDurationDays !== undefined;
-    payload.discountDurationDays = hasDiscountDuration
-      ? Number(section.discountDurationDays)
-      : null;
+    applyDiscountPayload(payload, section);
     payload.selectionTimeline = Number(section.selectionTimeline);
   }
 
   if (sectionId === "corporateLaunchpad") {
     payload.price = Number(section.totalAmount);
+    applyDiscountPayload(payload, section);
     payload.programDuration = Number(section.programDuration);
     payload.registrationCharge = Number(section.registrationCharge);
     payload.candidateWaitlist = Number(section.candidateWaitlist);
