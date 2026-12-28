@@ -172,7 +172,10 @@ const ApplicationTable = ({
 
                     {/* POSITION */}
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <p className="text-xs font-medium text-slate-900">
+                      <p
+                        title={candidate.role || undefined}
+                        className="text-xs font-medium text-slate-900 max-w-[220px] truncate"
+                      >
                         {candidate.role || "—"}
                       </p>
                     </td>
