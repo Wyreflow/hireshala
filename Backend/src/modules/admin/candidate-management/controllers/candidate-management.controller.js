@@ -410,6 +410,43 @@ const getStudentAnalytics = async (req, res, next) => {
 /*                                EXPORT                                      */
 /* -------------------------------------------------------------------------- */
 
+const getCandidateFeedback = async (req, res, next) => {
+  try {
+    const { candidateId, userId, email } = req.query;
+    const data = await candidateManagementService.getCandidateFeedback({
+      candidateId,
+      userId,
+      email,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Candidate feedback fetched successfully",
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const updateCandidateFeedback = async (req, res, next) => {
+  try {
+    const { candidateId, userId, email, feedbackNotes } = req.body;
+    const data = await candidateManagementService.updateCandidateFeedback({
+      candidateId,
+      userId,
+      email,
+      feedbackNotes,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Candidate feedback saved successfully",
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export default {
   getAccountStats,
   getStudentAnalytics,
@@ -424,4 +461,6 @@ export default {
   toggleStudentStatus,
   deleteStudent,
   createStudent,
+  getCandidateFeedback,
+  updateCandidateFeedback,
 };
