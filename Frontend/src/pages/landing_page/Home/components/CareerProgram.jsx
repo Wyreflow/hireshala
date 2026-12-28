@@ -171,7 +171,7 @@ const CareerProgram = () => {
         } ${cardClasses}`}
       >
         <div>
-          <div className="flex flex-wrap items-baseline gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className={`text-2xl font-extrabold ${priceClasses}`}>
               {priceLabel}
             </span>

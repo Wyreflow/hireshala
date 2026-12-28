@@ -39,7 +39,7 @@ const PricingBanner = ({
             <span className="font-hanken font-bold text-[13px] sm:text-[14px] uppercase tracking-[0.1em] text-[#FFFFFF99] mb-1">
               {priceLabel}
             </span>
-            <div className="flex flex-wrap items-baseline gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="font-hanken font-extrabold text-[44px] sm:text-[52px] lg:text-[58px] text-white tracking-tight whitespace-nowrap">
                 {priceValue}
               </div>

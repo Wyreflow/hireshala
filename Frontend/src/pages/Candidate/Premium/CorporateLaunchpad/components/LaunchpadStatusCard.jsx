@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { getCorporateLaunchpadStatus } from "../../../../../services/candidate/corporateLaunchpadServices";
 import useProgramPricing from "../../../../../hooks/useProgramPricing";
+import { resolveInternshipPriceDisplay } from "../../../../../utils/internshipPricing";
 
 // One colour family per status: the edge, the icon tile and the badge.
 const STATUS_THEME = {
@@ -473,7 +474,8 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
           <FeeSummary
             fees={info.fees}
             currentProgramFee={
-              info.currentProgramFee ?? corporateLaunchpad?.price
+              info.currentProgramFee ??
+              resolveInternshipPriceDisplay(corporateLaunchpad).effectivePrice
             }
           />
         )}

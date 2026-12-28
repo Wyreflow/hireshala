@@ -1,3 +1,9 @@
+import {
+  formatDiscountPercentage,
+  formatOfferDaysLeft,
+  resolveInternshipPriceDisplay,
+} from "../../../../../utils/internshipPricing";
+
 export const formatRupees = (amount) =>
   `₹${Number(amount).toLocaleString("en-IN")}`;
 
@@ -13,7 +19,7 @@ const toNonNegativeAmount = (value) => {
   return Number.isFinite(amount) && amount >= 0 ? amount : null;
 };
 
-const buildPricing = (programFee, registrationCharge, amount) => {
+const buildPricing = (programFee, registrationCharge, amount, discountMeta = {}) => {
   const isConfigured =
     programFee !== null &&
     registrationCharge !== null &&
@@ -23,6 +29,10 @@ const buildPricing = (programFee, registrationCharge, amount) => {
   if (!isConfigured) {
     return {
       programFee: null,
+      actualProgramFee: null,
+      hasActiveDiscount: false,
+      discountPercentage: null,
+      discountDaysLeft: null,
       registrationCharge: null,
       amount: null,
       remainingFee: null,
@@ -30,8 +40,17 @@ const buildPricing = (programFee, registrationCharge, amount) => {
     };
   }
 
+  const hasActiveDiscount =
+    Boolean(discountMeta.hasActiveDiscount) &&
+    discountMeta.actualProgramFee != null &&
+    discountMeta.actualProgramFee > programFee;
+
   return {
     programFee,
+    actualProgramFee: hasActiveDiscount ? discountMeta.actualProgramFee : programFee,
+    hasActiveDiscount,
+    discountPercentage: hasActiveDiscount ? discountMeta.discountPercentage ?? null : null,
+    discountDaysLeft: hasActiveDiscount ? discountMeta.discountDaysLeft ?? null : null,
     registrationCharge,
     amount,
     remainingFee: Math.max(0, programFee - amount),
@@ -44,7 +63,8 @@ const buildPricing = (programFee, registrationCharge, amount) => {
  * contradictory fee never turns into a made-up number.
  */
 export const readLaunchpadPricing = (programData) => {
-  const programFee = toPositiveAmount(programData?.price);
+  const resolved = resolveInternshipPriceDisplay(programData);
+  const programFee = toPositiveAmount(resolved.effectivePrice);
   const registrationCharge =
     programFee === null
       ? null
@@ -56,7 +76,12 @@ export const readLaunchpadPricing = (programData) => {
         ? registrationCharge
         : programFee;
 
-  return buildPricing(programFee, registrationCharge, amount);
+  return buildPricing(programFee, registrationCharge, amount, {
+    actualProgramFee: resolved.actualPrice,
+    hasActiveDiscount: resolved.hasActiveDiscount,
+    discountPercentage: resolved.discountPercentage,
+    discountDaysLeft: resolved.discountDaysLeft,
+  });
 };
 
 /**
@@ -75,9 +100,28 @@ export const mergeLaunchpadQuote = (quote, programData) => {
     toNonNegativeAmount(quote.registrationCharge) ??
     fallback.registrationCharge;
   const amount = toPositiveAmount(quote.amount) ?? fallback.amount;
+  const resolvedQuoteDiscount = quote.discountExpiresAt
+    ? resolveInternshipPriceDisplay({
+        price: quote.actualProgramFee ?? programFee,
+        actualPrice: quote.actualProgramFee,
+        discountedPrice: quote.hasActiveDiscount ? programFee : null,
+        discountExpiresAt: quote.discountExpiresAt,
+        hasActiveDiscount: quote.hasActiveDiscount,
+      })
+    : null;
+
+  const hasQuoteDiscount = Boolean(quote.hasActiveDiscount && quote.actualProgramFee);
 
   return {
-    ...buildPricing(programFee, registrationCharge, amount),
+    ...buildPricing(programFee, registrationCharge, amount, {
+      actualProgramFee: hasQuoteDiscount ? quote.actualProgramFee : fallback.actualProgramFee,
+      hasActiveDiscount: hasQuoteDiscount || fallback.hasActiveDiscount,
+      discountPercentage: hasQuoteDiscount
+        ? quote.discountPercentage ?? fallback.discountPercentage
+        : fallback.discountPercentage,
+      discountDaysLeft:
+        resolvedQuoteDiscount?.discountDaysLeft ?? fallback.discountDaysLeft,
+    }),
     fromQuote: true,
   };
 };
@@ -90,6 +134,9 @@ export const formatLaunchpadPricing = (pricing, { emptyValue = "—" } = {}) => 
   if (!pricing?.isConfigured) {
     return {
       formattedTotal: emptyValue,
+      formattedActualTotal: null,
+      discountPctLabel: null,
+      offerDaysLabel: null,
       formattedReg: emptyValue,
       formattedAmount: emptyValue,
       formattedRemaining: emptyValue,
@@ -98,6 +145,16 @@ export const formatLaunchpadPricing = (pricing, { emptyValue = "—" } = {}) => 
 
   return {
     formattedTotal: formatRupees(pricing.programFee),
+    formattedActualTotal:
+      pricing.hasActiveDiscount && pricing.actualProgramFee
+        ? formatRupees(pricing.actualProgramFee)
+        : null,
+    discountPctLabel: pricing.hasActiveDiscount
+      ? formatDiscountPercentage(pricing.discountPercentage)
+      : null,
+    offerDaysLabel: pricing.hasActiveDiscount
+      ? formatOfferDaysLeft(pricing.discountDaysLeft)
+      : null,
     formattedReg: formatRupees(pricing.registrationCharge),
     formattedAmount: formatRupees(pricing.amount),
     formattedRemaining: formatRupees(pricing.remainingFee),
