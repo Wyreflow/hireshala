@@ -683,6 +683,9 @@ const STUDENT_PROJECTION = {
   degree: { $ifNull: ["$academics.higherEducation.degree", "N/A"] },
   college: "$academics.higherEducation.collegeName",
   collegeName: { $ifNull: ["$academics.higherEducation.collegeName", "N/A"] },
+  currentAcademicYear: {
+    $ifNull: ["$academics.higherEducation.currentAcademicYear", "N/A"],
+  },
   passingYear: "$academics.higherEducation.passingYear",
   internshipExp: {
     $cond: [

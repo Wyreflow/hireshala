@@ -1397,6 +1397,7 @@ const applyAcademicUpdates = (candidate, updateData) => {
     updateData.collegeName !== undefined ||
     updateData.collegeState !== undefined ||
     updateData.degree !== undefined ||
+    updateData.currentAcademicYear !== undefined ||
     updateData.passingYear !== undefined ||
     updateData.tenthPercentage !== undefined ||
     updateData.twelfthPercentage !== undefined;
@@ -1413,6 +1414,10 @@ const applyAcademicUpdates = (candidate, updateData) => {
   }
   if (updateData.degree !== undefined) {
     candidate.academics.higherEducation.degree = String(updateData.degree).trim();
+  }
+  if (updateData.currentAcademicYear !== undefined) {
+    candidate.academics.higherEducation.currentAcademicYear =
+      String(updateData.currentAcademicYear).trim();
   }
   applyPassingYearUpdate(candidate, updateData.passingYear);
 

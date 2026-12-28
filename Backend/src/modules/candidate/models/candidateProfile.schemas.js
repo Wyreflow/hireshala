@@ -152,6 +152,11 @@ const higherEducationSchema = new Schema(
       maxlength: 150,
     },
 
+    currentAcademicYear: {
+      type: String,
+      trim: true,
+      maxlength: 50,
+    },
 
     passingYear: {
       type: Number,

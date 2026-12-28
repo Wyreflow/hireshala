@@ -132,6 +132,7 @@ export const academicsUpdateSchema = z
         collegeState: z.string().optional(),
         degree: z.string().optional(),
         branch: z.string().optional(),
+        currentAcademicYear: z.string().optional(),
         passingYear: z.union([z.number(), z.string().transform((v) => Number(v) || undefined)]).optional(),
       })
       .partial()
