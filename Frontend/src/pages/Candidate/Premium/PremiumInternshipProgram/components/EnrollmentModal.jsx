@@ -622,16 +622,16 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               </div>
               <OfferCountdownBadge label={offerDaysLabel} className="mt-1" />
             </div>
-            <div className="flex flex-wrap items-baseline justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <DiscountPercentBadge label={discountPctLabel} compact />
+              <span className="text-[25px] font-extrabold text-[#1e40af]">
+                {formattedPrice}
+              </span>
               {formattedActualPrice && (
                 <span className="text-[14px] font-semibold text-slate-400 line-through">
                   {formattedActualPrice}
                 </span>
               )}
-              <span className="text-[25px] font-extrabold text-[#1e40af]">
-                {formattedPrice}
-              </span>
-              <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
           </div>
 

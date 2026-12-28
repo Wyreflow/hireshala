@@ -671,14 +671,14 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
             <div className="px-5 py-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-3 text-slate-600">
                 <span>Total Program Fee</span>
-                <span className="inline-flex flex-wrap items-baseline justify-end gap-1.5">
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <DiscountPercentBadge label={discountPctLabel} compact />
+                  <strong className="font-semibold text-slate-900">{formattedProgramFee}</strong>
                   {formattedActualTotal && (
                     <span className="text-[11px] font-medium text-slate-400 line-through">
                       {formattedActualTotal}
                     </span>
                   )}
-                  <strong className="font-semibold text-slate-900">{formattedProgramFee}</strong>
-                  <DiscountPercentBadge label={discountPctLabel} compact />
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 text-slate-600">
