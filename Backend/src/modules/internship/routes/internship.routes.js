@@ -5,6 +5,7 @@ import {
   recruiterOnly,
   recruiterOrAdmin,
 } from "../permissions/internship.permissions.js";
+import { requireApprovedRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
 
 import { internshipRateLimit } from "../utils/internship.rateLimit.js";
 import extrasRouter from "./internship-extras.routes.js";
@@ -180,6 +181,7 @@ router.get(
   "/recruiter",
   authMiddleware,
   recruiterOnly,
+  requireApprovedRecruiter,
   validateRecruiterInternshipQuery,
   getRecruiterInternshipsController,
 );
@@ -204,6 +206,7 @@ router.get(
   "/recruiter/stats",
   authMiddleware,
   recruiterOnly,
+  requireApprovedRecruiter,
   getInternshipDashboardStatsController,
 );
 
@@ -236,6 +239,7 @@ router.get(
   "/recruiter/:id",
   authMiddleware,
   recruiterOnly,
+  requireApprovedRecruiter,
   validateInternshipParams,
   getRecruiterInternshipByIdController,
 );
@@ -339,6 +343,7 @@ router.post(
   "/",
   authMiddleware,
   recruiterOnly,
+  requireApprovedRecruiter,
   recruiterCompanyMiddleware,
   validateCreateInternship,
   createInternshipController,
@@ -433,6 +438,7 @@ router.patch(
   "/:id",
   authMiddleware,
   recruiterOnly,
+  requireApprovedRecruiter,
   validateInternshipParams,
   validateUpdateInternship,
   updateInternshipController,
@@ -467,6 +473,7 @@ router.delete(
   "/:id",
   authMiddleware,
   recruiterOrAdmin,
+  requireApprovedRecruiter,
   validateInternshipParams,
   deleteInternshipController,
 );

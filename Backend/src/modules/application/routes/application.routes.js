@@ -10,6 +10,7 @@ import {
   validateRecruiterApplicationsQuery,
 } from "../validations/application.validation.js";
 import { requireCandidate, requireRecruiter } from "../permissions/application.permissions.js";
+import { requireApprovedRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
 const router = express.Router();
 
 
@@ -177,6 +178,7 @@ router.get(
   "/candidate/profile/:applicationId",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   applicationController.getCandidateProfileController,
 );
 
@@ -221,6 +223,7 @@ router.get(
   "/recruiter/stats",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   validateRecruiterApplicationStatsQuery,
   applicationController.getRecruiterApplicationStatsController,
 );
@@ -291,6 +294,7 @@ router.get(
   "/recruiter/applications",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   validateRecruiterApplicationsQuery,
   applicationController.getRecruiterApplicationsController,
 );
@@ -302,6 +306,7 @@ router.get(
   "/recruiter/shortlisted",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   applicationController.getShortlistedCandidatesController,
 );
 
@@ -312,6 +317,7 @@ router.get(
   "/recruiter/selected",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   validateRecruiterApplicationsQuery,
   applicationController.getSelectedCandidatesController,
 );
@@ -369,6 +375,7 @@ router.patch(
   "/recruiter/applications/:applicationId/status",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   validateApplicationStatusBody,
   applicationController.updateApplicationStatusController,
 );
@@ -378,6 +385,7 @@ router.patch(
   "/recruiter/applications/:applicationId/shortlist",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   applicationController.shortlistCandidateController,
 );
 

@@ -171,6 +171,12 @@ export const attachRecruiterLoginMeta = async (user, normalizedEmail, userRespon
   }).lean();
 
   if (!isManagedHiringRecruiter(recruiter, normalizedEmail)) {
+    if (recruiter) {
+      userResponse.profileCompleted = Boolean(recruiter.profileCompleted);
+      userResponse.companyProfileCompleted = Boolean(recruiter.companyId);
+      userResponse.accountStatus = recruiter.accountStatus || "under_review";
+      userResponse.rejectionReason = recruiter.rejectionReason || "";
+    }
     return;
   }
 
