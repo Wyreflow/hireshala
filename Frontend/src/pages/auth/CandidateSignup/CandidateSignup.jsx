@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 
-import AuthSplitLayout from "../components/AuthSplitLayout";
+import { CandidateAuthLayout } from "../components/AuthSplitLayout";
 import AuthInput from "../CandidateLogin/components/AuthInput";
 import GoogleButton from "../CandidateLogin/components/GoogleButton";
 import AuthDivider from "../CandidateLogin/components/AuthDivider";
@@ -157,7 +157,7 @@ export default function CandidateSignup() {
   };
 
   return (
-    <AuthSplitLayout onBack={() => navigate(-1)}>
+    <CandidateAuthLayout onBack={() => navigate(-1)}>
       <h2 className="mb-1 text-[25px] font-semibold leading-tight text-[#101828] sm:text-[28px]">
         Create Candidate Account
       </h2>
@@ -311,6 +311,6 @@ export default function CandidateSignup() {
               Log In
             </Link>
           </p>
-    </AuthSplitLayout>
+    </CandidateAuthLayout>
   );
 }

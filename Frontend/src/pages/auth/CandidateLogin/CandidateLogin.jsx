@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
-import AuthSplitLayout from "../components/AuthSplitLayout";
+import { CandidateAuthLayout } from "../components/AuthSplitLayout";
 import AuthInput from "./components/AuthInput";
 import GoogleButton from "./components/GoogleButton";
 import AuthDivider from "./components/AuthDivider";
@@ -300,21 +300,7 @@ function CandidateLogin() {
 
   return (
     <>
-      <AuthSplitLayout
-        onBack={() => navigate("/")}
-        heroTitle="Your next career step starts"
-        heroAccent="here."
-        heroAccentClassName="block text-[#8CE7FF]"
-        heroDescription=""
-        heroFeatureItems={null}
-        heroBenefits={[
-          "Explore Exciting Career Opportunities",
-          "Unlock Exclusive Premium Opportunities",
-          "Get the Career Support You Need",
-        ]}
-        heroFooter="Jobs. Internships. Career Support."
-        mobileHeroLogoOnly
-      >
+      <CandidateAuthLayout onBack={() => navigate("/")}>
         <h2 className="mb-1 text-[25px] font-semibold leading-tight text-[#101828] sm:text-[28px]">
           Welcome Candidate
         </h2>
@@ -555,7 +541,7 @@ function CandidateLogin() {
               SignUp
             </Link>
           </p>
-      </AuthSplitLayout>
+      </CandidateAuthLayout>
 
       {showForgotPassword && (
         <ForgotPassword

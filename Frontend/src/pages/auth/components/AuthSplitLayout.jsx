@@ -20,6 +20,29 @@ const DEFAULT_FEATURES = [
   },
 ];
 
+const CANDIDATE_HERO_PROPS = Object.freeze({
+  heroTitle: "Your next career step starts",
+  heroAccent: "here.",
+  heroAccentClassName: "block text-[#8CE7FF]",
+  heroDescription: "",
+  heroFeatureItems: null,
+  heroBenefits: [
+    "Explore Exciting Career Opportunities",
+    "Unlock Exclusive Premium Opportunities",
+    "Get the Career Support You Need",
+  ],
+  heroFooter: "Jobs. Internships. Career Support.",
+  mobileHeroLogoOnly: true,
+});
+
+export function CandidateAuthLayout({ children, onBack, ...props }) {
+  return (
+    <AuthSplitLayout onBack={onBack} {...CANDIDATE_HERO_PROPS} {...props}>
+      {children}
+    </AuthSplitLayout>
+  );
+}
+
 export default function AuthSplitLayout({
   children,
   onBack,
