@@ -31,6 +31,7 @@ import usePostingQuota from "../../../../hooks/usePostingQuota";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
 import { useMountedRef } from "../../../../hooks/useMountedRef";
 import { useVisibilityOpportunitySync } from "../../../../hooks/useVisibilityOpportunitySync";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 import {
   parseLocationString,
@@ -173,6 +174,24 @@ const RecruiterDashboard = () => {
     const requestId = ++requestIdRef.current;
 
     try {
+      const verifiedUser = isManagedPortal ? null : tokenStorage.getVerifiedUser?.();
+      const rawStatus = verifiedUser?.accountStatus
+        ? String(verifiedUser.accountStatus).toLowerCase()
+        : null;
+      if (!isManagedPortal && rawStatus === "rejected") {
+        setOpportunities([]);
+        setStats({
+          activeOpportunities: 0,
+          totalApplications: 0,
+          shortlisted: 0,
+          selected: 0,
+          deletedOpportunities: 0,
+        });
+        setLoading(false);
+        setIsRefreshing(false);
+        return;
+      }
+
       if (isManual) {
         setIsRefreshing(true);
       } else if (!silent) {
@@ -242,6 +261,21 @@ const RecruiterDashboard = () => {
   );
 
   useVisibilityOpportunitySync(syncDashboard);
+
+  useEffect(() => {
+    if (isManagedPortal || typeof window === "undefined") return undefined;
+    const handleAuthVerified = () => {
+      const user = tokenStorage.getVerifiedUser?.();
+      const status = String(user?.accountStatus || "").toLowerCase();
+      if (status && status !== "rejected") {
+        void fetchDashboardData(false, { silent: true });
+      }
+    };
+    window.addEventListener("hireshala:auth-verified", handleAuthVerified);
+    return () => {
+      window.removeEventListener("hireshala:auth-verified", handleAuthVerified);
+    };
+  }, [isManagedPortal, fetchDashboardData]);
 
   // Handlers
   const handleApplicationsClick = useCallback(
