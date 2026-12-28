@@ -22,6 +22,7 @@ export { default as AdminStatusBadge } from "./AdminStatusBadge.jsx";
 export { default as AdminStatsGrid, AdminStatCard } from "./AdminStatsGrid.jsx";
 export { default as AdminFilterTabs } from "./AdminFilterTabs.jsx";
 export { default as AdminModal } from "./AdminModal.jsx";
+export { default as CandidateFeedbackSection } from "./CandidateFeedbackSection.jsx";
 export { default as AdminSelect } from "./AdminSelect.jsx";
 export { default as CustomFilterSelect } from "./CustomFilterSelect.jsx";
 export { exportToCsv } from "../../../utils/helper/exportCsv.js";

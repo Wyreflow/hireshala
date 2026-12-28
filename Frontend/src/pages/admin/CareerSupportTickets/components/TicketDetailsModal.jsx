@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { X } from "lucide-react";
+import CandidateFeedbackSection from "../../../../components/admin/common/CandidateFeedbackSection";
 
 const TicketDetailsModal = ({ isOpen, onClose, ticket, onToggleStatus, isUpdating = false }) => {
   if (!isOpen || !ticket) return null;
@@ -246,6 +247,13 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket, onToggleStatus, isUpdatin
                 </div>
               </div>
             </div>
+
+            <CandidateFeedbackSection
+              candidateId={ticket?.candidateId}
+              userId={ticket?.userId}
+              email={ticket?.email}
+              initialFeedback={ticket?.adminFeedback || ticket?.feedbackNotes || ""}
+            />
           </div>
         </div>
 
