@@ -672,13 +672,13 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
               <div className="flex items-center justify-between gap-3 text-slate-600">
                 <span>Total Program Fee</span>
                 <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                  <DiscountPercentBadge label={discountPctLabel} compact />
                   <strong className="font-semibold text-slate-900">{formattedProgramFee}</strong>
                   {formattedActualTotal && (
                     <span className="text-[11px] font-medium text-slate-400 line-through">
                       {formattedActualTotal}
                     </span>
                   )}
+                  <DiscountPercentBadge label={discountPctLabel} compact />
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 text-slate-600">

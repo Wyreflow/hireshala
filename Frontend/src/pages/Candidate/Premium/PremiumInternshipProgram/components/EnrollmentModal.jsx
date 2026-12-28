@@ -623,7 +623,6 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               <OfferCountdownBadge label={offerDaysLabel} className="mt-1" />
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <DiscountPercentBadge label={discountPctLabel} compact />
               <span className="text-[25px] font-extrabold text-[#1e40af]">
                 {formattedPrice}
               </span>
@@ -632,6 +631,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
                   {formattedActualPrice}
                 </span>
               )}
+              <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
           </div>
 

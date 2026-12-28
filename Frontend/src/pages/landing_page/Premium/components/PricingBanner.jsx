@@ -40,7 +40,6 @@ const PricingBanner = ({
               {priceLabel}
             </span>
             <div className="flex flex-wrap items-center gap-3">
-              <DiscountPercentBadge label={discountBadge} dark />
               <div className="font-hanken font-extrabold text-[44px] sm:text-[52px] lg:text-[58px] text-white tracking-tight whitespace-nowrap">
                 {priceValue}
               </div>
@@ -49,6 +48,7 @@ const PricingBanner = ({
                   {originalPriceValue}
                 </div>
               )}
+              <DiscountPercentBadge label={discountBadge} dark />
             </div>
             <OfferCountdownBadge label={offerLabel} dark />
           </div>

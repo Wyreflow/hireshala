@@ -172,8 +172,6 @@ const CareerProgram = () => {
       >
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <DiscountPercentBadge label={!loading && !fetchError ? discountPctLabel : null} dark={isDark} />
-
             <span className={`text-2xl font-extrabold ${priceClasses}`}>
               {priceLabel}
             </span>
@@ -183,6 +181,8 @@ const CareerProgram = () => {
                 {crossedActualPrice}
               </span>
             )}
+
+            <DiscountPercentBadge label={!loading && !fetchError ? discountPctLabel : null} dark={isDark} />
 
             {isDark && duration && (
               <span className="text-sm text-slate-400">

@@ -712,7 +712,6 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Students pay</span>
                     <div className="flex flex-wrap items-center gap-2">
-                      <DiscountPercentBadge label={internshipSummary.discountPctLabel} compact />
                       <span className="text-sm font-semibold text-[#005DF6] tabular-nums">
                         {formatRupees(internshipSummary.effectiveFee)}
                       </span>
@@ -721,6 +720,7 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
                           {formatRupees(internshipSummary.actualFee)}
                         </span>
                       )}
+                      <DiscountPercentBadge label={internshipSummary.discountPctLabel} compact />
                     </div>
                   </div>
                   {internshipSummary.offerText && (
@@ -749,7 +749,6 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Total program fee</span>
                     <div className="flex flex-wrap items-center gap-2">
-                      <DiscountPercentBadge label={launchpadSummary.discountPctLabel} compact />
                       <span className="text-sm font-semibold text-slate-800 tabular-nums">
                         {formatRupees(launchpadSummary.effectiveFee)}
                       </span>
@@ -758,6 +757,7 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
                           {formatRupees(launchpadSummary.actualFee)}
                         </span>
                       )}
+                      <DiscountPercentBadge label={launchpadSummary.discountPctLabel} compact />
                     </div>
                   </div>
                   {launchpadSummary.offerText && (

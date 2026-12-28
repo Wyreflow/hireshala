@@ -136,15 +136,15 @@ export default function CorporateHeroBanner({
 
             {/* Price */}
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <DiscountPercentBadge label={discountPctLabel} />
-              <span className="font-semibold text-3xl sm:text-4xl lg:text-[36px] text-slate-950 tracking-tight leading-none whitespace-nowrap">
+              <span className="font-semibold text-2xl sm:text-3xl lg:text-[32px] text-slate-950 tracking-tight leading-none whitespace-nowrap">
                 {formattedTotal}
               </span>
               {formattedActualTotal && (
-                <span className="text-lg sm:text-xl font-medium text-slate-400 line-through whitespace-nowrap">
+                <span className="text-base sm:text-lg font-medium text-slate-400 line-through whitespace-nowrap">
                   {formattedActualTotal}
                 </span>
               )}
+              <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
             <OfferCountdownBadge label={offerDaysLabel} />
 

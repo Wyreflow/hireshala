@@ -127,11 +127,11 @@ export default function ProgramInvestment({ onEnroll, onAsk, programData, isRegi
                       <span>{row.label}</span>
                       {row.label === "Total program fee" && formattedActualTotal ? (
                         <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                          <DiscountPercentBadge label={discountPctLabel} compact />
                           <span className={`font-bold ${row.valueClass}`}>{row.value}</span>
                           <span className="text-[11px] font-medium text-slate-400 line-through">
                             {formattedActualTotal}
                           </span>
+                          <DiscountPercentBadge label={discountPctLabel} compact />
                         </span>
                       ) : (
                         <span className={`font-bold ${row.valueClass}`}>{row.value}</span>

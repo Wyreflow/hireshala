@@ -90,15 +90,15 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
 
             {/* Price */}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <DiscountPercentBadge label={discountPctLabel} />
-              <span className="font-semibold text-3xl sm:text-4xl lg:text-[36px] text-slate-950 tracking-tight whitespace-nowrap">
+              <span className="font-semibold text-2xl sm:text-3xl lg:text-[32px] text-slate-950 tracking-tight whitespace-nowrap">
                 {formattedPrice}
               </span>
               {formattedActualPrice && (
-                <span className="text-lg sm:text-xl font-medium text-slate-400 line-through whitespace-nowrap">
+                <span className="text-base sm:text-lg font-medium text-slate-400 line-through whitespace-nowrap">
                   {formattedActualPrice}
                 </span>
               )}
+              <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
             <OfferCountdownBadge label={offerDaysLabel} />
             <p className="mt-0.5 text-xs text-slate-400 font-medium">
