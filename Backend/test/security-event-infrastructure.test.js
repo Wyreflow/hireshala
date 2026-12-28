@@ -35,8 +35,8 @@ import {
 } from "../src/modules/security/index.js";
 import { resetSecurityPersistenceHealthForTest } from "../src/modules/security/services/securityEvent.service.js";
 
-const TEST_HMAC_SECRET = "task3-hmac-".padEnd(48, "0");
-const TEST_JWT_SECRET = "task3-jwt-".padEnd(48, "0");
+const TEST_HMAC_SECRET = "hs-audit-checkpoint-secret-key-at-least-32-chars-long";
+const TEST_JWT_SECRET = "hs-jwt-secret-different-from-audit-checkpoint-secret";
 
 /**
  * Deterministic in-memory transactional store simulating MongoDB Replica Set
