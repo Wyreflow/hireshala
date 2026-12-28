@@ -59,7 +59,7 @@ export const getCurrentUser = async (userId) => {
       typeof recruiterQuery?.select === "function"
         ? await recruiterQuery
             .select(
-              "profileCompleted companyId isManagedHiringHr isAdminManaged managedHiringHrId jobPostingLimit personalEmail"
+              "profileCompleted companyId accountStatus rejectionReason isManagedHiringHr isAdminManaged managedHiringHrId jobPostingLimit personalEmail"
             )
             .lean()
         : await recruiterQuery.lean();
@@ -77,6 +77,8 @@ export const getCurrentUser = async (userId) => {
       recruiterProfileMeta = {
         profileCompleted: Boolean(recruiter.profileCompleted),
         companyProfileCompleted: Boolean(recruiter.companyId),
+        accountStatus: recruiter.accountStatus || "under_review",
+        rejectionReason: recruiter.rejectionReason || "",
       };
     }
   }
