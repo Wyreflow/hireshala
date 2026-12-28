@@ -164,7 +164,9 @@ const JobSummary = ({
             {isIntern ? "Roles & Responsibilities" : "Roles and Responsibility"}
           </h3>
           {responsibilitiesAreRichText ? (
-            renderFormattedText(responsibilitiesContent)
+            <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+              {renderFormattedText(responsibilitiesContent)}
+            </div>
           ) : (
             <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
               {displayResponsibilities.map((resp, idx) => (

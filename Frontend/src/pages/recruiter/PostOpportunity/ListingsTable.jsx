@@ -725,7 +725,8 @@ const ListingsTable = ({
                           <button
                             type="button"
                             onClick={() => handleViewApplications(item)}
-                            className="block text-left font-medium text-slate-900 text-xs hover:text-blue-600 transition-colors cursor-pointer capitalize"
+                            title={item.jobTitle}
+                            className="block max-w-[220px] truncate text-left font-medium text-slate-900 text-xs hover:text-blue-600 transition-colors cursor-pointer capitalize"
                           >
                             {item.jobTitle}
                           </button>
