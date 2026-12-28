@@ -2,13 +2,14 @@ import { useState, useEffect, useReducer } from 'react';
 import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutGrid,
-  FileText,
+  LayoutDashboard,
+  Briefcase,
   List,
   Star,
   Sparkles,
   ChevronRight,
   Check,
+  CheckCircle2,
   HelpCircle,
   Tag,
   PanelLeftClose,
@@ -22,6 +23,26 @@ import {
 import usePostingQuota from '../../../hooks/usePostingQuota';
 import { tokenStorage } from '../../../utils/helper/tokenStorage';
 import { isManagedHiringPortalPath } from '../../../utils/helper/recruiterBasePath';
+
+function getNavItemClass(isCollapsed, isActive) {
+  const layout = isCollapsed
+    ? 'justify-center w-11 h-11 mx-auto px-0'
+    : 'w-full gap-3 px-2.5 py-2 text-[14px]';
+  const state = isActive
+    ? isCollapsed
+      ? 'bg-blue-50 text-[#003996] ring-1 ring-blue-200/80 shadow-xs font-semibold'
+      : 'bg-gradient-to-r from-blue-50 via-blue-50/80 to-indigo-50/50 text-[#003996] font-semibold border-l-[3.5px] border-[#003996] ring-1 ring-blue-200/60 shadow-xs'
+    : 'text-slate-600 font-medium hover:bg-slate-50/90 hover:text-[#003996]';
+  return `group flex items-center rounded-xl transition-all duration-150 ${layout} ${state}`;
+}
+
+function getIconBoxClass(isActive) {
+  return `w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all ${
+    isActive
+      ? 'bg-gradient-to-br from-[#003996] to-[#005DF6] text-white shadow-xs'
+      : 'bg-slate-100/80 text-slate-500 group-hover:bg-blue-50 group-hover:text-[#003996]'
+  }`;
+}
 
 const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = false }) => {
   const scheduleTimeout = useSafeTimeout();
@@ -41,7 +62,7 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
   };
 
   return (
-    <div className={`mt-auto flex flex-col gap-2 border-t border-slate-100 ${isCollapsed ? 'p-2' : 'p-3.5'}`}>
+    <div className={`mt-auto flex flex-col gap-2 border-t border-slate-200/70 ${isCollapsed ? 'p-2' : 'p-3'}`}>
       {/* Monthly Plan Card (Full or Mini when collapsed) */}
       {isCollapsed ? (
         <button
@@ -52,7 +73,7 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
             if (closeSidebar) closeSidebar();
             navigate('/recruiter/post-job');
           }}
-          className={`w-11 h-11 mx-auto rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200/80 flex items-center justify-center text-[#003996] transition-all relative group shadow-2xs ${
+          className={`w-11 h-11 mx-auto rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200/80 flex items-center justify-center text-[#003996] transition-all relative group shadow-xs ${
             isApprovalLocked ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-100/60 cursor-pointer'
           }`}
           title={
@@ -67,10 +88,12 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
           </span>
         </button>
       ) : (
-        <div className="bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 border border-slate-200/80 rounded-2xl p-3.5 shadow-2xs">
+        <div className="bg-gradient-to-br from-slate-50 via-blue-50/50 to-indigo-50/40 border border-blue-200/70 rounded-xl p-3.5 shadow-2xs">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-              <Sparkles size={13} className="text-[#005DF6]" />
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+              <span className="w-6 h-6 rounded-md bg-gradient-to-br from-[#003996] to-[#005DF6] text-white flex items-center justify-center shadow-xs shrink-0">
+                <Sparkles size={13} />
+              </span>
               <span>
                 {quota.loading
                   ? "Plan"
@@ -79,19 +102,19 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
                   : "Free Plan"}
               </span>
             </div>
-            <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/70">
               {quota.remaining} left
             </span>
           </div>
 
-          <p className="text-[11px] text-slate-500 mb-2">
+          <p className="text-[11px] text-slate-500 font-medium mb-2">
             {quota.used} of {quota.total} posts used this month
           </p>
 
           {/* Mini Progress */}
-          <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mb-2.5">
+          <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden mb-3">
             <div
-              className="h-full bg-gradient-to-r from-[#003996] to-[#005DF6] rounded-full transition-all duration-500"
+              className="h-full bg-gradient-to-r from-[#003996] via-[#005DF6] to-indigo-500 rounded-full transition-all duration-500"
               style={{ width: `${Math.min(100, (quota.used / quota.total) * 100)}%` }}
             />
           </div>
@@ -105,14 +128,14 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
               navigate('/recruiter/post-job');
             }}
             title={isApprovalLocked ? 'Available after admin approval' : undefined}
-            className={`w-full text-center text-[12px] font-semibold text-[#003996] py-1.5 rounded-lg border border-blue-200/60 bg-white transition-all flex items-center justify-center gap-1 shadow-2xs ${
+            className={`w-full text-center text-[12px] font-bold py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-xs ${
               isApprovalLocked
-                ? 'opacity-50 cursor-not-allowed'
-                : 'hover:text-[#002A6A] hover:bg-white/80 cursor-pointer'
+                ? 'bg-slate-100 text-slate-400 border border-slate-200 opacity-60 cursor-not-allowed'
+                : 'bg-gradient-to-r from-[#003996] to-[#005DF6] text-white hover:opacity-95 cursor-pointer'
             }`}
           >
             <span>Post Opportunity</span>
-            {isApprovalLocked ? <Lock size={12} /> : <ChevronRight size={13} />}
+            {isApprovalLocked ? <Lock size={12} /> : <ChevronRight size={14} />}
           </button>
         </div>
       )}
@@ -120,22 +143,16 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
       {/* Pricing Link */}
       <NavLink
         to="/recruiter/pricing"
+        title={isCollapsed ? 'Pricing' : undefined}
         onClick={() => { if (closeSidebar) closeSidebar(); }}
-        className={({ isActive }) => `
-          group w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-all duration-150
-          ${isActive
-            ? 'bg-gradient-to-r from-blue-50 to-indigo-50/40 text-[#003996] font-semibold border-l-[3.5px] border-[#003996]'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-[#003996]'
-          }
-        `}
+        className={({ isActive }) => getNavItemClass(isCollapsed, isActive)}
       >
         {({ isActive }) => (
           <>
-            <Tag
-              size={19}
-              className={`transition-colors shrink-0 ${isActive ? 'text-[#003996]' : 'text-slate-400 group-hover:text-[#003996]'}`}
-            />
-            <span className="flex-1 truncate">Pricing</span>
+            <span className={getIconBoxClass(isActive)}>
+              <Tag size={17} strokeWidth={2.1} />
+            </span>
+            {!isCollapsed && <span className="flex-1 truncate">Pricing</span>}
           </>
         )}
       </NavLink>
@@ -147,30 +164,13 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
         onClick={() => {
           if (closeSidebar) closeSidebar();
         }}
-        className={({ isActive }) => `
-          group flex items-center rounded-xl font-medium transition-all duration-150
-          ${
-            isCollapsed
-              ? 'justify-center w-11 h-11 mx-auto px-0'
-              : 'w-full gap-3 px-3.5 py-2.5 text-[14px]'
-          }
-          ${
-            isActive
-              ? isCollapsed
-                ? 'bg-blue-50 text-[#003996] ring-1 ring-blue-200/70 shadow-2xs font-semibold'
-                : 'bg-gradient-to-r from-blue-50 to-indigo-50/40 text-[#003996] font-semibold border-l-[3.5px] border-[#003996]'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-[#003996]'
-          }
-        `}
+        className={({ isActive }) => getNavItemClass(isCollapsed, isActive)}
       >
         {({ isActive }) => (
           <>
-            <HelpCircle
-              size={19}
-              className={`transition-colors shrink-0 ${
-                isActive ? 'text-[#003996]' : 'text-slate-400 group-hover:text-[#003996]'
-              }`}
-            />
+            <span className={getIconBoxClass(isActive)}>
+              <HelpCircle size={17} strokeWidth={2.1} />
+            </span>
             {!isCollapsed && <span className="flex-1 truncate">Help & Support</span>}
           </>
         )}
@@ -181,28 +181,13 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
         to="/recruiter/settings"
         title={isCollapsed ? 'Settings' : undefined}
         onClick={() => { if (closeSidebar) closeSidebar(); }}
-        className={({ isActive }) => `
-          group flex items-center rounded-xl font-medium transition-all duration-150
-          ${
-            isCollapsed
-              ? 'justify-center w-11 h-11 mx-auto px-0'
-              : 'w-full gap-3 px-3.5 py-2.5 text-[14px]'
-          }
-          ${
-            isActive
-              ? isCollapsed
-                ? 'bg-blue-50 text-[#003996] ring-1 ring-blue-200/70 shadow-2xs font-semibold'
-                : 'bg-gradient-to-r from-blue-50 to-indigo-50/40 text-[#003996] font-semibold border-l-[3.5px] border-[#003996]'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-[#003996]'
-          }
-        `}
+        className={({ isActive }) => getNavItemClass(isCollapsed, isActive)}
       >
         {({ isActive }) => (
           <>
-            <Settings
-              size={19}
-              className={`transition-colors shrink-0 ${isActive ? 'text-[#003996]' : 'text-slate-400 group-hover:text-[#003996]'}`}
-            />
+            <span className={getIconBoxClass(isActive)}>
+              <Settings size={17} strokeWidth={2.1} />
+            </span>
             {!isCollapsed && <span className="flex-1 truncate">Settings</span>}
           </>
         )}
@@ -210,16 +195,16 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
 
       {/* Recruiter Self ID Badge */}
       {!isCollapsed ? (
-        <div className="mt-2.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50/40 border border-blue-200/70 flex items-center justify-between text-xs transition-all hover:border-blue-300 shadow-2xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-md bg-[#003996] text-white flex items-center justify-center shrink-0">
-              <ShieldCheck size={13} />
+        <div className="mt-1 px-3 py-2.5 rounded-xl bg-gradient-to-br from-slate-50 via-blue-50/60 to-indigo-50/50 border border-blue-200/70 flex items-center justify-between text-xs transition-all hover:border-blue-300 shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#003996] to-[#005DF6] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <ShieldCheck size={15} />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider leading-none">
                 Recruiter ID
               </span>
-              <span className="font-mono font-bold text-xs text-[#003996] truncate mt-0.5">
+              <span className="font-mono font-bold text-xs text-[#003996] truncate mt-1">
                 {recruiterId}
               </span>
             </div>
@@ -227,7 +212,7 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
           <button
             type="button"
             onClick={handleCopyId}
-            className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-white transition-all cursor-pointer shrink-0"
+            className="p-1.5 rounded-lg bg-white/90 border border-slate-200/80 text-slate-400 hover:text-[#003996] hover:border-blue-200 transition-all cursor-pointer shrink-0"
             title="Copy Recruiter ID"
           >
             {copiedId ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
@@ -238,7 +223,7 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = 
           type="button"
           onClick={handleCopyId}
           title={`Recruiter ID: ${recruiterId} (Click to copy)`}
-          className="mt-2 w-11 h-11 mx-auto rounded-xl bg-blue-50 text-[#003996] flex items-center justify-center border border-blue-200/70 hover:bg-blue-100 transition-colors cursor-pointer"
+          className="mt-1 w-11 h-11 mx-auto rounded-xl bg-blue-50 text-[#003996] flex items-center justify-center border border-blue-200/70 hover:bg-blue-100 transition-colors cursor-pointer"
         >
           {copiedId ? <Check size={16} className="text-emerald-600" /> : <ShieldCheck size={18} />}
         </button>
@@ -283,13 +268,13 @@ const RecruiterSidebar = ({
   const isApprovalLocked = !isManagedPortal && rawAccountStatus === 'rejected';
 
   const menuItems = [
-    { name: 'Dashboard', path: `${basePath}/dashboard`, icon: LayoutGrid, locked: false },
-    { name: 'Jobs & Internships', path: `${basePath}/jobs`, icon: FileText, locked: isApprovalLocked },
+    { name: 'Dashboard', path: `${basePath}/dashboard`, icon: LayoutDashboard, locked: false },
+    { name: 'Jobs & Internships', path: `${basePath}/jobs`, icon: Briefcase, locked: isApprovalLocked },
     ...(isManagedPortal
       ? [{ name: 'Applications', path: `${basePath}/applications`, icon: List, locked: false }]
       : []),
     { name: 'Shortlisted', path: `${basePath}/shortlisted`, icon: Star, locked: isApprovalLocked },
-    { name: 'Selected', path: `${basePath}/selected`, icon: Check, locked: isApprovalLocked },
+    { name: 'Selected', path: `${basePath}/selected`, icon: CheckCircle2, locked: isApprovalLocked },
   ];
 
   const checkIsActive = (itemPath) => {
@@ -337,29 +322,29 @@ const RecruiterSidebar = ({
         {/* Toggle Collapse Button Header (Desktop only) */}
         {onToggleCollapse && (
           <div
-            className={`px-3 pt-3 pb-2 hidden md:flex items-center ${
+            className={`h-12 px-3.5 hidden md:flex items-center bg-slate-50/70 border-b border-slate-200/70 ${
               isCollapsed ? 'justify-center' : 'justify-between'
-            } border-b border-slate-100/80`}
+            }`}
           >
             {!isCollapsed && (
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">
+              <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-[0.12em] px-1">
                 {headerLabel}
               </span>
             )}
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-[#003996] hover:bg-blue-50/80 transition-all cursor-pointer"
+              className="p-1.5 rounded-lg border border-slate-200/80 bg-white shadow-2xs text-slate-500 hover:text-[#003996] hover:border-blue-200 hover:bg-blue-50 transition-all cursor-pointer"
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+              {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
           </div>
         )}
 
         {/* Navigation Links */}
-        <nav className={`py-4 px-2.5 flex flex-col gap-1.5`}>
+        <nav className={`py-3.5 ${isCollapsed ? 'px-1.5' : 'px-2.5'} flex flex-col gap-1.5`}>
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = checkIsActive(item.path);
@@ -370,15 +355,17 @@ const RecruiterSidebar = ({
                   title="Available after admin approval"
                   aria-disabled="true"
                   className={`
-                    group flex items-center rounded-xl font-medium opacity-50 cursor-not-allowed select-none text-slate-400
+                    group flex items-center rounded-xl font-medium opacity-55 cursor-not-allowed select-none text-slate-400
                     ${
                       isCollapsed
                         ? 'justify-center w-11 h-11 mx-auto px-0'
-                        : 'w-full gap-3 px-3.5 py-3 text-[14px] sm:text-[15px]'
+                        : 'w-full gap-3 px-2.5 py-2 text-[14px]'
                     }
                   `}
                 >
-                  <Icon size={20} className="shrink-0 text-slate-400" />
+                  <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                    <Icon size={17} strokeWidth={2.1} />
+                  </span>
                   {!isCollapsed && (
                     <>
                       <span className="flex-1 truncate">{item.name}</span>
@@ -396,28 +383,11 @@ const RecruiterSidebar = ({
                 onClick={() => {
                   if (closeSidebar) closeSidebar();
                 }}
-                className={`
-                  group flex items-center rounded-xl font-medium transition-all duration-150
-                  ${
-                    isCollapsed
-                      ? 'justify-center w-11 h-11 mx-auto px-0'
-                      : 'w-full gap-3 px-3.5 py-3 text-[14px] sm:text-[15px]'
-                  }
-                  ${
-                    isActive
-                      ? isCollapsed
-                        ? 'bg-blue-50 text-[#003996] ring-1 ring-blue-200/70 shadow-2xs font-semibold'
-                        : 'bg-gradient-to-r from-blue-50 to-indigo-50/40 text-[#003996] font-semibold border-l-[3.5px] border-[#003996] shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-[#003996]'
-                  }
-                `}
+                className={getNavItemClass(isCollapsed, isActive)}
               >
-                <Icon
-                  size={20}
-                  className={`transition-colors shrink-0 ${
-                    isActive ? 'text-[#003996]' : 'text-slate-400 group-hover:text-[#003996]'
-                  }`}
-                />
+                <span className={getIconBoxClass(isActive)}>
+                  <Icon size={17} strokeWidth={2.1} />
+                </span>
                 {!isCollapsed && <span className="flex-1 truncate">{item.name}</span>}
               </NavLink>
             );
