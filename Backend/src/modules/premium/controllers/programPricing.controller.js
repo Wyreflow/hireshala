@@ -2,6 +2,7 @@
 import PricingModel, {
   PRICING_KEYS,
 } from "../../admin/content-management/models/pricing-model.model.js";
+import { formatPublicProgramPricing } from "../../admin/content-management/helpers/program-pricing.util.js";
 
 import ApiResponse from "../../../utils/apiResponse.util.js";
 import asyncHandler from "../../../utils/asyncHandler.util.js";
@@ -14,7 +15,7 @@ import {
 const loadPublicProgramPricing = async () => {
   const programs = await PricingModel.find()
     .select(
-      "key name description price currency selectionTimeline programDuration registrationCharge candidateWaitlist deploymentCommitment features isActive disabledDescription jobPostsPerMonth applicationsPerJob postLiveDuration visibilityDuration applicationCapacity plans candidateType profiles"
+      "key name description price discountedPrice discountDurationDays discountExpiresAt currency selectionTimeline programDuration registrationCharge candidateWaitlist deploymentCommitment features isActive disabledDescription jobPostsPerMonth applicationsPerJob postLiveDuration visibilityDuration applicationCapacity plans candidateType profiles"
     )
     .lean();
 
@@ -44,11 +45,17 @@ const loadPublicProgramPricing = async () => {
 
 export const getProgramPricingController = asyncHandler(
   async (req, res) => {
-    const programs = await getOrLoadCached(
+    const cachedPrograms = await getOrLoadCached(
       CACHE_KEYS.PROGRAM_PRICING_PUBLIC,
       loadPublicProgramPricing,
       { ttlSeconds: CACHE_TTLS.PROGRAM_PRICING_SECONDS }
     );
+    // Resolve active/expired discounts at request time so expired offers revert
+    // immediately even when the base record comes from Redis cache.
+    const now = new Date();
+    const programs = Array.isArray(cachedPrograms)
+      ? cachedPrograms.map((program) => formatPublicProgramPricing(program, now))
+      : cachedPrograms;
 
     // Prices are edited by the admin at any time. Never let a browser or a proxy
     // keep an old copy, or students would keep seeing the previous price.

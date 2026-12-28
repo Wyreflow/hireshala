@@ -1,6 +1,7 @@
 import Banner from "../models/banner.model.js";
 import PlatformCommunication, { COMMUNICATION_TYPES } from "../models/platform-communication.model.js";
 import PricingModel, { PRICING_KEYS } from "../models/pricing-model.model.js";
+import { DAY_MS } from "../helpers/program-pricing.util.js";
 import ApiResponse from "../../../../utils/apiResponse.util.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import asyncHandler from "../../../../utils/asyncHandler.util.js";
@@ -239,15 +240,102 @@ export const createPricingModelController = asyncHandler(async (req, res) => {
   );
 });
 
+const applyDiscountChanges = (changes, existing, nowMs = Date.now()) => {
+  const touchesDiscountOrPrice =
+    changes.price !== undefined ||
+    changes.discountedPrice !== undefined ||
+    changes.discountDurationDays !== undefined;
+  if (!touchesDiscountOrPrice) return;
+
+  const nextPrice =
+    changes.price !== undefined ? changes.price : existing?.price;
+  const nextDiscounted =
+    changes.discountedPrice !== undefined
+      ? changes.discountedPrice
+      : existing?.discountedPrice ?? null;
+  const nextDuration =
+    changes.discountDurationDays !== undefined
+      ? changes.discountDurationDays
+      : existing?.discountDurationDays ?? null;
+
+  if (nextDiscounted === null || nextDiscounted === undefined) {
+    if (nextDuration !== null && nextDuration !== undefined) {
+      throw new ApiError(
+        400,
+        "Enter a discounted amount before setting discount duration."
+      );
+    }
+    changes.discountedPrice = null;
+    changes.discountDurationDays = null;
+    changes.discountExpiresAt = null;
+    return;
+  }
+
+  if (nextDiscounted <= 0) {
+    throw new ApiError(400, "Discounted amount must be greater than zero.");
+  }
+
+  if (
+    nextPrice !== null &&
+    nextPrice !== undefined &&
+    nextDiscounted >= nextPrice
+  ) {
+    throw new ApiError(
+      400,
+      "Discounted amount must be less than actual amount."
+    );
+  }
+
+  if (nextDuration === null || nextDuration === undefined) {
+    changes.discountDurationDays = null;
+    changes.discountExpiresAt = null;
+    return;
+  }
+
+  const discountPriceChanged =
+    changes.discountedPrice !== undefined &&
+    changes.discountedPrice !== existing?.discountedPrice;
+  const durationChanged =
+    changes.discountDurationDays !== undefined &&
+    changes.discountDurationDays !== existing?.discountDurationDays;
+  const existingExpiryMs = existing?.discountExpiresAt
+    ? new Date(existing.discountExpiresAt).getTime()
+    : null;
+  const wasExpired =
+    existingExpiryMs !== null &&
+    !Number.isNaN(existingExpiryMs) &&
+    existingExpiryMs <= nowMs;
+
+  if (discountPriceChanged || durationChanged || wasExpired || !existingExpiryMs) {
+    changes.discountExpiresAt = new Date(nowMs + nextDuration * DAY_MS);
+  }
+};
+
 export const updatePricingModelController = asyncHandler(async (req, res) => {
   const { pricingId } = req.validatedParams;
   const changes = { ...req.validatedBody };
 
-  // Internship and Launchpad profiles are managed on their own pages; a pricing save never rewrites them.
-  if (changes.profiles !== undefined) {
-    const existing = await PricingModel.findById(pricingId).select("key").lean();
-    const profileKeys = [PRICING_KEYS.INTERNSHIP_PROGRAM, PRICING_KEYS.CAREER_LAUNCHPAD];
-    if (profileKeys.includes(existing?.key)) delete changes.profiles;
+  const needsExisting =
+    changes.profiles !== undefined ||
+    changes.price !== undefined ||
+    changes.discountedPrice !== undefined ||
+    changes.discountDurationDays !== undefined;
+
+  if (needsExisting) {
+    const existing = await PricingModel.findById(pricingId)
+      .select("key price discountedPrice discountDurationDays discountExpiresAt")
+      .lean();
+    if (!existing) {
+      throw new ApiError(404, "Pricing model not found");
+    }
+
+    // Internship and Launchpad profiles are managed on their own pages; a pricing save never rewrites them.
+    if (changes.profiles !== undefined) {
+      const profileKeys = [PRICING_KEYS.INTERNSHIP_PROGRAM, PRICING_KEYS.CAREER_LAUNCHPAD];
+      if (profileKeys.includes(existing.key)) delete changes.profiles;
+    }
+
+    applyDiscountChanges(changes, existing);
   }
 
   const updatedPricing = await PricingModel.findByIdAndUpdate(
