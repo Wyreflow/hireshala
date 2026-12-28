@@ -28,6 +28,7 @@ describe("AcademicDetails Component", () => {
           location: "Mangalore, Karnataka",
           degree: "Bachelor of Technology (B.Tech)",
           branch: "Computer Science and Engineering",
+          currentAcademicYear: "Final Year",
           year: "2026",
         },
         postGraduation: {
@@ -35,6 +36,7 @@ describe("AcademicDetails Component", () => {
           location: "Bengaluru, Karnataka",
           degree: "Master of Technology (M.Tech)",
           branch: "Artificial Intelligence & Machine Learning",
+          currentAcademicYear: "2nd Year",
           year: "2028",
         },
       },
@@ -48,14 +50,18 @@ describe("AcademicDetails Component", () => {
     degreeLabels.forEach((labelEl) => {
       const col = labelEl.parentElement;
       const grid = col.parentElement;
-      expect(grid).toHaveClass("grid", "grid-cols-2", "sm:grid-cols-3", "gap-3", "sm:gap-6");
+      expect(grid).toHaveClass("grid", "grid-cols-2", "sm:grid-cols-4", "gap-3", "sm:gap-6");
       expect(col).toHaveClass("min-w-0");
       expect(labelEl.nextElementSibling).toHaveClass("break-words");
     });
 
+    expect(screen.getAllByText("Current Academic Year")).toHaveLength(2);
+
+    expect(screen.getAllByText("Final Year").length).toBeGreaterThan(0);
+
     branchLabels.forEach((labelEl) => {
       const col = labelEl.parentElement;
-      expect(col).toHaveClass("min-w-0", "col-span-2", "sm:col-span-1", "sm:order-2");
+      expect(col).toHaveClass("min-w-0", "sm:order-2");
       expect(col.className).not.toContain("-ml-");
       expect(labelEl.nextElementSibling).toHaveClass("break-words");
     });
