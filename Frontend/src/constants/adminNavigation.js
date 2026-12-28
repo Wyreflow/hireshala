@@ -312,6 +312,12 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         path: "/admin/security-logs",
         matchPaths: ["/admin/security-logs", "/admin/security"],
       },
+      {
+        id: "bulk_emails",
+        name: "Bulk Emails",
+        path: "/admin/bulk-emails",
+        matchPaths: ["/admin/bulk-emails"],
+      },
     ],
   },
 ];
