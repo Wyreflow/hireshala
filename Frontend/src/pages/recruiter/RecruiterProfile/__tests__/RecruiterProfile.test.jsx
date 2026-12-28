@@ -78,6 +78,8 @@ describe("RecruiterProfile", () => {
     expect((await screen.findAllByText("Asha Rao")).length).toBeGreaterThan(0);
     expect(screen.getByText(/HR Manager · Acme Inc/)).toBeDefined();
     expect(screen.getAllByText("HSR-ADMIN-042").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Under Review").length).toBeGreaterThan(0);
+    expect(screen.queryByText("PENDING")).toBeNull();
     expect(screen.getByText("Under review")).toBeDefined();
     expect(screen.queryByText("Verification Under Review")).toBeNull();
     expect(screen.queryByText("Active")).toBeNull();

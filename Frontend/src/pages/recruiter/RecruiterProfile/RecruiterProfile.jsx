@@ -302,9 +302,18 @@ const RecruiterProfile = () => {
     recruiter.accountStatus === "approved" ||
     recruiter.isCompanyVerified ||
     company.verificationStatus === "VERIFIED";
+  const normalizedRecruiterStatus = String(recruiter.accountStatus || "").toLowerCase();
+  const normalizedCompanyStatus = String(company.verificationStatus || "").toLowerCase();
+  const isUnderReviewStatus =
+    normalizedRecruiterStatus === "under_review" ||
+    normalizedRecruiterStatus === "pending" ||
+    normalizedCompanyStatus === "pending" ||
+    normalizedCompanyStatus === "under_review";
   const verificationLabel = isVerified
     ? "Verified"
-    : formatStatusLabel(company.verificationStatus || recruiter.accountStatus);
+    : isUnderReviewStatus
+      ? "Under Review"
+      : formatStatusLabel(company.verificationStatus || recruiter.accountStatus);
   const accountStatusLabel = formatStatusLabel(recruiter.accountStatus);
   const profileStatusLabel = recruiter.profileCompletion?.completed
     ? "Completed"
