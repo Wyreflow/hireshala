@@ -183,6 +183,7 @@ const recruiterSchema = new mongoose.Schema(
     companyEmail: {
       type: String,
       trim: true,
+      lowercase: true,
       default: "",
     },
 
@@ -384,6 +385,16 @@ const recruiterSchema = new mongoose.Schema(
 recruiterSchema.index(
   { recruiterUniqueId: 1 },
   { unique: true, sparse: true }
+);
+
+recruiterSchema.index(
+  { managedHiringHrId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      managedHiringHrId: { $type: "string", $gt: "" },
+    },
+  }
 );
 
 recruiterSchema.pre("save", assignRecruiterUniqueIdBeforeSave);

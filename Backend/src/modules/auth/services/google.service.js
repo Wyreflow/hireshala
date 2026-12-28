@@ -21,13 +21,15 @@ import {
   attachRecruiterLoginMeta,
   createAdminSession,
   persistRefreshToken,
+  recordUserLogin,
   throwDisabledAccountError,
 } from "./login.service.js";
 
-import { ROLES } from "../../../constants/roles.constant.js";
+import { ROLES, STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { sendWelcomeEmail } from "../../../services/email.service.js";
 import logger from "../../../config/logger.config.js";
+import { detectAuthContextAnomalies } from "../../security/services/authContextAnomaly.service.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -198,9 +200,19 @@ export const googleLoginService = async (token, requestMeta = {}) => {
   const refreshToken = generateRefreshToken(user, session?._id);
 
   await Promise.all([
-    persistRefreshToken(user._id, refreshToken, session),
-    User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } }),
+    persistRefreshToken(user._id, refreshToken, session, {
+      persistent: STUDENT_ROLES.includes(user.role),
+    }),
+    recordUserLogin(user),
   ]);
+
+  void Promise.resolve(
+    detectAuthContextAnomalies({
+      user,
+      extraPortalMeta: userResponse,
+      requestMeta,
+    }),
+  ).catch(() => {});
 
   return {
     user: userResponse,

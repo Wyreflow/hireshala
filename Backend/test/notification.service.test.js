@@ -8,6 +8,7 @@ const { createNotificationServices } = await import("../src/modules/notification
 
 const createRepository = (overrides = {}) => ({
   createNotification: async (notificationData) => ({ _id: "notification-id", ...notificationData }),
+  pruneStudentNotifications: async () => 0,
   findNotificationsByRecipient: async () => [],
   countNotificationsByRecipient: async () => 0,
   findNotificationById: async () => null,
@@ -53,6 +54,61 @@ test("notification service returns notifications with pagination metadata", asyn
   assert.deepEqual(calls, [
     ["find", "user-1", { page: 2, limit: 10, isRead: false }],
     ["count", "user-1", { page: 2, limit: 10, isRead: false }],
+  ]);
+});
+
+test("notification service prunes old student notifications when creating a notification", async () => {
+  let prunedRecipient = null;
+  const service = createNotificationServices({
+    repository: createRepository({
+      pruneStudentNotifications: async (recipient) => {
+        prunedRecipient = recipient;
+        return 1;
+      },
+    }),
+    serviceLogger: silentLogger,
+  });
+
+  await service.createNotification({
+    recipient: "student-1",
+    type: "WELCOME",
+    title: "Welcome",
+    message: "Welcome to HireShala",
+  });
+
+  assert.equal(prunedRecipient, "student-1");
+});
+
+test("notification service caps student results at five and prunes before listing", async () => {
+  const calls = [];
+  const service = createNotificationServices({
+    repository: createRepository({
+      pruneStudentNotifications: async (recipient) => {
+        calls.push(["prune", recipient]);
+        return 0;
+      },
+      findNotificationsByRecipient: async (recipient, filters) => {
+        calls.push(["find", recipient, filters]);
+        return [];
+      },
+      countNotificationsByRecipient: async (recipient, filters) => {
+        calls.push(["count", recipient, filters]);
+        return 5;
+      },
+    }),
+    serviceLogger: silentLogger,
+  });
+
+  const result = await service.getMyNotifications(
+    { _id: "student-1", role: "student" },
+    { page: 1, limit: 20 },
+  );
+
+  assert.equal(result.pagination.limit, 5);
+  assert.deepEqual(calls, [
+    ["prune", "student-1"],
+    ["find", "student-1", { page: 1, limit: 5 }],
+    ["count", "student-1", { page: 1, limit: 5 }],
   ]);
 });
 

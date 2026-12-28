@@ -1667,6 +1667,13 @@ const normalizeExternalResumeUrl = (rawUrl) => {
     }
   }
 
+  if (parsed.hostname === "docs.google.com") {
+    const docMatch = /\/document\/d\/([^/]+)/.exec(parsed.pathname);
+    if (docMatch?.[1]) {
+      return `https://docs.google.com/document/d/${encodeURIComponent(docMatch[1])}/export?format=pdf`;
+    }
+  }
+
   return parsed.toString();
 };
 
@@ -1688,6 +1695,35 @@ const getStudentResumeStream = async (candidateId) => {
       fetchUrl,
       "Unable to reach the stored resume URL. Please replace it with a direct resume upload.",
     );
+    const parsedPath = (() => {
+      try {
+        return new URL(resumeUrl).pathname;
+      } catch {
+        return resumeUrl;
+      }
+    })();
+    const extMatch = /\.(pdf|doc|docx)$/i.exec(parsedPath);
+    const rawUpstreamType = upstream.headers.get("content-type") || "";
+    const normalizedUpstreamType = rawUpstreamType.toLowerCase();
+    const isHtmlResponse =
+      normalizedUpstreamType.includes("text/html") ||
+      normalizedUpstreamType.includes("application/xhtml+xml");
+    const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(resumeUrl);
+
+    if (
+      !upstream.ok &&
+      upstream.status === 403 &&
+      isHtmlResponse &&
+      !isGoogleDrive &&
+      !extMatch
+    ) {
+      throw new ApiError(
+        422,
+        "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload.",
+        "EXTERNAL_WEB_PAGE",
+      );
+    }
+
     if (!upstream.ok || !upstream.body) {
       throw new ApiError(
         upstream.status === 404 ? 404 : 502,
@@ -1695,18 +1731,16 @@ const getStudentResumeStream = async (candidateId) => {
       );
     }
 
-    const rawUpstreamType = upstream.headers.get("content-type") || "";
-    if (rawUpstreamType.includes("text/html")) {
-      const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(resumeUrl);
+    if (isHtmlResponse) {
       throw new ApiError(
         422,
         isGoogleDrive
           ? "This stored Google Drive resume link is private or requires Google login. Please replace it with a direct resume upload."
           : "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload.",
+        isGoogleDrive ? "GOOGLE_DRIVE_PRIVATE" : "EXTERNAL_WEB_PAGE",
       );
     }
 
-    const extMatch = /\.([a-z0-9]+)(?:\?|$)/i.exec(resumeUrl);
     const dispHeader = upstream.headers.get("content-disposition") || "";
     const dispMatch = /filename\*?=(?:UTF-8''|")?[^";]*\.([a-z0-9]+)"?/i.exec(dispHeader);
     const inferredExt = (extMatch?.[1] || dispMatch?.[1])?.toLowerCase();
@@ -1818,6 +1852,96 @@ const createStudentManually = async ({
   };
 };
 
+const resolveCandidateForFeedback = async ({ candidateId, userId, email }) => {
+  if (candidateId && mongoose.Types.ObjectId.isValid(String(candidateId))) {
+    const byId = await Candidate.findById(candidateId).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byId) return byId;
+    const byUser = await Candidate.findOne({ userId: candidateId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byUser) return byUser;
+  }
+
+  if (userId && mongoose.Types.ObjectId.isValid(String(userId))) {
+    const byUser = await Candidate.findOne({ userId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byUser) return byUser;
+  }
+
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (normalizedEmail) {
+    const user = await User.findOne({ email: normalizedEmail }).select("_id").lean();
+    if (user?._id) {
+      const byUserEmail = await Candidate.findOne({ userId: user._id }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+      if (byUserEmail) return byUserEmail;
+    }
+    const byCandEmail = await Candidate.findOne({ email: normalizedEmail }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byCandEmail) return byCandEmail;
+  }
+
+  return null;
+};
+
+const getCandidateFeedback = async ({ candidateId, userId, email }) => {
+  const candidate = await resolveCandidateForFeedback({ candidateId, userId, email });
+  if (!candidate) {
+    return {
+      candidateId: null,
+      feedbackNotes: "",
+      updatedAt: null,
+    };
+  }
+
+  let feedbackNotes = candidate.adminFeedback || "";
+  if (!feedbackNotes) {
+    const enrollment = await InternshipEnrollment.findOne({
+      candidateId: candidate._id,
+    })
+      .select("feedbackNotes")
+      .lean();
+    if (enrollment?.feedbackNotes) {
+      feedbackNotes = enrollment.feedbackNotes;
+    }
+  }
+
+  return {
+    candidateId: candidate._id,
+    feedbackNotes,
+    updatedAt: candidate.adminFeedbackUpdatedAt || null,
+  };
+};
+
+const updateCandidateFeedback = async ({
+  candidateId,
+  userId,
+  email,
+  feedbackNotes = "",
+}) => {
+  const candidate = await resolveCandidateForFeedback({ candidateId, userId, email });
+  if (!candidate) {
+    throw new ApiError(404, "Candidate record not found for feedback.");
+  }
+
+  const cleanNotes = String(feedbackNotes || "").trim().slice(0, 2000);
+  const now = new Date();
+
+  await Candidate.findByIdAndUpdate(candidate._id, {
+    $set: {
+      adminFeedback: cleanNotes,
+      adminFeedbackUpdatedAt: now,
+    },
+  });
+
+  // Keep InternshipEnrollment feedback in sync for the same candidate
+  await InternshipEnrollment.updateMany(
+    { candidateId: candidate._id },
+    { $set: { feedbackNotes: cleanNotes } }
+  );
+
+  return {
+    candidateId: candidate._id,
+    feedbackNotes: cleanNotes,
+    updatedAt: now,
+  };
+};
+
 export default {
   getAccountStats,
   getStudentAnalytics,
@@ -1832,4 +1956,6 @@ export default {
   getStudentPaidServices,
   updateStudentProfile,
   createStudentManually,
+  getCandidateFeedback,
+  updateCandidateFeedback,
 };

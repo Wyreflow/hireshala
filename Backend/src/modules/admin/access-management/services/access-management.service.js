@@ -2,6 +2,8 @@ import ApiError from "../../../../utils/apiError.util.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
 import * as repository from "../repositories/access-management.repository.js";
 import Session from "../../settings/models/session.model.js";
+import { detectRbacViolation } from "../../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../../security/utils/passiveTelemetry.util.js";
 
 export const ACCESS_MODULES = [
   ["dashboard", "Dashboard"],
@@ -204,9 +206,31 @@ const assertCanGrantAccess = async (actorId, permissions, canExportCsv) => {
     (actions || []).some((action) => !owned.has(`${module}:${action}`))
   );
   if (denied) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRbacViolation({
+          user: { id: actorId, role: ROLES.SUB_ADMIN },
+          requiredModule: "roles-and-permissions",
+          requiredAction: "grant",
+          decisionSource: "assertCanGrantAccess",
+          reason: "PRIVILEGE_ESCALATION_ATTEMPT",
+        }),
+      "assertCanGrantAccess.grant",
+    );
     throw new ApiError(403, "You cannot grant permissions you do not have");
   }
   if (canExportCsv === true && !actorProfile.canExportCsv) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRbacViolation({
+          user: { id: actorId, role: ROLES.SUB_ADMIN },
+          requiredModule: "roles-and-permissions",
+          requiredAction: "grant_export_csv",
+          decisionSource: "assertCanGrantAccess",
+          reason: "PRIVILEGE_ESCALATION_ATTEMPT",
+        }),
+      "assertCanGrantAccess.grant_export_csv",
+    );
     throw new ApiError(403, "You cannot grant CSV export access you do not have");
   }
 };

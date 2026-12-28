@@ -33,8 +33,24 @@ export const cleanLaunchpadSelection = (input = {}) => {
   return {
     selectedProfile: text(input?.profile, 150),
     selectedCandidateType: text(input?.candidateType, 50),
+    selectedQualification: text(input?.qualification, 100),
+    selectedCareerDomain: text(input?.careerDomain, 150),
+    selectedJoiningAvailability: text(input?.joiningAvailability, 100),
   };
 };
+
+const pickNonEmptySelection = (selection = {}) =>
+  Object.fromEntries(
+    Object.entries(selection).filter(([, value]) => value !== null && value !== undefined)
+  );
+
+const selectionFromPayment = (payment = {}) => ({
+  selectedProfile: payment?.selectedProfile || null,
+  selectedCandidateType: payment?.selectedCandidateType || null,
+  selectedQualification: payment?.selectedQualification || null,
+  selectedCareerDomain: payment?.selectedCareerDomain || null,
+  selectedJoiningAvailability: payment?.selectedJoiningAvailability || null,
+});
 
 /**
  * Get the Corporate Launchpad price from admin-managed pricing.
@@ -208,19 +224,19 @@ const createOrder = async (userId, selection = {}) => {
   }
 
   /*
-   * Remember the profile and candidate type the candidate chose, so the admin
+   * Remember the candidate's registration form selections, so the admin
    * enrollments table can show them. This never changes the price or the order,
    * and a failure here must not stop the payment.
    */
-  const { selectedProfile, selectedCandidateType } = cleanLaunchpadSelection(selection);
-  if (selectedProfile || selectedCandidateType) {
+  const selectionUpdates = pickNonEmptySelection(cleanLaunchpadSelection(selection));
+  if (Object.keys(selectionUpdates).length > 0) {
     try {
       await Payment.updateOne(
         { razorpayOrderId: order.id, userId },
-        { $set: { selectedProfile, selectedCandidateType } }
+        { $set: selectionUpdates }
       );
     } catch (error) {
-      console.error("Could not save the Launchpad profile choice:", error?.message);
+      console.error("Could not save the Launchpad registration selection:", error?.message);
     }
   }
 
@@ -269,6 +285,16 @@ const autoCreateEnrollmentOnPayment = async (
 ) => {
   const selectedProfile = selection?.selectedProfile || null;
   const selectedCandidateType = selection?.selectedCandidateType || null;
+  const selectedQualification = selection?.selectedQualification || null;
+  const selectedCareerDomain = selection?.selectedCareerDomain || null;
+  const selectedJoiningAvailability = selection?.selectedJoiningAvailability || null;
+  const selectionUpdates = pickNonEmptySelection({
+    selectedProfile,
+    selectedCandidateType,
+    selectedQualification,
+    selectedCareerDomain,
+    selectedJoiningAvailability,
+  });
 
   // 1. Find OR create application via collection.insertOne to bypass the
   //    applicationId unique-null conflict (findOneAndUpdate upsert also fails).
@@ -284,23 +310,28 @@ const autoCreateEnrollmentOnPayment = async (
       reviewStatus: "UNDER_REVIEW",
       selectedProfile,
       selectedCandidateType,
+      selectedQualification,
+      selectedCareerDomain,
+      selectedJoiningAvailability,
       submittedAt: new Date(),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
     application = await CorporateLaunchpadApplication.findById(result.insertedId);
-  } else if (application.applicationStatus !== "SUBMITTED") {
-    application.applicationStatus = "SUBMITTED";
-    application.submittedAt = application.submittedAt || new Date();
-    await application.save();
-  }
+  } else {
+    if (application.applicationStatus !== "SUBMITTED") {
+      application.applicationStatus = "SUBMITTED";
+      application.submittedAt = application.submittedAt || new Date();
+      await application.save();
+    }
 
-  // An application the candidate already filled in earlier still gets the choice.
-  if (application && (selectedProfile || selectedCandidateType)) {
-    await CorporateLaunchpadApplication.updateOne(
-      { _id: application._id },
-      { $set: { selectedProfile, selectedCandidateType } }
-    );
+    // An application the candidate already filled in earlier still gets the registration choices.
+    if (Object.keys(selectionUpdates).length > 0) {
+      await CorporateLaunchpadApplication.updateOne(
+        { _id: application._id },
+        { $set: selectionUpdates }
+      );
+    }
   }
 
   // 2. Skip if enrollment already exists for this application
@@ -435,10 +466,7 @@ const verifyPayment = async (
         try {
           await autoCreateEnrollmentOnPayment(
             candidateForExisting._id,
-            {
-              selectedProfile: existing.selectedProfile,
-              selectedCandidateType: existing.selectedCandidateType,
-            },
+            selectionFromPayment(existing),
             userId,
             candidateForExisting,
             existing,
@@ -491,10 +519,7 @@ const verifyPayment = async (
     try {
       await autoCreateEnrollmentOnPayment(
         candidate._id,
-        {
-          selectedProfile: existing.selectedProfile,
-          selectedCandidateType: existing.selectedCandidateType,
-        },
+        selectionFromPayment(existing),
         userId,
         candidate,
         payment,

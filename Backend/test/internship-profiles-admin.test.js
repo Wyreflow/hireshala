@@ -259,3 +259,31 @@ test("each profile says who it is for, defaulting to both", async () => {
     state.restore();
   }
 });
+
+test("profile description validation allows up to 1500 characters and rejects over 1500", async () => {
+  const { validateCreateInternshipProfile, validateUpdateInternshipProfile } = await import(
+    "../src/modules/admin/internship-profiles/internship-profiles.validation.js"
+  );
+  const run = (validator, body) =>
+    new Promise((resolve) => {
+      const req = { body };
+      validator(req, {}, (error) => resolve({ error, body: req.validatedBody }));
+    });
+
+  const valid = "d".repeat(1500);
+  const tooLong = "d".repeat(1501);
+
+  const createValid = await run(validateCreateInternshipProfile, { profileName: "A", description: valid });
+  assert.equal(createValid.error, undefined);
+  assert.equal(createValid.body.description.length, 1500);
+
+  const createInvalid = await run(validateCreateInternshipProfile, { profileName: "A", description: tooLong });
+  assert.equal(createInvalid.error?.statusCode, 400);
+
+  const updateValid = await run(validateUpdateInternshipProfile, { description: valid });
+  assert.equal(updateValid.error, undefined);
+  assert.equal(updateValid.body.description.length, 1500);
+
+  const updateInvalid = await run(validateUpdateInternshipProfile, { description: tooLong });
+  assert.equal(updateInvalid.error?.statusCode, 400);
+});

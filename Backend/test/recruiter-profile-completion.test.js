@@ -70,3 +70,25 @@ test("assertCanPostOpportunity blocks incomplete profiles", () => {
     (error) => error.code === "RECRUITER_PROFILE_INCOMPLETE",
   );
 });
+
+test("managed HR recruiters can post without whatsappNumber or workLocation", () => {
+  const managedHr = {
+    firstName: "Asha",
+    lastName: "Rao",
+    companyName: "HireShala Managed Hiring",
+    personalEmail: "managed@acme.com",
+    contactNumber: "9876543210",
+    designation: "Talent Acquisition HR",
+    isManagedHiringHr: true,
+    isAdminManaged: true,
+    managedHiringHrId: "HSMR-1001",
+  };
+
+  const completion = calculateRecruiterCompletion(managedHr);
+  assert.equal(completion.completed, true);
+  assert.deepEqual(completion.incomplete, []);
+
+  const eligibility = getPostingEligibility(managedHr, null);
+  assert.equal(eligibility.canPost, true);
+  assert.equal(assertCanPostOpportunity(managedHr, null).canPost, true);
+});

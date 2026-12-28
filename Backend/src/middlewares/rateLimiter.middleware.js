@@ -1,6 +1,7 @@
 import { getRedisClient } from "../config/redis.config.js";
 import logger from "../config/logger.config.js";
 import ApiError from "../utils/apiError.util.js";
+import { detectOtpSendEvent } from "../modules/security/services/authThreatDetection.service.js";
 
 const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
 const MAX_MEMORY_KEYS = 10_000;
@@ -64,6 +65,7 @@ export const createRateLimiter = ({
   message = "Too many requests. Please try again later.",
   keyGenerator = (req) => getClientIp(req),
   skip = null,
+  onLimitExceeded = null,
   redisClientProvider = getRedisClient,
 } = {}) => {
   const memoryStore = new Map();
@@ -106,6 +108,9 @@ export const createRateLimiter = ({
     if (count > max) {
       const retryAfterSeconds = Math.max(1, Math.ceil(ttlMs / 1000));
       res.setHeader("Retry-After", String(retryAfterSeconds));
+      if (typeof onLimitExceeded === "function") {
+        Promise.resolve(onLimitExceeded(req, { count, max, ttlMs })).catch(() => {});
+      }
       return next(new ApiError(429, message, "RATE_LIMIT_EXCEEDED"));
     }
 
@@ -133,6 +138,25 @@ export const otpRateLimiter = createRateLimiter({
   max: 5,
   message: "Too many OTP requests. Please try again in 15 minutes.",
   keyGenerator: ipAndEmailKey,
+  onLimitExceeded: async (req) => {
+    const email = req.body?.email;
+    const phone = req.body?.phone;
+    const isPhone = !email && Boolean(phone);
+    await detectOtpSendEvent({
+      identifier: isPhone ? phone : email,
+      isPhone,
+      purpose: req.body?.purpose || "OTP_RATE_LIMITED",
+      outcome: "RATE_LIMITED",
+      requestMeta: {
+        requestId: req.headers?.["x-request-id"],
+        ipAddress: req.ip,
+        userAgent: req.headers?.["user-agent"],
+        origin: req.headers?.origin,
+        path: req.originalUrl || req.path,
+        method: req.method,
+      },
+    });
+  },
 });
 
 export const otpVerifyRateLimiter = createRateLimiter({

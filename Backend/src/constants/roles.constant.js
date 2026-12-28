@@ -15,6 +15,11 @@ export const PUBLIC_ROLES = Object.freeze([
   ROLES.RECRUITER,
 ]);
 
+export const STUDENT_ROLES = Object.freeze([
+  ROLES.STUDENT,
+  ROLES.CANDIDATE,
+]);
+
 export const PROTECTED_ROLES = Object.freeze([
   ROLES.ADMIN,
   ROLES.SUB_ADMIN,

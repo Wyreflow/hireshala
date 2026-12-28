@@ -75,6 +75,7 @@ const RecruiterJobBaseSelect = `
   numberOfOpenings
   status
   views
+  uniqueViews
   createdAt
   employmentType
   category
@@ -111,6 +112,7 @@ const RecruiterJobDetailSelect = `
   ${CandidateJobDetailSelect}
   status
   views
+  uniqueViews
   contactEmail
   applicationInstructions
   postingPlan
@@ -583,8 +585,9 @@ export const findPublicJobById = async (id) => {
 /*                              Update View                                    */
 /* -------------------------------------------------------------------------- */
 
-export const updateView = (jobId) => {
-  Job.updateOne({ _id: jobId }, { $inc: { views: 1 } }).catch((err) =>
+export const updateView = (jobId, { isUnique = false } = {}) => {
+  const inc = isUnique ? { views: 1, uniqueViews: 1 } : { views: 1 };
+  Job.updateOne({ _id: jobId }, { $inc: inc }).catch((err) =>
     logger.error(err),
   );
 };
@@ -648,7 +651,14 @@ export const findJobById = async (jobId, populateFields = []) => {
   let query = Job.findById(jobId);
 
   populateFields.forEach((field) => {
-    query = query.populate(field);
+    if (field === "recruiterId") {
+      query = query.populate({
+        path: "recruiterId",
+        populate: { path: "userId", select: "email" },
+      });
+    } else {
+      query = query.populate(field);
+    }
   });
 
   return await query;
@@ -761,7 +771,10 @@ export const incrementViews = async (jobId) => {
 export const getAllJobs = async (query) => {
   return await Job.find(query)
     .populate("companyId")
-    .populate("recruiterId")
+    .populate({
+      path: "recruiterId",
+      populate: { path: "userId", select: "email" },
+    })
     .sort({ createdAt: -1 });
 };
 

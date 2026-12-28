@@ -49,6 +49,8 @@ export const COMPANY_COMPLETION_FIELDS = [
   { label: "Full company address", keys: ["fullAddress"] },
 ];
 
+const MANAGED_HR_EXCLUDED_FIELDS = new Set(["Work location", "WhatsApp number"]);
+
 export const calculateRecruiterCompletion = (recruiter, options = {}) => {
   const isManagedHr =
     typeof options.isManagedHr === "boolean"
@@ -59,7 +61,7 @@ export const calculateRecruiterCompletion = (recruiter, options = {}) => {
         );
   const fields = isManagedHr
     ? RECRUITER_COMPLETION_FIELDS.filter(
-        ({ label }) => label !== "Work location"
+        ({ label }) => !MANAGED_HR_EXCLUDED_FIELDS.has(label)
       )
     : RECRUITER_COMPLETION_FIELDS;
   return calculateCompletion(recruiter, fields);

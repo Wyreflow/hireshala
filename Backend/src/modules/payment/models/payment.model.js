@@ -110,6 +110,24 @@ const paymentSchema = new mongoose.Schema(
       maxlength: 50,
       default: null,
     },
+    selectedQualification: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
+    },
+    selectedCareerDomain: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+      default: null,
+    },
+    selectedJoiningAvailability: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
+    },
   },
   {
     timestamps: true,

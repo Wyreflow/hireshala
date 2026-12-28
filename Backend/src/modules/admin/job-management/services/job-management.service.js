@@ -38,6 +38,7 @@ import {
   isOpportunityExpired,
   normalizeExpiredOpportunity,
 } from "../../../../helpers/opportunityExpiry.helper.js";
+import { enrichOpportunityEmails } from "../../../recruiter/helper/recruiterEmail.helper.js";
 
 export const getAllJobsService = async (query) => {
   const jobQuery = buildJobQuery(query);
@@ -83,7 +84,9 @@ export const getAllJobsService = async (query) => {
   }
 
   const result = jobs.map((job) => {
-    const jobObj = normalizeExpiredOpportunity(job, "applicationEndDate");
+    const jobObj = enrichOpportunityEmails(
+      normalizeExpiredOpportunity(job, "applicationEndDate"),
+    );
     const companyName =
       jobObj.companyId?.organizationName ||
       jobObj.companyId?.name ||
@@ -111,7 +114,9 @@ export const getAllJobsService = async (query) => {
 export const getJobByIdService = async (jobId) => {
   const job = await jobRepository.findJobById(jobId, ["recruiterId", "companyId"]);
 
-  return job ? normalizeExpiredOpportunity(job, "applicationEndDate") : null;
+  return job
+    ? enrichOpportunityEmails(normalizeExpiredOpportunity(job, "applicationEndDate"))
+    : null;
 };
 
 export const publishJobService = async (jobId) => {

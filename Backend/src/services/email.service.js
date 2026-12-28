@@ -10,13 +10,17 @@ import { stripHeaderNewlines } from "../utils/html.util.js";
 import { ROLES } from "../constants/roles.constant.js";
 import User from "../modules/auth/models/user.model.js";
 
+const EMAIL_TOKEN_PATTERN = /^[A-Z0-9._%+-]+@(?:[A-Z0-9-]+\.)+[A-Z]{2,}$/i;
+
 const extractRecipientEmails = (recipient) => {
   if (Array.isArray(recipient)) {
     return recipient.flatMap(extractRecipientEmails);
   }
 
   if (typeof recipient === "string") {
-    return (recipient.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [])
+    return recipient
+      .split(/[\s,;<>()"'[\]:]+/)
+      .filter((token) => EMAIL_TOKEN_PATTERN.test(token))
       .map((email) => email.toLowerCase());
   }
 

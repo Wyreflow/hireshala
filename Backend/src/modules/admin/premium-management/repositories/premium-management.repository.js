@@ -134,6 +134,7 @@ const findEnquiries = async (
   if (search?.trim()) {
     const escaped = search.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
     filter.$or = [
+      { ticketId: { $regex: escaped, $options: "i" } },
       { enquiryId: { $regex: escaped, $options: "i" } },
       { fullName: { $regex: escaped, $options: "i" } },
       { email: { $regex: escaped, $options: "i" } },
@@ -169,7 +170,7 @@ const findEnquiries = async (
       )
     : PremiumEnquiry.find(filter)
         .select(
-          "enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
+          "ticketId enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
         )
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -187,19 +188,23 @@ const findEnquiries = async (
   };
 };
 
-const findEnquiryById = async (program, enquiryId) => {
+const findEnquiryByTicketId = async (program, ticketId) => {
   return PremiumEnquiry.findOne({
-    enquiryId,
     program,
+    $or: [{ ticketId }, { enquiryId: ticketId }],
   }).lean();
 };
 
 const updateEnquiryStatus = async (
   program,
-  enquiryId,
+  ticketId,
   status
 ) => {
-  const existing = await PremiumEnquiry.findOne({ enquiryId, program })
+  const identifierFilter = {
+    program,
+    $or: [{ ticketId }, { enquiryId: ticketId }],
+  };
+  const existing = await PremiumEnquiry.findOne(identifierFilter)
     .select("status resolvedAt updatedAt createdAt")
     .lean();
 
@@ -208,10 +213,7 @@ const updateEnquiryStatus = async (
   }
 
   return PremiumEnquiry.findOneAndUpdate(
-    {
-      enquiryId,
-      program,
-    },
+    identifierFilter,
     {
       $set: {
         status,
@@ -234,7 +236,7 @@ const findAllEnquiriesForExport = async (program) => {
     program,
   })
     .select(
-      "enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
+      "ticketId enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
     )
     .sort({ createdAt: -1 })
     .lean();
@@ -243,7 +245,7 @@ const findAllEnquiriesForExport = async (program) => {
 /* Corporate Launchpad "Help & Enquiry" form submissions (their own collection). */
 
 const LAUNCHPAD_HELP_FIELDS =
-  "fullName email mobileNumber topic question status createdAt updatedAt resolvedAt";
+  "fullName email mobileNumber city college qualification academicStatus passingYear careerDomain workMode preferredLocation experienceLevel skills joiningAvailability programCommitment topic question contactMethod callbackTime consentAccepted status createdAt updatedAt resolvedAt";
 
 const findLaunchpadHelpEnquiries = async ({
   limit = 100,
@@ -332,7 +334,7 @@ export default {
   updatePremiumApplicationReviewStatus,
   getEnquiryStats,
   findEnquiries,
-  findEnquiryById,
+  findEnquiryByTicketId,
   updateEnquiryStatus,
   findAllEnquiriesForExport,
   findLaunchpadHelpEnquiries,

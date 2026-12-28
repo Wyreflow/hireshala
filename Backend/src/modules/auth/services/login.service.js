@@ -12,19 +12,26 @@ import geoip from "geoip-lite";
 import { UAParser } from "ua-parser-js";
 import Session from "../../admin/settings/models/session.model.js";
 import crypto from "node:crypto";
-import ROLES from "../../../constants/roles.constant.js";
+import ROLES, { STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import SubAdminProfile from "../../admin/access-management/models/adminProfile.model.js";
 import { isManagedHiringRecruiter } from "../../recruiter/services/managedHiringLimits.service.js";
 
 import { storeRefreshToken } from "../../../utils/refreshTokenRedis.util.js";
 import User from "../models/user.model.js";
+import { recordPortalLoginEvent } from "../../analytics/services/loginTracking.service.js";
 import { getAccessBlockMessage } from "../../admin/recruiter-management/services/recruiter-access.service.js";
 import {
   ACCOUNT_DELETED_CODE,
   RECRUITER_DELETED_MESSAGE,
 } from "../../../constants/access.constant.js";
 import Manager from "../../admin/hrmanager-management/models/manager.model.js";
+import {
+  detectFailedLoginAttempt,
+  detectSuccessfulLoginAfterFailures,
+} from "../../security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
+import { detectAuthContextAnomalies } from "../../security/services/authContextAnomaly.service.js";
 
 export const throwDisabledAccountError = async (user) => {
   const accessMessage = await getAccessBlockMessage(user._id);
@@ -39,8 +46,23 @@ export const throwDisabledAccountError = async (user) => {
   );
 };
 
-const validateLocalCredentials = async (user, password) => {
+const validateLocalCredentials = async (
+  user,
+  password,
+  requestMeta = {},
+  normalizedEmail = "",
+) => {
   if (!user) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectFailedLoginAttempt({
+          email: normalizedEmail,
+          user: null,
+          reason: "USER_NOT_FOUND",
+          requestMeta,
+        }),
+      "loginUser.USER_NOT_FOUND",
+    );
     throw new ApiError(401, "Invalid email or password");
   }
 
@@ -58,6 +80,16 @@ const validateLocalCredentials = async (user, password) => {
 
   const isPasswordMatch = await user.comparePassword(password);
   if (!isPasswordMatch) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectFailedLoginAttempt({
+          email: normalizedEmail,
+          user,
+          reason: "INVALID_PASSWORD",
+          requestMeta,
+        }),
+      "loginUser.INVALID_PASSWORD",
+    );
     throw new ApiError(401, "Invalid email or password");
   }
 };
@@ -87,7 +119,12 @@ export const createAdminSession = async (user, { ipAddress, userAgent } = {}) =>
   });
 };
 
-export const persistRefreshToken = async (userId, refreshToken, session) => {
+export const persistRefreshToken = async (
+  userId,
+  refreshToken,
+  session,
+  { persistent = false } = {},
+) => {
   if (session) {
     // Keep existing MongoDB behavior. Store HASH, not raw refresh token.
     session.refreshTokenHash = crypto
@@ -99,7 +136,7 @@ export const persistRefreshToken = async (userId, refreshToken, session) => {
     return;
   }
 
-  await storeRefreshToken(userId.toString(), refreshToken);
+  await storeRefreshToken(userId.toString(), refreshToken, { persistent });
   console.log("Refresh token stored in Redis for:", userId.toString());
 };
 
@@ -188,12 +225,20 @@ export const assertSubAdminLoginAllowed = async (user) => {
   return subAdminProfile;
 };
 
+export const recordUserLogin = async (user, loggedInAt = new Date()) => {
+  await Promise.all([
+    User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } }),
+    recordPortalLoginEvent({ userId: user._id, role: user.role, loggedInAt }),
+  ]);
+  return loggedInAt;
+};
+
 export const loginUser = async (data, requestMeta = {}) => {
   const { email, password } = data;
   const normalizedEmail = email.toLowerCase().trim();
 
   const user = await findUserByEmail(normalizedEmail);
-  await validateLocalCredentials(user, password);
+  await validateLocalCredentials(user, password, requestMeta, normalizedEmail);
 
   // A sub-admin whose profile was disabled or has expired must not receive
   // tokens at all, even if the underlying user document is still active.
@@ -203,10 +248,11 @@ export const loginUser = async (data, requestMeta = {}) => {
   const accessToken = generateAccessToken(user, session?._id);
   const refreshToken = generateRefreshToken(user, session?._id);
 
-  await persistRefreshToken(user._id, refreshToken, session);
+  await persistRefreshToken(user._id, refreshToken, session, {
+    persistent: STUDENT_ROLES.includes(user.role),
+  });
   const isFirstLogin = !user.lastLogin;
-  const loggedInAt = new Date();
-  await User.updateOne({ _id: user._id }, { $set: { lastLogin: loggedInAt } });
+  const loggedInAt = await recordUserLogin(user);
 
   const userResponse = {
     id: user._id,
@@ -234,6 +280,25 @@ export const loginUser = async (data, requestMeta = {}) => {
 
   await attachRecruiterLoginMeta(user, normalizedEmail, userResponse);
   await attachManagerLoginMeta(user, userResponse);
+
+  dispatchPassiveTelemetry(
+    () =>
+      detectSuccessfulLoginAfterFailures({
+        email: normalizedEmail,
+        user,
+        extraPortalMeta: userResponse,
+        requestMeta,
+      }),
+    "loginUser.SUCCESS_AFTER_FAILURES",
+  );
+
+  void Promise.resolve(
+    detectAuthContextAnomalies({
+      user,
+      extraPortalMeta: userResponse,
+      requestMeta,
+    }),
+  ).catch(() => {});
 
   return {
     user: userResponse,

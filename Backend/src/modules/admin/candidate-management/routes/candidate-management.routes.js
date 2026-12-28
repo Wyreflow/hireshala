@@ -701,6 +701,16 @@ router.delete(
  *       500:
  *         description: Internal server error
  */
+router.get(
+  "/feedback",
+  candidateManagementController.getCandidateFeedback,
+);
+
+router.patch(
+  "/feedback",
+  candidateManagementController.updateCandidateFeedback,
+);
+
 router.post(
   "/students",
   candidateManagementController.createStudent,

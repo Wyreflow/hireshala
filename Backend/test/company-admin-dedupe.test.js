@@ -8,6 +8,7 @@ const { createAdminCompanyService, findExistingCompanyByName, promoteCompanyServ
   "../src/modules/company/services/company.service.js"
 );
 const { default: Company } = await import("../src/modules/company/models/company.model.js");
+const { default: Recruiter } = await import("../src/modules/recruiter/models/recruiter.model.js");
 
 const withCompanyStubs = async ({ stored = [] }, run) => {
   const originals = {
@@ -127,6 +128,7 @@ test("promoteCompanyService allows editing an already-verified company with the 
     findById: Company.findById,
     findOne: Company.findOne,
     findByIdAndUpdate: Company.findByIdAndUpdate,
+    recruiterUpdateMany: Recruiter.updateMany,
   };
 
   let findOneCalled = false;
@@ -148,6 +150,7 @@ test("promoteCompanyService allows editing an already-verified company with the 
     _id,
     ...update.$set,
   });
+  Recruiter.updateMany = async () => ({ modifiedCount: 0 });
 
   try {
     const updated = await promoteCompanyService(
@@ -161,5 +164,6 @@ test("promoteCompanyService allows editing an already-verified company with the 
     Company.findById = originals.findById;
     Company.findOne = originals.findOne;
     Company.findByIdAndUpdate = originals.findByIdAndUpdate;
+    Recruiter.updateMany = originals.recruiterUpdateMany;
   }
 });

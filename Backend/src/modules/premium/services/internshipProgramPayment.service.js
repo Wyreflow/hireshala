@@ -31,7 +31,7 @@ const buildInternshipEnrollmentId = (userId, date = new Date()) => {
 };
 
 const DAY_MS = 86_400_000;
-const MIN_SELECTION_TIMELINE_DAYS = 100;
+const DEFAULT_SELECTION_TIMELINE_DAYS = 100;
 
 const STATUS_LABELS = Object.freeze({
   PENDING: "Waiting List",
@@ -92,7 +92,7 @@ export const cleanInternshipSelection = (input = {}, activeProfiles = []) => {
 
   const payerName = requiredText(input?.fullName, "Full name", 120);
   const payerEmail = requiredText(input?.email, "Email address", 254).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
+  if (!/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/.test(payerEmail)) {
     throw new ApiError(400, "Enter a valid email address.", "INVALID_ENROLLMENT_DETAILS");
   }
 
@@ -160,12 +160,9 @@ const resolveSnapshotDurationDays = async (options = {}) => {
       key: PRICING_KEYS.INTERNSHIP_PROGRAM,
     }).lean();
     const configuredDays = parseValidDurationDays(pricing?.selectionTimeline);
-    return Math.max(
-      configuredDays || MIN_SELECTION_TIMELINE_DAYS,
-      MIN_SELECTION_TIMELINE_DAYS
-    );
+    return configuredDays || DEFAULT_SELECTION_TIMELINE_DAYS;
   } catch {
-    return MIN_SELECTION_TIMELINE_DAYS;
+    return DEFAULT_SELECTION_TIMELINE_DAYS;
   }
 };
 
@@ -404,10 +401,13 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
   const recordedCommitmentDays = parseValidDurationDays(
     enrollment?.enrolledDurationDays
   );
-  const commitmentDays = Math.max(
-    recordedCommitmentDays || MIN_SELECTION_TIMELINE_DAYS,
-    MIN_SELECTION_TIMELINE_DAYS
+  const configuredTimelineDays = parseValidDurationDays(
+    pricing?.selectionTimeline
   );
+  const commitmentDays =
+    recordedCommitmentDays ||
+    configuredTimelineDays ||
+    DEFAULT_SELECTION_TIMELINE_DAYS;
 
   const rawDate =
     payment.paymentDate || enrollment.createdAt || payment.createdAt || now;

@@ -13,6 +13,8 @@ import {
   markOtpVerified,
   deleteOtp,
 } from "../../../utils/otpRedis.util.js";
+import { detectOtpVerificationOutcome } from "../../security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 const resolveIdentifier = ({ email, phone }) => {
   const isPhoneOtp = !email && Boolean(phone);
@@ -22,23 +24,59 @@ const resolveIdentifier = ({ email, phone }) => {
   };
 };
 
-const validateOtpRecord = (otpRecord) => {
+const validateOtpRecord = async (otpRecord, { identifier, isPhoneOtp, purpose, requestMeta }) => {
   if (!otpRecord) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOtpVerificationOutcome({
+          identifier,
+          isPhone: isPhoneOtp,
+          purpose,
+          outcome: "EXPIRED",
+          requestMeta,
+        }),
+      "verifyOtp.EXPIRED",
+    );
     throw new ApiError(404, "OTP not found or expired");
   }
   if (otpRecord.isVerified) {
     throw new ApiError(400, "OTP already verified");
   }
   if (otpRecord.attempts >= 5) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOtpVerificationOutcome({
+          identifier,
+          isPhone: isPhoneOtp,
+          purpose,
+          outcome: "LOCKED",
+          attempts: otpRecord.attempts,
+          requestMeta,
+        }),
+      "verifyOtp.LOCKED",
+    );
     throw new ApiError(400, "Too many attempts. Request new OTP");
   }
 };
 
-const verifyOtpCode = async (otp, otpRecord, identifier, purpose) => {
+const verifyOtpCode = async (otp, otpRecord, identifier, purpose, isPhoneOtp, requestMeta) => {
   const isMatch = await bcrypt.compare(otp, otpRecord.otpHash);
   if (isMatch) return;
 
-  await incrementOtpAttempts(identifier, purpose);
+  const updated = await incrementOtpAttempts(identifier, purpose);
+  const attempts = updated?.attempts ?? (Number(otpRecord.attempts) || 0) + 1;
+  dispatchPassiveTelemetry(
+    () =>
+      detectOtpVerificationOutcome({
+        identifier,
+        isPhone: isPhoneOtp,
+        purpose,
+        outcome: attempts >= 5 ? "LOCKED" : "INVALID",
+        attempts,
+        requestMeta,
+      }),
+    "verifyOtp.INVALID",
+  );
   throw new ApiError(400, "Invalid OTP");
 };
 
@@ -62,12 +100,12 @@ const cleanupOtp = async (identifier, purpose) => {
   }
 };
 
-export const verifyOtpService = async ({ email, phone, otp, purpose }) => {
+export const verifyOtpService = async ({ email, phone, otp, purpose }, requestMeta = {}) => {
   const { isPhoneOtp, identifier } = resolveIdentifier({ email, phone });
   const otpRecord = await getOtp(identifier, purpose);
 
-  validateOtpRecord(otpRecord);
-  await verifyOtpCode(otp, otpRecord, identifier, purpose);
+  await validateOtpRecord(otpRecord, { identifier, isPhoneOtp, purpose, requestMeta });
+  await verifyOtpCode(otp, otpRecord, identifier, purpose, isPhoneOtp, requestMeta);
   await markOtpVerified(identifier, purpose);
   await updateRegistrationUser(identifier, purpose, isPhoneOtp);
   await cleanupOtp(identifier, purpose);

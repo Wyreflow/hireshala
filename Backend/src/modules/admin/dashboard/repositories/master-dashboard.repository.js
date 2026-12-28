@@ -21,8 +21,14 @@ import PremiumEnquiry from "../../../premium/models/premiumEnquiry.model.js";
 import InternshipProgramQuery from "../../../premium/models/internshipProgramQuery.model.js";
 import LaunchpadHelpEnquiry from "../../../premium/models/launchpadHelpEnquiry.model.js";
 import Ticket from "../../../recruiter/models/ticket.model.js";
+import LoginEvent from "../../../analytics/models/loginEvent.model.js";
+import PublicVisit from "../../../analytics/models/publicVisit.model.js";
 import { loadConfirmedPaymentSummaries } from "../../payment-management/repositories/payment-management.repository.js";
 import { findDeletedRecruiterIds } from "../../recruiter-management/repositories/recruiter-access.repository.js";
+import {
+  getIstDateKeyBounds,
+  getIstYearBounds,
+} from "../utils/master-dashboard.utils.js";
 
 const findLean = (Model, select = "", filter = {}) =>
   Model.find(filter).select(select).lean();
@@ -30,13 +36,46 @@ const findLean = (Model, select = "", filter = {}) =>
 const canUseLiveQueryOptimizations = () =>
   mongoose.connection?.readyState === 1 && !User.find?.mock;
 
-export const fetchMasterDashboardRawData = async () => {
+const canQueryAnalyticsModel = (Model) =>
+  mongoose.connection?.readyState === 1 ||
+  Model.find !== mongoose.Model.find;
+
+const resolveAnalyticsLookbackStart = ({
+  trafficStartDate = "",
+  trafficEndDate = "",
+  now = new Date(),
+} = {}) => {
+  const yearStart = getIstYearBounds(now).start;
+  const rolling31dStart = new Date(now.getTime() - 31 * 24 * 60 * 60 * 1000);
+  let startMs = Math.min(yearStart.getTime(), rolling31dStart.getTime());
+
+  for (const key of [trafficStartDate, trafficEndDate]) {
+    const bounds = key ? getIstDateKeyBounds(key) : null;
+    if (bounds && bounds.start.getTime() < startMs) {
+      startMs = bounds.start.getTime();
+    }
+  }
+
+  return new Date(startMs);
+};
+
+export const fetchMasterDashboardRawData = async ({
+  trafficStartDate = "",
+  trafficEndDate = "",
+  now = new Date(),
+} = {}) => {
   const useLiveOptimizations = canUseLiveQueryOptimizations();
+  const analyticsLookbackStart = resolveAnalyticsLookbackStart({
+    trafficStartDate,
+    trafficEndDate,
+    now,
+  });
+
   const userFilter = useLiveOptimizations
     ? {
         $or: [
           { isActive: false },
-          { lastLogin: { $gte: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } },
+          { lastLogin: { $gte: analyticsLookbackStart } },
         ],
       }
     : {};
@@ -66,8 +105,10 @@ export const fetchMasterDashboardRawData = async () => {
     tickets,
     payments,
     deletedRecruiterIds,
+    loginEvents,
+    publicVisits,
   ] = await Promise.all([
-    findLean(User, "isActive lastLogin", userFilter),
+    findLean(User, "role isActive lastLogin", userFilter),
     findLean(
       Candidate,
       "userId createdAt profileCompleted profileCompletionPercentage preferences.openToWork preferences.preferredJobTypes experience.hasInternshipExperience experience.hasFullTimeExperience"
@@ -110,6 +151,16 @@ export const fetchMasterDashboardRawData = async () => {
     findLean(Ticket, "status createdAt"),
     loadConfirmedPaymentSummaries(),
     findDeletedRecruiterIds(),
+    canQueryAnalyticsModel(LoginEvent)
+      ? findLean(LoginEvent, "userId portal loggedInAt", {
+          loggedInAt: { $gte: analyticsLookbackStart },
+        })
+      : Promise.resolve([]),
+    canQueryAnalyticsModel(PublicVisit)
+      ? findLean(PublicVisit, "visitorKey visitedAt", {
+          visitedAt: { $gte: analyticsLookbackStart },
+        })
+      : Promise.resolve([]),
   ]);
 
   return {
@@ -137,5 +188,7 @@ export const fetchMasterDashboardRawData = async () => {
     tickets,
     payments,
     deletedRecruiterIds,
+    loginEvents,
+    publicVisits,
   };
 };

@@ -448,6 +448,16 @@ test("Stage 2: updateEnrollmentStatusService validates ID, status, and persists 
     );
 
     // 4. Successful update persists with runValidators and returns updated doc
+    await assert.rejects(
+      async () => {
+        await updateEnrollmentStatusService(enrollmentId.toString(), "ONGOING");
+      },
+      (err) => {
+        assert.equal(err.statusCode, 400);
+        return true;
+      }
+    );
+
     const allSix = ["PENDING", "SELECTED", "REFUND", "ONGOING", "RUNNING", "COMPLETED"];
     for (const nextStatus of allSix) {
       InternshipEnrollment.findByIdAndUpdate = async (id, update, options) => {
@@ -461,7 +471,15 @@ test("Stage 2: updateEnrollmentStatusService validates ID, status, and persists 
         };
       };
 
-      const updated = await updateEnrollmentStatusService(enrollmentId.toString(), nextStatus);
+      const extra =
+        nextStatus === "ONGOING" || nextStatus === "RUNNING"
+          ? { internshipStartDate: "2026-06-01", internshipEndDate: "2026-08-01" }
+          : undefined;
+      const updated = await updateEnrollmentStatusService(
+        enrollmentId.toString(),
+        nextStatus,
+        extra
+      );
       assert.equal(updated.status, nextStatus);
     }
   } finally {
@@ -1168,25 +1186,25 @@ test("Stage 2: Safe exclusive upper boundary ($lt next day UTC) includes entire 
     assert.ok(capturedQuery.createdAt.$gte instanceof Date, "$gte must be a Date object");
     assert.ok(capturedQuery.createdAt.$lt instanceof Date, "$lt must be a Date object");
 
-    // $gte must be 2026-11-01T00:00:00.000Z
+    // $gte must be 2026-10-31T18:30:00.000Z (2026-11-01 00:00:00.000 IST)
     assert.equal(
       capturedQuery.createdAt.$gte.toISOString(),
-      "2026-11-01T00:00:00.000Z",
-      "startDate must start at 00:00:00.000 UTC"
+      "2026-10-31T18:30:00.000Z",
+      "startDate must start at 00:00:00.000 IST"
     );
 
-    // Safe exclusive upper boundary: $lt must be exactly 2026-12-01T00:00:00.000Z (start of next day UTC)
+    // Safe exclusive upper boundary: $lt must be 2026-11-30T18:30:00.000Z (2026-12-01 00:00:00.000 IST)
     assert.equal(
       capturedQuery.createdAt.$lt.toISOString(),
-      "2026-12-01T00:00:00.000Z",
-      "endDate upper boundary must be start of next day UTC ($lt 2026-12-01T00:00:00.000Z)"
+      "2026-11-30T18:30:00.000Z",
+      "endDate upper boundary must be start of next day IST ($lt 2026-11-30T18:30:00.000Z)"
     );
 
-    // Verify boundary conditions on records:
-    const recordEarly = new Date("2026-11-30T00:00:00.000Z");      // Beginning of end date
-    const recordLate = new Date("2026-11-30T23:59:59.999Z");       // Late on end date (11:59:59.999 PM)
-    const recordNextDay = new Date("2026-12-01T00:00:00.000Z");    // Midnight on following date
-    const recordPrior = new Date("2026-10-31T23:59:59.999Z");      // Prior to startDate
+    // Verify boundary conditions on records (IST):
+    const recordEarly = new Date("2026-11-29T18:30:00.000Z");      // 2026-11-30 00:00:00 IST
+    const recordLate = new Date("2026-11-30T18:29:59.999Z");       // 2026-11-30 23:59:59.999 IST
+    const recordNextDay = new Date("2026-11-30T18:30:00.000Z");    // 2026-12-01 00:00:00 IST
+    const recordPrior = new Date("2026-10-31T18:29:59.999Z");      // 2026-10-31 23:59:59.999 IST
 
     const matchesFilter = (docDate, filter) => {
       const gte = filter.createdAt.$gte ? docDate >= filter.createdAt.$gte : true;
@@ -1197,36 +1215,36 @@ test("Stage 2: Safe exclusive upper boundary ($lt next day UTC) includes entire 
     assert.equal(
       matchesFilter(recordEarly, capturedQuery),
       true,
-      "Record created at beginning of end date (2026-11-30T00:00:00.000Z) MUST be included"
+      "Record created at beginning of end date IST MUST be included"
     );
     assert.equal(
       matchesFilter(recordLate, capturedQuery),
       true,
-      "Record created late on end date (2026-11-30T23:59:59.999Z) MUST be included"
+      "Record created late on end date IST MUST be included"
     );
     assert.equal(
       matchesFilter(recordNextDay, capturedQuery),
       false,
-      "Record created on following date (2026-12-01T00:00:00.000Z) MUST be excluded"
+      "Record created on following date IST MUST be excluded"
     );
     assert.equal(
       matchesFilter(recordPrior, capturedQuery),
       false,
-      "Record created before startDate MUST be excluded"
+      "Record created before startDate IST MUST be excluded"
     );
 
     // Test with only endDate provided
     capturedQuery = null;
     await findEnrollments({ endDate: "2026-11-30" });
     assert.equal(capturedQuery.createdAt.$gte, undefined, "$gte should be undefined when startDate is omitted");
-    assert.equal(capturedQuery.createdAt.$lt.toISOString(), "2026-12-01T00:00:00.000Z");
+    assert.equal(capturedQuery.createdAt.$lt.toISOString(), "2026-11-30T18:30:00.000Z");
     assert.equal(matchesFilter(recordLate, capturedQuery), true, "Late record on endDate is included");
     assert.equal(matchesFilter(recordNextDay, capturedQuery), false, "Next day record is excluded");
 
     // Test with only startDate provided
     capturedQuery = null;
     await findEnrollments({ startDate: "2026-11-01" });
-    assert.equal(capturedQuery.createdAt.$gte.toISOString(), "2026-11-01T00:00:00.000Z");
+    assert.equal(capturedQuery.createdAt.$gte.toISOString(), "2026-10-31T18:30:00.000Z");
     assert.equal(capturedQuery.createdAt.$lt, undefined, "$lt should be undefined when endDate is omitted");
     assert.equal(matchesFilter(recordPrior, capturedQuery), false, "Prior record is excluded");
     assert.equal(matchesFilter(recordEarly, capturedQuery), true, "Record after startDate is included");
@@ -1541,18 +1559,18 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
     assert.equal(listResult.students.length, 3);
 
     const rowA = listResult.students[0];
-    assert.equal(rowA.timeCycle, "69 Days");
-    assert.equal(rowA.remainingDays, 69);
+    assert.equal(rowA.timeCycle, "0 Days");
+    assert.equal(rowA.remainingDays, 0);
     assert.equal(rowA.paymentDate, legacyPaid31DaysAgo.toISOString());
 
     const rowB = listResult.students[1];
-    assert.equal(rowB.timeCycle, "71 Days");
-    assert.equal(rowB.remainingDays, 71);
+    assert.equal(rowB.timeCycle, "1 Day");
+    assert.equal(rowB.remainingDays, 1);
     assert.equal(rowB.paymentDate, legacyCreated29DaysAgo.toISOString());
 
     const rowC = listResult.students[2];
-    assert.equal(rowC.timeCycle, "85 Days");
-    assert.equal(rowC.remainingDays, 85);
+    assert.equal(rowC.timeCycle, "15 Days");
+    assert.equal(rowC.remainingDays, 15);
     assert.equal(rowC.paymentDate, invalidPaymentFallback15DaysAgo.toISOString());
 
     // Profile endpoint must use the exact same Payment.find + selectEarlierPayment logic
@@ -1602,9 +1620,9 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
 
     // CSV export consistency across all 3 candidates
     const csv = await exportEnrollmentsCsvService({});
-    assert.ok(csv.includes('"69 Days"'), "CSV export must include the 100-day guarantee for candidate A");
-    assert.ok(csv.includes('"71 Days"'), "CSV export must include the 100-day guarantee for candidate B");
-    assert.ok(csv.includes('"85 Days"'), "CSV export must include the 100-day guarantee for candidate C");
+    assert.ok(csv.includes('"0 Days"'), "CSV export must include remaining days for candidate A");
+    assert.ok(csv.includes('"1 Day"'), "CSV export must include remaining days for candidate B");
+    assert.ok(csv.includes('"15 Days"'), "CSV export must include remaining days for candidate C");
   } finally {
     InternshipEnrollment.find = origFind;
     InternshipEnrollment.countDocuments = origCount;
@@ -1723,9 +1741,9 @@ test("Time Cycle Snapshot: enforces the 100-day guarantee and keeps View/list/CS
     const listRes = await getEnrollmentsService({ page: 1, limit: 10 });
     const [rowA, rowB, rowLegacy, rowOverdue] = listRes.students;
 
-    assert.equal(rowA.enrolledDurationDays, 100);
-    assert.equal(rowA.remainingDays, 90);
-    assert.equal(rowA.timeCycle, "90 Days");
+    assert.equal(rowA.enrolledDurationDays, 65);
+    assert.equal(rowA.remainingDays, 55);
+    assert.equal(rowA.timeCycle, "55 Days");
 
     assert.equal(rowB.enrolledDurationDays, 100);
     assert.equal(rowB.remainingDays, 100);
@@ -1757,6 +1775,7 @@ test("Time Cycle Snapshot: enforces the 100-day guarantee and keeps View/list/CS
     }
 
     const csv = await exportEnrollmentsCsvService({});
+    assert.ok(csv.includes('"55 Days"'));
     assert.ok(csv.includes('"90 Days"'));
     assert.ok(csv.includes('"100 Days"'));
     assert.ok(csv.includes('"0 Days"'));
@@ -1824,7 +1843,7 @@ test("Time Cycle Snapshot: reconcileEnrollmentsService applies the 100-day guara
 
     const summary = await reconcileEnrollmentsService({ dryRun: false });
     assert.equal(summary.enrollmentsCreated, 1);
-    assert.equal(capturedInsert.enrolledDurationDays, 100);
+    assert.equal(capturedInsert.enrolledDurationDays, 150);
   } finally {
     Payment.find = origPaymentFind;
     Candidate.findOne = origCandFindOne;

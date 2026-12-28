@@ -18,6 +18,8 @@ import {
   storeOtp,
   deleteOtp,
 } from "../../../utils/otpRedis.util.js";
+import { detectOtpSendEvent } from "../../security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 const throwIfEmailAlreadyRegistered = (purpose, user) => {
   if (!user) return;
@@ -150,7 +152,7 @@ const deliverOtp = async ({
   logger.info("OTP generated successfully", { purpose });
 };
 
-export const sendOtp = async ({ email, phone, purpose }) => {
+export const sendOtp = async ({ email, phone, purpose }, requestMeta = {}) => {
   try {
     // Preserve the existing email flow when email is supplied. Phone is used
     // only for phone-only requests, which keeps existing clients compatible.
@@ -185,6 +187,19 @@ export const sendOtp = async ({ email, phone, purpose }) => {
       expiryMinutes,
       registrationDetails,
     });
+
+    dispatchPassiveTelemetry(
+      () =>
+        detectOtpSendEvent({
+          identifier,
+          isPhone: isPhoneOtp,
+          purpose,
+          user,
+          outcome: "SENT",
+          requestMeta,
+        }),
+      "otp.service.SENT",
+    );
 
     return true;
   } catch (error) {

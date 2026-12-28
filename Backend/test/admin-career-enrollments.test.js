@@ -13,6 +13,7 @@ import {
 } from "../src/modules/admin/career-guidance-management/utils/career-support-enrollments.utils.js";
 import { getCareerSupportEnrollmentsService } from "../src/modules/admin/career-guidance-management/services/career-support-enrollments.service.js";
 import CareerGuidance from "../src/modules/career-guidance/models/career-guidance.model.js";
+import { createConsultationSchema } from "../src/modules/career-guidance/validations/career-guidance.validation.js";
 import Candidate from "../src/modules/candidate/models/candidate.model.js";
 
 const oid = () => new mongoose.Types.ObjectId();
@@ -227,4 +228,60 @@ test("with nobody enrolled the list is empty and no student lookup is made", asy
     CareerGuidance.find = originals.guidanceFind;
     Candidate.find = originals.candidateFind;
   }
+});
+
+test("buildEnrollmentRow maps all new enrollment form fields", () => {
+  const candidate = candidateDoc();
+  const row = buildEnrollmentRow({
+    booking: bookingDoc(candidate, {
+      candidateType: "College Student",
+      qualification: "B.Tech / B.E.",
+      preferredDomain: "Software Development",
+      careerStatus: "Looking for Internship",
+      supportNeeded: "Resume Building",
+      preferredContactMethod: "WhatsApp",
+      goalsAndChallenges: "Looking to crack product internships.",
+      termsAccepted: true,
+    }),
+    candidate,
+    now: NOW,
+  });
+
+  assert.equal(row.candidateType, "College Student");
+  assert.equal(row.qualification, "B.Tech / B.E.");
+  assert.equal(row.preferredDomain, "Software Development");
+  assert.equal(row.careerStatus, "Looking for Internship");
+  assert.equal(row.supportNeeded, "Resume Building");
+  assert.equal(row.preferredContactMethod, "WhatsApp");
+  assert.equal(row.goalsAndChallenges, "Looking to crack product internships.");
+  assert.equal(row.termsAccepted, true);
+});
+
+test("createConsultationSchema validates new fields and allows optional goals", () => {
+  const valid = createConsultationSchema.safeParse({
+    fullName: "Asha Rao",
+    mobileNumber: "9876543210",
+    emailAddress: "asha@example.com",
+    candidateType: "Fresher",
+    qualification: "BCA / MCA",
+    preferredDomain: "Web Development",
+    careerStatus: "Looking for Fresher Job",
+    supportNeeded: "Mock Interviews",
+    preferredContactMethod: "Email",
+    termsAccepted: true,
+  });
+  assert.equal(valid.success, true);
+  assert.equal(valid.data.goalsAndChallenges, "");
+
+  const invalidMobile = createConsultationSchema.safeParse({
+    ...valid.data,
+    mobileNumber: "1234567890",
+  });
+  assert.equal(invalidMobile.success, false);
+
+  const missingTerms = createConsultationSchema.safeParse({
+    ...valid.data,
+    termsAccepted: false,
+  });
+  assert.equal(missingTerms.success, false);
 });

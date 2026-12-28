@@ -9,6 +9,7 @@ import {
   publicReadRateLimiter,
 } from "../../../middlewares/rateLimiter.middleware.js";
 import { rejectNoSqlOperators } from "../../../middlewares/noSqlInjection.middleware.js";
+import { passiveAdminAccountabilityMiddleware } from "../../security/services/adminAccountability.service.js";
 
 import {
   /* ---------------------------------------------------------------------- */
@@ -717,6 +718,7 @@ router.post(
 
 router.patch(
   "/:id/verify",
+  passiveAdminAccountabilityMiddleware,
   authMiddleware,
   adminMiddleware,
   validateCompanyParams,
@@ -759,6 +761,7 @@ router.patch(
 
 router.patch(
   "/:id/promote",
+  passiveAdminAccountabilityMiddleware,
   authMiddleware,
   adminMiddleware,
   validateCompanyParams,

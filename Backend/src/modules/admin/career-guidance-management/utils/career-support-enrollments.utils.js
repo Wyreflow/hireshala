@@ -32,6 +32,7 @@ export const buildEnrollmentRow = ({ booking, candidate, now = new Date() }) => 
 
   return {
     id: String(booking._id),
+    ...(booking.enrollmentId ? { enrollmentId: booking.enrollmentId } : {}),
     // The same id the student sees as their Student ID.
     uniqueId: textOrDash(candidate?.userId || booking.candidateId),
     name: textOrDash(booking.fullName || candidateName),
@@ -46,6 +47,14 @@ export const buildEnrollmentRow = ({ booking, candidate, now = new Date() }) => 
     expiresAt: expiresAt ? expiresAt.toISOString() : null,
     status: expiresAt && expiresAt > now ? "Active" : "Expired",
     college: textOrDash(candidate?.academics?.higherEducation?.collegeName),
+    candidateType: textOrDash(booking.candidateType),
+    qualification: textOrDash(booking.qualification),
+    preferredDomain: textOrDash(booking.preferredDomain),
+    careerStatus: textOrDash(booking.careerStatus),
+    supportNeeded: textOrDash(booking.supportNeeded),
+    preferredContactMethod: textOrDash(booking.preferredContactMethod),
+    goalsAndChallenges: textOrDash(booking.goalsAndChallenges),
+    termsAccepted: Boolean(booking.termsAccepted),
     ...buildSessionCounts(booking),
   };
 };

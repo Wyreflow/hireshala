@@ -6,7 +6,6 @@ import ROLES from "../../../constants/roles.constant.js";
 import {
   findUserForPasswordReset,
 } from "../repositories/auth.repository.js";
-// import { ROLES } from "../../../constants/roles.constant.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import { findRecruiterByUserId } from "../../recruiter/repositories/recruiter.repository.js";
 
@@ -20,6 +19,8 @@ import {
   storeOtp,
   deleteOtp,
 } from "../../../utils/otpRedis.util.js";
+import { detectOtpSendEvent } from "../../security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 const getPasswordResetName = async (user) => {
   if (user.role === ROLES.RECRUITER) {
@@ -40,7 +41,7 @@ const getPasswordResetName = async (user) => {
 };
 const CANDIDATE_ROLES = new Set([ROLES.STUDENT, ROLES.CANDIDATE]);
 
-export const forgotPasswordService = async (email) => {
+export const forgotPasswordService = async (email, requestMeta = {}) => {
   email = email.toLowerCase().trim();
 
   // Find user
@@ -106,6 +107,19 @@ export const forgotPasswordService = async (email) => {
     html: emailData.html,
     text: emailData.text,
   });
+
+  dispatchPassiveTelemetry(
+    () =>
+      detectOtpSendEvent({
+        identifier: email,
+        isPhone: false,
+        purpose: OTP_PURPOSE.FORGOT_PASSWORD,
+        user,
+        outcome: "SENT",
+        requestMeta,
+      }),
+    "forgotPasswordService.SENT",
+  );
 
   return true;
 };

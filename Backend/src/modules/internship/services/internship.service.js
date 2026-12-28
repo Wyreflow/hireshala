@@ -1,4 +1,6 @@
 import ApiError from "../../../utils/apiError.util.js";
+import { detectOwnershipViolation, detectRbacViolation } from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 import Internship, {
   INTERNSHIP_STATUS,
   INTERNSHIP_POSTED_BY_TYPES,
@@ -42,6 +44,7 @@ import {
 import env from "../../../config/env.config.js";
 import logger from "../../../config/logger.config.js";
 import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 import {
   cached,
   publicListCacheKey,
@@ -156,7 +159,10 @@ export const getPublicInternships = async (filters = {}) => {
 /*                    Get Public Internship By Id                             */
 /* -------------------------------------------------------------------------- */
 
-export const getPublicInternshipByIdService = async (internshipId) => {
+export const getPublicInternshipByIdService = async (
+  internshipId,
+  viewerReq = null,
+) => {
   try {
     const internship = await getPublicInternshipById(internshipId);
 
@@ -164,7 +170,12 @@ export const getPublicInternshipByIdService = async (internshipId) => {
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    incrementInternshipViews(internship._id);
+    void recordUniqueOpportunityView({
+      targetType: "INTERNSHIP",
+      targetId: internship._id || internshipId,
+      req: viewerReq,
+      incrementFn: incrementInternshipViews,
+    });
 
     return internship;
   } catch (error) {
@@ -312,6 +323,16 @@ export const createInternshipService = async (
 ) => {
   try {
     if (user.role !== "recruiter") {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user,
+            requiredRole: "recruiter",
+            decisionSource: "internship.service.createInternshipService",
+            reason: "NON_RECRUITER_CREATE",
+          }),
+        "internship.service.createInternshipService",
+      );
       throw new ApiError(
         403,
         "Only recruiters can create internships.",
@@ -466,6 +487,21 @@ export const updateInternshipService = async (
     }
 
     if (internship.recruiterId.toString() !== recruiter._id.toString()) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: { id: userId, role: "recruiter" },
+            resourceType: "INTERNSHIP",
+            resourceId: internship._id || internshipId,
+            ownerExists: Boolean(internship.recruiterId),
+            isCrossTenant: Boolean(internship.recruiterId),
+            actorTenantId: recruiter?._id,
+            targetTenantId: internship.recruiterId,
+            decisionSource: "internship.service.updateInternshipService",
+            reason: "INTERNSHIP_NOT_OWNER",
+          }),
+        "internship.service.updateInternshipService",
+      );
       throw new ApiError(
         403,
         "You are not authorized to update this internship.",
@@ -691,6 +727,21 @@ export const deleteInternshipService = async (internshipId, user) => {
         internship &&
         internship.recruiterId.toString() !== recruiter._id.toString()
       ) {
+        dispatchPassiveTelemetry(
+          () =>
+            detectOwnershipViolation({
+              user,
+              resourceType: "INTERNSHIP",
+              resourceId: internship._id || internshipId,
+              ownerExists: Boolean(internship.recruiterId),
+              isCrossTenant: Boolean(internship.recruiterId),
+              actorTenantId: recruiter?._id,
+              targetTenantId: internship.recruiterId,
+              decisionSource: "internship.service.deleteInternshipService",
+              reason: "INTERNSHIP_NOT_OWNER",
+            }),
+          "internship.service.deleteInternshipService",
+        );
         throw new ApiError(
           403,
           "You are not authorized to delete this internship.",

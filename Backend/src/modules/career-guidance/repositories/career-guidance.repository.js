@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Razorpay from "razorpay";
 
 import env from "../../../config/env.config.js";
@@ -84,6 +85,75 @@ const getMyBooking = async (candidateId) => {
   return await CareerGuidance.findOne({ candidateId });
 };
 
+const countPaidEnrollmentsInYear = async (year) => {
+  const yearStart = new Date(year, 0, 1);
+  const yearEnd = new Date(year + 1, 0, 1);
+  return await CareerGuidance.countDocuments({
+    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    paymentDate: { $gte: yearStart, $lt: yearEnd },
+  });
+};
+
+const formatEnrollmentId = (year, sequence) =>
+  `SE-${year}-${String(sequence).padStart(2, "0")}`;
+
+const resolveEnrollmentYear = (booking) => {
+  const rawDate = booking?.paymentDate || booking?.createdAt;
+  const parsed = rawDate ? new Date(rawDate) : null;
+  return parsed && !Number.isNaN(parsed.getTime())
+    ? parsed.getFullYear()
+    : new Date().getFullYear();
+};
+
+const ensureEnrollmentId = async (booking) => {
+  if (!booking?._id) return null;
+  if (String(booking.enrollmentId || "").trim()) {
+    return String(booking.enrollmentId).trim();
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return null;
+  }
+
+  const year = resolveEnrollmentYear(booking);
+  const yearStart = new Date(year, 0, 1);
+  const yearEnd = new Date(year + 1, 0, 1);
+
+  const paidBookings = await CareerGuidance.find({
+    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    $or: [
+      { paymentDate: { $gte: yearStart, $lt: yearEnd } },
+      { paymentDate: null, createdAt: { $gte: yearStart, $lt: yearEnd } },
+    ],
+  })
+    .select("_id enrollmentId paymentDate createdAt")
+    .lean();
+
+  paidBookings.sort((a, b) => {
+    const timeA = new Date(a.paymentDate || a.createdAt || 0).getTime();
+    const timeB = new Date(b.paymentDate || b.createdAt || 0).getTime();
+    if (timeA !== timeB) return timeA - timeB;
+    return String(a._id).localeCompare(String(b._id));
+  });
+
+  let seq = 0;
+  let resolvedId = null;
+  for (const item of paidBookings) {
+    seq += 1;
+    const idForItem = String(item.enrollmentId || "").trim() || formatEnrollmentId(year, seq);
+    if (!item.enrollmentId) {
+      await CareerGuidance.updateOne(
+        { _id: item._id, enrollmentId: null },
+        { $set: { enrollmentId: idForItem } },
+      );
+    }
+    if (String(item._id) === String(booking._id)) {
+      resolvedId = idForItem;
+    }
+  }
+
+  return resolvedId || formatEnrollmentId(year, paidBookings.length + 1);
+};
+
 const addTicket = async (consultationId, ticket) => {
   return await CareerGuidance.findOneAndUpdate(
     {
@@ -156,6 +226,8 @@ export default {
   getBookingStatus,
   getBookingTimeline,
   getMyBooking,
+  countPaidEnrollmentsInYear,
+  ensureEnrollmentId,
   addTicket,
   updateBookingStatus,
   getDashboardStatistics,

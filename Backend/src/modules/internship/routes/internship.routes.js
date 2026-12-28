@@ -1,6 +1,6 @@
 import { Router } from "express";
 
-import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../../../middlewares/auth.middleware.js";
 import {
   recruiterOnly,
   recruiterOrAdmin,
@@ -496,6 +496,6 @@ router.delete(
  *       404:
  *         description: Internship not found
  */
-router.get("/:id", publicLimit, validateInternshipParams, getPublicInternshipByIdController);
+router.get("/:id", publicLimit, optionalAuthMiddleware, validateInternshipParams, getPublicInternshipByIdController);
 
 export default router;

@@ -60,6 +60,16 @@ const optionalSalarySchema = (fieldName) =>
     z.coerce.number().finite().min(0, `${fieldName} cannot be negative`).optional(),
   );
 
+const optionalLocationStateSchema = z.preprocess(
+  emptyStringToUndefined,
+  z
+    .string()
+    .trim()
+    .min(1, "State cannot be empty")
+    .max(100, "State cannot exceed 100 characters")
+    .optional(),
+);
+
 
 /* -------------------------------------------------------------------------- */
 /*                               Params Schema                                */
@@ -98,10 +108,6 @@ const buildJobQueryBaseObject = (maxLimit = 50) =>
       z.enum(Object.values(JOB_WORK_MODES)).optional(),
     ),
 
-    department: optionalFilterSchema("Department"),
-
-    category: optionalFilterSchema("Category"),
-
     location: optionalFilterSchema("Location"),
 
     experience: optionalFilterSchema("Experience"),
@@ -129,8 +135,6 @@ const RECRUITER_JOB_QUERY_KEYS = new Set([
   "limit",
   "search",
   "workMode",
-  "department",
-  "category",
   "location",
   "experience",
   "minSalary",
@@ -212,23 +216,7 @@ const baseJobObject = z.object({
       .max(120, "Job title cannot exceed 120 characters"),
   ),
 
-  department: z.preprocess(
-    emptyStringToUndefined,
-    z
-      .string()
-      .trim()
-      .min(1, "Department is required")
-      .max(100, "Department cannot exceed 100 characters"),
-  ),
 
-  category: z.preprocess(
-    emptyStringToUndefined,
-    z
-      .string()
-      .trim()
-      .min(1, "Category is required")
-      .max(100, "Category cannot exceed 100 characters"),
-  ),
   workMode: z.preprocess(
     normalizeWorkMode,
     z.enum(Object.values(JOB_WORK_MODES), {
@@ -252,14 +240,7 @@ const baseJobObject = z.object({
         .min(1, "City is required")
         .max(100, "City cannot exceed 100 characters"),
     ),
-    state: z.preprocess(
-      emptyStringToUndefined,
-      z
-        .string()
-        .trim()
-        .min(1, "State is required")
-        .max(100, "State cannot exceed 100 characters"),
-    ),
+    state: optionalLocationStateSchema,
     country: z.preprocess(
       emptyStringToUndefined,
       z
@@ -362,7 +343,7 @@ const draftJobObject = baseJobObject
     location: z
       .object({
         city: z.string().trim().max(100).optional(),
-        state: z.string().trim().max(100).optional(),
+        state: optionalLocationStateSchema,
         country: z.string().trim().max(100).optional(),
       })
       .optional(),

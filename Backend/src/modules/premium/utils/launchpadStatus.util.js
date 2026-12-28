@@ -59,11 +59,12 @@ export const buildLaunchpadStatus = ({
   const registered = Boolean(payment || enrollment);
   const rejected =
     application?.reviewStatus === "REJECTED" || enrollment?.status === "REJECTED";
+  const onboarded = enrollment?.status === "ONBOARDED";
+  const completed = enrollment?.status === "COMPLETED" || onboarded;
   const approved =
     application?.reviewStatus === "ACCEPTED" ||
     enrollment?.status === "ONGOING" ||
-    enrollment?.status === "COMPLETED";
-  const completed = enrollment?.status === "COMPLETED";
+    completed;
   const rawReason = rejected
     ? enrollment?.rejectionReason || application?.rejectionReason
     : "";
@@ -72,6 +73,7 @@ export const buildLaunchpadStatus = ({
   // Same wording the admin sees in the enrollments table.
   let status = { code: "PENDING", label: "Not Approved" };
   if (rejected) status = { code: "REJECTED", label: "Rejected" };
+  else if (onboarded) status = { code: "ONBOARDED", label: "Onboarded" };
   else if (completed) status = { code: "COMPLETED", label: "Payment Completed" };
   else if (approved) status = { code: "ONGOING", label: "Approved/Payment Due" };
 

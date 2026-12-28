@@ -71,6 +71,18 @@ const candidateSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+
+    adminFeedback: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 2000,
+    },
+
+    adminFeedbackUpdatedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

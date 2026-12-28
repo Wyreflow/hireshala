@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 import ApiError from "../../../utils/apiError.util.js";
 import logger from "../../../config/logger.config.js";
 import { ROLES } from "../../../constants/roles.constant.js";
+import {
+  detectOwnershipViolation,
+  detectRbacViolation,
+} from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 import Company, { COMPANY_VERIFICATION_STATUS } from "../models/company.model.js";
 import {
@@ -9,6 +14,11 @@ import {
   validateWebsiteLogoPayload,
 } from "../utils/websiteLogo.validation.js";
 import { calculateCompanyCompletion } from "../../recruiter/helper/profileCompletion.helper.js";
+import {
+  normalizeEmailValue,
+  resolveRecruiterCompanyEmail,
+  resolveUserLoginEmail,
+} from "../../recruiter/helper/recruiterEmail.helper.js";
 import { escapeRegExp } from "../../../utils/regex.util.js";
 import {
   CACHE_KEYS,
@@ -177,6 +187,19 @@ const validateCompanyOwner = (company, recruiterId) => {
     company.createdBy.toString() !== recruiterId.toString() ||
     company.createdByModel !== "Recruiter"
   ) {
+    void Promise.resolve(
+      detectOwnershipViolation({
+        user: { id: recruiterId, role: ROLES.RECRUITER },
+        resourceType: "COMPANY",
+        resourceId: company._id,
+        ownerExists: Boolean(company.createdBy),
+        isCrossTenant: Boolean(company.createdBy && company.createdByModel === "Recruiter"),
+        actorTenantId: recruiterId,
+        targetTenantId: company.createdBy,
+        decisionSource: "company.service.validateCompanyOwner",
+        reason: "COMPANY_NOT_OWNER",
+      }),
+    ).catch(() => {});
     throw new ApiError(403, "You are not authorized to access this company.");
   }
 };
@@ -487,15 +510,30 @@ const findViewingRecruiter = async (recruiterIdOrUserId) => {
   let rec = await Recruiter.findOne({
     userId: new mongoose.Types.ObjectId(recruiterIdOrUserId),
   })
-    .select("_id accountStatus isManagedHiringHr isAdminManaged managedHiringHrId")
+    .select(
+      "_id userId personalEmail companyEmail corporateEmail accountStatus isManagedHiringHr isAdminManaged managedHiringHrId",
+    )
     .lean();
 
   if (!rec) {
     rec = await Recruiter.findById(recruiterIdOrUserId)
-      .select("_id accountStatus isManagedHiringHr isAdminManaged managedHiringHrId")
+      .select(
+        "_id userId personalEmail companyEmail corporateEmail accountStatus isManagedHiringHr isAdminManaged managedHiringHrId",
+      )
       .lean();
   }
   return rec;
+};
+
+const resolveAuthoritativeCompanyEmail = async (
+  recruiter,
+  authenticatedEmail = null,
+) => {
+  const loginEmail = await resolveUserLoginEmail(recruiter, authenticatedEmail);
+  return resolveRecruiterCompanyEmail({
+    recruiter,
+    authenticatedEmail: loginEmail,
+  });
 };
 
 /*
@@ -622,7 +660,11 @@ const resubmitRejectedRecruiterIfNeeded = async (recruiter) => {
   });
 };
 
-export const createCompanyService = async (companyData, recruiterId) => {
+export const createCompanyService = async (
+  companyData,
+  recruiterId,
+  authenticatedEmail = null,
+) => {
   try {
     const Recruiter = (await import("../../recruiter/models/recruiter.model.js")).default;
     const isObjId = mongoose.Types.ObjectId.isValid(recruiterId);
@@ -651,13 +693,32 @@ export const createCompanyService = async (companyData, recruiterId) => {
       payload.officialEmail ||
         payload.contactNumber ||
         payload.fullAddress ||
-        payload.headquartersLocation
+        payload.headquartersLocation ||
+        payload.companySize ||
+        payload.website ||
+        payload.companyDescription ||
+        payload.whatsappNumber ||
+        payload.cinNumber ||
+        payload.registrationNumber ||
+        payload.yearFounded ||
+        payload.linkedin ||
+        payload.instagram
     );
     if (payload.companyId && !hasCompanyFormDetails) {
       const selectedCompany = await getVerifiedSelectedCompany(payload);
       await linkRecruiterToCompany(Recruiter, recruiter._id, selectedCompany);
       await resubmitRejectedRecruiterIfNeeded(recruiter);
       return formatCompanyDetails(selectedCompany);
+    }
+
+    const authoritativeEmail = await resolveAuthoritativeCompanyEmail(
+      recruiter,
+      authenticatedEmail,
+    );
+    if (authoritativeEmail) {
+      payload.officialEmail = authoritativeEmail;
+      delete payload.contactEmail;
+      delete payload.workEmail;
     }
 
     // Option A: Each unapproved recruiter manages their own PENDING company submission
@@ -726,22 +787,22 @@ export const createCompanyService = async (companyData, recruiterId) => {
   }
 };
 
-export const getMyCompanyService = async (recruiterId) => {
+export const getMyCompanyService = async (
+  recruiterId,
+  authenticatedEmail = null,
+) => {
   const company = await findCompanyByRecruiterId(recruiterId);
   if (!company) return null;
 
   const recruiter = await findViewingRecruiter(recruiterId);
-  if (
-    recruiter &&
-    !isCompanyLockedForRecruiter(recruiter) &&
-    !isManagedPremiumRecruiter(recruiter)
-  ) {
+  if (recruiter && !isManagedPremiumRecruiter(recruiter)) {
     const isCreator = isCompanyCreator(company, recruiter);
     const isOwnedByAnotherRecruiter =
       company.createdByModel === "Recruiter" &&
       Boolean(company.createdBy) &&
       String(company.createdBy) !== String(recruiter._id);
     const isSharedVerified =
+      !isCompanyLockedForRecruiter(recruiter) &&
       String(company.verificationStatus || "").toLowerCase() === "verified" &&
       !isCreator;
 
@@ -750,8 +811,23 @@ export const getMyCompanyService = async (recruiterId) => {
     }
   }
 
+  const formatted = formatCompanyDetails(company);
+  const authoritativeEmail = await resolveAuthoritativeCompanyEmail(
+    recruiter,
+    authenticatedEmail,
+  );
+  const resolvedOfficialEmail =
+    authoritativeEmail || normalizeEmailValue(formatted?.officialEmail);
+
   return {
-    ...formatCompanyDetails(company),
+    ...formatted,
+    ...(resolvedOfficialEmail
+      ? {
+          officialEmail: resolvedOfficialEmail,
+          contactEmail: resolvedOfficialEmail,
+          workEmail: resolvedOfficialEmail,
+        }
+      : {}),
     isCompanyLocked: isCompanyLockedForRecruiter(recruiter),
     lockedFields: getLockedCompanyFields(company, recruiter),
   };
@@ -803,6 +879,7 @@ export const updateCompanyService = async (
   companyId,
   recruiterId,
   updateData,
+  authenticatedEmail = null,
 ) => {
   try {
     const company = await getCompanyOrThrow(companyId);
@@ -832,6 +909,21 @@ export const updateCompanyService = async (
       String(company.createdBy) === String(resolvedRecruiterId);
 
     if (!isOwner) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: { id: resolvedRecruiterId, role: ROLES.RECRUITER },
+            resourceType: "COMPANY",
+            resourceId: company._id,
+            ownerExists: Boolean(company.createdBy),
+            isCrossTenant: Boolean(company.createdBy && company.createdByModel === "Recruiter"),
+            actorTenantId: resolvedRecruiterId,
+            targetTenantId: company.createdBy,
+            decisionSource: "company.service.updateCompanyByRecruiter",
+            reason: "COMPANY_NOT_OWNER",
+          }),
+        "company.service.updateCompanyByRecruiter.owner",
+      );
       throw new ApiError(403, "You are not authorized to access this company.");
     }
 
@@ -839,6 +931,18 @@ export const updateCompanyService = async (
       PROTECTED_COMPANY_FIELDS.includes(key),
     );
     if (attemptedProtectedField) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user: { id: resolvedRecruiterId, role: ROLES.RECRUITER },
+            requiredRole: ROLES.ADMIN,
+            requiredModule: "industry-partner-management",
+            requiredAction: "edit",
+            decisionSource: "company.service.updateCompanyByRecruiter",
+            reason: "COMPANY_PROTECTED_FIELD",
+          }),
+        "company.service.updateCompanyByRecruiter.protectedField",
+      );
       throw new ApiError(
         403,
         "Recruiters cannot modify company verification or public visibility settings.",
@@ -850,6 +954,13 @@ export const updateCompanyService = async (
     const allowedUpdate = await resolveCompanyPayloadLogos(
       pickKeys(normalizedUpdate, RECRUITER_CREATABLE_COMPANY_FIELDS)
     );
+    const authoritativeEmail = await resolveAuthoritativeCompanyEmail(
+      recruiter,
+      authenticatedEmail,
+    );
+    if (authoritativeEmail) {
+      allowedUpdate.officialEmail = authoritativeEmail;
+    }
 
     /*
      * Ownership verify hone ke baad allowlisted profile update.
@@ -1128,6 +1239,17 @@ export const deleteCompanyService = async (companyId, userOrRole) => {
     const role = typeof userOrRole === "object" ? userOrRole?.role : null;
     const userId = typeof userOrRole === "object" ? userOrRole?.id || userOrRole?._id : userOrRole;
     if (role && String(role).toLowerCase() !== ROLES.ADMIN) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user: { id: userId, role },
+            requiredRole: ROLES.ADMIN,
+            requiredModule: "industry-partner-management",
+            requiredAction: "delete",
+            decisionSource: "company.service.deletePendingCompany",
+          }),
+        "company.service.deletePendingCompany",
+      );
       throw new ApiError(403, "Only admin can perform this action.");
     }
 

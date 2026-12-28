@@ -137,3 +137,21 @@ test("refreshTokenController sets fresh cookies and omits refreshToken from JSON
   assert.equal(res.jsonBody.data.accessToken, "fresh-access-token");
   assert.equal(res.jsonBody.data.refreshToken, undefined);
 });
+
+test("refreshTokenController rolls persistent student cookies without exposing session metadata", async () => {
+  mockRefreshImpl = async () => ({
+    accessToken: "fresh-access-token",
+    refreshToken: "fresh-refresh-token",
+    persistentSession: true,
+  });
+
+  const req = { cookies: { refreshToken: "valid-refresh-token" }, body: {} };
+  const res = createMockRes();
+  const { err } = await invokeController(req, res);
+
+  assert.equal(err, null);
+  assert.equal(res.setCookies[1].name, "refreshToken");
+  assert.equal(res.setCookies[1].options.maxAge, 400 * 24 * 60 * 60 * 1000);
+  assert.equal(res.jsonBody.data.persistentSession, undefined);
+  assert.equal(res.jsonBody.data.refreshToken, undefined);
+});

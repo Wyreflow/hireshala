@@ -13,6 +13,9 @@ const { default: PricingModel } = await import(
 const { seedPricingModels, DEFAULT_LAUNCHPAD_PROFILES } = await import(
   "../src/modules/admin/content-management/helpers/seed-pricing.helper.js"
 );
+const { default: InternshipEnrollment } = await import(
+  "../src/modules/admin/enrollment-management/models/internship-enrollment.model.js"
+);
 
 const validate = (body) =>
   new Promise((resolve) => {
@@ -43,8 +46,16 @@ test("a profile with no name is refused", async () => {
   assert.ok(error, "an empty profile name must not be accepted");
 });
 
-test("a profile description over 1000 characters is refused", async () => {
-  const { error } = await validate({ profiles: [{ profileName: "Data", description: "x".repeat(1001) }] });
+test("a profile description up to 1500 characters is accepted and over 1500 is refused", async () => {
+  const { error: okError, req } = await validate({
+    profiles: [{ profileName: "Data", description: "x".repeat(1500) }],
+  });
+  assert.equal(okError, undefined);
+  assert.equal(req.validatedBody.profiles[0].description.length, 1500);
+
+  const { error } = await validate({
+    profiles: [{ profileName: "Data", description: "x".repeat(1501) }],
+  });
 
   assert.ok(error);
 });
@@ -64,6 +75,7 @@ test("startup fills profiles only on a Launchpad record that never had any", asy
     insertMany: PricingModel.insertMany,
     updateOne: PricingModel.updateOne,
   };
+  const origEnrollmentUpdateMany = InternshipEnrollment.updateMany;
 
   PricingModel.countDocuments = async () => 1;
   PricingModel.find = () => ({
@@ -78,11 +90,13 @@ test("startup fills profiles only on a Launchpad record that never had any", asy
   PricingModel.updateOne = async (filter, update) => {
     calls.push({ filter, update });
   };
+  InternshipEnrollment.updateMany = async () => ({ modifiedCount: 0 });
 
   try {
     await seedPricingModels();
   } finally {
     Object.assign(PricingModel, originals);
+    InternshipEnrollment.updateMany = origEnrollmentUpdateMany;
   }
 
   const profileFill = calls.find((call) => call.update.$set.profiles);
@@ -100,6 +114,7 @@ test("startup adds a description to a default profile that has none, and never o
     insertMany: PricingModel.insertMany,
     updateOne: PricingModel.updateOne,
   };
+  const origEnrollmentUpdateMany = InternshipEnrollment.updateMany;
 
   PricingModel.countDocuments = async () => 1;
   PricingModel.find = () => ({ select: () => ({ lean: async () => [] }) });
@@ -107,11 +122,13 @@ test("startup adds a description to a default profile that has none, and never o
   PricingModel.updateOne = async (filter, update, options) => {
     calls.push({ filter, update, options });
   };
+  InternshipEnrollment.updateMany = async () => ({ modifiedCount: 0 });
 
   try {
     await seedPricingModels();
   } finally {
     Object.assign(PricingModel, originals);
+    InternshipEnrollment.updateMany = origEnrollmentUpdateMany;
   }
 
   const fills = calls.filter((call) => call.update.$set["profiles.$[p].description"]);

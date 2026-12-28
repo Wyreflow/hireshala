@@ -22,8 +22,14 @@ import { generateJobId } from "../utils/jobId.util.js";
 import ApiError from "../../../utils/apiError.util.js";
 
 import { ROLES } from "../../../constants/roles.constant.js";
+import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 
 import Job, { JOB_POSTED_BY_TYPES, JOB_STATUS } from "../models/job.model.js";
+import {
+  detectOwnershipViolation,
+  detectRbacViolation,
+} from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 import {
   isManagedHiringRecruiter,
   enforceManagedHiringHrAccess,
@@ -70,14 +76,19 @@ export const getPublicJobsService = async (filters = {}) => {
 
 // ========== getPublicJobById ========== //
 
-export const getPublicJobByIdService = async (jobId) => {
+export const getPublicJobByIdService = async (jobId, viewerReq = null) => {
   const job = await findPublicJobById(jobId);
 
   if (!job) {
     throw new ApiError(404, "Job opportunity not found.");
   }
 
-  updateView(jobId);
+  void recordUniqueOpportunityView({
+    targetType: "JOB",
+    targetId: job._id || jobId,
+    req: viewerReq,
+    incrementFn: updateView,
+  });
 
   return job;
 };
@@ -360,6 +371,18 @@ async function validateJobStatusUpdate(
     !isAdminManaged &&
     (newStatus === JOB_STATUS.PUBLISHED || newStatus === JOB_STATUS.REJECTED)
   ) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRbacViolation({
+          user: { id: recruiter?.userId, role: ROLES.RECRUITER },
+          requiredRole: ROLES.ADMIN,
+          requiredModule: "job-posted-list",
+          requiredAction: "edit",
+          decisionSource: "job.service.validateJobTransition",
+          reason: "NON_ADMIN_PUBLISH_OR_REJECT",
+        }),
+      "job.service.validateJobTransition",
+    );
     throw new ApiError(403, "Only admin can update this status.");
   }
 
@@ -399,6 +422,21 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
 
     // Check recruiter owns the job
     if (job.recruiterId.toString() !== recruiterId.toString()) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user,
+            resourceType: "JOB",
+            resourceId: job._id || jobId,
+            ownerExists: Boolean(job.recruiterId),
+            isCrossTenant: Boolean(job.recruiterId),
+            actorTenantId: recruiterId,
+            targetTenantId: job.recruiterId,
+            decisionSource: "job.service.updateJobService",
+            reason: "JOB_NOT_OWNER",
+          }),
+        "job.service.updateJobService",
+      );
       throw new ApiError(403, "You are not authorized to update this job.");
     }
 
@@ -546,6 +584,21 @@ export const deleteJobService = async (jobId, userId) => {
   const isOwner = jobRecruiterId && jobRecruiterId === recruiter._id.toString();
 
   if (!isOwner) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOwnershipViolation({
+          user: { id: userId, role: ROLES.RECRUITER },
+          resourceType: "JOB",
+          resourceId: job._id || jobId,
+          ownerExists: Boolean(jobRecruiterId),
+          isCrossTenant: Boolean(jobRecruiterId),
+          actorTenantId: recruiter._id,
+          targetTenantId: jobRecruiterId,
+          decisionSource: "job.service.deleteJobService",
+          reason: "JOB_NOT_OWNER",
+        }),
+      "job.service.deleteJobService",
+    );
     throw new ApiError(403, "You are not the owner of this job");
   }
 

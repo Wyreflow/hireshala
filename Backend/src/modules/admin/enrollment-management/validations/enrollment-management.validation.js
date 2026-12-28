@@ -16,6 +16,7 @@ const paginationSchema = {
 export const ENROLLMENT_STATUSES = [
   "PENDING",
   "SELECTED",
+  "REJECTED",
   "REFUND",
   "ONGOING",
   "RUNNING",
@@ -49,6 +50,7 @@ export const getEnrollmentsQuerySchema = z.object({
     .transform((val) => {
       const normalized = val.trim().toUpperCase();
       if (normalized.includes("SELECTED")) return "SELECTED";
+      if (normalized.includes("REJECTED")) return "REJECTED";
       if (normalized.includes("REFUND")) return "REFUND";
       if (normalized.includes("ONGOING")) return "ONGOING";
       if (normalized.includes("RUNNING")) return "RUNNING";
@@ -155,22 +157,67 @@ export const validateRefundsQuery = parseRequestPart(getRefundsQuerySchema, "que
 export const validateRefundStatusUpdate = parseRequestPart(updateRefundStatusSchema, "body");
 
 // Schema for updating enrollment status
-export const updateEnrollmentStatusSchema = z.object({
-  status: z.enum([
-    "PENDING",
-    "SELECTED",
-    "REFUND",
-    "ONGOING",
-    "RUNNING",
-    "COMPLETED",
-    "pending",
-    "selected",
-    "refund",
-    "ongoing",
-    "running",
-    "completed",
-  ]).transform((val) => val.toUpperCase()),
-});
+export const updateEnrollmentStatusSchema = z
+  .object({
+    status: z
+      .enum([
+        "PENDING",
+        "SELECTED",
+        "REJECTED",
+        "REFUND",
+        "ONGOING",
+        "RUNNING",
+        "COMPLETED",
+        "pending",
+        "selected",
+        "rejected",
+        "refund",
+        "ongoing",
+        "running",
+        "completed",
+      ])
+      .transform((val) => val.toUpperCase()),
+    internshipStartDate: z.string().trim().optional(),
+    internshipEndDate: z.string().trim().optional(),
+    refundMode: z.string().trim().max(100).optional(),
+    refundDate: z.string().trim().optional(),
+    transactionId: z.string().trim().max(150).optional(),
+    refundNotes: z.string().trim().max(1000).optional(),
+    feedbackNotes: z.string().trim().max(2000).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === "ONGOING" || data.status === "RUNNING") {
+      if (!data.internshipStartDate) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["internshipStartDate"],
+          message: "Internship start date is required for ongoing status.",
+        });
+      }
+      if (!data.internshipEndDate) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["internshipEndDate"],
+          message: "Internship end date is required for ongoing status.",
+        });
+      }
+      if (data.internshipStartDate && data.internshipEndDate) {
+        const start = new Date(data.internshipStartDate);
+        const end = new Date(data.internshipEndDate);
+        if (
+          !Number.isNaN(start.getTime()) &&
+          !Number.isNaN(end.getTime()) &&
+          end < start
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["internshipEndDate"],
+            message: "Internship end date cannot be before start date.",
+          });
+        }
+      }
+    }
+  });
 export const validateUpdateEnrollmentStatus = parseRequestPart(updateEnrollmentStatusSchema, "body");
 
 // Schema for enrollment reconciliation

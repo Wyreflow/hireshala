@@ -1,0 +1,165 @@
+import {
+  SECURITY_CATEGORIES,
+  SECURITY_SEVERITIES,
+} from "./security.constants.js";
+
+export const AUTH_DETECTION_WINDOW_SECONDS = 15 * 60; // 15 minutes
+export const OTP_BURST_WINDOW_SECONDS = 60; // 1 minute automation window
+export const CONCURRENT_REFRESH_GRACE_SECONDS = 10; // multi-tab concurrent refresh grace
+export const DETECTION_DEDUP_COOLDOWN_SECONDS = 5 * 60; // 5 minutes per rule/key
+
+export const AUTH_DETECTION_THRESHOLDS = Object.freeze({
+  // Brute-force login
+  LOGIN_ACCOUNT_FAIL_MEDIUM: 5,
+  LOGIN_ACCOUNT_FAIL_HIGH: 10,
+  LOGIN_IP_FAIL_MEDIUM: 10,
+  LOGIN_IP_FAIL_HIGH: 20,
+  LOGIN_DISTRIBUTED_DISTINCT_IPS: 4,
+  LOGIN_SPRAY_DISTINCT_ACCOUNTS: 5,
+  LOGIN_SUCCESS_AFTER_FAILURES: 4,
+
+  // OTP abuse
+  OTP_VERIFY_FAIL_MEDIUM: 3,
+  OTP_VERIFY_FAIL_HIGH: 5,
+  OTP_EXPIRED_ATTEMPT_MEDIUM: 3,
+  OTP_SEND_EXCESSIVE_MEDIUM: 4,
+  OTP_COOLDOWN_ABUSE_MEDIUM: 2,
+  OTP_SOURCE_SPRAY_DISTINCT_CONTACTS: 4,
+  OTP_AUTOMATION_BURST_COUNT: 6,
+
+  // JWT & refresh-token replay / revoked access
+  INVALID_JWT_BURST_MEDIUM: 5,
+  EXPIRED_REFRESH_LOOP_LOW: 8,
+  REVOKED_SESSION_ACCESS_MEDIUM: 2,
+  REVOKED_SESSION_ACCESS_HIGH: 5,
+  REVOKED_REFRESH_REUSE_MEDIUM: 1,
+});
+
+export const AUTH_DETECTION_REDIS_KEYS = Object.freeze({
+  LOGIN_ACCT_FAIL: "sec:detect:login:acct_fail",
+  LOGIN_IP_FAIL: "sec:detect:login:ip_fail",
+  LOGIN_ACCT_IPS: "sec:detect:login:acct_ips",
+  LOGIN_IP_ACCTS: "sec:detect:login:ip_accts",
+
+  OTP_VERIFY_FAIL: "sec:detect:otp:verify_fail",
+  OTP_EXPIRED_FAIL: "sec:detect:otp:expired_fail",
+  OTP_SEND_COUNT: "sec:detect:otp:send_count",
+  OTP_COOLDOWN_ABUSE: "sec:detect:otp:cooldown_abuse",
+  OTP_IP_CONTACTS: "sec:detect:otp:ip_contacts",
+  OTP_AUTOMATION_BURST: "sec:detect:otp:auto_burst",
+
+  REFRESH_GRACE: "sec:detect:rt_grace",
+  INVALID_JWT_IP: "sec:detect:jwt:invalid_ip",
+  EXPIRED_REFRESH_IP: "sec:detect:jwt:exp_rt_ip",
+  REVOKED_ACCESS_USER: "sec:detect:sess:revoked_access",
+  REVOKED_REFRESH_USER: "sec:detect:sess:revoked_rt",
+
+  DEDUP_COOLDOWN: "sec:detect:dedup",
+});
+
+export const AUTH_DETECTION_RULES = Object.freeze({
+  LOGIN_ACCOUNT_BRUTE_FORCE: {
+    ruleId: "RULE_AUTH_ACCOUNT_BRUTE_FORCE",
+    category: SECURITY_CATEGORIES.AUTH,
+    eventType: "AUTH_LOGIN_ACCOUNT_BRUTE_FORCE",
+    defaultSeverity: SECURITY_SEVERITIES.MEDIUM,
+  },
+  LOGIN_SOURCE_BRUTE_FORCE: {
+    ruleId: "RULE_AUTH_SOURCE_BRUTE_FORCE",
+    category: SECURITY_CATEGORIES.AUTH,
+    eventType: "AUTH_LOGIN_SOURCE_BRUTE_FORCE",
+    defaultSeverity: SECURITY_SEVERITIES.MEDIUM,
+  },
+  LOGIN_DISTRIBUTED_TARGETING: {
+    ruleId: "RULE_AUTH_DISTRIBUTED_TARGETING",
+    category: SECURITY_CATEGORIES.AUTH,
+    eventType: "AUTH_DISTRIBUTED_TARGETING",
+    defaultSeverity: SECURITY_SEVERITIES.HIGH,
+  },
+  LOGIN_PASSWORD_SPRAY: {
+    ruleId: "RULE_AUTH_PASSWORD_SPRAY",
+    category: SECURITY_CATEGORIES.AUTH,
+    eventType: "AUTH_PASSWORD_SPRAY",
+    defaultSeverity: SECURITY_SEVERITIES.HIGH,
+  },
+  LOGIN_SUCCESS_AFTER_FAILURES: {
+    ruleId: "RULE_AUTH_SUCCESS_AFTER_FAILURES",
+    category: SECURITY_CATEGORIES.AUTH,
+    eventType: "AUTH_SUCCESS_AFTER_BRUTE_FORCE",
+    defaultSeverity: SECURITY_SEVERITIES.HIGH,
+  },
+
+  OTP_VERIFY_FAIL_BURST: {
+    ruleId: "RULE_OTP_VERIFY_FAIL_BURST",
+    category: SECURITY_CATEGORIES.OTP,
+    eventType: "OTP_VERIFICATION_FAILED_BURST",
+    defaultSeverity: SECURITY_SEVERITIES.MEDIUM,
+  },
+  OTP_LOCKOUT_EXCEEDED: {
+    ruleId: "RULE_OTP_LOCKOUT_EXCEEDED",
+    category: SECURITY_CATEGORIES.OTP,
+    eventType: "OTP_LOCKOUT_EXCEEDED",
+    defaultSeverity: SECURITY_SEVERITIES.HIGH,
+  },
+  OTP_EXPIRED_ATTEMPTS: {
+    ruleId: "RULE_OTP_EXPIRED_ATTEMPTS",
+    category: SECURITY_CATEGORIES.OTP,
+    eventType: "OTP_EXPIRED_ATTEMPT_BURST",
+    defaultSeverity: SECURITY_SEVERITIES.LOW,
+  },
+  OTP_GENERATION_ABUSE: {
+    ruleId: "RULE_OTP_GENERATION_ABUSE",
+    category: SECURITY_CATEGORIES.OTP,
+    eventType: "OTP_GENERATION_ABUSE",
+    defaultSeverity: SECURITY_SEVERITIES.MEDIUM,
+  },
+  OTP_MULTI_CONTACT_ABUSE: {
+    ruleId: "RULE_OTP_MULTI_CONTACT_ABUSE",
+    category: SECURITY_CATEGORIES.OTP,
+    eventType: "OTP_MULTI_ACCOUNT_ABUSE",
+    defaultSeverity: SECURITY_SEVERITIES.HIGH,
+  },
+  OTP_AUTOMATION_BURST: {
+    ruleId: "RULE_OTP_AUTOMATION_BURST",
+    category: SECURITY_CATEGORIES.OTP,
+    eventType: "OTP_AUTOMATED_BRUTE_FORCE",
+    defaultSeverity: SECURITY_SEVERITIES.HIGH,
+  },
+
+  REFRESH_TOKEN_REPLAY: {
+    ruleId: "RULE_SESSION_REFRESH_REPLAY",
+    category: SECURITY_CATEGORIES.SESSION,
+    eventType: "SESSION_REFRESH_REPLAY_DETECTED",
+    defaultSeverity: SECURITY_SEVERITIES.CRITICAL,
+  },
+  CONCURRENT_REFRESH_RACE: {
+    ruleId: "RULE_SESSION_CONCURRENT_REFRESH_RACE",
+    category: SECURITY_CATEGORIES.SESSION,
+    eventType: "SESSION_CONCURRENT_REFRESH_RACE",
+    defaultSeverity: SECURITY_SEVERITIES.LOW,
+  },
+  REVOKED_REFRESH_REUSE: {
+    ruleId: "RULE_SESSION_REVOKED_REFRESH_REUSE",
+    category: SECURITY_CATEGORIES.SESSION,
+    eventType: "SESSION_REVOKED_REFRESH_REUSE",
+    defaultSeverity: SECURITY_SEVERITIES.HIGH,
+  },
+  REVOKED_SESSION_ACCESS: {
+    ruleId: "RULE_SESSION_REVOKED_ACCESS",
+    category: SECURITY_CATEGORIES.SESSION,
+    eventType: "SESSION_REVOKED_ACCESS_ATTEMPT",
+    defaultSeverity: SECURITY_SEVERITIES.MEDIUM,
+  },
+  INVALID_JWT_BURST: {
+    ruleId: "RULE_JWT_INVALID_SIGNATURE_BURST",
+    category: SECURITY_CATEGORIES.SESSION,
+    eventType: "SESSION_INVALID_JWT_BURST",
+    defaultSeverity: SECURITY_SEVERITIES.MEDIUM,
+  },
+  EXPIRED_REFRESH_LOOP: {
+    ruleId: "RULE_JWT_EXPIRED_REFRESH_LOOP",
+    category: SECURITY_CATEGORIES.SESSION,
+    eventType: "SESSION_EXPIRED_REFRESH_LOOP",
+    defaultSeverity: SECURITY_SEVERITIES.LOW,
+  },
+});

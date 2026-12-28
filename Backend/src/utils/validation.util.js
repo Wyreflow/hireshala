@@ -203,3 +203,40 @@ export const pickAllowedFields = (source = {}, allowedFields = []) => {
   }
   return sanitized;
 };
+
+export const RECRUITER_DESIGNATION_MIN_LENGTH = 2;
+export const RECRUITER_DESIGNATION_MAX_LENGTH = 100;
+export const RECRUITER_EMPLOYEE_ID_MAX_LENGTH = 50;
+export const RECRUITER_DESIGNATION_REGEX = /^[A-Za-z ]+$/;
+export const RECRUITER_EMPLOYEE_ID_REGEX = /^[A-Za-z0-9_/-]+$/;
+
+export const RECRUITER_DESIGNATION_ERROR_MESSAGE =
+  "Designation must contain only alphabets and spaces (2–100 characters).";
+export const RECRUITER_EMPLOYEE_ID_ERROR_MESSAGE =
+  "Employee ID must contain only letters, numbers, hyphens, underscores or forward slashes (maximum 50 characters).";
+
+export const optionalRecruiterDesignation = () =>
+  z
+    .string({ invalid_type_error: "Designation must be a string" })
+    .trim()
+    .refine(
+      (val) =>
+        val.length >= RECRUITER_DESIGNATION_MIN_LENGTH &&
+        val.length <= RECRUITER_DESIGNATION_MAX_LENGTH &&
+        RECRUITER_DESIGNATION_REGEX.test(val),
+      RECRUITER_DESIGNATION_ERROR_MESSAGE,
+    )
+    .optional();
+
+export const optionalRecruiterEmployeeId = () =>
+  z
+    .string({ invalid_type_error: "Employee ID must be a string" })
+    .trim()
+    .refine(
+      (val) =>
+        val === "" ||
+        (val.length <= RECRUITER_EMPLOYEE_ID_MAX_LENGTH &&
+          RECRUITER_EMPLOYEE_ID_REGEX.test(val)),
+      RECRUITER_EMPLOYEE_ID_ERROR_MESSAGE,
+    )
+    .optional();

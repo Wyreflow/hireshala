@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PREMIUM_BATCHES } from "../constants/premium.constants.js";
+import { isValidEmailSyntax } from "../../../utils/validation.util.js";
 
 export const createNeedHelpSchema = z.object({
   program: z.enum([
@@ -15,9 +16,11 @@ export const createNeedHelpSchema = z.object({
     .max(100, "Full name cannot exceed 100 characters"),
 
   email: z
-    .string()
+    .string({ required_error: "Email address is required" })
     .trim()
-    .email({ message: "Invalid email format" })
+    .min(1, "Email address is required")
+    .max(254, "Email address cannot exceed 254 characters")
+    .refine(isValidEmailSyntax, { message: "Invalid email format" })
     .transform((value) => value.toLowerCase()),
 
   whatsappNumber: z

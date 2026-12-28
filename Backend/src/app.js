@@ -12,7 +12,9 @@ import {
   corsSecurityOptions,
   protectCookieAuthenticatedRequests,
 } from "./middlewares/cors-security.middleware.js";
+import { requestContextMiddleware } from "./modules/security/utils/requestContext.util.js";
 import { rejectNoSqlOperators } from "./middlewares/noSqlInjection.middleware.js";
+import { passiveApplicationAttackInspectionMiddleware } from "./modules/security/services/applicationAttackDetection.service.js";
 import { globalApiRateLimiter } from "./middlewares/rateLimiter.middleware.js";
 
 import authRouter from "./modules/auth/index.js";
@@ -39,12 +41,11 @@ import careerGuidanceRoutes from "./modules/career-guidance/index.js";
 import paymentRoutes from "./modules/payment/index.js";
 import managedPaymentRoutes from "./modules/managed-payment/index.js";
 import jobEventRouter from "./modules/analytics/routes/jobEvents.routes.js";
+import analyticsRouter from "./modules/analytics/routes/analytics.routes.js";
 import managedHiringRoutes from "./modules/managedHiring/index.js";
 
 
 import { setupSwagger } from "./config/swagger.config.js";
-
-import "./cron/listingExpiry.cron.js";
 
 const app = express();
 
@@ -89,8 +90,10 @@ app.use(
 );
 
 app.use(cookieParser());
+app.use(requestContextMiddleware);
 app.use(rejectNoSqlOperators);
 app.use(protectCookieAuthenticatedRequests);
+app.use(passiveApplicationAttackInspectionMiddleware);
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 
 /* ===========================
@@ -173,6 +176,9 @@ app.use("/api/v1/interviews", interviewRouter);
 
 // Job Events (impressions, clicks, apply started, performance stats)
 app.use("/api/v1/job-events", jobEventRouter);
+
+// Analytics (pre-login public website visits)
+app.use("/api/v1/analytics", analyticsRouter);
 
 // Admin APIs
 app.use("/api/admin/managers", authMiddleware, allowAdminOrManager, managerRoutes);

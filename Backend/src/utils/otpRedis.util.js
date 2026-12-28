@@ -5,7 +5,7 @@ import { OTP_PURPOSE } from "../constants/otp.constant.js";
 const OTP_TTL = 5 * 60; // 5 minutes for other OTP purposes
 const REGISTER_OTP_TTL = 10 * 60; // 10 minutes for registration
 const FORGOT_PASSWORD_OTP_TTL = 10 * 60;
-export const OTP_RESEND_COOLDOWN_SECONDS = 60;
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const MAX_OTP_ATTEMPTS = 5;
 
 /**

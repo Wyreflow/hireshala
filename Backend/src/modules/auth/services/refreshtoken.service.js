@@ -14,6 +14,7 @@ import {
   getRefreshToken,
   storeRefreshToken,
   deleteRefreshToken,
+  isRefreshTokenRevoked,
 } from "../../../utils/refreshTokenRedis.util.js";
 
 import ROLES from "../../../constants/roles.constant.js";
@@ -25,6 +26,11 @@ import {
   getAccessBlockMessage,
   verifyRecruiterPortalExpiry,
 } from "../../admin/recruiter-management/services/recruiter-access.service.js";
+import {
+  detectRefreshTokenThreat,
+  recordRefreshRotationGrace,
+} from "../../security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 import Session from "../../admin/settings/models/session.model.js";
 
@@ -37,6 +43,7 @@ const handleAdminRefreshToken = async (
   user,
   refreshToken,
   decoded,
+  requestMeta = {},
 ) => {
   const sessionId = decoded.sessionId;
 
@@ -79,6 +86,17 @@ const handleAdminRefreshToken = async (
   }
 
   if (!session.isActive) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRefreshTokenThreat({
+          reason: "SESSION_INACTIVE_OR_REVOKED",
+          user,
+          session,
+          incomingToken: refreshToken,
+          requestMeta,
+        }),
+      "refreshTokenService.SESSION_INACTIVE_OR_REVOKED",
+    );
     throw new ApiError(
       401,
       "Session is inactive",
@@ -100,6 +118,18 @@ const handleAdminRefreshToken = async (
     .digest("hex");
 
   if (session.refreshTokenHash !== incomingTokenHash) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRefreshTokenThreat({
+          reason: "REPLAY_OR_MISMATCH",
+          user,
+          session,
+          scopeKey: `admin:${session._id}`,
+          incomingToken: refreshToken,
+          requestMeta,
+        }),
+      "refreshTokenService.ADMIN_REPLAY_OR_MISMATCH",
+    );
     throw new ApiError(
       401,
       "Invalid refresh token",
@@ -118,19 +148,59 @@ const handleAdminRefreshToken = async (
   session.lastActivityAt = new Date();
   await session.save();
 
+  await recordRefreshRotationGrace({
+    scopeKey: `admin:${session._id}`,
+    previousToken: refreshToken,
+    requestMeta,
+  });
+
   return {
     accessToken: newAccessToken,
     refreshToken: newRefreshToken,
+    persistentSession: false,
   };
 };
 
 /**
  * Verify regular user refresh token and generate new tokens.
  */
-const handleUserRefreshToken = async (user, refreshToken) => {
-  const storedRefreshToken = await getRefreshToken(
-    user._id.toString(),
+const handleUserRefreshToken = async (user, refreshToken, decoded, requestMeta = {}) => {
+  const userId = user._id.toString();
+  const persistentSession = [ROLES.STUDENT, ROLES.CANDIDATE].includes(
+    user.role,
   );
+  const storedRefreshToken = await getRefreshToken(userId);
+
+  if (persistentSession) {
+    if (await isRefreshTokenRevoked(userId, decoded?.iat)) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRefreshTokenThreat({
+            reason: "REVOKED_REFRESH_REUSE",
+            user,
+            incomingToken: refreshToken,
+            requestMeta,
+          }),
+        "refreshTokenService.REVOKED_REFRESH_REUSE",
+      );
+      throw new ApiError(
+        401,
+        "Refresh token expired or not found",
+        "REFRESH_TOKEN_INVALID",
+      );
+    }
+
+    const newAccessToken = generateAccessToken(user);
+    if (!storedRefreshToken || storedRefreshToken === refreshToken) {
+      await storeRefreshToken(userId, refreshToken, { persistent: true });
+    }
+
+    return {
+      accessToken: newAccessToken,
+      refreshToken,
+      persistentSession: true,
+    };
+  }
 
   if (!storedRefreshToken) {
     throw new ApiError(
@@ -141,7 +211,18 @@ const handleUserRefreshToken = async (user, refreshToken) => {
   }
 
   if (storedRefreshToken !== refreshToken) {
-    await deleteRefreshToken(user._id.toString());
+    dispatchPassiveTelemetry(
+      () =>
+        detectRefreshTokenThreat({
+          reason: "REPLAY_OR_MISMATCH",
+          user,
+          scopeKey: `user:${userId}`,
+          incomingToken: refreshToken,
+          requestMeta,
+        }),
+      "refreshTokenService.USER_REPLAY_OR_MISMATCH",
+    );
+    await deleteRefreshToken(userId);
     throw new ApiError(
       401,
       "Invalid refresh token",
@@ -152,18 +233,24 @@ const handleUserRefreshToken = async (user, refreshToken) => {
   const newAccessToken = generateAccessToken(user);
   const newRefreshToken = generateRefreshToken(user);
 
-  await storeRefreshToken(
-    user._id.toString(),
-    newRefreshToken,
-  );
+  await storeRefreshToken(userId, newRefreshToken, {
+    persistent: false,
+  });
+
+  await recordRefreshRotationGrace({
+    scopeKey: `user:${userId}`,
+    previousToken: refreshToken,
+    requestMeta,
+  });
 
   return {
     accessToken: newAccessToken,
     refreshToken: newRefreshToken,
+    persistentSession: false,
   };
 };
 
-export const refreshTokenService = async (refreshToken) => {
+export const refreshTokenService = async (refreshToken, requestMeta = {}) => {
   if (!refreshToken) {
     throw new ApiError(
       401,
@@ -177,12 +264,30 @@ export const refreshTokenService = async (refreshToken) => {
     decoded = verifyToken(refreshToken);
   } catch (error) {
     if (error.name === "TokenExpiredError") {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRefreshTokenThreat({
+            reason: "EXPIRED_REFRESH",
+            incomingToken: refreshToken,
+            requestMeta,
+          }),
+        "refreshTokenService.EXPIRED_REFRESH",
+      );
       throw new ApiError(
         401,
         "Refresh token expired",
         "REFRESH_TOKEN_EXPIRED",
       );
     }
+    dispatchPassiveTelemetry(
+      () =>
+        detectRefreshTokenThreat({
+          reason: "INVALID_REFRESH_JWT",
+          incomingToken: refreshToken,
+          requestMeta,
+        }),
+      "refreshTokenService.INVALID_REFRESH_JWT",
+    );
     throw new ApiError(
       401,
       "Invalid or expired refresh token",
@@ -238,6 +343,26 @@ export const refreshTokenService = async (refreshToken) => {
       throw error;
     }
   }
+  if (user.passwordChangedAt && decoded?.iat) {
+    const changedAtSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+    if (decoded.iat < changedAtSec) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRefreshTokenThreat({
+            reason: "PASSWORD_CHANGED",
+            user,
+            incomingToken: refreshToken,
+            requestMeta,
+          }),
+        "refreshTokenService.PASSWORD_CHANGED",
+      );
+      throw new ApiError(
+        401,
+        "Password was recently changed. Please log in again.",
+        "PASSWORD_CHANGED",
+      );
+    }
+  }
   if (
     user.role === ROLES.ADMIN ||
     user.role === ROLES.SUB_ADMIN
@@ -246,8 +371,9 @@ export const refreshTokenService = async (refreshToken) => {
       user,
       refreshToken,
       decoded,
+      requestMeta,
     );
   }
 
-  return handleUserRefreshToken(user, refreshToken);
+  return handleUserRefreshToken(user, refreshToken, decoded, requestMeta);
 };
