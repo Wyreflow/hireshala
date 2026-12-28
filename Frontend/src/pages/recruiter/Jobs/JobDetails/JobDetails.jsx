@@ -144,8 +144,6 @@ const buildJobData = (job) => {
     experience: job.experience || "",
     duration: job.internshipDuration || "",
     numberOfOpenings: job.numberOfOpenings || null,
-    category: job.category || "",
-    department: job.department || "",
   };
 };
 
