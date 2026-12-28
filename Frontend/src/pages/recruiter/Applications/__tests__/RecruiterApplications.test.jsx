@@ -788,5 +788,90 @@ describe("Recruiter Applications mapping & rendering", () => {
         );
       });
     });
+
+    it("renders Not Shortlisted only during initial screening stages and updates directly without confirmation modal", async () => {
+      getRecruiterApplicationStats.mockResolvedValue({
+        success: true,
+        data: { total: 5, applied: 2, shortlisted: 1, selected: 1 },
+      });
+      getRecruiterApplications.mockResolvedValue({
+        success: true,
+        data: {
+          applications: [
+            {
+              _id: "app-ns-1",
+              applicationType: "JOB",
+              status: "APPLIED",
+              candidateId: { _id: "u-ns-1", firstName: "Meera", lastName: "Nair", email: "meera@example.com" },
+              jobId: { _id: "j-ns-1", title: "QA Engineer" },
+            },
+            {
+              _id: "app-ns-2",
+              applicationType: "JOB",
+              status: "SHORTLISTED",
+              candidateId: { _id: "u-ns-2", firstName: "Arjun", lastName: "Verma", email: "arjun@example.com" },
+              jobId: { _id: "j-ns-2", title: "DevOps Engineer" },
+            },
+            {
+              _id: "app-ns-3",
+              applicationType: "JOB",
+              status: "INTERVIEW_SCHEDULED",
+              candidateId: { _id: "u-ns-3", firstName: "Sneha", lastName: "Iyer", email: "sneha@example.com" },
+              jobId: { _id: "j-ns-3", title: "Data Analyst" },
+            },
+            {
+              _id: "app-ns-4",
+              applicationType: "JOB",
+              status: "SELECTED",
+              candidateId: { _id: "u-ns-4", firstName: "Kunal", lastName: "Das", email: "kunal@example.com" },
+              jobId: { _id: "j-ns-4", title: "SDE" },
+            },
+            {
+              _id: "app-ns-5",
+              applicationType: "JOB",
+              status: "REJECTED",
+              candidateId: { _id: "u-ns-5", firstName: "Pooja", lastName: "Sen", email: "pooja@example.com" },
+              jobId: { _id: "j-ns-5", title: "UI Designer" },
+            },
+          ],
+          pagination: { page: 1, limit: 10, total: 5, totalPages: 1 },
+        },
+      });
+      updateRecruiterApplicationStatus.mockResolvedValue({
+        success: true,
+        data: { applicationId: "app-ns-1", status: "NOT_SHORTLISTED" },
+      });
+
+      render(
+        <MemoryRouter>
+          <Applications />
+        </MemoryRouter>
+      );
+
+      // Only the APPLIED row has the Not Shortlisted button; SHORTLISTED, INTERVIEW_SCHEDULED, SELECTED, REJECTED do not
+      const notShortlistedBtns = await screen.findAllByRole("button", {
+        name: /^Not Shortlisted$/i,
+      });
+      expect(notShortlistedBtns).toHaveLength(1);
+
+      const meeraRow = screen.getByText("Meera Nair").closest("tr");
+      expect(within(meeraRow).getByRole("button", { name: /^Not Shortlisted$/i })).toBeInTheDocument();
+
+      for (const hiddenName of ["Arjun Verma", "Sneha Iyer", "Kunal Das", "Pooja Sen"]) {
+        const row = screen.getByText(hiddenName).closest("tr");
+        expect(within(row).queryByRole("button", { name: /^Not Shortlisted$/i })).not.toBeInTheDocument();
+      }
+
+      fireEvent.click(notShortlistedBtns[0]);
+
+      // Must call backend directly without opening a confirmation modal
+      expect(screen.queryByRole("button", { name: /Yes,/i })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(updateRecruiterApplicationStatus).toHaveBeenCalledWith(
+          "app-ns-1",
+          "NOT_SHORTLISTED"
+        );
+      });
+    });
   });
 });
