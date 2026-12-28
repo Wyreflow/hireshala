@@ -14,10 +14,12 @@ const candidateTypeField = z.enum(["FRESHER", "EXPERIENCED", "BOTH"], {
   errorMap: () => ({ message: "Choose Fresher, Experienced or Both" }),
 });
 
+const DESCRIPTION_MAX_LENGTH = 1500;
+
 const createSchema = z.object({
   profileName: nameField,
   locationAndWorkmode: text("Location & workmode", 400).optional().default(""),
-  description: text("Description", 1000).optional().default(""),
+  description: text("Description", DESCRIPTION_MAX_LENGTH).optional().default(""),
   candidateType: candidateTypeField.optional().default("BOTH"),
 });
 
@@ -25,7 +27,7 @@ const updateSchema = z
   .object({
     profileName: text("Profile name", 150).min(1, "Profile name cannot be empty").optional(),
     locationAndWorkmode: text("Location & workmode", 400).optional(),
-    description: text("Description", 1000).optional(),
+    description: text("Description", DESCRIPTION_MAX_LENGTH).optional(),
     candidateType: candidateTypeField.optional(),
     isActive: z.boolean({ invalid_type_error: "isActive must be true or false" }).optional(),
   })
