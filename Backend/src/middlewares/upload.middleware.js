@@ -12,6 +12,7 @@ import {
   detectAllowedFileType,
   getCloudinaryResourceType,
 } from "../services/upload.service.js";
+import { detectSuspiciousUpload } from "../modules/security/services/applicationAttackDetection.service.js";
 
 const allowedMimeTypes = new Set([
   "image/jpeg",
@@ -23,6 +24,7 @@ const allowedMimeTypes = new Set([
 ]);
 
 const fileFilter = (req, file, cb) => {
+  void Promise.resolve(detectSuspiciousUpload({ req, file })).catch(() => {});
   if (!allowedMimeTypes.has(file.mimetype)) {
     return cb(
       new ApiError(400, "Only JPG, PNG, WEBP, PDF, DOC, and DOCX files are allowed."),
@@ -53,6 +55,14 @@ const cloudinaryStorage = {
       try {
         detected = detectAllowedFileType(buffer, file.mimetype);
       } catch (err) {
+        void Promise.resolve(
+          detectSuspiciousUpload({
+            req,
+            file,
+            errorCode: err?.code,
+            reason: err?.message,
+          }),
+        ).catch(() => {});
         return fail(err);
       }
 
@@ -123,7 +133,8 @@ const upload = multer({
  * Controller ko req.file.buffer milega.
  */
 
-const csvFileFilter = (_req, file, cb) => {
+const csvFileFilter = (req, file, cb) => {
+  void Promise.resolve(detectSuspiciousUpload({ req, file })).catch(() => {});
   const allowedCsvMimeTypes = new Set([
     "text/csv",
     "application/csv",
@@ -169,7 +180,19 @@ const validateUploadedBuffers = (req) => {
   }
   for (const file of files) {
     if (file?.buffer) {
-      detectAllowedFileType(file.buffer, file.mimetype);
+      try {
+        detectAllowedFileType(file.buffer, file.mimetype);
+      } catch (err) {
+        void Promise.resolve(
+          detectSuspiciousUpload({
+            req,
+            file,
+            errorCode: err?.code,
+            reason: err?.message,
+          }),
+        ).catch(() => {});
+        throw err;
+      }
     }
   }
 };
@@ -197,6 +220,14 @@ export const uploadCSV = (fieldName = "file") => {
         }
         return next();
       } catch (validationErr) {
+        void Promise.resolve(
+          detectSuspiciousUpload({
+            req,
+            file: req.file,
+            errorCode: validationErr?.code,
+            reason: validationErr?.message,
+          }),
+        ).catch(() => {});
         return next(validationErr);
       }
     });

@@ -29,6 +29,20 @@ import { updateOwnProfileService } from "../services/updateprofile.service.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { getOtp } from "../../../utils/otpRedis.util.js";
 
+const buildAuthRequestMeta = (req) => ({
+  requestId: req.headers?.["x-request-id"],
+  ipAddress: req.ip,
+  userAgent: req.headers?.["user-agent"],
+  origin: req.headers?.origin,
+  path: req.originalUrl || req.path,
+  method: req.method,
+  clientHints: {
+    ua: req.headers?.["sec-ch-ua"],
+    platform: req.headers?.["sec-ch-ua-platform"],
+    mobile: req.headers?.["sec-ch-ua-mobile"],
+  },
+});
+
 // ===============================
 // Register Controller
 // ===============================
@@ -57,11 +71,14 @@ export const sendOtpController = asyncHandler(async (req, res) => {
     }
   }
 
-  await sendOtp({
-    email,
-    phone,
-    purpose,
-  });
+  await sendOtp(
+    {
+      email,
+      phone,
+      purpose,
+    },
+    buildAuthRequestMeta(req),
+  );
 
   return res
     .status(200)
@@ -106,10 +123,7 @@ const setAuthCookies = (res, result) => {
 };
 
 export const loginController = asyncHandler(async (req, res) => {
-  const result = await loginUser(req.body, {
-    ipAddress: req.ip,
-    userAgent: req.headers["user-agent"],
-  });
+  const result = await loginUser(req.body, buildAuthRequestMeta(req));
 
   setAuthCookies(res, result);
 
@@ -141,7 +155,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
     }
   }
 
-  const result = await verifyOtpService(req.body);
+  const result = await verifyOtpService(req.body, buildAuthRequestMeta(req));
 
   return res
     .status(200)
@@ -157,7 +171,7 @@ export const refreshTokenController = asyncHandler(async (req, res) => {
 
   let tokens;
   try {
-    tokens = await refreshTokenService(refreshToken);
+    tokens = await refreshTokenService(refreshToken, buildAuthRequestMeta(req));
   } catch (err) {
     if (
       err?.statusCode === 401 ||
@@ -199,7 +213,7 @@ export const logoutController = asyncHandler(async (req, res) => {
 export const forgotPasswordController = asyncHandler(async (req, res) => {
   const { email } = req.body;
 
-  await forgotPasswordService(email);
+  await forgotPasswordService(email, buildAuthRequestMeta(req));
 
   return res
     .status(200)
@@ -213,7 +227,7 @@ export const forgotPasswordController = asyncHandler(async (req, res) => {
 export const verifyResetOtpController = asyncHandler(async (req, res) => {
   const { email, otp } = req.body;
 
-  await verifyResetOtpService(email, otp);
+  await verifyResetOtpService(email, otp, buildAuthRequestMeta(req));
 
   return res
     .status(200)
@@ -296,10 +310,7 @@ export const changeEmailController = async (req, res, next) => {
 export const googleLoginController = asyncHandler(async (req, res) => {
   const { token } = req.body;
 
-  const result = await googleLoginService(token, {
-    ipAddress: req.ip,
-    userAgent: req.headers["user-agent"],
-  });
+  const result = await googleLoginService(token, buildAuthRequestMeta(req));
 
   setAuthCookies(res, result);
 
@@ -317,7 +328,10 @@ export const googleLoginController = asyncHandler(async (req, res) => {
 // ===============================
 
 export const sendCandidateLoginOtpController = asyncHandler(async (req, res) => {
-  const result = await sendCandidateLoginOtpService(req.body);
+  const result = await sendCandidateLoginOtpService(
+    req.body,
+    buildAuthRequestMeta(req),
+  );
 
   return res
     .status(200)
@@ -325,7 +339,10 @@ export const sendCandidateLoginOtpController = asyncHandler(async (req, res) => 
 });
 
 export const verifyCandidateLoginOtpController = asyncHandler(async (req, res) => {
-  const result = await verifyCandidateLoginOtpService(req.body);
+  const result = await verifyCandidateLoginOtpService(
+    req.body,
+    buildAuthRequestMeta(req),
+  );
 
   setAuthCookies(res, result);
 

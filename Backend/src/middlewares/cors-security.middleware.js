@@ -1,5 +1,6 @@
 import env from "../config/env.config.js";
 import ApiError from "../utils/apiError.util.js";
+import { detectCsrfOriginViolation } from "../modules/security/services/accessControlThreatDetection.service.js";
 
 const toOrigin = (value) => {
   if (!value) return null;
@@ -162,6 +163,14 @@ export const protectCookieAuthenticatedRequests = (req, _res, next) => {
     (req.get?.("referer") || req.headers?.referer ? toOrigin(req.get?.("referer") || req.headers?.referer) : null);
 
   if (!reqOrigin || !isTrustedOrigin(reqOrigin)) {
+    void Promise.resolve(
+      detectCsrfOriginViolation({
+        user: req.user || null,
+        originState: reqOrigin ? "UNTRUSTED_ORIGIN" : "MISSING_ORIGIN",
+        observedOrigin: reqOrigin || null,
+        req,
+      }),
+    ).catch(() => {});
     return next(
       new ApiError(403, "Untrusted request origin.", "CSRF_ORIGIN_NOT_ALLOWED"),
     );

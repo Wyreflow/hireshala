@@ -5,6 +5,8 @@ import {
   requireAccessPermission,
   requireAnyAccessPermission,
 } from "./sub-admin-access.middleware.js";
+import { detectRbacViolation } from "../modules/security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../modules/security/utils/passiveTelemetry.util.js";
 
 const MODULE_ALIASES = {
   // access-management is mounted through admin.routes.js which already applies
@@ -93,6 +95,17 @@ export const adminMiddleware = asyncHandler(
     }
 
     if (normalizedRole !== "admin" && normalizedRole !== "superadmin") {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user: req.user,
+            requiredRole: "admin",
+            decisionSource: "adminMiddleware",
+            reason: normalizedRole === "subadmin" ? "SUBADMIN_UNMAPPED_ROUTE" : "NON_ADMIN_ROLE",
+            req,
+          }),
+        "adminMiddleware",
+      );
       throw new ApiError(
         403,
         "Admin access required. Please log in with an administrator account."

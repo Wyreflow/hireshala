@@ -656,12 +656,17 @@ test("F-10 Repositories: company, employer, recruiter, candidate, enrollment & p
   const origEnrollFind = InternshipEnrollment.find;
   const origEnrollCount = InternshipEnrollment.countDocuments;
   let capturedCandFindQuery = null;
+  const makeSelectableEmpty = () => {
+    const thenable = Promise.resolve([]);
+    thenable.lean = async () => [];
+    return thenable;
+  };
   try {
     Candidate.find = (q) => {
-      capturedCandFindQuery = q;
-      return { select: async () => [] };
+      if (!capturedCandFindQuery) capturedCandFindQuery = q;
+      return { select: makeSelectableEmpty };
     };
-    User.find = () => ({ select: async () => [] });
+    User.find = () => ({ select: makeSelectableEmpty });
     const chain = {
       populate: () => chain,
       sort: () => chain,

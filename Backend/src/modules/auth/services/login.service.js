@@ -26,6 +26,12 @@ import {
   RECRUITER_DELETED_MESSAGE,
 } from "../../../constants/access.constant.js";
 import Manager from "../../admin/hrmanager-management/models/manager.model.js";
+import {
+  detectFailedLoginAttempt,
+  detectSuccessfulLoginAfterFailures,
+} from "../../security/services/authThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
+import { detectAuthContextAnomalies } from "../../security/services/authContextAnomaly.service.js";
 
 export const throwDisabledAccountError = async (user) => {
   const accessMessage = await getAccessBlockMessage(user._id);
@@ -40,8 +46,23 @@ export const throwDisabledAccountError = async (user) => {
   );
 };
 
-const validateLocalCredentials = async (user, password) => {
+const validateLocalCredentials = async (
+  user,
+  password,
+  requestMeta = {},
+  normalizedEmail = "",
+) => {
   if (!user) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectFailedLoginAttempt({
+          email: normalizedEmail,
+          user: null,
+          reason: "USER_NOT_FOUND",
+          requestMeta,
+        }),
+      "loginUser.USER_NOT_FOUND",
+    );
     throw new ApiError(401, "Invalid email or password");
   }
 
@@ -59,6 +80,16 @@ const validateLocalCredentials = async (user, password) => {
 
   const isPasswordMatch = await user.comparePassword(password);
   if (!isPasswordMatch) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectFailedLoginAttempt({
+          email: normalizedEmail,
+          user,
+          reason: "INVALID_PASSWORD",
+          requestMeta,
+        }),
+      "loginUser.INVALID_PASSWORD",
+    );
     throw new ApiError(401, "Invalid email or password");
   }
 };
@@ -207,7 +238,7 @@ export const loginUser = async (data, requestMeta = {}) => {
   const normalizedEmail = email.toLowerCase().trim();
 
   const user = await findUserByEmail(normalizedEmail);
-  await validateLocalCredentials(user, password);
+  await validateLocalCredentials(user, password, requestMeta, normalizedEmail);
 
   // A sub-admin whose profile was disabled or has expired must not receive
   // tokens at all, even if the underlying user document is still active.
@@ -249,6 +280,25 @@ export const loginUser = async (data, requestMeta = {}) => {
 
   await attachRecruiterLoginMeta(user, normalizedEmail, userResponse);
   await attachManagerLoginMeta(user, userResponse);
+
+  dispatchPassiveTelemetry(
+    () =>
+      detectSuccessfulLoginAfterFailures({
+        email: normalizedEmail,
+        user,
+        extraPortalMeta: userResponse,
+        requestMeta,
+      }),
+    "loginUser.SUCCESS_AFTER_FAILURES",
+  );
+
+  void Promise.resolve(
+    detectAuthContextAnomalies({
+      user,
+      extraPortalMeta: userResponse,
+      requestMeta,
+    }),
+  ).catch(() => {});
 
   return {
     user: userResponse,
