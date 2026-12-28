@@ -2,8 +2,8 @@ import { GraduationCap, Landmark, Languages } from "lucide-react";
 import CandidateProfileSection from "./CandidateProfileSection";
 import ProfileFieldIcon from "./ProfileFieldIcon";
 
-const EducationDetailsGrid = ({ degree, branch, passingYear }) => (
-  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6 mt-3">
+const EducationDetailsGrid = ({ degree, branch, currentAcademicYear, passingYear }) => (
+  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 mt-3">
     <div className="min-w-0 sm:order-1">
       <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Degree</p>
       <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
@@ -11,7 +11,7 @@ const EducationDetailsGrid = ({ degree, branch, passingYear }) => (
       </p>
     </div>
 
-    <div className="min-w-0 col-span-2 sm:col-span-1 sm:order-2">
+    <div className="min-w-0 sm:order-2">
       <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Branch / Specialization</p>
       <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155] break-words">
         {branch || "NA"}
@@ -19,6 +19,13 @@ const EducationDetailsGrid = ({ degree, branch, passingYear }) => (
     </div>
 
     <div className="min-w-0 sm:order-3">
+      <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Current Academic Year</p>
+      <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155]">
+        {currentAcademicYear || "NA"}
+      </p>
+    </div>
+
+    <div className="min-w-0 sm:order-4">
       <p className="text-[11px] sm:text-[12px] text-[#94A3B8]">Year Of Passing</p>
       <p className="mt-0.5 text-[12px] sm:text-[14px] font-semibold text-[#334155]">
         {passingYear || "NA"}
@@ -28,7 +35,11 @@ const EducationDetailsGrid = ({ degree, branch, passingYear }) => (
 );
 
 const AcademicDetails = ({ profileData }) => {
-  const academicDetails = profileData?.academics || {};
+  const academicDetails =
+    profileData?.academics ||
+    profileData?.candidate?.academics ||
+    profileData?.profile?.academics ||
+    {};
 
   // Extract higher education & school education from backend schema with fallbacks
   const higherEdu = academicDetails.higherEducation || academicDetails.graduation || {};
@@ -95,6 +106,14 @@ const AcademicDetails = ({ profileData }) => {
             <EducationDetailsGrid
               degree={higherEdu.degree}
               branch={higherEdu.branch}
+              currentAcademicYear={
+                higherEdu.currentAcademicYear ||
+                higherEdu.academicYear ||
+                academicDetails.currentAcademicYear ||
+                academicDetails.academicYear ||
+                profileData?.currentAcademicYear ||
+                profileData?.academicYear
+              }
               passingYear={higherEdu.passingYear || higherEdu.year}
             />
           </div>
@@ -119,6 +138,7 @@ const AcademicDetails = ({ profileData }) => {
               <EducationDetailsGrid
                 degree={academicDetails.postGraduation?.degree}
                 branch={academicDetails.postGraduation?.branch}
+                currentAcademicYear={academicDetails.postGraduation?.currentAcademicYear}
                 passingYear={academicDetails.postGraduation?.year}
               />
             </div>

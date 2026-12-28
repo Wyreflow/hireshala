@@ -24,6 +24,16 @@ const MIN_YEAR = 2015;
 const MAX_YEAR = CURRENT_YEAR + 6;
 
 const TWELFTH_TYPES = ["12th Standard", "Diploma"];
+const CURRENT_ACADEMIC_YEAR_OPTIONS = [
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "Final Year",
+  "Graduate",
+  "Postgraduate",
+  "Other",
+];
 
 const LOCATION_REGEX = /^[a-zA-Z\s,-]+$/;
 const ALPHA_TEXT_REGEX = /^[a-zA-Z\s.-]+$/;
@@ -48,6 +58,7 @@ const INITIAL_FORM_DATA = {
   customDegree: "",
   branch: "",
   customBranch: "",
+  currentAcademicYear: "",
   passingYear: "",
   cgpa: "",
 };
@@ -288,6 +299,8 @@ function AcademicCredentials() {
               customDegree: isStandardDegree ? "" : (deg || prev.customDegree || ""),
               branch: isStandardBranch ? branchVal : (branchVal ? "Other" : prev.branch || ""),
               customBranch: isStandardBranch ? "" : (branchVal || prev.customBranch || ""),
+              currentAcademicYear:
+                higherEdu.currentAcademicYear || prev.currentAcademicYear || "",
               passingYear: higherEdu.passingYear ? String(higherEdu.passingYear) : prev.passingYear || "",
               cgpa: higherEdu.cgpa ? String(higherEdu.cgpa) : prev.cgpa || "",
             };
@@ -425,6 +438,10 @@ function AcademicCredentials() {
       newErrors.branch = branchError;
     }
 
+    if (!f.currentAcademicYear) {
+      newErrors.currentAcademicYear = "Current Academic Year is required";
+    }
+
     const passingYearError = validatePassingYear(
       f.passingYear,
     );
@@ -483,6 +500,8 @@ function AcademicCredentials() {
               : formData.degree,
 
           branch: formData.branch.trim(),
+
+          currentAcademicYear: formData.currentAcademicYear,
 
           passingYear: Number(
             formData.passingYear,
@@ -698,6 +717,20 @@ function AcademicCredentials() {
                   placeholder="Enter your Branch / Specialization"
                 />
               </Field>
+
+              {/* Current Academic Year */}
+              <div className="min-w-0 md:col-span-1">
+                <CustomSelect
+                  label="Current Academic Year"
+                  required
+                  name="currentAcademicYear"
+                  value={formData.currentAcademicYear}
+                  onChange={handleChange}
+                  options={CURRENT_ACADEMIC_YEAR_OPTIONS}
+                  placeholder="Select academic year"
+                  error={errors.currentAcademicYear}
+                />
+              </div>
 
               {/* Passing Year */}
               <div className="min-w-0 md:col-span-1">

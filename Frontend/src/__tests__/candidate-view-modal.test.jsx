@@ -80,6 +80,46 @@ describe("candidate-management service", () => {
     expect(res.success).toBe(true);
   });
 
+  it("renders Current Academic Year as the same student dropdown options", async () => {
+    tokenStorage.setVerifiedUser({ role: "admin" });
+    apiMocks.get.mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          _id: "cand-1",
+          firstName: "Aditi",
+          lastName: "Sharma",
+          academics: {
+            higherEducation: {
+              collegeName: "MANIT Bhopal",
+              degree: "B.Tech",
+              currentAcademicYear: "Final Year",
+            },
+          },
+        },
+      },
+    });
+    render(<CandidateViewModal user={baseStudent} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Education Details" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^edit$/i }));
+
+    const academicYearSelect = screen.getByLabelText("Current Academic Year");
+    expect(academicYearSelect.tagName).toBe("SELECT");
+    expect(
+      Array.from(academicYearSelect.options).map((option) => option.textContent),
+    ).toEqual([
+      "",
+      "1st Year",
+      "2nd Year",
+      "3rd Year",
+      "4th Year",
+      "Final Year",
+      "Graduate",
+      "Postgraduate",
+      "Other",
+    ]);
+  });
+
   it("uploadStudentResumeFile posts FormData to Cloudinary upload endpoint", async () => {
     apiMocks.post.mockResolvedValueOnce({
       data: { success: true, data: { url: "https://res.cloudinary.com/demo/image/upload/v2/new.pdf" } },
@@ -147,7 +187,7 @@ describe("CandidateViewModal", () => {
               currentAddress: { city: "Bhopal", state: "Madhya Pradesh" },
             },
             academics: {
-              higherEducation: { collegeName: "MANIT Bhopal", degree: "B.Tech", passingYear: 2025 },
+              higherEducation: { collegeName: "MANIT Bhopal", degree: "B.Tech", currentAcademicYear: "Final Year", passingYear: 2025 },
               schoolEducation: {
                 tenth: { percentageRange: "Above 60%" },
                 twelfthOrDiploma: { percentageRange: "Above 60%" },
