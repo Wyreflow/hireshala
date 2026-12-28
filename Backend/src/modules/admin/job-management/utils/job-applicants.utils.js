@@ -37,8 +37,9 @@ const formatDate = (value) => {
 
 const yesNo = (value) => (value ? "Yes" : "No");
 
-/** Collapses the many application statuses into the three the admin screen shows. */
+/** Collapses the many application statuses into the display statuses the admin screen shows. */
 export const toApplicationStatus = (status) => {
+  if (status === Status.NOT_SHORTLISTED) return "Not Shortlisted";
   if (SELECTED_STATUSES.has(status)) return "Selected";
   if (REJECTED_STATUSES.has(status)) return "Rejected";
   return "Pending";

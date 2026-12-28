@@ -60,6 +60,7 @@ test("application statuses collapse into Pending / Selected / Rejected", () => {
   for (const s of ["APPLIED", "UNDER_REVIEW", "ONHOLD", "SHORTLISTED", "INTERVIEW_SCHEDULED"]) {
     assert.equal(toApplicationStatus(s), "Pending");
   }
+  assert.equal(toApplicationStatus("NOT_SHORTLISTED"), "Not Shortlisted");
 });
 
 test("interview is completed only after it was scheduled and the application moved on", () => {

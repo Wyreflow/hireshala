@@ -463,6 +463,7 @@ const buildRecruiterStatsResponse = (statsMap = {}, opportunityTitle = null) => 
     applied: statsMap[Status.APPLIED] || 0,
     pendingInterview,
     shortlisted: statsMap[Status.SHORTLISTED] || 0,
+    notShortlisted: statsMap[Status.NOT_SHORTLISTED] || 0,
     interview: statsMap[Status.INTERVIEW_SCHEDULED] || 0,
     selected:
       (statsMap[Status.SELECTED] || 0) +
@@ -595,6 +596,25 @@ const updateApplicationStatus = async (
 
     const previousApplication =
       await applicationRepository.getApplicationById(applicationId);
+    if (!previousApplication) {
+        throw new ApiError(404, "Application not found");
+    }
+
+    const NOT_SHORTLISTED_ALLOWED_FROM = new Set([
+      Status.APPLIED,
+      Status.UNDER_REVIEW,
+      Status.ONHOLD,
+    ]);
+    if (
+      status === Status.NOT_SHORTLISTED &&
+      !NOT_SHORTLISTED_ALLOWED_FROM.has(previousApplication.status)
+    ) {
+        throw new ApiError(
+          400,
+          "Cannot mark as Not Shortlisted once application has moved past screening",
+          "INVALID_STATUS_TRANSITION",
+        );
+    }
     const application = await applicationRepository.updateApplicationStatus(
       applicationId,
       status,

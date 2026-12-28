@@ -468,3 +468,121 @@ test("getRecruiterApplications expands PENDING_INTERVIEW status filter and block
   assert.ok(pendingQuery.includes("INTERVIEW_SCHEDULED"));
   assert.ok(JSON.stringify(seenQueries[1]).includes('"_id":null'));
 });
+
+test("NOT_SHORTLISTED is a valid Status enum, normalized by validation, and persisted via updateApplicationStatus", async () => {
+  const { Status } = await import("../src/modules/application/models/application.model.js");
+  const { validateApplicationStatusBody } = await import(
+    "../src/modules/application/validations/application.validation.js"
+  );
+  const { default: applicationService } = await import(
+    "../src/modules/application/services/application.service.js"
+  );
+
+  assert.equal(Status.NOT_SHORTLISTED, "NOT_SHORTLISTED");
+
+  // Validation normalizes "Not Shortlisted" -> "NOT_SHORTLISTED"
+  let nextCalled = false;
+  const req = { body: { status: "Not Shortlisted" } };
+  validateApplicationStatusBody(req, { status: () => ({ json: () => {} }) }, () => {
+    nextCalled = true;
+  });
+  assert.equal(nextCalled, true);
+  assert.equal(req.body.status, "NOT_SHORTLISTED");
+
+  // Service persists NOT_SHORTLISTED only from initial screening stages (APPLIED, UNDER_REVIEW, ONHOLD)
+  const appId = oid();
+  const recruiterId = oid();
+  const candidateUserId = oid();
+  const jobId = oid();
+  let currentStatus = "APPLIED";
+  const savedApp = {
+    _id: appId,
+    candidateId: candidateUserId,
+    applicationType: "JOB",
+    jobId,
+    status: "APPLIED",
+    statusHistory: [],
+    save: async function () {
+      return this;
+    },
+  };
+
+  await withStubs(
+    [
+      [
+        Application,
+        "findById",
+        (id) => {
+          if (String(id) !== String(appId)) return null;
+          return {
+            populate: () => ({
+              populate: () => ({
+                lean: async () => ({ _id: appId, jobId: { recruiterId } }),
+              }),
+            }),
+            then: (resolve, reject) => Promise.resolve(savedApp).then(resolve, reject),
+          };
+        },
+      ],
+      [
+        Application,
+        "findOne",
+        () => ({
+          populate: () => ({
+            populate: () => ({
+              lean: async () => ({
+                _id: appId,
+                candidateId: candidateUserId,
+                applicationType: "JOB",
+                status: currentStatus,
+                jobId: { title: "SDE" },
+              }),
+            }),
+          }),
+        }),
+      ],
+      [
+        Recruiter,
+        "findOne",
+        () => ({
+          select: async () => ({ _id: recruiterId }),
+        }),
+      ],
+    ],
+    async () => {
+      for (const allowedFrom of ["APPLIED", "UNDER_REVIEW", "ONHOLD"]) {
+        currentStatus = allowedFrom;
+        savedApp.status = allowedFrom;
+        const updated = await applicationService.updateApplicationStatus(
+          appId,
+          recruiterId,
+          "NOT_SHORTLISTED",
+        );
+        assert.equal(updated.status, "NOT_SHORTLISTED");
+        assert.equal(updated.statusHistory.at(-1).status, "NOT_SHORTLISTED");
+      }
+
+      for (const blockedFrom of [
+        "SHORTLISTED",
+        "INTERVIEW_SCHEDULED",
+        "SELECTED",
+        "ACCEPTED",
+        "REJECTED",
+        "WITHDRAWN",
+        "NOT_SHORTLISTED",
+      ]) {
+        currentStatus = blockedFrom;
+        savedApp.status = blockedFrom;
+        await assert.rejects(
+          () =>
+            applicationService.updateApplicationStatus(
+              appId,
+              recruiterId,
+              "NOT_SHORTLISTED",
+            ),
+          { statusCode: 400, code: "INVALID_STATUS_TRANSITION" },
+        );
+      }
+    }
+  );
+});
