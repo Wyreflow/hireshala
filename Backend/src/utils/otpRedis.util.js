@@ -349,4 +349,4 @@ export const releaseOtpResendCooldown = async (email, purpose) => {
   return true;
 };
 
-export { OTP_TTL, OTP_RESEND_COOLDOWN_SECONDS, MAX_OTP_ATTEMPTS };
+export { OTP_TTL, MAX_OTP_ATTEMPTS };
