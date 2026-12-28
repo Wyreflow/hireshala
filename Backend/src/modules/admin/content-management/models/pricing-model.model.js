@@ -33,11 +33,33 @@ const pricingModelSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // Price must be configured by the admin.
+    // Price must be configured by the admin (actual/regular amount).
     price: {
       type: Number,
       default: null,
       min: 0,
+    },
+
+    discountedPrice: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+
+    discountDurationDays: {
+      type: Number,
+      default: null,
+      min: 1,
+      validate: {
+        validator: (value) =>
+          value === null || value === undefined || Number.isInteger(value),
+        message: "Discount duration must be a whole number",
+      },
+    },
+
+    discountExpiresAt: {
+      type: Date,
+      default: null,
     },
 
     currency: {
