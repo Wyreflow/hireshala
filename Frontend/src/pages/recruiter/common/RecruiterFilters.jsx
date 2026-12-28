@@ -112,6 +112,7 @@ const RecruiterFilters = ({
                     <option value="Not Joined">Not Joined</option>
                     <option value="Offer Declined">Offer Declined</option>
                     <option value="Under Review">Under Review</option>
+                    <option value="Not Shortlisted">Not Shortlisted</option>
                     <option value="Rejected">Rejected</option>
                   </>
                 )}

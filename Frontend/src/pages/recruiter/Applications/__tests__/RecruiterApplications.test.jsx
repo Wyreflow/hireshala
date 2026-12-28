@@ -788,5 +788,68 @@ describe("Recruiter Applications mapping & rendering", () => {
         );
       });
     });
+
+    it("renders Not Shortlisted only during initial screening stages and updates directly without confirmation modal", async () => {
+      getRecruiterApplicationStats.mockResolvedValue({
+        success: true,
+        data: { total: 5, applied: 2, shortlisted: 1, selected: 1 },
+      });
+      const sampleApps = [
+        ["app-ns-1", "APPLIED", "Meera", "Nair", "meera@example.com", "QA Engineer"],
+        ["app-ns-2", "SHORTLISTED", "Arjun", "Verma", "arjun@example.com", "DevOps Engineer"],
+        ["app-ns-3", "INTERVIEW_SCHEDULED", "Sneha", "Iyer", "sneha@example.com", "Data Analyst"],
+        ["app-ns-4", "SELECTED", "Kunal", "Das", "kunal@example.com", "SDE"],
+        ["app-ns-5", "REJECTED", "Pooja", "Sen", "pooja@example.com", "UI Designer"],
+      ].map(([id, appStatus, firstName, lastName, email, title], idx) => ({
+        _id: id,
+        applicationType: "JOB",
+        status: appStatus,
+        candidateId: { _id: `u-ns-${idx + 1}`, firstName, lastName, email },
+        jobId: { _id: `j-ns-${idx + 1}`, title },
+      }));
+
+      getRecruiterApplications.mockResolvedValue({
+        success: true,
+        data: {
+          applications: sampleApps,
+          pagination: { page: 1, limit: 10, total: 5, totalPages: 1 },
+        },
+      });
+      updateRecruiterApplicationStatus.mockResolvedValue({
+        success: true,
+        data: { applicationId: "app-ns-1", status: "NOT_SHORTLISTED" },
+      });
+
+      render(
+        <MemoryRouter>
+          <Applications />
+        </MemoryRouter>
+      );
+
+      // Only the APPLIED row has the Not Shortlisted button; SHORTLISTED, INTERVIEW_SCHEDULED, SELECTED, REJECTED do not
+      const notShortlistedBtns = await screen.findAllByRole("button", {
+        name: /^Not Shortlisted$/i,
+      });
+      expect(notShortlistedBtns).toHaveLength(1);
+
+      const meeraRow = screen.getByText("Meera Nair").closest("tr");
+      expect(within(meeraRow).getByRole("button", { name: /^Not Shortlisted$/i })).toBeInTheDocument();
+
+      for (const hiddenName of ["Arjun Verma", "Sneha Iyer", "Kunal Das", "Pooja Sen"]) {
+        const row = screen.getByText(hiddenName).closest("tr");
+        expect(within(row).queryByRole("button", { name: /^Not Shortlisted$/i })).not.toBeInTheDocument();
+      }
+
+      fireEvent.click(notShortlistedBtns[0]);
+
+      // Must call backend directly without opening a confirmation modal
+      expect(screen.queryByRole("button", { name: /Yes,/i })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(updateRecruiterApplicationStatus).toHaveBeenCalledWith(
+          "app-ns-1",
+          "NOT_SHORTLISTED"
+        );
+      });
+    });
   });
 });

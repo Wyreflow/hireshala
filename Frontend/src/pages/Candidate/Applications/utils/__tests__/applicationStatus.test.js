@@ -43,6 +43,7 @@ describe("getApplicationStatus", () => {
       "UNDER_REVIEW",
       "ONHOLD",
       "SHORTLISTED",
+      "NOT_SHORTLISTED",
       "INTERVIEW_SCHEDULED",
       "SELECTED",
       "ACCEPTED",

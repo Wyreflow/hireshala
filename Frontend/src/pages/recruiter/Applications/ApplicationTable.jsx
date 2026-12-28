@@ -243,6 +243,7 @@ const ApplicationTable = ({
                               normalizedStatus === "joined"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200/60"
                               : normalizedStatus === "rejected" ||
+                                normalizedStatus === "not_shortlisted" ||
                                 normalizedStatus === "not_joined" ||
                                 normalizedStatus === "offer_declined"
                                 ? "bg-rose-50 text-rose-700 border-rose-200/60"
@@ -263,6 +264,7 @@ const ApplicationTable = ({
                                 normalizedStatus === "joined"
                                 ? "bg-emerald-500"
                                 : normalizedStatus === "rejected" ||
+                                  normalizedStatus === "not_shortlisted" ||
                                   normalizedStatus === "not_joined" ||
                                   normalizedStatus === "offer_declined"
                                   ? "bg-rose-500"
@@ -396,6 +398,32 @@ const ApplicationTable = ({
                           >
                             <UserCheck size={12} />
                             <span>Update</span>
+                          </button>
+                        )}
+
+                        {/* 4b. Direct Not Shortlisted action (only during initial screening stages) */}
+                        {(normalizedStatus === "applied" ||
+                          normalizedStatus === "new" ||
+                          normalizedStatus === "under_review" ||
+                          normalizedStatus === "onhold" ||
+                          normalizedStatus === "on_hold" ||
+                          normalizedStatus === "pending_interview" ||
+                          normalizedStatus === "pending_internview") && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateStatus?.(
+                                candidate,
+                                "NOT_SHORTLISTED",
+                                "Not Shortlisted"
+                              )
+                            }
+                            disabled={isUpdating}
+                            className="h-7 px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 bg-slate-50 rounded-md transition-all border border-slate-200/80 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            title="Mark Not Shortlisted"
+                          >
+                            <XCircle size={12} />
+                            <span>Not Shortlisted</span>
                           </button>
                         )}
 

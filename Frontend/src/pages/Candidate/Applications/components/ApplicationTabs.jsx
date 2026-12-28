@@ -14,6 +14,7 @@ const statusOptions = [
   { value: "Not Joined", label: "Not Joined" },
   { value: "Offer Declined", label: "Offer Declined" },
   { value: "Under Review", label: "Under Review" },
+  { value: "Not Shortlisted", label: "Not Shortlisted" },
   { value: "Rejected", label: "Rejected" },
 ];
 
