@@ -54,7 +54,19 @@ const updateSection = async (userId, section, data) => {
     ),
   );
 
-  Object.assign(candidate[section], sanitizedData);
+  if (section === "academics") {
+    if (sanitizedData.schoolEducation !== undefined) {
+      candidate.academics.schoolEducation = sanitizedData.schoolEducation;
+    }
+    if (sanitizedData.higherEducation !== undefined) {
+      candidate.academics.higherEducation = sanitizedData.higherEducation;
+    }
+    if (sanitizedData.languages !== undefined) {
+      candidate.academics.languages = sanitizedData.languages;
+    }
+  } else {
+    Object.assign(candidate[section], sanitizedData);
+  }
 
   if (section === "experience") {
     if (typeof candidate.set === "function") {

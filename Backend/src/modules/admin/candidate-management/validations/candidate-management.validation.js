@@ -201,6 +201,7 @@ export const updateStudentBodySchema = z
     collegeName: z.string().trim().max(200).optional(),
     collegeState: z.string().trim().max(100).optional(),
     degree: z.string().trim().max(120).optional(),
+    currentAcademicYear: z.string().trim().max(50).optional(),
     passingYear: z.union([z.number().int().min(1950).max(2100), z.string().trim().max(10), z.null()]).optional(),
     tenthPercentage: z.string().trim().max(50).optional(),
     twelfthPercentage: z.string().trim().max(50).optional(),
