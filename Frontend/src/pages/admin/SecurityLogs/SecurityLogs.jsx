@@ -345,7 +345,7 @@ export default function SecurityLogs() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve().then(() => {
+    void Promise.resolve().then(() => {
       if (!cancelled) void loadStats();
     });
     return () => {
@@ -356,7 +356,7 @@ export default function SecurityLogs() {
   useEffect(() => {
     if (!canView) return undefined;
     let cancelled = false;
-    Promise.resolve().then(() => {
+    void Promise.resolve().then(() => {
       if (cancelled) return;
       if (activeView === "events") void loadEvents();
       else if (activeView === "incidents") void loadIncidents();
