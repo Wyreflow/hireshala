@@ -13,12 +13,9 @@ const OpportunityCard = ({
   onDelete,
 }) => {
   if (!item) return null;
-
   const displayTitle = parseFieldString(item.title, "Untitled Opportunity");
-  const displayDepartment = parseFieldString(item.department, "General");
   const displayLocation = parseLocationString(item.location);
   const displayWorkMode = parseFieldString(item.workMode, "Remote");
-
   const statusStr = String(item.status || item.rawStatus || "").toLowerCase();
   const isItemDeleted = statusStr === "deleted" || statusStr.includes("deleted");
   const isItemRecheck = statusStr.includes("recheck");
@@ -109,10 +106,6 @@ const OpportunityCard = ({
 
         {/* Meta Row: Department, Location, Work Mode, Applications */}
         <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-5 gap-y-1.5 text-xs text-slate-500 font-normal mt-2.5">
-          <div className="flex items-center gap-1.5">
-            <Building2 size={13} className="text-slate-400 shrink-0" />
-            <span>{displayDepartment}</span>
-          </div>
 
           <div className="flex items-center gap-1.5">
             <MapPin size={13} className="text-slate-400 shrink-0" />

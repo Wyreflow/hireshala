@@ -194,18 +194,23 @@ export const safeParse = (val) => {
 export const parseLocationString = (loc) => {
   if (!loc) return "";
   if (typeof loc === "string") return loc;
+  const city = typeof loc.city === "string" ? loc.city.trim() : loc.city;
+  const state = typeof loc.state === "string" ? loc.state.trim() : loc.state;
   const parts = [];
-  if (loc.city) parts.push(loc.city);
-  if (loc.state) parts.push(loc.state);
+  if (city) parts.push(city);
+  if (state && String(state).toLowerCase() !== String(city || "").toLowerCase()) {
+    parts.push(state);
+  }
   return parts.join(", ") || loc.country || "";
 };
 
 export const parseLocationObject = (locationStr) => {
-  const locString = (locationStr || "").trim();
-  const locParts = locString.split(",").map((s) => s.trim()).filter(Boolean);
+  const [cityPart = "", ...stateParts] = String(locationStr || "").split(",");
+  const city = cityPart.trim();
+  const state = stateParts.join(",").trim();
   return {
-    city: locParts[0] || "Default City",
-    state: locParts[1] || locParts[0] || "Default State",
+    city,
+    ...(city && state ? { state } : {}),
     country: "India",
   };
 };
@@ -364,6 +369,19 @@ export const getOpeningsError = (value) => {
   if (!Number.isInteger(Number(value)) || Number(value) > MAX_OPENINGS) {
     return MAX_OPENINGS_ERROR;
   }
+  return "";
+};
+export const getExperienceError = (value) => {
+  const experience = String(value || "").trim();
+
+  if (!experience) {
+    return "Experience Level is required.";
+  }
+
+  if (experience.length > 50) {
+    return "Experience Level cannot exceed 50 characters.";
+  }
+
   return "";
 };
 
