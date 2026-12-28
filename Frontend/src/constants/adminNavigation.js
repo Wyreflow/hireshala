@@ -310,6 +310,7 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         id: "security_logs",
         name: "Security Logs",
         path: "/admin/security-logs",
+        matchPaths: ["/admin/security-logs", "/admin/security"],
       },
     ],
   },

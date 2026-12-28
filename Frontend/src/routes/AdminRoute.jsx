@@ -84,6 +84,7 @@ const ADMIN_ROUTES = [
   { path: "pricing-management", Component: PricingManagement },
   { path: "sub-admin-management", Component: SubAdminManagement },
   { path: "security-logs", Component: SecurityLogs },
+  { path: "security", Component: SecurityLogs },
 
   // Settings & Secondary Admin Routes
   { path: "settings", Component: Settings },
