@@ -5,8 +5,10 @@ process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
 const {
+  createJobSchema,
   publicJobQuerySchema,
   recruiterJobQuerySchema,
+  updateJobSchema,
   validatePublicJobQuery,
   validateRecruiterJobQuery,
 } = await import("../src/modules/job/validations/job.validation.js");
@@ -81,6 +83,21 @@ test("public job query validation rejects invalid pagination and work mode", () 
     result.error.issues.map((issue) => issue.path.join(".")),
     ["page", "limit", "workMode"]
   );
+});
+
+test("job location validation preserves an optional state and omits it for city-only locations", () => {
+  const withState = createJobSchema.safeParse({
+    status: "DRAFT",
+    location: { city: "Pune", state: " Maharashtra ", country: "India" },
+  });
+  assert.equal(withState.success, true);
+  assert.equal(withState.data.location.state, "Maharashtra");
+
+  const cityOnly = updateJobSchema.safeParse({
+    location: { city: "Pune", country: "India" },
+  });
+  assert.equal(cityOnly.success, true);
+  assert.equal("state" in cityOnly.data.location, false);
 });
 
 test("public job query middleware stores parsed data without replacing Express 5 query", () => {
