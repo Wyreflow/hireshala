@@ -596,8 +596,11 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     const tableHeaders = [
       "Name",
       "Name",
-      "Enrollment Date",
+      "Enrolled / Payment",
       "Time Cycle",
+      "Joining Date",
+      "Internship Start Date",
+      "Internship End Date",
       "S. No.",
       "Student ID",
       "Enrollment ID",

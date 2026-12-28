@@ -1,5 +1,9 @@
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import { SortableHeaderCell } from "../../../../components/admin/common/SortableTableHeader";
+import {
+  formatDisplayDate,
+  resolveEnrolledPaymentInfo,
+} from "../utils/enrollmentDateUtils";
 
 const SORTABLE_COLUMNS = [
   { key: "sNo", label: "S. No." },
@@ -8,11 +12,12 @@ const SORTABLE_COLUMNS = [
   { key: "studentId", label: "Student ID" },
   { key: "email", label: "Email ID" },
   { key: "mobile", label: "Mobile No." },
-  { key: "enrollmentDate", label: "Enrollment Date" },
+  { key: "enrollmentDate", label: "Enrolled / Payment" },
   { key: "timeCycle", label: "Time Cycle" },
   { key: "selectedProfile", label: "Profile Name" },
   { key: "qualification", label: "Qualification" },
   { key: "joiningDate", label: "Joining Date" },
+  { key: "internshipStartDate", label: "Internship Start Date" },
   { key: "internshipEndDate", label: "Internship End Date" },
   { key: "internshipDuration", label: "Internship Duration (Days Left)" },
   { key: "status", label: "Status" },
@@ -83,31 +88,6 @@ const parseLocalDateMidnight = (value) => {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
-};
-
-const formatTableDate = (value) => {
-  if (!value) return "—";
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const [y, m, d] = value.split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-  }
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        timeZone: "Asia/Kolkata",
-      });
-    }
-  }
-  return value;
 };
 
 const getInternshipDurationDisplay = (row) => {
@@ -258,9 +238,9 @@ export default function EnrollInternshipTable({
             {row.mobile || row.phone || "—"}
           </td>
 
-          {/* ENROLLMENT DATE */}
+          {/* ENROLLED / PAYMENT */}
           <td className="px-3 py-2.5 text-slate-500 font-normal whitespace-nowrap">
-            {row.enrollmentDate || "—"}
+            {resolveEnrolledPaymentInfo(row).timestamp}
           </td>
 
           {/* TIME CYCLE */}
@@ -293,14 +273,19 @@ export default function EnrollInternshipTable({
             {row.qualification || row.course || "—"}
           </td>
 
-          {/* JOINING DATE */}
+          {/* JOINING DATE (ONBOARDING DATE) */}
           <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
-            {formatTableDate(row.internshipStartDate || row.joiningDate)}
+            {formatDisplayDate(row.startedAt || row.joiningDate)}
+          </td>
+
+          {/* INTERNSHIP START DATE */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {formatDisplayDate(row.internshipStartDate)}
           </td>
 
           {/* INTERNSHIP END DATE */}
           <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
-            {formatTableDate(row.internshipEndDate || row.endDate)}
+            {formatDisplayDate(row.internshipEndDate || row.endDate)}
           </td>
 
           {/* INTERNSHIP DURATION (DAYS LEFT) */}

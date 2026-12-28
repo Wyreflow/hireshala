@@ -6,6 +6,12 @@ import {
   ActivityHistorySection,
   TimelineList,
 } from "./EnrollmentModalSections";
+import {
+  formatDisplayDate,
+  formatDisplayTime,
+  formatTimelineTimestamp,
+  resolveEnrolledPaymentInfo,
+} from "../utils/enrollmentDateUtils";
 
 const STATUS_LABEL_MAP = {
   PENDING: "Payment Completed / Under Review",
@@ -40,54 +46,6 @@ const getEnrollmentStatusLabel = (status, rawStatus) => {
   return STATUS_LABEL_MAP[key] || status || "Payment Completed / Under Review";
 };
 
-const formatDisplayDate = (value) => {
-  if (!value) return "—";
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const [y, m, d] = value.split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-  }
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        timeZone: "Asia/Kolkata",
-      });
-    }
-  }
-  return value;
-};
-
-const formatDisplayTime = (value) => {
-  if (!value) return "Time not recorded";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "Time not recorded";
-  return parsed.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  });
-};
-
-const formatTimelineTimestamp = (dateVal, timeVal, fallbackIsoTime) => {
-  const formattedDate = formatDisplayDate(dateVal);
-  const resolvedTime =
-    timeVal || (fallbackIsoTime ? formatDisplayTime(fallbackIsoTime) : null);
-  return (
-    [formattedDate, resolvedTime]
-      .filter((v) => v && v !== "—" && v !== "Time not recorded")
-      .join(", ") || "—"
-  );
-};
-
 const REFUND_MODES = [
   "UPI",
   "Bank Transfer / NEFT / IMPS",
@@ -95,7 +53,7 @@ const REFUND_MODES = [
   "Other",
 ];
 
-function DateInput({ id, label, value, onChange }) {
+function DateInput({ id, label, value, min, onChange }) {
   const inputRef = useRef(null);
 
   const openPicker = () => {
@@ -120,6 +78,7 @@ function DateInput({ id, label, value, onChange }) {
           id={id}
           type="date"
           value={value}
+          min={min || undefined}
           onChange={onChange}
           onClick={openPicker}
           className="w-full h-9 pl-3 pr-9 rounded-lg border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500 cursor-pointer"
@@ -210,24 +169,12 @@ export default function CandidateDetailModal({
 
   const activityCards = useMemo(() => {
     if (!candidate) return [];
+    const enrolledPayment = resolveEnrolledPaymentInfo(candidate);
     const cards = [
       {
-        label: "Enrolled",
-        date: candidate.enrollmentDate || "—",
-        time:
-          candidate.enrollmentTime ||
-          formatDisplayTime(candidate.createdAt),
-      },
-      {
-        label: "Payment",
-        date:
-          candidate.paymentCompletedDate ||
-          (candidate.paymentDate ? formatDisplayDate(candidate.paymentDate) : null) ||
-          candidate.enrollmentDate ||
-          "—",
-        time:
-          candidate.paymentTime ||
-          formatDisplayTime(candidate.paymentDate),
+        label: "Enrolled / Payment",
+        date: enrolledPayment.date,
+        time: enrolledPayment.time,
       },
     ];
     if (["SELECTED", "ONGOING", "RUNNING", "COMPLETED"].includes(statusKey)) {
@@ -437,13 +384,27 @@ export default function CandidateDetailModal({
                   id="onboard-start"
                   label="Internship start date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => {
+                    const nextStart = e.target.value;
+                    setStartDate(nextStart);
+                    if (endDate && nextStart && endDate < nextStart) {
+                      setEndDate("");
+                    }
+                  }}
                 />
                 <DateInput
                   id="onboard-end"
                   label="Internship end date"
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  min={startDate}
+                  onChange={(e) => {
+                    const nextEnd = e.target.value;
+                    if (startDate && nextEnd && nextEnd < startDate) {
+                      toast.error("Internship end date cannot be before start date.");
+                      return;
+                    }
+                    setEndDate(nextEnd);
+                  }}
                 />
               </div>
               <div className="flex justify-end pt-1">
