@@ -8,6 +8,7 @@ import EnrollFilterTabs from "./Components/EnrollFilterTabs";
 import EnrollTableToolbar from "./Components/EnrollTableToolbar";
 import EnrollInternshipTable from "./Components/EnrollInternshipTable";
 import CandidateDetailModal from "./Components/CandidateDetailModal";
+import { resolveEnrolledPaymentInfo } from "./utils/enrollmentDateUtils";
 import {
   getInternshipEnrollments,
   getInternshipEnrollmentStats,
@@ -61,12 +62,22 @@ const getTimeCycleSortValue = (candidate) => {
 
 const resolveSortValue = (candidate, key) => {
   if (key === "enrollmentDate") {
-    return parseDateToTime(candidate.createdAt || candidate[key]) || 0;
+    return (
+      parseDateToTime(
+        candidate.paymentDate ||
+          candidate.createdAt ||
+          candidate.paymentCompletedDate ||
+          candidate[key]
+      ) || 0
+    );
   }
   if (key === "joiningDate") {
     return (
-      parseDateToTime(candidate.internshipStartDate || candidate.joiningDate) || 0
+      parseDateToTime(candidate.startedAt || candidate.joiningDate) || 0
     );
+  }
+  if (key === "internshipStartDate") {
+    return parseDateToTime(candidate.internshipStartDate) || 0;
   }
   if (key === "internshipEndDate") {
     return (
@@ -173,6 +184,7 @@ const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
   const cycleValue = isClosedStatus(candidate.status)
     ? "Close"
     : candidate.timeCycle || "—";
+  const enrolledPayment = resolveEnrolledPaymentInfo(candidate).timestamp;
 
   return [
     (currentPage - 1) * rowsPerPage + index + 1,
@@ -181,7 +193,7 @@ const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
     candidate.studentId || candidate.uniqueId || "",
     candidate.email || "",
     candidate.mobile || candidate.phone || "",
-    candidate.enrollmentDate || "",
+    enrolledPayment === "—" ? "" : enrolledPayment,
     cycleValue,
     candidate.selectedProfile || "",
     candidate.qualification || candidate.course || "",
@@ -383,6 +395,9 @@ export default function EnrollInternshipProgram() {
           ...(updatedDoc.refundedAt ? { refundedAt: updatedDoc.refundedAt } : {}),
         };
         if (Object.keys(serverTimestamps).length > 0) {
+          setCandidates((prev) =>
+            applyCandidateStatusUpdate(prev, id, nextStatus, upperStatus, serverTimestamps)
+          );
           setSelectedCandidate((prev) =>
             prev ? { ...prev, ...serverTimestamps } : null
           );
@@ -457,7 +472,7 @@ export default function EnrollInternshipProgram() {
       "Student ID",
       "Email ID",
       "Mobile No.",
-      "Enrollment Date",
+      "Enrolled / Payment",
       "Time Cycle",
       "Role",
       "Qualification",
