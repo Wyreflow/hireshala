@@ -129,4 +129,22 @@ test("public pricing returns discounted price while active and reverts to actual
   assert.equal(resolvedAtExactExpiry.effectivePrice, 5000);
   assert.equal(resolvedAtExactExpiry.hasActiveDiscount, false);
   assert.equal(resolvedAtExactExpiry.isDiscountExpired, true);
+
+  resetCacheStateForTests();
+  const launchpadRes = await run([
+    {
+      key: "CAREER_LAUNCHPAD",
+      price: 120000,
+      discountedPrice: 90000,
+      discountDurationDays: 7,
+      discountExpiresAt: futureExpiry,
+      registrationCharge: 5000,
+    },
+  ]);
+
+  const activeLaunchpad = launchpadRes.body.data[0];
+  assert.equal(activeLaunchpad.price, 90000);
+  assert.equal(activeLaunchpad.actualPrice, 120000);
+  assert.equal(activeLaunchpad.discountPercentage, 25);
+  assert.equal(activeLaunchpad.hasActiveDiscount, true);
 });

@@ -9,6 +9,7 @@ import {
 import PricingModel, {
   PRICING_KEYS,
 } from "../../admin/content-management/models/pricing-model.model.js";
+import { resolveEffectiveProgramPricing } from "../../admin/content-management/helpers/program-pricing.util.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
 import CorporateLaunchpadApplication from "../models/corporateLaunchpadApplication.model.js";
@@ -73,10 +74,13 @@ const getCorporateLaunchpadFee = async () => {
     );
   }
 
+  const resolved = resolveEffectiveProgramPricing(pricing);
+  const effectivePrice = resolved?.effectivePrice;
+
   if (
     !pricing ||
-    !Number.isFinite(Number(pricing.price)) ||
-    Number(pricing.price) <= 0
+    !Number.isFinite(Number(effectivePrice)) ||
+    Number(effectivePrice) <= 0
   ) {
     throw new ApiError(
       503,
@@ -85,7 +89,7 @@ const getCorporateLaunchpadFee = async () => {
     );
   }
 
-  const programPrice = Number(pricing.price);
+  const programPrice = Number(effectivePrice);
   const regCharge = Number(pricing.registrationCharge || 0);
 
   if (!Number.isFinite(regCharge) || regCharge < 0) {
@@ -108,6 +112,11 @@ const getCorporateLaunchpadFee = async () => {
 
   return {
     programFee: programPrice,
+    actualProgramFee: resolved.actualPrice,
+    hasActiveDiscount: resolved.hasActiveDiscount,
+    discountPercentage: resolved.discountPercentage,
+    discountDurationDays: resolved.discountDurationDays,
+    discountExpiresAt: resolved.discountExpiresAt,
     registrationCharge: regCharge,
     amount,
     remainingFee: Math.max(0, programPrice - amount),

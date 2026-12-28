@@ -244,7 +244,8 @@ const applyDiscountChanges = (changes, existing, nowMs = Date.now()) => {
   const touchesDiscountOrPrice =
     changes.price !== undefined ||
     changes.discountedPrice !== undefined ||
-    changes.discountDurationDays !== undefined;
+    changes.discountDurationDays !== undefined ||
+    changes.registrationCharge !== undefined;
   if (!touchesDiscountOrPrice) return;
 
   const nextPrice =
@@ -257,6 +258,10 @@ const applyDiscountChanges = (changes, existing, nowMs = Date.now()) => {
     changes.discountDurationDays !== undefined
       ? changes.discountDurationDays
       : existing?.discountDurationDays ?? null;
+  const nextRegistrationCharge =
+    changes.registrationCharge !== undefined
+      ? changes.registrationCharge
+      : existing?.registrationCharge ?? 0;
 
   if (nextDiscounted === null || nextDiscounted === undefined) {
     if (nextDuration !== null && nextDuration !== undefined) {
@@ -283,6 +288,16 @@ const applyDiscountChanges = (changes, existing, nowMs = Date.now()) => {
     throw new ApiError(
       400,
       "Discounted amount must be less than actual amount."
+    );
+  }
+
+  if (
+    Number.isFinite(Number(nextRegistrationCharge)) &&
+    Number(nextRegistrationCharge) > nextDiscounted
+  ) {
+    throw new ApiError(
+      400,
+      "Registration charge cannot exceed discounted total amount."
     );
   }
 
@@ -319,11 +334,12 @@ export const updatePricingModelController = asyncHandler(async (req, res) => {
     changes.profiles !== undefined ||
     changes.price !== undefined ||
     changes.discountedPrice !== undefined ||
-    changes.discountDurationDays !== undefined;
+    changes.discountDurationDays !== undefined ||
+    changes.registrationCharge !== undefined;
 
   if (needsExisting) {
     const existing = await PricingModel.findById(pricingId)
-      .select("key price discountedPrice discountDurationDays discountExpiresAt")
+      .select("key price discountedPrice discountDurationDays discountExpiresAt registrationCharge")
       .lean();
     if (!existing) {
       throw new ApiError(404, "Pricing model not found");
