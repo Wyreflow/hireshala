@@ -239,6 +239,24 @@ export default function ProtectedRoute({
       ) {
         return <Navigate to="/recruiter/company-info" replace />;
       }
+
+      const rawAccountStatus = verifiedUser?.accountStatus
+        ? String(verifiedUser.accountStatus).toLowerCase()
+        : null;
+      const isAccountRejected = rawAccountStatus === "rejected";
+      const allowedRejectedPaths = new Set([
+        "/recruiter/dashboard",
+        "/recruiter/info",
+        "/recruiter/company-info",
+        "/recruiter/profile",
+        "/recruiter/help-support",
+      ]);
+      if (
+        isAccountRejected &&
+        !allowedRejectedPaths.has(location.pathname)
+      ) {
+        return <Navigate to="/recruiter/dashboard" replace />;
+      }
     }
   }
 
