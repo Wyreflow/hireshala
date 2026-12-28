@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { SECTION_FIELD_CONFIG, MAX_PLAN_SESSIONS } from "../data/pricingControlsData";
+import { DiscountPercentBadge } from "../../../../components/InternshipDiscountBadges";
+import {
+  computeDiscountPercentage,
+  formatDiscountPercentage,
+} from "../../../../utils/internshipPricing";
 
 const ICONS_MAP = {
   rupee: IndianRupee,
@@ -195,10 +200,9 @@ const getInternshipDiscountSummary = (formData, initialSection) => {
 
   const effectiveFee = isValidDiscount && !isExpired ? discountedFee : actualFee;
   const showStrikeActual = isValidDiscount && !isExpired;
-  const rawPct = isValidDiscount
-    ? Math.round(((actualFee - discountedFee) / actualFee) * 100)
-    : 0;
-  const discountPercentage = showStrikeActual && rawPct >= 1 ? rawPct : null;
+  const discountPctLabel = showStrikeActual
+    ? formatDiscountPercentage(computeDiscountPercentage(actualFee, discountedFee))
+    : null;
 
   let offerText = null;
   if (isValidDiscount) {
@@ -219,7 +223,7 @@ const getInternshipDiscountSummary = (formData, initialSection) => {
     actualFee,
     effectiveFee,
     showStrikeActual,
-    discountPercentage,
+    discountPctLabel,
     offerText,
   };
 };
@@ -688,11 +692,7 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
                           {formatRupees(internshipSummary.actualFee)}
                         </span>
                       )}
-                      {internshipSummary.discountPercentage && (
-                        <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                          {internshipSummary.discountPercentage}% OFF
-                        </span>
-                      )}
+                      <DiscountPercentBadge label={internshipSummary.discountPctLabel} compact />
                     </div>
                   </div>
                   {internshipSummary.offerText && (

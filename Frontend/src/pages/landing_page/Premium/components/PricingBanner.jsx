@@ -1,5 +1,9 @@
 
 import FeatureColumn from "./FeatureColumn";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../components/InternshipDiscountBadges";
 
 const PricingBanner = ({
   sectionTitle = "UNLOCK YOUR FUTURE",
@@ -44,17 +48,9 @@ const PricingBanner = ({
                   {originalPriceValue}
                 </div>
               )}
-              {discountBadge && (
-                <span className="rounded-md bg-emerald-400/20 border border-emerald-300/40 px-2.5 py-0.5 text-xs font-bold text-emerald-200 whitespace-nowrap">
-                  {discountBadge}
-                </span>
-              )}
+              <DiscountPercentBadge label={discountBadge} dark />
             </div>
-            {offerLabel && (
-              <span className="mt-1.5 inline-flex items-center rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-0.5 text-xs font-semibold text-amber-200">
-                {offerLabel}
-              </span>
-            )}
+            <OfferCountdownBadge label={offerLabel} dark />
           </div>
 
           {/* Checklist Grid Section (Center) - Split into 2 flex columns with balanced space from price section */}

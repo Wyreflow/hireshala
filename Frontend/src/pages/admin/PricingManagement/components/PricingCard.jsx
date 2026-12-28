@@ -10,6 +10,10 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { SECTION_FIELD_CONFIG } from "../data/pricingControlsData";
+import {
+  computeDiscountPercentage,
+  formatDiscountPercentage,
+} from "../../../../utils/internshipPricing";
 
 const ICONS_MAP = {
   rupee: IndianRupee,
@@ -103,12 +107,10 @@ function PricingCardComponent({ data, onEdit, onToggle }) {
                 const suffixText = hasVal && f.suffix ? ` ${f.suffix}` : "";
                 let discountStatusSuffix = "";
                 if (f.key === "discountedAmount" && hasVal) {
-                  const actual = Number(data.programAmount);
-                  const discounted = Number(val);
-                  if (Number.isFinite(actual) && actual > 0 && Number.isFinite(discounted) && discounted < actual) {
-                    const pct = Math.round(((actual - discounted) / actual) * 100);
-                    if (pct >= 1) discountStatusSuffix = ` (${pct}% OFF)`;
-                  }
+                  const pctLabel = formatDiscountPercentage(
+                    computeDiscountPercentage(data.programAmount, val)
+                  );
+                  if (pctLabel) discountStatusSuffix = ` (${pctLabel})`;
                 } else if (f.key === "discountDurationDays" && hasVal) {
                   if (data.isDiscountExpired) {
                     discountStatusSuffix = " (Expired)";

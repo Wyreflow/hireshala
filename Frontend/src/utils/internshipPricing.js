@@ -1,9 +1,39 @@
 const DAY_MS = 86_400_000;
 
+const EMPTY_PRICING_DISPLAY = Object.freeze({
+  hasActiveDiscount: false,
+  effectivePrice: null,
+  actualPrice: null,
+  discountedPrice: null,
+  discountPercentage: null,
+  discountDurationDays: null,
+  discountExpiresAt: null,
+  discountDaysLeft: null,
+});
+
 const parseFiniteNumber = (value) => {
   if (value === null || value === undefined || value === "") return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
+};
+
+/**
+ * Computes rounded integer discount percentage when `discounted < actual`, else null.
+ */
+export const computeDiscountPercentage = (actual, discounted) => {
+  const actualNum = parseFiniteNumber(actual);
+  const discountedNum = parseFiniteNumber(discounted);
+  if (
+    actualNum === null ||
+    actualNum <= 0 ||
+    discountedNum === null ||
+    discountedNum <= 0 ||
+    discountedNum >= actualNum
+  ) {
+    return null;
+  }
+  const pct = Math.round(((actualNum - discountedNum) / actualNum) * 100);
+  return pct >= 1 ? pct : null;
 };
 
 /**
@@ -31,16 +61,7 @@ export const formatProgramCurrency = (amount, currency = "INR") => {
  * expired offer reverts immediately to the actual price.
  */
 export const resolveInternshipPriceDisplay = (program, now = new Date()) => {
-  if (!program) {
-    return {
-      hasActiveDiscount: false,
-      effectivePrice: null,
-      actualPrice: null,
-      discountedPrice: null,
-      discountDurationDays: null,
-      discountExpiresAt: null,
-    };
-  }
+  if (!program) return { ...EMPTY_PRICING_DISPLAY };
 
   const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
   const expiresAtDate = program.discountExpiresAt
@@ -67,17 +88,13 @@ export const resolveInternshipPriceDisplay = (program, now = new Date()) => {
     const discountDaysLeft = hasValidExpiry
       ? Math.max(1, Math.ceil((expiresAtDate.getTime() - nowMs) / DAY_MS))
       : null;
-    const rawPct = Math.round(
-      ((actualCandidate - discountedCandidate) / actualCandidate) * 100
-    );
-    const discountPercentage = rawPct >= 1 ? rawPct : null;
 
     return {
       hasActiveDiscount: true,
       effectivePrice: discountedCandidate,
       actualPrice: actualCandidate,
       discountedPrice: discountedCandidate,
-      discountPercentage,
+      discountPercentage: computeDiscountPercentage(actualCandidate, discountedCandidate),
       discountDurationDays: parseFiniteNumber(program.discountDurationDays),
       discountExpiresAt: hasValidExpiry ? expiresAtDate.toISOString() : null,
       discountDaysLeft,
@@ -89,14 +106,9 @@ export const resolveInternshipPriceDisplay = (program, now = new Date()) => {
     isExpired && actualCandidate !== null ? actualCandidate : priceField;
 
   return {
-    hasActiveDiscount: false,
+    ...EMPTY_PRICING_DISPLAY,
     effectivePrice: revertedPrice,
     actualPrice: revertedPrice,
-    discountedPrice: null,
-    discountPercentage: null,
-    discountDurationDays: null,
-    discountExpiresAt: null,
-    discountDaysLeft: null,
   };
 };
 
@@ -116,4 +128,35 @@ export const formatOfferDaysLeft = (daysLeft) => {
   const days = parseFiniteNumber(daysLeft);
   if (days === null || days < 1) return null;
   return days === 1 ? "Offer ends in 1 day" : `Offer ends in ${days} days`;
+};
+
+/**
+ * Builds ready-to-render formatted pricing strings and offer badges for any
+ * Internship Program view, eliminating repeated formatting logic across components.
+ */
+export const getInternshipPricingView = (program, fallbackPrice = null) => {
+  const pricingInfo = resolveInternshipPriceDisplay(program);
+  const currency = program?.currency || "INR";
+
+  const formattedPrice =
+    pricingInfo.effectivePrice != null
+      ? formatProgramCurrency(pricingInfo.effectivePrice, currency)
+      : fallbackPrice;
+
+  const formattedActualPrice =
+    pricingInfo.hasActiveDiscount && pricingInfo.actualPrice != null
+      ? formatProgramCurrency(pricingInfo.actualPrice, currency)
+      : null;
+
+  return {
+    pricingInfo,
+    formattedPrice,
+    formattedActualPrice,
+    discountPctLabel: pricingInfo.hasActiveDiscount
+      ? formatDiscountPercentage(pricingInfo.discountPercentage)
+      : null,
+    offerDaysLabel: pricingInfo.hasActiveDiscount
+      ? formatOfferDaysLeft(pricingInfo.discountDaysLeft)
+      : null,
+  };
 };

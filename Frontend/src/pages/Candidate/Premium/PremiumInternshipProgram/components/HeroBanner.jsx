@@ -1,27 +1,18 @@
 import { ArrowRight, Users, Check, CircleDot, Building2, User } from "lucide-react";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
+import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
 import {
-  formatDiscountPercentage,
-  formatOfferDaysLeft,
-  resolveInternshipPriceDisplay,
-} from "../../../../../utils/internshipPricing";
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../../components/InternshipDiscountBadges";
 
 export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
-  const pricingInfo = resolveInternshipPriceDisplay(programData);
-  const formattedPrice =
-    pricingInfo.effectivePrice != null
-      ? `₹${Number(pricingInfo.effectivePrice).toLocaleString("en-IN")}`
-      : "₹10,000";
-  const formattedActualPrice =
-    pricingInfo.hasActiveDiscount && pricingInfo.actualPrice != null
-      ? `₹${Number(pricingInfo.actualPrice).toLocaleString("en-IN")}`
-      : null;
-  const discountPctLabel = pricingInfo.hasActiveDiscount
-    ? formatDiscountPercentage(pricingInfo.discountPercentage)
-    : null;
-  const offerDaysLabel = pricingInfo.hasActiveDiscount
-    ? formatOfferDaysLeft(pricingInfo.discountDaysLeft)
-    : null;
+  const {
+    formattedPrice,
+    formattedActualPrice,
+    discountPctLabel,
+    offerDaysLabel,
+  } = getInternshipPricingView(programData, "₹10,000");
 
   const programName = programData?.name || "Internship Program";
   const selectionTimeline = resolveSelectionTimelineDays(programData);
@@ -107,17 +98,9 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
                   {formattedActualPrice}
                 </span>
               )}
-              {discountPctLabel && (
-                <span className="rounded-md bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-xs font-bold text-emerald-700">
-                  {discountPctLabel}
-                </span>
-              )}
+              <DiscountPercentBadge label={discountPctLabel} />
             </div>
-            {offerDaysLabel && (
-              <span className="mt-1.5 inline-flex items-center rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
-                {offerDaysLabel}
-              </span>
-            )}
+            <OfferCountdownBadge label={offerDaysLabel} />
             <p className="mt-0.5 text-xs text-slate-400 font-medium">
               One-time program service charge
             </p>

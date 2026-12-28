@@ -2,11 +2,7 @@ import  { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useProgramPricing from "../../../hooks/useProgramPricing";
 import { resolveSelectionTimelineDays } from "../../Candidate/Premium/PremiumInternshipProgram/utils/selectionTimeline";
-import {
-  formatDiscountPercentage,
-  formatOfferDaysLeft,
-  resolveInternshipPriceDisplay,
-} from "../../../utils/internshipPricing";
+import { getInternshipPricingView } from "../../../utils/internshipPricing";
 
 
 import goldenHat from "../../../assets/icons/golden-hat.svg";
@@ -86,21 +82,12 @@ const PremiumInternship = () => {
   const selectionTimeline = resolveSelectionTimelineDays(internshipProgram);
   const pricingBenefits = getPricingBenefits(selectionTimeline);
 
-  const pricingInfo = resolveInternshipPriceDisplay(internshipProgram);
-  const internshipPrice =
-    pricingInfo.effectivePrice != null
-      ? `₹${Number(pricingInfo.effectivePrice).toLocaleString("en-IN")}`
-      : "₹10,000";
-  const internshipActualPrice =
-    pricingInfo.hasActiveDiscount && pricingInfo.actualPrice != null
-      ? `₹${Number(pricingInfo.actualPrice).toLocaleString("en-IN")}`
-      : null;
-  const internshipDiscountBadge = pricingInfo.hasActiveDiscount
-    ? formatDiscountPercentage(pricingInfo.discountPercentage)
-    : null;
-  const internshipOfferLabel = pricingInfo.hasActiveDiscount
-    ? formatOfferDaysLeft(pricingInfo.discountDaysLeft)
-    : null;
+  const {
+    formattedPrice: internshipPrice,
+    formattedActualPrice: internshipActualPrice,
+    discountPctLabel: internshipDiscountBadge,
+    offerDaysLabel: internshipOfferLabel,
+  } = getInternshipPricingView(internshipProgram, "₹10,000");
 
   // Set document metadata for SEO
   useEffect(() => {

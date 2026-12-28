@@ -1,13 +1,9 @@
 
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
-import { resolveInternshipPriceDisplay } from "../../../../../utils/internshipPricing";
+import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
 
 export default function HowItWorks({ programData }) {
-  const pricingInfo = resolveInternshipPriceDisplay(programData);
-  const formattedPrice =
-    pricingInfo.effectivePrice != null
-      ? `₹${Number(pricingInfo.effectivePrice).toLocaleString("en-IN")}`
-      : "₹10,000";
+  const { formattedPrice } = getInternshipPricingView(programData, "₹10,000");
 
   const selectionTimeline = resolveSelectionTimelineDays(programData);
 

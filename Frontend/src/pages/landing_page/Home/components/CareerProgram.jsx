@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getPublicProgramPricing } from "../../../../services/programPricing.service";
+import { getInternshipPricingView } from "../../../../utils/internshipPricing";
 import {
-  formatDiscountPercentage,
-  formatOfferDaysLeft,
-  formatProgramCurrency,
-  resolveInternshipPriceDisplay,
-} from "../../../../utils/internshipPricing";
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../components/InternshipDiscountBadges";
 
 const PROGRAM_CONFIG = [
   {
@@ -128,27 +127,23 @@ const CareerProgram = () => {
       : "text-emerald-500";
 
     const programName = program?.name || config.fallbackName;
-    const pricingInfo = resolveInternshipPriceDisplay(program);
+    const {
+      pricingInfo,
+      formattedPrice,
+      formattedActualPrice,
+      discountPctLabel,
+      offerDaysLabel,
+    } = getInternshipPricingView(program);
 
     let priceLabel;
     let crossedActualPrice = null;
-    let discountPctLabel = null;
-    let offerDaysLabel = null;
     if (loading) {
       priceLabel = "Loading...";
     } else if (fetchError) {
       priceLabel = "Price unavailable";
     } else if (pricingInfo.hasActiveDiscount) {
-      priceLabel = formatProgramCurrency(
-        pricingInfo.effectivePrice,
-        program?.currency
-      );
-      crossedActualPrice = formatProgramCurrency(
-        pricingInfo.actualPrice,
-        program?.currency
-      );
-      discountPctLabel = formatDiscountPercentage(pricingInfo.discountPercentage);
-      offerDaysLabel = formatOfferDaysLeft(pricingInfo.discountDaysLeft);
+      priceLabel = formattedPrice;
+      crossedActualPrice = formattedActualPrice;
     } else {
       priceLabel = formatPrice(
         pricingInfo.effectivePrice ?? program?.price,
@@ -182,26 +177,12 @@ const CareerProgram = () => {
             </span>
 
             {crossedActualPrice && (
-              <span
-                className={`text-base font-semibold line-through ${
-                  isDark ? "text-slate-400" : "text-slate-400"
-                }`}
-              >
+              <span className="text-base font-semibold text-slate-400 line-through">
                 {crossedActualPrice}
               </span>
             )}
 
-            {discountPctLabel && (
-              <span
-                className={`rounded-md px-2 py-0.5 text-xs font-bold ${
-                  isDark
-                    ? "bg-emerald-400/20 text-emerald-300"
-                    : "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                }`}
-              >
-                {discountPctLabel}
-              </span>
-            )}
+            <DiscountPercentBadge label={!loading && !fetchError ? discountPctLabel : null} dark={isDark} />
 
             {isDark && duration && (
               <span className="text-sm text-slate-400">
@@ -210,17 +191,7 @@ const CareerProgram = () => {
             )}
           </div>
 
-          {offerDaysLabel && (
-            <span
-              className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                isDark
-                  ? "bg-amber-400/15 text-amber-300 border border-amber-400/30"
-                  : "bg-amber-50 text-amber-700 border border-amber-200/80"
-              }`}
-            >
-              {offerDaysLabel}
-            </span>
-          )}
+          <OfferCountdownBadge label={!loading && !fetchError ? offerDaysLabel : null} dark={isDark} />
 
           <h3
             className={`mt-2 text-xl font-bold ${

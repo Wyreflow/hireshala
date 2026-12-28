@@ -73,25 +73,26 @@ describe("CareerProgram", () => {
   });
 
   it("shows discounted price with crossed-out actual price while active and reverts after expiry", async () => {
-    const futureExpiry = new Date(Date.now() + 5 * 86_400_000).toISOString();
-    API.get.mockResolvedValueOnce({
-      data: {
-        data: [
-          {
-            key: "INTERNSHIP_PROGRAM",
-            name: "Internship Program",
-            price: 3000,
-            actualPrice: 5000,
-            discountedPrice: 3000,
-            discountDurationDays: 5,
-            discountExpiresAt: futureExpiry,
-            hasActiveDiscount: true,
-            selectionTimeline: 34,
-          },
-        ],
-      },
-    });
+    const mockDiscountRecord = (expiryMs) =>
+      API.get.mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              key: "INTERNSHIP_PROGRAM",
+              name: "Internship Program",
+              price: 3000,
+              actualPrice: 5000,
+              discountedPrice: 3000,
+              discountDurationDays: 5,
+              discountExpiresAt: new Date(expiryMs).toISOString(),
+              hasActiveDiscount: true,
+              selectionTimeline: 34,
+            },
+          ],
+        },
+      });
 
+    mockDiscountRecord(Date.now() + 5 * 86_400_000);
     const firstRender = renderPage();
     await waitFor(() => expect(screen.getByText("₹3,000")).toBeInTheDocument());
     const crossedPrice = screen.getByText("₹5,000");
@@ -101,24 +102,7 @@ describe("CareerProgram", () => {
     expect(screen.getByText("Offer ends in 5 days")).toBeInTheDocument();
     firstRender.unmount();
 
-    const pastExpiry = new Date(Date.now() - 60_000).toISOString();
-    API.get.mockResolvedValueOnce({
-      data: {
-        data: [
-          {
-            key: "INTERNSHIP_PROGRAM",
-            name: "Internship Program",
-            price: 3000,
-            actualPrice: 5000,
-            discountedPrice: 3000,
-            discountDurationDays: 5,
-            discountExpiresAt: pastExpiry,
-            hasActiveDiscount: true,
-          },
-        ],
-      },
-    });
-
+    mockDiscountRecord(Date.now() - 60_000);
     renderPage();
     await waitFor(() => expect(screen.getByText("₹5,000")).toBeInTheDocument());
     expect(screen.queryByText("₹3,000")).not.toBeInTheDocument();
