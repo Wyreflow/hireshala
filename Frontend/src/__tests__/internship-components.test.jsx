@@ -243,6 +243,29 @@ describe("Internship presentational components", () => {
     expect(screen.getByText(/What is the 45-day guarantee\?/i)).toBeInTheDocument();
     expect(screen.queryByText(/100-Day/i)).not.toBeInTheDocument();
   });
+
+  it.each([30, 40])("propagates %s-day selectionTimeline across all sections without leaving 100-day copy", (days) => {
+    const customProgram = { ...data, selectionTimeline: days };
+
+    render(
+      <MemoryRouter>
+        <HeroBanner onEnroll={vi.fn()} onHowItWorks={vi.fn()} programData={customProgram} />
+        <HowItWorks programData={customProgram} />
+        <AssuranceBanner programData={customProgram} />
+        <FaqSection programData={customProgram} />
+        <EnrollmentModal isOpen={true} onClose={vi.fn()} programData={customProgram} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getAllByText(new RegExp(`${days}-Day Selection Guarantee`, "i")).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(`${days}-Day Guarantee`)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Selection Within ${days} Days`, "i"))).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(`Selected Within ${days} Days`, "i")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("heading", { name: new RegExp(`Your ${days}-Day Internship Assurance`, "i") })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`What is the ${days}-day guarantee\\?`, "i"))).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(`${days} days`, "i")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/100-day|100 days/i)).not.toBeInTheDocument();
+  });
 });
 
 // --------------------------------------------------

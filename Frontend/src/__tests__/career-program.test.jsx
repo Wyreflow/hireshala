@@ -71,4 +71,24 @@ describe("CareerProgram", () => {
     await waitFor(() => expect(screen.getByText("Price not configured")).toBeInTheDocument());
     expect(screen.getByText("12,345 INVALID")).toBeInTheDocument();
   });
+
+  it.each([
+    [30, 30],
+    [40, 40],
+  ])("formats numeric selectionTimeline %s as '%s days'", async (days) => {
+    API.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            key: "INTERNSHIP_PROGRAM",
+            name: "Premium Internship",
+            price: 10000,
+            selectionTimeline: days,
+          },
+        ],
+      },
+    });
+    renderPage();
+    expect(await screen.findByText(`Selection Timeline: ${days} days`)).toBeInTheDocument();
+  });
 });

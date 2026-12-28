@@ -52,6 +52,19 @@ const formatPrice = (price, currency = "INR") => {
   }
 };
 
+const formatSelectionTimeline = (value) => {
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+  const str = String(value).trim();
+  if (!str) return "";
+  if (/^\d+$/.test(str)) {
+    const days = Number(str);
+    return days > 0 ? `${days} days` : "";
+  }
+  return str;
+};
+
 const CareerProgram = () => {
   const navigate = useNavigate();
   const [programs, setPrograms] = useState({});
@@ -142,7 +155,7 @@ const CareerProgram = () => {
       : [];
 
     const duration = program?.programDuration;
-    const selectionTimeline = program?.selectionTimeline;
+    const selectionTimeline = formatSelectionTimeline(program?.selectionTimeline);
 
     return (
       <div

@@ -77,25 +77,47 @@ describe("Banner2 (Internship Program)", () => {
   describe("selection timeline", () => {
     it("defaults to 100 days when no program data exists", () => {
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/100-Day Internship Assurance/i)
+      ).toBeInTheDocument();
     });
 
-    it("enforces the 100-day minimum when program data is below it", () => {
-      setProgram({ selectionTimeline: 45 });
-      render(<Banner2 />);
-      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
-    });
+    it.each([30, 40, 45])(
+      "preserves configured selectionTimeline %s without clamping to 100",
+      (days) => {
+        setProgram({ selectionTimeline: days });
+        render(<Banner2 />);
+        expect(
+          screen.getByText(new RegExp(`${days}-Day Internship Assurance`, "i"))
+        ).toBeInTheDocument();
+      }
+    );
+
+    it.each([-5, "invalid"])(
+      "falls back to 100 when selectionTimeline is %s",
+      (selectionTimeline) => {
+        setProgram({ selectionTimeline });
+        render(<Banner2 />);
+        expect(
+          screen.getByText(/100-Day Internship Assurance/i)
+        ).toBeInTheDocument();
+      }
+    );
 
     it("falls back to 100 when selectionTimeline is falsy", () => {
       setProgram({ selectionTimeline: 0 });
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/100-Day Internship Assurance/i)
+      ).toBeInTheDocument();
     });
 
     it("uses a configured timeline above 100 days", () => {
       setProgram({ selectionTimeline: 120 });
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 120 Days/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/120-Day Internship Assurance/i)
+      ).toBeInTheDocument();
     });
   });
 

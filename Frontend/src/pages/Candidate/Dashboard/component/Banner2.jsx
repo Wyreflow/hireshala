@@ -1,6 +1,7 @@
 import { useState } from "react";
 import BannerCTA from "./BannerCTA";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
+import { resolveSelectionTimelineDays } from "../../Premium/PremiumInternshipProgram/utils/selectionTimeline";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 import handshakeIcon from "../../../../assets/icons/handshake.svg";
 
@@ -23,7 +24,7 @@ const Banner2 = () => {
     ? internshipProgram.isActive !== false
     : true;
 
-  const timelineDays = internshipProgram?.selectionTimeline || 30;
+  const timelineDays = resolveSelectionTimelineDays(internshipProgram);
 
   const highlightSections = [
     {
