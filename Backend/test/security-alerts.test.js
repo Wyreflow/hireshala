@@ -8,7 +8,7 @@ import request from "supertest";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.NODE_ENV = "test";
-process.env.JWT_SECRET = process.env.JWT_SECRET || "task9-security-alerts-test-secret-32chars";
+process.env.JWT_SECRET = process.env.JWT_SECRET || "task9-jwt-".padEnd(40, "0");
 
 import jwtConfig from "../src/config/jwt.config.js";
 import ROLES from "../src/constants/roles.constant.js";
