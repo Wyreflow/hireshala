@@ -30,10 +30,25 @@ const withSessions = (plans) =>
 
 const mapApiPricingToSection = (pricing, sectionId) => {
   if (sectionId === "internshipProgram") {
+    const expiryMs = pricing.discountExpiresAt
+      ? new Date(pricing.discountExpiresAt).getTime()
+      : null;
+    const remainingMs =
+      expiryMs && !Number.isNaN(expiryMs) ? expiryMs - Date.now() : null;
+    const isDiscountExpired = Boolean(remainingMs !== null && remainingMs <= 0);
+    const discountDaysLeft =
+      remainingMs !== null && remainingMs > 0
+        ? Math.max(1, Math.ceil(remainingMs / 86_400_000))
+        : null;
     return {
       title: pricing.name || "Internship Program",
       programName: pricing.name || "Internship Program",
       programAmount: pricing.price ?? "",
+      discountedAmount: pricing.discountedPrice ?? "",
+      discountDurationDays: pricing.discountDurationDays ?? "",
+      discountExpiresAt: pricing.discountExpiresAt ?? null,
+      isDiscountExpired,
+      discountDaysLeft,
       selectionTimeline: pricing.selectionTimeline ?? "",
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
@@ -118,6 +133,19 @@ const buildApiPayload = (sectionId, section) => {
 
   if (sectionId === "internshipProgram") {
     payload.price = Number(section.programAmount);
+    const hasDiscount =
+      section.discountedAmount !== "" &&
+      section.discountedAmount !== null &&
+      section.discountedAmount !== undefined;
+    payload.discountedPrice = hasDiscount ? Number(section.discountedAmount) : null;
+    const hasDiscountDuration =
+      hasDiscount &&
+      section.discountDurationDays !== "" &&
+      section.discountDurationDays !== null &&
+      section.discountDurationDays !== undefined;
+    payload.discountDurationDays = hasDiscountDuration
+      ? Number(section.discountDurationDays)
+      : null;
     payload.selectionTimeline = Number(section.selectionTimeline);
   }
 
@@ -274,12 +302,20 @@ export default function PricingControls() {
         if (PROGRAM_KEYS[sectionId] && pricingId) {
           const payload = buildApiPayload(sectionId, updatedSection);
 
-          await updateAdminPricingModel(pricingId, payload);
+          const savedModel = await updateAdminPricingModel(pricingId, payload);
           announceProgramPricingChange();
+
+          const nextSection =
+            savedModel && savedModel.key
+              ? {
+                  ...updatedSection,
+                  ...mapApiPricingToSection(savedModel, sectionId),
+                }
+              : updatedSection;
 
           setPricingData((prev) => ({
             ...prev,
-            [sectionId]: updatedSection,
+            [sectionId]: nextSection,
           }));
 
           toast.success(`${updatedSection.title} settings updated`);

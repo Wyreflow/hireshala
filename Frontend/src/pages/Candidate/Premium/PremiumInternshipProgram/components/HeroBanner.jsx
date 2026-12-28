@@ -1,11 +1,18 @@
 import { ArrowRight, Users, Check, CircleDot, Building2, User } from "lucide-react";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
+import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../../components/InternshipDiscountBadges";
 
 export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
-  const formattedPrice =
-    programData?.price != null
-      ? `₹${Number(programData.price).toLocaleString("en-IN")}`
-      : "₹10,000";
+  const {
+    formattedPrice,
+    formattedActualPrice,
+    discountPctLabel,
+    offerDaysLabel,
+  } = getInternshipPricingView(programData, "₹10,000");
 
   const programName = programData?.name || "Internship Program";
   const selectionTimeline = resolveSelectionTimelineDays(programData);
@@ -82,9 +89,18 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
             </div>
 
             {/* Price */}
-            <div className="mt-2 font-semibold text-3xl sm:text-4xl lg:text-[40px] text-slate-950 tracking-tight">
-              {formattedPrice}
+            <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
+              <span className="font-semibold text-3xl sm:text-4xl lg:text-[40px] text-slate-950 tracking-tight">
+                {formattedPrice}
+              </span>
+              {formattedActualPrice && (
+                <span className="text-lg sm:text-xl font-medium text-slate-400 line-through">
+                  {formattedActualPrice}
+                </span>
+              )}
+              <DiscountPercentBadge label={discountPctLabel} />
             </div>
+            <OfferCountdownBadge label={offerDaysLabel} />
             <p className="mt-0.5 text-xs text-slate-400 font-medium">
               One-time program service charge
             </p>
