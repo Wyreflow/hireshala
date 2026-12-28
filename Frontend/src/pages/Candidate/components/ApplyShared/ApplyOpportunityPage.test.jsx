@@ -23,13 +23,21 @@ vi.mock("../../../../services/candidate/applicationServices", () => ({
 }));
 
 vi.mock("../../../../components/Common_ui/Modal/ConfirmManagedHiringModal", () => ({
-  default: () => null,
+  default: ({ isOpen, onConfirmSuccess }) =>
+    isOpen ? (
+      <div role="dialog" aria-label="Managed Hiring Payment">
+        <button type="button" onClick={() => onConfirmSuccess?.()}>
+          Mock Confirm Payment
+        </button>
+      </div>
+    ) : null,
 }));
 
 import { createApplication } from "../../../../services/candidate/applicationServices";
 import { getApplicationSnapshot } from "../../Applications/utils/applicationStatus";
 import ApplyOpportunityPage from "./ApplyOpportunityPage";
 import ApplyInternship from "../../Internships/ApplyInternship/ApplyInternship";
+import ApplyJobs from "../../Jobs/ApplyJobs/ApplyJobs";
 
 function tickAllConfirmationCheckboxes() {
   const checkboxes = screen.getAllByRole("checkbox");
@@ -322,5 +330,73 @@ describe("ApplyOpportunityPage", () => {
     await waitFor(() => expect(createApplication).toHaveBeenCalledTimes(1));
     expect(getApplicationSnapshot("app-new-1")?.title).toBe("Software Engineer");
     expect(getApplicationSnapshot("app-new-1")?.companyName).toBe("HireShala Managed Hiring");
+  });
+
+  it("redirects Continue Browsing to the matching section after submission or payment", async () => {
+    const cases = [
+      {
+        id: "507f1f77bcf86cd799439021",
+        Component: ApplyJobs,
+        entry: "/student/opportunities/job/apply/507f1f77bcf86cd799439021",
+        routePattern: "/student/opportunities/job/apply/:id",
+        isManaged: false,
+        targetPath: "/student/opportunities/job-openings",
+        targetText: "Job Openings Page",
+      },
+      {
+        id: "507f1f77bcf86cd799439022",
+        Component: ApplyJobs,
+        entry: "/student/premium-opportunities/job/apply/507f1f77bcf86cd799439022",
+        routePattern: "/student/premium-opportunities/job/apply/:id",
+        isManaged: true,
+        targetPath: "/student/premium-opportunities",
+        targetText: "Premium Opportunities Page",
+      },
+      {
+        id: "507f1f77bcf86cd799439023",
+        Component: ApplyInternship,
+        entry: "/student/opportunities/internship/apply/507f1f77bcf86cd799439023",
+        routePattern: "/student/opportunities/internship/apply/:id",
+        isManaged: false,
+        targetPath: "/student/opportunities/internships",
+        targetText: "Internships Page",
+      },
+    ];
+
+    for (const c of cases) {
+      mockGetCandidateProfile.mockResolvedValue({
+        success: true,
+        data: { data: { profileCompletionPercentage: 100, resume: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view" } },
+      });
+      vi.mocked(createApplication).mockResolvedValue({ success: true, data: { data: { _id: `app-${c.id}` } } });
+      mockUseApplyOpportunity.mockReturnValue({
+        opportunity: { _id: c.id, title: c.targetText, company: "Acme", isManaged: c.isManaged },
+        isLoading: false,
+        metrics: [],
+        isManaged: c.isManaged,
+        returnPath: c.targetPath,
+        NotFoundView: null,
+      });
+
+      const PageComponent = c.Component;
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[c.entry]}>
+          <Routes>
+            <Route path={c.routePattern} element={<PageComponent />} />
+            <Route path={c.targetPath} element={<div>{c.targetText}</div>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => expect(screen.getByText(/drive\.google\.com/)).toBeInTheDocument());
+      tickAllConfirmationCheckboxes();
+      fireEvent.click(screen.getByRole("button", { name: /submit|apply/i }));
+      if (c.isManaged) {
+        fireEvent.click(await screen.findByRole("button", { name: "Mock Confirm Payment" }));
+      }
+      fireEvent.click(await screen.findByRole("button", { name: "Continue Browsing" }));
+      expect(screen.getByText(c.targetText)).toBeInTheDocument();
+      unmount();
+    }
   });
 });
