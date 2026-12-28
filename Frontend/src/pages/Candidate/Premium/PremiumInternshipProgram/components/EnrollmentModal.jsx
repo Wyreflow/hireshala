@@ -17,6 +17,11 @@ import {
 } from "../../../../../hooks/usePurchaseProfileGate";
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
+import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../../components/InternshipDiscountBadges";
 
 const CANDIDATE_TYPES = [
   "Student",
@@ -126,10 +131,12 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     normalizeMobile(profile.personal?.contactNumber ?? profile.contactNumber);
   const email = form.email ?? (storedCandidate.email || profile.email);
 
-  const formattedPrice =
-    programData?.price != null
-      ? `₹${Number(programData.price).toLocaleString("en-IN")}`
-      : "—";
+  const {
+    formattedPrice,
+    formattedActualPrice,
+    discountPctLabel,
+    offerDaysLabel,
+  } = getInternshipPricingView(programData, "—");
 
   const programName = programData?.name || "Premium Internship Program";
 
@@ -613,9 +620,18 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               <div className="text-[12px] text-[#64748b] mt-[5px]">
                 One-time enrollment fee
               </div>
+              <OfferCountdownBadge label={offerDaysLabel} className="mt-1" />
             </div>
-            <div className="text-[25px] font-extrabold text-[#1e40af]">
-              {formattedPrice}
+            <div className="flex flex-wrap items-baseline justify-end gap-2">
+              {formattedActualPrice && (
+                <span className="text-[14px] font-semibold text-slate-400 line-through">
+                  {formattedActualPrice}
+                </span>
+              )}
+              <span className="text-[25px] font-extrabold text-[#1e40af]">
+                {formattedPrice}
+              </span>
+              <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
           </div>
 

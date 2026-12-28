@@ -2,6 +2,7 @@ import  { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useProgramPricing from "../../../hooks/useProgramPricing";
 import { resolveSelectionTimelineDays } from "../../Candidate/Premium/PremiumInternshipProgram/utils/selectionTimeline";
+import { getInternshipPricingView } from "../../../utils/internshipPricing";
 
 
 import goldenHat from "../../../assets/icons/golden-hat.svg";
@@ -81,9 +82,12 @@ const PremiumInternship = () => {
   const selectionTimeline = resolveSelectionTimelineDays(internshipProgram);
   const pricingBenefits = getPricingBenefits(selectionTimeline);
 
-  const internshipPrice = internshipProgram?.price != null
-    ? `₹${Number(internshipProgram.price).toLocaleString("en-IN")}`
-    : "₹10,000";
+  const {
+    formattedPrice: internshipPrice,
+    formattedActualPrice: internshipActualPrice,
+    discountPctLabel: internshipDiscountBadge,
+    offerDaysLabel: internshipOfferLabel,
+  } = getInternshipPricingView(internshipProgram, "₹10,000");
 
   // Set document metadata for SEO
   useEffect(() => {
@@ -160,6 +164,9 @@ const PremiumInternship = () => {
         sectionTitle="UNLOCK YOUR FUTURE"
         priceLabel="PREMIUM ACCESS"
         priceValue={internshipPrice}
+        originalPriceValue={internshipActualPrice}
+        discountBadge={internshipDiscountBadge}
+        offerLabel={internshipOfferLabel}
         features={pricingBenefits}
         ctaText="Explore More"
         ctaOnClick={handleExploreClick}
