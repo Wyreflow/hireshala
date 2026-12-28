@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.NODE_ENV = "test";
-process.env.JWT_SECRET = process.env.JWT_SECRET || "task8-risk-scoring-test-secret-32-chars";
+process.env.JWT_SECRET = process.env.JWT_SECRET || "task8-jwt-".padEnd(40, "0");
 
 import {
   INCIDENT_SOURCES,

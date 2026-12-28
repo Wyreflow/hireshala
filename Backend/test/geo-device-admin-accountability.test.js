@@ -4,9 +4,9 @@ import EventEmitter from "node:events";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.NODE_ENV = "test";
-process.env.JWT_SECRET = process.env.JWT_SECRET || "task7-jwt-secret-should-not-be-used-for-dfp";
+process.env.JWT_SECRET = process.env.JWT_SECRET || "task7-jwt-".padEnd(40, "0");
 process.env.SECURITY_DEVICE_FINGERPRINT_SECRET =
-  process.env.SECURITY_DEVICE_FINGERPRINT_SECRET || "task7-dedicated-device-fp-secret-32chars";
+  process.env.SECURITY_DEVICE_FINGERPRINT_SECRET || "task7-dfp-".padEnd(40, "0");
 
 import {
   SECURITY_CATEGORIES,
@@ -312,7 +312,7 @@ test("Device anomaly: minor update silent, major/OS/category changes, unseen+geo
   // Dedicated secret isolation: changing JWT_SECRET must not change deviceHash
   const ctxA = extractDeviceContext({ userAgent: uaChrome126 });
   const prevJwt = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "completely-different-jwt-secret-value";
+  process.env.JWT_SECRET = "task7-alt-".padEnd(40, "0");
   const ctxB = extractDeviceContext({ userAgent: uaChrome126 });
   process.env.JWT_SECRET = prevJwt;
   assert.equal(ctxA.deviceHash, ctxB.deviceHash);
@@ -571,7 +571,8 @@ test("Task 7B hardening: prod secret guard, profile scope, coordinate-free DB fa
   // #5 Emitted device anomaly events explicitly tag coarse profile scope
   const uaWinChrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0 Safari/537.36";
   const uaLinuxFx = "Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/128.0";
-  const ctxLinuxFx = extractDeviceContext({ userAgent: uaLinuxFx }, { secret: "dedicated-test-secret-1234567890" });
+  const testDeviceSecret = "task7-ctx-".padEnd(40, "0");
+  const ctxLinuxFx = extractDeviceContext({ userAgent: uaLinuxFx }, { secret: testDeviceSecret });
   const { events: devEvents, recorder: devRec } = captureRecorder();
   await detectDeviceAnomalies(
     {
@@ -579,7 +580,7 @@ test("Task 7B hardening: prod secret guard, profile scope, coordinate-free DB fa
       requestMeta: { ipAddress: "1.1.1.1", userAgent: uaLinuxFx },
       deviceContext: ctxLinuxFx,
       previousHistory: {
-        knownDeviceHashes: [extractDeviceContext({ userAgent: uaWinChrome }, { secret: "dedicated-test-secret-1234567890" }).deviceHash],
+        knownDeviceHashes: [extractDeviceContext({ userAgent: uaWinChrome }, { secret: testDeviceSecret }).deviceHash],
         lastDeviceHash: "oldhash",
         lastBrowserFamily: "chrome",
         lastBrowserMajor: 126,
