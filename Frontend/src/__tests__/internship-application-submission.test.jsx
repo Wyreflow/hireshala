@@ -178,7 +178,7 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     expect(screen.getByText("₹12,000 · Paid")).toBeInTheDocument();
     expect(screen.getByText("100-Day Selection Assurance")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Go to Dashboard/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Download Confirmation/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Download Confirmation/i })).not.toBeInTheDocument();
     expect(localStorage.getItem("internshipProgramEnrolled")).toBe("true");
   });
 
