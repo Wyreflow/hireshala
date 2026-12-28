@@ -11,10 +11,73 @@ import { getPublicJobById } from '../../../../services/jobs/publicJobService';
 import { getPublicInternshipById } from '../../../../services/internship/publicInternshipService';
 import { buildOpportunityObject } from '../../../../utils/helper/opportunityFormatter';
 
-import icon1intern from '../../../../assets/icons/popup-icon/icon1intern.svg';
-import icon2intern from '../../../../assets/icons/popup-icon/icon2intern.svg';
-import icon3intern from '../../../../assets/icons/popup-icon/icon3intern.svg';
-import icon4intern from '../../../../assets/icons/popup-icon/icon4intern.svg';
+const BENEFIT_LABELS = {
+  healthInsurance: "Health Insurance",
+  paidLeaves: "Paid Sick & Casual Leaves",
+  flexibleHours: "Flexible Working Hours",
+  remoteWork: "Work from Home / Remote Option",
+  learningBudget: "Learning & Development Budget",
+  wellnessPrograms: "Wellness & Mental Health Programs",
+  gymMembership: "Gym / Fitness Membership",
+  performanceBonus: "Performance Bonus",
+  stockOptions: "Stock Options / ESOPs",
+  freeMeals: "Free Meals & Snacks",
+  commuteAssistance: "Commute / Cab Assistance",
+  relocationBonus: "Relocation Assistance",
+  parentalLeave: "Parental Leave",
+  deviceAllowance: "Device / Laptop Allowance",
+  internetReimbursement: "Internet Reimbursement",
+  teamOutings: "Team Outings & Retreats",
+};
+
+const formatBenefitLabel = (val) => {
+  if (!val || typeof val !== "string") return String(val || "").trim();
+  const trimmed = val.trim();
+  if (!trimmed) return "";
+  if (BENEFIT_LABELS[trimmed]) return BENEFIT_LABELS[trimmed];
+  if (/\s/.test(trimmed)) return trimmed;
+  return trimmed
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/^./, (str) => str.toUpperCase())
+    .trim();
+};
+
+const normalizeBenefitList = (rawBenefits, rawAdditional = "") => {
+  let items = [];
+  if (Array.isArray(rawBenefits)) {
+    items = rawBenefits;
+  } else if (typeof rawBenefits === "string" && rawBenefits.trim()) {
+    try {
+      const parsed = JSON.parse(rawBenefits);
+      items = Array.isArray(parsed) ? parsed : [rawBenefits];
+    } catch {
+      items = rawBenefits.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+  }
+
+  const normalized = items
+    .map((item) => {
+      const rawText =
+        typeof item === "string"
+          ? item
+          : item?.title || item?.label || item?.name || "";
+      return formatBenefitLabel(rawText);
+    })
+    .filter(Boolean);
+
+  if (typeof rawAdditional === "string" && rawAdditional.trim()) {
+    rawAdditional
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .forEach((extra) => normalized.push(extra));
+  }
+
+  return normalized.filter(
+    (item, idx) =>
+      normalized.findIndex((other) => other.toLowerCase() === item.toLowerCase()) === idx
+  );
+};
 
 function formatDate(dateStr) {
   if (!dateStr) return "";
@@ -202,124 +265,10 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
     []
   );
 
-  // Internship perks
-  const defaultPerks = [
-    {
-      title: "Real-world Project Exposure",
-      icon: icon1intern
-    },
-    {
-      title: "Mentorship from Industry Experts",
-      icon: icon2intern
-    },
-    {
-      title: "Certificate of Internship",
-      icon: icon3intern
-    },
-    {
-      title: "Performance-based Stipend",
-      icon: icon4intern
-    }
-  ];
-
-  // Job benefits
-  const defaultJobBenefits = [
-    {
-      title: "Health Insurance",
-      icon: (
-        <svg
-          className="w-5 h-5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      )
-    },
-    {
-      title: "Paid Leaves",
-      icon: (
-        <svg
-          className="w-5 h-5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5v12a2 2 0 002 2z"
-          />
-        </svg>
-      )
-    },
-    {
-      title: "Flexible Hours",
-      icon: (
-        <svg
-          className="w-5 h-5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      )
-    },
-    {
-      title: "Remote Work",
-      icon: (
-        <svg
-          className="w-5 h-5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5v10a2 2 0 002 2z"
-          />
-        </svg>
-      )
-    },
-    {
-      title: "L&D Budget",
-      icon: (
-        <svg
-          className="w-5 h-5 text-[#2563EB]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 14l9-5-9-5-9 5 9 5z"
-          />
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0112 20.055a11.952 11.952 0 01-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"
-          />
-        </svg>
-      )
-    }
-  ];
+  const benefitItems = normalizeBenefitList(
+    opp.employeeBenefits ?? opp.benefits ?? opp.perks,
+    opp.additionalEmployeeBenefits || opp.additionalPerks || ""
+  );
 
   const durationOrExperience = isJob
     ? opportunity.experience || "0-1 Year"
@@ -354,15 +303,15 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
         inset-0
         z-50
         flex
-        items-center
+        items-end
+        sm:items-center
         justify-center
-        p-2
+        p-2.5
         sm:p-6
         overflow-hidden
         bg-slate-900/60
         backdrop-blur-xs
         animate-fade-in
-        
       "
     >
 
@@ -381,19 +330,18 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
           z-10
           w-full
           max-w-3xl
-          h-[calc(100dvh-1rem)]
-          sm:h-auto
+          max-h-[calc(100dvh-1.25rem)]
           sm:max-h-[90vh]
           bg-white
-          rounded-[20px]
-          sm:rounded-[28px]
+          rounded-lg
+          sm:rounded-xl
           shadow-2xl
           overflow-hidden
           flex
           flex-col
           animate-scale-up
           border
-          border-slate-100
+          border-slate-200/80
         "
       >
 
@@ -419,18 +367,18 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             className="
               w-full
               p-4
-              sm:p-8
+              sm:p-6
               relative
               border-b
               border-[#BFDBFE]
             "
             style={{
               background:
-                "linear-gradient(180deg, #DCEBFE 0%, #EFF6FE 100%)"
+                "linear-gradient(180deg, #E8F1FF 0%, #F4F8FF 100%)"
             }}
           >
 
-            {/* Logo + Work Mode */}
+            {/* Logo + Type / Work Mode + Close */}
             <div className="flex items-start justify-between gap-3 mb-3">
 
               <CompanyLogo
@@ -438,36 +386,87 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 logo={opportunity.logo || opportunity.companyLogo || opportunity.companyId?.logo || opportunity.companyId?.companyLogo}
                 item={opportunity}
                 className="
-                  w-14
-                  h-14
-                  sm:w-20
-                  sm:h-20
-                  rounded-2xl
+                  w-12
+                  h-12
+                  sm:w-16
+                  sm:h-16
+                  rounded-lg
+                  bg-white
+                  border
+                  border-white/80
+                  shadow-xs
                   object-contain
                   shrink-0
                 "
               />
 
-              <span
-                className="
-                  font-inter
-                  font-bold
-                  text-[9px]
-                  sm:text-[10px]
-                  text-[#2563EB]
-                  uppercase
-                  shrink-0
-                "
-                style={{
-                  background: "#FFFFFF80",
-                  borderRadius: "4px",
-                  padding: "4px 7px",
-                  lineHeight: "15px",
-                  letterSpacing: "0.5px"
-                }}
-              >
-                {workMode}
-              </span>
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
+                <span
+                  className={`font-inter font-bold text-[10px] sm:text-[11px] uppercase px-2 py-1 rounded-md border ${
+                    isJob
+                      ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+                      : "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]"
+                  }`}
+                >
+                  {isJob ? "Job" : "Internship"}
+                </span>
+
+                <span
+                  className="
+                    font-inter
+                    font-bold
+                    text-[10px]
+                    sm:text-[11px]
+                    text-[#2563EB]
+                    bg-white/90
+                    border
+                    border-blue-200/70
+                    uppercase
+                    px-2
+                    py-1
+                    rounded-md
+                    tracking-wide
+                    shrink-0
+                  "
+                >
+                  {workMode}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close details"
+                  className="
+                    w-7
+                    h-7
+                    sm:w-8
+                    sm:h-8
+                    rounded-md
+                    bg-white/90
+                    hover:bg-white
+                    border
+                    border-slate-200/80
+                    text-[#475569]
+                    hover:text-[#0F172A]
+                    flex
+                    items-center
+                    justify-center
+                    transition-colors
+                    cursor-pointer
+                    shrink-0
+                  "
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
 
             </div>
 
@@ -476,8 +475,8 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
               className="
                 font-inter
                 font-bold
-                text-xl
-                sm:text-[26px]
+                text-lg
+                sm:text-2xl
                 text-[#0F172A]
                 tracking-tight
                 leading-snug
@@ -494,16 +493,15 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 className="
                   font-inter
                   font-semibold
-                  text-sm
-                  sm:text-base
-                  text-[#64748B]
+                  text-xs
+                  sm:text-sm
+                  text-[#475569]
                   wrap-anywhere
                   min-w-0
                 "
               >
                 {company}
               </p>
-            
             </div>
 
             {/* Managed / Posted Directly Badge */}
@@ -592,35 +590,28 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             {/* ================= INFO CARD ================= */}
 
             <div
-              className="
-                sticky
-                top-0
-                z-30
-                -mx-1
-                px-1
-                py-1
-                bg-[#EFF6FE]/95
-                backdrop-blur-sm
-              "
+              className="mt-3 sm:mt-4"
             >
 
               <div
                 className="
                   w-full
                   bg-white
-                  rounded-xl
-                  sm:rounded-2xl
-                  p-2
-                  sm:p-4
-                  shadow-sm
+                  rounded-lg
+                  px-3
+                  py-1
+                  sm:p-3.5
+                  shadow-xs
                   border
-                  border-slate-200/60
-                 grid
-                  grid-cols-[36%_28%_36%]
-                  gap-1
-                  sm:gap-0
+                  border-slate-200/80
+                  grid
+                  grid-cols-1
+                  sm:grid-cols-3
+                  divide-y
+                  sm:divide-y-0
+                  sm:divide-x
+                  divide-slate-200/70
                   items-stretch
-                  w-full
                 "
               >
 
@@ -629,28 +620,23 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 <div
                   className="
                     flex
-                    flex-col
-                    sm:flex-row
+                    flex-row
                     items-center
-                    sm:items-center
-                    justify-center
-                    sm:justify-start
-                    gap-1
-                    sm:gap-3
+                    justify-start
+                    gap-3
                     min-w-0
                     w-full
-                    px-0.5
+                    py-2.5
+                    sm:py-0
+                    sm:pr-3
                   "
                 >
 
                   <div
                     className="
-                      w-7
-                      h-7
-                      sm:w-10
-                      sm:h-10
-                      rounded-lg
-                      sm:rounded-xl
+                      w-9
+                      h-9
+                      rounded-md
                       bg-blue-50
                       flex
                       items-center
@@ -684,16 +670,16 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                   </div>
 
-                  <div className="flex flex-col min-w-0 flex-1 w-full items-center sm:items-start text-center sm:text-left">
+                  <div className="flex flex-col min-w-0 flex-1 w-full items-start text-left">
 
                     <span
                       className="
                         font-inter
                         font-bold
-                        text-[7px]
+                        text-[10px]
                         sm:text-[11px]
                         tracking-wider
-                        text-[#434654]
+                        text-[#475569]
                         uppercase
                         leading-tight
                       "
@@ -705,10 +691,10 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       className="
                         font-inter
                         font-bold
-                        text-[8px]
+                        text-xs
                         sm:text-sm
                         text-[#0F172A]
-                        leading-tight
+                        leading-snug
                         whitespace-normal
                         wrap-anywhere
                         max-w-full
@@ -726,32 +712,23 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 <div
                   className="
                     flex
-                    flex-col
-                    sm:flex-row
+                    flex-row
                     items-center
-                    sm:items-center
-                    justify-center
-                    sm:justify-center
-                    gap-1
-                    sm:gap-3
+                    justify-start
+                    gap-3
                     min-w-0
                     w-full
-                    border-l
-                    border-slate-100
-                    pl-1
-                    sm:pl-4
-                    pr-1
+                    py-2.5
+                    sm:py-0
+                    sm:px-4
                   "
                 >
 
                   <div
                     className="
-                      w-7
-                      h-7
-                      sm:w-10
-                      sm:h-10
-                      rounded-lg
-                      sm:rounded-xl
+                      w-9
+                      h-9
+                      rounded-md
                       bg-blue-50
                       flex
                       items-center
@@ -777,16 +754,16 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
                   </div>
 
-                  <div className="flex flex-col min-w-0 flex-1 w-full items-center sm:items-start text-center sm:text-left">
+                  <div className="flex flex-col min-w-0 flex-1 w-full items-start text-left">
 
                     <span
                       className="
                         font-inter
                         font-bold
-                        text-[7px]
+                        text-[10px]
                         sm:text-[11px]
                         tracking-wider
-                        text-[#434654]
+                        text-[#475569]
                         uppercase
                         leading-tight
                       "
@@ -798,10 +775,10 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       className="
                         font-inter
                         font-bold
-                        text-[8px]
+                        text-xs
                         sm:text-sm
                         text-[#0F172A]
-                        leading-tight
+                        leading-snug
                         whitespace-normal
                         wrap-anywhere
                         max-w-full
@@ -819,32 +796,23 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 <div
                   className="
                     flex
-                    flex-col
-                    sm:flex-row
+                    flex-row
                     items-center
-                    sm:items-center
-                    justify-center
-                    sm:justify-end
-                    gap-1
-                    sm:gap-3
+                    justify-start
+                    gap-3
                     min-w-0
                     w-full
-                    border-l
-                    border-slate-100
-                    pl-1
+                    py-2.5
+                    sm:py-0
                     sm:pl-4
-                    pr-1
                   "
                 >
 
                   <div
                     className="
-                      w-7
-                      h-7
-                      sm:w-10
-                      sm:h-10
-                      rounded-lg
-                      sm:rounded-xl
+                      w-9
+                      h-9
+                      rounded-md
                       bg-blue-50
                       flex
                       items-center
@@ -859,16 +827,16 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                     ₹
                   </div>
 
-                  <div className="flex flex-col min-w-0 flex-1 w-full items-center sm:items-start text-center sm:text-left">
+                  <div className="flex flex-col min-w-0 flex-1 w-full items-start text-left">
 
                     <span
                       className="
                         font-inter
                         font-bold
-                        text-[7px]
+                        text-[10px]
                         sm:text-[11px]
                         tracking-wider
-                        text-[#434654]
+                        text-[#475569]
                         uppercase
                         leading-tight
                       "
@@ -885,10 +853,10 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       className="
                         font-inter
                         font-bold
-                        text-[8px]
+                        text-xs
                         sm:text-sm
                         text-[#0F172A]
-                        leading-tight
+                        leading-snug
                         whitespace-normal
                         wrap-anywhere
                         max-w-full
@@ -910,19 +878,21 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             <div
               className="
                 mt-3
-                sm:mt-4
+                rounded-lg
+                bg-white/85
+                border
+                border-blue-200/70
+                px-3
+                py-2
                 grid
                 grid-cols-1
-                sm:flex
-                sm:flex-wrap
-                sm:justify-between
-                text-[10px]
-                sm:text-[13px]
-                font-bold
+                sm:grid-cols-3
+                text-[11px]
+                sm:text-xs
+                font-semibold
                 text-[#475569]
                 gap-1.5
                 sm:gap-2
-                px-1
               "
             >
 
@@ -933,16 +903,16 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 </span>
               </div>
 
-              <div>
+              <div className="sm:text-center">
                 Date Posted:{" "}
-                <span className="font-bold text-black">
+                <span className="font-bold text-[#0F172A]">
                   {formatDate(datePosted)}
                 </span>
               </div>
 
-              <div>
+              <div className="sm:text-right">
                 Application End:{" "}
-                <span className="font-bold text-black">
+                <span className="font-bold text-[#0F172A]">
                   {formatDate(applicationEnd)}
                 </span>
               </div>
@@ -956,8 +926,8 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
           <div
             className="
               p-4
-              sm:p-8
-              space-y-6
+              sm:p-6
+              space-y-5
               bg-white
               min-w-0
             "
@@ -1337,64 +1307,16 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
             </div>
 
-            {/* ================= JOB ================= */}
+            {/* ================= BENEFITS / PERKS ================= */}
 
-            {isJob ? (
-              <>
-
-                {/* Employee Benefits */}
-                <div className="space-y-3 pt-1 sm:pt-2">
-
-                  <div className="flex items-center gap-2.5">
-
-                    <svg
-                      aria-hidden="true"
-                      className="w-5 h-5 text-[#2563EB]"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-                      />
-                    </svg>
-
-                    <h3 className="font-inter font-bold text-lg text-[#0F172A]">
-                      Employee Benefits
-                    </h3>
-
-                  </div>
-
-                  <div className="flex flex-wrap gap-2.5 min-w-0">
-                    {defaultJobBenefits.map((benefit) => (
-                      <span
-                        key={benefit.title}
-                        className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none max-w-full wrap-anywhere"
-                      >
-                        {benefit.title}
-                      </span>
-                    ))}
-                  </div>
-
-                </div>
-
-
-
-              </>
-            ) : (
-
-              /* ================= INTERNSHIP ================= */
-
-              <div className="space-y-3 pt-1 sm:pt-2 pb-4">
+            {benefitItems.length > 0 && (
+              <div className="space-y-3 pt-1 sm:pt-2 pb-2">
 
                 <div className="flex items-center gap-2.5">
 
                   <svg
-                    className="w-5 h-5 text-[#2563EB]"
                     aria-hidden="true"
+                    className="w-5 h-5 text-[#2563EB]"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -1408,24 +1330,23 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                   </svg>
 
                   <h3 className="font-inter font-bold text-lg text-[#0F172A]">
-                    Perks & Benefits
+                    {isJob ? "Employee Benefits" : "Perks & Benefits"}
                   </h3>
 
                 </div>
 
-                <div className="flex flex-wrap gap-2.5 min-w-0">
-                  {defaultPerks.map((perk) => (
+                <div className="flex flex-wrap gap-2 min-w-0">
+                  {benefitItems.map((benefit, index) => (
                     <span
-                      key={perk.title}
-                      className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none max-w-full wrap-anywhere"
+                      key={`${benefit}-${index}`}
+                      className="px-3 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-md select-none max-w-full wrap-anywhere"
                     >
-                      {perk.title}
+                      {benefit}
                     </span>
                   ))}
                 </div>
 
               </div>
-
             )}
 
           </div>
@@ -1440,14 +1361,15 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             border-t
             border-slate-200/80
             p-3
-            sm:p-5
+            sm:px-6
+            sm:py-4
             flex
             items-center
             justify-between
             gap-2.5
-            sm:gap-4
+            sm:gap-3
             shrink-0
-            shadow-lg
+            shadow-sm
           "
         >
 
@@ -1459,7 +1381,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
               sm:py-3
               px-3
               sm:px-6
-              rounded-xl
+              rounded-lg
               border
               border-slate-200
               text-[#475569]
@@ -1519,7 +1441,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
               sm:py-3
               px-3
               sm:px-6
-              rounded-xl
+              rounded-lg
               bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]
               hover:opacity-95
               text-white

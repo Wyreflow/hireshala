@@ -101,4 +101,42 @@ describe("OpportunityCard text selection and navigation behaviour", () => {
     expect(wasNotPrevented).toBe(false);
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it("shows Job or Internship badge on home page when showTypeBadge is passed", () => {
+    const jobOpportunity = {
+      _id: "opp-job-1",
+      slug: "backend-dev",
+      title: "Backend Engineer",
+      company: "HireShala Labs",
+      location: "Bengaluru",
+      workMode: "Hybrid",
+      opportunityType: "JOB",
+      experience: "Fresher",
+      package: "Not Disclosed",
+    };
+
+    const { rerender } = render(
+      <MemoryRouter initialEntries={["/"]}>
+        <OpportunityCard opportunity={sampleOpportunity} type="internship" showTypeBadge />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Internship")).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <OpportunityCard opportunity={jobOpportunity} type="job" showTypeBadge />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Job")).toBeInTheDocument();
+  });
+
+  it("does not show Job or Internship badge on standard listing pages without showTypeBadge", () => {
+    render(
+      <MemoryRouter initialEntries={["/internships"]}>
+        <OpportunityCard opportunity={sampleOpportunity} type="internship" />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText("Internship")).toBeNull();
+    expect(screen.queryByText("Job")).toBeNull();
+  });
 });
