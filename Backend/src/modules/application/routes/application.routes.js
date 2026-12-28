@@ -223,8 +223,8 @@ router.get(
   "/recruiter/stats",
   authMiddleware,
   requireRecruiter,
-  requireApprovedRecruiter,
   validateRecruiterApplicationStatsQuery,
+  requireApprovedRecruiter,
   applicationController.getRecruiterApplicationStatsController,
 );
 
@@ -294,8 +294,8 @@ router.get(
   "/recruiter/applications",
   authMiddleware,
   requireRecruiter,
-  requireApprovedRecruiter,
   validateRecruiterApplicationsQuery,
+  requireApprovedRecruiter,
   applicationController.getRecruiterApplicationsController,
 );
 
@@ -317,8 +317,8 @@ router.get(
   "/recruiter/selected",
   authMiddleware,
   requireRecruiter,
-  requireApprovedRecruiter,
   validateRecruiterApplicationsQuery,
+  requireApprovedRecruiter,
   applicationController.getSelectedCandidatesController,
 );
 
@@ -375,8 +375,8 @@ router.patch(
   "/recruiter/applications/:applicationId/status",
   authMiddleware,
   requireRecruiter,
-  requireApprovedRecruiter,
   validateApplicationStatusBody,
+  requireApprovedRecruiter,
   applicationController.updateApplicationStatusController,
 );
 
