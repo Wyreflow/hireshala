@@ -794,46 +794,24 @@ describe("Recruiter Applications mapping & rendering", () => {
         success: true,
         data: { total: 5, applied: 2, shortlisted: 1, selected: 1 },
       });
+      const sampleApps = [
+        ["app-ns-1", "APPLIED", "Meera", "Nair", "meera@example.com", "QA Engineer"],
+        ["app-ns-2", "SHORTLISTED", "Arjun", "Verma", "arjun@example.com", "DevOps Engineer"],
+        ["app-ns-3", "INTERVIEW_SCHEDULED", "Sneha", "Iyer", "sneha@example.com", "Data Analyst"],
+        ["app-ns-4", "SELECTED", "Kunal", "Das", "kunal@example.com", "SDE"],
+        ["app-ns-5", "REJECTED", "Pooja", "Sen", "pooja@example.com", "UI Designer"],
+      ].map(([id, appStatus, firstName, lastName, email, title], idx) => ({
+        _id: id,
+        applicationType: "JOB",
+        status: appStatus,
+        candidateId: { _id: `u-ns-${idx + 1}`, firstName, lastName, email },
+        jobId: { _id: `j-ns-${idx + 1}`, title },
+      }));
+
       getRecruiterApplications.mockResolvedValue({
         success: true,
         data: {
-          applications: [
-            {
-              _id: "app-ns-1",
-              applicationType: "JOB",
-              status: "APPLIED",
-              candidateId: { _id: "u-ns-1", firstName: "Meera", lastName: "Nair", email: "meera@example.com" },
-              jobId: { _id: "j-ns-1", title: "QA Engineer" },
-            },
-            {
-              _id: "app-ns-2",
-              applicationType: "JOB",
-              status: "SHORTLISTED",
-              candidateId: { _id: "u-ns-2", firstName: "Arjun", lastName: "Verma", email: "arjun@example.com" },
-              jobId: { _id: "j-ns-2", title: "DevOps Engineer" },
-            },
-            {
-              _id: "app-ns-3",
-              applicationType: "JOB",
-              status: "INTERVIEW_SCHEDULED",
-              candidateId: { _id: "u-ns-3", firstName: "Sneha", lastName: "Iyer", email: "sneha@example.com" },
-              jobId: { _id: "j-ns-3", title: "Data Analyst" },
-            },
-            {
-              _id: "app-ns-4",
-              applicationType: "JOB",
-              status: "SELECTED",
-              candidateId: { _id: "u-ns-4", firstName: "Kunal", lastName: "Das", email: "kunal@example.com" },
-              jobId: { _id: "j-ns-4", title: "SDE" },
-            },
-            {
-              _id: "app-ns-5",
-              applicationType: "JOB",
-              status: "REJECTED",
-              candidateId: { _id: "u-ns-5", firstName: "Pooja", lastName: "Sen", email: "pooja@example.com" },
-              jobId: { _id: "j-ns-5", title: "UI Designer" },
-            },
-          ],
+          applications: sampleApps,
           pagination: { page: 1, limit: 10, total: 5, totalPages: 1 },
         },
       });
