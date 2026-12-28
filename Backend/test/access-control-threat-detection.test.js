@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.NODE_ENV = "test";
-process.env.JWT_SECRET = process.env.JWT_SECRET || "task5-jwt-".padEnd(40, "0");
+process.env.JWT_SECRET = process.env.JWT_SECRET || "task5-test-jwt-secret-key-at-least-32-chars";
 
 import {
   SECURITY_CATEGORIES,
