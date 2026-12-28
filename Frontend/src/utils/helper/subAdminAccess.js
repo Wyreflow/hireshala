@@ -199,3 +199,52 @@ export function canCurrentUserEditModule(moduleId, user = getStoredAuthUser()) {
 
   return Boolean(permissions?.[moduleId]?.edit);
 }
+
+/**
+ * Returns true if the current user can view the given frontend module id
+ * (full admins/super-admins always can; sub-admins require "view" action).
+ */
+export function canCurrentUserViewModule(moduleId, user = getStoredAuthUser()) {
+  if (!user || typeof user !== "object") return false;
+  const rawRole = typeof user.role === "object" ? user.role?.name : user.role;
+  const normalizedRole = normalizeRole(rawRole);
+  if (!normalizedRole) return false;
+  if (normalizedRole === "admin" || normalizedRole === "superadmin") return true;
+  if (normalizedRole !== "subadmin") return false;
+  if (!moduleId || !hasKnownPermissions(user)) return false;
+
+  const permissions = user.permissions;
+  if (Array.isArray(permissions)) {
+    const backendModule = FRONTEND_TO_BACKEND_MODULE_MAP[moduleId] || moduleId;
+    return permissions.some(
+      (entry) =>
+        (entry?.module === backendModule || entry?.module === moduleId) &&
+        Array.isArray(entry.actions) &&
+        entry.actions.includes("view")
+    );
+  }
+
+  return Boolean(permissions?.[moduleId]?.view || permissions?.[moduleId]?.page);
+}
+
+/**
+ * Returns true only for full Admin / Super Admin accounts (never Sub-Admins).
+ */
+export function isFullAdminUser(user = getStoredAuthUser()) {
+  if (!user || typeof user !== "object") return false;
+  const rawRole = typeof user.role === "object" ? user.role?.name : user.role;
+  const normalizedRole = normalizeRole(rawRole);
+  return normalizedRole === "admin" || normalizedRole === "superadmin";
+}
+
+/**
+ * Returns true when user can export CSV data (full admins or sub-admins with canExportCsv).
+ */
+export function canCurrentUserExportSecurityCsv(user = getStoredAuthUser()) {
+  if (isFullAdminUser(user)) return true;
+  return (
+    isStoredSubAdmin(user) &&
+    canCurrentUserViewModule("security_logs", user) &&
+    user?.canExportCsv === true
+  );
+}
