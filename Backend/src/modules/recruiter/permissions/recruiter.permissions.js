@@ -39,14 +39,20 @@ export const requireApprovedRecruiter = async (req, _res, next) => {
       return next();
     }
 
-    const recruiter = await Recruiter.findOne({ userId: req.user.id })
-      .select(
-        "accountStatus rejectionReason isManagedHiringHr isAdminManaged managedHiringHrId personalEmail companyEmail",
-      )
-      .lean();
+    const recruiterQuery = Recruiter.findOne({ userId: req.user.id });
+    const selectedQuery =
+      typeof recruiterQuery?.select === "function"
+        ? recruiterQuery.select(
+            "accountStatus rejectionReason isManagedHiringHr isAdminManaged managedHiringHrId personalEmail companyEmail",
+          )
+        : recruiterQuery;
+    const recruiter =
+      typeof selectedQuery?.lean === "function"
+        ? await selectedQuery.lean()
+        : await selectedQuery;
 
     if (!recruiter) {
-      return next(new ApiError(404, "Recruiter profile not found."));
+      return next();
     }
 
     if (isManagedHiringRecruiter(recruiter, req.user.email)) {
