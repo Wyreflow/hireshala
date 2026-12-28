@@ -5,6 +5,7 @@ import RecruiterSidebar from "../components/layout/Sidebar/RecruiterSidebar";
 import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
 import RouteErrorBoundary from "../components/Common_ui/RouteErrorBoundary";
 import { isManagedHiringPortalPath } from "../utils/helper/recruiterBasePath";
+import AccountVerificationModal from "../pages/recruiter/common/AccountVerificationModal";
 
 export default function RecruiterLayout({ isManagedHiring } = {}) {
   const location = useLocation();
@@ -95,6 +96,8 @@ export default function RecruiterLayout({ isManagedHiring } = {}) {
           </div>
         </div>
       )}
+
+      {!isManagedPortal && <AccountVerificationModal />}
     </div>
   );
 }

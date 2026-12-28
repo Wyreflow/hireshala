@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useReducer } from 'react';
 import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -17,12 +17,13 @@ import {
   Copy,
   Settings,
   X,
+  Lock,
 } from 'lucide-react';
 import usePostingQuota from '../../../hooks/usePostingQuota';
 import { tokenStorage } from '../../../utils/helper/tokenStorage';
 import { isManagedHiringPortalPath } from '../../../utils/helper/recruiterBasePath';
 
-const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar }) => {
+const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar, isApprovalLocked = false }) => {
   const scheduleTimeout = useSafeTimeout();
   const navigate = useNavigate();
   const quota = usePostingQuota();
@@ -45,12 +46,20 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar }) => {
       {isCollapsed ? (
         <button
           type="button"
+          disabled={isApprovalLocked}
           onClick={() => {
+            if (isApprovalLocked) return;
             if (closeSidebar) closeSidebar();
             navigate('/recruiter/post-job');
           }}
-          className="w-11 h-11 mx-auto rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200/80 flex items-center justify-center text-[#003996] hover:bg-blue-100/60 transition-all cursor-pointer relative group shadow-2xs"
-          title={`Post Opportunity (${quota.remaining} posts left this month)`}
+          className={`w-11 h-11 mx-auto rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200/80 flex items-center justify-center text-[#003996] transition-all relative group shadow-2xs ${
+            isApprovalLocked ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-100/60 cursor-pointer'
+          }`}
+          title={
+            isApprovalLocked
+              ? 'Available after admin approval'
+              : `Post Opportunity (${quota.remaining} posts left this month)`
+          }
         >
           <Sparkles size={18} className="text-[#005DF6] group-hover:scale-110 transition-transform" />
           <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-emerald-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
@@ -89,14 +98,21 @@ const RecruiterSidebarFooter = ({ isCollapsed, closeSidebar }) => {
 
           <button
             type="button"
+            disabled={isApprovalLocked}
             onClick={() => {
+              if (isApprovalLocked) return;
               if (closeSidebar) closeSidebar();
               navigate('/recruiter/post-job');
             }}
-            className="w-full text-center text-[12px] font-semibold text-[#003996] hover:text-[#002A6A] hover:bg-white/80 py-1.5 rounded-lg border border-blue-200/60 bg-white transition-all cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+            title={isApprovalLocked ? 'Available after admin approval' : undefined}
+            className={`w-full text-center text-[12px] font-semibold text-[#003996] py-1.5 rounded-lg border border-blue-200/60 bg-white transition-all flex items-center justify-center gap-1 shadow-2xs ${
+              isApprovalLocked
+                ? 'opacity-50 cursor-not-allowed'
+                : 'hover:text-[#002A6A] hover:bg-white/80 cursor-pointer'
+            }`}
           >
             <span>Post Opportunity</span>
-            <ChevronRight size={13} />
+            {isApprovalLocked ? <Lock size={12} /> : <ChevronRight size={13} />}
           </button>
         </div>
       )}
@@ -246,14 +262,34 @@ const RecruiterSidebar = ({
     : '/recruiter';
   const headerLabel = isManagedPortal ? 'Premium-HR-Recruiter' : 'Navigation';
 
+  const [, forceAuthSync] = useReducer((count) => count + 1, 0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return undefined;
+    }
+    window.addEventListener('hireshala:auth-verified', forceAuthSync);
+    window.addEventListener('hireshala:auth-set', forceAuthSync);
+    return () => {
+      window.removeEventListener('hireshala:auth-verified', forceAuthSync);
+      window.removeEventListener('hireshala:auth-set', forceAuthSync);
+    };
+  }, []);
+
+  const verifiedUser = isManagedPortal ? null : tokenStorage.getVerifiedUser?.();
+  const rawAccountStatus = verifiedUser?.accountStatus
+    ? String(verifiedUser.accountStatus).toLowerCase()
+    : null;
+  const isApprovalLocked = !isManagedPortal && rawAccountStatus === 'rejected';
+
   const menuItems = [
-    { name: 'Dashboard', path: `${basePath}/dashboard`, icon: LayoutGrid },
-    { name: 'Jobs & Internships', path: `${basePath}/jobs`, icon: FileText },
+    { name: 'Dashboard', path: `${basePath}/dashboard`, icon: LayoutGrid, locked: false },
+    { name: 'Jobs & Internships', path: `${basePath}/jobs`, icon: FileText, locked: isApprovalLocked },
     ...(isManagedPortal
-      ? [{ name: 'Applications', path: `${basePath}/applications`, icon: List }]
+      ? [{ name: 'Applications', path: `${basePath}/applications`, icon: List, locked: false }]
       : []),
-    { name: 'Shortlisted', path: `${basePath}/shortlisted`, icon: Star },
-    { name: 'Selected', path: `${basePath}/selected`, icon: Check },
+    { name: 'Shortlisted', path: `${basePath}/shortlisted`, icon: Star, locked: isApprovalLocked },
+    { name: 'Selected', path: `${basePath}/selected`, icon: Check, locked: isApprovalLocked },
   ];
 
   const checkIsActive = (itemPath) => {
@@ -327,6 +363,31 @@ const RecruiterSidebar = ({
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = checkIsActive(item.path);
+            if (item.locked) {
+              return (
+                <div
+                  key={item.name}
+                  title="Available after admin approval"
+                  aria-disabled="true"
+                  className={`
+                    group flex items-center rounded-xl font-medium opacity-50 cursor-not-allowed select-none text-slate-400
+                    ${
+                      isCollapsed
+                        ? 'justify-center w-11 h-11 mx-auto px-0'
+                        : 'w-full gap-3 px-3.5 py-3 text-[14px] sm:text-[15px]'
+                    }
+                  `}
+                >
+                  <Icon size={20} className="shrink-0 text-slate-400" />
+                  {!isCollapsed && (
+                    <>
+                      <span className="flex-1 truncate">{item.name}</span>
+                      <Lock size={14} className="shrink-0 text-slate-400" />
+                    </>
+                  )}
+                </div>
+              );
+            }
             return (
               <NavLink
                 key={item.name}
@@ -366,7 +427,11 @@ const RecruiterSidebar = ({
 
       {/* Bottom Section: Quota Widget + Pricing + Help & Support (Standard Recruiter Portal only) */}
       {!isManagedPortal && (
-        <RecruiterSidebarFooter isCollapsed={isCollapsed} closeSidebar={closeSidebar} />
+        <RecruiterSidebarFooter
+          isCollapsed={isCollapsed}
+          closeSidebar={closeSidebar}
+          isApprovalLocked={isApprovalLocked}
+        />
       )}
     </div>
   );
