@@ -192,4 +192,51 @@ describe("Internship Profiles page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Data Science")).toBeInTheDocument();
   });
+
+  it("allows up to 1500 description characters and shows red warning state when exceeding 1500", async () => {
+    api.createInternshipProfile.mockResolvedValue(ok(profile({ id: "p3" })));
+    render(<InternshipProfiles />);
+    await screen.findByText("Data Science");
+
+    fireEvent.click(screen.getByRole("button", { name: /add profile/i }));
+    fireEvent.change(screen.getByLabelText("Profile name"), { target: { value: "Cloud Engineer" } });
+
+    const description = screen.getByLabelText("Description");
+    const submitBtn = screen.getByRole("button", { name: "Add profile" });
+
+    expect(screen.getByText("0/1500")).toBeInTheDocument();
+
+    const maxText = "a".repeat(1500);
+    fireEvent.change(description, { target: { value: maxText } });
+    expect(screen.getByText("1500/1500")).not.toHaveClass("text-rose-600");
+    expect(description).not.toHaveClass("border-rose-500");
+    expect(description).toHaveAttribute("aria-invalid", "false");
+    expect(submitBtn).toBeEnabled();
+
+    const overLimitText = "a".repeat(1501);
+    fireEvent.change(description, { target: { value: overLimitText } });
+    const counter = screen.getByText("1501/1500");
+    expect(counter).toHaveClass("text-rose-600");
+    expect(screen.getByRole("alert")).toHaveTextContent("Description cannot exceed 1500 characters");
+    expect(description).toHaveClass("border-rose-500");
+    expect(description).toHaveAttribute("aria-invalid", "true");
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.submit(document.getElementById("internship-profile-form"));
+    expect(api.createInternshipProfile).not.toHaveBeenCalled();
+
+    fireEvent.change(description, { target: { value: maxText } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(submitBtn).toBeEnabled();
+
+    fireEvent.click(submitBtn);
+    await waitFor(() =>
+      expect(api.createInternshipProfile).toHaveBeenCalledWith({
+        profileName: "Cloud Engineer",
+        locationAndWorkmode: "",
+        description: maxText,
+        candidateType: "BOTH",
+      })
+    );
+  });
 });

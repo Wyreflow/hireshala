@@ -23,6 +23,7 @@ const CANDIDATE_TYPES = [
 const CANDIDATE_TYPE_LABELS = { BOTH: "Both", FRESHER: "Fresher", EXPERIENCED: "Experienced" };
 
 const EMPTY_FORM = { profileName: "", locationAndWorkmode: "", description: "", candidateType: "BOTH" };
+const DESCRIPTION_MAX_LENGTH = 1500;
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
@@ -35,8 +36,11 @@ const errorText = (result, fallback) => {
   return first || result?.error?.message || fallback;
 };
 
-const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+const baseInputClass =
+  "w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:ring-2";
+const normalFieldTone = "border-slate-200 focus:border-blue-500 focus:ring-blue-100";
+const errorFieldTone = "border-rose-500 focus:border-rose-500 focus:ring-rose-100";
+const inputClass = `${baseInputClass} ${normalFieldTone}`;
 
 function ProfileFormModal({ profile, onClose, onSaved, api, config }) {
   const isEdit = Boolean(profile);
@@ -53,7 +57,9 @@ function ProfileFormModal({ profile, onClose, onSaved, api, config }) {
   const [saving, setSaving] = useState(false);
 
   const set = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
-  const canSave = form.profileName.trim().length > 0 && !saving;
+  const descriptionLength = form.description.length;
+  const isDescriptionOverLimit = descriptionLength > DESCRIPTION_MAX_LENGTH;
+  const canSave = form.profileName.trim().length > 0 && !isDescriptionOverLimit && !saving;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -151,13 +157,32 @@ function ProfileFormModal({ profile, onClose, onSaved, api, config }) {
           </label>
           <textarea
             id="ip-description"
-            className={`${inputClass} min-h-28 resize-y`}
+            className={`${baseInputClass} min-h-28 resize-y ${
+              isDescriptionOverLimit ? errorFieldTone : normalFieldTone
+            }`}
             value={form.description}
             onChange={set("description")}
-            maxLength={1000}
+            aria-invalid={isDescriptionOverLimit}
+            aria-describedby="ip-description-counter"
             placeholder="What this profile involves."
           />
-          <p className="mt-1 text-right text-[11px] text-slate-400">{form.description.length}/1000</p>
+          <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+            {isDescriptionOverLimit ? (
+              <span role="alert" className="font-medium text-rose-600">
+                Description cannot exceed {DESCRIPTION_MAX_LENGTH} characters
+              </span>
+            ) : (
+              <span />
+            )}
+            <p
+              id="ip-description-counter"
+              className={`shrink-0 text-right ${
+                isDescriptionOverLimit ? "font-semibold text-rose-600" : "text-slate-400"
+              }`}
+            >
+              {descriptionLength}/{DESCRIPTION_MAX_LENGTH}
+            </p>
+          </div>
         </div>
       </form>
     </AdminModal>
