@@ -7,13 +7,23 @@ const ApplicationSuccessModal = ({
   onClose,
   data = {},
   type = "Internship",
-  continuePath = "/student/opportunities/internships",
+  isManaged = false,
+  continuePath,
   continueButtonText = "Continue Browsing",
   formattedDate,
 }) => {
   const navigate = useNavigate();
 
   if (!isOpen) return null;
+
+  const isJob = String(type || "").toLowerCase() === "job";
+  const resolvedContinuePath =
+    continuePath ||
+    (isManaged || Boolean(data?.isManaged)
+      ? "/student/premium-opportunities"
+      : isJob
+        ? "/student/opportunities/job-openings"
+        : "/student/opportunities/internships");
 
   const typeLabel = type === "Internship" ? "Internship" : type;
 
@@ -84,7 +94,7 @@ const ApplicationSuccessModal = ({
             type="button"
             onClick={() => {
               onClose();
-              navigate(continuePath);
+              navigate(resolvedContinuePath);
             }}
             className="w-full h-10 px-4 rounded-xl border border-[#D1D5DB] bg-white text-[#374151] font-semibold text-[13px] hover:bg-slate-50 transition text-center cursor-pointer"
           >
