@@ -71,4 +71,57 @@ describe("CareerProgram", () => {
     await waitFor(() => expect(screen.getByText("Price not configured")).toBeInTheDocument());
     expect(screen.getByText("12,345 INVALID")).toBeInTheDocument();
   });
+
+  it("shows discounted price with crossed-out actual price while active and reverts after expiry", async () => {
+    const futureExpiry = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    API.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            key: "INTERNSHIP_PROGRAM",
+            name: "Internship Program",
+            price: 3000,
+            actualPrice: 5000,
+            discountedPrice: 3000,
+            discountDurationDays: 5,
+            discountExpiresAt: futureExpiry,
+            hasActiveDiscount: true,
+            selectionTimeline: 34,
+          },
+        ],
+      },
+    });
+
+    const firstRender = renderPage();
+    await waitFor(() => expect(screen.getByText("₹3,000")).toBeInTheDocument());
+    const crossedPrice = screen.getByText("₹5,000");
+    expect(crossedPrice).toBeInTheDocument();
+    expect(crossedPrice).toHaveClass("line-through");
+    expect(screen.getByText("40% OFF")).toBeInTheDocument();
+    expect(screen.getByText("Offer ends in 5 days")).toBeInTheDocument();
+    firstRender.unmount();
+
+    const pastExpiry = new Date(Date.now() - 60_000).toISOString();
+    API.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            key: "INTERNSHIP_PROGRAM",
+            name: "Internship Program",
+            price: 3000,
+            actualPrice: 5000,
+            discountedPrice: 3000,
+            discountDurationDays: 5,
+            discountExpiresAt: pastExpiry,
+            hasActiveDiscount: true,
+          },
+        ],
+      },
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText("₹5,000")).toBeInTheDocument());
+    expect(screen.queryByText("₹3,000")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Offer ends in/i)).not.toBeInTheDocument();
+  });
 });

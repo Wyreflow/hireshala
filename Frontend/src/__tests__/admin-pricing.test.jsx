@@ -374,4 +374,93 @@ describe("EditPricingModal", () => {
       expect(onClose).not.toHaveBeenCalled();
     }
   );
+
+  it("saves internship discounted price and duration days and shows crossed-out actual price in preview", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          programAmount: 5000,
+          selectionTimeline: 34,
+        }}
+        isOpen
+        onClose={onClose}
+        onSave={onSave}
+      />
+    );
+
+    const spinbuttons = screen.getAllByRole("spinbutton");
+    // [0]=Actual amount, [1]=Selection timeline, [2]=Discounted amount, [3]=Discount duration
+    fireEvent.change(spinbuttons[2], { target: { value: "3000" } });
+    fireEvent.change(spinbuttons[3], { target: { value: "7" } });
+
+    expect(screen.getByText("₹3,000", { selector: "span.tabular-nums" })).toBeInTheDocument();
+    expect(screen.getByText("₹5,000", { selector: "span.line-through" })).toBeInTheDocument();
+    expect(screen.getByText("40% OFF")).toBeInTheDocument();
+    expect(screen.getByText("7 days, then ₹5,000")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          programAmount: 5000,
+          discountedAmount: 3000,
+          discountDurationDays: 7,
+        })
+      );
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
+  it("rejects invalid internship discount combinations", () => {
+    const onSave = vi.fn();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          programAmount: 3000,
+          discountedAmount: 3500,
+          discountDurationDays: 7,
+          selectionTimeline: 34,
+        }}
+        isOpen
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(toast.error).toHaveBeenCalledWith(
+      "Discounted amount must be less than actual amount."
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("shows remaining days left for an active saved discount in EditPricingModal", () => {
+    const futureExpiry = new Date(Date.now() + 4 * 86_400_000).toISOString();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          programAmount: 5000,
+          discountedAmount: 3000,
+          discountDurationDays: 7,
+          discountExpiresAt: futureExpiry,
+          discountDaysLeft: 4,
+          selectionTimeline: 34,
+        }}
+        isOpen
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/4 days left/i)).toBeInTheDocument();
+  });
 });

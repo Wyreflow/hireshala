@@ -17,6 +17,11 @@ import {
 } from "../../../../../hooks/usePurchaseProfileGate";
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
+import {
+  formatDiscountPercentage,
+  formatOfferDaysLeft,
+  resolveInternshipPriceDisplay,
+} from "../../../../../utils/internshipPricing";
 
 const CANDIDATE_TYPES = [
   "Student",
@@ -126,10 +131,21 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     normalizeMobile(profile.personal?.contactNumber ?? profile.contactNumber);
   const email = form.email ?? (storedCandidate.email || profile.email);
 
+  const pricingInfo = resolveInternshipPriceDisplay(programData);
   const formattedPrice =
-    programData?.price != null
-      ? `₹${Number(programData.price).toLocaleString("en-IN")}`
+    pricingInfo.effectivePrice != null
+      ? `₹${Number(pricingInfo.effectivePrice).toLocaleString("en-IN")}`
       : "—";
+  const formattedActualPrice =
+    pricingInfo.hasActiveDiscount && pricingInfo.actualPrice != null
+      ? `₹${Number(pricingInfo.actualPrice).toLocaleString("en-IN")}`
+      : null;
+  const discountPctLabel = pricingInfo.hasActiveDiscount
+    ? formatDiscountPercentage(pricingInfo.discountPercentage)
+    : null;
+  const offerDaysLabel = pricingInfo.hasActiveDiscount
+    ? formatOfferDaysLeft(pricingInfo.discountDaysLeft)
+    : null;
 
   const programName = programData?.name || "Premium Internship Program";
 
@@ -613,9 +629,26 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               <div className="text-[12px] text-[#64748b] mt-[5px]">
                 One-time enrollment fee
               </div>
+              {offerDaysLabel && (
+                <div className="mt-1 inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                  {offerDaysLabel}
+                </div>
+              )}
             </div>
-            <div className="text-[25px] font-extrabold text-[#1e40af]">
-              {formattedPrice}
+            <div className="flex flex-wrap items-baseline justify-end gap-2">
+              {formattedActualPrice && (
+                <span className="text-[14px] font-semibold text-slate-400 line-through">
+                  {formattedActualPrice}
+                </span>
+              )}
+              <span className="text-[25px] font-extrabold text-[#1e40af]">
+                {formattedPrice}
+              </span>
+              {discountPctLabel && (
+                <span className="rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                  {discountPctLabel}
+                </span>
+              )}
             </div>
           </div>
 

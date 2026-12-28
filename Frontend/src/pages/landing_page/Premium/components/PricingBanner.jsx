@@ -5,6 +5,9 @@ const PricingBanner = ({
   sectionTitle = "UNLOCK YOUR FUTURE",
   priceLabel = "PREMIUM ACCESS",
   priceValue = "₹10,000",
+  originalPriceValue = null,
+  discountBadge = null,
+  offerLabel = null,
   features = [
     "Select the domains as per your interest",
     "100% refund if not placed within 100 days",
@@ -32,9 +35,26 @@ const PricingBanner = ({
             <span className="font-hanken font-bold text-[13px] sm:text-[14px] uppercase tracking-[0.1em] text-[#FFFFFF99] mb-1">
               {priceLabel}
             </span>
-            <div className="font-hanken font-extrabold text-[44px] sm:text-[52px] lg:text-[58px] text-white tracking-tight whitespace-nowrap">
-              {priceValue}
+            <div className="flex flex-wrap items-baseline gap-3">
+              <div className="font-hanken font-extrabold text-[44px] sm:text-[52px] lg:text-[58px] text-white tracking-tight whitespace-nowrap">
+                {priceValue}
+              </div>
+              {originalPriceValue && (
+                <div className="font-hanken font-semibold text-xl sm:text-2xl text-white/50 line-through whitespace-nowrap">
+                  {originalPriceValue}
+                </div>
+              )}
+              {discountBadge && (
+                <span className="rounded-md bg-emerald-400/20 border border-emerald-300/40 px-2.5 py-0.5 text-xs font-bold text-emerald-200 whitespace-nowrap">
+                  {discountBadge}
+                </span>
+              )}
             </div>
+            {offerLabel && (
+              <span className="mt-1.5 inline-flex items-center rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-0.5 text-xs font-semibold text-amber-200">
+                {offerLabel}
+              </span>
+            )}
           </div>
 
           {/* Checklist Grid Section (Center) - Split into 2 flex columns with balanced space from price section */}

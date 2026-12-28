@@ -92,10 +92,32 @@ function PricingCardComponent({ data, onEdit, onToggle }) {
             >
               {fields.map((f) => {
                 const val = data[f.key];
-                const displayVal =
-                  typeof val === "number"
-                    ? `${f.prefix || ""}${val.toLocaleString("en-IN")}`
-                    : `${f.prefix || ""}${val || "—"}`;
+                const hasVal = val !== "" && val !== null && val !== undefined;
+                let displayVal = "—";
+                if (hasVal) {
+                  displayVal =
+                    typeof val === "number"
+                      ? `${f.prefix || ""}${val.toLocaleString("en-IN")}`
+                      : `${f.prefix || ""}${val}`;
+                }
+                const suffixText = hasVal && f.suffix ? ` ${f.suffix}` : "";
+                let discountStatusSuffix = "";
+                if (f.key === "discountedAmount" && hasVal) {
+                  const actual = Number(data.programAmount);
+                  const discounted = Number(val);
+                  if (Number.isFinite(actual) && actual > 0 && Number.isFinite(discounted) && discounted < actual) {
+                    const pct = Math.round(((actual - discounted) / actual) * 100);
+                    if (pct >= 1) discountStatusSuffix = ` (${pct}% OFF)`;
+                  }
+                } else if (f.key === "discountDurationDays" && hasVal) {
+                  if (data.isDiscountExpired) {
+                    discountStatusSuffix = " (Expired)";
+                  } else if (data.discountDaysLeft) {
+                    discountStatusSuffix = ` (${data.discountDaysLeft} ${
+                      data.discountDaysLeft === 1 ? "day" : "days"
+                    } left)`;
+                  }
+                }
 
                 return (
                   <div
@@ -108,7 +130,9 @@ function PricingCardComponent({ data, onEdit, onToggle }) {
                       {f.label}
                     </span>
                     <span className="text-xs sm:text-sm font-medium text-slate-700 mt-0.5 block truncate">
-                      {displayVal} {f.suffix || ""}
+                      {displayVal}
+                      {suffixText}
+                      {discountStatusSuffix}
                     </span>
                   </div>
                 );

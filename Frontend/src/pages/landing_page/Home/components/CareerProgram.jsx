@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getPublicProgramPricing } from "../../../../services/programPricing.service";
+import {
+  formatDiscountPercentage,
+  formatOfferDaysLeft,
+  formatProgramCurrency,
+  resolveInternshipPriceDisplay,
+} from "../../../../utils/internshipPricing";
 
 const PROGRAM_CONFIG = [
   {
@@ -122,14 +128,32 @@ const CareerProgram = () => {
       : "text-emerald-500";
 
     const programName = program?.name || config.fallbackName;
+    const pricingInfo = resolveInternshipPriceDisplay(program);
 
     let priceLabel;
+    let crossedActualPrice = null;
+    let discountPctLabel = null;
+    let offerDaysLabel = null;
     if (loading) {
       priceLabel = "Loading...";
     } else if (fetchError) {
       priceLabel = "Price unavailable";
+    } else if (pricingInfo.hasActiveDiscount) {
+      priceLabel = formatProgramCurrency(
+        pricingInfo.effectivePrice,
+        program?.currency
+      );
+      crossedActualPrice = formatProgramCurrency(
+        pricingInfo.actualPrice,
+        program?.currency
+      );
+      discountPctLabel = formatDiscountPercentage(pricingInfo.discountPercentage);
+      offerDaysLabel = formatOfferDaysLeft(pricingInfo.discountDaysLeft);
     } else {
-      priceLabel = formatPrice(program?.price, program?.currency);
+      priceLabel = formatPrice(
+        pricingInfo.effectivePrice ?? program?.price,
+        program?.currency
+      );
     }
 
     // Admin-entered description is now rendered as bullet points.
@@ -152,10 +176,32 @@ const CareerProgram = () => {
         } ${cardClasses}`}
       >
         <div>
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-baseline gap-2.5">
             <span className={`text-2xl font-extrabold ${priceClasses}`}>
               {priceLabel}
             </span>
+
+            {crossedActualPrice && (
+              <span
+                className={`text-base font-semibold line-through ${
+                  isDark ? "text-slate-400" : "text-slate-400"
+                }`}
+              >
+                {crossedActualPrice}
+              </span>
+            )}
+
+            {discountPctLabel && (
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-bold ${
+                  isDark
+                    ? "bg-emerald-400/20 text-emerald-300"
+                    : "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                }`}
+              >
+                {discountPctLabel}
+              </span>
+            )}
 
             {isDark && duration && (
               <span className="text-sm text-slate-400">
@@ -163,6 +209,18 @@ const CareerProgram = () => {
               </span>
             )}
           </div>
+
+          {offerDaysLabel && (
+            <span
+              className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                isDark
+                  ? "bg-amber-400/15 text-amber-300 border border-amber-400/30"
+                  : "bg-amber-50 text-amber-700 border border-amber-200/80"
+              }`}
+            >
+              {offerDaysLabel}
+            </span>
+          )}
 
           <h3
             className={`mt-2 text-xl font-bold ${
