@@ -526,6 +526,7 @@ export const getEnrollmentStats = async () => {
     totalCompanies,
     pendingCount,
     selectedCount,
+    rejectedCount,
     refundCount,
     ongoingCount,
     runningCount,
@@ -538,6 +539,7 @@ export const getEnrollmentStats = async () => {
     Company.countDocuments(),
     InternshipEnrollment.countDocuments({ status: "PENDING" }),
     InternshipEnrollment.countDocuments({ status: "SELECTED" }),
+    InternshipEnrollment.countDocuments({ status: "REJECTED" }),
     InternshipEnrollment.countDocuments({ status: "REFUND" }),
     InternshipEnrollment.countDocuments({ status: "ONGOING" }),
     InternshipEnrollment.countDocuments({ status: "RUNNING" }),
@@ -554,11 +556,13 @@ export const getEnrollmentStats = async () => {
     completedInternships: completedCount,
     pendingInternships: pendingCount,
     selectedInternships: selectedCount,
+    rejectedInternships: rejectedCount,
     refundInternships: refundCount,
     runningInternships: runningCount,
     byStatus: {
       PENDING: pendingCount,
       SELECTED: selectedCount,
+      REJECTED: rejectedCount,
       REFUND: refundCount,
       ONGOING: ongoingCount,
       RUNNING: runningCount,
@@ -569,6 +573,15 @@ export const getEnrollmentStats = async () => {
     enrolledThisYear: yearCount,
   };
 };
+
+const buildIdSuffixMatchExpr = (hexPrefix) => ({
+  $expr: {
+    $regexMatch: {
+      input: { $substrCP: [{ $toUpper: { $toString: "$_id" } }, 18, 6] },
+      regex: `^${hexPrefix}`,
+    },
+  },
+});
 
 export const findEnrollments = async ({
   search,
@@ -582,46 +595,97 @@ export const findEnrollments = async ({
 
   const escapedSearch = escapeSearchTerm(search);
   if (escapedSearch) {
-    // 1. Find candidates by first or last name or phone matching search
-    const candidatesByName = await Candidate.find({
-      $or: [
-        { firstName: { $regex: escapedSearch, $options: "i" } },
-        { lastName: { $regex: escapedSearch, $options: "i" } },
-        { "personal.contactNumber": { $regex: escapedSearch, $options: "i" } },
-      ],
-    }).select("_id");
-    let candidateIds = candidatesByName.map((c) => c._id);
+    const trimmedUpperSearch = String(search || "").trim().toUpperCase();
+    const hsHexMatch = trimmedUpperSearch.match(/^HS([0-9A-F]{2,6})$/);
 
-    // 2. Find users by email or studentId matching search
-    const users = await User.find({
-      $or: [
-        { email: { $regex: escapedSearch, $options: "i" } },
-        { studentId: { $regex: escapedSearch, $options: "i" } },
-      ],
-    }).select("_id");
+    // 1. Build Candidate & User search conditions and run both queries in parallel
+    const candidateOrConditions = [
+      { firstName: { $regex: escapedSearch, $options: "i" } },
+      { lastName: { $regex: escapedSearch, $options: "i" } },
+      { email: { $regex: escapedSearch, $options: "i" } },
+      { uniqueId: { $regex: escapedSearch, $options: "i" } },
+      { "personal.contactNumber": { $regex: escapedSearch, $options: "i" } },
+      {
+        $expr: {
+          $regexMatch: {
+            input: {
+              $trim: {
+                input: {
+                  $concat: [
+                    { $ifNull: ["$firstName", ""] },
+                    " ",
+                    { $ifNull: ["$lastName", ""] },
+                  ],
+                },
+              },
+            },
+            regex: escapedSearch,
+            options: "i",
+          },
+        },
+      },
+    ];
+    const userOrConditions = [
+      { email: { $regex: escapedSearch, $options: "i" } },
+      { studentId: { $regex: escapedSearch, $options: "i" } },
+    ];
+    if (hsHexMatch) {
+      const hsExpr = buildIdSuffixMatchExpr(hsHexMatch[1]);
+      candidateOrConditions.push(hsExpr);
+      userOrConditions.push(hsExpr);
+    }
+
+    const [candidatesByName, users] = await Promise.all([
+      Candidate.find({ $or: candidateOrConditions }).select("_id").lean(),
+      User.find({ $or: userOrConditions }).select("_id").lean(),
+    ]);
+    let candidateIds = candidatesByName.map((c) => c._id);
 
     if (users.length > 0) {
       const candidatesByEmail = await Candidate.find({
         userId: { $in: users.map((u) => u._id) },
-      }).select("_id");
+      })
+        .select("_id")
+        .lean();
 
       const emailIds = candidatesByEmail.map((c) => c._id);
       candidateIds = [...new Set([...candidateIds, ...emailIds])];
     }
 
-    query.candidateId = { $in: candidateIds };
+    const intMatch = trimmedUpperSearch.match(/^INT-(?:\d{4}-)?([0-9A-F]{1,6})$/);
+    const pureHexMatch = trimmedUpperSearch.match(/^([0-9A-F]{3,6})$/);
+    const enrollmentHexPrefix = intMatch?.[1] || pureHexMatch?.[1] || "";
+
+    if (enrollmentHexPrefix) {
+      query.$or = [
+        { candidateId: { $in: candidateIds } },
+        buildIdSuffixMatchExpr(enrollmentHexPrefix),
+      ];
+    } else if (/^INT-(?:\d{1,4})?-?$/.test(trimmedUpperSearch)) {
+      // Searching "INT-" or "INT-2026" matches all internship enrollments (all start with INT-YYYY-)
+      query.$or = [
+        { candidateId: { $in: candidateIds } },
+        { _id: { $exists: true } },
+      ];
+    } else {
+      query.candidateId = { $in: candidateIds };
+    }
   }
 
   if (status) {
-    query.status = status;
+    query.status =
+      status === "ONGOING" ? { $in: ["ONGOING", "RUNNING"] } : status;
   }
 
   if (startDate || endDate) {
+    const IST_OFFSET_MS = 330 * 60 * 1000;
     query.createdAt = {};
     if (startDate) {
       if (typeof startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
         const [sY, sM, sD] = startDate.split("-").map(Number);
-        query.createdAt.$gte = new Date(Date.UTC(sY, sM - 1, sD, 0, 0, 0, 0));
+        query.createdAt.$gte = new Date(
+          Date.UTC(sY, sM - 1, sD, 0, 0, 0, 0) - IST_OFFSET_MS
+        );
       } else {
         const start = new Date(startDate);
         if (!Number.isNaN(start.getTime())) {
@@ -632,8 +696,10 @@ export const findEnrollments = async ({
     if (endDate) {
       if (typeof endDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
         const [eY, eM, eD] = endDate.split("-").map(Number);
-        // Safe exclusive upper boundary: midnight at start of next day (UTC)
-        query.createdAt.$lt = new Date(Date.UTC(eY, eM - 1, eD + 1, 0, 0, 0, 0));
+        // Safe exclusive upper boundary: midnight at start of next IST day
+        query.createdAt.$lt = new Date(
+          Date.UTC(eY, eM - 1, eD + 1, 0, 0, 0, 0) - IST_OFFSET_MS
+        );
       } else {
         const end = new Date(endDate);
         if (!Number.isNaN(end.getTime())) {
@@ -675,10 +741,14 @@ export const findEnrollments = async ({
   };
 };
 
-export const updateEnrollmentStatus = async (enrollmentId, status) => {
+export const updateEnrollmentStatus = async (
+  enrollmentId,
+  status,
+  extraFields = {}
+) => {
   return InternshipEnrollment.findByIdAndUpdate(
     enrollmentId,
-    { $set: { status } },
+    { $set: { status, ...extraFields } },
     { returnDocument: "after", new: true, runValidators: true }
   );
 };

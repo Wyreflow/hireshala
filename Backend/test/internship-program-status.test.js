@@ -163,13 +163,13 @@ test("status: successful payment with missing enrollment self-heals without crea
   assert.equal(res.selectedRole, "Full-Stack Developer");
   assert.equal(res.selectedCandidateType, "Student");
   assert.equal(res.daysPassed, 5);
-  assert.equal(res.remainingDays, 95);
+  assert.equal(res.remainingDays, 25);
   assert.equal(res.currentProgramFee, 12000);
   assert.equal(res.amount, 10000);
   assert.equal(res.isExpired, false);
 });
 
-test("status: existing enrollments receive the 100-day guarantee", async (t) => {
+test("status: existing enrollments preserve their configured commitment timeline", async (t) => {
   t.after(restore);
   const now = new Date("2026-12-15T00:00:00.000Z");
 
@@ -180,10 +180,10 @@ test("status: existing enrollments receive the 100-day guarantee", async (t) => 
   });
   const existingThirtyDayEnrollment =
     await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
-  assert.equal(existingThirtyDayEnrollment.commitmentDays, 100);
+  assert.equal(existingThirtyDayEnrollment.commitmentDays, 30);
   assert.equal(existingThirtyDayEnrollment.daysPassed, 5);
-  assert.equal(existingThirtyDayEnrollment.remainingDays, 95);
-  assert.equal(existingThirtyDayEnrollment.selectionDeadline, "2027-03-20T00:00:00.000Z");
+  assert.equal(existingThirtyDayEnrollment.remainingDays, 25);
+  assert.equal(existingThirtyDayEnrollment.selectionDeadline, "2027-01-09T00:00:00.000Z");
 
   setupMocks({
     enrollment: makeEnrollment({ enrolledDurationDays: 45 }),
@@ -192,10 +192,10 @@ test("status: existing enrollments receive the 100-day guarantee", async (t) => 
   });
   const existingFortyFiveDayEnrollment =
     await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
-  assert.equal(existingFortyFiveDayEnrollment.commitmentDays, 100);
+  assert.equal(existingFortyFiveDayEnrollment.commitmentDays, 45);
   assert.equal(existingFortyFiveDayEnrollment.daysPassed, 25);
-  assert.equal(existingFortyFiveDayEnrollment.remainingDays, 75);
-  assert.equal(existingFortyFiveDayEnrollment.selectionDeadline, "2027-02-28T00:00:00.000Z");
+  assert.equal(existingFortyFiveDayEnrollment.remainingDays, 20);
+  assert.equal(existingFortyFiveDayEnrollment.selectionDeadline, "2027-01-04T00:00:00.000Z");
 });
 
 test("status: supports all enrollment statuses and expired timeline handling", async (t) => {
@@ -219,11 +219,11 @@ test("status: supports all enrollment statuses and expired timeline handling", a
     const res = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
     assert.equal(res.status, status);
     assert.equal(res.statusLabel, label);
-    assert.equal(res.daysPassed, 62);
-    assert.equal(res.remainingDays, 38);
+    assert.equal(res.daysPassed, 30);
+    assert.equal(res.remainingDays, 0);
     assert.equal(
       res.isExpired,
-      false
+      !["SELECTED", "COMPLETED", "REFUND"].includes(status)
     );
   }
 });
@@ -246,33 +246,33 @@ test("status: repeated status requests are deterministic and handle duplicate ke
   assert.equal(first.enrollmentId, "INT-2026-0000E1");
 });
 
-test("status: extends recorded and legacy enrollments to the 100-day guarantee", async (t) => {
+test("status: preserves recorded timelines and falls back to pricing timeline for legacy enrollments", async (t) => {
   t.after(restore);
   const now = new Date("2026-12-11T00:00:00.000Z");
 
-  // Existing snapshots shorter than 100 days are extended by the guarantee update.
+  // Existing snapshots shorter than 100 days are preserved without clamping.
   setupMocks({
     enrollment: makeEnrollment({ enrolledDurationDays: 65 }),
     payment: makeSuccessPayment({ paymentDate: new Date("2026-12-01T00:00:00.000Z") }),
     pricing: { name: "Premium Internship Program", selectionTimeline: 100 },
   });
   const preserved = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
-  assert.equal(preserved.commitmentDays, 100);
+  assert.equal(preserved.commitmentDays, 65);
   assert.equal(preserved.daysPassed, 10);
-  assert.equal(preserved.remainingDays, 90);
+  assert.equal(preserved.remainingDays, 55);
 
-  // Legacy enrollments without a duration snapshot receive the new guarantee.
+  // Legacy enrollments without a duration snapshot fall back to Pricing Management selectionTimeline.
   setupMocks({
     enrollment: makeEnrollment({ enrolledDurationDays: null }),
     payment: makeSuccessPayment({ paymentDate: new Date("2026-12-01T00:00:00.000Z") }),
-    pricing: { name: "Premium Internship Program", selectionTimeline: 100 },
+    pricing: { name: "Premium Internship Program", selectionTimeline: 45 },
   });
   const legacy = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
   assert.equal(legacy.enrolled, true);
-  assert.equal(legacy.commitmentDays, 100);
+  assert.equal(legacy.commitmentDays, 45);
   assert.equal(legacy.daysPassed, 10);
-  assert.equal(legacy.remainingDays, 90);
-  assert.equal(legacy.selectionDeadline, "2027-03-11T00:00:00.000Z");
+  assert.equal(legacy.remainingDays, 35);
+  assert.equal(legacy.selectionDeadline, "2027-01-15T00:00:00.000Z");
   assert.equal(legacy.isExpired, false);
 });
 
