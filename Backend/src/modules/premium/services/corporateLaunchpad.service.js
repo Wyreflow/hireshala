@@ -10,6 +10,7 @@ import { buildLaunchpadStatus } from "../utils/launchpadStatus.util.js";
 import PricingModel, {
   PRICING_KEYS,
 } from "../../admin/content-management/models/pricing-model.model.js";
+import { resolveEffectiveProgramPricing } from "../../admin/content-management/helpers/program-pricing.util.js";
 
 const getCorporateLaunchpadApplication = async (userId) => {
   const candidate =
@@ -379,7 +380,7 @@ const getCorporateLaunchpadStatus = async (userId) => {
       referenceId: candidate._id,
     }),
     PricingModel.findOne({ key: PRICING_KEYS.CAREER_LAUNCHPAD })
-      .select("price currency")
+      .select("price discountedPrice discountDurationDays discountExpiresAt currency")
       .lean(),
   ]);
 
@@ -387,7 +388,7 @@ const getCorporateLaunchpadStatus = async (userId) => {
     payment,
     application,
     enrollment,
-    currentProgramFee: pricing?.price,
+    currentProgramFee: resolveEffectiveProgramPricing(pricing)?.effectivePrice,
     currentProgramCurrency: pricing?.currency || "INR",
   });
 };
