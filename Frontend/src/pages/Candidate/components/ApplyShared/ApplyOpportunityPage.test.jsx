@@ -332,150 +332,71 @@ describe("ApplyOpportunityPage", () => {
     expect(getApplicationSnapshot("app-new-1")?.companyName).toBe("HireShala Managed Hiring");
   });
 
-  it("redirects Continue Browsing to Job Openings for job applications and Premium Opportunities for managed applications", async () => {
-    mockGetCandidateProfile.mockResolvedValue({
-      success: true,
-      data: {
-        data: {
-          profileCompletionPercentage: 100,
-          resume: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view",
-        },
-      },
-    });
-    vi.mocked(createApplication).mockResolvedValue({
-      success: true,
-      data: { data: { _id: "app-redirect-1" } },
-    });
-
-    mockUseApplyOpportunity.mockReturnValue({
-      opportunity: {
-        _id: "507f1f77bcf86cd799439021",
-        title: "Backend Engineer",
-        company: "Acme Corp",
+  it("redirects Continue Browsing to the matching section after submission or payment", async () => {
+    const cases = [
+      {
+        id: "507f1f77bcf86cd799439021",
+        Component: ApplyJobs,
+        entry: "/student/opportunities/job/apply/507f1f77bcf86cd799439021",
+        routePattern: "/student/opportunities/job/apply/:id",
         isManaged: false,
+        targetPath: "/student/opportunities/job-openings",
+        targetText: "Job Openings Page",
       },
-      isLoading: false,
-      metrics: [],
-      isManaged: false,
-      returnPath: "/student/opportunities/job/507f1f77bcf86cd799439021",
-      NotFoundView: null,
-    });
-
-    const { unmount } = render(
-      <MemoryRouter initialEntries={["/student/opportunities/job/apply/507f1f77bcf86cd799439021"]}>
-        <Routes>
-          <Route path="/student/opportunities/job/apply/:id" element={<ApplyJobs />} />
-          <Route path="/student/opportunities/job-openings" element={<div>Job Openings Page</div>} />
-          <Route path="/student/opportunities/internships" element={<div>Internships Page</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/drive\.google\.com/)).toBeInTheDocument();
-    });
-    tickAllConfirmationCheckboxes();
-    fireEvent.click(screen.getByRole("button", { name: /submit|apply/i }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Continue Browsing" })).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue Browsing" }));
-    expect(screen.getByText("Job Openings Page")).toBeInTheDocument();
-
-    unmount();
-
-    mockUseApplyOpportunity.mockReturnValue({
-      opportunity: {
-        _id: "507f1f77bcf86cd799439022",
-        title: "Managed Product Designer",
-        company: "HireShala Partner",
+      {
+        id: "507f1f77bcf86cd799439022",
+        Component: ApplyJobs,
+        entry: "/student/premium-opportunities/job/apply/507f1f77bcf86cd799439022",
+        routePattern: "/student/premium-opportunities/job/apply/:id",
         isManaged: true,
+        targetPath: "/student/premium-opportunities",
+        targetText: "Premium Opportunities Page",
       },
-      isLoading: false,
-      metrics: [],
-      isManaged: true,
-      returnPath: "/student/premium-opportunities/job/507f1f77bcf86cd799439022",
-      NotFoundView: null,
-    });
-
-    render(
-      <MemoryRouter initialEntries={["/student/premium-opportunities/job/apply/507f1f77bcf86cd799439022"]}>
-        <Routes>
-          <Route path="/student/premium-opportunities/job/apply/:id" element={<ApplyJobs />} />
-          <Route path="/student/premium-opportunities" element={<div>Premium Opportunities Page</div>} />
-          <Route path="/student/opportunities/internships" element={<div>Internships Page</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/drive\.google\.com/)).toBeInTheDocument();
-    });
-    tickAllConfirmationCheckboxes();
-    fireEvent.click(screen.getByRole("button", { name: /submit|apply/i }));
-
-    const confirmPaymentBtn = await screen.findByRole("button", {
-      name: "Mock Confirm Payment",
-    });
-    fireEvent.click(confirmPaymentBtn);
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Continue Browsing" })).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue Browsing" }));
-    expect(screen.getByText("Premium Opportunities Page")).toBeInTheDocument();
-  });
-
-  it("redirects Continue Browsing to Internships for non-managed internship applications", async () => {
-    mockGetCandidateProfile.mockResolvedValue({
-      success: true,
-      data: {
-        data: {
-          profileCompletionPercentage: 100,
-          resume: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view",
-        },
-      },
-    });
-    vi.mocked(createApplication).mockResolvedValue({
-      success: true,
-      data: { data: { _id: "app-redirect-2" } },
-    });
-
-    mockUseApplyOpportunity.mockReturnValue({
-      opportunity: {
-        _id: "507f1f77bcf86cd799439023",
-        title: "Frontend Intern",
-        company: "Beta Corp",
+      {
+        id: "507f1f77bcf86cd799439023",
+        Component: ApplyInternship,
+        entry: "/student/opportunities/internship/apply/507f1f77bcf86cd799439023",
+        routePattern: "/student/opportunities/internship/apply/:id",
         isManaged: false,
+        targetPath: "/student/opportunities/internships",
+        targetText: "Internships Page",
       },
-      isLoading: false,
-      metrics: [],
-      isManaged: false,
-      returnPath: "/student/opportunities/internship/507f1f77bcf86cd799439023",
-      NotFoundView: null,
-    });
+    ];
 
-    render(
-      <MemoryRouter initialEntries={["/student/opportunities/internship/apply/507f1f77bcf86cd799439023"]}>
-        <Routes>
-          <Route path="/student/opportunities/internship/apply/:id" element={<ApplyInternship />} />
-          <Route path="/student/opportunities/internships" element={<div>Internships Page</div>} />
-          <Route path="/student/opportunities/job-openings" element={<div>Job Openings Page</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    for (const c of cases) {
+      mockGetCandidateProfile.mockResolvedValue({
+        success: true,
+        data: { data: { profileCompletionPercentage: 100, resume: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view" } },
+      });
+      vi.mocked(createApplication).mockResolvedValue({ success: true, data: { data: { _id: `app-${c.id}` } } });
+      mockUseApplyOpportunity.mockReturnValue({
+        opportunity: { _id: c.id, title: c.targetText, company: "Acme", isManaged: c.isManaged },
+        isLoading: false,
+        metrics: [],
+        isManaged: c.isManaged,
+        returnPath: c.targetPath,
+        NotFoundView: null,
+      });
 
-    await waitFor(() => {
-      expect(screen.getByText(/drive\.google\.com/)).toBeInTheDocument();
-    });
-    tickAllConfirmationCheckboxes();
-    fireEvent.click(screen.getByRole("button", { name: /submit|apply/i }));
+      const PageComponent = c.Component;
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[c.entry]}>
+          <Routes>
+            <Route path={c.routePattern} element={<PageComponent />} />
+            <Route path={c.targetPath} element={<div>{c.targetText}</div>} />
+          </Routes>
+        </MemoryRouter>,
+      );
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Continue Browsing" })).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue Browsing" }));
-    expect(screen.getByText("Internships Page")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByText(/drive\.google\.com/)).toBeInTheDocument());
+      tickAllConfirmationCheckboxes();
+      fireEvent.click(screen.getByRole("button", { name: /submit|apply/i }));
+      if (c.isManaged) {
+        fireEvent.click(await screen.findByRole("button", { name: "Mock Confirm Payment" }));
+      }
+      fireEvent.click(await screen.findByRole("button", { name: "Continue Browsing" }));
+      expect(screen.getByText(c.targetText)).toBeInTheDocument();
+      unmount();
+    }
   });
 });

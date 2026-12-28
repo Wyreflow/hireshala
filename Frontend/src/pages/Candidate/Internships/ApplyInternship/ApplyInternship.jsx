@@ -33,7 +33,6 @@ export default function ApplyInternship() {
       type="Internship"
       isManaged={isManaged}
       returnPath={returnPath}
-      continuePath={isManaged ? "/student/premium-opportunities" : "/student/opportunities/internships"}
     />
   );
 }

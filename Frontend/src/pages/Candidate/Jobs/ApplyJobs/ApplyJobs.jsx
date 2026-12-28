@@ -33,7 +33,6 @@ export default function ApplyJobs() {
       type="Job"
       isManaged={isManaged}
       returnPath={returnPath}
-      continuePath={isManaged ? "/student/premium-opportunities" : "/student/opportunities/job-openings"}
     />
   );
 }

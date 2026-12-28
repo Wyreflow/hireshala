@@ -195,11 +195,6 @@ const isManagedHiring =
     : isJob
       ? "/student/opportunities/job"
       : "/student/opportunities/internship";
-  const defaultContinuePath = isManagedTarget
-    ? "/student/premium-opportunities"
-    : isJob
-      ? "/student/opportunities/job-openings"
-      : "/student/opportunities/internships";
 
   const handleCancel = () => {
     setResume(null);
@@ -292,7 +287,7 @@ const isManagedHiring =
         data={data}
         type={type}
         isManaged={isManagedTarget}
-        continuePath={continuePath || defaultContinuePath}
+        continuePath={continuePath}
         continueButtonText={continueButtonText}
         formattedDate={formattedDate}
       />
