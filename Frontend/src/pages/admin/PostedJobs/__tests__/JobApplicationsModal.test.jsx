@@ -75,8 +75,15 @@ describe('JobApplicationsModal (live data)', () => {
             email: 'neha@example.com',
             appStatus: 'Rejected',
           }),
+          applicant({
+            id: 'a4',
+            uniqueId: 'HSDDD444',
+            name: 'Rohan Das',
+            email: 'rohan@example.com',
+            appStatus: 'Not Shortlisted',
+          }),
         ],
-        { total: 3, selected: 1, rejected: 1, pending: 1 }
+        { total: 4, selected: 1, rejected: 1, pending: 1 }
       )
     );
 
@@ -86,7 +93,9 @@ describe('JobApplicationsModal (live data)', () => {
     expect(await screen.findByText('Asha Rao')).toBeInTheDocument();
     expect(getAdminJobApplicants).toHaveBeenCalledWith('job-1');
     expect(screen.getByText('Ravi Kumar')).toBeInTheDocument();
-    expect(screen.getByText('Wipro · 3 applications')).toBeInTheDocument();
+    expect(screen.getByText('Rohan Das')).toBeInTheDocument();
+    expect(screen.getAllByText('Not Shortlisted').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Wipro · 4 applications')).toBeInTheDocument();
     expect(screen.getByText('Completed')).toBeInTheDocument();
     expect(screen.queryByText(/sample candidate records/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Aditi Sharma')).not.toBeInTheDocument();

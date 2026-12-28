@@ -132,6 +132,12 @@ export default function ApplicantsModal({
             Rejected
           </span>
         );
+      case 'not shortlisted':
+        return (
+          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-rose-50 text-rose-700 border border-rose-200/60">
+            Not Shortlisted
+          </span>
+        );
       case 'pending':
       default:
         return (
@@ -239,6 +245,7 @@ export default function ApplicantsModal({
                 <option value="All">All statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Selected">Selected</option>
+                <option value="Not Shortlisted">Not Shortlisted</option>
                 <option value="Rejected">Rejected</option>
               </select>
               <ChevronsUpDown

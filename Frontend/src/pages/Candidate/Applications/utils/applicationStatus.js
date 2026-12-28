@@ -29,6 +29,7 @@ const STATUS_META = {
     className: "bg-[#EEF2FF] text-[#4338CA] ring-1 ring-inset ring-[#C7D2FE]",
     dotClassName: "bg-[#6366F1]",
   },
+  NOT_SHORTLISTED: redBadge("Not Shortlisted"),
   INTERVIEW_SCHEDULED: {
     label: "Interview Scheduled",
     className: "bg-[#F5F3FF] text-[#6D28D9] ring-1 ring-inset ring-[#DDD6FE]",
