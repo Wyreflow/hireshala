@@ -145,6 +145,8 @@ const RECRUITER_JOB_QUERY_KEYS = new Set([
 
 export const publicJobQuerySchema = buildJobQueryBaseObject(50)
   .extend({
+    department: optionalFilterSchema("Department"),
+    category: optionalFilterSchema("Category"),
     status: optionalAllableEnumSchema(Object.values(JOB_STATUS)),
     isManaged: optionalBooleanSchema(),
     postedByType: optionalAllableEnumSchema(Object.values(JOB_POSTED_BY_TYPES)),
