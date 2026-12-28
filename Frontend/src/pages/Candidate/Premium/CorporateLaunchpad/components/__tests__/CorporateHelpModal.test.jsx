@@ -291,6 +291,7 @@ describe("CorporateHelpModal Component", () => {
         "Select your preferred domain",
         "Full-Stack Software Engineer",
         "Data Analytics & AI Engineer",
+        "Other",
       ]);
       expect(screen.queryByRole("option", { name: "Inactive Profile" })).not.toBeInTheDocument();
 
@@ -305,6 +306,59 @@ describe("CorporateHelpModal Component", () => {
           })
         );
       });
+    });
+
+    it("shows an input field when Other is selected in Preferred Career Domain and submits the custom value", async () => {
+      PrivateApi.post.mockResolvedValueOnce({ data: { success: true, data: { id: "6735a1b2c3d4e5f67890ef03" } } });
+
+      render(
+        <CorporateHelpModal
+          isOpen={true}
+          onClose={mockOnClose}
+          programData={{
+            profiles: [{ profileName: "Full-Stack Software Engineer", isActive: true }],
+          }}
+        />
+      );
+
+      expect(screen.queryByLabelText(/specify preferred career domain/i)).not.toBeInTheDocument();
+
+      fillValidForm({ careerDomain: "Other" });
+
+      const otherInput = screen.getByLabelText(/specify preferred career domain/i);
+      expect(otherInput).toBeInTheDocument();
+
+      // Rejects blank custom domain
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+      expect(await screen.findByText("Please specify your preferred career domain")).toBeInTheDocument();
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+
+      // Switching away hides and clears the custom value
+      fireEvent.change(otherInput, { target: { value: "Robotics" } });
+      fireEvent.change(screen.getByLabelText(/^preferred career domain/i), {
+        target: { value: "Full-Stack Software Engineer" },
+      });
+      expect(screen.queryByLabelText(/specify preferred career domain/i)).not.toBeInTheDocument();
+
+      // Selecting Other again starts empty and submits trimmed custom value
+      fireEvent.change(screen.getByLabelText(/^preferred career domain/i), {
+        target: { value: "Other" },
+      });
+      const reopenedInput = screen.getByLabelText(/specify preferred career domain/i);
+      expect(reopenedInput).toHaveValue("");
+      fireEvent.change(reopenedInput, { target: { value: "  Embedded Systems  " } });
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      await waitFor(() => {
+        expect(PrivateApi.post).toHaveBeenCalledWith(
+          "/premium/corporate-launchpad/help-enquiries",
+          expect.objectContaining({
+            careerDomain: "Embedded Systems",
+          })
+        );
+      });
+      expect(PrivateApi.post.mock.calls[0][1]).not.toHaveProperty("otherCareerDomain");
     });
   });
 

@@ -14,11 +14,11 @@ import {
 import { formatStudentIdValue } from "../../StudentAccounts/utils/studentAccountUtils";
 
 const DetailRow = ({ icon: Icon, label, value }) => (
-  <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+  <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-normal min-w-0">
     <Icon className="w-4 h-4 text-[#005DF6] shrink-0 mt-0.5" strokeWidth={2} />
-    <span>
+    <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
       <span className="text-slate-500">{label}: </span>
-      <strong className="font-semibold text-slate-900">{value || "—"}</strong>
+      <strong className="font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">{value || "—"}</strong>
     </span>
   </div>
 );
@@ -47,16 +47,16 @@ function ViewEnrollmentModal({
       />
 
       {/* Modal Card */}
-      <div className="relative z-10 w-full max-w-2xl bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 my-8 animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative z-10 w-full max-w-2xl bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 my-8 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header: Avatar, Name, UniqueId Badge & Close Button */}
-        <div className="flex items-start justify-between gap-3 pb-5 border-b border-slate-100">
-          <div className="flex items-center gap-3.5">
+        <div className="flex items-start justify-between gap-3 pb-5 border-b border-slate-100 min-w-0">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#005DF6] flex items-center justify-center font-bold text-lg shrink-0">
               {enrollment.name ? enrollment.name.charAt(0).toUpperCase() : "A"}
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-900 leading-tight">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h3 className="text-lg font-bold text-slate-900 leading-tight break-words [overflow-wrap:anywhere]">
                   {enrollment.name}
                 </h3>
                 {studentIdDisplay && (
@@ -143,21 +143,21 @@ function ViewEnrollmentModal({
         </div>
 
         {/* Bottom Cards: Contact Information, Candidate Profile & Career Goals */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 min-w-0">
           {/* Contact Information Card */}
-          <div className="rounded-2xl border border-slate-100 p-5 bg-white space-y-3">
+          <div className="rounded-2xl border border-slate-100 p-5 bg-white space-y-3 min-w-0">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#8A9FB8]">
               CONTACT INFORMATION
             </h4>
 
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 font-normal min-w-0">
               <Mail className="w-4 h-4 text-[#005DF6] shrink-0" strokeWidth={2} />
-              <span className="truncate">{enrollment.email}</span>
+              <span className="min-w-0 flex-1 break-all">{enrollment.email}</span>
             </div>
 
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 font-normal min-w-0">
               <Phone className="w-4 h-4 text-[#005DF6] shrink-0" strokeWidth={2} />
-              <span>{enrollment.mobile}</span>
+              <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{enrollment.mobile}</span>
             </div>
 
             <DetailRow
@@ -174,7 +174,7 @@ function ViewEnrollmentModal({
           </div>
 
           {/* Candidate Profile Card */}
-          <div className="rounded-2xl border border-slate-100 p-5 bg-white space-y-3">
+          <div className="rounded-2xl border border-slate-100 p-5 bg-white space-y-3 min-w-0">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#8A9FB8]">
               CANDIDATE PROFILE
             </h4>
@@ -203,12 +203,12 @@ function ViewEnrollmentModal({
         </div>
 
         {/* Career Support Needs & Goals */}
-        <div className="mt-4 p-5 rounded-2xl border border-slate-100 bg-[#FAFBFD] space-y-3">
+        <div className="mt-4 p-5 rounded-2xl border border-slate-100 bg-[#FAFBFD] space-y-3 min-w-0">
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
             Career Guidance Needs & Goals
           </h4>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
             <DetailRow
               icon={Compass}
               label="Preferred Domain"
@@ -221,11 +221,11 @@ function ViewEnrollmentModal({
             />
           </div>
 
-          <div className="text-xs sm:text-sm text-slate-700 pt-1">
+          <div className="text-xs sm:text-sm text-slate-700 pt-1 min-w-0">
             <strong className="font-semibold text-slate-900 block mb-1">
               Career Goals & Challenges:
             </strong>
-            <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">
+            <p className="text-slate-600 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
               {enrollment.goalsAndChallenges || "—"}
             </p>
           </div>

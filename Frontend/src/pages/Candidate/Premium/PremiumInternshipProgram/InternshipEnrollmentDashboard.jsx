@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { Check, AlertCircle, RefreshCw, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { getInternshipProgramStatus } from "../../../../services/student/internshipProgramPayment.service";
 import Loader from "../../../../components/Common_ui/Loader/Loader";
+import SelectedEnrollmentView from "./components/SelectedEnrollmentView";
 
 const formatDateValue = (isoValue, monthFormat = "short") => {
   if (!isoValue) return "—";
@@ -28,25 +29,39 @@ const formatProgramFee = (amount, currency = "INR", paymentStatus = "SUCCESS") =
 
 const getStatusTone = (statusCode, isExpired) => {
   const normalized = String(statusCode || "").toUpperCase();
-  if (normalized === "SELECTED" || normalized === "COMPLETED") {
+  if (normalized === "SELECTED") {
     return {
-      pill: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      dot: "bg-emerald-600",
-      text: "text-emerald-700",
+      pill: "bg-[#EEF4FF] text-[#1D4ED8] border-[#BFDBFE]",
+      dot: "bg-[#2563EB]",
+      text: "text-[#1D4ED8]",
+    };
+  }
+  if (normalized === "COMPLETED") {
+    return {
+      pill: "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]",
+      dot: "bg-[#64748B]",
+      text: "text-[#475569]",
     };
   }
   if (normalized === "ONGOING" || normalized === "RUNNING") {
     return {
-      pill: "bg-blue-50 text-blue-700 border-blue-200",
-      dot: "bg-blue-600",
-      text: "text-blue-700",
+      pill: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+      dot: "bg-[#059669]",
+      text: "text-[#047857]",
+    };
+  }
+  if (normalized === "REJECTED") {
+    return {
+      pill: "bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]",
+      dot: "bg-[#E11D48]",
+      text: "text-[#BE123C]",
     };
   }
   if (normalized === "REFUND") {
     return {
-      pill: "bg-rose-50 text-rose-700 border-rose-200",
-      dot: "bg-rose-600",
-      text: "text-rose-700",
+      pill: "bg-[#F5F3FF] text-[#6D28D9] border-[#DDD6FE]",
+      dot: "bg-[#7C3AED]",
+      text: "text-[#6D28D9]",
     };
   }
   if (isExpired) {
@@ -57,9 +72,9 @@ const getStatusTone = (statusCode, isExpired) => {
     };
   }
   return {
-    pill: "bg-[#FFF7ED] text-[#EA580C] border-[#FFEDD5]",
-    dot: "bg-[#EA580C]",
-    text: "text-[#EA580C]",
+    pill: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    dot: "bg-[#D97706]",
+    text: "text-[#B45309]",
   };
 };
 
@@ -90,6 +105,12 @@ const mapStatusToEnrollment = (data) => {
     daysPassed,
     totalDays: commitmentDays,
     isExpired: Boolean(data?.isExpired),
+    referralCode:
+      data?.referralCode ||
+      data?.studentReferralCode ||
+      data?.candidateReferralCode ||
+      data?.user?.referralCode ||
+      "—",
   };
 };
 
@@ -226,6 +247,10 @@ export default function InternshipEnrollmentDashboard() {
   // If not enrolled, do not show enrollment dashboard — redirect to program page
   if (!isEnrolled || !enrollment) {
     return <Navigate to="/student/internship-program" replace />;
+  }
+
+  if (String(enrollment.statusCode || "").toUpperCase() === "SELECTED") {
+    return <SelectedEnrollmentView enrollment={enrollment} />;
   }
 
   const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);

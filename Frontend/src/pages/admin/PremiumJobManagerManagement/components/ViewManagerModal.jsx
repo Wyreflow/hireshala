@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X, Loader2 } from "lucide-react";
+import ConfirmModal from "../../../../components/Common_ui/Modal/ConfirmModal";
 
 export default function ViewManagerModal({
   isOpen,
@@ -12,8 +13,11 @@ export default function ViewManagerModal({
   onViewHr,
 }) {
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [confirmAction, setConfirmAction] = useState(null); // "block" | "delete" | null
 
   if (!isOpen || !manager) return null;
+
+  const isBlocked = String(manager.status || "").toLowerCase() === "blocked";
 
   const assignedHrs = hrAccounts.filter(
     (h) =>
@@ -23,24 +27,31 @@ export default function ViewManagerModal({
   );
   const assignedCount = assignedHrs.length;
 
-  const handleBlockClick = async () => {
-    try {
-      setIsActionLoading(true);
-      await onBlockManager?.(manager);
-    } finally {
-      setIsActionLoading(false);
-    }
+  const handleBlockClick = () => {
+    setConfirmAction("block");
   };
 
-  const handleDeleteClick = async () => {
-    if (
-      window.confirm(
-        `Are you sure you want to delete manager ${manager.name || manager.fullName}? This will unassign all their assigned HR accounts.`
-      )
-    ) {
+  const handleDeleteClick = () => {
+    setConfirmAction("delete");
+  };
+
+  const handleConfirmAction = async () => {
+    if (confirmAction === "block") {
+      try {
+        setIsActionLoading(true);
+        await onBlockManager?.(manager);
+      } finally {
+        setIsActionLoading(false);
+        setConfirmAction(null);
+      }
+      return;
+    }
+
+    if (confirmAction === "delete") {
       try {
         setIsActionLoading(true);
         await onDeleteManager?.(manager);
+        setConfirmAction(null);
         onClose();
       } finally {
         setIsActionLoading(false);
@@ -282,6 +293,35 @@ export default function ViewManagerModal({
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={handleConfirmAction}
+        isLoading={isActionLoading}
+        variant={confirmAction === "delete" ? "danger" : isBlocked ? "primary" : "warning"}
+        title={
+          confirmAction === "delete"
+            ? "Delete Manager Account"
+            : isBlocked
+            ? "Unblock Manager Account"
+            : "Block Manager Account"
+        }
+        message={
+          confirmAction === "delete"
+            ? `Are you sure you want to delete manager ${manager.name || manager.fullName}? This will unassign all their assigned HR accounts.`
+            : isBlocked
+            ? `Are you sure you want to unblock ${manager.name || manager.fullName}?`
+            : `Are you sure you want to block ${manager.name || manager.fullName}?`
+        }
+        confirmLabel={
+          confirmAction === "delete"
+            ? "Delete Manager"
+            : isBlocked
+            ? "Unblock"
+            : "Block"
+        }
+      />
     </div>
   );
 }

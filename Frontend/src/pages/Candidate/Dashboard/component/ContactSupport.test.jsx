@@ -47,7 +47,7 @@ const subjectInput = () =>
 const summaryInput = () =>
   screen.getByPlaceholderText("Briefly tell us what you need help with");
 const messageInput = () =>
-  screen.getByPlaceholderText("Describe your issue in 200 to 500 characters...");
+  screen.getByPlaceholderText("Describe your issue in 50 to 500 characters...");
 const submitBtn = () =>
   screen.getByRole("button", { name: /submit support request/i });
 
@@ -197,7 +197,7 @@ describe("ContactSupport", () => {
         screen.getByText("Please enter a valid 10-digit mobile number")
       ).toBeInTheDocument();
       expect(
-        screen.getByText("Description must be at least 200 characters")
+        screen.getByText("Description must be at least 50 characters")
       ).toBeInTheDocument();
       expect(api.submitNeedHelp).not.toHaveBeenCalled();
     }
@@ -275,6 +275,33 @@ describe("ContactSupport", () => {
     expect(await screen.findByText("Enquiry Submitted Successfully")).toBeInTheDocument();
     expect(screen.getByText(/#TK-\d{5}/)).toBeInTheDocument();
     expect(screen.getByText("Under Review")).toBeInTheDocument();
+  });
+
+  it("displays the server-returned ticketId so it matches Admin Student Enquiries", async () => {
+    api.submitNeedHelp.mockResolvedValueOnce({
+      success: true,
+      message: "Success",
+      data: {
+        success: true,
+        message: "Need help request submitted successfully",
+        data: {
+          _id: "enq-123",
+          ticketId: "#TK-84219",
+          enquiryId: "GEN-2026-0001",
+          createdAt: "2026-12-27T10:15:00.000Z",
+        },
+      },
+    });
+    const user = userEvent.setup();
+    renderOpen();
+    await waitForPrefill();
+    await fillRest(user);
+
+    await user.click(submitBtn());
+
+    expect(await screen.findByText("Enquiry Submitted Successfully")).toBeInTheDocument();
+    expect(screen.getByText("#TK-84219")).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith("Need help request submitted successfully");
   });
 
   it("uses the default success message when the API sends none", async () => {

@@ -115,6 +115,7 @@ describe('Under Review page', () => {
     await screen.findByText('Backend Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'View' }));
     fireEvent.click(await screen.findByText('✓ Approve / Live'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Live' }));
 
     await waitFor(() => expect(updateAdminJobStatus).toHaveBeenCalledWith('j1', 'PUBLISHED'));
     await waitFor(() => expect(screen.queryByText('Backend Engineer')).not.toBeInTheDocument());
@@ -129,6 +130,7 @@ describe('Under Review page', () => {
     await screen.findByText('Backend Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'View' }));
     fireEvent.click(await screen.findByText('✓ Approve / Live'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Live' }));
 
     await waitFor(() => expect(updateAdminJobStatus).toHaveBeenCalled());
     expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThan(0);
@@ -147,6 +149,7 @@ describe('Under Review page', () => {
     await screen.findByText('Design Intern');
     fireEvent.click(screen.getByRole('button', { name: 'View' }));
     fireEvent.click(await screen.findByText('✓ Approve / Live'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Live' }));
 
     await waitFor(() =>
       expect(updateAdminInternshipStatus).toHaveBeenCalledWith('i1', 'PUBLISHED')

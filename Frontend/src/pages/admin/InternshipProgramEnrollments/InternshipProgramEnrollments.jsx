@@ -1,9 +1,9 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
-import EnrollStatsCards from "./Components/EnrollStatsCards";
 import EnrollFilterTabs from "./Components/EnrollFilterTabs";
 import EnrollTableToolbar from "./Components/EnrollTableToolbar";
 import EnrollInternshipTable from "./Components/EnrollInternshipTable";
@@ -15,7 +15,7 @@ import {
   updateInternshipEnrollmentStatus,
 } from "../../../services/admin/internship-program-enrollments";
 
-const CLOSED_STATUSES = new Set(["SELECTED", "REFUND", "COMPLETED"]);
+const CLOSED_STATUSES = new Set(["SELECTED", "REJECTED", "REFUND", "COMPLETED"]);
 
 const isClosedStatus = (status) =>
   CLOSED_STATUSES.has(String(status || "").toUpperCase());
@@ -61,7 +61,17 @@ const getTimeCycleSortValue = (candidate) => {
 
 const resolveSortValue = (candidate, key) => {
   if (key === "enrollmentDate") {
-    return parseDateToTime(candidate[key]) || 0;
+    return parseDateToTime(candidate.createdAt || candidate[key]) || 0;
+  }
+  if (key === "joiningDate") {
+    return (
+      parseDateToTime(candidate.internshipStartDate || candidate.joiningDate) || 0
+    );
+  }
+  if (key === "internshipEndDate") {
+    return (
+      parseDateToTime(candidate.internshipEndDate || candidate.endDate) || 0
+    );
   }
   if (key === "timeCycle") {
     return getTimeCycleSortValue(candidate);
@@ -152,11 +162,11 @@ const mergeCandidateProfile = (prev, profileData) => {
   };
 };
 
-const applyCandidateStatusUpdate = (list, id, status, rawStatus) =>
+const applyCandidateStatusUpdate = (list, id, status, rawStatus, extraData = {}) =>
   list.map((c) => {
     const isMatch = c.id === id || c._id === id || c.uniqueId === id;
     if (!isMatch) return c;
-    return { ...c, status, rawStatus };
+    return { ...c, status, rawStatus, ...extraData };
   });
 
 const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
@@ -203,6 +213,7 @@ export default function EnrollInternshipProgram() {
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const { openRouteId, closeRouteId } = useRouteModalId("internship-program-enrollments");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   // Fetch Dashboard Statistics
   const fetchStats = useCallback(async () => {
@@ -217,8 +228,11 @@ export default function EnrollInternshipProgram() {
   }, []);
 
   // Fetch Paginated Enrollments
-  const fetchEnrollments = useCallback(async () => {
-    setIsLoading(true);
+  const fetchEnrollments = useCallback(async ({ silent = false } = {}) => {
+    const requestSeq = ++fetchSeqRef.current;
+    if (!silent) {
+      setIsLoading(true);
+    }
     try {
       const params = {
         page: currentPage,
@@ -242,6 +256,7 @@ export default function EnrollInternshipProgram() {
       }
 
       const res = await getInternshipEnrollments(params);
+      if (requestSeq !== fetchSeqRef.current) return;
       if (res?.success) {
         const payload = res.data?.data || res.data || {};
         const studentsList = resolveStudentsList(payload);
@@ -253,11 +268,14 @@ export default function EnrollInternshipProgram() {
         setTotalRecords(0);
       }
     } catch (err) {
+      if (requestSeq !== fetchSeqRef.current) return;
       setCandidates([]);
       setTotalRecords(0);
       toast.error(err?.message || "Failed to fetch enrollments");
     } finally {
-      setIsLoading(false);
+      if (!silent && requestSeq === fetchSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [currentPage, rowsPerPage, search, activeTab, startDate, endDate]);
 
@@ -267,47 +285,16 @@ export default function EnrollInternshipProgram() {
   }, [fetchStats]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchEnrollments();
-  }, [fetchEnrollments]);
-
-  // Dynamic stats cards based on actual backend stats
-  const statsCards = useMemo(() => {
-    return [
-      {
-        id: "total",
-        label: "Total Candidates Enrolled",
-        value: (statsData?.totalCandidates ?? 0).toLocaleString("en-IN"),
-        type: "user",
-        iconBg: "bg-[#EBF3FF]",
-        iconColor: "text-[#1E60F2]",
-      },
-      {
-        id: "today",
-        label: "Enrolled Today",
-        value: (statsData?.enrolledToday ?? 0).toLocaleString("en-IN"),
-        type: "calendar-green",
-        iconBg: "bg-[#E6F9F0]",
-        iconColor: "text-[#059669]",
-      },
-      {
-        id: "month",
-        label: "Enrolled This Month",
-        value: (statsData?.enrolledThisMonth ?? 0).toLocaleString("en-IN"),
-        type: "calendar-purple",
-        iconBg: "bg-[#F3E8FF]",
-        iconColor: "text-[#9333EA]",
-      },
-      {
-        id: "year",
-        label: "Enrolled This Year",
-        value: (statsData?.enrolledThisYear ?? 0).toLocaleString("en-IN"),
-        type: "calendar-blue",
-        iconBg: "bg-[#EFF6FF]",
-        iconColor: "text-[#2563EB]",
-      },
-    ];
-  }, [statsData]);
+    if (!search.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void fetchEnrollments();
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      void fetchEnrollments();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [fetchEnrollments, search]);
 
   // Tab counts for all 6 statuses + All
   const tabCounts = useMemo(() => {
@@ -318,6 +305,7 @@ export default function EnrollInternshipProgram() {
       Ongoing: statsData?.byStatus?.ONGOING ?? 0,
       Running: statsData?.byStatus?.RUNNING ?? 0,
       Completed: statsData?.byStatus?.COMPLETED ?? statsData?.completedInternships ?? 0,
+      Rejected: statsData?.byStatus?.REJECTED ?? statsData?.rejectedInternships ?? 0,
       Refund: statsData?.byStatus?.REFUND ?? statsData?.refundInternships ?? 0,
     };
   }, [statsData]);
@@ -360,27 +348,48 @@ export default function EnrollInternshipProgram() {
     }
   }, [openRouteId]);
 
-  const handleUpdateStatus = useCallback(
-    async (id, nextStatus) => {
+  const [pendingStatusUpdate, setPendingStatusUpdate] = useState(null);
+
+  const executeUpdateStatus = useCallback(
+    async (id, nextStatus, extraData = {}) => {
       if (!id) return;
       const previousCandidate = selectedCandidate;
       const upperStatus = String(nextStatus).toUpperCase();
 
       // Safe optimistic update
-      setCandidates((prev) => applyCandidateStatusUpdate(prev, id, nextStatus, upperStatus));
+      setCandidates((prev) =>
+        applyCandidateStatusUpdate(prev, id, nextStatus, upperStatus, extraData)
+      );
       setSelectedCandidate((prev) =>
-        prev ? { ...prev, status: nextStatus, rawStatus: upperStatus } : null
+        prev ? { ...prev, status: nextStatus, rawStatus: upperStatus, ...extraData } : null
       );
 
       setIsUpdatingStatus(true);
       try {
-        const res = await updateInternshipEnrollmentStatus(id, upperStatus);
+        const hasExtraData =
+          extraData && typeof extraData === "object" && Object.keys(extraData).length > 0;
+        const res = hasExtraData
+          ? await updateInternshipEnrollmentStatus(id, upperStatus, extraData)
+          : await updateInternshipEnrollmentStatus(id, upperStatus);
         if (!res?.success) {
           throw new Error(res?.message || "Failed to update enrollment status");
         }
+        const updatedDoc = res?.data?.data || res?.data || {};
+        const serverTimestamps = {
+          ...(updatedDoc.acceptedAt ? { acceptedAt: updatedDoc.acceptedAt } : {}),
+          ...(updatedDoc.startedAt ? { startedAt: updatedDoc.startedAt } : {}),
+          ...(updatedDoc.completedAt ? { completedAt: updatedDoc.completedAt } : {}),
+          ...(updatedDoc.rejectedAt ? { rejectedAt: updatedDoc.rejectedAt } : {}),
+          ...(updatedDoc.refundedAt ? { refundedAt: updatedDoc.refundedAt } : {}),
+        };
+        if (Object.keys(serverTimestamps).length > 0) {
+          setSelectedCandidate((prev) =>
+            prev ? { ...prev, ...serverTimestamps } : null
+          );
+        }
         toast.success(`Enrollment status updated to ${nextStatus} successfully`);
         void fetchStats();
-        void fetchEnrollments();
+        void fetchEnrollments({ silent: true });
       } catch (err) {
         // Rollback on failure
         setCandidates((prev) =>
@@ -400,6 +409,21 @@ export default function EnrollInternshipProgram() {
     [selectedCandidate, fetchStats, fetchEnrollments]
   );
 
+  const handleUpdateStatus = useCallback((id, nextStatus, extraData) => {
+    if (!id) return;
+    setPendingStatusUpdate({ id, nextStatus, extraData });
+  }, []);
+
+  const handleConfirmUpdateStatus = useCallback(async () => {
+    if (!pendingStatusUpdate) return;
+    await executeUpdateStatus(
+      pendingStatusUpdate.id,
+      pendingStatusUpdate.nextStatus,
+      pendingStatusUpdate.extraData
+    );
+    setPendingStatusUpdate(null);
+  }, [pendingStatusUpdate, executeUpdateStatus]);
+
   const handleResetFilters = useCallback(() => {
     setActiveTab("All");
     setSearch("");
@@ -412,9 +436,9 @@ export default function EnrollInternshipProgram() {
   }, []);
 
   const handleRowsPerPageChange = useCallback((newSize) => {
-  setRowsPerPage(Number(newSize));
-  setCurrentPage(1);
-}, []);
+    setRowsPerPage(Number(newSize));
+    setCurrentPage(1);
+  }, []);
 
   const handleExport = useCallback(() => {
     if (!canCurrentUserExportCsv()) {
@@ -454,9 +478,8 @@ export default function EnrollInternshipProgram() {
   }, [sortedCandidates, currentPage, rowsPerPage]);
 
   return (
-    <div className="w-full space-y-6 pb-10">
-      {/* ================= 4 STAT CARDS ================= */}
-      <EnrollStatsCards stats={statsCards} />
+    <div className="w-full space-y-5 pb-10">
+
 
       {/* ================= FILTER TABS BAR ================= */}
       <EnrollFilterTabs
@@ -516,6 +539,27 @@ export default function EnrollInternshipProgram() {
         }}
         onUpdateStatus={handleUpdateStatus}
         isUpdating={isUpdatingStatus}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingStatusUpdate)}
+        onClose={() => setPendingStatusUpdate(null)}
+        onConfirm={handleConfirmUpdateStatus}
+        isLoading={isUpdatingStatus}
+        variant={
+          ["REFUND", "REJECTED"].includes(
+            String(pendingStatusUpdate?.nextStatus || "").toUpperCase()
+          )
+            ? "danger"
+            : "primary"
+        }
+        title="Confirm Status Change"
+        message={
+          pendingStatusUpdate
+            ? `Are you sure you want to update this enrollment status to "${pendingStatusUpdate.nextStatus}"?`
+            : ""
+        }
+        confirmLabel="Update Status"
       />
     </div>
   );

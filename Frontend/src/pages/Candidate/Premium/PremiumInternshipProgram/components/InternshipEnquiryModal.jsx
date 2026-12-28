@@ -8,6 +8,7 @@ import {
   isValidEmailSyntax,
   normalizeEmail,
 } from "../../../../../utils/helper/validation";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
 const EDUCATION_OPTIONS = [
   "B.Tech / B.E.",
@@ -56,12 +57,12 @@ const JOINING_AVAILABILITY_OPTIONS = [
   { value: "Flexible", label: "Flexible – As per opportunity" },
 ];
 
-const ENQUIRY_TYPE_OPTIONS = [
+const getEnquiryTypeOptions = (selectionTimeline) => [
   "Program Details",
   "Fees & Payment",
   "Eligibility Criteria",
   "Internship Selection Process",
-  "100-Day Selection Guarantee",
+  `${selectionTimeline}-Day Selection Guarantee`,
   "Partner Companies",
   "Other",
 ];
@@ -138,6 +139,12 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
   const [submittedMeta, setSubmittedMeta] = useState(null);
   const [activeEnquiry, setActiveEnquiry] = useState(null);
   const [errors, setErrors] = useState({});
+
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
+  const enquiryTypeOptions = useMemo(
+    () => getEnquiryTypeOptions(selectionTimeline),
+    [selectionTimeline]
+  );
 
   const domainOptions = useMemo(() => {
     const activeProfiles = (
@@ -337,8 +344,8 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
         const record = res?.data?.data || res?.data || {};
         const now = record.createdAt ? new Date(record.createdAt) : new Date();
         const ticketNumber =
-          record.enquiryId ||
           record.ticketId ||
+          record.enquiryId ||
           (record._id
             ? `PIP-${String(record._id).slice(-6).toUpperCase()}`
             : "Submitted");
@@ -377,8 +384,8 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
           const created = errData.createdAt ? new Date(errData.createdAt) : null;
           setActiveEnquiry({
             ticketNumber:
-              errData.enquiryId ||
               errData.ticketId ||
+              errData.enquiryId ||
               stored?.ticketNumber ||
               "Active Ticket",
             enquiryDateTime: created
@@ -421,7 +428,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
         className="fixed inset-0 bg-[#091830]/55 backdrop-blur-[3px] border-0 cursor-default"
       />
 
-      <div className="relative z-10 w-full max-w-[490px] max-h-[95vh] overflow-y-auto overflow-x-hidden no-scrollbar rounded-[8px] bg-white shadow-[0_20px_70px_rgba(0,0,0,0.2)] font-['Inter',Arial,sans-serif] text-[#17243a] animate-scaleUp">
+      <div className="relative z-10 w-full max-w-[490px] max-h-[95vh] overflow-y-auto overflow-x-hidden no-scrollbar rounded-[8px] bg-white shadow-[0_20px_70px_rgba(0,0,0,0.2)] font-['Inter',Arial,sans-serif] text-[#17243a] animate-scaleUp min-w-0 break-words [overflow-wrap:anywhere]">
         {/* Header */}
         <div className="relative overflow-hidden bg-[linear-gradient(135deg,#0B2A6F_0%,#1348A8_55%,#1D63DC_100%)] px-5 py-5 sm:px-[27px] sm:py-[24px] text-white">
           {/* Subtle ambient glow accents */}
@@ -887,7 +894,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                   className={fieldClass(errors.enquiryType)}
                 >
                   <option value="">Select enquiry type</option>
-                  {ENQUIRY_TYPE_OPTIONS.map((opt) => (
+                  {enquiryTypeOptions.map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>

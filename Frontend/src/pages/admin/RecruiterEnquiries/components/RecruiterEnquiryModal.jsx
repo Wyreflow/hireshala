@@ -13,11 +13,11 @@ const RecruiterEnquiryModal = ({ isOpen, onClose, enquiry, onToggleStatus }) => 
       onClose={onClose}
       maxWidth="max-w-lg"
       className="border-slate-200"
-      headerClassName="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50"
-      bodyClassName="px-6 py-5 space-y-4 overflow-y-auto"
+      headerClassName="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 bg-slate-50/50"
+      bodyClassName="px-6 py-5 space-y-4 overflow-y-auto min-w-0 break-words [overflow-wrap:anywhere]"
       footerClassName="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 bg-slate-50/50"
       headerSlot={
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold text-[#2563EB]">
               {enquiry.ticketId || enquiry.uniqueId}

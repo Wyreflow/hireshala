@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X, ChevronDown, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 
 const JOINING_STATUS_OPTIONS = [
   { label: "Joining Pending", value: "JOINING_PENDING" },
@@ -35,6 +36,7 @@ const JoiningModal = ({ isOpen, onClose, candidate, onConfirmJoining }) => {
   const [workMode, setWorkMode] = useState(() => candidate?.workMode || "In-Office");
   const [notes, setNotes] = useState(() => candidate?.notes || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const currentCandidateId = candidate?.id || candidate?.applicationId;
   if (currentCandidateId !== prevCandidateId) {
@@ -44,28 +46,39 @@ const JoiningModal = ({ isOpen, onClose, candidate, onConfirmJoining }) => {
     setWorkMode(candidate?.workMode || "In-Office");
     setNotes(candidate?.notes || "");
     setIsSubmitting(false);
+    setShowConfirm(false);
   }
 
   if (!isOpen || !candidate) return null;
 
-  const handleSubmit = async (e) => {
+  const selectedStatusLabel =
+    JOINING_STATUS_OPTIONS.find((opt) => opt.value === joiningStatus)?.label ||
+    joiningStatus;
+
+  const handleSubmit = (e) => {
     e.preventDefault();
-    if (onConfirmJoining) {
-      setIsSubmitting(true);
-      try {
-        await onConfirmJoining(candidate, {
-          joiningStatus,
-          joiningDate,
-          workMode,
-          notes,
-        });
-      } finally {
-        setIsSubmitting(false);
-      }
-      // Parent closes the modal on success; on failure it stays open.
-    } else {
+    if (!onConfirmJoining) {
       toast.error("No confirmation handler provided");
+      return;
     }
+    setShowConfirm(true);
+  };
+
+  const handleConfirmSubmit = async () => {
+    if (!onConfirmJoining) return;
+    setIsSubmitting(true);
+    try {
+      await onConfirmJoining(candidate, {
+        joiningStatus,
+        joiningDate,
+        workMode,
+        notes,
+      });
+      setShowConfirm(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+    // Parent closes the modal on success; on failure it stays open.
   };
 
   const candidateInitial = candidate?.name
@@ -73,39 +86,43 @@ const JoiningModal = ({ isOpen, onClose, candidate, onConfirmJoining }) => {
     : "C";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200/80 shadow-xl overflow-hidden animate-in zoom-in-95 duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col border border-slate-200/80 shadow-xl overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 min-w-0 shrink-0">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
               Update Candidate Status
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5 break-words [overflow-wrap:anywhere]">
               Update candidate post-hiring and onboarding status
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 min-w-0 overflow-y-auto overflow-x-hidden break-words [overflow-wrap:anywhere]">
           {/* Candidate Card Summary matching user screenshot */}
-          <div className="flex items-center gap-3 p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/80">
+          <div className="flex items-center gap-3 p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/80 min-w-0">
             <div className="w-11 h-11 rounded-full bg-blue-100 text-blue-600 font-bold flex items-center justify-center text-lg shrink-0">
               {candidateInitial}
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                 {candidate.name}
               </h4>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-xs text-slate-500 break-words [overflow-wrap:anywhere]">
                 {candidate.role || "—"}
               </p>
             </div>
@@ -162,6 +179,15 @@ const JoiningModal = ({ isOpen, onClose, candidate, onConfirmJoining }) => {
           </div>
         </form>
       </div>
+      <ConfirmModal
+        isOpen={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={handleConfirmSubmit}
+        isLoading={isSubmitting}
+        title="Confirm Status Update"
+        message={`Are you sure you want to update ${candidate?.name || "this candidate"}'s status to ${selectedStatusLabel}?`}
+        confirmLabel="Yes, Update"
+      />
     </div>
   );
 };

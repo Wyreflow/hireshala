@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import RecruiterPlanManagement from "../RecruiterPlanManagement";
 import * as planService from "../../../../services/admin/admin-recruiter-plans";
 
@@ -265,6 +265,8 @@ describe("RecruiterPlanManagement", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unlimited" }));
     fireEvent.click(screen.getByRole("button", { name: "Expired" }));
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    const confirmDialog1 = await screen.findByRole("dialog");
+    fireEvent.click(within(confirmDialog1).getByRole("button", { name: /Save Changes/i }));
 
     await waitFor(() => {
       expect(planService.updateAdminRecruiterPlan).toHaveBeenCalledWith(
@@ -299,6 +301,8 @@ describe("RecruiterPlanManagement", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Disable Free Jobs" }));
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+    const confirmDialog2 = await screen.findByRole("dialog");
+    fireEvent.click(within(confirmDialog2).getByRole("button", { name: /Save Changes/i }));
 
     await waitFor(() => {
       expect(planService.updateAdminRecruiterPlan).toHaveBeenCalledWith(

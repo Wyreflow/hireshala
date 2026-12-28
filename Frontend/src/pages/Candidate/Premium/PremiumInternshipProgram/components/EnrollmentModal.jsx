@@ -16,6 +16,7 @@ import {
   usePurchaseProfileGate,
 } from "../../../../../hooks/usePurchaseProfileGate";
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
 const CANDIDATE_TYPES = [
   "Student",
@@ -113,10 +114,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
-  const selectionTimeline = Math.max(
-    Number(programData?.selectionTimeline) || 0,
-    100
-  );
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
   const profiles = useMemo(() => readProfiles(programData), [programData]);
   const selectedProfile = profiles.find((profile) => profile.name === form.profile);
   const profileFullName =
@@ -331,7 +329,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     />
     <dialog
       open
-      className="relative z-10 m-0 w-full max-w-[650px] max-h-[92vh] overflow-y-auto overflow-x-hidden no-scrollbar border border-[#e2e8f0] bg-white p-0 rounded-[14px] shadow-[0_8px_28px_rgba(15,23,42,0.12)] font-['Inter',Arial,sans-serif] text-[#172033]"
+      className="relative z-10 m-0 w-full max-w-[650px] max-h-[92vh] overflow-y-auto overflow-x-hidden no-scrollbar border border-[#e2e8f0] bg-white p-0 rounded-[14px] shadow-[0_8px_28px_rgba(15,23,42,0.12)] font-['Inter',Arial,sans-serif] text-[#172033] min-w-0 break-words [overflow-wrap:anywhere]"
       aria-labelledby="enrollment-title"
     >
       {/* Header */}

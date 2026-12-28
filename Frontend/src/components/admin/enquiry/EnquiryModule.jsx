@@ -13,6 +13,7 @@ import {
   sortByPendingDays,
 } from '../../../utils/helper/enquiryPendingDays';
 import EnquiryModal from './EnquiryModal.jsx';
+import ConfirmModal from '../../Common_ui/Modal/ConfirmModal.jsx';
 
 export default function EnquiryModule({
   title,
@@ -28,6 +29,7 @@ export default function EnquiryModule({
   const [enquiries, setEnquiries] = useState(initialData);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusValue, setStatusValue] = useState('All');
+  const [pendingStatusChange, setPendingStatusChange] = useState(null);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -187,7 +189,7 @@ export default function EnquiryModule({
     );
   };
 
-  const handleStatusUpdate = async (id, newStatus) => {
+  const executeStatusUpdate = async (id, newStatus) => {
     if (onStatusChange) {
       try {
         const serverRecord = await onStatusChange(id, newStatus);
@@ -208,6 +210,18 @@ export default function EnquiryModule({
     setSelectedEnquiry((prev) =>
       prev && prev.id === id ? syncItem(prev) : prev
     );
+  };
+
+  const handleStatusUpdate = (id, newStatus) => {
+    const target = enquiries.find((e) => e.id === id) || selectedEnquiry;
+    if (target?.status === newStatus) return;
+    setPendingStatusChange({ id, newStatus, target });
+  };
+
+  const handleConfirmStatusUpdate = async () => {
+    if (!pendingStatusChange) return;
+    await executeStatusUpdate(pendingStatusChange.id, pendingStatusChange.newStatus);
+    setPendingStatusChange(null);
   };
 
   return (
@@ -291,6 +305,20 @@ export default function EnquiryModule({
           uniqueIdLabel={uniqueIdLabel}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingStatusChange)}
+        onClose={() => setPendingStatusChange(null)}
+        onConfirm={handleConfirmStatusUpdate}
+        variant={pendingStatusChange?.newStatus === 'Closed' ? 'warning' : 'primary'}
+        title="Confirm Status Change"
+        message={
+          pendingStatusChange
+            ? `Are you sure you want to change the enquiry status to "${pendingStatusChange.newStatus}"?`
+            : ''
+        }
+        confirmLabel="Update Status"
+      />
     </div>
   );
 }

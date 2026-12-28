@@ -12,7 +12,7 @@ const HELP_SELECT_OPTIONS = {
   qualification: ["Diploma", "B.Tech / B.E.", "BCA", "MCA", "BBA", "MBA", "B.Com", "M.Com", "B.Sc", "M.Sc", "BA", "MA", "Other"],
   academicStatus: ["Currently Studying", "Final Year Student", "Recently Graduated", "Postgraduate", "Other"],
   passingYear: ["2025", "2026", "2027", "2028", "2029", "2030", "Other"],
-  careerDomain: ["Software Development", "Web Development", "Data Science & AI", "Cloud Computing & DevOps", "Cybersecurity", "Digital Marketing", "Business Development", "Sales & Marketing", "Human Resources", "Finance & Accounting", "Operations & Management", "Other / Not Sure"],
+  careerDomain: ["Software Development", "Web Development", "Data Science & AI", "Cloud Computing & DevOps", "Cybersecurity", "Digital Marketing", "Business Development", "Sales & Marketing", "Human Resources", "Finance & Accounting", "Operations & Management", "Other"],
   workMode: ["Remote", "On-site", "Hybrid", "Open to All"],
   experienceLevel: ["Fresher - No Work Experience", "Internship Experience", "Less than 1 Year", "1–2 Years", "More than 2 Years"],
   joiningAvailability: ["Immediately", "Within 15 Days", "Within 1 Month", "Within 2 Months", "Within 3 Months", "After 3 Months", "Flexible"],
@@ -76,6 +76,7 @@ const EMPTY_FORM = {
   academicStatus: "",
   passingYear: "",
   careerDomain: "",
+  otherCareerDomain: "",
   workMode: "",
   preferredLocation: "",
   experienceLevel: "",
@@ -261,7 +262,8 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
   const topicLabels = useMemo(() => topics.map((t) => t.label), [topics]);
   const careerDomainOptions = useMemo(() => {
     const active = readActiveProfileNames(programData);
-    return active.length > 0 ? active : HELP_SELECT_OPTIONS.careerDomain;
+    const base = active.length > 0 ? active : HELP_SELECT_OPTIONS.careerDomain;
+    return base.includes("Other") ? base : [...base, "Other"];
   }, [programData]);
   const programDuration = Number(programData?.programDuration) > 0 ? Number(programData.programDuration) : 12;
 
@@ -295,8 +297,20 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
       name === "mobileNumber"
         ? String(value ?? "").replace(/\D/g, "").slice(0, 10)
         : value;
-    setFormData((prev) => ({ ...prev, [name]: nextValue }));
-    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
+    setFormData((prev) => ({
+      ...prev,
+      [name]: nextValue,
+      ...(name === "careerDomain" && value !== "Other" ? { otherCareerDomain: "" } : {}),
+    }));
+    setErrors((prev) => {
+      const clearOther = name === "careerDomain" && value !== "Other" && prev.otherCareerDomain;
+      if (!prev[name] && !clearOther) return prev;
+      return {
+        ...prev,
+        ...(prev[name] ? { [name]: "" } : {}),
+        ...(clearOther ? { otherCareerDomain: "" } : {}),
+      };
+    });
   };
 
   const validate = () => {
@@ -311,7 +325,13 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
       const val = trim ? formData[key].trim() : formData[key];
       if (!val) next[key] = msg;
     });
-    if (!careerDomainOptions.includes(formData.careerDomain)) next.careerDomain = "Please select your preferred career domain";
+    if (!careerDomainOptions.includes(formData.careerDomain)) {
+      next.careerDomain = "Please select your preferred career domain";
+    } else if (formData.careerDomain === "Other" && !formData.otherCareerDomain.trim()) {
+      next.otherCareerDomain = "Please specify your preferred career domain";
+    } else if (formData.careerDomain === "Other" && formData.otherCareerDomain.trim().length > 150) {
+      next.otherCareerDomain = "Preferred career domain cannot exceed 150 characters";
+    }
     if (!formData.programCommitment) next.programCommitment = `Please confirm your availability for the ${programDuration}-month program`;
     if (!formData.consentAccepted) next.consentAccepted = "Please agree to be contacted regarding your enquiry";
     setErrors(next);
@@ -330,13 +350,19 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
 
     setLoading(true);
     try {
+      const { otherCareerDomain, ...restForm } = formData;
+      const resolvedCareerDomain =
+        formData.careerDomain === "Other"
+          ? otherCareerDomain.trim()
+          : formData.careerDomain;
       const payload = {
-        ...formData,
+        ...restForm,
         fullName: formData.fullName.trim(),
         mobileNumber: formData.mobileNumber.trim(),
         email: formData.email.trim(),
         city: formData.city.trim(),
         college: formData.college.trim(),
+        careerDomain: resolvedCareerDomain,
         preferredLocation: formData.preferredLocation.trim(),
         skills: formData.skills.trim(),
         question: formData.question.trim(),
@@ -407,10 +433,10 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
       <dialog
         open
         aria-labelledby="launchpad-help-title"
-        className="relative z-10 w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] flex flex-col bg-white text-slate-900 [color-scheme:light] rounded-3xl shadow-2xl border border-slate-200 overflow-hidden m-0 p-0"
+        className="relative z-10 w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] flex flex-col bg-white text-slate-900 [color-scheme:light] rounded-3xl shadow-2xl border border-slate-200 overflow-hidden m-0 p-0 min-w-0"
       >
-        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4 shrink-0">
-          <div>
+        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4 shrink-0 min-w-0">
+          <div className="min-w-0 flex-1">
             <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-1 rounded-md text-blue-100">
               Corporate Launchpad
             </span>
@@ -433,7 +459,7 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
         </div>
 
         {viewMode === "form" ? (
-          <form onSubmit={handleSubmit} noValidate className="px-6 sm:px-8 py-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
+          <form onSubmit={handleSubmit} noValidate className="px-6 sm:px-8 py-6 space-y-5 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden break-words [overflow-wrap:anywhere]">
             <div>
               <h3 className="text-base font-bold text-slate-900">Corporate Launchpad Enquiry</h3>
               <p className="text-xs text-slate-500 mt-0.5">Complete the form and our team will contact you.</p>
@@ -513,6 +539,19 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
             <div className="space-y-4">
               <div className={SECTION_CLS}>03 · Career Preferences</div>
               <SelectField {...selectProps("help-careerDomain", "careerDomain", "Preferred Career Domain", "Select your preferred domain", careerDomainOptions)} />
+              {formData.careerDomain === "Other" && (
+                <TextField
+                  id="help-otherCareerDomain"
+                  label="Specify Preferred Career Domain"
+                  required
+                  type="text"
+                  maxLength={150}
+                  value={formData.otherCareerDomain}
+                  onChange={(e) => setField("otherCareerDomain", e.target.value)}
+                  placeholder="Enter your preferred career domain"
+                  error={errors.otherCareerDomain}
+                />
+              )}
               <SelectField {...selectProps("help-workMode", "workMode", "Preferred Work Mode", "Select work mode")} />
               <TextField
                 id="help-preferredLocation"

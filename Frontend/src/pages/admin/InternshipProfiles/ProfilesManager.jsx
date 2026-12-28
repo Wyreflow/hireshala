@@ -6,6 +6,7 @@ import AdminStatsGrid from "../../../components/admin/common/AdminStatsGrid";
 import AdminSearchBar from "../../../components/admin/common/AdminSearchBar";
 import AdminModal from "../../../components/admin/common/AdminModal";
 import EmptyTableRow from "../../../components/admin/common/EmptyTableRow";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 
 const STATUS_FILTERS = [
   { value: "all", label: "All" },
@@ -222,6 +223,8 @@ export default function ProfilesManager({ api, config }) {
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState(null); // null | "new" | profile
   const [deleting, setDeleting] = useState(null);
+  const [pendingEditProfile, setPendingEditProfile] = useState(null);
+  const [pendingToggleProfile, setPendingToggleProfile] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -264,7 +267,7 @@ export default function ProfilesManager({ api, config }) {
     ];
   }, [profiles, config.totalLabel, config.audience]);
 
-  const toggleActive = async (profile) => {
+  const executeToggleActive = async (profile) => {
     const result = await api.update(profile.id, { isActive: !profile.isActive });
     if (result?.success) {
       toast.success(profile.isActive ? "Profile set inactive" : "Profile set active");
@@ -272,6 +275,16 @@ export default function ProfilesManager({ api, config }) {
     } else {
       toast.error(errorText(result, "Could not change the status"));
     }
+  };
+
+  const toggleActive = (profile) => {
+    setPendingToggleProfile(profile);
+  };
+
+  const handleConfirmToggleActive = async () => {
+    if (!pendingToggleProfile) return;
+    await executeToggleActive(pendingToggleProfile);
+    setPendingToggleProfile(null);
   };
 
   return (
@@ -395,7 +408,7 @@ export default function ProfilesManager({ api, config }) {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setEditing(profile)}
+                          onClick={() => setPendingEditProfile(profile)}
                           aria-label={`Edit ${profile.profileName}`}
                           title="Edit"
                           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
@@ -459,6 +472,40 @@ export default function ProfilesManager({ api, config }) {
           }}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingEditProfile)}
+        onClose={() => setPendingEditProfile(null)}
+        onConfirm={() => {
+          if (!pendingEditProfile) return;
+          setEditing(pendingEditProfile);
+          setPendingEditProfile(null);
+        }}
+        variant="primary"
+        title="Edit Profile"
+        message={
+          pendingEditProfile
+            ? `Are you sure you want to edit "${pendingEditProfile.profileName}"?`
+            : ""
+        }
+        confirmLabel="Yes, Edit"
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingToggleProfile)}
+        onClose={() => setPendingToggleProfile(null)}
+        onConfirm={handleConfirmToggleActive}
+        variant={pendingToggleProfile?.isActive ? "warning" : "primary"}
+        title={pendingToggleProfile?.isActive ? "Set Profile Inactive" : "Set Profile Active"}
+        message={
+          pendingToggleProfile
+            ? `Are you sure you want to mark "${pendingToggleProfile.profileName}" as ${
+                pendingToggleProfile.isActive ? "Inactive" : "Active"
+              }?`
+            : ""
+        }
+        confirmLabel={pendingToggleProfile?.isActive ? "Set Inactive" : "Set Active"}
+      />
     </div>
   );
 }

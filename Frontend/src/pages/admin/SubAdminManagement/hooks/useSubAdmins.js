@@ -6,6 +6,7 @@ import {
   getRoles,
   createSubAdmin,
   updateSubAdmin,
+  deleteSubAdmin,
 } from "../../../../services/admin/sub-admin.service";
 import {
   adaptSubAdminFromApi,
@@ -247,6 +248,18 @@ export function useSubAdmins() {
     return true;
   }, []);
 
+  const removeSubAdmin = useCallback(async (id) => {
+    if (!id) return false;
+    const res = await deleteSubAdmin(id);
+    if (!res?.success) {
+      toast.error(res?.message || "Failed to delete sub-admin account.");
+      return false;
+    }
+    toast.success("Sub-admin account deleted successfully.");
+    setReloadKey((prev) => prev + 1);
+    return true;
+  }, []);
+
   return {
     admins: adminsList,
     allAdmins: adminsList,
@@ -267,6 +280,7 @@ export function useSubAdmins() {
     handleStatusFilterChange,
     handleRowsPerPageChange,
     saveSubAdmin,
+    removeSubAdmin,
     retryFetch,
     fetchAllSubAdmins,
   };

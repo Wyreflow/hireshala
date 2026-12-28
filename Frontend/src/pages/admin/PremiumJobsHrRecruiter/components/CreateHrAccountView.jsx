@@ -99,13 +99,8 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
       .toUpperCase()
       .slice(0, 2);
 
-    const randArr = new Uint32Array(1);
-    crypto.getRandomValues(randArr);
-    const randomId = 1030 + (randArr[0] % 90);
-
     const newHr = {
       id: `hr_${Date.now()}`,
-      hrId: `HR-${randomId}`,
       name: formData.name.trim(),
       email: normalizedEmail,
       mobile: formData.mobile.trim(),
