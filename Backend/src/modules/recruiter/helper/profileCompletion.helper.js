@@ -86,6 +86,18 @@ export const getPostingEligibility = (recruiter, company) => {
     : calculateCompanyCompletion(company);
 
   const reasons = [];
+  if (!isManagedHr) {
+    const accountStatus = String(
+      recruiter?.accountStatus || "under_review",
+    ).toLowerCase();
+    if (accountStatus === "rejected") {
+      reasons.push({
+        type: "RECRUITER_ACCOUNT_REJECTED",
+        message:
+          "Your recruiter profile has been rejected. Please update your details and resubmit before posting.",
+      });
+    }
+  }
   if (!recruiterCompletion.completed) {
     reasons.push({
       type: "RECRUITER_PROFILE_INCOMPLETE",
@@ -109,12 +121,22 @@ export const getPostingEligibility = (recruiter, company) => {
   };
 };
 
+const APPROVAL_BLOCK_TYPES = new Set([
+  "RECRUITER_ACCOUNT_REJECTED",
+  "RECRUITER_ACCOUNT_ON_HOLD",
+  "RECRUITER_ACCOUNT_PENDING_APPROVAL",
+]);
+
 export const assertCanPostOpportunity = (recruiter, company) => {
   const eligibility = getPostingEligibility(recruiter, company);
   if (eligibility.canPost) return eligibility;
 
+  const statusCode = APPROVAL_BLOCK_TYPES.has(eligibility.reasons[0]?.type)
+    ? 403
+    : 400;
+
   throw new ApiError(
-    400,
+    statusCode,
     eligibility.reasons.map((reason) => reason.message).join(" "),
     eligibility.reasons[0].type,
     eligibility.reasons,

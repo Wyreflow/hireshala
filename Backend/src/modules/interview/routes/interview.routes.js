@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
-import { requireRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
+import { requireRecruiter, requireApprovedRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
 import * as interviewController from "../controllers/interview.controller.js";
 // import authenticate from "../../auth/middlewares/authenticate.middleware.js";
 
@@ -62,6 +62,7 @@ router.post(
   "/",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   scheuleInterviewValidation,
   interviewController.scheduleInterview,
 );
@@ -116,6 +117,7 @@ router.patch(
   "/:interviewId",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   updateInterviewValidation,
   interviewController.updateInterview,
 );
@@ -126,6 +128,7 @@ router.get(
   "/recruiter/list",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   interviewListValidation,
   interviewController.getRecruiterInterviews,
 );

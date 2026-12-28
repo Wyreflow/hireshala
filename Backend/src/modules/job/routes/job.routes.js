@@ -28,6 +28,7 @@ import { subscribeOpportunityEventsController } from "../events/opportunity.even
 
 //======================permissions=======================//
 import { allowRecruiter , allowRecruiterOrAdmin } from "../permissions/job.permissions.js";
+import { requireApprovedRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
 
 //======================middlewares=======================//
 import { authMiddleware, optionalAuthMiddleware } from "../../../middlewares/auth.middleware.js";
@@ -246,6 +247,7 @@ router.get(
   "/recruiterPosted",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateRecruiterJobQuery,
   getRecruiterPostedJobsController,
 );
@@ -280,6 +282,7 @@ router.get(
   "/recruiterPosted/:id",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateJobParams,
   getRecruiterPostedJobsByIdController,
 );
@@ -303,6 +306,7 @@ router.get(
   "/recruiter/stats",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   getDashboardStatsController,
 );
 
@@ -380,6 +384,7 @@ router.post(
   "/",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateCreateJobBody,
   createJobController,
 );
@@ -422,6 +427,7 @@ router.patch(
 
   authMiddleware,
   allowRecruiterOrAdmin,
+  requireApprovedRecruiter,
   validateJobParams,
   validateUpdateJobBody,
   updateJobController,
@@ -459,6 +465,7 @@ router.delete(
 
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateJobParams,
   deleteJobController,
 );

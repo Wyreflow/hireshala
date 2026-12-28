@@ -35,7 +35,7 @@ import {
 import { validate } from "../../../middlewares/validate.middleware.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { signupRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
-import { requireRecruiter } from "../permissions/recruiter.permissions.js";
+import { requireRecruiter, requireApprovedRecruiter } from "../permissions/recruiter.permissions.js";
 import {
   validateCreateCompany,
   validateUpdateCompany,
@@ -344,6 +344,7 @@ router.get(
   "/dashboard/stats",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   getDashboardStats
 );
 
@@ -365,6 +366,7 @@ router.get(
   "/payment/quote",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   getPaymentQuoteController
 );
 
@@ -372,6 +374,7 @@ router.post(
   "/payment/order",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   createPaymentOrderController
 );
 
@@ -379,6 +382,7 @@ router.post(
   "/payment/verify",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   verifyPaymentController
 );
 
@@ -409,6 +413,7 @@ router.get(
   "/shortlisted",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   getShortlistedCandidatesController
 );
 
@@ -416,6 +421,7 @@ router.get(
   "/selected",
   authMiddleware,
   requireRecruiter,
+  requireApprovedRecruiter,
   getSelectedCandidatesController
 );
 
