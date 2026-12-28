@@ -50,6 +50,7 @@ import {
   MAX_OPENINGS_ERROR,
   getOpeningsError,
   normalizeOpeningsPayload,
+  getExperienceError,
   getOpportunityApiError,
 } from "./postingHelpers";
 
@@ -64,8 +65,6 @@ const INITIAL_JOB_FORM_DATA = {
   employmentType: "",
   openings: "",
   experienceLevel: "",
-  jobCategory: "",
-  department: "",
   workMode: "On-site",
   location: "",
   deadline: "",
@@ -152,9 +151,7 @@ const getInitialJobData = (editItem) => {
           : editItem.openings != null
           ? String(editItem.openings)
           : "",
-      experienceLevel: editItem.experience || "",
-      jobCategory: editItem.department || editItem.category || "",
-      department: editItem.department || editItem.category || "",
+      experienceLevel: editItem.experience != null && editItem.experience < 100 ? String(editItem.experience) :  "",
       workMode: wm || "On-site",
       location: locStr,
       deadline: formattedDeadline,
@@ -431,9 +428,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       title: formData.jobTitle.trim(),
       employmentType: empType,
       numberOfOpenings: normalizeOpeningsPayload(formData.openings),
-      experience: formData.experienceLevel || "Fresher",
-      category: formData.department || formData.jobCategory || "Engineering",
-      department: formData.department || formData.jobCategory || "Engineering",
+      experience: formData.experienceLevel.trim() || (isDraft ? "" : "Fresher"),
       workMode: wm,
       ...(locationObj ? { location: locationObj } : {}),
       package: packageData,
@@ -526,6 +521,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const openingsError = getOpeningsError(formData.openings);
     if (openingsError) {
       toast.error(openingsError);
+      return false;
+    }
+    const experienceError = getExperienceError(formData.experienceLevel);
+    if(experienceError){
+      toast.error(experienceError);
       return false;
     }
     if (ctcToggle === "offered" && (!formData.ctcMin || Number(formData.ctcMin) <= 0)) {
@@ -821,21 +821,31 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               </div>
 
               <div className="space-y-4">
-                {/* Profile / Role * (Full Width) */}
+                {/* Profile / Role */}
                 <div>
-                  <label htmlFor="jobTitle" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
+                  <label
+                    htmlFor="jobTitle"
+                    className="block text-xs font-semibold text-slate-700 mb-1 select-none"
+                  >
                     Profile / Role <span className="text-red-500">*</span>
                   </label>
+
                   <input
                     id="jobTitle"
                     type="text"
                     placeholder="e.g. Software Developer"
                     value={formData.jobTitle}
                     maxLength={70}
-                    onChange={(e) => handleInputChange("jobTitle", e.target.value)}
-                    className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
                     required
+                    onChange={(e) =>
+                      handleInputChange("jobTitle", e.target.value)
+                    }
+                    className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
                   />
+
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {formData.jobTitle.length}/70 characters
+                  </p>
                 </div>
 
                 {/* 2-Column Grid */}
@@ -897,18 +907,29 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
                   {/* Experience Level */}
                   <div>
-                    <label htmlFor="experienceLevel" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Experience Level
+                    <label
+                      htmlFor="experienceLevel"
+                      className="block text-xs font-semibold text-slate-700 mb-1 select-none"
+                    >
+                      Experience Level <span className="text-red-500">*</span>
                     </label>
+
                     <input
                       id="experienceLevel"
                       type="text"
                       placeholder="e.g. 1-2 Years, Fresher, 3+ Years"
                       value={formData.experienceLevel}
                       maxLength={50}
-                      onChange={(e) => handleInputChange("experienceLevel", e.target.value)}
+                      required
+                      onChange={(e) =>
+                        handleInputChange("experienceLevel", e.target.value)
+                      }
                       className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
                     />
+
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      {formData.experienceLevel.length}/50 characters
+                    </p>
                   </div>
 
                   {/* Application Deadline */}
