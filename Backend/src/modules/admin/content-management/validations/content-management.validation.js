@@ -283,7 +283,7 @@ const pricingEditableFields = {
         description: z
           .string()
           .trim()
-          .max(1000, "Profile description cannot exceed 1000 characters")
+          .max(1500, "Profile description cannot exceed 1500 characters")
           .optional()
           .default(""),
         candidateType: z.enum(["FRESHER", "EXPERIENCED", "BOTH"]).optional(),

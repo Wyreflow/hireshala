@@ -46,8 +46,16 @@ test("a profile with no name is refused", async () => {
   assert.ok(error, "an empty profile name must not be accepted");
 });
 
-test("a profile description over 1000 characters is refused", async () => {
-  const { error } = await validate({ profiles: [{ profileName: "Data", description: "x".repeat(1001) }] });
+test("a profile description up to 1500 characters is accepted and over 1500 is refused", async () => {
+  const { error: okError, req } = await validate({
+    profiles: [{ profileName: "Data", description: "x".repeat(1500) }],
+  });
+  assert.equal(okError, undefined);
+  assert.equal(req.validatedBody.profiles[0].description.length, 1500);
+
+  const { error } = await validate({
+    profiles: [{ profileName: "Data", description: "x".repeat(1501) }],
+  });
 
   assert.ok(error);
 });
