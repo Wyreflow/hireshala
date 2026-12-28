@@ -34,6 +34,7 @@ const PaymentManagement = lazy(() => import("../pages/admin/PaymentManagement/Pa
 const PricingManagement = lazy(() => import("../pages/admin/PricingManagement/PricingManagement"));
 const SubAdminManagement = lazy(() => import("../pages/admin/SubAdminManagement/SubAdminManagement"));
 const SecurityLogs = lazy(() => import("../pages/admin/SecurityLogs/SecurityLogs"));
+const BulkEmail = lazy(() => import("../pages/admin/BulkEmail/BulkEmail"));
 const Settings = lazy(() => import("../pages/admin/Settings/Settings"));
 const RecruiterManagement = lazy(() => import("../pages/admin/RecruiterManagement/RecruiterManagement"));
 const Refund = lazy(() => import("../pages/admin/Dashboard/refund/Refund"));
@@ -85,6 +86,7 @@ const ADMIN_ROUTES = [
   { path: "sub-admin-management", Component: SubAdminManagement },
   { path: "security-logs", Component: SecurityLogs },
   { path: "security", Component: SecurityLogs },
+  { path: "bulk-emails", Component: BulkEmail },
 
   // Settings & Secondary Admin Routes
   { path: "settings", Component: Settings },
