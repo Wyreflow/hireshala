@@ -1057,7 +1057,7 @@ const formatEnrollmentFields = (
     refundDate: formatIsoDateOnly(enrollment.refundDate),
     transactionId: enrollment.transactionId || "",
     refundNotes: enrollment.refundNotes || "",
-    feedbackNotes: enrollment.feedbackNotes || "",
+    feedbackNotes: enrollment.feedbackNotes || candidate?.adminFeedback || "",
     acceptedAt: formatIsoTimestamp(enrollment.acceptedAt),
     startedAt: formatIsoTimestamp(enrollment.startedAt),
     rejectedAt: formatIsoTimestamp(enrollment.rejectedAt),
@@ -1561,6 +1561,18 @@ export const updateEnrollmentStatusService = async (
 
   if (!updatedEnrollment) {
     throw new ApiError(404, "Internship enrollment not found.");
+  }
+
+  if (
+    typeof updateFields.feedbackNotes === "string" &&
+    updatedEnrollment.candidateId
+  ) {
+    await Candidate.findByIdAndUpdate(updatedEnrollment.candidateId, {
+      $set: {
+        adminFeedback: updateFields.feedbackNotes,
+        adminFeedbackUpdatedAt: now,
+      },
+    });
   }
 
   return updatedEnrollment;
