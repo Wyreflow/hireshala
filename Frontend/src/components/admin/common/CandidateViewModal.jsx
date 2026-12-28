@@ -193,8 +193,42 @@ function normalizeProfileResponse(profile, fallback = {}) {
     .filter(Boolean)
     .join(" ")
     .trim();
-  const higherEd = profile.academics?.higherEducation;
-  const schoolEd = profile.academics?.schoolEducation;
+  const nestedProfiles = [
+    profile,
+    profile.candidate,
+    profile.profile,
+    profile.profileData,
+    profile.candidateProfile,
+    profile.studentProfile,
+  ].filter(Boolean);
+
+  const findNestedObject = (objects, keys) => {
+    for (const object of objects) {
+      if (!object || typeof object !== "object") continue;
+      for (const key of keys) {
+        if (object[key] && typeof object[key] === "object") return object[key];
+      }
+    }
+    return {};
+  };
+
+  const academics = findNestedObject(nestedProfiles, [
+    "academics",
+  ]);
+  const nestedAcademics =
+    academics.academics ||
+    findNestedObject(nestedProfiles, ["academicDetails"]);
+  const higherEd =
+    academics.higherEducation ||
+    academics.graduation ||
+    nestedAcademics.higherEducation ||
+    nestedAcademics.graduation ||
+    findNestedObject(nestedProfiles, ["higherEducation"]) ||
+    {};
+  const schoolEd =
+    academics.schoolEducation ||
+    academics.school ||
+    {};
   const currentAddr = profile.personal?.currentAddress;
   const permanentState = profile.personal?.permanentAddress?.address?.state;
   const hasPrefs = Boolean(profile.preferences && typeof profile.preferences === "object");
@@ -235,6 +269,16 @@ function normalizeProfileResponse(profile, fallback = {}) {
     collegeName: pickSectionField(higherEd, "collegeName", fallback.collegeName),
     collegeState: pickSectionField(higherEd, "collegeState", fallback.collegeState),
     degree: pickSectionField(higherEd, "degree", fallback.degree),
+    currentAcademicYear:
+      higherEd.currentAcademicYear ??
+      higherEd.academicYear ??
+      academics.currentAcademicYear ??
+      academics.academicYear ??
+      nestedAcademics.currentAcademicYear ??
+      profile.currentAcademicYear ??
+      profile.academicYear ??
+      fallback.currentAcademicYear ??
+      "N/A",
     passingYear: pickSectionField(higherEd, "passingYear", fallback.passingYear),
     tenthPercentage: resolveNormalizedPercentage(
       schoolEd?.tenth?.percentageRange,
@@ -396,6 +440,17 @@ const SECTION_TAB_KEY_MAP = {
   "Career Preferences": "preferences",
 };
 
+const CURRENT_ACADEMIC_YEAR_OPTIONS = [
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "Final Year",
+  "Graduate",
+  "Postgraduate",
+  "Other",
+];
+
 const SECTION_FIELD_CONFIGS = {
   personal: [
     { key: "name", label: "Full Name", type: "text" },
@@ -411,6 +466,13 @@ const SECTION_FIELD_CONFIGS = {
   education: [
     { key: "collegeName", label: "College / Institute", type: "text" },
     { key: "degree", label: "Degree & Branch", type: "text" },
+    {
+      key: "currentAcademicYear",
+      label: "Current Academic Year",
+      type: "select",
+      defaultValue: "",
+      options: ["", ...CURRENT_ACADEMIC_YEAR_OPTIONS],
+    },
     { key: "passingYear", label: "Passing Year", type: "number" },
     { key: "tenthPercentage", label: "10th Percentage", type: "select", defaultValue: "Above 60%", options: ["Above 60%", "Below 60%"] },
     { key: "twelfthPercentage", label: "12th Percentage", type: "select", defaultValue: "Above 60%", options: ["Above 60%", "Below 60%"] },
@@ -572,6 +634,7 @@ function buildSectionInitialValues(activeTab, ctx) {
     "Education Details": () => ({
       collegeName: cleanDisplayValue(college),
       degree: cleanDisplayValue(education),
+      currentAcademicYear: cleanDisplayValue(candidateData.currentAcademicYear),
       passingYear: cleanDisplayValue(passingYear),
       tenthPercentage: resolveSelectInitialValue(
         resolveNormalizedPercentage(candidateData.tenthPercentage, ""),
@@ -2023,6 +2086,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                     tiles={[
                       { label: "College / Institute", value: college },
                       { label: "Degree & Branch", value: education },
+                      { label: "Current Academic Year", value: candidateData.currentAcademicYear || "N/A" },
                       { label: "Passing Year", value: passingYear },
                       { label: "10th Percentage", value: candidateData.tenthPercentage || "N/A" },
                       { label: "12th Percentage", value: candidateData.twelfthPercentage || "N/A" },
