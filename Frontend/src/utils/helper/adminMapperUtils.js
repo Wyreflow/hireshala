@@ -244,6 +244,14 @@ export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false 
     candidateUniqueId && !/^HSP[JIO]/i.test(candidateUniqueId)
       ? candidateUniqueId
       : "";
+  if (managed) {
+    const managedHrId =
+      normalizeId(item?.managedHiringHrId) ||
+      normalizeId(item?.recruiter?.managedHiringHrId);
+    if (managedHrId) {
+      return formatHrId(managedHrId);
+    }
+  }
   const rawId =
     normalizeId(item?.recruiterUniqueId) ||
     normalizeId(item?.recruiterCode) ||
