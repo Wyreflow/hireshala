@@ -3036,3 +3036,55 @@ test("Total Experience filter supports Student, Fresher, Experienced (without fl
     candidateManagementService.getStudentsForExport = originalServiceExport;
   }
 });
+
+test("candidateManagementRepository computes resolvedWorkExperienceType in a separate $addFields stage after savedWorkExperienceRaw", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{ data: [], totalCount: [{ count: 0 }] }];
+    };
+
+    await candidateManagementRepository.getStudents({ totalExp: "Experienced" }, { page: 1, limit: 10 });
+    assert.ok(Array.isArray(capturedPipeline));
+
+    const savedStageIdx = capturedPipeline.findIndex(
+      (stage) => stage.$addFields && "savedWorkExperienceRaw" in stage.$addFields
+    );
+    const resolvedStageIdx = capturedPipeline.findIndex(
+      (stage) => stage.$addFields && "resolvedWorkExperienceType" in stage.$addFields
+    );
+    assert.ok(savedStageIdx >= 0, "Expected savedWorkExperienceRaw $addFields stage");
+    assert.ok(resolvedStageIdx > savedStageIdx, "resolvedWorkExperienceType must be in a subsequent $addFields stage");
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
+
+test("candidateManagementRepository.getStudentAnalytics experienceBreakdown checks fullTime/internship/workExperienceType/duration fields", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{ experienceBreakdown: [{ _id: true, count: 4 }, { _id: false, count: 10 }] }];
+    };
+
+    const result = await candidateManagementRepository.getStudentAnalytics({});
+    assert.deepStrictEqual(result.experienceBreakdown, [
+      { _id: true, count: 4 },
+      { _id: false, count: 10 },
+    ]);
+
+    const facetStage = capturedPipeline.find((stage) => stage.$facet);
+    const expGroupId = facetStage?.$facet?.experienceBreakdown?.[0]?.$group?._id;
+    assert.ok(Array.isArray(expGroupId?.$or), "Expected $or expression in experienceBreakdown $group._id");
+    const serialized = JSON.stringify(expGroupId);
+    assert.ok(serialized.includes("experience.hasFullTimeExperience"));
+    assert.ok(serialized.includes("experience.hasInternshipExperience"));
+    assert.ok(serialized.includes("experience.workExperienceType"));
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
