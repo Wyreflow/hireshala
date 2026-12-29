@@ -185,7 +185,8 @@ describe("TalkToHiringTeamModal", () => {
     fireEvent.change(screen.getByLabelText(/Job Location/i), {
       target: { value: "   " },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Submit Hiring Requirement/i }));
+    fireEvent.blur(screen.getByLabelText(/Job Location/i));
+    expect(screen.getByRole("button", { name: /Submit Hiring Requirement/i })).toBeDisabled();
     expect(screen.getByText("Job Location is required")).toBeInTheDocument();
     expect(mocks.apiPost).not.toHaveBeenCalled();
 
@@ -211,8 +212,7 @@ describe("TalkToHiringTeamModal", () => {
     fillRequiredFields();
 
     // Missing Hiring Model should block submission
-    fireEvent.click(screen.getByRole("button", { name: /Submit Hiring Requirement/i }));
-    expect(screen.getByText("Please select a hiring model")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Submit Hiring Requirement/i })).toBeDisabled();
     expect(mocks.apiPost).not.toHaveBeenCalled();
 
     // Select Hiring Model and type descriptive Experience Required
