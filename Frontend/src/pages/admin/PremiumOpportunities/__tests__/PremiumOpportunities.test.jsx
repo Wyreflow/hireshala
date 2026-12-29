@@ -6,6 +6,8 @@ import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 const h = vi.hoisted(() => ({
   getPremiumOpportunities: vi.fn(),
   deletePremiumOpportunity: vi.fn(),
+  getAdminJobApplicants: vi.fn(),
+  getAdminInternshipApplicants: vi.fn(),
   toastSuccess: vi.fn(),
 }));
 
@@ -13,6 +15,12 @@ vi.mock("react-hot-toast", () => ({ default: { success: h.toastSuccess, error: v
 vi.mock("../../../../services/admin/premiumOpportunitiesService", () => ({
   getPremiumOpportunities: h.getPremiumOpportunities,
   deletePremiumOpportunity: h.deletePremiumOpportunity,
+}));
+vi.mock("../../../../services/admin/admin-jobs", () => ({
+  getAdminJobApplicants: h.getAdminJobApplicants,
+}));
+vi.mock("../../../../services/admin/admin-internships", () => ({
+  getAdminInternshipApplicants: h.getAdminInternshipApplicants,
 }));
 
 describe("PremiumOpportunities", () => {
@@ -229,5 +237,76 @@ describe("PremiumOpportunities", () => {
       )
     );
     expect(h.toastSuccess).toHaveBeenCalledWith("Job post deleted successfully");
+  });
+
+  it("opens the applicants modal without opening the detail modal for a Job and fetches job applicants", async () => {
+    h.getAdminJobApplicants.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          applicants: [
+            {
+              id: "cand-1",
+              uniqueId: "HS1001",
+              name: "Harleen Keswani",
+              email: "harleen@example.com",
+              education: "MBA",
+              appStatus: "Pending",
+              interviewStatus: "Not Scheduled",
+            },
+          ],
+          counts: { total: 1, selected: 0, rejected: 0, pending: 1 },
+        },
+      },
+    });
+
+    render(<PremiumOpportunities />);
+    await screen.findByText("Frontend Engineer");
+
+    const appsBtn = screen.getByRole("button", { name: /view 10 applications/i });
+    fireEvent.click(appsBtn);
+
+    await waitFor(() => expect(h.getAdminJobApplicants).toHaveBeenCalledWith("j1"));
+    expect(await screen.findByText("Harleen Keswani")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /delete post/i })).toBeNull();
+  });
+
+  it("fetches internship applicants when clicking Applications on an Internship row", async () => {
+    h.getPremiumOpportunities.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          stats: { totalOpportunities: 1, thisMonth: 1, thisYear: 1, active: 1, inactive: 0, totalApplications: 5 },
+          opportunities: [
+            {
+              id: "i1",
+              jobId: "HSPO2",
+              profile: "Design Intern",
+              type: "Internship",
+              recruiterName: "Riya",
+              recruiterId: "HR-0002",
+              mobile: "9999999999",
+              email: "riya@acme.com",
+              postedDate: "Dec 2026",
+              totalApplications: 5,
+              status: "Active",
+            },
+          ],
+          pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+        },
+      },
+    });
+    h.getAdminInternshipApplicants.mockResolvedValue({
+      success: true,
+      data: { data: { applicants: [], counts: { total: 0, selected: 0, rejected: 0, pending: 0 } } },
+    });
+
+    render(<PremiumOpportunities />);
+    await screen.findByText("Design Intern");
+
+    fireEvent.click(screen.getByRole("button", { name: /view 5 applications/i }));
+
+    await waitFor(() => expect(h.getAdminInternshipApplicants).toHaveBeenCalledWith("i1"));
+    expect(await screen.findByText("No candidates have applied to this internship yet.")).toBeDefined();
   });
 });
