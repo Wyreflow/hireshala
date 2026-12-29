@@ -40,6 +40,12 @@ export const createTicketSchema = z
       z.enum(validCategories, { message: "Invalid ticket category" }),
     ),
 
+    customCategory: z
+      .string()
+      .trim()
+      .max(100, "Custom category cannot exceed 100 characters")
+      .optional(),
+
     subject: z
       .string()
       .trim()
@@ -66,8 +72,13 @@ export const createTicketSchema = z
   })
   .transform((data) => {
     const finalDescription = data.description || data.message || "Support Request";
+    const finalCustomCategory =
+      data.category === "OTHER" && data.customCategory
+        ? data.customCategory.trim()
+        : "";
     return {
       ...data,
+      customCategory: finalCustomCategory,
       description: finalDescription,
       message: finalDescription,
     };
