@@ -25,6 +25,7 @@ import {
   OfferCountdownBadge,
 } from "../../../../../components/InternshipDiscountBadges";
 import CouponApplyBox from "../../../../../components/CouponApplyBox";
+import ReferralCodeApplyBox from "../../../../../components/ReferralCodeApplyBox";
 import { formatProgramCurrency } from "../../../../../utils/internshipPricing";
 
 const CANDIDATE_TYPE_OPTIONS = [
@@ -135,6 +136,8 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [appliedReferral, setAppliedReferral] = useState(null);
+  const [draftReferralCode, setDraftReferralCode] = useState("");
 
   const pricing = mergeLaunchpadQuote(quote, programData);
   const isPricingReady = pricing.isConfigured && pricing.amount > 0;
@@ -255,6 +258,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
   if (!isOpen) return null;
 
+  const effectiveReferralCode =
+    appliedReferral?.code || draftReferralCode.trim().toUpperCase();
+
   const orderPayload = {
     profile: form.careerDomain || undefined,
     candidateType: form.candidateType,
@@ -262,6 +268,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     careerDomain: form.careerDomain || undefined,
     joiningAvailability: form.joiningAvailability,
     couponCode: appliedCoupon?.code || undefined,
+    ...(effectiveReferralCode ? { referralCode: effectiveReferralCode } : {}),
   };
 
   const handlePayment = async () => {
@@ -367,6 +374,16 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         toast.error(
           error?.response?.data?.message ||
             "Your coupon or voucher is no longer valid."
+        );
+        return;
+      }
+
+      if (String(error?.response?.data?.code || "").startsWith("REFERRAL_")) {
+        setAppliedReferral(null);
+        setDraftReferralCode("");
+        toast.error(
+          error?.response?.data?.message ||
+            "This referral code cannot be applied."
         );
         return;
       }
@@ -763,6 +780,18 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                   />
                 </div>
               )}
+
+              <div className="mt-2">
+                <ReferralCodeApplyBox
+                  program="Corporate Launchpad"
+                  appliedReferral={appliedReferral}
+                  onApply={setAppliedReferral}
+                  onRemove={() => setAppliedReferral(null)}
+                  onDraftChange={setDraftReferralCode}
+                  disabled={isSubmitting || !isPricingReady}
+                  accentColor="#083D9B"
+                />
+              </div>
 
               <div className="mt-2 bg-blue-50/90 border border-blue-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
                 <div>

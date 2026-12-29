@@ -12,8 +12,10 @@ import {
   Hourglass,
 } from "lucide-react";
 import { getCorporateLaunchpadStatus } from "../../../../../services/candidate/corporateLaunchpadServices";
+import { getCandidateReferEarnOverview } from "../../../../../services/student/referEarn.service";
 import useProgramPricing from "../../../../../hooks/useProgramPricing";
 import { resolveInternshipPriceDisplay } from "../../../../../utils/internshipPricing";
+import StudentReferEarnCard from "../../../../../components/StudentReferEarnCard";
 
 // One colour family per status: the edge, the icon tile and the badge.
 const STATUS_THEME = {
@@ -288,6 +290,7 @@ function FeeSummary({ fees, currentProgramFee }) {
 export default function LaunchpadStatusCard({ onRegisteredChange }) {
   const { corporateLaunchpad } = useProgramPricing();
   const [info, setInfo] = useState(null);
+  const [joinedReferral, setJoinedReferral] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef(null);
@@ -306,6 +309,17 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
     }
   }, []);
 
+  const fetchJoinedReferral = useCallback(async () => {
+    try {
+      const res = await getCandidateReferEarnOverview();
+      const data = res?.data?.data || res?.data;
+      const joined = data?.joinedReferrals?.["Corporate Launchpad"] || null;
+      return joined?.code ? joined : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     mounted.current = true;
 
@@ -313,23 +327,32 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
       void fetchStatus().then((data) => {
         if (mounted.current && data) setInfo(data);
       });
+      void fetchJoinedReferral().then((joined) => {
+        if (mounted.current) setJoinedReferral(joined);
+      });
     };
 
     run();
 
-    // Pick up a decision the admin made while this tab was open in the background.
+    // Pick up decisions or payment completions while the tab stays open.
     const onVisible = () => {
       if (document.visibilityState === "visible") run();
     };
+    window.addEventListener("focus", run);
     document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") run();
+    }, 8000);
 
     return () => {
       mounted.current = false;
+      window.removeEventListener("focus", run);
       document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
       clearTimeout(copyTimer.current);
       clearTimeout(spinTimer.current);
     };
-  }, [fetchStatus]);
+  }, [fetchStatus, fetchJoinedReferral]);
 
   // Let the page know, so it can hide the register buttons once the candidate has registered.
   const isRegistered = Boolean(info);
@@ -340,8 +363,9 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
   const refresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
-    const data = await fetchStatus();
+    const [data, joined] = await Promise.all([fetchStatus(), fetchJoinedReferral()]);
     if (mounted.current && data) setInfo(data);
+    if (mounted.current) setJoinedReferral(joined);
     // Keep the spinner visible for a moment so the click clearly did something.
     spinTimer.current = setTimeout(() => {
       if (mounted.current) setRefreshing(false);
@@ -375,9 +399,16 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
     info.selectedCandidateType && { label: "Candidate type", value: info.selectedCandidateType },
     info.enrollmentId && { label: "Enrollment ID", value: info.enrollmentId, copy: true },
     registeredOn && { label: "Registered on", value: registeredOn },
+    joinedReferral?.code && {
+      label: "Referred By Code",
+      value: joinedReferral.referrerName
+        ? `${joinedReferral.code} (${joinedReferral.referrerName})`
+        : joinedReferral.code,
+    },
   ].filter(Boolean);
 
   return (
+    <>
     <section
       aria-label="Your Corporate Launchpad registration"
       className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_6px_18px_-12px_rgba(15,23,42,0.2)] transition-shadow duration-300 hover:shadow-[0_14px_30px_-16px_rgba(15,23,42,0.3)]"
@@ -558,5 +589,12 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
         </ol>
       </div>
     </section>
+
+    {["COMPLETED", "ONBOARDED"].includes(code) && (
+      <div className="mt-5">
+        <StudentReferEarnCard programLabel="Corporate Launchpad" />
+      </div>
+    )}
+    </>
   );
 }

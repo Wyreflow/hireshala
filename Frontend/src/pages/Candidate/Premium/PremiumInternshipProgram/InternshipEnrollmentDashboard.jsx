@@ -2,8 +2,10 @@ import { useState, useEffect, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Check, AlertCircle, RefreshCw, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { getInternshipProgramStatus } from "../../../../services/student/internshipProgramPayment.service";
+import { getCandidateReferEarnOverview } from "../../../../services/student/referEarn.service";
 import Loader from "../../../../components/Common_ui/Loader/Loader";
 import SelectedEnrollmentView from "./components/SelectedEnrollmentView";
+import { useAutoSync } from "../../../../hooks/useAutoSync";
 
 const formatDateValue = (isoValue, monthFormat = "short") => {
   if (!isoValue) return "—";
@@ -135,6 +137,7 @@ export default function InternshipEnrollmentDashboard() {
   const navigate = useNavigate();
 
   const [enrollment, setEnrollment] = useState(null);
+  const [joinedReferral, setJoinedReferral] = useState(null);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isVerifyingEnrollment, setIsVerifyingEnrollment] = useState(true);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -205,6 +208,55 @@ export default function InternshipEnrollmentDashboard() {
       isVerificationInFlightRef.current = false;
     };
   }, [retryCount]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!isEnrolled) return undefined;
+    getCandidateReferEarnOverview()
+      .then((res) => {
+        if (!mounted) return;
+        const data = res?.data?.data || res?.data;
+        const joined = data?.joinedReferrals?.["Internship Program"] || null;
+        setJoinedReferral(joined?.code ? joined : null);
+      })
+      .catch(() => {
+        // Referral summary is optional for Waiting List view
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [isEnrolled]);
+
+  // Auto-update Waiting List status without refresh until selected
+  const shouldSyncWaitingList =
+    isEnrolled &&
+    String(enrollment?.statusCode || "").toUpperCase() !== "SELECTED";
+
+  useAutoSync(
+    () => {
+      if (isVerificationInFlightRef.current) return;
+      getInternshipProgramStatus()
+        .then((res) => {
+          const data = res?.data?.data;
+          if (data?.enrolled === true) {
+            setEnrollment(mapStatusToEnrollment(data));
+          }
+        })
+        .catch(() => {
+          // Ignore silent poll errors
+        });
+      getCandidateReferEarnOverview()
+        .then((res) => {
+          const data = res?.data?.data || res?.data;
+          const joined = data?.joinedReferrals?.["Internship Program"] || null;
+          setJoinedReferral(joined?.code ? joined : null);
+        })
+        .catch(() => {
+          // Ignore silent poll errors
+        });
+    },
+    { enabled: shouldSyncWaitingList, intervalMs: 8000 }
+  );
 
   if (isVerifyingEnrollment) {
     return (
@@ -412,6 +464,17 @@ export default function InternshipEnrollmentDashboard() {
                 {enrollment.fee}
               </p>
             </div>
+
+            {joinedReferral?.code && (
+              <div>
+                <span className="text-xs font-medium text-slate-400">Referred By Code</span>
+                <p className="mt-1 text-sm sm:text-base font-bold font-mono text-[#0052CC]">
+                  {joinedReferral.referrerName
+                    ? `${joinedReferral.code} (${joinedReferral.referrerName})`
+                    : joinedReferral.code}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
