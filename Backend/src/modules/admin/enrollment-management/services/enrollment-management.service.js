@@ -35,6 +35,7 @@ import logger from "../../../../config/logger.config.js";
 import formatInternshipEnrollmentId from "../utils/internshipEnrollmentId.util.js";
 import { createNotification } from "../../../notification/services/notification.service.js";
 import { NOTIFICATION_TYPES } from "../../../notification/models/notification.model.js";
+import { syncBrokerCommissionForLaunchpadCandidate } from "../../coupon-management/coupon.service.js";
 
 const LAUNCHPAD_NOTIFICATION_ROUTE = "/student/corporate-launchpad";
 
@@ -757,6 +758,20 @@ export const recordLaunchpadOfflinePayment = async (
 
   await doc.save();
 
+  try {
+    await syncBrokerCommissionForLaunchpadCandidate({
+      candidateId: doc.candidateId,
+      totalPaid: newTotalPaid,
+      totalFee: profile.totalFee,
+      enrollmentStatus: doc.status,
+    });
+  } catch (commissionErr) {
+    logger.warn("Broker commission sync failed after recording payment", {
+      enrollmentId: doc.enrollmentId,
+      message: commissionErr.message,
+    });
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -800,6 +815,20 @@ export const updateLaunchpadOfflinePayment = async (
 
   await doc.save();
 
+  try {
+    await syncBrokerCommissionForLaunchpadCandidate({
+      candidateId: doc.candidateId,
+      totalPaid: newTotalPaid,
+      totalFee: profile.totalFee,
+      enrollmentStatus: doc.status,
+    });
+  } catch (commissionErr) {
+    logger.warn("Broker commission sync failed after updating payment", {
+      enrollmentId: doc.enrollmentId,
+      message: commissionErr.message,
+    });
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -828,6 +857,20 @@ export const deleteLaunchpadOfflinePayment = async (
   );
 
   await doc.save();
+
+  try {
+    await syncBrokerCommissionForLaunchpadCandidate({
+      candidateId: doc.candidateId,
+      totalPaid: newTotalPaid,
+      totalFee: profile.totalFee,
+      enrollmentStatus: doc.status,
+    });
+  } catch (commissionErr) {
+    logger.warn("Broker commission sync failed after deleting payment", {
+      enrollmentId: doc.enrollmentId,
+      message: commissionErr.message,
+    });
+  }
 
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };

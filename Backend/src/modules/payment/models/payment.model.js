@@ -149,6 +149,15 @@ const paymentSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    brokerCommissionEarned: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    brokerCommissionGranted: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
