@@ -203,8 +203,8 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
 
   const handleBlur = (e) => {
     const { name } = e.target;
-    setLimitHit("");
-    if (name) setTouched((prev) => ({ ...prev, [name]: true }));
+    setLimitHit("");``
+    if (name) setTouched((prev) => ({ ...prev, [name]: true ``}));
   };
 
   const handleSubmit = async (e) => {
