@@ -31,16 +31,38 @@ const INITIAL_FORM = {
 };
 
 const LIMITS = {
-  companyName: 60, contactPerson: 50, personDesignation: 50,
-  workEmail: 80, website: 100, companyAddress: 150, country: 56,
-  jobRole: 60, numberOfOpenings: 4, jobLocation: 60,
-  experienceRequired: 30, salaryRange: 40, jobDetails: 1000,
+  companyName: 60,
+  contactPerson: 50,
+  personDesignation: 50,
+  workEmail: 80,
+  website: 100,
+  companyAddress: 150,
+  country: 56,
+  jobRole: 60,
+  numberOfOpenings: 4,
+  jobLocation: 60,
+  experienceRequired: 30,
+  salaryRange: 40,
+  jobDetails: 1000,
 };
 
 // Reusable Input Field Component (matched in height, border, and spacing with Select/MultiSelect)
-const InputField = ({ label, name, type = "text", placeholder, required, value, error, onChange, className = "" }) => (
+const InputField = ({
+  label,
+  name,
+  type = "text",
+  placeholder,
+  required,
+  value,
+  error,
+  onChange,
+  className = "",
+}) => (
   <div className={`w-full flex flex-col gap-1.5 ${className}`}>
-    <label htmlFor={name} className="block text-sm font-bold text-gray-800 select-none">
+    <label
+      htmlFor={name}
+      className="block text-sm font-bold text-gray-800 select-none"
+    >
       {label} {required && <span className="text-red-500">*</span>}
     </label>
     <input
@@ -56,7 +78,9 @@ const InputField = ({ label, name, type = "text", placeholder, required, value, 
           : "border-[#D1D5DB] bg-white hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
       }`}
     />
-    {error && <span className="text-xs text-red-500 font-medium mt-0.5">{error}</span>}
+    {error && (
+      <span className="text-xs text-red-500 font-medium mt-0.5">{error}</span>
+    )}
   </div>
 );
 
@@ -71,6 +95,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     setIsSubmitted(false);
     setFormData(INITIAL_FORM);
     setTouched({});
+    setLimitHit(""); 
     onClose();
   }, [onClose]);
 
@@ -115,7 +140,11 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
 
   const handleChipToggle = (name, option) => {
     setFormData((prev) => {
-      const current = Array.isArray(prev[name]) ? prev[name] : (prev[name] ? [prev[name]] : []);
+      const current = Array.isArray(prev[name])
+        ? prev[name]
+        : prev[name]
+          ? [prev[name]]
+          : [];
       const updated = current.includes(option)
         ? current.filter((item) => item !== option)
         : [...current, option];
@@ -128,7 +157,8 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     const f = formData;
 
     if (!f.companyName.trim()) errs.companyName = "Company Name is required";
-    else if (f.companyName.trim().length < 2) errs.companyName = "Company Name must be at least 2 characters";
+    else if (f.companyName.trim().length < 2)
+      errs.companyName = "Company Name must be at least 2 characters";
 
     if (!f.contactPerson.trim()) {
       errs.contactPerson = "Contact Person Name is required";
@@ -143,7 +173,8 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     }
 
     if (!f.workEmail.trim()) errs.workEmail = "Work Email is required";
-    else if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(f.workEmail.trim())) errs.workEmail = "Enter a valid work email address";
+    else if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(f.workEmail.trim()))
+      errs.workEmail = "Enter a valid work email address";
 
     const phoneDigits = f.phone.trim();
     if (!phoneDigits) {
@@ -151,30 +182,42 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
     } else if (phoneDigits.length !== 10) {
       errs.phone = "Phone number must be exactly 10 digits";
     } else if (!/^[6-9]\d{9}$/.test(phoneDigits)) {
-      errs.phone = "Enter a valid 10-digit Indian mobile number (starts with 6-9)";
+      errs.phone =
+        "Enter a valid 10-digit Indian mobile number (starts with 6-9)";
     }
 
-    const websiteRegex = /^(?:https?:\/\/)?(?:www\.)?(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/.*)?$/;
+    const websiteRegex =
+      /^(?:https?:\/\/)?(?:www\.)?(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/.*)?$/;
     if (!f.website.trim()) {
       errs.website = "Company Website is required";
     } else if (!websiteRegex.test(f.website.trim())) {
-      errs.website = "Enter a valid website URL (e.g. https://company.com or company.com)";
+      errs.website =
+        "Enter a valid website URL (e.g. https://company.com or company.com)";
     }
 
-    if (!f.companyAddress.trim()) errs.companyAddress = "Company Address is required";
+    if (!f.companyAddress.trim())
+      errs.companyAddress = "Company Address is required";
     if (!f.country.trim()) errs.country = "Country is required";
     if (!f.jobRole.trim()) errs.jobRole = "Job Role / Position is required";
 
-    const isMultiEmpty = (val) => !val || (Array.isArray(val) && val.length === 0) || (typeof val === "string" && !val.trim());
-    if (isMultiEmpty(f.hiringType)) errs.hiringType = "Please select at least one hiring type";
-    if (isMultiEmpty(f.candidateType)) errs.candidateType = "Please select at least one candidate type";
+    const isMultiEmpty = (val) =>
+      !val ||
+      (Array.isArray(val) && val.length === 0) ||
+      (typeof val === "string" && !val.trim());
+    if (isMultiEmpty(f.hiringType))
+      errs.hiringType = "Please select at least one hiring type";
+    if (isMultiEmpty(f.candidateType))
+      errs.candidateType = "Please select at least one candidate type";
 
     const openingsStr = String(f.numberOfOpenings || "").trim();
     if (!openingsStr) errs.numberOfOpenings = "Number of Openings is required";
 
-    if (!String(f.jobLocation || "").trim()) errs.jobLocation = "Job Location is required";
-    if (!f.salaryRange.trim()) errs.salaryRange = "Salary / Stipend Range is required";
-    if (!f.hiringTimeline) errs.hiringTimeline = "Please select expected hiring timeline";
+    if (!String(f.jobLocation || "").trim())
+      errs.jobLocation = "Job Location is required";
+    if (!f.salaryRange.trim())
+      errs.salaryRange = "Salary / Stipend Range is required";
+    if (!f.hiringTimeline)
+      errs.hiringTimeline = "Please select expected hiring timeline";
     if (!f.hiringModel) errs.hiringModel = "Please select a hiring model";
 
     if (!f.jobDetails.trim()) {
@@ -187,8 +230,15 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
       if (f[key].length > max) errs[key] = "Character limit exceeded";
     });
     // Backend needs at least 2 characters in these fields
-    ["contactPerson", "personDesignation", "companyAddress", "country", "jobRole"].forEach((key) => {
-      if (f[key].trim().length === 1) errs[key] = "Minimum 2 characters required";
+    [
+      "contactPerson",
+      "personDesignation",
+      "companyAddress",
+      "country",
+      "jobRole",
+    ].forEach((key) => {
+      if (f[key].trim().length === 1)
+        errs[key] = "Minimum 2 characters required";
     });
 
     return errs;
@@ -197,14 +247,14 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
   const fieldErrors = validate();
   const isFormValid = Object.keys(fieldErrors).length === 0;
   const errors = Object.fromEntries(
-  Object.entries(fieldErrors).filter(([key]) => touched[key])
-);
-if (limitHit) errors[limitHit] = "Character limit exceeded";
+    Object.entries(fieldErrors).filter(([key]) => touched[key]),
+  );
+  if (limitHit) errors[limitHit] = "Character limit exceeded";
 
   const handleBlur = (e) => {
     const { name } = e.target;
-    setLimitHit("");``
-    if (name) setTouched((prev) => ({ ...prev, [name]: true ``}));
+    setLimitHit("");
+    if (name) setTouched((prev) => ({ ...prev, [name]: true }));
   };
 
   const handleSubmit = async (e) => {
@@ -227,10 +277,10 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
         jobRole: (formData.jobRole || "").trim(),
         hiringType: Array.isArray(formData.hiringType)
           ? formData.hiringType.join(", ")
-          : (formData.hiringType || ""),
+          : formData.hiringType || "",
         candidateType: Array.isArray(formData.candidateType)
           ? formData.candidateType.join(", ")
-          : (formData.candidateType || ""),
+          : formData.candidateType || "",
         numberOfOpenings: Number(formData.numberOfOpenings) || 1,
         jobLocation: String(formData.jobLocation || "").trim(),
         experienceRequired: (formData.experienceRequired || "").trim(),
@@ -244,7 +294,11 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
 
       if (res?.success) {
         setIsSubmitted(true);
-        toast.success(res?.data?.message || res?.message || "Hiring requirement submitted successfully!");
+        toast.success(
+          res?.data?.message ||
+            res?.message ||
+            "Hiring requirement submitted successfully!",
+        );
       } else {
         const backendError =
           (Array.isArray(res?.data?.code) && res?.data?.code[0]) ||
@@ -273,7 +327,11 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
         className="fixed inset-0 z-[9999] flex items-center justify-center p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
       >
         <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-8 text-center my-auto animate-in zoom-in-95 duration-200 min-w-0 break-words [overflow-wrap:anywhere]">
-          <button type="button" onClick={handleDone} className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-full transition cursor-pointer">
+          <button
+            type="button"
+            onClick={handleDone}
+            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-full transition cursor-pointer"
+          >
             <X className="w-5 h-5" />
           </button>
           <div className="mx-auto w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mb-4 border border-emerald-100 shadow-inner">
@@ -281,17 +339,36 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
               <CheckCircle2 className="w-8 h-8 text-white stroke-[2.5]" />
             </div>
           </div>
-          <span className="inline-block px-3 py-1 text-[11px] font-bold tracking-wider uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full mb-2">Requirement Submitted</span>
-          <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-hanken">Thank You! 🎉</h3>
+          <span className="inline-block px-3 py-1 text-[11px] font-bold tracking-wider uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full mb-2">
+            Requirement Submitted
+          </span>
+          <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-hanken">
+            Thank You! 🎉
+          </h3>
           <p className="mt-2 text-xs sm:text-sm text-slate-600 font-inter leading-relaxed max-w-md mx-auto">
-            Your hiring requirement has been submitted successfully to Hireshala. Our team will review details & contact you.
+            Your hiring requirement has been submitted successfully to
+            Hireshala. Our team will review details & contact you.
           </p>
           <div className="mt-5 p-4 bg-slate-50 border border-slate-200/70 rounded-2xl text-left space-y-2 text-xs text-slate-700 font-inter">
-            <p className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">🚀 What happens next?</p>
-            <div className="flex items-start gap-2 text-slate-600"><span className="text-emerald-600 font-bold">•</span><span>Our talent team will review your role details.</span></div>
-            <div className="flex items-start gap-2 text-slate-600"><span className="text-emerald-600 font-bold">•</span><span>We will schedule a call to confirm candidate shortlists.</span></div>
+            <p className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">
+              🚀 What happens next?
+            </p>
+            <div className="flex items-start gap-2 text-slate-600">
+              <span className="text-emerald-600 font-bold">•</span>
+              <span>Our talent team will review your role details.</span>
+            </div>
+            <div className="flex items-start gap-2 text-slate-600">
+              <span className="text-emerald-600 font-bold">•</span>
+              <span>
+                We will schedule a call to confirm candidate shortlists.
+              </span>
+            </div>
           </div>
-          <button type="button" onClick={handleDone} className="mt-6 w-full py-3 px-6 bg-gradient-to-r from-[#012C95] to-[#0056E0] hover:from-[#012377] hover:to-[#0047C0] text-white font-bold text-sm rounded-xl transition duration-200 shadow-md cursor-pointer">
+          <button
+            type="button"
+            onClick={handleDone}
+            className="mt-6 w-full py-3 px-6 bg-gradient-to-r from-[#012C95] to-[#0056E0] hover:from-[#012377] hover:to-[#0047C0] text-white font-bold text-sm rounded-xl transition duration-200 shadow-md cursor-pointer"
+          >
             Done
           </button>
         </div>
@@ -320,18 +397,23 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
             Talk to Hiring Team
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-slate-500 font-inter">
-            Share your hiring requirements and our team will contact you to discuss the next steps.
+            Share your hiring requirements and our team will contact you to
+            discuss the next steps.
           </p>
         </div>
 
         {/* FORM BODY */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 pt-2 pb-6 sm:px-8 sm:pt-2 sm:pb-8 text-slate-800 min-w-0 break-words [overflow-wrap:anywhere]">
-          <form id="hiringRequirementForm" onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-6">
+          <form
+            id="hiringRequirementForm"
+            onSubmit={handleSubmit}
+            onBlur={handleBlur}
+            noValidate
+            className="space-y-6"
+          >
             {/* Section 1 */}
             <div>
-              <h3 className={SECTION_HEADING_CLASS}>
-                Company Details
-              </h3>
+              <h3 className={SECTION_HEADING_CLASS}>Company Details</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <InputField
                   label="Company Name"
@@ -415,9 +497,7 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
 
             {/* Section 2 */}
             <div>
-              <h3 className={SECTION_HEADING_CLASS}>
-                Hiring Requirements
-              </h3>
+              <h3 className={SECTION_HEADING_CLASS}>Hiring Requirements</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <InputField
                   label="Job Role / Position"
@@ -436,7 +516,11 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
                   options={HIRING_MODEL_OPTIONS}
                   value={formData.hiringModel}
                   error={errors.hiringModel}
-                  onChange={(val) => handleChange({ target: { name: "hiringModel", value: val } })}
+                  onChange={(val) =>
+                    handleChange({
+                      target: { name: "hiringModel", value: val },
+                    })
+                  }
                   placeholder="Select hiring model"
                   searchable={false}
                   className="sm:col-span-2"
@@ -500,10 +584,19 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
                   label="Expected Hiring Timeline"
                   name="hiringTimeline"
                   required
-                  options={["Immediate (Within 7 Days)", "Within 15 Days", "Within 30 Days", "More than 30 Days"]}
+                  options={[
+                    "Immediate (Within 7 Days)",
+                    "Within 15 Days",
+                    "Within 30 Days",
+                    "More than 30 Days",
+                  ]}
                   value={formData.hiringTimeline}
                   error={errors.hiringTimeline}
-                  onChange={(val) => handleChange({ target: { name: "hiringTimeline", value: val } })}
+                  onChange={(val) =>
+                    handleChange({
+                      target: { name: "hiringTimeline", value: val },
+                    })
+                  }
                   placeholder="Select expected hiring timeline"
                   searchable={false}
                   className="sm:col-span-2"
@@ -511,8 +604,12 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
 
                 {/* Textarea */}
                 <div className="sm:col-span-2 flex flex-col gap-1.5">
-                  <label htmlFor="jobDetails" className="block text-sm font-bold text-gray-800 select-none">
-                    Hiring Requirement / Job Details <span className="text-red-500">*</span>
+                  <label
+                    htmlFor="jobDetails"
+                    className="block text-sm font-bold text-gray-800 select-none"
+                  >
+                    Hiring Requirement / Job Details{" "}
+                    <span className="text-red-500">*</span>
                   </label>
                   <textarea
                     id="jobDetails"
@@ -527,7 +624,11 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
                         : "border-[#D1D5DB] bg-white hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
                     }`}
                   />
-                  {errors.jobDetails && <span className="text-xs text-red-500 font-medium mt-0.5">{errors.jobDetails}</span>}
+                  {errors.jobDetails && (
+                    <span className="text-xs text-red-500 font-medium mt-0.5">
+                      {errors.jobDetails}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -537,8 +638,12 @@ if (limitHit) errors[limitHit] = "Character limit exceeded";
         {/* FOOTER */}
         <div className="bg-white border-t border-slate-100 px-6 py-4 sm:px-8 sm:py-5 space-y-3 shrink-0">
           <div className="rounded-xl bg-[#F0F5FF] border border-[#DCE7FE] px-4 py-3 text-xs text-slate-600 font-inter leading-relaxed">
-            <span className="font-bold text-slate-800">Pricing Information:</span>{" "}
-            The displayed rates are starting standard prices. Final pricing depends on the hiring requirements, service agreement and mutually agreed terms.
+            <span className="font-bold text-slate-800">
+              Pricing Information:
+            </span>{" "}
+            The displayed rates are starting standard prices. Final pricing
+            depends on the hiring requirements, service agreement and mutually
+            agreed terms.
           </div>
           <button
             type="submit"
