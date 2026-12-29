@@ -71,14 +71,16 @@ const createEnquiryWithTicketId = async (data) => {
   throw new ApiError(503, "Unable to generate a unique ticket ID.");
 };
 
-const createNeedHelpRequest = async (needHelpData) => {
-  const normalizedEmail = normalizeEmail(needHelpData.email);
+const createNeedHelpRequest = async (needHelpData, authUser = null) => {
+  const rawEmail = authUser?.email ? authUser.email : needHelpData.email;
+  const normalizedEmail = normalizeEmail(rawEmail);
   if (!isValidEmailSyntax(normalizedEmail)) {
     throw new ApiError(400, "Invalid email format");
   }
 
   const normalizedData = {
     ...needHelpData,
+    userId: authUser?.id || null,
     email: normalizedEmail,
     whatsappNumber: needHelpData.whatsappNumber.trim(),
     program: needHelpData.program || "GENERAL",

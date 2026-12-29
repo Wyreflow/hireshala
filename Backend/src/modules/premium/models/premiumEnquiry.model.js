@@ -16,6 +16,13 @@ const premiumEnquirySchema = new mongoose.Schema(
       immutable: true,
     },
 
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
+
     fullName: {
       type: String,
       required: [true, "Full name is required"],
