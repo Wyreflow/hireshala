@@ -52,12 +52,12 @@ export default function CandidateLayout() {
   };
 
   return (
-    <div className="relative flex h-screen w-full flex-col overflow-hidden bg-[#F3F4F6] font-inter">
+    <div className="relative flex h-screen h-dvh w-full flex-col overflow-clip overscroll-none bg-[#F3F4F6] font-inter">
       <PostLoginHeader title={getHeaderTitle()} onToggle={toggleSidebar} />
 
       <div className="relative flex min-h-0 w-full flex-1 overflow-hidden">
         <PostLoginSidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
-        <main ref={mainRef} className="h-full min-w-0 flex-1 overflow-y-auto">
+        <main ref={mainRef} className="h-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none">
           <RouteErrorBoundary
             resetKey={location.pathname}
             fullScreen={false}

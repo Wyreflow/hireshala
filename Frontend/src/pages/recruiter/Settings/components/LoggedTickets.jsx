@@ -142,7 +142,10 @@ const LoggedTickets = ({ refreshTrigger }) => {
                 ticketId: ticket.ticketNumber,
                 status: ticket.status,
                 subject: ticket.subject,
-                category: ticket.category,
+                category:
+                  ticket.category === "OTHER" && ticket.customCategory
+                    ? `Other · ${ticket.customCategory}`
+                    : ticket.category,
                 description: ticket.description,
                 submittedOn: new Date(
                   ticket.createdAt

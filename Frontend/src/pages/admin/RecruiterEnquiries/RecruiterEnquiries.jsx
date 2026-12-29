@@ -84,8 +84,8 @@ const formatRecruiterTicket = (t, index) => {
     updatedAt: t.updatedAt || "",
     resolvedAt: t.resolvedAt || null,
     pendingDays: calculatePendingDays(t),
-    category:
-      CATEGORY_MAP[t.category] || t.category?.replaceAll("_", " ") || "General",
+    category: CATEGORY_MAP[t.category] || t.category?.replaceAll("_", " ") || "General",
+    customCategory: t.customCategory?.trim() || "",
     subject: t.subject || "Support Ticket",
     status: isResolved ? "Resolved" : "Pending",
     message: t.description || t.message || "No description provided.",
