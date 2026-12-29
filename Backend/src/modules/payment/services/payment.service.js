@@ -33,6 +33,7 @@ const createPaymentOrder = async ({
   couponCode = null,
   discountAmount = null,
   originalAmount = null,
+  referralCode = null,
 }) => {
   // Razorpay expects amount in minor units (paise)
   const razorpayAmount = Math.round(amount * 100);
@@ -50,6 +51,7 @@ const createPaymentOrder = async ({
       couponCode,
       discountAmount,
       originalAmount,
+      referralCode,
     }).filter(([, value]) => value != null)
   );
 

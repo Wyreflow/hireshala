@@ -120,6 +120,9 @@ export const cleanInternshipSelection = (input = {}, activeProfiles = []) => {
   const candidateTypes = {
     student: "Student",
     fresher: "Fresher",
+    "college student": "College Student",
+    "recent graduate": "Recent Graduate",
+    "working professional": "Working Professional",
   };
   const selectedCandidateType = candidateTypes[candidateType.toLowerCase()];
   if (!selectedCandidateType) {
@@ -559,6 +562,22 @@ const createOrder = async (userId, enrollmentDetails = {}) => {
     finalAmount = couponDetails.finalAmount;
   }
 
+  let referralDetails = null;
+  const rawReferralCode =
+    typeof enrollmentDetails?.referralCode === "string"
+      ? enrollmentDetails.referralCode.trim().toUpperCase()
+      : "";
+  if (rawReferralCode) {
+    const { validateReferralCodeForCheckout } = await import(
+      "../../admin/refer-earn/referEarn.service.js"
+    );
+    referralDetails = await validateReferralCodeForCheckout({
+      code: rawReferralCode,
+      currentUserId: userId,
+      program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+    });
+  }
+
   let order;
 
   try {
@@ -576,6 +595,7 @@ const createOrder = async (userId, enrollmentDetails = {}) => {
             originalAmount: baseAmount,
           }
         : {}),
+      ...(referralDetails ? { referralCode: referralDetails.code } : {}),
     });
   } catch (error) {
     const message =
@@ -698,6 +718,25 @@ const verifyPayment = async (
             stack: enrollErr?.stack || enrollErr?.message,
           });
         }
+        if (existing?.referralCode) {
+          try {
+            const { recordReferralForVerifiedPayment } = await import(
+              "../../admin/refer-earn/referEarn.service.js"
+            );
+            await recordReferralForVerifiedPayment({
+              payment: existing,
+              candidate: candidateForExisting,
+              program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+              fullProgramAmount: Number(existing.amount || 0),
+              isFullPaymentComplete: true,
+            });
+          } catch (refErr) {
+            logger.warn("Failed to record internship referral on retry:", {
+              orderId: payload.razorpay_order_id,
+              message: refErr?.message,
+            });
+          }
+        }
       }
 
       return {
@@ -772,6 +811,26 @@ const verifyPayment = async (
         stack: enrollErr?.stack || enrollErr?.message,
       });
       // Do not reverse or invalidate a successful payment because enrollment creation failed
+    }
+
+    if (payment?.referralCode) {
+      try {
+        const { recordReferralForVerifiedPayment } = await import(
+          "../../admin/refer-earn/referEarn.service.js"
+        );
+        await recordReferralForVerifiedPayment({
+          payment,
+          candidate,
+          program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+          fullProgramAmount: Number(payment.amount || 0),
+          isFullPaymentComplete: true,
+        });
+      } catch (refErr) {
+        logger.warn("Failed to record internship referral:", {
+          orderId: payload.razorpay_order_id,
+          message: refErr?.message,
+        });
+      }
     }
   }
 

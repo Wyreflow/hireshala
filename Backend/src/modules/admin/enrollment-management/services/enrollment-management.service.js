@@ -461,6 +461,19 @@ export const updateLaunchpadApplicationReviewStatus = async (
     selectedProfile: application.selectedProfile || null,
   });
 
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: application.candidateId,
+      status: reviewStatus === "ACCEPTED" ? "ONGOING" : "REJECTED",
+      enrollmentId: resolvedEnrollmentId || "",
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn launchpad review hook failed:", refErr?.message);
+  }
+
   return updatedApplication;
 };
 
@@ -691,6 +704,20 @@ export const updateLaunchpadEnrollmentStatus = async (
     });
   }
 
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: doc.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn launchpad status hook failed:", refErr?.message);
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -772,6 +799,20 @@ export const recordLaunchpadOfflinePayment = async (
     });
   }
 
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status: doc.status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: profile.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn offline payment hook failed:", refErr?.message);
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -829,6 +870,20 @@ export const updateLaunchpadOfflinePayment = async (
     });
   }
 
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status: doc.status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: profile.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn offline payment update hook failed:", refErr?.message);
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -870,6 +925,20 @@ export const deleteLaunchpadOfflinePayment = async (
       enrollmentId: doc.enrollmentId,
       message: commissionErr.message,
     });
+  }
+
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status: doc.status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: profile.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn offline payment delete hook failed:", refErr?.message);
   }
 
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
@@ -1623,6 +1692,19 @@ export const updateEnrollmentStatusService = async (
         adminFeedbackUpdatedAt: now,
       },
     });
+  }
+
+  try {
+    const { handleInternshipStatusChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleInternshipStatusChange({
+      candidateId: updatedEnrollment.candidateId,
+      status: normalizedStatus,
+      enrollmentId: String(updatedEnrollment._id),
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn internship status hook failed:", refErr?.message);
   }
 
   return updatedEnrollment;

@@ -44,6 +44,7 @@ import vacanciesRoutes from "./vacancies/routes/vacancies.routes.js";
 import selectedStudentsRoutes from "./selected-students/selected-students.routes.js";
 import couponManagementRoutes from "./coupon-management/coupon.routes.js";
 import brokerVoucherRoutes from "./coupon-management/brokerVoucher.routes.js";
+import referEarnRoutes from "./refer-earn/referEarn.routes.js";
 
 const router = express.Router();
 
@@ -260,6 +261,11 @@ router.use(["/coupons", "/coupon-management"],
 router.use(["/broker-vouchers", "/coupon-management/broker-vouchers"],
   authMiddleware,
   brokerVoucherRoutes
+);
+
+router.use("/refer-and-earn",
+  authMiddleware,
+  referEarnRoutes
 );
 
 export default router;
