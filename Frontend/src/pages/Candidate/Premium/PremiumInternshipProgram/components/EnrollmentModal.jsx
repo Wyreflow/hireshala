@@ -644,9 +644,13 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               <span className="text-[25px] font-extrabold text-[#1e40af]">
                 {effectivePayableText}
               </span>
-              {(appliedCoupon ? formattedPrice : formattedActualPrice) && (
+              {(Number(appliedCoupon?.discountAmount || 0) > 0
+                ? formattedPrice
+                : formattedActualPrice) && (
                 <span className="text-[14px] font-semibold text-slate-400 line-through">
-                  {appliedCoupon ? formattedPrice : formattedActualPrice}
+                  {Number(appliedCoupon?.discountAmount || 0) > 0
+                    ? formattedPrice
+                    : formattedActualPrice}
                 </span>
               )}
               <DiscountPercentBadge label={discountPctLabel} compact />

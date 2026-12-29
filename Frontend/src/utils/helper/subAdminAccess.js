@@ -46,6 +46,7 @@ export const FRONTEND_TO_BACKEND_MODULE_MAP = {
   payment_management: "payment-management",
   pricing_control: "content-management",
   coupon_and_voucher: "coupon-management",
+  broker_voucher: "coupon-management",
   sub_admin_control: "roles-and-permissions",
   security_logs: "audit-logs",
   settings: "settings",
