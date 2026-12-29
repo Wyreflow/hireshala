@@ -27,6 +27,8 @@ import {
   createHelpEnquirySchema,
 } from "../validations/launchpadHelpEnquiry.validation.js";
 import { publicEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
+import { validateCandidateCouponController } from "../controllers/candidateCoupon.controller.js";
+import { validateCandidateCouponSchema } from "../../admin/coupon-management/coupon.validation.js";
 
 const router = express.Router();
 
@@ -863,6 +865,13 @@ router.post(
  *       500:
  *         description: Internal server error
  */
+router.post(
+  "/coupons/validate",
+  authMiddleware,
+  validate(validateCandidateCouponSchema),
+  validateCandidateCouponController
+);
+
 router.post(
   "/corporate-launchpad/help-enquiries",
   authMiddleware,
