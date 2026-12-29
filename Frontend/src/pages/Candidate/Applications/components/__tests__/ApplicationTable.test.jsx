@@ -37,6 +37,7 @@ describe("ApplicationTable", () => {
     render(<ApplicationTable applications={applications} />);
 
     expect(screen.getByText("Opportunities")).toBeDefined();
+    expect(screen.queryByText("Application ID")).toBeNull();
     expect(screen.getByText("Application Status")).toBeDefined();
     expect(screen.getByText("View Application")).toBeDefined();
     expect(screen.getByText("Frontend Engineer")).toBeDefined();

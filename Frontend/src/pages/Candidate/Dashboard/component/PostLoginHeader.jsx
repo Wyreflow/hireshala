@@ -129,7 +129,7 @@ export default function PostLoginHeader({
         <button
           type="button"
           onClick={handleToggle}
-          className="shrink-0 rounded-lg p-1 text-white transition-colors hover:bg-white/10 md:hidden"
+          className="shrink-0 rounded-lg p-1 text-white transition-colors hover:bg-white/10 lg:hidden"
           aria-label="Toggle Navigation Menu"
         >
           <Menu size={26} className="sm:h-7 sm:w-7" />
