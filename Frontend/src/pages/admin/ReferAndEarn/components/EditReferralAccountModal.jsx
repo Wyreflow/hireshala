@@ -94,10 +94,14 @@ export default function EditReferralAccountModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <label
+              htmlFor="edit-ref-name"
+              className="block text-xs font-semibold text-slate-600 mb-1.5"
+            >
               Candidate Name
             </label>
             <input
+              id="edit-ref-name"
               type="text"
               value={account.name}
               disabled
@@ -105,10 +109,14 @@ export default function EditReferralAccountModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <label
+              htmlFor="edit-ref-hireshala-id"
+              className="block text-xs font-semibold text-slate-600 mb-1.5"
+            >
               Hireshala ID
             </label>
             <input
+              id="edit-ref-hireshala-id"
               type="text"
               value={account.hireshalaId}
               disabled
@@ -116,10 +124,14 @@ export default function EditReferralAccountModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <label
+              htmlFor="edit-ref-code"
+              className="block text-xs font-semibold text-slate-600 mb-1.5"
+            >
               Referral Code
             </label>
             <input
+              id="edit-ref-code"
               type="text"
               value={account.code}
               disabled
@@ -127,10 +139,14 @@ export default function EditReferralAccountModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <label
+              htmlFor="edit-ref-program"
+              className="block text-xs font-semibold text-slate-600 mb-1.5"
+            >
               Enrolled Program
             </label>
             <input
+              id="edit-ref-program"
               type="text"
               value={account.program}
               disabled

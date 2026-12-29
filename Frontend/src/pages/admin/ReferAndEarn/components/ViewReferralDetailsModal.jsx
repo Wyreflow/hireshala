@@ -437,10 +437,14 @@ export default function ViewReferralDetailsModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label
+                  htmlFor="admin-bank-holder"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
                   Account Holder Name <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  id="admin-bank-holder"
                   type="text"
                   required
                   value={bankForm.holder}
@@ -453,10 +457,14 @@ export default function ViewReferralDetailsModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label
+                  htmlFor="admin-bank-name"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
                   Bank Name <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  id="admin-bank-name"
                   type="text"
                   required
                   value={bankForm.name}
@@ -469,10 +477,14 @@ export default function ViewReferralDetailsModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label
+                  htmlFor="admin-bank-account"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
                   Account Number <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  id="admin-bank-account"
                   type="text"
                   required
                   value={bankForm.account}
@@ -485,10 +497,14 @@ export default function ViewReferralDetailsModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label
+                  htmlFor="admin-bank-ifsc"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
                   IFSC Code <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  id="admin-bank-ifsc"
                   type="text"
                   required
                   value={bankForm.ifsc}
@@ -504,10 +520,14 @@ export default function ViewReferralDetailsModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label
+                  htmlFor="admin-bank-branch"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
                   Branch
                 </label>
                 <input
+                  id="admin-bank-branch"
                   type="text"
                   value={bankForm.branch}
                   onChange={(e) =>
@@ -519,10 +539,14 @@ export default function ViewReferralDetailsModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label
+                  htmlFor="admin-bank-status"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
                   Verification Status
                 </label>
                 <select
+                  id="admin-bank-status"
                   value={bankForm.status}
                   onChange={(e) =>
                     setBankForm((prev) => ({ ...prev, status: e.target.value }))
@@ -567,10 +591,14 @@ export default function ViewReferralDetailsModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="admin-payout-amount"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Payment Amount (₹) <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="admin-payout-amount"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -588,10 +616,14 @@ export default function ViewReferralDetailsModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="admin-payout-date"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Payment Date <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="admin-payout-date"
                     type="date"
                     required
                     value={payoutForm.date}
@@ -603,10 +635,14 @@ export default function ViewReferralDetailsModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="admin-payout-transaction"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Transaction / UTR ID <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="admin-payout-transaction"
                     type="text"
                     required
                     value={payoutForm.transaction}
@@ -622,10 +658,14 @@ export default function ViewReferralDetailsModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="admin-payout-remark"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Payment Remarks
                   </label>
                   <input
+                    id="admin-payout-remark"
                     type="text"
                     value={payoutForm.remark}
                     onChange={(e) =>

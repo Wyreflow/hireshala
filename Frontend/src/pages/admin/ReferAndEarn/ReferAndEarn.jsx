@@ -93,20 +93,24 @@ export default function ReferAndEarn({
   useEffect(() => {
     if (disableAutoFetch || Array.isArray(initialAccounts)) return undefined;
     let active = true;
-    getAdminReferEarnOverview().then((res) => {
-      if (!active) return;
-      setLoading(false);
-      if (res?.success) {
-        const payload = res.data?.data || res.data || {};
-        if (Array.isArray(payload.accounts)) {
-          setAccounts(payload.accounts);
+    getAdminReferEarnOverview()
+      .then((res) => {
+        if (!active) return;
+        setLoading(false);
+        if (res?.success) {
+          const payload = res.data?.data || res.data || {};
+          if (Array.isArray(payload.accounts)) {
+            setAccounts(payload.accounts);
+          }
+          if (payload.defaultSettings) {
+            setDefaultType(payload.defaultSettings.type || "Fixed");
+            setDefaultValue(payload.defaultSettings.value ?? 1000);
+          }
         }
-        if (payload.defaultSettings) {
-          setDefaultType(payload.defaultSettings.type || "Fixed");
-          setDefaultValue(payload.defaultSettings.value ?? 1000);
-        }
-      }
-    });
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };

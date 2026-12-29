@@ -507,10 +507,14 @@ export default function StudentReferEarnModal({
 
               <div className="rounded-2xl border border-slate-200/90 bg-slate-50/40 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="student-bank-holder"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Account Holder Name <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="student-bank-holder"
                     type="text"
                     required
                     value={bankForm.holder}
@@ -522,10 +526,14 @@ export default function StudentReferEarnModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="student-bank-name"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Bank Name <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="student-bank-name"
                     type="text"
                     required
                     value={bankForm.name}
@@ -537,10 +545,14 @@ export default function StudentReferEarnModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="student-bank-account"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Account Number <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="student-bank-account"
                     type="text"
                     required
                     value={bankForm.account}
@@ -552,10 +564,14 @@ export default function StudentReferEarnModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="student-bank-ifsc"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     IFSC Code <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="student-bank-ifsc"
                     type="text"
                     required
                     maxLength={11}
@@ -574,10 +590,14 @@ export default function StudentReferEarnModal({
                   </span>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label
+                    htmlFor="student-bank-branch"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
                     Branch
                   </label>
                   <input
+                    id="student-bank-branch"
                     type="text"
                     value={bankForm.branch}
                     onChange={(e) =>
