@@ -127,6 +127,11 @@ const pricingModelSchema = new mongoose.Schema(
       index: true,
     },
 
+    couponCelebrationEnabled: {
+      type: Boolean,
+      default: true,
+    },
+
     disabledDescription: {
       type: String,
       trim: true,

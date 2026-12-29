@@ -15,7 +15,7 @@ import {
 const loadPublicProgramPricing = async () => {
   const programs = await PricingModel.find()
     .select(
-      "key name description price discountedPrice discountDurationDays discountExpiresAt currency selectionTimeline programDuration registrationCharge candidateWaitlist deploymentCommitment features isActive disabledDescription jobPostsPerMonth applicationsPerJob postLiveDuration visibilityDuration applicationCapacity plans candidateType profiles"
+      "key name description price discountedPrice discountDurationDays discountExpiresAt currency selectionTimeline programDuration registrationCharge candidateWaitlist deploymentCommitment features isActive couponCelebrationEnabled disabledDescription jobPostsPerMonth applicationsPerJob postLiveDuration visibilityDuration applicationCapacity plans candidateType profiles"
     )
     .lean();
 

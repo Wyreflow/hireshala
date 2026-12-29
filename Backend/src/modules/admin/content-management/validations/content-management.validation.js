@@ -248,6 +248,8 @@ const pricingEditableFields = {
 
   isActive: z.boolean().optional(),
 
+  couponCelebrationEnabled: z.boolean().optional(),
+
   disabledDescription: optionalText("Disabled description", 500),
 
   jobPostsPerMonth: z.number().int("Job posts per month must be an integer").min(0).optional(),

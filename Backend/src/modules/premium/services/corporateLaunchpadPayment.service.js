@@ -127,6 +127,7 @@ const getCorporateLaunchpadFee = async () => {
     remainingFee: Math.max(0, programPrice - amount),
     currency: pricing.currency || "INR",
     deploymentCommitment: resolveLaunchpadCommitmentDays(pricing),
+    couponCelebrationEnabled: pricing.couponCelebrationEnabled !== false,
   };
 };
 
