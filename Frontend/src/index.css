@@ -15,7 +15,6 @@ html,
 body {
   -ms-overflow-style: none;
   scrollbar-width: none;
-  overscroll-behavior: none;
 }
 
 *::-webkit-scrollbar,
@@ -55,20 +54,8 @@ body::-webkit-scrollbar {
   background: #94A3B8 !important;
 }
 
-html,
-body {
-  overscroll-behavior-x: none;
-  overscroll-behavior-y: none;
-  overflow-x: clip;
-  background-color: #f8fafc;
-}
-
 body {
   font-family: 'Inter', sans-serif;
-}
-
-img:not([draggable="true"]) {
-  -webkit-user-drag: none;
 }
 
 /* Prevent long unbroken strings from overflowing modal boxes */

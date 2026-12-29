@@ -13,7 +13,7 @@ export default function PublicLayout() {
   }, [pathname]);
 
   return (
-    <div className="flex flex-col min-h-screen min-h-dvh overflow-x-clip overscroll-none">
+    <div className="flex flex-col min-h-screen">
       <Navbar />
 
       <main className="grow pt-0 bg-[#F5F9FD]">
