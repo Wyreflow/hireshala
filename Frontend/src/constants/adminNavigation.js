@@ -349,6 +349,13 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         path: "/admin/broker-vouchers",
         matchPaths: ["/admin/broker-vouchers", "/admin/broker-voucher"],
       },
+      {
+        id: "refer_and_earn",
+        permissionId: "coupon_and_voucher",
+        name: "Refer & Earn",
+        path: "/admin/refer-and-earn",
+        matchPaths: ["/admin/refer-and-earn", "/admin/refer-earn"],
+      },
     ],
   },
 ];

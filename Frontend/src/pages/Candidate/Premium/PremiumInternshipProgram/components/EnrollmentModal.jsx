@@ -26,6 +26,7 @@ import {
   OfferCountdownBadge,
 } from "../../../../../components/InternshipDiscountBadges";
 import CouponApplyBox from "../../../../../components/CouponApplyBox";
+import ReferralCodeApplyBox from "../../../../../components/ReferralCodeApplyBox";
 
 const CANDIDATE_TYPES = [
   "Student",
@@ -105,6 +106,8 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [appliedReferral, setAppliedReferral] = useState(null);
+  const [draftReferralCode, setDraftReferralCode] = useState("");
 
   const [form, setForm] = useState({
     fullName: null,
@@ -185,6 +188,9 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     setErrors(validationErrors);
     if (Object.values(validationErrors).some(Boolean)) return;
 
+    const effectiveReferralCode =
+      appliedReferral?.code || draftReferralCode.trim().toUpperCase();
+
     const gateResult = await ensureProfileComplete();
     if (!gateResult.allowed) return;
     setIsSubmitting(true);
@@ -198,7 +204,8 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         joiningAvailability :form.joiningAvailability,
         candidateType: form.candidateType,
         agreed: form.agreed,
-        couponCode: appliedCoupon?.code || undefined,
+        ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
+        ...(effectiveReferralCode ? { referralCode: effectiveReferralCode } : {}),
       });
       const order = paymentResp?.data?.data || paymentResp?.data;
 
@@ -277,6 +284,15 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         );
         return;
       }
+      if (String(error?.response?.data?.code || "").startsWith("REFERRAL_")) {
+        setAppliedReferral(null);
+        setDraftReferralCode("");
+        toast.error(
+          error?.response?.data?.message ||
+            "This referral code cannot be applied."
+        );
+        return;
+      }
       if ([400, 422].includes(Number(error?.response?.status))) {
         toast.error(
           error?.response?.data?.message ||
@@ -327,8 +343,10 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     }
   };
 
-  const handleConfirmPaymentYes = () =>
-    confirmGatedApproval({
+  const handleConfirmPaymentYes = () => {
+    const effectiveReferralCode =
+      appliedReferral?.code || draftReferralCode.trim().toUpperCase();
+    return confirmGatedApproval({
       isBlocked: isSubmitting,
       activeOrder,
       createOrder: () =>
@@ -337,8 +355,13 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
           mobile: normalizeMobile(mobile),
           email: String(email || "").trim(),
           profile: form.profile,
+          ...(form.joiningAvailability
+            ? { joiningAvailability: form.joiningAvailability }
+            : {}),
           candidateType: form.candidateType,
           agreed: form.agreed,
+          ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
+          ...(effectiveReferralCode ? { referralCode: effectiveReferralCode } : {}),
         }),
       verifyOrder: verifyAndRedirect,
       setShowPaymentConfirm,
@@ -346,6 +369,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
       logLabel: "Internship program payment error:",
       errorToast: "Could not process payment.",
     });
+  };
 
   return (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
@@ -657,7 +681,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             </div>
           </div>
 
-          <div className="mt-3 pt-3 border-t border-[#dbeafe]">
+          <div className="mt-3 pt-3 border-t border-[#dbeafe] space-y-2.5">
             <CouponApplyBox
               program="Internship Program"
               appliedCoupon={appliedCoupon}
@@ -665,6 +689,15 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               onRemove={() => setAppliedCoupon(null)}
               disabled={isSubmitting}
               enableCelebration={programData?.couponCelebrationEnabled !== false}
+              accentColor="#2563eb"
+            />
+            <ReferralCodeApplyBox
+              program="Internship Program"
+              appliedReferral={appliedReferral}
+              onApply={setAppliedReferral}
+              onRemove={() => setAppliedReferral(null)}
+              onDraftChange={setDraftReferralCode}
+              disabled={isSubmitting}
               accentColor="#2563eb"
             />
           </div>
