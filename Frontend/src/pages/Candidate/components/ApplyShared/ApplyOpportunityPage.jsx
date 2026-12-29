@@ -6,6 +6,7 @@ import { sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValida
 import ConfirmationCheckboxes from "./ConfirmationCheckboxes";
 import ActionButtons from "./ActionButtons";
 import ApplicationSuccessModal from "./ApplicationSuccessModal";
+import PremiumOpportunityApplyBanner from "./PremiumOpportunityApplyBanner";
 import { createApplication } from "../../../../services/candidate/applicationServices";
 import { getCandidateProfile } from "../../../../services/candidate/candidateServices";
 import { rememberSubmittedApplicationSnapshot } from "../../Applications/utils/applicationStatus";
@@ -190,6 +191,7 @@ const isManagedHiring =
     isManaged ||
     isManagedHiring ||
     location.pathname.includes("premium-opportunities");
+  const showPremiumOpportunityBanner = location.pathname.includes("/premium-opportunities/");
   const defaultReturnPath = isManagedTarget
     ? "/student/premium-opportunities"
     : isJob
@@ -259,6 +261,8 @@ const isManagedHiring =
         )}
 
         {infoCard}
+
+        {showPremiumOpportunityBanner && <PremiumOpportunityApplyBanner />}
 
         <h2 className="mt-5 sm:mt-7 mb-3 sm:mb-4 text-[15px] sm:text-[17px] font-bold text-[#0D1B3E]">
           Quick Apply with Resume
