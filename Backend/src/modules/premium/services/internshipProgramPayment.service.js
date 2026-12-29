@@ -19,6 +19,12 @@ import InternshipEnrollment, {
 import formatInternshipEnrollmentId from "../../admin/enrollment-management/utils/internshipEnrollmentId.util.js";
 import logger from "../../../config/logger.config.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
+import Payment from "../../payment/models/payment.model.js";
+import {
+  redeemCouponForVerifiedPayment,
+  validateCouponForProgram,
+} from "../../admin/coupon-management/coupon.service.js";
+import { COUPON_PROGRAMS } from "../../admin/coupon-management/coupon.model.js";
 
 const buildInternshipEnrollmentId = (userId, date = new Date()) => {
   const parsedDate =
@@ -531,23 +537,45 @@ const createOrder = async (userId, enrollmentDetails = {}) => {
     );
   }
 
-  const { amount, currency, activeProfiles } =
+  const { amount: baseAmount, currency, activeProfiles } =
     await getInternshipProgramFee();
   const paymentDetails = cleanInternshipSelection(
     enrollmentDetails,
     activeProfiles
   );
 
+  let finalAmount = baseAmount;
+  let couponDetails = null;
+  const rawCouponCode =
+    typeof enrollmentDetails?.couponCode === "string"
+      ? enrollmentDetails.couponCode.trim()
+      : "";
+  if (rawCouponCode) {
+    couponDetails = await validateCouponForProgram({
+      code: rawCouponCode,
+      program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+      baseAmount,
+    });
+    finalAmount = couponDetails.finalAmount;
+  }
+
   let order;
 
   try {
     order = await paymentService.createPaymentOrder({
       userId,
-      amount,
+      amount: finalAmount,
       currency,
       moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
       referenceId: candidate._id,
       ...paymentDetails,
+      ...(couponDetails
+        ? {
+            couponCode: couponDetails.code,
+            discountAmount: couponDetails.discountAmount,
+            originalAmount: baseAmount,
+          }
+        : {}),
     });
   } catch (error) {
     const message =
@@ -570,7 +598,14 @@ const createOrder = async (userId, enrollmentDetails = {}) => {
     id: order.id,
     amount: order.amount,
     currency: order.currency,
-    amountInRupees: amount,
+    amountInRupees: finalAmount,
+    ...(couponDetails
+      ? {
+          couponCode: couponDetails.code,
+          discountAmount: couponDetails.discountAmount,
+          originalAmount: baseAmount,
+        }
+      : {}),
 
     /*
      * Razorpay public key.
@@ -703,6 +738,18 @@ const verifyPayment = async (
     );
   }
 
+  // Record coupon redemption once the payment is verified
+  if (payment?.couponCode) {
+    try {
+      await redeemCouponForVerifiedPayment(payment, Payment);
+    } catch (couponErr) {
+      logger.warn("Failed to record internship coupon redemption:", {
+        orderId: payload.razorpay_order_id,
+        message: couponErr?.message,
+      });
+    }
+  }
+
   // After payment is confirmed SUCCESS, ensure an enrollment exists
   const candidate = await findCandidateByUserId(userId);
   if (candidate) {
@@ -738,6 +785,7 @@ const verifyPayment = async (
 };
 
 export default {
+  getInternshipProgramFee,
   getInternshipProgramStatus,
   getPaymentQuote,
   createOrder,

@@ -52,6 +52,8 @@ const MODULE_ALIASES = {
   "college-enquiries": "premium-internship-program",
   "internship-profiles": "internship-profiles",
   "launchpad-profiles": "launchpad-profiles",
+  coupons: "coupon-management",
+  "coupon-management": "coupon-management",
   employers: "dashboard",
 };
 

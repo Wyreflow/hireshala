@@ -42,6 +42,7 @@ import managerRoutes, { allowAdminOrManager } from "./hrmanager-management/route
 import premiumOpportunitiesRoutes from "./premium-opportunities/premium-opportunities.routes.js";
 import vacanciesRoutes from "./vacancies/routes/vacancies.routes.js";
 import selectedStudentsRoutes from "./selected-students/selected-students.routes.js";
+import couponManagementRoutes from "./coupon-management/coupon.routes.js";
 
 const router = express.Router();
 
@@ -248,6 +249,11 @@ router.use("/selected-students",
   authMiddleware,
   requireAdminModulePermission("selected-students"),
   selectedStudentsRoutes
+);
+
+router.use(["/coupons", "/coupon-management"],
+  authMiddleware,
+  couponManagementRoutes
 );
 
 export default router;
