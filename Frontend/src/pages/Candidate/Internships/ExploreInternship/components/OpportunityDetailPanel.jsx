@@ -598,30 +598,6 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           <PremiumOpportunityBanner variant="mini" />
         )}
 
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-              <Info className="w-4 h-4 stroke-[2]" />
-            </div>
-            <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
-          </div>
-          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
-            <p className="min-w-0 wrap-anywhere">{companyDescription || "Not specified by company."}</p>
-            <p className="min-w-0 wrap-anywhere"><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
-            <p className="min-w-0 wrap-anywhere">
-              <span className="font-semibold">Website: </span>
-              {(() => {
-                const safeWebsite = safeExternalUrl(companyWebsite);
-                return safeWebsite ? (
-                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline wrap-anywhere break-all">{companyWebsite}</a>
-                ) : (
-                  companyWebsite || "Not specified by company"
-                );
-              })()}
-            </p>
-          </div>
-        </div>
-
         {/* ================= ABOUT THE ROLE ================= */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
           <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
@@ -695,13 +671,13 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   {isJob ? "Roles and Responsibility" : "Roles & Responsibilities"}
                 </h3>
               </div>
-              <div className="space-y-2.5 min-w-0">
+              <div className="space-y-1 min-w-0">
                 {responsibilities.map((resp, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50/80 transition-colors min-w-0">
+                  <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50/80 transition-colors min-w-0">
                     <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal min-w-0 flex-1 wrap-anywhere">
+                    <span className="text-xs sm:text-sm text-slate-700 leading-snug font-normal min-w-0 flex-1 wrap-anywhere">
                       {resp}
                     </span>
                   </div>
@@ -721,9 +697,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               </div>
               <h3 className="font-bold text-base sm:text-lg text-slate-900">Required Skills</h3>
             </div>
-            <div className="space-y-2.5 min-w-0">
+            <div className="space-y-1 min-w-0">
               {skills.map((skill, idx) => (
-                <div key={idx} className="flex items-start gap-3 p-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+                <div key={idx} className="flex items-start gap-2.5 px-2 py-0.5 text-xs sm:text-sm text-slate-700 leading-snug min-w-0">
                   <span className="text-slate-400 leading-tight shrink-0">•</span>
                   <span className="min-w-0 flex-1 wrap-anywhere">{skill}</span>
                 </div>
@@ -742,9 +718,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 </div>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications</h3>
               </div>
-              <div className="space-y-2.5 min-w-0">
+              <div className="space-y-1 min-w-0">
                 {preferred.map((pref, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+                  <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-snug min-w-0">
                     <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
@@ -766,9 +742,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 </div>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">Who Can Apply?</h3>
               </div>
-              <div className="space-y-2.5 min-w-0">
+              <div className="space-y-1 min-w-0">
                 {eligibility.map((el, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+                  <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-snug min-w-0">
                     <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
@@ -860,6 +836,33 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
             </div>
           )
         }
+
+        {/* ================= ABOUT THE COMPANY (Last section for regular opportunities) ================= */}
+        {!isManagedRole && (
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
+            <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
+              <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+                <Info className="w-4 h-4 stroke-[2]" />
+              </div>
+              <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
+            </div>
+            <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+              <p className="min-w-0 wrap-anywhere">{companyDescription || "Not specified by company."}</p>
+              <p className="min-w-0 wrap-anywhere"><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
+              <p className="min-w-0 wrap-anywhere">
+                <span className="font-semibold">Website: </span>
+                {(() => {
+                  const safeWebsite = safeExternalUrl(companyWebsite);
+                  return safeWebsite ? (
+                    <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline wrap-anywhere break-all">{companyWebsite}</a>
+                  ) : (
+                    companyWebsite || "Not specified by company"
+                  );
+                })()}
+              </p>
+            </div>
+          </div>
+        )}
 
       </div >
 
