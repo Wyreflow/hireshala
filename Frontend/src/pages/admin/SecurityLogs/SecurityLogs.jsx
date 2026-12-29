@@ -872,7 +872,7 @@ export default function SecurityLogs() {
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              handleOpenEventDetail(row.eventId);
+              void handleOpenEventDetail(row.eventId);
             }}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#005DF6]/25 bg-[#EFF6FF]/80 text-[#005DF6] group-hover:bg-[#005DF6] group-hover:text-white group-hover:border-[#005DF6] transition-all cursor-pointer whitespace-nowrap"
           >
@@ -1023,7 +1023,7 @@ export default function SecurityLogs() {
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              handleOpenIncidentDetail(row._id);
+              void handleOpenIncidentDetail(row._id);
             }}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#005DF6]/25 bg-[#EFF6FF]/80 text-[#005DF6] group-hover:bg-[#005DF6] group-hover:text-white group-hover:border-[#005DF6] transition-all cursor-pointer whitespace-nowrap"
           >

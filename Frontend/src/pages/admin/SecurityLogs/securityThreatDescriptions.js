@@ -615,10 +615,10 @@ export const formatEventCodeLabel = (code) => {
 };
 
 export const getShortThreatSummary = (text, maxLen = 88) => {
-  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  const clean = String(text || "").split(/\s+/).filter(Boolean).join(" ");
   if (!clean) return "";
   // Strip parenthetical examples to keep table summary crisp
-  const withoutParens = clean.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  const withoutParens = clean.replace(/\([^)]*\)/g, "").split(/\s+/).filter(Boolean).join(" ");
   const base = withoutParens || clean;
   if (base.length <= maxLen) return base;
   const sliced = base.slice(0, maxLen);
