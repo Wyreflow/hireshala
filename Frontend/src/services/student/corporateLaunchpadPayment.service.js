@@ -16,6 +16,7 @@ export const createCareerLaunchpadOrder = async ({
   careerDomain,
   joiningAvailability,
   couponCode,
+  referralCode,
 } = {}) =>
   PrivateApi.post("/premium/corporate-launchpad/payment/order", {
     profile: profile || undefined,
@@ -24,6 +25,7 @@ export const createCareerLaunchpadOrder = async ({
     careerDomain: careerDomain || undefined,
     joiningAvailability: joiningAvailability || undefined,
     ...(couponCode ? { couponCode } : {}),
+    ...(referralCode ? { referralCode } : {}),
   });
 
 /**
