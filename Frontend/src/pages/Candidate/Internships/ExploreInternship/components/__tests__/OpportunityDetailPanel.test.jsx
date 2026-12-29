@@ -284,6 +284,12 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.getByText(/Normal spaced overview paragraph\./)).toBeInTheDocument();
     expect(screen.getByText("Build accessible UI components.")).toBeInTheDocument();
     expect(screen.getByText("Flexible Work Hours")).toBeInTheDocument();
+
+    const aboutRoleHeading = screen.getByRole("heading", { name: "About the Role" });
+    const aboutCompanyHeading = screen.getByRole("heading", { name: "About the Company" });
+    const additionalInfoHeading = screen.getByRole("heading", { name: "Additional Information" });
+    expect(aboutRoleHeading.compareDocumentPosition(aboutCompanyHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(additionalInfoHeading.compareDocumentPosition(aboutCompanyHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("handles missing optional JD fields gracefully in OpportunityDetailPanel", async () => {
@@ -305,5 +311,26 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.getAllByText("Not specified by company.").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("Additional Information")).not.toBeInTheDocument();
     expect(screen.queryByText("Additional Employee Benefits")).not.toBeInTheDocument();
+  });
+
+  it("hides About the Company section on Premium Opportunities", async () => {
+    render(
+      <MemoryRouter initialEntries={["/student/premium-opportunities/job/job-premium-1"]}>
+        <OpportunityDetailPanel
+          type="job"
+          item={{
+            _id: "job-premium-1",
+            title: "Premium SDE",
+            company: "HireShala Managed Hiring",
+            isManaged: true,
+            aboutTheRole: "Work on core platform engineering.",
+            deadline: futureDeadline,
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText("About the Role")).toBeInTheDocument());
+    expect(screen.queryByText("About the Company")).not.toBeInTheDocument();
   });
 });
