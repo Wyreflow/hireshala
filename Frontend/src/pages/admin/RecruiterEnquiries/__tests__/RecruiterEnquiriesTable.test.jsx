@@ -72,18 +72,38 @@ describe('RecruiterEnquiriesTable', () => {
     expect(handleViewDetails).toHaveBeenCalledWith(mockEnquiry);
   });
 
-  it('shows Ticket ID and Recruiter ID in the enquiry details modal', () => {
-    render(
+  it('shows Ticket ID, Recruiter ID, and custom Other category in the enquiry details modal only', () => {
+    const otherEnquiry = {
+      ...mockEnquiry,
+      category: 'Other',
+      customCategory: 'Billing Clarification',
+    };
+
+    const { rerender } = render(
+      <RecruiterEnquiriesTable
+        enquiries={[otherEnquiry]}
+        totalItems={1}
+        currentPage={1}
+        rowsPerPage={10}
+        onViewDetails={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Other')).toBeTruthy();
+    expect(screen.queryByText('Other - Billing Clarification')).toBeNull();
+
+    rerender(
       <RecruiterEnquiryModal
         isOpen
         onClose={vi.fn()}
-        enquiry={mockEnquiry}
+        enquiry={otherEnquiry}
         onToggleStatus={vi.fn()}
       />
     );
 
     expect(screen.getByText('TKT-2026-001')).toBeTruthy();
     expect(screen.getByText('Recruiter ID: HSR000111')).toBeTruthy();
+    expect(screen.getByText('Other - Billing Clarification')).toBeTruthy();
   });
 
   it('handles default props without crashing', () => {

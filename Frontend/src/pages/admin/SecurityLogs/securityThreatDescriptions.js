@@ -614,9 +614,26 @@ export const formatEventCodeLabel = (code) => {
     .join(" ");
 };
 
+export const getShortThreatSummary = (text, maxLen = 88) => {
+  const clean = String(text || "").split(/\s+/).filter(Boolean).join(" ");
+  if (!clean) return "";
+  // Strip parenthetical examples to keep table summary crisp
+  const withoutParens = clean.replace(/\([^)]*\)/g, "").split(/\s+/).filter(Boolean).join(" ");
+  const base = withoutParens || clean;
+  if (base.length <= maxLen) return base;
+  const sliced = base.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${(lastSpace > 40 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+};
+
 export const getThreatExplanation = (eventType, category = "") => {
   const exact = eventType ? THREAT_DESCRIPTIONS[eventType] : null;
-  if (exact) return exact;
+  if (exact) {
+    return {
+      ...exact,
+      shortMeaning: exact.shortMeaning || getShortThreatSummary(exact.meaning),
+    };
+  }
   const catFallback = CATEGORY_FALLBACKS[String(category || "").toUpperCase()] || {
     meaning: "Security monitoring rule detected suspicious or notable platform activity.",
     whatToCheck: "Review the actor, request path, and linked incident details.",
@@ -626,6 +643,7 @@ export const getThreatExplanation = (eventType, category = "") => {
     category: category || "SECURITY",
     example: null,
     ...catFallback,
+    shortMeaning: getShortThreatSummary(catFallback.meaning),
   };
 };
 

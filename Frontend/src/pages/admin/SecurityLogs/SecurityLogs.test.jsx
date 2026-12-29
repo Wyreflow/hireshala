@@ -280,8 +280,10 @@ describe("SecurityLogs Dashboard (Task 11)", () => {
       "Sub Admin",
       "Manager Portal",
       "Premium HR Manager Portal",
+      "Admin Portal",
+      "Public",
     ]) {
-      expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: label })).toBeInTheDocument();
     }
 
     await waitFor(() => {
@@ -291,8 +293,10 @@ describe("SecurityLogs Dashboard (Task 11)", () => {
     expect(screen.getByText("Critical Threats")).toBeInTheDocument();
     expect(screen.getByText("SSRF_RESTRICTED_TARGET_ATTEMPT")).toBeInTheDocument();
 
-    // Switch portal tab triggers backend query with selected portal
-    fireEvent.click(screen.getByRole("button", { name: "Premium HR Manager Portal" }));
+    // Switch portal dropdown triggers backend query with selected portal
+    fireEvent.change(screen.getByLabelText("Filter by portal"), {
+      target: { value: "premium_hr_manager_portal" },
+    });
     expect(
       screen.getByRole("heading", { name: "Premium HR Manager Portal Security Logs" }),
     ).toBeInTheDocument();
@@ -323,7 +327,7 @@ describe("SecurityLogs Dashboard (Task 11)", () => {
       );
     });
 
-    fireEvent.change(screen.getByLabelText("Events page size"), {
+    fireEvent.change(screen.getByLabelText("Rows per page"), {
       target: { value: "50" },
     });
     await waitFor(() => {

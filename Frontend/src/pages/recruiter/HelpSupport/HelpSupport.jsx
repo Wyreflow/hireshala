@@ -1,6 +1,20 @@
 import { useState, useEffect, useMemo } from "react";
 import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
-import { Plus, Search, X, ChevronDown, ArrowRight } from "lucide-react";
+import {
+  Plus,
+  Search,
+  X,
+  ChevronDown,
+  ArrowRight,
+  Ticket,
+  Tag,
+  Calendar,
+  FileText,
+  Copy,
+  Check,
+  Mail,
+  MessageSquarePlus,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { getTickets } from "../../../services/candidate/recruiter-support-tickets";
 import CommonPagination from "../../../components/admin/common/CommonPagination";
@@ -37,6 +51,17 @@ export default function HelpSupport() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [submittedTicket, setSubmittedTicket] = useState(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [copiedTicketId, setCopiedTicketId] = useState(false);
+
+  const handleCopyTicketId = (ticketId) => {
+    if (!ticketId) return;
+    if (navigator.clipboard) {
+      void navigator.clipboard.writeText(ticketId);
+    }
+    setCopiedTicketId(true);
+    toast.success(`Copied ${ticketId}`);
+    scheduleTimeout(() => setCopiedTicketId(false), 1800);
+  };
 
   // Scroll to top on page mount
   useEffect(() => {
@@ -68,7 +93,10 @@ export default function HelpSupport() {
         const formatted = rawList.map((t) => ({
           id: t.ticketNumber || t.id || t._id || "HS-N/A",
           subject: t.subject || "Support Ticket",
-          category: CATEGORY_LABELS[t.category] || t.category || "General",
+          category:
+            t.category === "OTHER" && t.customCategory
+              ? t.customCategory
+              : CATEGORY_LABELS[t.category] || t.category || "General",
           status: (t.status === "RESOLVED" || t.status === "resolved" || t.status === "CLOSED" || t.status === "closed") ? "Closed" : "Open",
           message: t.message || t.description || "",
           createdAt: t.createdAt ? new Date(t.createdAt).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "Recently",
@@ -115,13 +143,19 @@ export default function HelpSupport() {
 
   const handleTicketCreated = (ticket, formData, ticketSummary) => {
     const category = ticket?.category || formData.category;
+    const customCategory =
+      ticket?.customCategory ||
+      (category === "OTHER" ? formData.customCategory?.trim() : "");
     const createdAt = ticket?.createdAt ? new Date(ticket.createdAt) : new Date();
 
     setTickets((prev) => [
       {
         id: ticket?.ticketNumber || ticket?.ticketId || ticket?._id || "HS-N/A",
         subject: ticket?.subject || formData.subject,
-        category: CATEGORY_LABELS[category] || category,
+        category:
+          category === "OTHER" && customCategory
+            ? customCategory
+            : CATEGORY_LABELS[category] || category,
         status: "Open",
         message: ticket?.description || formData.description,
         createdAt: createdAt.toLocaleDateString("en-US", {
@@ -301,16 +335,17 @@ export default function HelpSupport() {
                     </td>
 
                     {/* Subject */}
-                    <td className="py-2.5 px-4 whitespace-nowrap text-left">
-                      <div>
+                    <td className="py-2.5 px-4 text-left max-w-[260px]">
+                      <div className="min-w-0">
                         <button
                           type="button"
                           onClick={() => setSelectedTicket(t)}
-                          className="font-medium text-slate-900 text-xs hover:text-blue-600 transition-colors cursor-pointer text-left"
+                          title={t.subject}
+                          className="block max-w-full truncate font-medium text-slate-900 text-xs hover:text-blue-600 transition-colors cursor-pointer text-left"
                         >
                           {t.subject}
                         </button>
-                        <div className="text-[11px] text-slate-400 font-normal mt-0.5">
+                        <div className="text-[11px] text-slate-400 font-normal mt-0.5 truncate">
                           {t.category}
                         </div>
                       </div>
@@ -382,25 +417,46 @@ export default function HelpSupport() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="raise-ticket-modal-title"
-            className="relative max-h-[92vh] w-full max-w-[640px] overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-2xl sm:p-6"
+            className="bg-white rounded-xl border border-slate-200 w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] relative"
           >
-            <div className="mb-4 flex justify-end">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3.5 px-5 sm:px-6 py-4 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200/80 shrink-0">
+              <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#003996] to-[#1D61E7] text-white shadow-xs flex items-center justify-center shrink-0">
+                  <MessageSquarePlus size={18} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2
+                    id="raise-ticket-modal-title"
+                    className="text-base sm:text-[17px] font-bold text-slate-900 leading-snug"
+                  >
+                    Raise New Ticket
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Describe your issue and our support team will respond promptly.
+                  </p>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setIsRaiseModalOpen(false)}
                 aria-label="Close raise ticket form"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                className="w-8 h-8 shrink-0 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shadow-2xs"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
-            <h2 id="raise-ticket-modal-title" className="sr-only">
-              Raise New Ticket
-            </h2>
-            <RaiseNewTicket
-              onTicketCreated={handleTicketCreated}
-              showSuccessModal={false}
-            />
+
+            {/* Modal Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto bg-slate-50/35">
+              <RaiseNewTicket
+                embedded
+                onCancel={() => setIsRaiseModalOpen(false)}
+                onTicketCreated={handleTicketCreated}
+                showSuccessModal={false}
+              />
+            </div>
           </div>
         </div>
       )}
@@ -417,53 +473,141 @@ export default function HelpSupport() {
       {/* ========================================================= */}
       {selectedTicket && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
-              <div>
-                <span className="text-xs font-bold text-[#1D61E7] bg-blue-50 px-2.5 py-1 rounded-md">
-                  {selectedTicket.id}
-                </span>
-                <h3 className="text-lg font-bold text-slate-900 mt-2">{selectedTicket.subject}</h3>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ticket-detail-modal-title"
+            className="bg-white rounded-xl border border-slate-200 max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] relative"
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3.5 px-5 sm:px-6 py-4 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200/80 shrink-0">
+              <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#003996] to-[#1D61E7] text-white shadow-xs flex items-center justify-center shrink-0 mt-0.5">
+                  <Ticket size={18} />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyTicketId(selectedTicket.id)}
+                      title="Copy Ticket ID"
+                      className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#003996] bg-blue-50/90 hover:bg-blue-100/80 border border-blue-200/80 px-2.5 py-0.5 rounded-md transition-colors cursor-pointer"
+                    >
+                      <span>{selectedTicket.id}</span>
+                      {copiedTicketId ? (
+                        <Check size={11} className="text-emerald-600 shrink-0" />
+                      ) : (
+                        <Copy size={11} className="text-blue-500 shrink-0" />
+                      )}
+                    </button>
+
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${
+                        selectedTicket.status === "Closed" || selectedTicket.status === "Resolved"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200/90"
+                          : "bg-amber-50 text-amber-700 border-amber-200/90"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          selectedTicket.status === "Closed" || selectedTicket.status === "Resolved"
+                            ? "bg-emerald-500"
+                            : "bg-amber-500"
+                        }`}
+                      />
+                      {selectedTicket.status}
+                    </span>
+                  </div>
+
+                  <h3
+                    id="ticket-detail-modal-title"
+                    className="text-base sm:text-[17px] font-bold text-slate-900 mt-2 leading-snug break-words [overflow-wrap:anywhere]"
+                  >
+                    {selectedTicket.subject}
+                  </h3>
+                </div>
               </div>
+
               <button
                 type="button"
+                aria-label="Close ticket details"
                 onClick={() => setSelectedTicket(null)}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors cursor-pointer"
+                className="w-8 h-8 shrink-0 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shadow-2xs"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
-            <div className="space-y-4">
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-500 font-medium">Category:</span>
-                <span className="font-semibold text-slate-800">{selectedTicket.category}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-500 font-medium">Status:</span>
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${selectedTicket.status === 'Closed' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-[#1D61E7]'
-                  }`}>
-                  {selectedTicket.status}
-                </span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-500 font-medium">Date Raised:</span>
-                <span className="text-slate-600 font-medium">{selectedTicket.createdAt}</span>
+            {/* Modal Body */}
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto min-w-0 bg-slate-50/40">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-lg border border-slate-200/90 bg-white p-3.5 flex items-start gap-3 shadow-2xs min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 text-[#1D61E7] flex items-center justify-center shrink-0">
+                    <Tag size={14} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider">
+                      Category
+                    </p>
+                    <p className="mt-0.5 text-xs sm:text-[13px] font-semibold text-slate-800 break-words [overflow-wrap:anywhere]">
+                      {selectedTicket.category}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-200/90 bg-white p-3.5 flex items-start gap-3 shadow-2xs min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                    <Calendar size={14} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider">
+                      Date Raised
+                    </p>
+                    <p className="mt-0.5 text-xs sm:text-[13px] font-semibold text-slate-800">
+                      {selectedTicket.createdAt}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100">
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Issue Description</p>
-                <div className="bg-slate-50 p-4 rounded-xl text-sm text-slate-700 leading-relaxed">
+              {/* Framed Issue Description Card */}
+              <div className="rounded-lg border border-slate-200/90 bg-white shadow-2xs overflow-hidden min-w-0">
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/75">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-md bg-blue-50 border border-blue-100 text-[#1D61E7] flex items-center justify-center shrink-0">
+                      <FileText size={12} />
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                      Issue Description
+                    </span>
+                  </div>
+                  <span className="text-[10.5px] font-medium text-slate-400 tabular-nums">
+                    {(selectedTicket.message || "").length} chars
+                  </span>
+                </div>
+
+                <div className="border-l-3 border-l-[#1D61E7] p-4 text-[13.5px] text-slate-700 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-60 overflow-y-auto bg-white">
                   {selectedTicket.message || "No description provided."}
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end">
+            {/* Modal Footer */}
+            <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleEmailSupportClick}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50/70 hover:border-blue-200 text-xs font-semibold text-slate-700 hover:text-[#003996] transition-colors cursor-pointer"
+              >
+                <Mail size={14} className="text-[#1D61E7]" />
+                <span>Follow up via Email</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setSelectedTicket(null)}
-                className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-[#003996] hover:bg-[#002D78] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-xs"
               >
                 Close
               </button>
