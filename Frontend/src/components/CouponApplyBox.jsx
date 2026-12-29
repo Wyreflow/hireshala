@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCircle2, Loader2, Tag, X } from "lucide-react";
 import { validateCandidateCoupon } from "../services/student/coupon.service";
 import { formatProgramCurrency } from "../utils/internshipPricing";
+import { fireRealisticConfetti } from "../utils/confettiCelebration";
 
 export default function CouponApplyBox({
   program,
@@ -9,6 +10,7 @@ export default function CouponApplyBox({
   onApply,
   onRemove,
   disabled = false,
+  enableCelebration = true,
   accentColor = "#2563eb",
   placeholder = "Have a coupon or voucher code?",
   discountScopeLabel = "off",
@@ -38,6 +40,9 @@ export default function CouponApplyBox({
         return;
       }
       onApply?.(data);
+      if (enableCelebration) {
+        fireRealisticConfetti();
+      }
       setCodeInput("");
     } catch (err) {
       setError(

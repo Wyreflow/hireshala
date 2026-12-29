@@ -99,10 +99,14 @@ function PricingCardComponent({ data, onEdit, onToggle }) {
                 const hasVal = val !== "" && val !== null && val !== undefined;
                 let displayVal = "—";
                 if (hasVal) {
-                  displayVal =
-                    typeof val === "number"
-                      ? `${f.prefix || ""}${val.toLocaleString("en-IN")}`
-                      : `${f.prefix || ""}${val}`;
+                  if (typeof val === "boolean") {
+                    displayVal = val ? "Enabled" : "Disabled";
+                  } else {
+                    displayVal =
+                      typeof val === "number"
+                        ? `${f.prefix || ""}${val.toLocaleString("en-IN")}`
+                        : `${f.prefix || ""}${val}`;
+                  }
                 }
                 const suffixText = hasVal && f.suffix ? ` ${f.suffix}` : "";
                 let discountStatusSuffix = "";
