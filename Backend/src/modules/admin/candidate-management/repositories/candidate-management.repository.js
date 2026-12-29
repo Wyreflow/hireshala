@@ -218,7 +218,81 @@ const getStudentAnalytics = async (dateFilter = {}) => {
         experienceBreakdown: [
           {
             $group: {
-              _id: { $ifNull: ["$experience.hasExperience", false] },
+              _id: {
+                $or: [
+                  { $eq: ["$experience.hasExperience", true] },
+                  { $eq: ["$experience.hasFullTimeExperience", true] },
+                  { $eq: ["$experience.hasInternshipExperience", true] },
+                  {
+                    $gt: [
+                      { $size: { $ifNull: ["$experience.fullTimeExperiences", []] } },
+                      0,
+                    ],
+                  },
+                  {
+                    $gt: [
+                      { $size: { $ifNull: ["$experience.internshipExperiences", []] } },
+                      0,
+                    ],
+                  },
+                  {
+                    $let: {
+                      vars: {
+                        expText: {
+                          $toLower: {
+                            $trim: {
+                              input: {
+                                $toString: {
+                                  $ifNull: [
+                                    "$experience.workExperienceType",
+                                    {
+                                      $ifNull: [
+                                        "$experience.candidateType",
+                                        {
+                                          $ifNull: [
+                                            "$experience.workingExperience",
+                                            {
+                                              $ifNull: [
+                                                "$experience.totalExperience",
+                                                { $ifNull: ["$totalExp", ""] },
+                                              ],
+                                            },
+                                          ],
+                                        },
+                                      ],
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                      in: {
+                        $not: [
+                          {
+                            $in: [
+                              "$$expText",
+                              [
+                                "",
+                                "fresher",
+                                "student",
+                                "college student",
+                                "0-1 yrs",
+                                "0-1 yr",
+                                "0 yrs",
+                                "0 yr",
+                                "none",
+                                "no",
+                              ],
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                  },
+                ],
+              },
               count: { $sum: 1 },
             },
           },
@@ -918,32 +992,6 @@ const buildStudentPipeline = (filters = {}) => {
             },
           },
         },
-        resolvedWorkExperienceType: {
-          $switch: {
-            branches: [
-              {
-                case: { $eq: ["$savedWorkExperienceRaw", ""] },
-                then: "",
-              },
-              {
-                case: {
-                  $in: [
-                    { $toLower: "$savedWorkExperienceRaw" },
-                    ["student", "college student"],
-                  ],
-                },
-                then: "Student",
-              },
-              {
-                case: {
-                  $eq: [{ $toLower: "$savedWorkExperienceRaw" }, "fresher"],
-                },
-                then: "Fresher",
-              },
-            ],
-            default: "Experienced",
-          },
-        },
         computedUniqueId: {
           $cond: [
             { $ne: [{ $ifNull: ["$user.studentId", ""] }, ""] },
@@ -968,6 +1016,41 @@ const buildStudentPipeline = (filters = {}) => {
               ],
             },
           ],
+        },
+      },
+    },
+    {
+      // Separate $addFields stage because MongoDB cannot reference sibling fields
+      // ($savedWorkExperienceRaw) defined in the same $addFields stage.
+      $addFields: {
+        resolvedWorkExperienceType: {
+          $switch: {
+            branches: [
+              {
+                case: { $eq: ["$savedWorkExperienceRaw", ""] },
+                then: "",
+              },
+              {
+                case: {
+                  $in: [
+                    { $toLower: "$savedWorkExperienceRaw" },
+                    ["student", "college student"],
+                  ],
+                },
+                then: "Student",
+              },
+              {
+                case: {
+                  $in: [
+                    { $toLower: "$savedWorkExperienceRaw" },
+                    ["fresher", "0-1 yrs", "0-1 yr", "0 yrs", "0 yr", "none", "no"],
+                  ],
+                },
+                then: "Fresher",
+              },
+            ],
+            default: "Experienced",
+          },
         },
       },
     }
