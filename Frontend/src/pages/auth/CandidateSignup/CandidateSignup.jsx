@@ -4,6 +4,7 @@ import { ShieldCheck, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { CandidateAuthLayout } from "../components/AuthSplitLayout";
+import CandidateOtpVerificationPanel from "../components/CandidateOtpVerificationPanel";
 import AuthInput from "../CandidateLogin/components/AuthInput";
 import GoogleButton from "../CandidateLogin/components/GoogleButton";
 import AuthDivider from "../CandidateLogin/components/AuthDivider";
@@ -40,6 +41,7 @@ export default function CandidateSignup() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
 
   const [errors, setErrors] = useState({
     firstName: "",
@@ -133,9 +135,9 @@ export default function CandidateSignup() {
 
       // Store only non-secret signup info for UI purposes (never store passwords in web storage)
       tokenStorage.setCandidateSignupInfo(trimmedFirstName, trimmedLastName, normalizedEmail);
-      
+
       toast.success("Verification code sent! Please check your email.");
-      await navigate("/student-signup/verify", { state: { email: normalizedEmail, fromSignup: true } });
+      setVerificationEmail(normalizedEmail);
       
     } catch (error) {
       console.error("❌ [CANDIDATE SIGNUP] Error:", error);
@@ -157,15 +159,24 @@ export default function CandidateSignup() {
   };
 
   return (
-    <CandidateAuthLayout onBack={() => navigate(-1)}>
-      <h2 className="mb-1 text-[25px] font-semibold leading-tight text-[#101828] sm:text-[28px]">
-        Create Candidate Account
-      </h2>
-      <p className="mb-4 text-[14px] leading-5 text-[#667085] sm:text-[15px]">
-        Start Exploring Opportunities - It&apos;s Free
-        <br className="hidden sm:block" />
-        Join the community and start your professional journey today.
-      </p>
+    <CandidateAuthLayout
+      onBack={() => (verificationEmail ? setVerificationEmail("") : navigate(-1))}
+    >
+      {verificationEmail ? (
+        <CandidateOtpVerificationPanel
+          email={verificationEmail}
+          onBack={() => setVerificationEmail("")}
+        />
+      ) : (
+        <>
+          <h2 className="mb-1 text-[25px] font-semibold leading-tight text-[#101828] sm:text-[28px]">
+            Create Candidate Account
+          </h2>
+          <p className="mb-4 text-[14px] leading-5 text-[#667085] sm:text-[15px]">
+            Start Exploring Opportunities - It&apos;s Free
+            <br className="hidden sm:block" />
+            Join the community and start your professional journey today.
+          </p>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -311,6 +322,8 @@ export default function CandidateSignup() {
               Log In
             </Link>
           </p>
+        </>
+      )}
     </CandidateAuthLayout>
   );
 }
