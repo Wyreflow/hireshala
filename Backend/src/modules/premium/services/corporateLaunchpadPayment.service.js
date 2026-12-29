@@ -232,6 +232,22 @@ const createOrder = async (userId, selection = {}) => {
     });
   }
 
+  let referralDetails = null;
+  const rawReferralCode =
+    typeof selection?.referralCode === "string"
+      ? selection.referralCode.trim().toUpperCase()
+      : "";
+  if (rawReferralCode) {
+    const { validateReferralCodeForCheckout } = await import(
+      "../../admin/refer-earn/referEarn.service.js"
+    );
+    referralDetails = await validateReferralCodeForCheckout({
+      code: rawReferralCode,
+      currentUserId: userId,
+      program: COUPON_PROGRAMS.CORPORATE_LAUNCHPAD,
+    });
+  }
+
   let order;
 
   try {
@@ -248,6 +264,7 @@ const createOrder = async (userId, selection = {}) => {
             originalAmount: remainingFee,
           }
         : {}),
+      ...(referralDetails ? { referralCode: referralDetails.code } : {}),
     });
   } catch (error) {
     const message =
@@ -531,6 +548,24 @@ const verifyPayment = async (
         } catch (_) {
           // Non-fatal
         }
+        if (existing?.referralCode) {
+          try {
+            const [{ recordReferralForVerifiedPayment }, feeInfo] =
+              await Promise.all([
+                import("../../admin/refer-earn/referEarn.service.js"),
+                getCorporateLaunchpadFee().catch(() => null),
+              ]);
+            await recordReferralForVerifiedPayment({
+              payment: existing,
+              candidate: candidateForExisting,
+              program: COUPON_PROGRAMS.CORPORATE_LAUNCHPAD,
+              fullProgramAmount: Number(feeInfo?.programFee || existing.amount || 0),
+              isFullPaymentComplete: false,
+            });
+          } catch (_) {
+            // Non-fatal
+          }
+        }
       }
       return {
         paymentStatus: existing.paymentStatus,
@@ -593,6 +628,25 @@ const verifyPayment = async (
     } catch (enrollErr) {
       // Non-fatal: enrollment creation failure should not block payment confirmation
       console.error("Auto-enrollment failed after payment:", enrollErr?.message);
+    }
+
+    if (payment?.referralCode) {
+      try {
+        const [{ recordReferralForVerifiedPayment }, feeInfo] =
+          await Promise.all([
+            import("../../admin/refer-earn/referEarn.service.js"),
+            getCorporateLaunchpadFee().catch(() => null),
+          ]);
+        await recordReferralForVerifiedPayment({
+          payment,
+          candidate,
+          program: COUPON_PROGRAMS.CORPORATE_LAUNCHPAD,
+          fullProgramAmount: Number(feeInfo?.programFee || payment.amount || 0),
+          isFullPaymentComplete: false,
+        });
+      } catch (refErr) {
+        console.error("Failed to record Launchpad referral:", refErr?.message);
+      }
     }
   }
 

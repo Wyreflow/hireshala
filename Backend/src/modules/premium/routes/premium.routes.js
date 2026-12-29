@@ -29,6 +29,15 @@ import {
 import { publicEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 import { validateCandidateCouponController } from "../controllers/candidateCoupon.controller.js";
 import { validateCandidateCouponSchema } from "../../admin/coupon-management/coupon.validation.js";
+import {
+  getCandidateReferEarnOverviewController,
+  updateCandidateReferralBankController,
+  validateCandidateReferralCodeController,
+} from "../../admin/refer-earn/referEarn.controller.js";
+import {
+  candidateUpdateBankDetailsSchema,
+  validateCandidateReferralCodeSchema,
+} from "../../admin/refer-earn/referEarn.validation.js";
 
 const router = express.Router();
 
@@ -870,6 +879,26 @@ router.post(
   authMiddleware,
   validate(validateCandidateCouponSchema),
   validateCandidateCouponController
+);
+
+router.post(
+  "/refer-and-earn/validate",
+  authMiddleware,
+  validate(validateCandidateReferralCodeSchema),
+  validateCandidateReferralCodeController
+);
+
+router.get(
+  "/refer-and-earn/me",
+  authMiddleware,
+  getCandidateReferEarnOverviewController
+);
+
+router.put(
+  "/refer-and-earn/me/bank",
+  authMiddleware,
+  validate(candidateUpdateBankDetailsSchema),
+  updateCandidateReferralBankController
 );
 
 router.post(
