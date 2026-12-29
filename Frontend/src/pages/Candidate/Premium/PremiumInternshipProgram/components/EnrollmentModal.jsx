@@ -660,6 +660,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               onApply={setAppliedCoupon}
               onRemove={() => setAppliedCoupon(null)}
               disabled={isSubmitting}
+              enableCelebration={programData?.couponCelebrationEnabled !== false}
               accentColor="#2563eb"
             />
           </div>

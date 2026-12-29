@@ -753,6 +753,10 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                     onApply={setAppliedCoupon}
                     onRemove={() => setAppliedCoupon(null)}
                     disabled={isSubmitting || !isPricingReady}
+                    enableCelebration={
+                      (quote?.couponCelebrationEnabled ??
+                        programData?.couponCelebrationEnabled) !== false
+                    }
                     accentColor="#083D9B"
                     placeholder="Have a coupon or voucher for remaining fee?"
                     discountScopeLabel="off remaining fee"

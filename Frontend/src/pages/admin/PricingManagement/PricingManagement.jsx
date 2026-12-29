@@ -75,6 +75,7 @@ const mapApiPricingToSection = (pricing, sectionId) => {
       selectionTimeline: pricing.selectionTimeline ?? "",
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
+      couponCelebrationEnabled: pricing.couponCelebrationEnabled !== false,
       disabledDescription: pricing.disabledDescription ?? "",
     };
   }
@@ -92,6 +93,7 @@ const mapApiPricingToSection = (pricing, sectionId) => {
       candidateType: pricing.candidateType ?? "",
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
+      couponCelebrationEnabled: pricing.couponCelebrationEnabled !== false,
       disabledDescription: pricing.disabledDescription ?? "",
     };
   }
@@ -159,6 +161,7 @@ const buildApiPayload = (sectionId, section) => {
     payload.price = Number(section.programAmount);
     applyDiscountPayload(payload, section);
     payload.selectionTimeline = Number(section.selectionTimeline);
+    payload.couponCelebrationEnabled = section.couponCelebrationEnabled !== false;
   }
 
   if (sectionId === "corporateLaunchpad") {
@@ -169,6 +172,7 @@ const buildApiPayload = (sectionId, section) => {
     payload.candidateWaitlist = Number(section.candidateWaitlist);
     payload.deploymentCommitment = Number(section.deploymentCommitment);
     payload.candidateType = (section.candidateType || "").trim();
+    payload.couponCelebrationEnabled = section.couponCelebrationEnabled !== false;
   }
 
   if (sectionId === "careerSupport") {
