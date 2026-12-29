@@ -8,8 +8,12 @@ import Coupon, {
   COUPON_USAGE_TYPES,
   nextCouponVoucherId,
 } from "./coupon.model.js";
+import BrokerVoucher, {
+  BROKER_STUDENT_DISCOUNT_FLAGS,
+} from "./brokerVoucher.model.js";
 import Payment, { PAYMENT_MODULES, PAYMENT_STATUSES } from "../../payment/models/payment.model.js";
 import Candidate from "../../candidate/models/candidate.model.js";
+import LaunchpadEnrollment from "../enrollment-management/models/launchpad-enrollment.model.js";
 import { escapeRegex } from "../../internship/utils/internship.utils.js";
 
 /**
@@ -92,7 +96,10 @@ const formatProgramLabel = (moduleType) => {
   return moduleType || "Program";
 };
 
-const fetchAppliedCandidatesByCode = async (codes = []) => {
+export const fetchAppliedCandidatesByCode = async (
+  codes = [],
+  { includeBrokerDetails = false, brokersByCode = null } = {}
+) => {
   const uniqueCodes = [...new Set(codes.map((c) => String(c || "").trim().toUpperCase()).filter(Boolean))];
   if (!uniqueCodes.length) return new Map();
 
@@ -127,7 +134,7 @@ const fetchAppliedCandidatesByCode = async (codes = []) => {
     Candidate.find !== mongoose.Model.find;
   if (userIds.length && canQueryCandidates) {
     const candidates = await Candidate.find({ userId: { $in: userIds } })
-      .select("userId firstName lastName")
+      .select("userId firstName lastName personal.contactNumber")
       .lean();
     for (const cand of candidates || []) {
       const fullName = [cand.firstName, cand.lastName]
@@ -135,7 +142,49 @@ const fetchAppliedCandidatesByCode = async (codes = []) => {
         .map((part) => part.trim())
         .join(" ");
       if (cand.userId) {
-        candidateByUserId.set(String(cand.userId), fullName);
+        candidateByUserId.set(String(cand.userId), {
+          candidateId: String(cand._id || ""),
+          name: fullName,
+          mobile: cand.personal?.contactNumber || "",
+        });
+      }
+    }
+  }
+
+  const launchpadEnrollmentByCandidateId = new Map();
+  if (
+    includeBrokerDetails &&
+    canQueryModel(LaunchpadEnrollment, "find") &&
+    payments.some((p) => p.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD)
+  ) {
+    const candidateIds = [
+      ...new Set(
+        payments
+          .filter((p) => p.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD)
+          .map((p) => {
+            const uid =
+              p.userId?._id ? String(p.userId._id) : p.userId ? String(p.userId) : "";
+            return (
+              candidateByUserId.get(uid)?.candidateId ||
+              (p.referenceId ? String(p.referenceId) : "")
+            );
+          })
+          .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      ),
+    ];
+    if (candidateIds.length) {
+      const enrollments = await LaunchpadEnrollment.find({
+        candidateId: { $in: candidateIds },
+      })
+        .select("candidateId status totalFee payments")
+        .lean();
+      for (const enroll of enrollments || []) {
+        if (enroll?.candidateId) {
+          launchpadEnrollmentByCandidateId.set(
+            String(enroll.candidateId),
+            enroll
+          );
+        }
       }
     }
   }
@@ -149,12 +198,91 @@ const fetchAppliedCandidatesByCode = async (codes = []) => {
         ? payment.userId
         : null;
     const userIdStr = userObj ? String(userObj._id) : payment.userId ? String(payment.userId) : "";
+    const candidateProfile = userIdStr ? candidateByUserId.get(userIdStr) : null;
     const candidateName =
-      (userIdStr ? candidateByUserId.get(userIdStr) : "") ||
+      candidateProfile?.name ||
       payment.payerName ||
       userObj?.email ||
       "Candidate";
     const appliedDateRaw = payment.paymentDate || payment.createdAt || null;
+
+    let brokerExtra = null;
+    if (includeBrokerDetails) {
+      const isLaunchpad =
+        payment.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD;
+      let totalFee = Number(payment.amount || 0);
+      let paidAmount = Number(payment.amount || 0);
+      let remainingAmount = 0;
+      let paymentComplete = true;
+
+      if (isLaunchpad) {
+        const candidateIdStr =
+          candidateProfile?.candidateId ||
+          (payment.referenceId ? String(payment.referenceId) : "");
+        const enroll = candidateIdStr
+          ? launchpadEnrollmentByCandidateId.get(candidateIdStr)
+          : null;
+        const remainingAfterDiscount = Math.max(
+          0,
+          Number(payment.originalAmount || 0) - Number(payment.discountAmount || 0)
+        );
+        const portalPaid = Number(payment.amount || 0);
+
+        if (enroll) {
+          const offlinePaid = (Array.isArray(enroll.payments) ? enroll.payments : [])
+            .filter(
+              (p) =>
+                p &&
+                p.isOffline !== false &&
+                String(p.verification || "Verified")
+                  .trim()
+                  .toLowerCase()
+                  .startsWith("verified")
+            )
+            .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          totalFee =
+            Number(enroll.totalFee || 0) > 0
+              ? Number(enroll.totalFee)
+              : portalPaid + remainingAfterDiscount;
+          paidAmount = portalPaid + offlinePaid;
+          remainingAmount = Math.max(0, totalFee - paidAmount);
+          paymentComplete =
+            remainingAmount <= 0 ||
+            enroll.status === "COMPLETED" ||
+            enroll.status === "ONBOARDED";
+        } else {
+          totalFee = portalPaid + remainingAfterDiscount;
+          paidAmount = portalPaid;
+          paymentComplete =
+            Boolean(payment.brokerCommissionGranted) ||
+            (Number(payment.originalAmount || 0) > 0 &&
+              remainingAfterDiscount === 0);
+          remainingAmount = paymentComplete ? 0 : remainingAfterDiscount;
+        }
+      }
+
+      const commissionGranted = isLaunchpad ? paymentComplete : true;
+      const brokerConfig =
+        brokersByCode instanceof Map ? brokersByCode.get(code) : null;
+      const confirmedCommission = commissionGranted
+        ? Number(payment.brokerCommissionEarned || 0) > 0
+          ? Number(payment.brokerCommissionEarned)
+          : computeBrokerCommissionAmount(brokerConfig, payment)
+        : 0;
+
+      brokerExtra = {
+        mobile: payment.payerMobile || candidateProfile?.mobile || "",
+        paidAmount,
+        totalFee,
+        remainingAmount,
+        paymentComplete,
+        commissionGranted,
+        commissionStatus:
+          isLaunchpad && !paymentComplete ? "Pending Payment" : "Granted",
+        commissionEarned: confirmedCommission,
+        transactionId: payment.transactionId || payment.razorpayOrderId || "",
+      };
+    }
 
     const entry = {
       id: String(payment._id),
@@ -168,6 +296,7 @@ const fetchAppliedCandidatesByCode = async (codes = []) => {
       appliedAt: appliedDateRaw
         ? new Date(appliedDateRaw).toISOString().slice(0, 10)
         : "",
+      ...(brokerExtra || {}),
     };
 
     const existing = map.get(code) || [];
@@ -255,6 +384,40 @@ export const getCouponById = async (id) => {
   );
 };
 
+const canQueryModel = (Model, method = "findOne") =>
+  mongoose.connection.readyState === 1 ||
+  Model[method] !== mongoose.Model[method];
+
+export const assertUniqueVoucherCode = async (
+  normalizedCode,
+  { excludeCouponId = null, excludeBrokerId = null } = {}
+) => {
+  const codePattern = new RegExp(`^${escapeRegex(normalizedCode)}$`, "i");
+
+  if (canQueryModel(Coupon, "findOne")) {
+    const couponQuery = excludeCouponId
+      ? { _id: { $ne: excludeCouponId }, code: codePattern }
+      : { code: codePattern };
+    const existingCoupon = await Coupon.findOne(couponQuery).lean();
+    if (existingCoupon) {
+      throw new ApiError(409, "This coupon / voucher code already exists.");
+    }
+  }
+
+  if (canQueryModel(BrokerVoucher, "findOne")) {
+    const brokerQuery = excludeBrokerId
+      ? { _id: { $ne: excludeBrokerId }, code: codePattern }
+      : { code: codePattern };
+    const existingBroker = await BrokerVoucher.findOne(brokerQuery).lean();
+    if (existingBroker) {
+      throw new ApiError(
+        409,
+        "This code is already registered as a broker voucher."
+      );
+    }
+  }
+};
+
 export const createCoupon = async (payload, userId = null) => {
   const todayStr = getTodayDateString();
   if (
@@ -265,12 +428,7 @@ export const createCoupon = async (payload, userId = null) => {
   }
 
   const normalizedCode = String(payload.code || "").trim().toUpperCase();
-  const existing = await Coupon.findOne({
-    code: new RegExp(`^${escapeRegex(normalizedCode)}$`, "i"),
-  }).lean();
-  if (existing) {
-    throw new ApiError(409, "This coupon / voucher code already exists.");
-  }
+  await assertUniqueVoucherCode(normalizedCode);
 
   const voucherId = await nextCouponVoucherId();
   const created = await Coupon.create({
@@ -313,13 +471,9 @@ export const updateCoupon = async (id, payload) => {
   const todayStr = getTodayDateString();
   const normalizedCode = String(payload.code || "").trim().toUpperCase();
 
-  const duplicate = await Coupon.findOne({
-    _id: { $ne: existing._id },
-    code: new RegExp(`^${escapeRegex(normalizedCode)}$`, "i"),
-  }).lean();
-  if (duplicate) {
-    throw new ApiError(409, "This coupon / voucher code already exists.");
-  }
+  await assertUniqueVoucherCode(normalizedCode, {
+    excludeCouponId: existing._id,
+  });
 
   if (
     payload.usageType === COUPON_USAGE_TYPES.LIMITED &&
@@ -408,6 +562,67 @@ export const calculateCouponDiscount = (
   };
 };
 
+const assertVoucherEligibility = (voucher, program, now) => {
+  if (voucher.status === COUPON_STATUSES.INACTIVE) {
+    throw new ApiError(400, "This coupon or voucher is currently inactive.", "COUPON_INACTIVE");
+  }
+
+  const todayStr = getTodayDateString(now);
+  if (
+    voucher.expiryType === COUPON_EXPIRY_TYPES.LIMITED &&
+    voucher.expiryDate &&
+    voucher.expiryDate < todayStr
+  ) {
+    throw new ApiError(400, "This coupon or voucher has expired.", "COUPON_EXPIRED");
+  }
+
+  if (
+    voucher.usageType === COUPON_USAGE_TYPES.LIMITED &&
+    Number(voucher.usedCount || 0) >= Number(voucher.usageLimit || 0)
+  ) {
+    throw new ApiError(
+      400,
+      "This coupon or voucher has reached its maximum usage limit.",
+      "COUPON_EXHAUSTED"
+    );
+  }
+
+  if (
+    voucher.applicableProgram !== COUPON_PROGRAMS.BOTH &&
+    voucher.applicableProgram !== program
+  ) {
+    throw new ApiError(
+      400,
+      `This coupon or voucher is only valid for ${voucher.applicableProgram}.`,
+      "COUPON_PROGRAM_MISMATCH"
+    );
+  }
+};
+
+export const computeBrokerCommissionAmount = (broker, payment) => {
+  if (!broker) return 0;
+  if (broker.commissionType === COUPON_DISCOUNT_TYPES.FIXED_AMOUNT) {
+    return Math.round(Number(broker.commissionValue || 0) * 100) / 100;
+  }
+
+  const netPaid = Number(payment?.amount || 0);
+  const netFee =
+    payment?.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD &&
+    Number(payment?.originalAmount || 0) > 0
+      ? netPaid +
+        Math.max(
+          0,
+          Number(payment.originalAmount || 0) - Number(payment.discountAmount || 0)
+        )
+      : netPaid;
+
+  if (!Number.isFinite(netFee) || netFee <= 0) return 0;
+  return (
+    Math.round(((netFee * Number(broker.commissionValue || 0)) / 100) * 100) /
+    100
+  );
+};
+
 export const validateCouponForProgram = async ({
   code,
   program,
@@ -420,56 +635,70 @@ export const validateCouponForProgram = async ({
     throw new ApiError(400, "Enter a coupon or voucher code.", "COUPON_REQUIRED");
   }
 
-  const coupon = await Coupon.findOne({ code: normalizedCode }).lean();
-  if (!coupon) {
+  const coupon = canQueryModel(Coupon, "findOne")
+    ? await Coupon.findOne({ code: normalizedCode }).lean()
+    : null;
+  if (coupon) {
+    assertVoucherEligibility(coupon, program, now);
+    const pricing = calculateCouponDiscount(coupon, baseAmount, { minFinalAmount });
+    return {
+      couponId: String(coupon._id),
+      isBrokerVoucher: false,
+      voucherId: coupon.voucherId || "",
+      voucherType: coupon.voucherType,
+      name: coupon.name,
+      code: coupon.code,
+      discountType: coupon.discountType,
+      discountValue: Number(coupon.discountValue),
+      applicableProgram: coupon.applicableProgram,
+      ...pricing,
+    };
+  }
+
+  const brokerVoucher = canQueryModel(BrokerVoucher, "findOne")
+    ? await BrokerVoucher.findOne({ code: normalizedCode }).lean()
+    : null;
+
+  if (!brokerVoucher) {
     throw new ApiError(404, "Invalid coupon or voucher code.", "COUPON_NOT_FOUND");
   }
 
-  if (coupon.status === COUPON_STATUSES.INACTIVE) {
-    throw new ApiError(400, "This coupon or voucher is currently inactive.", "COUPON_INACTIVE");
-  }
+  assertVoucherEligibility(brokerVoucher, program, now);
 
-  const todayStr = getTodayDateString(now);
-  if (
-    coupon.expiryType === COUPON_EXPIRY_TYPES.LIMITED &&
-    coupon.expiryDate &&
-    coupon.expiryDate < todayStr
-  ) {
-    throw new ApiError(400, "This coupon or voucher has expired.", "COUPON_EXPIRED");
-  }
+  const hasStudentDiscount =
+    brokerVoucher.studentDiscount === BROKER_STUDENT_DISCOUNT_FLAGS.YES &&
+    brokerVoucher.studentDiscountType &&
+    Number(brokerVoucher.studentDiscountValue || 0) > 0;
 
-  if (
-    coupon.usageType === COUPON_USAGE_TYPES.LIMITED &&
-    Number(coupon.usedCount || 0) >= Number(coupon.usageLimit || 0)
-  ) {
-    throw new ApiError(
-      400,
-      "This coupon or voucher has reached its maximum usage limit.",
-      "COUPON_EXHAUSTED"
-    );
-  }
+  const numericBase = Number(baseAmount);
+  const pricing = hasStudentDiscount
+    ? calculateCouponDiscount(
+        {
+          discountType: brokerVoucher.studentDiscountType,
+          discountValue: brokerVoucher.studentDiscountValue,
+        },
+        numericBase,
+        { minFinalAmount }
+      )
+    : {
+        baseAmount: numericBase,
+        discountAmount: 0,
+        finalAmount: numericBase,
+      };
 
-  if (
-    coupon.applicableProgram !== COUPON_PROGRAMS.BOTH &&
-    coupon.applicableProgram !== program
-  ) {
-    throw new ApiError(
-      400,
-      `This coupon or voucher is only valid for ${coupon.applicableProgram}.`,
-      "COUPON_PROGRAM_MISMATCH"
-    );
-  }
-
-  const pricing = calculateCouponDiscount(coupon, baseAmount, { minFinalAmount });
   return {
-    couponId: String(coupon._id),
-    voucherId: coupon.voucherId || "",
-    voucherType: coupon.voucherType,
-    name: coupon.name,
-    code: coupon.code,
-    discountType: coupon.discountType,
-    discountValue: Number(coupon.discountValue),
-    applicableProgram: coupon.applicableProgram,
+    couponId: String(brokerVoucher._id),
+    isBrokerVoucher: true,
+    voucherId: "",
+    voucherType: brokerVoucher.voucherType || "Broker Voucher",
+    name: brokerVoucher.voucherName || brokerVoucher.name,
+    brokerName: brokerVoucher.name,
+    code: brokerVoucher.code,
+    discountType: hasStudentDiscount ? brokerVoucher.studentDiscountType : "None",
+    discountValue: hasStudentDiscount
+      ? Number(brokerVoucher.studentDiscountValue)
+      : 0,
+    applicableProgram: brokerVoucher.applicableProgram,
     ...pricing,
   };
 };
@@ -489,16 +718,148 @@ export const redeemCouponForVerifiedPayment = async (payment, PaymentModel) => {
     return false;
   }
 
-  await Coupon.findOneAndUpdate(
-    {
-      code: String(payment.couponCode).trim().toUpperCase(),
-      $or: [
-        { usageType: COUPON_USAGE_TYPES.UNLIMITED },
-        { $expr: { $lt: ["$usedCount", "$usageLimit"] } },
-      ],
-    },
-    { $inc: { usedCount: 1 } }
-  );
+  const normalizedCode = String(payment.couponCode).trim().toUpperCase();
+  const usageFilter = {
+    code: normalizedCode,
+    $or: [
+      { usageType: COUPON_USAGE_TYPES.UNLIMITED },
+      { $expr: { $lt: ["$usedCount", "$usageLimit"] } },
+    ],
+  };
+
+  const redeemedCoupon = canQueryModel(Coupon, "findOneAndUpdate")
+    ? await Coupon.findOneAndUpdate(usageFilter, { $inc: { usedCount: 1 } })
+    : null;
+
+  if (!redeemedCoupon && canQueryModel(BrokerVoucher, "findOne")) {
+    const broker = await BrokerVoucher.findOne({ code: normalizedCode }).lean();
+    if (broker) {
+      const isLaunchpad =
+        payment.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD;
+      const remainingAfterDiscount = Math.max(
+        0,
+        Number(payment.originalAmount || 0) - Number(payment.discountAmount || 0)
+      );
+      const isFullPaymentComplete =
+        !isLaunchpad ||
+        (Number(payment.originalAmount || 0) > 0 && remainingAfterDiscount === 0);
+
+      const earned = isFullPaymentComplete
+        ? computeBrokerCommissionAmount(broker, payment)
+        : 0;
+
+      await BrokerVoucher.findOneAndUpdate(usageFilter, {
+        $inc: earned > 0 ? { usedCount: 1, totalCommission: earned } : { usedCount: 1 },
+      });
+
+      if (typeof PaymentModel.updateOne === "function") {
+        await PaymentModel.updateOne(
+          { _id: payment._id },
+          {
+            $set: {
+              brokerCommissionEarned: earned,
+              brokerCommissionGranted: isFullPaymentComplete,
+            },
+          }
+        );
+      }
+    }
+  }
 
   return true;
+};
+
+/**
+ * Grants or revokes broker referral commission for a Corporate Launchpad candidate
+ * based on whether the candidate has completed their full remaining program payment.
+ */
+export const syncBrokerCommissionForLaunchpadCandidate = async ({
+  candidateId,
+  totalPaid,
+  totalFee,
+  enrollmentStatus = "",
+}) => {
+  if (
+    !candidateId ||
+    !canQueryModel(Payment, "findOne") ||
+    !canQueryModel(BrokerVoucher, "findOne")
+  ) {
+    return { updated: false };
+  }
+
+  const payment = await Payment.findOne({
+    referenceId: candidateId,
+    moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    couponCode: { $ne: null },
+  })
+    .sort({ paymentDate: -1, createdAt: -1 })
+    .lean();
+
+  if (!payment?.couponCode) {
+    return { updated: false };
+  }
+
+  const normalizedCode = String(payment.couponCode).trim().toUpperCase();
+  const broker = await BrokerVoucher.findOne({ code: normalizedCode }).lean();
+  if (!broker) {
+    return { updated: false };
+  }
+
+  const isPaymentComplete =
+    (Number(totalFee) > 0 && Number(totalPaid) >= Number(totalFee)) ||
+    enrollmentStatus === "COMPLETED" ||
+    enrollmentStatus === "ONBOARDED";
+
+  if (isPaymentComplete && !payment.brokerCommissionGranted) {
+    const earned = computeBrokerCommissionAmount(broker, payment);
+    const claimed = await Payment.findOneAndUpdate(
+      { _id: payment._id, brokerCommissionGranted: { $ne: true } },
+      {
+        $set: {
+          brokerCommissionEarned: earned,
+          brokerCommissionGranted: true,
+        },
+      },
+      { new: true }
+    );
+    if (!claimed) return { updated: false };
+
+    if (earned > 0) {
+      await BrokerVoucher.findOneAndUpdate(
+        { _id: broker._id },
+        { $inc: { totalCommission: earned } }
+      );
+    }
+    return { updated: true, granted: true, commissionEarned: earned };
+  }
+
+  if (!isPaymentComplete && payment.brokerCommissionGranted) {
+    const previousEarned = Number(payment.brokerCommissionEarned || 0);
+    const reverted = await Payment.findOneAndUpdate(
+      { _id: payment._id, brokerCommissionGranted: true },
+      {
+        $set: {
+          brokerCommissionEarned: 0,
+          brokerCommissionGranted: false,
+        },
+      },
+      { new: true }
+    );
+    if (!reverted) return { updated: false };
+
+    if (previousEarned > 0) {
+      const nextCommission = Math.max(
+        0,
+        Number(broker.totalCommission || 0) - previousEarned
+      );
+      await BrokerVoucher.findOneAndUpdate(
+        { _id: broker._id },
+        { $set: { totalCommission: nextCommission } }
+      );
+    }
+    return { updated: true, granted: false, commissionEarned: 0 };
+  }
+
+  return { updated: false };
 };
