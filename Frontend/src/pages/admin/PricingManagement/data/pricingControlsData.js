@@ -18,6 +18,13 @@ export const SECTION_FIELD_CONFIG = {
     { key: "discountDurationDays", label: "Discount duration", type: "number", suffix: "days", min: 1, placeholder: "Optional", helpText: "After these many days, the actual price will return." },
     { key: "programName", label: "Program name", type: "text", fullWidth: true },
     { key: "description", label: "Program details", type: "textarea", fullWidth: true },
+    {
+      key: "couponCelebrationEnabled",
+      label: "Coupon celebration animation",
+      type: "toggle",
+      fullWidth: true,
+      helpText: "Play the confetti celebration when a candidate applies a valid coupon or voucher.",
+    },
   ],
   corporateLaunchpad: [
   { key: "totalAmount", label: "Actual total amount", type: "currency", prefix: "₹", placeholder: "e.g. 120000" },
@@ -30,6 +37,13 @@ export const SECTION_FIELD_CONFIG = {
   { key: "candidateType", label: "Candidate type", type: "candidateTypes", fullWidth: true, helpText: "Tick who can register. Candidates only see the options you tick." },
   { key: "programName", label: "Program name", type: "text", fullWidth: true },
   { key: "description", label: "Program details", type: "textarea", fullWidth: true },
+  {
+    key: "couponCelebrationEnabled",
+    label: "Coupon celebration animation",
+    type: "toggle",
+    fullWidth: true,
+    helpText: "Play the confetti celebration when a candidate applies a valid coupon or voucher.",
+  },
   ],
   careerSupport: [
     { key: "description", label: "Program overview / description", type: "textarea", fullWidth: true, helpText: "Summary shown on candidate career support cards." },
@@ -85,6 +99,7 @@ export const initialPricingData = {
     iconType: "internship",
     section: "candidate",
     isAvailable: true,
+    couponCelebrationEnabled: true,
     programAmount: "",
     discountedAmount: "",
     discountDurationDays: "",
@@ -101,6 +116,7 @@ export const initialPricingData = {
   iconType: "launchpad",
   section: "candidate",
   isAvailable: true,
+  couponCelebrationEnabled: true,
   totalAmount: "",
   discountedAmount: "",
   discountDurationDays: "",
