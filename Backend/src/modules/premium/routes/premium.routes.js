@@ -10,7 +10,7 @@ import {
   createNeedHelpSchema, premiumApplicationSchema
 } from "../validations/premium.validation.js";
 import { updatePersonalInformationSchema, corporateLaunchpadApplicationSchema } from "../validations/corporateLaunchpad.validation.js";
-import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../../../middlewares/auth.middleware.js";
 import { requireCompletedCandidateProfile } from "../../../middlewares/requireCompletedCandidateProfile.middleware.js";
 import corporateLaunchpadController from "../controllers/corporateLaunchpad.controller.js";
 import { internshipProgramQuerySchema } from "../validations/internshipProgramQuery.validation.js"
@@ -119,6 +119,7 @@ router.get(
 router.post(
   "/need-help",
   publicEnquiryRateLimiter,
+  optionalAuthMiddleware,
   validate(createNeedHelpSchema),
   premiumController.createNeedHelpRequest,
 );
