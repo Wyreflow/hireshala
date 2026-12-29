@@ -147,4 +147,15 @@ test("public pricing returns discounted price while active and reverts to actual
   assert.equal(activeLaunchpad.actualPrice, 120000);
   assert.equal(activeLaunchpad.discountPercentage, 25);
   assert.equal(activeLaunchpad.hasActiveDiscount, true);
+  assert.equal(activeLaunchpad.couponCelebrationEnabled, true);
+
+  resetCacheStateForTests();
+  const quietRes = await run([
+    {
+      key: "INTERNSHIP_PROGRAM",
+      price: 5000,
+      couponCelebrationEnabled: false,
+    },
+  ]);
+  assert.equal(quietRes.body.data[0].couponCelebrationEnabled, false);
 });
