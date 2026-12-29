@@ -235,6 +235,13 @@ export const createLaunchpadEnrollment = async (applicationId) => {
       .lean();
   } catch (_) {}
 
+  if (totalFee !== undefined && Number(payment?.discountAmount || 0) > 0) {
+    totalFee = Math.max(
+      Number(payment?.amount || 0),
+      totalFee - Number(payment.discountAmount)
+    );
+  }
+
   const createdAt = new Date();
   const enrollmentData = {
     enrollmentId,

@@ -22,6 +22,11 @@ import LaunchpadEnrollment, {
 import LaunchpadEnrollmentCounter from "../../admin/enrollment-management/models/launchpadEnrollmentCounter.model.js";
 import Payment from "../../payment/models/payment.model.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
+import {
+  redeemCouponForVerifiedPayment,
+  validateCouponForProgram,
+} from "../../admin/coupon-management/coupon.service.js";
+import { COUPON_PROGRAMS } from "../../admin/coupon-management/coupon.model.js";
 
 /**
  * Clean what the registration form sent about the candidate's choice.
@@ -202,8 +207,29 @@ const createOrder = async (userId, selection = {}) => {
     );
   }
 
-  const { amount, currency } =
+  const { amount, remainingFee, currency } =
     await getCorporateLaunchpadFee();
+
+  let couponDetails = null;
+  const rawCouponCode =
+    typeof selection?.couponCode === "string"
+      ? selection.couponCode.trim()
+      : "";
+  if (rawCouponCode) {
+    if (!Number.isFinite(Number(remainingFee)) || Number(remainingFee) <= 0) {
+      throw new ApiError(
+        400,
+        "Coupons apply only to the remaining program fee, and no remaining fee is due for this plan.",
+        "COUPON_NO_REMAINING_FEE"
+      );
+    }
+    couponDetails = await validateCouponForProgram({
+      code: rawCouponCode,
+      program: COUPON_PROGRAMS.CORPORATE_LAUNCHPAD,
+      baseAmount: remainingFee,
+      minFinalAmount: 0,
+    });
+  }
 
   let order;
 
@@ -214,6 +240,13 @@ const createOrder = async (userId, selection = {}) => {
       currency,
       moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
       referenceId: candidate._id,
+      ...(couponDetails
+        ? {
+            couponCode: couponDetails.code,
+            discountAmount: couponDetails.discountAmount,
+            originalAmount: remainingFee,
+          }
+        : {}),
     });
   } catch (error) {
     const message =
@@ -254,6 +287,14 @@ const createOrder = async (userId, selection = {}) => {
     amount: order.amount,
     currency: order.currency,
     amountInRupees: amount,
+    ...(couponDetails
+      ? {
+          couponCode: couponDetails.code,
+          discountAmount: couponDetails.discountAmount,
+          originalAmount: remainingFee,
+          remainingFeeAfterDiscount: couponDetails.finalAmount,
+        }
+      : {}),
 
     /*
      * Razorpay public key.
@@ -389,23 +430,29 @@ const autoCreateEnrollmentOnPayment = async (
   if (!paymentRecord?.paymentDate) {
     enrollmentPayload.createdAt = createdAt;
   }
-  if (Number.isFinite(Number(fee?.programFee)) && Number(fee.programFee) > 0) {
-    enrollmentPayload.totalFee = Number(fee.programFee);
+  const paidAmount = Number(paymentRecord?.amount || 0);
+  const couponDiscount = Number(paymentRecord?.discountAmount || 0);
+  const configuredProgramFee = Number(fee?.programFee || 0);
+  const adjustedTotalFee =
+    Number.isFinite(configuredProgramFee) && configuredProgramFee > 0
+      ? Math.max(paidAmount, configuredProgramFee - couponDiscount)
+      : undefined;
+
+  if (adjustedTotalFee !== undefined) {
+    enrollmentPayload.totalFee = adjustedTotalFee;
   }
   const enrollment = await LaunchpadEnrollment.create(enrollmentPayload);
 
+  const effectiveTotalFee = adjustedTotalFee ?? configuredProgramFee;
   await enrollmentEmailService.sendEnrollmentConfirmationSafely({
     userId,
     candidate: candidateProfile,
     programName: "Corporate Launchpad",
     enrollmentId: enrollment.enrollmentId,
     registrationDate: registrationStartDate,
-    amountPaid: paymentRecord?.amount || 0,
-    totalFee: fee.programFee,
-    remainingAmount: Math.max(
-      0,
-      fee.programFee - (paymentRecord?.amount || 0),
-    ),
+    amountPaid: paidAmount,
+    totalFee: effectiveTotalFee,
+    remainingAmount: Math.max(0, effectiveTotalFee - paidAmount),
   });
   return enrollment;
 };
@@ -522,6 +569,15 @@ const verifyPayment = async (
     );
   }
 
+  // Record coupon redemption once the payment is verified
+  if (payment?.couponCode) {
+    try {
+      await redeemCouponForVerifiedPayment(payment, Payment);
+    } catch (couponErr) {
+      console.error("Failed to record Launchpad coupon redemption:", couponErr?.message);
+    }
+  }
+
   // Auto-create enrollment so candidate appears in admin table immediately
   const candidate = await findCandidateByUserId(userId);
   if (candidate) {
@@ -549,6 +605,7 @@ const verifyPayment = async (
 };
 
 export default {
+  getCorporateLaunchpadFee,
   getPaymentQuote,
   createOrder,
   verifyPayment,

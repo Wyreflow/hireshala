@@ -128,6 +128,27 @@ const paymentSchema = new mongoose.Schema(
       maxlength: 100,
       default: null,
     },
+    couponCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 40,
+      default: null,
+    },
+    discountAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    originalAmount: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+    couponRedeemed: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

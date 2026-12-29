@@ -40,6 +40,7 @@ export const ACCESS_MODULES = [
   ["subscription-management", "Subscription Management"],
   ["manager-management", "Manager Management"],
   ["total-vacancies", "Total Vacancies"],
+  ["coupon-management", "Coupon Management"],
 ].map(([key, label]) => (
   {
     key, label,
