@@ -55,6 +55,7 @@ vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
           <div key={item.id} data-testid={`row-${item.id}`}>
             <span data-testid={`sNo-${item.id}`}>{item.sNo}</span>
             <span data-testid={`uniqueId-${item.id}`}>{item.uniqueId}</span>
+            <span data-testid={`studentId-${item.id}`}>{item.studentId}</span>
             <span data-testid={`name-${item.id}`}>{item.name}</span>
             <span data-testid={`email-${item.id}`}>{item.email}</span>
             <span data-testid={`mobile-${item.id}`}>{item.mobile}</span>
@@ -305,6 +306,44 @@ describe('ContactUsEnquiries Component', () => {
       fireEvent.click(screen.getByTestId('status-change-invalid-btn'));
 
       expect(updateContactUsEnquiryStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('E. Student Unique ID Mapping', () => {
+    it('maps backend studentId for registered students and preserves fallback when absent', async () => {
+      getContactUsEnquiries.mockResolvedValueOnce(
+        mockApiResponse([
+          {
+            _id: 'enq-stu-1',
+            ticketId: '#TK-101',
+            studentId: 'HS2026001',
+            fullName: 'Asha Rao',
+            email: 'asha@example.com',
+          },
+          {
+            _id: 'enq-stu-2',
+            ticketId: '#TK-102',
+            studentId: 'HS2026002',
+            fullName: 'Vikram Nair',
+            email: 'vikram@example.com',
+          },
+          {
+            _id: 'enq-guest-3',
+            ticketId: '#TK-103',
+            studentId: '',
+            fullName: 'Guest User',
+            email: 'guest@example.com',
+          },
+        ])
+      );
+
+      render(<ContactUsEnquiries />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('studentId-enq-stu-1')).toHaveTextContent('HS2026001');
+        expect(screen.getByTestId('studentId-enq-stu-2')).toHaveTextContent('HS2026002');
+        expect(screen.getByTestId('studentId-enq-guest-3')).toHaveTextContent('');
+      });
     });
   });
 });
