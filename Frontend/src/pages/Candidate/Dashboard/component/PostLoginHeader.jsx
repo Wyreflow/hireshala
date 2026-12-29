@@ -111,6 +111,10 @@ export default function PostLoginHeader({
   const studentId = isProfileLoading
     ? "Loading..."
     : profile.studentId || "Unavailable";
+  const initials = isProfileLoading
+    ? ".."
+    : `${candidateFirstName?.charAt(0) || ""}${candidateLastName?.charAt(0) || ""}`.toUpperCase() ||
+      "S";
   const displayUnreadCount = unreadCount > 99 ? "99+" : unreadCount;
 
   return (
@@ -178,29 +182,39 @@ export default function PostLoginHeader({
               aria-expanded={isProfileDropdownOpen}
               aria-haspopup="menu"
               aria-label="User profile menu"
-              className="group relative z-10 flex h-[36px] max-w-[112px] shrink-0 cursor-pointer items-center justify-between gap-1.5 rounded-[10px] border border-[#DBEAFE]/90 bg-white/95 px-2 shadow-[0_2px_8px_rgba(2,18,66,0.14)] transition-all duration-200 hover:border-[#93C5FD] hover:bg-[#F5F8FF] hover:shadow-[0_4px_12px_rgba(2,18,66,0.18)] active:scale-[0.98] sm:h-[42px] sm:max-w-[232px] sm:gap-3 sm:px-3.5 md:h-[46px] md:min-w-[186px] md:max-w-[250px] md:rounded-[12px]"
+              className="group relative z-10 flex h-[38px] max-w-[148px] shrink-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/95 pl-1.5 pr-2 shadow-[0_4px_14px_rgba(2,18,66,0.22)] transition-all duration-200 hover:border-[#93C5FD] hover:bg-white hover:shadow-[0_6px_18px_rgba(2,18,66,0.28)] active:scale-[0.98] sm:h-[44px] sm:max-w-[260px] sm:gap-2.5 sm:pl-2 sm:pr-2.5 md:h-[48px] md:min-w-[210px] md:max-w-[285px]"
             >
-              <div className="flex min-w-0 flex-col justify-center text-left">
-                <span className="truncate text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A] sm:text-[13.5px]">
-                  {fullName}
-                </span>
-                <div className="hidden items-center gap-1.5 sm:mt-0.5 sm:flex">
-                  <span className="truncate text-[11px] font-medium leading-tight text-[#1E40AF]/75">
-                    Student Account
+              <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#003996] to-[#005DF6] text-[11px] font-bold tracking-wide text-white shadow-xs sm:h-8 sm:w-8 sm:text-xs">
+                  {initials}
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-white"
+                  />
+                </div>
+
+                <div className="flex min-w-0 flex-col justify-center text-left">
+                  <span className="truncate text-[12px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A] sm:text-[13.5px]">
+                    {fullName}
                   </span>
-                  <span className="text-[10px] text-slate-300" aria-hidden="true">
-                    &middot;
-                  </span>
-                  <span className="truncate font-mono text-[10.5px] font-medium leading-tight text-slate-500">
-                    {studentId}
-                  </span>
+                  <div className="hidden items-center gap-1.5 sm:mt-0.5 sm:flex">
+                    <span className="truncate text-[10.5px] font-medium leading-tight text-slate-500">
+                      Student Account
+                    </span>
+                    <span className="inline-flex shrink-0 items-center rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-[#003996] border border-blue-200/70">
+                      {studentId}
+                    </span>
+                  </div>
                 </div>
               </div>
-              <ChevronDown
-                size={15}
-                strokeWidth={2.2}
-                className={`shrink-0 text-[#1D4ED8]/70 transition-all duration-200 group-hover:text-[#012C95] ${isProfileDropdownOpen ? "rotate-180 text-[#012C95]" : ""}`}
-              />
+
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500 transition-colors group-hover:bg-blue-50 group-hover:text-[#003996]">
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2.3}
+                  className={`transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180 text-[#003996]" : ""}`}
+                />
+              </span>
             </button>
 
             {isProfileDropdownOpen &&
@@ -232,12 +246,19 @@ export default function PostLoginHeader({
                             : profile.studentId || "Unavailable"}
                         </span>
                       </div>
-                      <p className="mt-1.5 truncate text-[15.5px] font-bold leading-snug text-[#0F172A]">
-                        {fullName}
-                      </p>
-                      <p className="mt-0.5 truncate text-[12.5px] text-slate-500">
-                        {userEmail}
-                      </p>
+                      <div className="mt-2.5 flex items-center gap-2.5 min-w-0">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#003996] to-[#005DF6] text-xs font-bold text-white shadow-xs">
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-[14.5px] font-bold leading-snug text-[#0F172A]">
+                            {fullName}
+                          </p>
+                          <p className="truncate text-[12px] text-slate-500">
+                            {userEmail}
+                          </p>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Menu Items */}
