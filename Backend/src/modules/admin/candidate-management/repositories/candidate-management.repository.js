@@ -127,6 +127,126 @@ const buildSafeDateMatch = (dateFilter = {}) => {
 
 const ANALYTICS_TIMEZONE = "Asia/Kolkata";
 
+const buildAnalyticsLookingForExpr = () => ({
+  $let: {
+    vars: {
+      joinedTypes: {
+        $trim: {
+          input: {
+            $reduce: {
+              input: {
+                $cond: [
+                  { $isArray: "$preferences.preferredJobTypes" },
+                  "$preferences.preferredJobTypes",
+                  {
+                    $cond: [
+                      {
+                        $in: [
+                          { $type: "$preferences.preferredJobTypes" },
+                          ["missing", "null"],
+                        ],
+                      },
+                      [],
+                      ["$preferences.preferredJobTypes"],
+                    ],
+                  },
+                ],
+              },
+              initialValue: "",
+              in: {
+                $concat: [
+                  "$$value",
+                  " ",
+                  {
+                    $toLower: {
+                      $trim: {
+                        input: {
+                          $cond: [
+                            { $in: [{ $type: "$$this" }, ["missing", "null"]] },
+                            "",
+                            { $toString: "$$this" },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+      fallbackText: {
+        $toLower: firstNonEmptyExpr(
+          ["$opportunities", "$preferredProfile", "$whichRoleLookingFor"],
+          "",
+        ),
+      },
+    },
+    in: {
+      $let: {
+        vars: {
+          combined: {
+            $cond: [
+              { $ne: ["$$joinedTypes", ""] },
+              "$$joinedTypes",
+              "$$fallbackText",
+            ],
+          },
+        },
+        in: {
+          $cond: [
+            { $eq: ["$$combined", ""] },
+            "Not Specified",
+            {
+              $let: {
+                vars: {
+                  hasBothWord: {
+                    $regexMatch: { input: "$$combined", regex: "both|\\+" },
+                  },
+                  hasIntern: {
+                    $regexMatch: { input: "$$combined", regex: "intern" },
+                  },
+                  hasJob: {
+                    $regexMatch: {
+                      input: "$$combined",
+                      regex: "(job|full[-\\s]?time|fresher|experienced)",
+                    },
+                  },
+                },
+                in: {
+                  $switch: {
+                    branches: [
+                      {
+                        case: {
+                          $or: [
+                            "$$hasBothWord",
+                            { $and: ["$$hasIntern", "$$hasJob"] },
+                          ],
+                        },
+                        then: "Both",
+                      },
+                      {
+                        case: "$$hasIntern",
+                        then: "Internship",
+                      },
+                      {
+                        case: "$$hasJob",
+                        then: "Job",
+                      },
+                    ],
+                    default: "Other",
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+});
+
 /* STUDENT ANALYTICS (BATCH AGGREGATION FOR INTERACTIVE DASHBOARD) */
 const getStudentAnalytics = async (dateFilter = {}) => {
   const safeDateFilter = buildSafeDateMatch(dateFilter);
@@ -147,6 +267,39 @@ const getStudentAnalytics = async (dateFilter = {}) => {
     {
       $match: {
         "user.isEmailVerified": true,
+      },
+    },
+    {
+      $addFields: {
+        analyticsCurrentState: firstNonEmptyExpr(
+          ["$personal.currentAddress.state", "$currentState"],
+          "Not Specified",
+        ),
+        analyticsBirthplaceState: firstNonEmptyExpr(
+          [
+            "$personal.permanentAddress.address.state",
+            "$birthplaceState",
+            "$personal.currentAddress.state",
+          ],
+          "Not Specified",
+        ),
+        analyticsCollegeState: firstNonEmptyExpr(
+          [
+            "$academics.higherEducation.collegeState",
+            "$collegeState",
+            "$academics.higherEducation.collegeLocation",
+          ],
+          "Not Specified",
+        ),
+        analyticsAcademicYear: firstNonEmptyExpr(
+          ["$academics.higherEducation.currentAcademicYear"],
+          "Not Specified",
+        ),
+        analyticsPassingYear: firstNonEmptyExpr(
+          ["$academics.higherEducation.passingYear"],
+          "Not Specified",
+        ),
+        analyticsLookingFor: buildAnalyticsLookingForExpr(),
       },
     },
     {
@@ -200,12 +353,67 @@ const getStudentAnalytics = async (dateFilter = {}) => {
         stateDistribution: [
           {
             $group: {
-              _id: { $ifNull: ["$personal.currentAddress.state", "Other"] },
+              _id: "$analyticsCurrentState",
               count: { $sum: 1 },
             },
           },
           { $sort: { count: -1 } },
           { $limit: 8 },
+        ],
+        birthplaceStateDistribution: [
+          {
+            $group: {
+              _id: "$analyticsBirthplaceState",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
+          { $limit: 8 },
+        ],
+        collegeStateDistribution: [
+          {
+            $group: {
+              _id: "$analyticsCollegeState",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
+          { $limit: 8 },
+        ],
+        academicYearDistribution: [
+          {
+            $group: {
+              _id: "$analyticsAcademicYear",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
+        ],
+        passingYearDistribution: [
+          {
+            $group: {
+              _id: "$analyticsPassingYear",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ],
+        openToWorkBreakdown: [
+          {
+            $group: {
+              _id: { $eq: [{ $ifNull: ["$preferences.openToWork", true] }, true] },
+              count: { $sum: 1 },
+            },
+          },
+        ],
+        lookingForDistribution: [
+          {
+            $group: {
+              _id: "$analyticsLookingFor",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
         ],
         profileCompletion: [
           {
@@ -308,6 +516,12 @@ const getStudentAnalytics = async (dateFilter = {}) => {
     registrationsByDay: facetResult?.registrationsByDay || [],
     degreeDistribution: facetResult?.degreeDistribution || [],
     stateDistribution: facetResult?.stateDistribution || [],
+    birthplaceStateDistribution: facetResult?.birthplaceStateDistribution || [],
+    collegeStateDistribution: facetResult?.collegeStateDistribution || [],
+    academicYearDistribution: facetResult?.academicYearDistribution || [],
+    passingYearDistribution: facetResult?.passingYearDistribution || [],
+    openToWorkBreakdown: facetResult?.openToWorkBreakdown || [],
+    lookingForDistribution: facetResult?.lookingForDistribution || [],
     profileCompletion: facetResult?.profileCompletion || [],
     experienceBreakdown: facetResult?.experienceBreakdown || [],
   };
