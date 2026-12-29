@@ -57,7 +57,7 @@ export const formatCouponDiscount = (voucher) => {
   return `₹${value.toLocaleString("en-IN")}`;
 };
 
-export const generateVoucherCode = (existingCodes = []) => {
+export const generateVoucherCode = (existingCodes = [], prefix = "HS") => {
   const codeSet = new Set(existingCodes.map((c) => String(c || "").toUpperCase()));
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   for (let attempt = 0; attempt < 25; attempt += 1) {
@@ -65,12 +65,12 @@ export const generateVoucherCode = (existingCodes = []) => {
     for (let i = 0; i < 7; i += 1) {
       suffix += chars[Math.floor(Math.random() * chars.length)];
     }
-    const candidate = `HS${suffix}`;
+    const candidate = `${prefix}${suffix}`;
     if (!codeSet.has(candidate)) {
       return candidate;
     }
   }
-  return `HS${Date.now().toString(36).toUpperCase().slice(-7)}`;
+  return `${prefix}${Date.now().toString(36).toUpperCase().slice(-7)}`;
 };
 
 export const buildCouponCsvRows = (vouchers = []) =>
