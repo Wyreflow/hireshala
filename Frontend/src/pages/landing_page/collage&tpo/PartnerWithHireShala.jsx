@@ -348,6 +348,15 @@ const StateSelect = ({ value, onChange }) => {
    MAIN COMPONENT
 ========================================================= */
 
+function LimitNotice({ value, limit }) {
+  if ((value || "").length < limit) return null;
+  return (
+    <p className="mt-1 text-xs font-medium text-red-600">
+      You have reached the {limit}-character limit.
+    </p>
+  );
+}
+
 export default function PartnerWithHireshalaForm({
   onSubmitted,
   isSubmitted: controlledIsSubmitted,
@@ -419,6 +428,7 @@ export default function PartnerWithHireshalaForm({
     control,
     name: ["state", "courses", "requirements", "additionalRequirements"],
   });
+  const watchedFields = useWatch({ control });
   const selectedState = watchedState || "";
   const selectedCourses = watchedCourses || [];
   const selectedRequirements = watchedRequirements || [];
@@ -597,6 +607,7 @@ export default function PartnerWithHireshalaForm({
 
                   <input
                     type="text"
+                    maxLength={150}
                     placeholder="e.g. Indian Institute of Technology"
                     {...register("collegeName")}
                     className={`${inputBase} ${errors.collegeName
@@ -608,6 +619,7 @@ export default function PartnerWithHireshalaForm({
                   <FieldError
                     message={errors.collegeName?.message}
                   />
+                  <LimitNotice value={watchedFields?.collegeName} limit={150} />
                 </div>
 
                 {/* State */}
@@ -641,6 +653,7 @@ export default function PartnerWithHireshalaForm({
 
                   <input
                     type="text"
+                    maxLength={50}
                     placeholder="e.g. Bhopal"
                     {...register("city", {
                       onChange: (event) => {
@@ -660,6 +673,7 @@ export default function PartnerWithHireshalaForm({
                   <FieldError
                     message={errors.city?.message}
                   />
+                  <LimitNotice value={watchedFields?.city} limit={50} />
                 </div>
 
                 {/* Courses Offered */}
@@ -704,6 +718,7 @@ export default function PartnerWithHireshalaForm({
                       <FieldError
                         message={errors.otherCourse?.message}
                       />
+                      <LimitNotice value={watchedFields?.otherCourse} limit={100} />
                     </div>
                   )}
                 </div>
@@ -717,6 +732,7 @@ export default function PartnerWithHireshalaForm({
 
                   <input
                     type="email"
+                    maxLength={100}
                     placeholder="info@college.edu"
                     {...register("collegeEmail")}
                     className={`${inputBase} ${errors.collegeEmail
@@ -728,6 +744,7 @@ export default function PartnerWithHireshalaForm({
                   <FieldError
                     message={errors.collegeEmail?.message}
                   />
+                  <LimitNotice value={watchedFields?.collegeEmail} limit={100} />
                 </div>
 
                 {/* College Contact */}
@@ -764,6 +781,7 @@ export default function PartnerWithHireshalaForm({
                       errors.collegeContactNumber?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.collegeContactNumber} limit={10} />
                 </div>
               </div>
             </section>
@@ -788,6 +806,7 @@ export default function PartnerWithHireshalaForm({
 
                   <input
                     type="text"
+                    maxLength={100}
                     placeholder="e.g. Rajesh Kumar"
                     {...register("tpoName", {
                       onChange: (event) => {
@@ -807,6 +826,7 @@ export default function PartnerWithHireshalaForm({
                   <FieldError
                     message={errors.tpoName?.message}
                   />
+                  <LimitNotice value={watchedFields?.tpoName} limit={100} />
                 </div>
 
                 {/* TPO Email */}
@@ -818,6 +838,7 @@ export default function PartnerWithHireshalaForm({
 
                   <input
                     type="email"
+                    maxLength={100}
                     placeholder="tpo@college.edu"
                     {...register("tpoEmail")}
                     className={`${inputBase} ${errors.tpoEmail
@@ -829,6 +850,7 @@ export default function PartnerWithHireshalaForm({
                   <FieldError
                     message={errors.tpoEmail?.message}
                   />
+                  <LimitNotice value={watchedFields?.tpoEmail} limit={100} />
                 </div>
 
                 {/* TPO Contact */}
@@ -862,6 +884,7 @@ export default function PartnerWithHireshalaForm({
                       errors.tpoContactNumber?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.tpoContactNumber} limit={10} />
                 </div>
               </div>
             </section>
@@ -886,6 +909,7 @@ export default function PartnerWithHireshalaForm({
 
                   <input
                     type="text"
+                    maxLength={100}
                     placeholder="e.g. Anita Sharma"
                     {...register("coordinatorName", {
                       onChange: (event) => {
@@ -905,6 +929,7 @@ export default function PartnerWithHireshalaForm({
                   <FieldError
                     message={errors.coordinatorName?.message}
                   />
+                  <LimitNotice value={watchedFields?.coordinatorName} limit={100} />
                 </div>
 
                 {/* Coordinator Email */}
@@ -916,6 +941,7 @@ export default function PartnerWithHireshalaForm({
 
                   <input
                     type="email"
+                    maxLength={100}
                     placeholder="coordinator@college.edu"
                     {...register("coordinatorEmail")}
                     className={`${inputBase} ${errors.coordinatorEmail
@@ -929,6 +955,7 @@ export default function PartnerWithHireshalaForm({
                       errors.coordinatorEmail?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.coordinatorEmail} limit={100} />
                 </div>
 
                 {/* Coordinator Contact */}
@@ -966,6 +993,7 @@ export default function PartnerWithHireshalaForm({
                         ?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.coordinatorContactNumber} limit={10} />
                 </div>
               </div>
             </section>
@@ -1012,6 +1040,7 @@ export default function PartnerWithHireshalaForm({
                         ?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.studentsPlacementYear} limit={6} />
                 </div>
 
                 {/* Internship */}
@@ -1044,6 +1073,7 @@ export default function PartnerWithHireshalaForm({
                       errors.studentsInternship?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.studentsInternship} limit={6} />
                 </div>
               </div>
             </section>
@@ -1126,6 +1156,7 @@ export default function PartnerWithHireshalaForm({
                     errors.additionalRequirements?.message
                   }
                 />
+                <LimitNotice value={additionalRequirements} limit={500} />
               </div>
             </section>
 
