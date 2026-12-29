@@ -1,4 +1,4 @@
-import { Download, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, Download, Mail, MailOpen, RefreshCw, Trash2, Users } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 
 const STATUS_BADGE_MAP = {
@@ -76,21 +76,29 @@ export default function EmailTrackingTab({
       label: "Total recipients",
       value: stats.totalRecipients ?? 0,
       sub: "In selected campaign",
+      icon: Users,
+      tone: "bg-[#EFF5FF] text-[#165DF5] border-[#BFDBFE]/80",
     },
     {
       label: "Opened",
       value: stats.opened ?? 0,
       sub: "Unique recorded opens",
+      icon: MailOpen,
+      tone: "bg-emerald-50 text-emerald-600 border-emerald-200/80",
     },
     {
       label: "Not opened",
       value: stats.notOpened ?? 0,
       sub: "Delivered, no recorded open",
+      icon: Mail,
+      tone: "bg-amber-50 text-amber-600 border-amber-200/80",
     },
     {
       label: "Bounced / failed",
       value: stats.bounced ?? 0,
       sub: "Not delivered",
+      icon: AlertCircle,
+      tone: "bg-rose-50 text-rose-600 border-rose-200/80",
     },
   ];
 
@@ -98,24 +106,34 @@ export default function EmailTrackingTab({
     <div className="space-y-5">
       {/* 4 STAT CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((card) => (
-          <div
-            key={card.label}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
-          >
-            <span className="block text-xs text-slate-500">{card.label}</span>
-            <span className="mt-1.5 block text-2xl font-bold text-slate-900 tabular-nums">
-              {Number(card.value).toLocaleString("en-IN")}
-            </span>
-            <span className="mt-1 block text-[11px] text-slate-400">
-              {card.sub}
-            </span>
-          </div>
-        ))}
+        {statCards.map((card) => {
+          const IconComp = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs flex items-start justify-between gap-3"
+            >
+              <div>
+                <span className="block text-xs font-medium text-slate-500">{card.label}</span>
+                <span className="mt-1.5 block text-2xl font-bold text-slate-900 tabular-nums">
+                  {Number(card.value).toLocaleString("en-IN")}
+                </span>
+                <span className="mt-1 block text-[11px] text-slate-400">
+                  {card.sub}
+                </span>
+              </div>
+              <span
+                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${card.tone}`}
+              >
+                <IconComp className="w-4 h-4" />
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       {/* RECIPIENT ACTIVITY TABLE */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+      <section className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-[15px] font-bold text-slate-900">

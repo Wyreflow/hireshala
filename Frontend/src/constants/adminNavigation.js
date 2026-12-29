@@ -313,6 +313,17 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         matchPaths: ["/admin/security-logs", "/admin/security"],
       },
       {
+        id: "security_logs_cleared",
+        permissionId: "security_logs",
+        name: "Cleared Logs Archive",
+        path: "/admin/security-logs-cleared",
+        matchPaths: [
+          "/admin/security-logs-cleared",
+          "/admin/security-logs/cleared",
+          "/admin/security/cleared",
+        ],
+      },
+      {
         id: "bulk_emails",
         name: "Bulk Emails",
         path: "/admin/bulk-emails",
