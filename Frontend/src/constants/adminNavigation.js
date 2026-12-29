@@ -7,6 +7,7 @@ import {
   IdCard,
   Home,
   Settings,
+  TicketPercent,
 } from "lucide-react";
 
 export const ADMIN_DASHBOARD_NAV = {
@@ -317,6 +318,19 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         name: "Bulk Emails",
         path: "/admin/bulk-emails",
         matchPaths: ["/admin/bulk-emails"],
+      },
+    ],
+  },
+  {
+    id: "coupon-management",
+    name: "Coupon Management",
+    icon: TicketPercent,
+    items: [
+      {
+        id: "coupon_and_voucher",
+        name: "Coupon & Voucher",
+        path: "/admin/coupon-and-voucher",
+        matchPaths: ["/admin/coupon-and-voucher", "/admin/coupons"],
       },
     ],
   },

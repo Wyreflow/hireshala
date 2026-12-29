@@ -32,6 +32,7 @@ const RecruiterEnquiries = lazy(() => import("../pages/admin/RecruiterEnquiries/
 const PartnerCompanies = lazy(() => import("../pages/admin/PartnerCompanies/PartnerCompanies"));
 const PaymentManagement = lazy(() => import("../pages/admin/PaymentManagement/PaymentManagement"));
 const PricingManagement = lazy(() => import("../pages/admin/PricingManagement/PricingManagement"));
+const CouponVoucher = lazy(() => import("../pages/admin/CouponVoucher/CouponVoucher"));
 const SubAdminManagement = lazy(() => import("../pages/admin/SubAdminManagement/SubAdminManagement"));
 const SecurityLogs = lazy(() => import("../pages/admin/SecurityLogs/SecurityLogs"));
 const BulkEmail = lazy(() => import("../pages/admin/BulkEmail/BulkEmail"));
@@ -83,6 +84,7 @@ const ADMIN_ROUTES = [
   { path: "partner-companies", Component: PartnerCompanies },
   { path: "payment-management", Component: PaymentManagement },
   { path: "pricing-management", Component: PricingManagement },
+  { path: "coupon-and-voucher", Component: CouponVoucher },
   { path: "sub-admin-management", Component: SubAdminManagement },
   { path: "security-logs", Component: SecurityLogs },
   { path: "security", Component: SecurityLogs },
@@ -99,6 +101,7 @@ const ADMIN_REDIRECTS = [
   { from: "recruiter-enquiry", to: "/admin/recruiter-enquiries" },
   { from: "hr-manager", to: "/premium-job-manager" },
   { from: "total-sub-admin", to: "/admin/sub-admin-management" },
+  { from: "coupons", to: "/admin/coupon-and-voucher" },
 ];
 
 const AdminRouter = () => {

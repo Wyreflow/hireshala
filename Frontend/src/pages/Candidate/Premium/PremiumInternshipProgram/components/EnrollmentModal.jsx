@@ -17,11 +17,15 @@ import {
 } from "../../../../../hooks/usePurchaseProfileGate";
 import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
-import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
+import {
+  formatProgramCurrency,
+  getInternshipPricingView,
+} from "../../../../../utils/internshipPricing";
 import {
   DiscountPercentBadge,
   OfferCountdownBadge,
 } from "../../../../../components/InternshipDiscountBadges";
+import CouponApplyBox from "../../../../../components/CouponApplyBox";
 
 const CANDIDATE_TYPES = [
   "Student",
@@ -100,6 +104,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
 
   const [form, setForm] = useState({
     fullName: null,
@@ -137,6 +142,10 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     discountPctLabel,
     offerDaysLabel,
   } = getInternshipPricingView(programData, "—");
+
+  const effectivePayableText = appliedCoupon
+    ? formatProgramCurrency(appliedCoupon.finalAmount)
+    : formattedPrice;
 
   const programName = programData?.name || "Premium Internship Program";
 
@@ -189,6 +198,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         joiningAvailability :form.joiningAvailability,
         candidateType: form.candidateType,
         agreed: form.agreed,
+        couponCode: appliedCoupon?.code || undefined,
       });
       const order = paymentResp?.data?.data || paymentResp?.data;
 
@@ -257,6 +267,14 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     } catch (error) {
       setIsSubmitting(false);
       if (handleProfileGateError(error)) {
+        return;
+      }
+      if (String(error?.response?.data?.code || "").startsWith("COUPON_")) {
+        setAppliedCoupon(null);
+        toast.error(
+          error?.response?.data?.message ||
+            "Your coupon or voucher is no longer valid."
+        );
         return;
       }
       if ([400, 422].includes(Number(error?.response?.status))) {
@@ -624,15 +642,26 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <span className="text-[25px] font-extrabold text-[#1e40af]">
-                {formattedPrice}
+                {effectivePayableText}
               </span>
-              {formattedActualPrice && (
+              {(appliedCoupon ? formattedPrice : formattedActualPrice) && (
                 <span className="text-[14px] font-semibold text-slate-400 line-through">
-                  {formattedActualPrice}
+                  {appliedCoupon ? formattedPrice : formattedActualPrice}
                 </span>
               )}
               <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
+          </div>
+
+          <div className="mt-3 pt-3 border-t border-[#dbeafe]">
+            <CouponApplyBox
+              program="Internship Program"
+              appliedCoupon={appliedCoupon}
+              onApply={setAppliedCoupon}
+              onRemove={() => setAppliedCoupon(null)}
+              disabled={isSubmitting}
+              accentColor="#2563eb"
+            />
           </div>
 
           <div className="mt-[13px] pt-[12px] border-t border-[#dbeafe] text-[#334155] text-[12px] leading-[1.6]">
@@ -656,7 +685,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             I agree to the Internship Program{" "}
             <b className="text-[#172033]">Terms &amp; Conditions</b> and
             understand the{" "}
-            <b className="text-[#172033]">{formattedPrice}</b> program service
+            <b className="text-[#172033]">{effectivePayableText}</b> program service
             charge and {selectionTimeline}-Day Selection Guarantee, including its
             applicable conditions.
           </span>
@@ -685,7 +714,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               </>
             ) : (
               <>
-                Proceed to Pay {formattedPrice}
+                Proceed to Pay {effectivePayableText}
                 <ArrowRight size={16} />
               </>
             )}
@@ -704,7 +733,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
           setShowPaymentConfirm(false);
           setActiveOrder(null);
         }}
-        formattedAmount={formattedPrice}
+        formattedAmount={effectivePayableText}
         title={programName}
         subtitle="HireShala Internship Program"
         onConfirmPayment={handleConfirmPaymentYes}
