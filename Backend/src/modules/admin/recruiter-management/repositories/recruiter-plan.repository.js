@@ -9,7 +9,7 @@ import {
   formatDateReadable,
   toIsoDateString,
 } from "../../../recruiter/helper/recruiterPlan.helper.js";
-import { buildPrefixedId } from "../../../auth/utils/student-id.util.js";
+import { resolveCanonicalRecruiterId } from "../../../recruiter/helper/recruiterId.helper.js";
 
 /**
  * Count deleted free opportunities for a recruiter within the current month.
@@ -38,7 +38,7 @@ function getDeletedThisMonthCount(recruiter, now) {
  * Format a short, readable Unique ID from a Recruiter document.
  */
 export function buildUniqueId(rec) {
-  return rec.recruiterUniqueId || buildPrefixedId(rec._id, "HSR");
+  return resolveCanonicalRecruiterId(rec);
 }
 
 export const matchesRecruiterPlanSearch = (values, search) => {

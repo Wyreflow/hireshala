@@ -7,7 +7,7 @@ import { deleteAdminInternshipService } from "../internship-list/services/intern
 import Application from "../../application/models/application.model.js";
 import Interview from "../../interview/models/interview.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
-import { sanitizeIdNumberForDisplay } from "../../recruiter/helper/governmentId.helper.js";
+import { resolveCanonicalRecruiterId } from "../../recruiter/helper/recruiterId.helper.js";
 import { buildSafeRegex } from "../../../utils/regex.util.js";
 import {
   buildPremiumOpportunityIdMap,
@@ -55,32 +55,8 @@ export const buildPremiumOpportunityMongoFilter = (managedRecruiterIds = []) => 
 const canUseLivePremiumFilter = () =>
   mongoose.connection?.readyState === 1 && !Job.find?.mock && !Internship.find?.mock;
 
-const recruiterDisplayId = (recruiter) => {
-  const safeIdNumber = sanitizeIdNumberForDisplay(
-    recruiter?.governmentIdType || recruiter?.idProofType,
-    recruiter?.idNumber,
-  );
-  const candidates = [
-    recruiter?.recruiterUniqueId,
-    recruiter?.managedHiringHrId,
-    recruiter?.employeeId,
-    safeIdNumber,
-  ];
-  const validId = candidates.find(
-    (val) => typeof val === "string" && val.trim() !== "" && !val.includes("@")
-  );
-  if (validId) return validId.trim();
-
-  const rawId = String(recruiter?._id || "");
-  if (!rawId) return "";
-  if (
-    recruiter?.isManagedHiringHr === true ||
-    recruiter?.isAdminManaged === true
-  ) {
-    return `HR-${rawId.slice(-4).toUpperCase()}`;
-  }
-  return rawId;
-};
+const recruiterDisplayId = (recruiter) =>
+  resolveCanonicalRecruiterId(recruiter);
 
 const formatDate = (date) => {
   if (!date) return "";
