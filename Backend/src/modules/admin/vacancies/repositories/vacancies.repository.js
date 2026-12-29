@@ -5,6 +5,7 @@ import Internship, {
 } from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import { sanitizeIdNumberForDisplay } from "../../../recruiter/helper/governmentId.helper.js";
+import { resolveCanonicalRecruiterId } from "../../../recruiter/helper/recruiterId.helper.js";
 
 const buildJobVacancyMatch = (now = new Date()) => ({
   status: JOB_STATUS.PUBLISHED,
@@ -232,10 +233,7 @@ const buildRecruiterCompanyFields = (doc, locationText) => {
     recruiter.governmentIdType || recruiter.idProofType,
     recruiter.idNumber,
   );
-  const recruiterId =
-    recruiter.recruiterUniqueId ||
-    recruiter.managedHiringHrId ||
-    (recruiter._id ? String(recruiter._id) : "-");
+  const recruiterId = resolveCanonicalRecruiterId(recruiter, { fallback: "-" });
 
   return {
     companyName,
