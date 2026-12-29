@@ -66,6 +66,12 @@ googleId: {
         default: true,
     },
 
+    blockReason: {
+        type: String,
+        trim: true,
+        default: "",
+    },
+
     lastLogin: {
         type: Date,
         default: null,

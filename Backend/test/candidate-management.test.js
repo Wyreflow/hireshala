@@ -457,7 +457,6 @@ test("candidateManagementService.toggleStudentStatus toggles active state and ha
     assert.strictEqual(result.status, "Active");
   } finally {
     Candidate.findById = originalFindById;
-    Candidate.findOne = originalFindOne;
     User.findById = originalUserFindById;
   }
 });
@@ -3034,5 +3033,117 @@ test("Total Experience filter supports Student, Fresher, Experienced (without fl
     Candidate.aggregate = originalAggregate;
     candidateManagementService.getStudents = originalServiceGetStudents;
     candidateManagementService.getStudentsForExport = originalServiceExport;
+  }
+});
+
+test("candidateManagementRepository computes resolvedWorkExperienceType in a separate $addFields stage after savedWorkExperienceRaw", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{ data: [], totalCount: [{ count: 0 }] }];
+    };
+
+    await candidateManagementRepository.getStudents({ totalExp: "Experienced" }, { page: 1, limit: 10 });
+    assert.ok(Array.isArray(capturedPipeline));
+
+    const savedStageIdx = capturedPipeline.findIndex(
+      (stage) => stage.$addFields && "savedWorkExperienceRaw" in stage.$addFields
+    );
+    const resolvedStageIdx = capturedPipeline.findIndex(
+      (stage) => stage.$addFields && "resolvedWorkExperienceType" in stage.$addFields
+    );
+    assert.ok(savedStageIdx >= 0, "Expected savedWorkExperienceRaw $addFields stage");
+    assert.ok(resolvedStageIdx > savedStageIdx, "resolvedWorkExperienceType must be in a subsequent $addFields stage");
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
+
+test("candidateManagementRepository.getStudentAnalytics experienceBreakdown checks fullTime/internship/workExperienceType/duration fields", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{ experienceBreakdown: [{ _id: true, count: 4 }, { _id: false, count: 10 }] }];
+    };
+
+    const result = await candidateManagementRepository.getStudentAnalytics({});
+    assert.deepStrictEqual(result.experienceBreakdown, [
+      { _id: true, count: 4 },
+      { _id: false, count: 10 },
+    ]);
+
+    const facetStage = capturedPipeline.find((stage) => stage.$facet);
+    const expGroupId = facetStage?.$facet?.experienceBreakdown?.[0]?.$group?._id;
+    assert.ok(Array.isArray(expGroupId?.$or), "Expected $or expression in experienceBreakdown $group._id");
+    const serialized = JSON.stringify(expGroupId);
+    assert.ok(serialized.includes("experience.hasFullTimeExperience"));
+    assert.ok(serialized.includes("experience.hasInternshipExperience"));
+    assert.ok(serialized.includes("experience.workExperienceType"));
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
+
+test("toggleStudentStatus persists blockReason and throwDisabledAccountError includes it on login", async () => {
+  const { throwDisabledAccountError } = await import("../src/modules/auth/services/login.service.js");
+  const Recruiter = (await import("../src/modules/recruiter/models/recruiter.model.js")).default;
+  const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
+  const originalUserFindById = User.findById;
+  const originalRecruiterFindOne = Recruiter.findOne;
+
+  const candidateObjectId = new mongoose.Types.ObjectId();
+  const userDoc = {
+    _id: new mongoose.Types.ObjectId(),
+    email: "blocked@example.com",
+    isActive: true,
+    blockReason: "",
+    save: async function () {
+      return this;
+    },
+  };
+
+  try {
+    const mockCandidateQuery = () => ({
+      select: async () => ({
+        _id: candidateObjectId,
+        userId: userDoc._id,
+        firstName: "Blocked",
+        lastName: "Student",
+      }),
+    });
+    Candidate.findById = mockCandidateQuery;
+    Candidate.findOne = mockCandidateQuery;
+    User.findById = async () => userDoc;
+    Recruiter.findOne = () => ({ select: () => ({ lean: async () => null }) });
+
+    const blocked = await candidateManagementService.toggleStudentStatus(candidateObjectId.toString(), {
+      isBlocked: true,
+      reason: "  Spam applications  ",
+    });
+    assert.strictEqual(blocked.isBlocked, true);
+    assert.strictEqual(userDoc.blockReason, "Spam applications");
+
+    await assert.rejects(
+      () => throwDisabledAccountError(userDoc),
+      (err) =>
+        err.statusCode === 403 &&
+        err.message === "Your account has been disabled. Reason: Spam applications"
+    );
+
+    const unblocked = await candidateManagementService.toggleStudentStatus(candidateObjectId.toString(), {
+      isBlocked: false,
+    });
+    assert.strictEqual(unblocked.isBlocked, false);
+    assert.strictEqual(userDoc.blockReason, "");
+  } finally {
+    Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
+    User.findById = originalUserFindById;
+    Recruiter.findOne = originalRecruiterFindOne;
   }
 });
