@@ -278,3 +278,22 @@ export const resolveOpportunityRecruiterEmail = (
       recruiter?.personalEmail ||
       ""
   ).trim();
+
+export const formatLocation = (location) => {
+  if (!location) return 'Remote';
+
+  const rawLocation =
+    typeof location === 'object'
+      ? [location.city, location.state].filter(Boolean).join(', ')
+      : String(location);
+
+  const [city, state] = rawLocation
+    .split(/[,/]/)
+    .map(value => value.trim());
+
+  if (!city) return 'Remote';
+
+  return city.toLowerCase() === state?.toLowerCase()
+    ? city
+    : [city, state].filter(Boolean).join(', ');
+};
