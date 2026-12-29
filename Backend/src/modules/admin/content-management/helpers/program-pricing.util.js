@@ -66,6 +66,7 @@ export const formatPublicProgramPricing = (program, now = new Date()) => {
 
   return {
     ...program,
+    couponCelebrationEnabled: program.couponCelebrationEnabled !== false,
     price: resolved.effectivePrice,
     actualPrice: resolved.actualPrice,
     discountedPrice: resolved.discountedPrice,
