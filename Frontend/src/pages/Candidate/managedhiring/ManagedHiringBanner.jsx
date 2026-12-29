@@ -13,7 +13,7 @@ const ManagedHiring = () => {
 
   const supportFeatures = [
     {
-      text: "100% Interview Support",
+      text: "100% Interview Guarantee",
       icon: BadgeCheck,
     },
     {
@@ -21,7 +21,7 @@ const ManagedHiring = () => {
       icon: FileCheck2,
     },
     {
-      text: "Joining Support",
+      text: "Joining Assistance",
       icon: UserRound,
     },
   ];
@@ -66,10 +66,10 @@ const ManagedHiring = () => {
             HEADING
         ========================= */}
           <h1 className="max-w-4xl text-[26px] font-bold leading-[1.15] tracking-[-0.025em] text-white sm:text-[40px] lg:text-[50px]">
-            Exclusive Opportunities.
+            Exclusive Jobs.
             <br />
             <span className="text-[#38BDF8] sm:text-[#22D3EE]">
-              Dedicated Hiring Support.
+              End-to-End Hiring Management
             </span>
           </h1>
 
@@ -77,7 +77,7 @@ const ManagedHiring = () => {
             DESCRIPTION
         ========================= */}
           <p className="mt-3 max-w-2xl text-[13px] font-medium leading-6 text-blue-50 sm:mt-4 sm:text-[16px]">
-            Managed directly by Hireshala, with support from application to joining.
+            Hireshala Manages the complete recruitment process for partner companies - from application to selection and joining
           </p>
 
           {/* =========================
