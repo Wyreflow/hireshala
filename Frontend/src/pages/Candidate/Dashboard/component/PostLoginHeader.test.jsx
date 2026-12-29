@@ -123,6 +123,13 @@ describe("PostLoginHeader", () => {
 
   /* ── Sidebar toggle ── */
 
+  it("keeps the hamburger navigation button visible below lg for mobile and tablet views", async () => {
+    await renderHeader();
+    const toggleBtn = screen.getByRole("button", { name: "Toggle Navigation Menu" });
+    expect(toggleBtn).toHaveClass("lg:hidden");
+    expect(toggleBtn).not.toHaveClass("md:hidden");
+  });
+
   it("calls onToggle when provided", async () => {
     const onToggle = vi.fn();
     const user = userEvent.setup();
