@@ -27,6 +27,8 @@ const sampleJobs = [
       _id: "rec-1",
       firstName: "Asha",
       lastName: "Verma",
+      isManagedHiringHr: true,
+      recruiterUniqueId: "HSR39A5C9",
       managedHiringHrId: "HR-101",
       contactNumber: "9876543210",
       companyEmail: "asha@acme.com",
@@ -200,6 +202,8 @@ test("assigns sequential HSPO1, HSPO2, HSPO3 IDs and returns full All stats", as
   assert.equal(result.stats.active, 2);
   assert.equal(result.stats.inactive, 1);
   assert.equal(result.stats.totalApplications, 8);
+  const ashaOpp = result.opportunities.find((o) => o.recruiterName === "Asha Verma");
+  assert.equal(ashaOpp.recruiterId, "HR-101");
 });
 
 test("Jobs tab returns only premium jobs and job-specific KPI stats", async () => {
