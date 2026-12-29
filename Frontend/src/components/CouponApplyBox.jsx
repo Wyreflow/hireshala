@@ -66,7 +66,9 @@ export default function CouponApplyBox({
                 {appliedCoupon.code}
               </span>
               <span className="text-[11px] font-semibold text-emerald-700">
-                applied ({formatProgramCurrency(appliedCoupon.discountAmount)} {discountScopeLabel})
+                {Number(appliedCoupon.discountAmount || 0) > 0
+                  ? `applied (${formatProgramCurrency(appliedCoupon.discountAmount)} ${discountScopeLabel})`
+                  : "referral code applied"}
               </span>
             </div>
             {appliedCoupon.name && (

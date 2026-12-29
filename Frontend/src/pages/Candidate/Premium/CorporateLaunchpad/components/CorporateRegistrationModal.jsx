@@ -717,7 +717,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                 </strong>
               </div>
 
-              {appliedCoupon && (
+              {appliedCoupon && Number(appliedCoupon.discountAmount || 0) > 0 && (
                 <div className="flex items-center justify-between gap-3 text-emerald-700 font-medium">
                   <span>Coupon Discount ({appliedCoupon.code})</span>
                   <strong>
@@ -734,7 +734,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                   </p>
                 </div>
                 <span className="inline-flex items-baseline gap-2">
-                  {appliedCoupon && (
+                  {appliedCoupon && Number(appliedCoupon.discountAmount || 0) > 0 && (
                     <span className="text-xs font-medium text-slate-400 line-through">
                       {formattedRemaining}
                     </span>
