@@ -158,6 +158,13 @@ const paymentSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    referralCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 40,
+      default: null,
+    },
   },
   {
     timestamps: true,
