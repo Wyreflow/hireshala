@@ -20,6 +20,15 @@ const findStudentIdsByEmails = async (emails = []) => {
     .lean();
 };
 
+const findStudentIdsByUserIds = async (userIds = []) => {
+  const uniqueIds = [...new Set(userIds.filter(Boolean).map((id) => String(id)))];
+  if (!uniqueIds.length) return [];
+
+  return User.find({ _id: { $in: uniqueIds } })
+    .select("_id studentId")
+    .lean();
+};
+
 const populatePremiumApplicationCandidate = (query) =>
   query.populate({
     path: "candidateId",
@@ -170,7 +179,7 @@ const findEnquiries = async (
       )
     : PremiumEnquiry.find(filter)
         .select(
-          "ticketId enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
+          "userId ticketId enquiryId fullName email whatsappNumber supportSubject querySummary messageDescription status createdAt updatedAt resolvedAt"
         )
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -329,6 +338,7 @@ const updateLaunchpadHelpEnquiryStatus = async (id, status) => {
 
 export default {
   findStudentIdsByEmails,
+  findStudentIdsByUserIds,
   findPremiumApplications,
   findPremiumApplicationById,
   updatePremiumApplicationReviewStatus,

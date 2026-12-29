@@ -127,10 +127,13 @@ const ALLOWED_NEED_HELP_FIELDS = [
 
 const createNeedHelpRequest = asyncHandler(async (req, res) => {
   const sanitizedBody = pickAllowedFields(req.body, ALLOWED_NEED_HELP_FIELDS);
-  const needHelpRequest = await premiumEnquiryService.createNeedHelpRequest({
-    ...sanitizedBody,
-    program: sanitizedBody.program ?? req.query.program,
-  });
+  const needHelpRequest = await premiumEnquiryService.createNeedHelpRequest(
+    {
+      ...sanitizedBody,
+      program: sanitizedBody.program ?? req.query.program,
+    },
+    req.user || null
+  );
   return res.status(201).json(
     new ApiResponse(
       201,
