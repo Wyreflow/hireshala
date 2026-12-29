@@ -91,6 +91,9 @@ export const UserTableRow = memo(function UserTableRow({
       <td className="px-3 py-2.5 text-center whitespace-nowrap font-normal text-slate-500">
         {user.passingYear}
       </td>
+      <td className="px-3 py-2.5 text-center whitespace-nowrap font-normal text-slate-500">
+        {user.currentAcademicYear || "N/A"}
+      </td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">{user.currentState}</td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">{user.currentCity}</td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">{user.birthplaceState}</td>
@@ -292,6 +295,7 @@ const UserManagementTable = memo(function UserManagementTable({
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Mobile No</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Gender</th>
                 <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Passing Year</th>
+                <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Current Academic Year</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Current State</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Current City</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Birthplace State</th>
@@ -315,7 +319,7 @@ const UserManagementTable = memo(function UserManagementTable({
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={25} className="py-12 text-center text-slate-400">
+                  <td colSpan={26} className="py-12 text-center text-slate-400">
                     <div className="inline-flex items-center gap-2 text-sm">
                       <div className="w-4 h-4 border-2 border-[#0A58D0] border-t-transparent rounded-full animate-spin" />
                       <span>Loading registered users...</span>
@@ -324,13 +328,13 @@ const UserManagementTable = memo(function UserManagementTable({
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={25} className="py-12 text-center text-rose-600 text-sm">
+                  <td colSpan={26} className="py-12 text-center text-rose-600 text-sm">
                     <div role="alert">{error}</div>
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={25} className="py-12 text-center text-slate-400 text-sm">
+                  <td colSpan={26} className="py-12 text-center text-slate-400 text-sm">
                     No users found matching your selected filters.
                   </td>
                 </tr>
