@@ -38,10 +38,15 @@ export const throwDisabledAccountError = async (user) => {
   if (accessMessage === RECRUITER_DELETED_MESSAGE) {
     throw new ApiError(403, RECRUITER_DELETED_MESSAGE, ACCOUNT_DELETED_CODE);
   }
-  // A recruiter closed by an admin is told why; anyone else gets the plain message.
+  const blockReason =
+    typeof user?.blockReason === "string" ? user.blockReason.trim() : "";
+  const defaultDisabledMessage = blockReason
+    ? `Your account has been disabled. Reason: ${blockReason}`
+    : "Account is disabled";
+  // A recruiter closed by an admin or a blocked student with a reason is told why.
   throw new ApiError(
     403,
-    accessMessage || "Account is disabled",
+    accessMessage || defaultDisabledMessage,
     accessMessage ? undefined : "ACCOUNT_DISABLED",
   );
 };

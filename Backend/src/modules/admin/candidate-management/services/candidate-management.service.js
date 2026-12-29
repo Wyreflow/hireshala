@@ -681,6 +681,9 @@ const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {})
     user.isActive = !user.isActive;
   }
 
+  const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+  user.blockReason = user.isActive ? "" : trimmedReason;
+
   await user.save();
 
   return {
@@ -693,7 +696,7 @@ const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {})
     isActive: user.isActive,
     isBlocked: !user.isActive,
     status: user.isActive ? "Active" : "Blocked",
-    reason,
+    reason: user.blockReason,
   };
 };
 

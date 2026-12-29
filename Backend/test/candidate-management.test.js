@@ -457,7 +457,6 @@ test("candidateManagementService.toggleStudentStatus toggles active state and ha
     assert.strictEqual(result.status, "Active");
   } finally {
     Candidate.findById = originalFindById;
-    Candidate.findOne = originalFindOne;
     User.findById = originalUserFindById;
   }
 });
@@ -3086,5 +3085,65 @@ test("candidateManagementRepository.getStudentAnalytics experienceBreakdown chec
     assert.ok(serialized.includes("experience.workExperienceType"));
   } finally {
     Candidate.aggregate = originalAggregate;
+  }
+});
+
+test("toggleStudentStatus persists blockReason and throwDisabledAccountError includes it on login", async () => {
+  const { throwDisabledAccountError } = await import("../src/modules/auth/services/login.service.js");
+  const Recruiter = (await import("../src/modules/recruiter/models/recruiter.model.js")).default;
+  const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
+  const originalUserFindById = User.findById;
+  const originalRecruiterFindOne = Recruiter.findOne;
+
+  const candidateObjectId = new mongoose.Types.ObjectId();
+  const userDoc = {
+    _id: new mongoose.Types.ObjectId(),
+    email: "blocked@example.com",
+    isActive: true,
+    blockReason: "",
+    save: async function () {
+      return this;
+    },
+  };
+
+  try {
+    const mockCandidateQuery = () => ({
+      select: async () => ({
+        _id: candidateObjectId,
+        userId: userDoc._id,
+        firstName: "Blocked",
+        lastName: "Student",
+      }),
+    });
+    Candidate.findById = mockCandidateQuery;
+    Candidate.findOne = mockCandidateQuery;
+    User.findById = async () => userDoc;
+    Recruiter.findOne = () => ({ select: () => ({ lean: async () => null }) });
+
+    const blocked = await candidateManagementService.toggleStudentStatus(candidateObjectId.toString(), {
+      isBlocked: true,
+      reason: "  Spam applications  ",
+    });
+    assert.strictEqual(blocked.isBlocked, true);
+    assert.strictEqual(userDoc.blockReason, "Spam applications");
+
+    await assert.rejects(
+      () => throwDisabledAccountError(userDoc),
+      (err) =>
+        err.statusCode === 403 &&
+        err.message === "Your account has been disabled. Reason: Spam applications"
+    );
+
+    const unblocked = await candidateManagementService.toggleStudentStatus(candidateObjectId.toString(), {
+      isBlocked: false,
+    });
+    assert.strictEqual(unblocked.isBlocked, false);
+    assert.strictEqual(userDoc.blockReason, "");
+  } finally {
+    Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
+    User.findById = originalUserFindById;
+    Recruiter.findOne = originalRecruiterFindOne;
   }
 });
