@@ -32,6 +32,7 @@ export const getTicketsService = async ({
       { ticketNumber: { $regex: escaped, $options: "i" } },
       { subject: { $regex: escaped, $options: "i" } },
       { description: { $regex: escaped, $options: "i" } },
+      { customCategory: { $regex: escaped, $options: "i" } },
     ];
   }
 
