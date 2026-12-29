@@ -21,20 +21,20 @@ export default function AdminLayout() {
   }, []);
 
   return (
-    <div className="h-screen h-dvh w-full flex flex-col relative overflow-clip overscroll-none bg-[#F3F4F6] font-inter">
+    <div className="h-screen w-full flex flex-col relative overflow-hidden bg-[#F3F4F6] font-inter">
       
       {/* Header */}
       <AdminHeader toggleSidebar={toggleSidebar} />
 
-      <div className="flex flex-1 min-h-0 overflow-hidden relative">
+      <div className="flex flex-1 overflow-hidden relative">
         
         {/* Desktop Sidebar */}
-        <div className="hidden lg:block h-full shrink-0">
+        <div className="hidden lg:block h-full">
           <AdminSidebar />
         </div>
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 w-full h-full p-4 md:p-6 overflow-y-auto overflow-x-hidden overscroll-none bg-[#F5F8FD] font-['Inter',sans-serif] text-slate-800 light-scrollbar">
+        <main className="flex-1 w-full h-full p-4 md:p-6 overflow-y-auto bg-[#F5F8FD] overflow-x-hidden font-['Inter',sans-serif] text-slate-800 light-scrollbar">
           <RouteErrorBoundary
             resetKey={location.pathname}
             fullScreen={false}

@@ -47,13 +47,13 @@ export default function RecruiterLayout({ isManagedHiring } = {}) {
   };
 
   return (
-    <div className="h-screen h-dvh overflow-clip overscroll-none bg-[#F8FAFC] font-inter w-full flex flex-col relative">
+    <div className="h-screen overflow-hidden bg-[#F8FAFC] font-inter w-full flex flex-col relative">
       <RecruiterNavbar
         toggleSidebar={handleNavbarToggle}
         isSidebarCollapsed={isCollapsed}
       />
 
-      <div className="flex flex-1 min-h-0 overflow-hidden relative">
+      <div className="flex flex-1 overflow-hidden relative">
         {/* Desktop Sidebar */}
         <div className="hidden md:block h-full shrink-0">
           <RecruiterSidebar
@@ -64,7 +64,7 @@ export default function RecruiterLayout({ isManagedHiring } = {}) {
         </div>
 
         {/* Main Content Area */}
-        <main ref={mainRef} className="flex-1 min-w-0 w-full h-full p-4 md:p-6 overflow-y-auto overflow-x-hidden overscroll-none">
+        <main ref={mainRef} className="flex-1 w-full h-full p-4 md:p-6 overflow-y-auto">
           <RouteErrorBoundary
             resetKey={location.pathname}
             fullScreen={false}
