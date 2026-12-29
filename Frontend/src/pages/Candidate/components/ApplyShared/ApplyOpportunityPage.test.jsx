@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const mockGetCandidateProfile = vi.fn();
 const mockUseApplyOpportunity = vi.fn();
+const mockUseProgramPricing = vi.fn();
 
 vi.mock("./ResumeUpload", () => ({
   default: ({ resume }) => <div>{resume?.url || "No saved resume"}</div>,
@@ -12,6 +13,10 @@ vi.mock("./ResumeUpload", () => ({
 
 vi.mock("./useApplyOpportunity", () => ({
   default: (...args) => mockUseApplyOpportunity(...args),
+}));
+
+vi.mock("../../../../hooks/useProgramPricing", () => ({
+  default: () => mockUseProgramPricing(),
 }));
 
 vi.mock("../../../../services/candidate/candidateServices", () => ({
@@ -56,6 +61,11 @@ describe("ApplyOpportunityPage", () => {
     mockGetCandidateProfile.mockResolvedValue({
       success: true,
       data: { data: { profileCompletionPercentage: 0 } },
+    });
+    mockUseProgramPricing.mockReturnValue({
+      premiumOpportunity: { price: 211, isActive: true },
+      careerSupport: null,
+      loading: false,
     });
   });
 
@@ -398,5 +408,122 @@ describe("ApplyOpportunityPage", () => {
       expect(screen.getByText(c.targetText)).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("renders the Premium Opportunities banner immediately above Quick Apply with Resume on Premium Opportunity Job and Internship routes", () => {
+    mockUseProgramPricing.mockReturnValue({
+      premiumOpportunity: { price: 349, isActive: true },
+      careerSupport: null,
+      loading: false,
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/student/premium-opportunities/job/apply/507f1f77bcf86cd799439055"]}>
+        <ApplyOpportunityPage
+          infoCard={<div>Opportunity Card</div>}
+          data={{ _id: "507f1f77bcf86cd799439055", isManaged: true }}
+          type="Job"
+          isManaged
+        />
+      </MemoryRouter>,
+    );
+
+    const banner = screen.getByRole("region", { name: "Premium Opportunities Banner" });
+    const quickApplyHeading = screen.getByRole("heading", { name: "Quick Apply with Resume" });
+
+    expect(banner).toBeInTheDocument();
+    expect(
+      banner.compareDocumentPosition(quickApplyHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect(screen.getByText("Premium Opportunities · Managed by HireShala")).toBeInTheDocument();
+    expect(screen.getByText("Exclusive Jobs. End-to-End Hiring Management.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "HireShala manages the complete recruitment process for partner companies — from application to selection and joining.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("₹349")).toBeInTheDocument();
+    expect(screen.getByText("/application")).toBeInTheDocument();
+
+    expect(screen.getByText("100% Interview Guarantee")).toBeInTheDocument();
+    expect(screen.getByText("Complete Hiring Management")).toBeInTheDocument();
+    expect(screen.getByText("Selection / Rejection Updates")).toBeInTheDocument();
+    expect(screen.getByText("Dedicated Candidate Support")).toBeInTheDocument();
+    expect(screen.getByText("Joining Assistance")).toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/student/premium-opportunities/internship/apply/507f1f77bcf86cd799439059"]}>
+        <ApplyOpportunityPage
+          infoCard={<div>Premium Internship Card</div>}
+          data={{ _id: "507f1f77bcf86cd799439059", isManaged: true }}
+          type="Internship"
+          isManaged
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("region", { name: "Premium Opportunities Banner" })).toBeInTheDocument();
+  });
+
+  it("does not render the Premium Opportunities banner on normal Job, normal Internship, or managed opportunities outside the Premium Opportunities route", () => {
+    const cases = [
+      {
+        entry: "/student/opportunities/job/apply/507f1f77bcf86cd799439056",
+        type: "Job",
+        isManaged: false,
+      },
+      {
+        entry: "/student/opportunities/internship/apply/507f1f77bcf86cd799439057",
+        type: "Internship",
+        isManaged: false,
+      },
+      {
+        entry: "/student/opportunities/job/apply/507f1f77bcf86cd799439060",
+        type: "Job",
+        isManaged: true,
+      },
+    ];
+
+    for (const c of cases) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[c.entry]}>
+          <ApplyOpportunityPage
+            infoCard={<div>Opportunity Card</div>}
+            data={{ _id: c.entry.split("/").pop(), isManaged: c.isManaged }}
+            type={c.type}
+            isManaged={c.isManaged}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.queryByRole("region", { name: "Premium Opportunities Banner" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Premium Opportunities · Managed by HireShala")).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("hides the banner price when admin pricing is inactive or unavailable", () => {
+    mockUseProgramPricing.mockReturnValue({
+      premiumOpportunity: { price: 349, isActive: false },
+      careerSupport: null,
+      loading: false,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/student/premium-opportunities/internship/apply/507f1f77bcf86cd799439058"]}>
+        <ApplyOpportunityPage
+          infoCard={<div>Premium Internship Card</div>}
+          data={{ _id: "507f1f77bcf86cd799439058", isManaged: true }}
+          type="Internship"
+          isManaged
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("region", { name: "Premium Opportunities Banner" })).toBeInTheDocument();
+    expect(screen.queryByText("/application")).not.toBeInTheDocument();
+    expect(screen.queryByText(/₹/)).not.toBeInTheDocument();
   });
 });
