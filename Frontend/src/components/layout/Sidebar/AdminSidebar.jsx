@@ -118,7 +118,7 @@ const AdminSidebar = ({ closeSidebar }) => {
 
   const visibleGroups = ADMIN_MANAGEMENT_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canSeeModule(item.id)),
+    items: group.items.filter((item) => canSeeModule(item.permissionId || item.id)),
   })).filter((group) => group.items.length > 0);
 
   if (pathname !== prevPathname) {

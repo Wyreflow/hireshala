@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   Activity,
   AlertTriangle,
+  Archive,
+  ArrowLeft,
   BellRing,
   ChevronRight,
   Download,
+  FileJson,
   HelpCircle,
   Info,
   Lock,
@@ -14,6 +17,7 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import {
   AdminDataTable,
@@ -22,6 +26,7 @@ import {
   AdminSearchBar,
   AdminStatsGrid,
 } from "../../../components/admin/common";
+import { AdminNavigationContext } from "../../../components/admin/common/useRouteModalId";
 import {
   addSecurityIncidentNote,
   assignSecurityIncident,
@@ -187,7 +192,48 @@ const renderActorCell = (profile, fallback = "Unauthenticated") => {
   );
 };
 
-export default function SecurityLogs() {
+const buildEffectiveEventFilters = (filters, view, clearedBeforeAt) => {
+  if (!clearedBeforeAt) return filters;
+  const clearedMs = new Date(clearedBeforeAt).getTime();
+  if (Number.isNaN(clearedMs)) return filters;
+
+  if (view === "events") {
+    const activeCutoffMs = clearedMs + 1;
+    const userStartMs = filters.startDate ? Date.parse(filters.startDate) : Number.NaN;
+    const effectiveStartMs = !Number.isNaN(userStartMs)
+      ? Math.max(userStartMs, activeCutoffMs)
+      : activeCutoffMs;
+    return {
+      ...filters,
+      startDate: new Date(effectiveStartMs).toISOString(),
+    };
+  }
+
+  if (view === "cleared_logs") {
+    let userEndMs = Number.NaN;
+    if (filters.endDate) {
+      const parsed = new Date(filters.endDate);
+      if (!Number.isNaN(parsed.getTime())) {
+        if (String(filters.endDate).length <= 10) {
+          parsed.setUTCHours(23, 59, 59, 999);
+        }
+        userEndMs = parsed.getTime();
+      }
+    }
+    const effectiveEndMs = !Number.isNaN(userEndMs)
+      ? Math.min(userEndMs, clearedMs)
+      : clearedMs;
+    return {
+      ...filters,
+      endDate: new Date(effectiveEndMs).toISOString(),
+    };
+  }
+
+  return filters;
+};
+
+export default function SecurityLogs({ initialView = "events" }) {
+  const navigate = useContext(AdminNavigationContext);
   const [authUser, setAuthUser] = useState(() => getStoredAuthUser());
 
   useEffect(() => {
@@ -207,9 +253,16 @@ export default function SecurityLogs() {
 
   // Navigation / top-level filters
   const [activePortal, setActivePortal] = useState("all");
-  const [activeView, setActiveView] = useState("events");
+  const [activeView, setActiveView] = useState(initialView);
   const [windowHours, setWindowHours] = useState(24);
   const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
+  const [clearedBeforeAt, setClearedBeforeAt] = useState(() => {
+    try {
+      return localStorage.getItem("hireshala_security_logs_cleared_before") || null;
+    } catch {
+      return null;
+    }
+  });
 
   // Stats KPI state
   const [stats, setStats] = useState(null);
@@ -319,11 +372,22 @@ export default function SecurityLogs() {
 
   const loadEvents = useCallback(async () => {
     if (!canView) return;
+    if (activeView === "cleared_logs" && !clearedBeforeAt) {
+      setEventsData({ events: [], pagination: null });
+      setEventsError(null);
+      setEventsLoading(false);
+      return;
+    }
     setEventsLoading(true);
     setEventsError(null);
+    const effectiveFilters = buildEffectiveEventFilters(
+      eventFilters,
+      activeView,
+      clearedBeforeAt,
+    );
     const res = await listSecurityEvents({
       portal: portalParam,
-      ...eventFilters,
+      ...effectiveFilters,
     });
     if (res.success) {
       setEventsData({
@@ -334,7 +398,7 @@ export default function SecurityLogs() {
       setEventsError(res.message || "Failed to load security events.");
     }
     setEventsLoading(false);
-  }, [canView, portalParam, eventFilters]);
+  }, [canView, portalParam, eventFilters, activeView, clearedBeforeAt]);
 
   const loadIncidents = useCallback(async () => {
     if (!canView) return;
@@ -417,7 +481,7 @@ export default function SecurityLogs() {
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (cancelled) return;
-      if (activeView === "events") void loadEvents();
+      if (activeView === "events" || activeView === "cleared_logs") void loadEvents();
       else if (activeView === "incidents") void loadIncidents();
       else if (activeView === "flagged_ips") void loadFlaggedIps();
       else if (activeView === "analytics") void loadAnalytics();
@@ -612,14 +676,19 @@ export default function SecurityLogs() {
   const handleExportCsv = async () => {
     if (!canExport || exporting) return;
     setExporting(true);
+    const effectiveFilters = buildEffectiveEventFilters(
+      eventFilters,
+      activeView,
+      clearedBeforeAt,
+    );
     const res = await exportSecurityEventsBlob({
       portal: portalParam,
-      search: eventFilters.search,
-      severity: eventFilters.severity,
-      category: eventFilters.category,
-      ipHash: eventFilters.ipHash,
-      startDate: eventFilters.startDate,
-      endDate: eventFilters.endDate,
+      search: effectiveFilters.search,
+      severity: effectiveFilters.severity,
+      category: effectiveFilters.category,
+      ipHash: effectiveFilters.ipHash,
+      startDate: effectiveFilters.startDate,
+      endDate: effectiveFilters.endDate,
       limit: 500,
       format: "csv",
     });
@@ -641,6 +710,67 @@ export default function SecurityLogs() {
       a.remove();
       URL.revokeObjectURL(url);
       toast.success("Security events CSV downloaded.");
+    }
+  };
+
+  const backToActiveSecurityLogs = () => {
+    setEventFilters((prev) => ({ ...prev, page: 1 }));
+    if (navigate) {
+      navigate("/admin/security-logs");
+    } else {
+      setActiveView("events");
+    }
+  };
+
+  const handleDownloadJson = () => {
+    const list = eventsData.events || [];
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      view: activeView,
+      portal: activePortal,
+      count: list.length,
+      events: list,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const prefix = activeView === "cleared_logs" ? "cleared-security-events" : "security-events";
+      a.download = `${prefix}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded ${list.length} security log(s) as JSON.`);
+    }
+  };
+
+  const handleClearLogsView = () => {
+    const nowIso = new Date().toISOString();
+    try {
+      localStorage.setItem("hireshala_security_logs_cleared_before", nowIso);
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
+    setClearedBeforeAt(nowIso);
+    setEventFilters((prev) => ({ ...prev, page: 1 }));
+    toast.success("Older logs moved to Cleared Logs (immutable audit trail preserved).");
+  };
+
+  const handleRestoreLogsView = () => {
+    try {
+      localStorage.removeItem("hireshala_security_logs_cleared_before");
+    } catch {
+      // Ignore storage errors
+    }
+    setClearedBeforeAt(null);
+    setEventFilters((prev) => ({ ...prev, page: 1 }));
+    toast.success("Restored full security log history.");
+    if (activeView === "cleared_logs") {
+      backToActiveSecurityLogs();
     }
   };
 
@@ -1058,30 +1188,61 @@ export default function SecurityLogs() {
     <div className="w-full min-h-screen pb-12 font-['Inter',sans-serif]">
       <div className="max-w-7xl mx-auto space-y-5">
         <AdminPageHeader
-          icon={ShieldCheck}
-          title="Security Logs & Threat Monitoring"
-          subtitle="Monitor immutable hash-chained security events, risk-scored incidents, flagged IPs, and real-time alerts."
+          icon={activeView === "cleared_logs" ? Archive : ShieldCheck}
+          title={
+            activeView === "cleared_logs"
+              ? "Cleared Security Logs Archive"
+              : "Security Logs & Threat Monitoring"
+          }
+          subtitle={
+            activeView === "cleared_logs"
+              ? "Access historical logs moved out of the active Security Events view. Immutable hash-chained records remain intact."
+              : "Monitor immutable hash-chained security events, risk-scored incidents, flagged IPs, and real-time alerts."
+          }
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                aria-label="Live alert stream status"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border ${
-                  connectionStatus === "connected"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : connectionStatus === "reconnecting" || connectionStatus === "connecting"
-                      ? "bg-amber-50 text-amber-700 border-amber-200"
-                      : "bg-slate-100 text-slate-600 border-slate-200"
-                }`}
-              >
-                <Radio className="w-3.5 h-3.5" />
-                {connectionStatus === "connected"
-                  ? "SSE Connected"
-                  : connectionStatus === "reconnecting"
-                    ? "SSE Reconnecting"
-                    : connectionStatus === "connecting"
-                      ? "SSE Connecting"
-                      : "SSE Offline"}
-              </span>
+              {activeView === "cleared_logs" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={backToActiveSecurityLogs}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 text-[#005DF6]" />
+                    Back to Security Logs
+                  </button>
+                  {clearedBeforeAt && (
+                    <button
+                      type="button"
+                      onClick={handleRestoreLogsView}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Restore All Logs
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span
+                  aria-label="Live alert stream status"
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border ${
+                    connectionStatus === "connected"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : connectionStatus === "reconnecting" || connectionStatus === "connecting"
+                        ? "bg-amber-50 text-amber-700 border-amber-200"
+                        : "bg-slate-100 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  <Radio className="w-3.5 h-3.5" />
+                  {connectionStatus === "connected"
+                    ? "SSE Connected"
+                    : connectionStatus === "reconnecting"
+                      ? "SSE Reconnecting"
+                      : connectionStatus === "connecting"
+                        ? "SSE Connecting"
+                        : "SSE Offline"}
+                </span>
+              )}
 
               <button
                 type="button"
@@ -1100,20 +1261,22 @@ export default function SecurityLogs() {
                 Threat Guide
               </button>
 
-              <button
-                type="button"
-                onClick={() => setShowAlertsDrawer((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                <BellRing className="w-3.5 h-3.5 text-[#005DF6]" />
-                Live Alerts ({liveAlerts.length})
-              </button>
+              {activeView !== "cleared_logs" && (
+                <button
+                  type="button"
+                  onClick={() => setShowAlertsDrawer((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <BellRing className="w-3.5 h-3.5 text-[#005DF6]" />
+                  Live Alerts ({liveAlerts.length})
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={() => {
                   void loadStats();
-                  if (activeView === "events") void loadEvents();
+                  if (activeView === "events" || activeView === "cleared_logs") void loadEvents();
                   else if (activeView === "incidents") void loadIncidents();
                   else if (activeView === "flagged_ips") void loadFlaggedIps();
                   else if (activeView === "analytics") void loadAnalytics();
@@ -1212,10 +1375,19 @@ export default function SecurityLogs() {
         <div className="bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-base font-semibold text-slate-900">{portalHeading}</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                {activeView === "cleared_logs"
+                  ? "Cleared Logs Archive"
+                  : portalHeading}
+              </h2>
               {activeView === "events" && eventsData.pagination && (
                 <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE]/80 text-[#1D4ED8] text-[11px] font-semibold tabular-nums">
                   {eventsData.pagination.totalRecords} records
+                </span>
+              )}
+              {activeView === "cleared_logs" && clearedBeforeAt && eventsData.pagination && (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-semibold tabular-nums">
+                  {eventsData.pagination.totalRecords} cleared
                 </span>
               )}
               {activeView === "incidents" && incidentsData.pagination && (
@@ -1245,46 +1417,109 @@ export default function SecurityLogs() {
                 </select>
               </div>
 
-              <div className="flex items-center gap-2">
-                <label htmlFor="sec-window-hours" className="text-[11px] font-medium text-slate-500">
-                  Stats Window:
-                </label>
-                <select
-                  id="sec-window-hours"
-                  value={windowHours}
-                  onChange={(e) => setWindowHours(Number(e.target.value))}
-                  className="h-8 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs font-medium text-slate-700 transition cursor-pointer"
-                >
-                  <option value={24}>24 Hours</option>
-                  <option value={72}>3 Days</option>
-                  <option value={168}>7 Days</option>
-                  <option value={720}>30 Days</option>
-                </select>
-              </div>
+              {activeView !== "cleared_logs" && (
+                <div className="flex items-center gap-2">
+                  <label htmlFor="sec-window-hours" className="text-[11px] font-medium text-slate-500">
+                    Stats Window:
+                  </label>
+                  <select
+                    id="sec-window-hours"
+                    value={windowHours}
+                    onChange={(e) => setWindowHours(Number(e.target.value))}
+                    className="h-8 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs font-medium text-slate-700 transition cursor-pointer"
+                  >
+                    <option value={24}>24 Hours</option>
+                    <option value={72}>3 Days</option>
+                    <option value={168}>7 Days</option>
+                    <option value={720}>30 Days</option>
+                  </select>
+                </div>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <AdminFilterTabs
-              tabs={VIEW_TABS}
-              activeTab={activeView}
-              onTabChange={setActiveView}
-            />
-            {activeView === "events" && canExport && (
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={handleExportCsv}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition cursor-pointer shrink-0 ml-auto"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {exporting ? "Exporting..." : "Export CSV"}
-              </button>
+            {activeView === "cleared_logs" ? (
+              <div className="flex items-center gap-2 text-xs text-slate-600">
+                <Archive className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  {clearedBeforeAt
+                    ? `Showing logs recorded on or before ${formatDateTime(clearedBeforeAt)}`
+                    : "No cleared log cutoff active."}
+                </span>
+              </div>
+            ) : (
+              <AdminFilterTabs
+                tabs={VIEW_TABS}
+                activeTab={activeView}
+                onTabChange={setActiveView}
+              />
+            )}
+            {(activeView === "events" || (activeView === "cleared_logs" && clearedBeforeAt)) && (
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={handleDownloadJson}
+                  disabled={(eventsData.events || []).length === 0}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer shrink-0"
+                >
+                  <FileJson className="w-3.5 h-3.5 text-[#005DF6]" />
+                  Download JSON
+                </button>
+                {canExport && (
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => {
+                      void handleExportCsv();
+                    }}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition cursor-pointer shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {exporting ? "Exporting..." : "Export CSV"}
+                  </button>
+                )}
+                {activeView === "events" && (
+                  <button
+                    type="button"
+                    onClick={handleClearLogsView}
+                    title="Move older logs to the separate Cleared Logs page (immutable DB audit trail remains intact)"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-rose-200 bg-rose-50/80 text-rose-700 text-xs font-semibold hover:bg-rose-100 transition cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Clear All Logs
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
-          {/* VIEW 1: SECURITY EVENTS */}
-          {activeView === "events" && (
+          {/* VIEW 1 & CLEARED ARCHIVE: SECURITY EVENTS */}
+          {activeView === "cleared_logs" && !clearedBeforeAt && (
+            <div className="py-14 px-6 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 space-y-3">
+              <div className="mx-auto w-11 h-11 rounded-xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center">
+                <Archive className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-slate-800">
+                  No Cleared Logs Yet
+                </h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  When you click <strong>Clear All Logs</strong> in Security Events, older logs move here so you can browse, inspect, or export them separately without affecting the active view.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={backToActiveSecurityLogs}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#005DF6] text-white text-xs font-semibold hover:bg-blue-700 transition cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Go to Active Security Logs
+              </button>
+            </div>
+          )}
+
+          {(activeView === "events" || (activeView === "cleared_logs" && Boolean(clearedBeforeAt))) && (
             <div className="space-y-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-[220px] flex-1">
@@ -1420,7 +1655,9 @@ export default function SecurityLogs() {
                 columns={eventColumns}
                 data={eventsData.events}
                 rowKey={(row) => row.eventId || row._id}
-                onRowClick={(row) => handleOpenEventDetail(row.eventId)}
+                onRowClick={(row) => {
+                  void handleOpenEventDetail(row.eventId);
+                }}
                 rowClassName={(row, idx) =>
                   `${getSeverityRowAccent(row.severity)} ${
                     idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
@@ -1552,7 +1789,9 @@ export default function SecurityLogs() {
                 columns={incidentColumns}
                 data={incidentsData.incidents}
                 rowKey={(row) => row._id || row.dedupKey}
-                onRowClick={(row) => handleOpenIncidentDetail(row._id)}
+                onRowClick={(row) => {
+                  void handleOpenIncidentDetail(row._id);
+                }}
                 rowClassName={(row, idx) =>
                   `${getSeverityRowAccent(row.severity)} ${
                     idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
