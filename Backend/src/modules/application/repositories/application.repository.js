@@ -81,6 +81,23 @@ const findExistingApplication = async ({
   return await Application.findOne(query).lean();
 };
 
+const isPlaceholderCompanyName = (name) => {
+  const normalized = String(name || "").trim().toLowerCase();
+  return !normalized || normalized === "hireshala" || normalized === "hireshala partner";
+};
+
+const pickCompanyName = (...candidates) => {
+  let fallback = null;
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    if (!isPlaceholderCompanyName(trimmed)) return trimmed;
+    if (!fallback) fallback = trimmed;
+  }
+  return fallback;
+};
+
 const enrichApplicationOpportunityStatus = (app) => {
   if (!app) return app;
 
@@ -101,12 +118,15 @@ const enrichApplicationOpportunityStatus = (app) => {
     ? "DELETED"
     : (isPopulatedObject ? target.status : null) || null;
   const jobTitle = (isPopulatedObject ? target.title : null) || app.jobTitle || null;
-  const companyName =
-    (isPopulatedObject
-      ? target.companyId?.organizationName || target.companyName
-      : null) ||
-    app.companyName ||
-    null;
+  const companyName = isPopulatedObject
+    ? pickCompanyName(
+        target.companyId?.organizationName,
+        target.companyName,
+        target.recruiterId?.companyName,
+        target.recruiterId?.organizationName,
+        app.companyName,
+      )
+    : pickCompanyName(app.companyName);
 
   return {
     ...app,
@@ -144,19 +164,31 @@ const getCandidateApplications = async (
       .populate("candidateId", "firstName lastName email profilePicture")
       .populate({
         path: "jobId",
-        select: "title companyName location package companyId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
-        populate: {
-          path: "companyId",
-          select: "organizationName logo",
-        },
+        select: "title companyName location package companyId recruiterId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
+        populate: [
+          {
+            path: "companyId",
+            select: "organizationName logo",
+          },
+          {
+            path: "recruiterId",
+            select: "firstName lastName companyName",
+          },
+        ],
       })
       .populate({
         path: "internshipId",
-        select: "title companyName location stipend companyId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
-        populate: {
-          path: "companyId",
-          select: "organizationName logo",
-        },
+        select: "title companyName location stipend companyId recruiterId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
+        populate: [
+          {
+            path: "companyId",
+            select: "organizationName logo",
+          },
+          {
+            path: "recruiterId",
+            select: "firstName lastName companyName",
+          },
+        ],
       })
       .lean(),
     Application.countDocuments(filter),
@@ -196,13 +228,19 @@ const getApplicationById = async (applicationId) => {
   })
     .populate({
       path: "jobId",
-      select: "title companyName companyId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
-      populate: { path: "companyId", select: "organizationName logo" },
+      select: "title companyName companyId recruiterId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
+      populate: [
+        { path: "companyId", select: "organizationName logo" },
+        { path: "recruiterId", select: "firstName lastName companyName" },
+      ],
     })
     .populate({
       path: "internshipId",
-      select: "title companyName companyId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
-      populate: { path: "companyId", select: "organizationName logo" },
+      select: "title companyName companyId recruiterId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
+      populate: [
+        { path: "companyId", select: "organizationName logo" },
+        { path: "recruiterId", select: "firstName lastName companyName" },
+      ],
     })
     .lean();
 
