@@ -226,6 +226,13 @@ describe('resolveRecruiterDisplay', () => {
         recruiterID: '65f1234567890abcde001090',
       })
     ).toBe('HSR001090');
+    expect(
+      resolveRecruiterDisplay({
+        isManaged: true,
+        recruiterUniqueId: 'HSR39A5C9',
+        managedHiringHrId: 'HR-0001',
+      })
+    ).toBe('HR-0001');
   });
 });
 
