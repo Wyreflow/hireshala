@@ -1,7 +1,8 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { AdminDataTable } from "../../../../components/admin/common";
+import { AdminDataTable, ApplicationsCountButton } from "../../../../components/admin/common";
 import { resolveAdminRecruiterId } from "../../../../utils/helper/adminMapperUtils";
+import PremiumOpportunityApplicationsModal from "./PremiumOpportunityApplicationsModal";
 
 const HEADER_CELL = "py-3 px-3.5";
 
@@ -18,6 +19,8 @@ const OpportunityTable = ({
   onSelectOpportunity,
   onClearFilters,
 }) => {
+  const [applicationsOpportunity, setApplicationsOpportunity] = useState(null);
+
   const totalPages =
     propTotalPages || Math.max(1, Math.ceil(totalItems / rowsPerPage));
 
@@ -40,10 +43,12 @@ const OpportunityTable = ({
         key: "profile",
         label: "PROFILE",
         headerClassName: HEADER_CELL,
-        cellClassName: "py-3.5 px-3.5 whitespace-nowrap",
+        cellClassName: "py-3.5 px-3.5 min-w-[180px] max-w-[260px] whitespace-normal",
         render: (item) => (
           <>
-            <div className="text-xs font-bold text-[#0F172A] leading-snug">{item.profile}</div>
+            <div className="text-xs font-bold text-[#0F172A] leading-snug break-words">
+              {item.profile}
+            </div>
             <div className="text-[11px] text-[#94A3B8] font-normal mt-0.5">{item.type}</div>
           </>
         ),
@@ -88,7 +93,16 @@ const OpportunityTable = ({
         key: "totalApplications",
         label: "TOTAL APPLICATIONS",
         headerClassName: HEADER_CELL,
-        cellClassName: "py-3.5 px-3.5 text-xs font-bold text-[#0F172A] whitespace-nowrap",
+        cellClassName: "py-3.5 px-3.5 whitespace-nowrap",
+        render: (item) => (
+          <ApplicationsCountButton
+            total={item.totalApplications || 0}
+            onClick={(e) => {
+              e.stopPropagation();
+              setApplicationsOpportunity(item);
+            }}
+          />
+        ),
       },
       {
         key: "today",
@@ -158,42 +172,50 @@ const OpportunityTable = ({
   );
 
   return (
-    <AdminDataTable
-      columns={columns}
-      data={opportunities}
-      rowKey={(item, index) => item.id || item.jobId || index}
-      isLoading={loading}
-      loadingText="Loading premium opportunities..."
-      emptyContent={
-        <div className="flex flex-col items-center gap-2">
-          <span>No premium opportunities found matching your filters.</span>
-          {hasActiveFilters && onClearFilters && (
-            <button
-              type="button"
-              onClick={onClearFilters}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer"
-            >
-              Clear Filters
-            </button>
-          )}
-        </div>
-      }
-      emptyRowClassName="py-12 text-center text-xs text-[#94A3B8]"
-      variant="spacious"
-      scrollContainerClassName="overflow-x-auto min-h-[360px]"
-      tableClassName="w-full text-left border-collapse min-w-[1750px]"
-      onRowClick={onSelectOpportunity}
-      paginationProps={{
-        currentPage,
-        totalPages,
-        totalItems,
-        rowsPerPage,
-        pageSizeOptions: [10, 25, 50, 100],
-        onPageChange,
-        onRowsPerPageChange,
-        itemLabel: "opportunities",
-      }}
-    />
+    <>
+      <AdminDataTable
+        columns={columns}
+        data={opportunities}
+        rowKey={(item, index) => item.id || item.jobId || index}
+        isLoading={loading}
+        loadingText="Loading premium opportunities..."
+        emptyContent={
+          <div className="flex flex-col items-center gap-2">
+            <span>No premium opportunities found matching your filters.</span>
+            {hasActiveFilters && onClearFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
+          </div>
+        }
+        emptyRowClassName="py-12 text-center text-xs text-[#94A3B8]"
+        variant="spacious"
+        scrollContainerClassName="overflow-x-auto min-h-[360px]"
+        tableClassName="w-full text-left border-collapse min-w-[1750px]"
+        onRowClick={onSelectOpportunity}
+        paginationProps={{
+          currentPage,
+          totalPages,
+          totalItems,
+          rowsPerPage,
+          pageSizeOptions: [10, 25, 50, 100],
+          onPageChange,
+          onRowsPerPageChange,
+          itemLabel: "opportunities",
+        }}
+      />
+
+      <PremiumOpportunityApplicationsModal
+        isOpen={Boolean(applicationsOpportunity)}
+        onClose={() => setApplicationsOpportunity(null)}
+        opportunity={applicationsOpportunity}
+      />
+    </>
   );
 };
 
