@@ -6,11 +6,12 @@ import {
   formatRupees,
   getLocalDateToday,
 } from "../utils/brokerVoucherHelpers";
-
-const inputCls =
-  "w-full h-10 px-3 text-xs bg-white border border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-2 focus:ring-[#005DF6]/15 rounded-xl text-slate-700 outline-none transition-all disabled:bg-slate-50 disabled:text-slate-400";
-const labelCls = "block text-xs font-semibold text-slate-700 mb-1";
-const errCls = "text-[11px] font-medium text-rose-600 mt-1";
+import {
+  BrokerFormField,
+  BrokerNotice,
+  BrokerSectionHeading,
+  FIELD_LABEL_CLS,
+} from "./BrokerFormPrimitives";
 
 const buildTransferForm = (broker) => ({
   amount: "",
@@ -52,12 +53,8 @@ function BrokerTransferModalContent({
     if (!Number.isFinite(amount) || amount <= 0 || amount > pending) {
       next.amount = `Enter a valid amount not exceeding pending commission of ${formatRupees(pending)}.`;
     }
-    if (!form.date) {
-      next.date = "Select transfer date.";
-    }
-    if (form.bank.trim().length < 2) {
-      next.bank = "Enter bank name.";
-    }
+    if (!form.date) next.date = "Select transfer date.";
+    if (form.bank.trim().length < 2) next.bank = "Enter bank name.";
     if (form.holder.trim().length < 2) {
       next.holder = "Enter beneficiary / account holder name.";
     }
@@ -94,6 +91,8 @@ function BrokerTransferModalContent({
     });
   };
 
+  const payoutDisabled = pending <= 0;
+
   return (
     <AdminModal
       isOpen
@@ -116,7 +115,7 @@ function BrokerTransferModalContent({
             <button
               type="submit"
               form="broker-transfer-form"
-              disabled={isSubmitting || pending <= 0}
+              disabled={isSubmitting || payoutDisabled}
               className="h-9 px-5 rounded-xl bg-[#005DF6] hover:bg-[#0048C0] text-white text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? "Saving..." : "Save Transfer"}
@@ -132,114 +131,82 @@ function BrokerTransferModalContent({
           noValidate
           className="space-y-4"
         >
-          <div className="rounded-xl bg-[#EFF6FF] border border-blue-200/70 px-3.5 py-2.5 text-xs text-[#1E40AF] leading-relaxed">
+          <BrokerNotice>
             Record each payment made to the broker. Pending commission is calculated automatically from total earned minus all recorded transfers.
-          </div>
+          </BrokerNotice>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <BrokerFormField
+              id="transfer-amount"
+              label="Transfer Amount (₹)"
+              required
+              type="number"
+              min="0.01"
+              step="0.01"
+              max={pending}
+              disabled={payoutDisabled}
+              value={form.amount}
+              onChange={(e) => setField("amount", e.target.value)}
+              placeholder={
+                pending > 0
+                  ? `Maximum ${formatRupees(pending)}`
+                  : "No pending commission"
+              }
+              error={errors.amount}
+            />
+            <BrokerFormField
+              id="transfer-date"
+              label="Transfer Date"
+              required
+              type="date"
+              disabled={payoutDisabled}
+              value={form.date}
+              onChange={(e) => setField("date", e.target.value)}
+              error={errors.date}
+            />
+            <BrokerFormField
+              id="transfer-bank"
+              label="Bank Name"
+              required
+              type="text"
+              disabled={payoutDisabled}
+              value={form.bank}
+              onChange={(e) => setField("bank", e.target.value)}
+              placeholder="Bank used for transfer"
+              error={errors.bank}
+            />
+            <BrokerFormField
+              id="transfer-holder"
+              label="Beneficiary / Account Holder"
+              required
+              type="text"
+              disabled={payoutDisabled}
+              value={form.holder}
+              onChange={(e) => setField("holder", e.target.value)}
+              placeholder="Broker account holder"
+              error={errors.holder}
+            />
+            <BrokerFormField
+              id="transfer-account"
+              label="Beneficiary Account Number"
+              type="text"
+              disabled={payoutDisabled}
+              value={form.account}
+              onChange={(e) => setField("account", e.target.value)}
+              placeholder="Account number"
+            />
+            <BrokerFormField
+              id="transfer-ifsc"
+              label="IFSC Code"
+              type="text"
+              disabled={payoutDisabled}
+              value={form.ifsc}
+              onChange={(e) => setField("ifsc", e.target.value.toUpperCase())}
+              placeholder="IFSC code"
+              className="font-mono uppercase"
+            />
             <div>
-              <label htmlFor="transfer-amount" className={labelCls}>
-                Transfer Amount (₹) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="transfer-amount"
-                type="number"
-                min="0.01"
-                step="0.01"
-                max={pending}
-                disabled={pending <= 0}
-                value={form.amount}
-                onChange={(e) => setField("amount", e.target.value)}
-                placeholder={
-                  pending > 0
-                    ? `Maximum ${formatRupees(pending)}`
-                    : "No pending commission"
-                }
-                className={inputCls}
-              />
-              {errors.amount && <p className={errCls}>{errors.amount}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="transfer-date" className={labelCls}>
-                Transfer Date <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="transfer-date"
-                type="date"
-                disabled={pending <= 0}
-                value={form.date}
-                onChange={(e) => setField("date", e.target.value)}
-                className={inputCls}
-              />
-              {errors.date && <p className={errCls}>{errors.date}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="transfer-bank" className={labelCls}>
-                Bank Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="transfer-bank"
-                type="text"
-                disabled={pending <= 0}
-                value={form.bank}
-                onChange={(e) => setField("bank", e.target.value)}
-                placeholder="Bank used for transfer"
-                className={inputCls}
-              />
-              {errors.bank && <p className={errCls}>{errors.bank}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="transfer-holder" className={labelCls}>
-                Beneficiary / Account Holder{" "}
-                <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="transfer-holder"
-                type="text"
-                disabled={pending <= 0}
-                value={form.holder}
-                onChange={(e) => setField("holder", e.target.value)}
-                placeholder="Broker account holder"
-                className={inputCls}
-              />
-              {errors.holder && <p className={errCls}>{errors.holder}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="transfer-account" className={labelCls}>
-                Beneficiary Account Number
-              </label>
-              <input
-                id="transfer-account"
-                type="text"
-                disabled={pending <= 0}
-                value={form.account}
-                onChange={(e) => setField("account", e.target.value)}
-                placeholder="Account number"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="transfer-ifsc" className={labelCls}>
-                IFSC Code
-              </label>
-              <input
-                id="transfer-ifsc"
-                type="text"
-                disabled={pending <= 0}
-                value={form.ifsc}
-                onChange={(e) => setField("ifsc", e.target.value.toUpperCase())}
-                placeholder="IFSC code"
-                className={`${inputCls} font-mono uppercase`}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="transfer-mode" className={labelCls}>
+              <label htmlFor="transfer-mode" className={FIELD_LABEL_CLS}>
                 Transfer Mode
               </label>
               <AdminSelect
@@ -251,45 +218,33 @@ function BrokerTransferModalContent({
                 className="h-10 rounded-xl"
               />
             </div>
-
-            <div>
-              <label htmlFor="transfer-txn" className={labelCls}>
-                Transaction ID / UTR <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="transfer-txn"
-                type="text"
-                disabled={pending <= 0}
-                value={form.txn}
-                onChange={(e) => setField("txn", e.target.value)}
-                placeholder="Enter transaction reference"
-                className={inputCls}
-              />
-              {errors.txn && <p className={errCls}>{errors.txn}</p>}
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="transfer-remarks" className={labelCls}>
-                Remarks
-              </label>
-              <textarea
-                id="transfer-remarks"
-                rows={2}
-                disabled={pending <= 0}
-                value={form.remarks}
-                onChange={(e) => setField("remarks", e.target.value)}
-                placeholder="Optional admin note"
-                className="w-full p-3 text-xs bg-white border border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-2 focus:ring-[#005DF6]/15 rounded-xl text-slate-700 outline-none transition-all resize-y disabled:bg-slate-50"
-              />
-            </div>
+            <BrokerFormField
+              id="transfer-txn"
+              label="Transaction ID / UTR"
+              required
+              type="text"
+              disabled={payoutDisabled}
+              value={form.txn}
+              onChange={(e) => setField("txn", e.target.value)}
+              placeholder="Enter transaction reference"
+              error={errors.txn}
+            />
+            <BrokerFormField
+              id="transfer-remarks"
+              label="Remarks"
+              multiline
+              fullWidth
+              disabled={payoutDisabled}
+              value={form.remarks}
+              onChange={(e) => setField("remarks", e.target.value)}
+              placeholder="Optional admin note"
+            />
           </div>
         </form>
       )}
 
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3">
-          Previous Transfer History
-        </h3>
+        <BrokerSectionHeading title="Previous Transfer History" />
         {transfers.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-8 px-4 text-center text-xs text-slate-400">
             No transfers recorded yet.

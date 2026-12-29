@@ -1,3 +1,5 @@
+import { generateVoucherCode } from "../../CouponVoucher/utils/couponHelpers";
+
 export {
   DISCOUNT_TYPE_OPTIONS,
   PROGRAM_FILTER_OPTIONS,
@@ -26,36 +28,59 @@ export const formatRupees = (value) =>
 export const formatBrokerCommission = (broker) => {
   if (!broker) return "—";
   const value = Number(broker.commissionValue || 0);
-  if (broker.commissionType === "Percentage") {
-    return `${value}%`;
-  }
-  return formatRupees(value);
+  return broker.commissionType === "Percentage"
+    ? `${value}%`
+    : formatRupees(value);
 };
 
 export const formatStudentAdditionalDiscount = (broker) => {
   if (!broker || broker.studentDiscount !== "Yes") return "No";
   const value = Number(broker.studentDiscountValue || 0);
   if (!value) return "No";
-  if (broker.studentDiscountType === "Percentage") {
-    return `${value}%`;
-  }
-  return formatRupees(value);
+  return broker.studentDiscountType === "Percentage"
+    ? `${value}%`
+    : formatRupees(value);
 };
 
-export const generateBrokerVoucherCode = (existingCodes = []) => {
-  const codeSet = new Set(existingCodes.map((c) => String(c || "").toUpperCase()));
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  for (let attempt = 0; attempt < 25; attempt += 1) {
-    let suffix = "";
-    for (let i = 0; i < 7; i += 1) {
-      suffix += chars[Math.floor(Math.random() * chars.length)];
-    }
-    const candidate = `BR${suffix}`;
-    if (!codeSet.has(candidate)) {
-      return candidate;
-    }
-  }
-  return `BR${Date.now().toString(36).toUpperCase().slice(-7)}`;
+export const generateBrokerVoucherCode = (existingCodes = []) =>
+  generateVoucherCode(existingCodes, "BR");
+
+export const buildBrokerPayloadFromRecord = (record, overrides = {}) => {
+  const merged = { ...record, ...overrides };
+  const studentYes = merged.studentDiscount === "Yes";
+  return {
+    name: String(merged.name || "").trim(),
+    email: String(merged.email || "").trim().toLowerCase(),
+    mobile: String(merged.mobile || "").trim(),
+    whatsapp: String(merged.whatsapp || "").trim(),
+    instagram: String(merged.instagram || "").trim(),
+    linkedin: String(merged.linkedin || "").trim(),
+    address: String(merged.address || "").trim(),
+    voucherType: merged.voucherType || "Broker Voucher",
+    voucherName: String(merged.voucherName || "").trim(),
+    code: String(merged.code || "").trim().toUpperCase(),
+    applicableProgram: merged.applicableProgram || "Both Programs",
+    usageType: merged.usageType || "Unlimited",
+    usageLimit:
+      merged.usageType === "Limited" ? Number(merged.usageLimit || 0) : 0,
+    expiryType: merged.expiryType || "Lifetime",
+    expiryDate:
+      merged.expiryType === "Limited" ? String(merged.expiryDate || "") : "",
+    commissionType: merged.commissionType || "Percentage",
+    commissionValue: Number(merged.commissionValue || 0),
+    studentDiscount: studentYes ? "Yes" : "No",
+    studentDiscountType: studentYes ? merged.studentDiscountType || "Percentage" : "",
+    studentDiscountValue: studentYes
+      ? Number(merged.studentDiscountValue || 0)
+      : 0,
+    accountHolder: String(merged.accountHolder || "").trim(),
+    accountNumber: String(merged.accountNumber || "").trim(),
+    bankName: String(merged.bankName || "").trim(),
+    ifsc: String(merged.ifsc || "").trim().toUpperCase(),
+    branch: String(merged.branch || "").trim(),
+    status: merged.status || "Active",
+    note: String(merged.note || "").trim(),
+  };
 };
 
 export const buildBrokerCsvRows = (brokers = []) =>
@@ -72,14 +97,17 @@ export const buildBrokerCsvRows = (brokers = []) =>
     "Student Discount": b.studentDiscount || "No",
     "Student Discount Type": b.studentDiscountType || "",
     "Student Discount Value": b.studentDiscountValue ?? 0,
-    "Target Uses": b.usageType === "Unlimited" ? "Unlimited" : b.usageLimit ?? 0,
+    "Target Uses":
+      b.usageType === "Unlimited" ? "Unlimited" : (b.usageLimit ?? 0),
     "Used Uses": b.usedCount ?? 0,
     "Expiry Type": b.expiryType || "",
-    "Expiry Date": b.expiryType === "Lifetime" ? "No Expiry" : b.expiryDate || "",
+    "Expiry Date":
+      b.expiryType === "Lifetime" ? "No Expiry" : b.expiryDate || "",
     "Total Commission Earned":
-      Number(b.pendingPaymentCount || 0) > 0 && Number(b.totalCommission || 0) === 0
+      Number(b.pendingPaymentCount || 0) > 0 &&
+      Number(b.totalCommission || 0) === 0
         ? "Pending Payment"
-        : b.totalCommission ?? 0,
+        : (b.totalCommission ?? 0),
     "Pending Payment Count": b.pendingPaymentCount ?? 0,
     "Amount Transferred": b.transferredAmount ?? 0,
     "Pending Commission": b.pendingCommission ?? 0,

@@ -34,13 +34,14 @@ import BrokerUsersModal from "./components/BrokerUsersModal";
 import BrokerTransferModal from "./components/BrokerTransferModal";
 import {
   PROGRAM_FILTER_OPTIONS,
-  STATUS_BADGE_MAP,
   STATUS_FILTER_OPTIONS,
   buildBrokerCsvRows,
+  buildBrokerPayloadFromRecord,
   formatBrokerCommission,
   formatRupees,
   formatStudentAdditionalDiscount,
 } from "./utils/brokerVoucherHelpers";
+import { VoucherStatusBadge } from "./components/BrokerFormPrimitives";
 
 const EMPTY_STATS = {
   totalBrokers: 0,
@@ -244,37 +245,10 @@ export default function BrokerVoucher() {
   const handleToggleStatus = async (broker) => {
     if (!canEdit) return;
     const nextStatus = broker.status === "Active" ? "Inactive" : "Active";
-    const res = await updateAdminBrokerVoucher(broker.id, {
-      name: broker.name,
-      email: broker.email,
-      mobile: broker.mobile,
-      whatsapp: broker.whatsapp || "",
-      instagram: broker.instagram || "",
-      linkedin: broker.linkedin || "",
-      address: broker.address || "",
-      voucherType: broker.voucherType || "Broker Voucher",
-      voucherName: broker.voucherName,
-      code: broker.code,
-      applicableProgram: broker.applicableProgram,
-      usageType: broker.usageType,
-      usageLimit: broker.usageType === "Limited" ? broker.usageLimit : 0,
-      expiryType: broker.expiryType,
-      expiryDate: broker.expiryType === "Limited" ? broker.expiryDate : "",
-      commissionType: broker.commissionType,
-      commissionValue: broker.commissionValue,
-      studentDiscount: broker.studentDiscount,
-      studentDiscountType:
-        broker.studentDiscount === "Yes" ? broker.studentDiscountType : "",
-      studentDiscountValue:
-        broker.studentDiscount === "Yes" ? broker.studentDiscountValue : 0,
-      accountHolder: broker.accountHolder,
-      accountNumber: broker.accountNumber,
-      bankName: broker.bankName,
-      ifsc: broker.ifsc,
-      branch: broker.branch,
-      status: nextStatus,
-      note: broker.note || "",
-    });
+    const res = await updateAdminBrokerVoucher(
+      broker.id,
+      buildBrokerPayloadFromRecord(broker, { status: nextStatus })
+    );
     if (res?.success) {
       toast.success(
         `Broker voucher ${nextStatus === "Active" ? "activated" : "deactivated"}.`
@@ -508,17 +482,9 @@ export default function BrokerVoucher() {
     {
       key: "status",
       label: "Status",
-      render: (row) => {
-        const effective = row.effectiveStatus || row.status || "Active";
-        const cls = STATUS_BADGE_MAP[effective] || STATUS_BADGE_MAP.Active;
-        return (
-          <span
-            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border ${cls}`}
-          >
-            {effective}
-          </span>
-        );
-      },
+      render: (row) => (
+        <VoucherStatusBadge status={row.effectiveStatus || row.status} />
+      ),
     },
     {
       key: "actions",

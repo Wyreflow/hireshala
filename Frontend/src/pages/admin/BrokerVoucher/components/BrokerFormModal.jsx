@@ -5,87 +5,98 @@ import {
   BROKER_VOUCHER_TYPE_OPTIONS,
   DISCOUNT_TYPE_OPTIONS,
   PROGRAM_OPTIONS,
+  buildBrokerPayloadFromRecord,
   generateBrokerVoucherCode,
   getLocalDateToday,
 } from "../utils/brokerVoucherHelpers";
+import {
+  BrokerFormField,
+  BrokerNotice,
+  BrokerRadioGroup,
+  BrokerSectionHeading,
+  FIELD_ERR_CLS,
+  FIELD_HELP_CLS,
+  FIELD_INPUT_CLS,
+  FIELD_LABEL_CLS,
+} from "./BrokerFormPrimitives";
 
-const inputCls =
-  "w-full h-10 px-3 text-xs bg-white border border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-2 focus:ring-[#005DF6]/15 rounded-xl text-slate-700 outline-none transition-all";
-const labelCls = "block text-xs font-semibold text-slate-700 mb-1";
-const helpCls = "text-[11px] text-slate-400 mt-1 leading-relaxed";
-const errCls = "text-[11px] font-medium text-rose-600 mt-1";
+const MIN_TEXT_RULES = [
+  ["name", 2, "Enter broker name (minimum 2 characters)."],
+  ["voucherName", 2, "Enter voucher name (minimum 2 characters)."],
+  ["accountHolder", 2, "Enter bank account holder name."],
+  ["bankName", 2, "Enter bank name."],
+  ["accountNumber", 4, "Enter bank account number."],
+  ["ifsc", 4, "Enter a valid IFSC code."],
+  ["branch", 2, "Enter bank branch name."],
+];
 
 const buildInitialForm = (editingBroker) => {
-  if (editingBroker) {
+  if (!editingBroker) {
     return {
-      name: editingBroker.name || "",
-      email: editingBroker.email || "",
-      mobile: editingBroker.mobile || "",
-      whatsapp: editingBroker.whatsapp || "",
-      instagram: editingBroker.instagram || "",
-      linkedin: editingBroker.linkedin || "",
-      address: editingBroker.address || "",
-      voucherType: editingBroker.voucherType || "Broker Voucher",
-      voucherName: editingBroker.voucherName || "",
-      code: editingBroker.code || "",
-      applicableProgram: editingBroker.applicableProgram || "Both Programs",
-      usageType: editingBroker.usageType || "Unlimited",
-      usageLimit:
-        editingBroker.usageType === "Limited" && editingBroker.usageLimit
-          ? String(editingBroker.usageLimit)
-          : "",
-      expiryType: editingBroker.expiryType || "Lifetime",
-      expiryDate: editingBroker.expiryDate || "",
-      commissionType: editingBroker.commissionType || "Percentage",
-      commissionValue:
-        editingBroker.commissionValue !== undefined
-          ? String(editingBroker.commissionValue)
-          : "",
-      studentDiscount: editingBroker.studentDiscount || "Yes",
-      studentDiscountType: editingBroker.studentDiscountType || "Percentage",
-      studentDiscountValue:
-        editingBroker.studentDiscount === "Yes" && editingBroker.studentDiscountValue
-          ? String(editingBroker.studentDiscountValue)
-          : "",
-      accountHolder: editingBroker.accountHolder || "",
-      accountNumber: editingBroker.accountNumber || "",
-      bankName: editingBroker.bankName || "",
-      ifsc: editingBroker.ifsc || "",
-      branch: editingBroker.branch || "",
-      status: editingBroker.status || "Active",
-      note: editingBroker.note || "",
+      name: "",
+      email: "",
+      mobile: "",
+      whatsapp: "",
+      instagram: "",
+      linkedin: "",
+      address: "",
+      voucherType: "Broker Voucher",
+      voucherName: "",
+      code: "",
+      applicableProgram: "Both Programs",
+      usageType: "Unlimited",
+      usageLimit: "",
+      expiryType: "Lifetime",
+      expiryDate: "",
+      commissionType: "Percentage",
+      commissionValue: "",
+      studentDiscount: "Yes",
+      studentDiscountType: "Percentage",
+      studentDiscountValue: "",
+      accountHolder: "",
+      accountNumber: "",
+      bankName: "",
+      ifsc: "",
+      branch: "",
+      status: "Active",
+      note: "",
     };
   }
-
   return {
-    name: "",
-    email: "",
-    mobile: "",
-    whatsapp: "",
-    instagram: "",
-    linkedin: "",
-    address: "",
-    voucherType: "Broker Voucher",
-    voucherName: "",
-    code: "",
-    applicableProgram: "Both Programs",
-    usageType: "Unlimited",
-    usageLimit: "",
-    expiryType: "Lifetime",
-    expiryDate: "",
-    commissionType: "Percentage",
-    commissionValue: "",
-    studentDiscount: "Yes",
-    studentDiscountType: "Percentage",
-    studentDiscountValue: "",
-    accountHolder: "",
-    accountNumber: "",
-    bankName: "",
-    ifsc: "",
-    branch: "",
-    status: "Active",
-    note: "",
+    ...editingBroker,
+    voucherType: editingBroker.voucherType || "Broker Voucher",
+    applicableProgram: editingBroker.applicableProgram || "Both Programs",
+    usageType: editingBroker.usageType || "Unlimited",
+    usageLimit:
+      editingBroker.usageType === "Limited" && editingBroker.usageLimit
+        ? String(editingBroker.usageLimit)
+        : "",
+    expiryType: editingBroker.expiryType || "Lifetime",
+    expiryDate: editingBroker.expiryDate || "",
+    commissionType: editingBroker.commissionType || "Percentage",
+    commissionValue:
+      editingBroker.commissionValue !== undefined
+        ? String(editingBroker.commissionValue)
+        : "",
+    studentDiscount: editingBroker.studentDiscount || "Yes",
+    studentDiscountType: editingBroker.studentDiscountType || "Percentage",
+    studentDiscountValue:
+      editingBroker.studentDiscount === "Yes" && editingBroker.studentDiscountValue
+        ? String(editingBroker.studentDiscountValue)
+        : "",
+    status: editingBroker.status || "Active",
   };
+};
+
+const validatePercentageOrPositive = (rawVal, type, label) => {
+  const num = Number(rawVal);
+  if (!Number.isFinite(num) || num <= 0) {
+    return `Enter a valid ${label} greater than 0.`;
+  }
+  if (type === "Percentage" && num > 100) {
+    return `Percentage ${label} cannot exceed 100%.`;
+  }
+  return "";
 };
 
 function BrokerFormModalContent({
@@ -98,29 +109,27 @@ function BrokerFormModalContent({
   const isEdit = Boolean(editingBroker);
   const [form, setForm] = useState(() => buildInitialForm(editingBroker));
   const [errors, setErrors] = useState({});
+  const todayStr = getLocalDateToday();
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => (prev[key] ? { ...prev, [key]: "" } : prev));
   };
 
-  const todayStr = getLocalDateToday();
-
   const validate = () => {
     const next = {};
-    if (form.name.trim().length < 2) {
-      next.name = "Enter broker name (minimum 2 characters).";
-    }
-    if (!/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/.test(form.email.trim())) {
+    MIN_TEXT_RULES.forEach(([key, minLen, msg]) => {
+      if (String(form[key] || "").trim().length < minLen) next[key] = msg;
+    });
+
+    if (!/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/.test(String(form.email || "").trim())) {
       next.email = "Enter a valid email address.";
     }
-    if (form.mobile.trim().length < 8) {
+    if (String(form.mobile || "").trim().length < 8) {
       next.mobile = "Enter a valid mobile number.";
     }
-    if (form.voucherName.trim().length < 2) {
-      next.voucherName = "Enter voucher name (minimum 2 characters).";
-    }
-    const normalizedCode = form.code.trim().toUpperCase();
+
+    const normalizedCode = String(form.code || "").trim().toUpperCase();
     if (!/^[A-Z0-9_-]{3,40}$/.test(normalizedCode)) {
       next.code =
         "Code must be 3-40 characters using letters, numbers, '-' or '_'.";
@@ -135,22 +144,20 @@ function BrokerFormModalContent({
       next.code = "Broker voucher code already exists.";
     }
 
-    const commission = Number(form.commissionValue);
-    if (!Number.isFinite(commission) || commission <= 0) {
-      next.commissionValue = "Enter a valid broker commission greater than 0.";
-    } else if (form.commissionType === "Percentage" && commission > 100) {
-      next.commissionValue = "Percentage commission cannot exceed 100%.";
-    }
+    const commErr = validatePercentageOrPositive(
+      form.commissionValue,
+      form.commissionType,
+      "broker commission"
+    );
+    if (commErr) next.commissionValue = commErr;
 
     if (form.studentDiscount === "Yes") {
-      const sVal = Number(form.studentDiscountValue);
-      if (!Number.isFinite(sVal) || sVal <= 0) {
-        next.studentDiscountValue =
-          "Enter a valid student discount greater than 0.";
-      } else if (form.studentDiscountType === "Percentage" && sVal > 100) {
-        next.studentDiscountValue =
-          "Student percentage discount cannot exceed 100%.";
-      }
+      const discErr = validatePercentageOrPositive(
+        form.studentDiscountValue,
+        form.studentDiscountType,
+        "student discount"
+      );
+      if (discErr) next.studentDiscountValue = discErr;
     }
 
     if (form.usageType === "Limited") {
@@ -177,22 +184,6 @@ function BrokerFormModalContent({
       }
     }
 
-    if (form.accountHolder.trim().length < 2) {
-      next.accountHolder = "Enter bank account holder name.";
-    }
-    if (form.bankName.trim().length < 2) {
-      next.bankName = "Enter bank name.";
-    }
-    if (form.accountNumber.trim().length < 4) {
-      next.accountNumber = "Enter bank account number.";
-    }
-    if (form.ifsc.trim().length < 4) {
-      next.ifsc = "Enter a valid IFSC code.";
-    }
-    if (form.branch.trim().length < 2) {
-      next.branch = "Enter bank branch name.";
-    }
-
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -200,39 +191,7 @@ function BrokerFormModalContent({
   const handleSubmit = async (e) => {
     e?.preventDefault();
     if (isSubmitting || !validate()) return;
-
-    const studentYes = form.studentDiscount === "Yes";
-    const payload = {
-      name: form.name.trim(),
-      email: form.email.trim().toLowerCase(),
-      mobile: form.mobile.trim(),
-      whatsapp: form.whatsapp.trim(),
-      instagram: form.instagram.trim(),
-      linkedin: form.linkedin.trim(),
-      address: form.address.trim(),
-      voucherType: form.voucherType || "Broker Voucher",
-      voucherName: form.voucherName.trim(),
-      code: form.code.trim().toUpperCase(),
-      applicableProgram: form.applicableProgram,
-      usageType: form.usageType,
-      usageLimit: form.usageType === "Limited" ? Number(form.usageLimit) : 0,
-      expiryType: form.expiryType,
-      expiryDate: form.expiryType === "Limited" ? form.expiryDate : "",
-      commissionType: form.commissionType,
-      commissionValue: Number(form.commissionValue),
-      studentDiscount: studentYes ? "Yes" : "No",
-      studentDiscountType: studentYes ? form.studentDiscountType : "",
-      studentDiscountValue: studentYes ? Number(form.studentDiscountValue) : 0,
-      accountHolder: form.accountHolder.trim(),
-      accountNumber: form.accountNumber.trim(),
-      bankName: form.bankName.trim(),
-      ifsc: form.ifsc.trim().toUpperCase(),
-      branch: form.branch.trim(),
-      status: form.status,
-      note: form.note.trim(),
-    };
-
-    await onSubmit?.(payload);
+    await onSubmit?.(buildBrokerPayloadFromRecord(form));
   };
 
   return (
@@ -276,127 +235,84 @@ function BrokerFormModalContent({
         noValidate
         className="space-y-5"
       >
-        <div className="rounded-xl bg-[#EFF6FF] border border-blue-200/70 px-3.5 py-2.5 text-xs text-[#1E40AF] leading-relaxed">
+        <BrokerNotice>
           Add broker information and configure the referral voucher, commission, and optional additional student discount.
-        </div>
+        </BrokerNotice>
 
-        {/* 01. Broker Information */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3.5">
-            01. Broker Information
-          </h3>
+          <BrokerSectionHeading title="01. Broker Information" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="broker-name" className={labelCls}>
-                Broker Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-name"
-                type="text"
-                value={form.name}
-                onChange={(e) => setField("name", e.target.value)}
-                placeholder="Enter broker name"
-                className={inputCls}
-              />
-              {errors.name && <p className={errCls}>{errors.name}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="broker-email" className={labelCls}>
-                Email ID <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-email"
-                type="email"
-                value={form.email}
-                onChange={(e) => setField("email", e.target.value)}
-                placeholder="broker@email.com"
-                className={inputCls}
-              />
-              {errors.email && <p className={errCls}>{errors.email}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="broker-mobile" className={labelCls}>
-                Mobile Number <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-mobile"
-                type="tel"
-                value={form.mobile}
-                onChange={(e) => setField("mobile", e.target.value)}
-                placeholder="Enter mobile number"
-                className={inputCls}
-              />
-              {errors.mobile && <p className={errCls}>{errors.mobile}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="broker-whatsapp" className={labelCls}>
-                WhatsApp Number
-              </label>
-              <input
-                id="broker-whatsapp"
-                type="tel"
-                value={form.whatsapp}
-                onChange={(e) => setField("whatsapp", e.target.value)}
-                placeholder="WhatsApp number"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="broker-instagram" className={labelCls}>
-                Instagram URL
-              </label>
-              <input
-                id="broker-instagram"
-                type="url"
-                value={form.instagram}
-                onChange={(e) => setField("instagram", e.target.value)}
-                placeholder="https://instagram.com/..."
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="broker-linkedin" className={labelCls}>
-                LinkedIn URL
-              </label>
-              <input
-                id="broker-linkedin"
-                type="url"
-                value={form.linkedin}
-                onChange={(e) => setField("linkedin", e.target.value)}
-                placeholder="https://linkedin.com/..."
-                className={inputCls}
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="broker-address" className={labelCls}>
-                Full Address
-              </label>
-              <textarea
-                id="broker-address"
-                rows={2}
-                value={form.address}
-                onChange={(e) => setField("address", e.target.value)}
-                placeholder="Enter broker address"
-                className="w-full p-3 text-xs bg-white border border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-2 focus:ring-[#005DF6]/15 rounded-xl text-slate-700 outline-none transition-all resize-y"
-              />
-            </div>
+            <BrokerFormField
+              id="broker-name"
+              label="Broker Name"
+              required
+              type="text"
+              value={form.name}
+              onChange={(e) => setField("name", e.target.value)}
+              placeholder="Enter broker name"
+              error={errors.name}
+            />
+            <BrokerFormField
+              id="broker-email"
+              label="Email ID"
+              required
+              type="email"
+              value={form.email}
+              onChange={(e) => setField("email", e.target.value)}
+              placeholder="broker@email.com"
+              error={errors.email}
+            />
+            <BrokerFormField
+              id="broker-mobile"
+              label="Mobile Number"
+              required
+              type="tel"
+              value={form.mobile}
+              onChange={(e) => setField("mobile", e.target.value)}
+              placeholder="Enter mobile number"
+              error={errors.mobile}
+            />
+            <BrokerFormField
+              id="broker-whatsapp"
+              label="WhatsApp Number"
+              type="tel"
+              value={form.whatsapp}
+              onChange={(e) => setField("whatsapp", e.target.value)}
+              placeholder="WhatsApp number"
+            />
+            <BrokerFormField
+              id="broker-instagram"
+              label="Instagram URL"
+              type="url"
+              value={form.instagram}
+              onChange={(e) => setField("instagram", e.target.value)}
+              placeholder="https://instagram.com/..."
+            />
+            <BrokerFormField
+              id="broker-linkedin"
+              label="LinkedIn URL"
+              type="url"
+              value={form.linkedin}
+              onChange={(e) => setField("linkedin", e.target.value)}
+              placeholder="https://linkedin.com/..."
+            />
+            <BrokerFormField
+              id="broker-address"
+              label="Full Address"
+              multiline
+              fullWidth
+              value={form.address}
+              onChange={(e) => setField("address", e.target.value)}
+              placeholder="Enter broker address"
+            />
           </div>
         </div>
 
-        {/* 02. Broker Voucher Details */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3.5">
-            02. Broker Voucher Details
-          </h3>
+          <BrokerSectionHeading title="02. Broker Voucher Details" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="broker-voucher-type" className={labelCls}>
+              <label htmlFor="broker-voucher-type" className={FIELD_LABEL_CLS}>
                 Voucher Type <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
@@ -409,25 +325,19 @@ function BrokerFormModalContent({
               />
             </div>
 
-            <div>
-              <label htmlFor="broker-voucher-name" className={labelCls}>
-                Voucher Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-voucher-name"
-                type="text"
-                value={form.voucherName}
-                onChange={(e) => setField("voucherName", e.target.value)}
-                placeholder="e.g. Partner Referral 2027"
-                className={inputCls}
-              />
-              {errors.voucherName && (
-                <p className={errCls}>{errors.voucherName}</p>
-              )}
-            </div>
+            <BrokerFormField
+              id="broker-voucher-name"
+              label="Voucher Name"
+              required
+              type="text"
+              value={form.voucherName}
+              onChange={(e) => setField("voucherName", e.target.value)}
+              placeholder="e.g. Partner Referral 2027"
+              error={errors.voucherName}
+            />
 
             <div className="sm:col-span-2">
-              <label htmlFor="broker-code" className={labelCls}>
+              <label htmlFor="broker-code" className={FIELD_LABEL_CLS}>
                 Broker Voucher Code <span className="text-rose-500">*</span>
               </label>
               <div className="flex items-center gap-2">
@@ -437,7 +347,7 @@ function BrokerFormModalContent({
                   value={form.code}
                   onChange={(e) => setField("code", e.target.value.toUpperCase())}
                   placeholder="Enter unique broker code"
-                  className={`${inputCls} font-mono uppercase`}
+                  className={`${FIELD_INPUT_CLS} font-mono uppercase`}
                 />
                 <button
                   type="button"
@@ -450,14 +360,14 @@ function BrokerFormModalContent({
                   Auto Generate
                 </button>
               </div>
-              <p className={helpCls}>
+              <p className={FIELD_HELP_CLS}>
                 This unique code identifies the broker responsible for the referral.
               </p>
-              {errors.code && <p className={errCls}>{errors.code}</p>}
+              {errors.code && <p className={FIELD_ERR_CLS}>{errors.code}</p>}
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="broker-program" className={labelCls}>
+              <label htmlFor="broker-program" className={FIELD_LABEL_CLS}>
                 Applicable Program <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
@@ -470,121 +380,69 @@ function BrokerFormModalContent({
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <span className={labelCls}>
-                Target Uses <span className="text-rose-500">*</span>
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                {["Unlimited", "Limited"].map((opt) => (
-                  <label
-                    key={opt}
-                    className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium cursor-pointer transition ${
-                      form.usageType === opt
-                        ? "border-[#005DF6] bg-blue-50/70 text-[#012C95]"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="brokerUsageType"
-                      value={opt}
-                      checked={form.usageType === opt}
-                      onChange={() => setField("usageType", opt)}
-                      className="accent-[#005DF6]"
-                    />
-                    {opt === "Limited" ? "Limited Uses" : "Unlimited"}
-                  </label>
-                ))}
-              </div>
-            </div>
+            <BrokerRadioGroup
+              label="Target Uses"
+              name="brokerUsageType"
+              value={form.usageType}
+              options={[
+                { value: "Unlimited", label: "Unlimited" },
+                { value: "Limited", label: "Limited Uses" },
+              ]}
+              onChange={(val) => setField("usageType", val)}
+            />
 
             {form.usageType === "Limited" && (
-              <div className="sm:col-span-2">
-                <label htmlFor="broker-usage-limit" className={labelCls}>
-                  Maximum Number of Uses <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="broker-usage-limit"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={form.usageLimit}
-                  onChange={(e) => setField("usageLimit", e.target.value)}
-                  placeholder="e.g. 1000"
-                  className={inputCls}
-                />
-                <p className={helpCls}>
-                  Voucher automatically becomes exhausted after reaching the maximum successful uses.
-                </p>
-                {errors.usageLimit && (
-                  <p className={errCls}>{errors.usageLimit}</p>
-                )}
-              </div>
+              <BrokerFormField
+                id="broker-usage-limit"
+                label="Maximum Number of Uses"
+                required
+                fullWidth
+                type="number"
+                min="1"
+                step="1"
+                value={form.usageLimit}
+                onChange={(e) => setField("usageLimit", e.target.value)}
+                placeholder="e.g. 1000"
+                helpText="Voucher automatically becomes exhausted after reaching the maximum successful uses."
+                error={errors.usageLimit}
+              />
             )}
 
-            <div className="sm:col-span-2">
-              <span className={labelCls}>
-                Expiry Date <span className="text-rose-500">*</span>
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { value: "Lifetime", label: "Lifetime" },
-                  { value: "Limited", label: "Set Expiry Date" },
-                ].map((opt) => (
-                  <label
-                    key={opt.value}
-                    className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium cursor-pointer transition ${
-                      form.expiryType === opt.value
-                        ? "border-[#005DF6] bg-blue-50/70 text-[#012C95]"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="brokerExpiryType"
-                      value={opt.value}
-                      checked={form.expiryType === opt.value}
-                      onChange={() => setField("expiryType", opt.value)}
-                      className="accent-[#005DF6]"
-                    />
-                    {opt.label}
-                  </label>
-                ))}
-              </div>
-            </div>
+            <BrokerRadioGroup
+              label="Expiry Date"
+              name="brokerExpiryType"
+              value={form.expiryType}
+              options={[
+                { value: "Lifetime", label: "Lifetime" },
+                { value: "Limited", label: "Set Expiry Date" },
+              ]}
+              onChange={(val) => setField("expiryType", val)}
+            />
 
             {form.expiryType === "Limited" && (
-              <div className="sm:col-span-2">
-                <label htmlFor="broker-expiry-date" className={labelCls}>
-                  Voucher Expiry Date <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="broker-expiry-date"
-                  type="date"
-                  min={todayStr}
-                  value={form.expiryDate}
-                  onChange={(e) => setField("expiryDate", e.target.value)}
-                  className={inputCls}
-                />
-                {errors.expiryDate && (
-                  <p className={errCls}>{errors.expiryDate}</p>
-                )}
-              </div>
+              <BrokerFormField
+                id="broker-expiry-date"
+                label="Voucher Expiry Date"
+                required
+                fullWidth
+                type="date"
+                min={todayStr}
+                value={form.expiryDate}
+                onChange={(e) => setField("expiryDate", e.target.value)}
+                error={errors.expiryDate}
+              />
             )}
           </div>
         </div>
 
-        {/* 03. Broker Commission */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3.5">
-            03. Broker Commission
-          </h3>
-          <div className="rounded-xl bg-[#EFF6FF] border border-blue-200/70 px-3.5 py-2.5 text-xs text-[#1E40AF] leading-relaxed mb-3.5">
-            Commission payable to the broker for successful, eligible referrals. This is separate from the student&apos;s discount.
-          </div>
+          <BrokerSectionHeading
+            title="03. Broker Commission"
+            notice="Commission payable to the broker for successful, eligible referrals. This is separate from the student's discount."
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="broker-commission-type" className={labelCls}>
+              <label htmlFor="broker-commission-type" className={FIELD_LABEL_CLS}>
                 Commission Type <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
@@ -597,68 +455,44 @@ function BrokerFormModalContent({
               />
             </div>
 
-            <div>
-              <label htmlFor="broker-commission-value" className={labelCls}>
-                Commission Value <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-commission-value"
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={form.commissionValue}
-                onChange={(e) => setField("commissionValue", e.target.value)}
-                placeholder={
-                  form.commissionType === "Percentage" ? "e.g. 10" : "e.g. 500"
-                }
-                className={inputCls}
-              />
-              {errors.commissionValue && (
-                <p className={errCls}>{errors.commissionValue}</p>
-              )}
-            </div>
+            <BrokerFormField
+              id="broker-commission-value"
+              label="Commission Value"
+              required
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={form.commissionValue}
+              onChange={(e) => setField("commissionValue", e.target.value)}
+              placeholder={
+                form.commissionType === "Percentage" ? "e.g. 10" : "e.g. 500"
+              }
+              error={errors.commissionValue}
+            />
           </div>
         </div>
 
-        {/* 04. Student Additional Discount */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3.5">
-            04. Student Additional Discount
-          </h3>
-          <div className="space-y-4">
-            <div>
-              <span className={labelCls}>
-                Give Additional Discount to Student?{" "}
-                <span className="text-rose-500">*</span>
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                {["Yes", "No"].map((opt) => (
-                  <label
-                    key={opt}
-                    className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium cursor-pointer transition ${
-                      form.studentDiscount === opt
-                        ? "border-[#005DF6] bg-blue-50/70 text-[#012C95]"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="brokerStudentDiscount"
-                      value={opt}
-                      checked={form.studentDiscount === opt}
-                      onChange={() => setField("studentDiscount", opt)}
-                      className="accent-[#005DF6]"
-                    />
-                    {opt}
-                  </label>
-                ))}
-              </div>
-            </div>
+          <BrokerSectionHeading title="04. Student Additional Discount" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <BrokerRadioGroup
+              label="Give Additional Discount to Student?"
+              name="brokerStudentDiscount"
+              value={form.studentDiscount}
+              options={[
+                { value: "Yes", label: "Yes" },
+                { value: "No", label: "No" },
+              ]}
+              onChange={(val) => setField("studentDiscount", val)}
+            />
 
             {form.studentDiscount === "Yes" && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <>
                 <div>
-                  <label htmlFor="broker-student-discount-type" className={labelCls}>
+                  <label
+                    htmlFor="broker-student-discount-type"
+                    className={FIELD_LABEL_CLS}
+                  >
                     Student Discount Type <span className="text-rose-500">*</span>
                   </label>
                   <AdminSelect
@@ -671,134 +505,96 @@ function BrokerFormModalContent({
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="broker-student-discount-value" className={labelCls}>
-                    Student Discount Value <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    id="broker-student-discount-value"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={form.studentDiscountValue}
-                    onChange={(e) =>
-                      setField("studentDiscountValue", e.target.value)
-                    }
-                    placeholder={
-                      form.studentDiscountType === "Percentage"
-                        ? "e.g. 5"
-                        : "e.g. 500"
-                    }
-                    className={inputCls}
-                  />
-                  {errors.studentDiscountValue && (
-                    <p className={errCls}>{errors.studentDiscountValue}</p>
-                  )}
-                </div>
-              </div>
+                <BrokerFormField
+                  id="broker-student-discount-value"
+                  label="Student Discount Value"
+                  required
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={form.studentDiscountValue}
+                  onChange={(e) =>
+                    setField("studentDiscountValue", e.target.value)
+                  }
+                  placeholder={
+                    form.studentDiscountType === "Percentage"
+                      ? "e.g. 5"
+                      : "e.g. 500"
+                  }
+                  error={errors.studentDiscountValue}
+                />
+              </>
             )}
           </div>
         </div>
 
-        {/* 05. Broker Bank Details */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3.5">
-            05. Broker Bank Details
-          </h3>
-          <div className="rounded-xl bg-[#EFF6FF] border border-blue-200/70 px-3.5 py-2.5 text-xs text-[#1E40AF] leading-relaxed mb-3.5">
-            Bank information is for authorised admin and finance personnel only. Never expose full bank details on public candidate pages.
-          </div>
+          <BrokerSectionHeading
+            title="05. Broker Bank Details"
+            notice="Bank information is for authorised admin and finance personnel only. Never expose full bank details on public candidate pages."
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="broker-account-holder" className={labelCls}>
-                Bank Account Holder Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-account-holder"
-                type="text"
-                value={form.accountHolder}
-                onChange={(e) => setField("accountHolder", e.target.value)}
-                placeholder="Account holder name"
-                className={inputCls}
-              />
-              {errors.accountHolder && (
-                <p className={errCls}>{errors.accountHolder}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="broker-bank-name" className={labelCls}>
-                Bank Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-bank-name"
-                type="text"
-                value={form.bankName}
-                onChange={(e) => setField("bankName", e.target.value)}
-                placeholder="Enter bank name"
-                className={inputCls}
-              />
-              {errors.bankName && <p className={errCls}>{errors.bankName}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="broker-account-number" className={labelCls}>
-                Account Number <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-account-number"
-                type="text"
-                inputMode="numeric"
-                value={form.accountNumber}
-                onChange={(e) => setField("accountNumber", e.target.value)}
-                placeholder="Enter account number"
-                className={inputCls}
-              />
-              {errors.accountNumber && (
-                <p className={errCls}>{errors.accountNumber}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="broker-ifsc" className={labelCls}>
-                IFSC Code <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-ifsc"
-                type="text"
-                value={form.ifsc}
-                onChange={(e) => setField("ifsc", e.target.value.toUpperCase())}
-                placeholder="e.g. SBIN0001234"
-                className={`${inputCls} font-mono uppercase`}
-              />
-              {errors.ifsc && <p className={errCls}>{errors.ifsc}</p>}
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="broker-branch" className={labelCls}>
-                Bank Branch <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="broker-branch"
-                type="text"
-                value={form.branch}
-                onChange={(e) => setField("branch", e.target.value)}
-                placeholder="Enter branch name"
-                className={inputCls}
-              />
-              {errors.branch && <p className={errCls}>{errors.branch}</p>}
-            </div>
+            <BrokerFormField
+              id="broker-account-holder"
+              label="Bank Account Holder Name"
+              required
+              type="text"
+              value={form.accountHolder}
+              onChange={(e) => setField("accountHolder", e.target.value)}
+              placeholder="Account holder name"
+              error={errors.accountHolder}
+            />
+            <BrokerFormField
+              id="broker-bank-name"
+              label="Bank Name"
+              required
+              type="text"
+              value={form.bankName}
+              onChange={(e) => setField("bankName", e.target.value)}
+              placeholder="Enter bank name"
+              error={errors.bankName}
+            />
+            <BrokerFormField
+              id="broker-account-number"
+              label="Account Number"
+              required
+              type="text"
+              inputMode="numeric"
+              value={form.accountNumber}
+              onChange={(e) => setField("accountNumber", e.target.value)}
+              placeholder="Enter account number"
+              error={errors.accountNumber}
+            />
+            <BrokerFormField
+              id="broker-ifsc"
+              label="IFSC Code"
+              required
+              type="text"
+              value={form.ifsc}
+              onChange={(e) => setField("ifsc", e.target.value.toUpperCase())}
+              placeholder="e.g. SBIN0001234"
+              className="font-mono uppercase"
+              error={errors.ifsc}
+            />
+            <BrokerFormField
+              id="broker-branch"
+              label="Bank Branch"
+              required
+              fullWidth
+              type="text"
+              value={form.branch}
+              onChange={(e) => setField("branch", e.target.value)}
+              placeholder="Enter branch name"
+              error={errors.branch}
+            />
           </div>
         </div>
 
-        {/* 06. Account Status & Internal Notes */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3.5">
-            06. Account Status &amp; Internal Notes
-          </h3>
+          <BrokerSectionHeading title="06. Account Status & Internal Notes" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="broker-status" className={labelCls}>
+              <label htmlFor="broker-status" className={FIELD_LABEL_CLS}>
                 Broker Voucher Status <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
@@ -814,19 +610,14 @@ function BrokerFormModalContent({
               />
             </div>
 
-            <div>
-              <label htmlFor="broker-note" className={labelCls}>
-                Internal Notes / Feedback
-              </label>
-              <textarea
-                id="broker-note"
-                rows={2}
-                value={form.note}
-                onChange={(e) => setField("note", e.target.value)}
-                placeholder="Admin-only notes"
-                className="w-full p-3 text-xs bg-white border border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-2 focus:ring-[#005DF6]/15 rounded-xl text-slate-700 outline-none transition-all resize-y"
-              />
-            </div>
+            <BrokerFormField
+              id="broker-note"
+              label="Internal Notes / Feedback"
+              multiline
+              value={form.note}
+              onChange={(e) => setField("note", e.target.value)}
+              placeholder="Admin-only notes"
+            />
           </div>
         </div>
       </form>

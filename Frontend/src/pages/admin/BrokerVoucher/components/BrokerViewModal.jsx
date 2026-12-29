@@ -1,11 +1,11 @@
 import { Handshake } from "lucide-react";
 import { AdminModal } from "../../../../components/admin/common";
 import {
-  STATUS_BADGE_MAP,
   formatBrokerCommission,
   formatRupees,
   formatStudentAdditionalDiscount,
 } from "../utils/brokerVoucherHelpers";
+import { VoucherStatusBadge } from "./BrokerFormPrimitives";
 
 export default function BrokerViewModal({
   isOpen,
@@ -70,10 +70,6 @@ export default function BrokerViewModal({
     ["Internal Notes", broker.note || "—"],
   ];
 
-  const badgeTone =
-    STATUS_BADGE_MAP[broker.effectiveStatus || broker.status] ||
-    STATUS_BADGE_MAP.Active;
-
   return (
     <AdminModal
       isOpen={isOpen}
@@ -126,11 +122,9 @@ export default function BrokerViewModal({
               {label}
             </div>
             {label === "Status" ? (
-              <span
-                className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeTone}`}
-              >
-                {val}
-              </span>
+              <div className="mt-1">
+                <VoucherStatusBadge status={val} />
+              </div>
             ) : label === "Students Using Voucher" &&
               appliedUsers.length > 0 &&
               onViewUsers ? (
