@@ -182,12 +182,72 @@ const buildStudentFilter = ({
   return result;
 };
 
+const deriveFallbackFirstName = (email) => {
+  const prefix = String(email || "").split("@")[0].replace(/[^a-zA-Z0-9\s'-]/g, "").trim();
+  if (prefix.length >= 2) {
+    return prefix.slice(0, 50);
+  }
+  return "Student";
+};
+
+const buildBackfillCandidateDoc = (user) => ({
+  userId: user._id,
+  firstName: deriveFallbackFirstName(user.email),
+  lastName: "Account",
+  ...(user.createdAt ? { createdAt: user.createdAt } : {}),
+});
+
+const ensureMissingCandidateProfilesForVerifiedStudents = async () => {
+  if (mongoose.connection?.readyState !== 1) return;
+
+  try {
+    const verifiedStudents = await User.find({
+      role: { $in: ["student", "candidate"] },
+      isEmailVerified: true,
+    })
+      .select("_id email createdAt")
+      .lean();
+
+    if (!Array.isArray(verifiedStudents) || verifiedStudents.length === 0) {
+      return;
+    }
+
+    const userIds = verifiedStudents.map((u) => u._id);
+    const existingCandidates = await Candidate.find({
+      userId: { $in: userIds },
+    })
+      .select("userId")
+      .lean();
+
+    const existingUserIdSet = new Set(
+      (existingCandidates || []).map((c) => String(c.userId))
+    );
+    const missingUsers = verifiedStudents.filter(
+      (u) => !existingUserIdSet.has(String(u._id))
+    );
+
+    if (missingUsers.length === 0) return;
+
+    await Candidate.insertMany(missingUsers.map(buildBackfillCandidateDoc), {
+      ordered: false,
+    });
+  } catch (error) {
+    if (error?.code !== 11000) {
+      logger.warn("Failed to backfill missing candidate profiles", {
+        message: error?.message,
+      });
+    }
+  }
+};
+
 /* ACCOUNT STATS */
 const getAccountStats = async ({
   period = "all",
   startDate,
   endDate,
 } = {}) => {
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
   const dateFilter = buildDateFilter({
     period,
     startDate,
@@ -274,6 +334,8 @@ const getStudentAnalytics = async ({
   endDate,
   now = new Date(),
 } = {}) => {
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
   const dateFilter = buildDateFilter({
     period,
     startDate,
@@ -328,6 +390,8 @@ const getStudents = async ({
   page = 1,
   limit = 10,
 } = {}) => {
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
   const pagination = getPagination(page, limit);
 
   const dateFilter = buildDateFilter({
@@ -412,6 +476,8 @@ const getStudentsForExport = async ({
   lastLoginEndDate,
   recentLogin,
 } = {}) => {
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
   const dateFilter = buildDateFilter({
     period,
     startDate,
@@ -554,6 +620,40 @@ const findCandidateOrThrow = async (candidateId, selectOrOptions = null) => {
       Candidate.findOne({ uniqueId: rawId }),
       options
     );
+  }
+
+  if (!candidate && mongoose.connection?.readyState === 1) {
+    let fallbackUser = null;
+    if (isValidObjectId) {
+      fallbackUser = await User.findOne({
+        _id: rawId,
+        role: { $in: ["student", "candidate"] },
+        isEmailVerified: true,
+      })
+        .select("_id email createdAt")
+        .lean();
+    } else if (looksLikeStudentUniqueId) {
+      const uniqueCandidates = Array.from(new Set([rawId, rawId.toUpperCase()]));
+      fallbackUser = await User.findOne({
+        studentId: { $in: uniqueCandidates },
+        role: { $in: ["student", "candidate"] },
+        isEmailVerified: true,
+      })
+        .select("_id email createdAt")
+        .lean();
+    }
+
+    if (fallbackUser) {
+      await Candidate.findOneAndUpdate(
+        { userId: fallbackUser._id },
+        { $setOnInsert: buildBackfillCandidateDoc(fallbackUser) },
+        { upsert: true, new: true }
+      );
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ userId: fallbackUser._id }),
+        options
+      );
+    }
   }
 
   if (!candidate) {
