@@ -31,6 +31,8 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
     expect(screen.getByText("Student Accounts")).toBeInTheDocument();
     expect(screen.getByText("Payment Management")).toBeInTheDocument();
+    expect(screen.getByText("Coupon Management")).toBeInTheDocument();
+    expect(screen.getByText("Coupon & Voucher")).toBeInTheDocument();
     expect(screen.getByText("Settings")).toBeInTheDocument();
   });
 
@@ -107,5 +109,15 @@ describe("AdminSidebar sub-admin visibility", () => {
     renderSidebar();
 
     expect(screen.getByText("Premium Jobs Controls")).toBeInTheDocument();
+  });
+
+  it("shows Coupon Management only when coupon-management is granted", () => {
+    setSubAdminPermissions([{ module: "coupon-management", actions: ["view"] }]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Coupon Management")).toBeInTheDocument();
+    expect(screen.getByText("Coupon & Voucher")).toBeInTheDocument();
+    expect(screen.queryByText("Payment Management")).not.toBeInTheDocument();
   });
 });

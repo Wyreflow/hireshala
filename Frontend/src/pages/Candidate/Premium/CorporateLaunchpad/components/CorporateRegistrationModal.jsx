@@ -24,6 +24,8 @@ import {
   DiscountPercentBadge,
   OfferCountdownBadge,
 } from "../../../../../components/InternshipDiscountBadges";
+import CouponApplyBox from "../../../../../components/CouponApplyBox";
+import { formatProgramCurrency } from "../../../../../utils/internshipPricing";
 
 const CANDIDATE_TYPE_OPTIONS = [
   "College Student",
@@ -132,6 +134,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   const [quoteFailed, setQuoteFailed] = useState(false);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [quoteAttempt, setQuoteAttempt] = useState(0);
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
 
   const pricing = mergeLaunchpadQuote(quote, programData);
   const isPricingReady = pricing.isConfigured && pricing.amount > 0;
@@ -145,6 +148,18 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     formattedAmount,
     formattedRemaining,
   } = formatLaunchpadPricing(pricing);
+
+  const remainingAfterCoupon =
+    appliedCoupon && pricing.isConfigured && pricing.remainingFee !== null
+      ? Math.max(
+          0,
+          Number(pricing.remainingFee) - Number(appliedCoupon.discountAmount || 0)
+        )
+      : pricing.remainingFee;
+  const formattedRemainingAfterCoupon =
+    appliedCoupon && pricing.isConfigured && remainingAfterCoupon !== null
+      ? formatProgramCurrency(remainingAfterCoupon, pricing.currency || "INR")
+      : formattedRemaining;
   const programName = programData?.name || "Corporate Launchpad";
   const programDuration = Number(programData?.programDuration) > 0 ? Number(programData.programDuration) : 12;
   const deploymentCommitment = Number(programData?.deploymentCommitment) > 0 ? Number(programData.deploymentCommitment) : 60;
@@ -246,6 +261,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     qualification: form.qualification,
     careerDomain: form.careerDomain || undefined,
     joiningAvailability: form.joiningAvailability,
+    couponCode: appliedCoupon?.code || undefined,
   };
 
   const handlePayment = async () => {
@@ -342,6 +358,15 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         toast.error(
           error?.response?.data?.message ||
             "Corporate Launchpad pricing is not available right now. Please try again later."
+        );
+        return;
+      }
+
+      if (String(error?.response?.data?.code || "").startsWith("COUPON_")) {
+        setAppliedCoupon(null);
+        toast.error(
+          error?.response?.data?.message ||
+            "Your coupon or voucher is no longer valid."
         );
         return;
       }
@@ -692,10 +717,48 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                 </strong>
               </div>
 
+              {appliedCoupon && (
+                <div className="flex items-center justify-between gap-3 text-emerald-700 font-medium">
+                  <span>Coupon Discount ({appliedCoupon.code})</span>
+                  <strong>
+                    − {formatProgramCurrency(appliedCoupon.discountAmount, pricing.currency || "INR")}
+                  </strong>
+                </div>
+              )}
+
               <div className="border-t border-slate-200 pt-2.5 flex items-center justify-between gap-3">
-                <span className="font-semibold text-slate-700">Remaining Program Fee</span>
-                <strong className="text-base sm:text-lg font-extrabold text-slate-900">{formattedRemaining}</strong>
+                <div>
+                  <span className="font-semibold text-slate-700">Remaining Program Fee</span>
+                  <p className="text-[10.5px] text-slate-400">
+                    Coupons &amp; vouchers apply to remaining fee
+                  </p>
+                </div>
+                <span className="inline-flex items-baseline gap-2">
+                  {appliedCoupon && (
+                    <span className="text-xs font-medium text-slate-400 line-through">
+                      {formattedRemaining}
+                    </span>
+                  )}
+                  <strong className="text-base sm:text-lg font-extrabold text-slate-900">
+                    {formattedRemainingAfterCoupon}
+                  </strong>
+                </span>
               </div>
+
+              {pricing.isConfigured && pricing.remainingFee > 0 && (
+                <div className="mt-2">
+                  <CouponApplyBox
+                    program="Corporate Launchpad"
+                    appliedCoupon={appliedCoupon}
+                    onApply={setAppliedCoupon}
+                    onRemove={() => setAppliedCoupon(null)}
+                    disabled={isSubmitting || !isPricingReady}
+                    accentColor="#083D9B"
+                    placeholder="Have a coupon or voucher for remaining fee?"
+                    discountScopeLabel="off remaining fee"
+                  />
+                </div>
+              )}
 
               <div className="mt-2 bg-blue-50/90 border border-blue-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
                 <div>
