@@ -703,4 +703,43 @@ describe("SecurityLogs Dashboard (Task 11)", () => {
       );
     });
   });
+
+  it("moves older logs to the separate Cleared Logs view on Clear All Logs and restores them cleanly", async () => {
+    localStorage.removeItem("hireshala_security_logs_cleared_before");
+    const { unmount } = render(<SecurityLogs />);
+
+    await waitFor(() => expect(mockApi.listSecurityEvents).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: /Cleared Logs/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear All Logs" }));
+
+    await waitFor(() => {
+      const lastCall =
+        mockApi.listSecurityEvents.mock.calls[mockApi.listSecurityEvents.mock.calls.length - 1][0];
+      expect(typeof lastCall.startDate).toBe("string");
+      expect(lastCall.startDate.length).toBeGreaterThan(10);
+    });
+    expect(screen.queryByRole("button", { name: "View Cleared Logs" })).toBeNull();
+
+    unmount();
+    render(<SecurityLogs initialView="cleared_logs" />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Cleared Security Logs Archive" }),
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      const lastCall =
+        mockApi.listSecurityEvents.mock.calls[mockApi.listSecurityEvents.mock.calls.length - 1][0];
+      expect(typeof lastCall.endDate).toBe("string");
+      expect(lastCall.endDate.length).toBeGreaterThan(10);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore All Logs" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Security Logs & Threat Monitoring" }),
+    ).toBeInTheDocument();
+    localStorage.removeItem("hireshala_security_logs_cleared_before");
+  });
 });

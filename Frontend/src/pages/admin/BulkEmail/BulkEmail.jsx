@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
 import toast from "react-hot-toast";
+import { BarChart3, Mail, Send, Users } from "lucide-react";
 import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { exportToCsv } from "../../../components/admin/common";
 import { parseEmailInput } from "./utils/emailListParser";
@@ -227,42 +228,143 @@ export default function BulkEmail() {
 
   return (
     <div className="w-full space-y-5 pb-10">
-      {/* HEADER */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      {/* HERO BANNER HEADER (Admin Blue Theme with Envelope-to-Plane Illustration) */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#012C95] via-[#0B47BF] to-[#165DF5] p-5 sm:p-6 text-white shadow-sm">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(#ffffff24_1px,transparent_1px)] [background-size:18px_18px] opacity-35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-14 h-48 w-48 rounded-full bg-white/10 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-24 -bottom-16 h-40 w-40 rounded-full bg-[#60A5FA]/20 blur-2xl"
+        />
 
-          <p className="text-xs sm:text-[13px] text-slate-500 mt-1">
-            Send one email to your selected audience and track recipient activity.
-          </p>
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-12 h-12 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
+              <Mail className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                  Bulk Emails
+                </h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10.5px] font-semibold tracking-wide text-blue-50">
+                  <Users className="w-3 h-3" />
+                  Up to 1,00,000 Recipients
+                </span>
+              </div>
+              <p className="text-xs sm:text-[13px] text-blue-100/95 mt-1">
+                Send one email to your selected audience and track delivery, opens, and recipient engagement.
+              </p>
+            </div>
+          </div>
+
+          {/* Decorative Envelope -> Dashed Path -> Paper Plane Illustration */}
+          <div className="hidden md:flex items-center gap-3 shrink-0 pr-2" aria-hidden="true">
+            <svg
+              width="190"
+              height="52"
+              viewBox="0 0 190 52"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="opacity-85"
+            >
+              <rect
+                x="4"
+                y="12"
+                width="36"
+                height="26"
+                rx="5"
+                fill="rgba(255,255,255,0.14)"
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M6 15L22 27L38 15"
+                stroke="rgba(255,255,255,0.65)"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M46 28C72 10 105 44 136 22"
+                stroke="rgba(255,255,255,0.55)"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+                strokeLinecap="round"
+              />
+              <path
+                d="M144 21L180 8L165 40L157 26L144 21Z"
+                fill="rgba(255,255,255,0.9)"
+              />
+              <path
+                d="M180 8L157 26"
+                stroke="#0B47BF"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
         </div>
-
-        <span className="px-3 py-1 rounded-full bg-[#EFF5FF] text-[#165DF5] text-[11px] font-bold tracking-wide">
-          1–100,000 RECIPIENTS
-        </span>
       </div>
 
-      {/* TABS */}
-      <div className="border-b border-slate-200 flex items-center gap-6">
-        <button
-          type="button"
-          onClick={() => setActiveTab("compose")}
-          className={`pb-2.5 text-xs sm:text-[13px] font-semibold border-b-2 transition cursor-pointer ${activeTab === "compose"
-            ? "border-[#165DF5] text-[#165DF5]"
-            : "border-transparent text-slate-600 hover:text-slate-900"
+      {/* SEGMENTED NAVIGATION BAR */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white border border-slate-200/90 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab("compose")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition cursor-pointer ${
+              activeTab === "compose"
+                ? "bg-[#165DF5] text-white shadow-2xs"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
             }`}
-        >
-          Compose &amp; Send
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("tracking")}
-          className={`pb-2.5 text-xs sm:text-[13px] font-semibold border-b-2 transition cursor-pointer ${activeTab === "tracking"
-            ? "border-[#165DF5] text-[#165DF5]"
-            : "border-transparent text-slate-600 hover:text-slate-900"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Compose &amp; Send</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("tracking")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition cursor-pointer ${
+              activeTab === "tracking"
+                ? "bg-[#165DF5] text-white shadow-2xs"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
             }`}
-        >
-          Email Tracking
-        </button>
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Email Tracking</span>
+            {campaigns.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                  activeTab === "tracking"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                {campaigns.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          {draftCampaignId ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-700 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              Editing Local Draft
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200/80 text-slate-600 font-medium">
+              {campaigns.length} Saved {campaigns.length === 1 ? "Campaign" : "Campaigns"}
+            </span>
+          )}
+        </div>
       </div>
 
       {activeTab === "compose" ? (
