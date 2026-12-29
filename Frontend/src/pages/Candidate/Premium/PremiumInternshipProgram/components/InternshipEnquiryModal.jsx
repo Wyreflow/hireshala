@@ -167,6 +167,9 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
     enabled: isOpen,
   });
 
+  const lockedEmail = profile?.email ? normalizeEmail(profile.email) : "";
+  const isEmailLocked = Boolean(lockedEmail);
+
   useProfilePrefillSync({
     isOpen,
     isProfileLoading,
@@ -203,6 +206,9 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    if (name === "email" && isEmailLocked) {
+      return;
+    }
     const nextValue =
       name === "phoneNumber"
         ? value.replace(/\D/g, "").slice(0, 10)
@@ -245,9 +251,10 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
       newErrors.phoneNumber = "Enter a valid 10-digit Indian mobile number";
     }
 
-    if (!formData.email.trim()) {
+    const emailToValidate = isEmailLocked ? profile.email : formData.email;
+    if (!emailToValidate.trim()) {
       newErrors.email = "Email address is required";
-    } else if (!isValidEmailSyntax(formData.email)) {
+    } else if (!isValidEmailSyntax(emailToValidate)) {
       newErrors.email = "Enter a valid email address";
     }
 
@@ -326,9 +333,13 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
 
       const finalMessage = extraDetailsLines.join("\n");
 
+      const effectiveEmail = isEmailLocked
+        ? lockedEmail
+        : normalizeEmail(formData.email);
+
       const payload = {
         fullName: formData.fullName.trim(),
-        email: normalizeEmail(formData.email),
+        email: effectiveEmail,
         whatsappNumber: cleanPhone,
         program: "PREMIUM_INTERNSHIP",
         supportSubject: resolvedDomain,
@@ -339,7 +350,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
         message: finalMessage,
       };
 
-      const res = await submitNeedHelp(payload);
+      const res = await submitNeedHelp(payload, isEmailLocked);
       if (res && res.success !== false) {
         const record = res?.data?.data || res?.data || {};
         const now = record.createdAt ? new Date(record.createdAt) : new Date();
@@ -375,7 +386,10 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
           "Your enquiry has been submitted! Our team will contact you shortly."
         );
         setSubmitted(true);
-        setFormData(INITIAL_FORM_DATA);
+        setFormData({
+          ...INITIAL_FORM_DATA,
+          email: isEmailLocked ? profile.email : "",
+        });
       } else {
         const errMsg = String(res?.message || res?.error?.message || "");
         if (/active enquiry|already exists/i.test(errMsg)) {
@@ -672,7 +686,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                   )}
                 </div>
 
-                <div className="mb-[16px] min-w-0">
+                <div className={isEmailLocked ? "mb-[6px] min-w-0" : "mb-[16px] min-w-0"}>
                   <label htmlFor="enquiry-email" className={labelClass}>
                     Email Address <span className="text-[#dc4444]">*</span>
                   </label>
@@ -680,11 +694,21 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                     id="enquiry-email"
                     type="email"
                     name="email"
-                    value={formData.email}
+                    value={isEmailLocked ? profile.email : formData.email}
                     onChange={handleChange}
+                    disabled={isEmailLocked}
                     placeholder="Enter email address"
-                    className={fieldClass(errors.email)}
+                    className={`${fieldClass(errors.email)} ${
+                      isEmailLocked
+                        ? "!bg-[#f1f5f9] !text-[#475569] cursor-not-allowed opacity-90"
+                        : ""
+                    }`}
                   />
+                  {isEmailLocked && (
+                    <p className="mt-1 text-[10px] leading-tight text-[#64748b]">
+                      Linked to your account
+                    </p>
+                  )}
                   {errors.email && (
                     <p className="mt-1 text-[11px] text-red-500">{errors.email}</p>
                   )}
