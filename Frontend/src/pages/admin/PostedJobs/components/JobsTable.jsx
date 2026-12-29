@@ -25,7 +25,9 @@ import {
   formatOpenings,
   resolvePostType,
   resolveRecruiterDisplay,
+  formatLocation,
 } from '../../../../utils/helper/adminMapperUtils';
+
 
 const getJobActivity = (item) =>
   item.activity || {
@@ -155,9 +157,13 @@ export default function JobsTable({
   // Unique locations for dropdown
   const locations = useMemo(() => {
     const set = new Set();
-    dataSource.forEach((i) => {
-      if (i.location) set.add(i.location);
+
+    dataSource.forEach((item) => {
+      if (item.location) {
+        set.add(formatLocation(item.location));
+      }
     });
+
     return Array.from(set);
   }, [dataSource]);
 
@@ -172,7 +178,7 @@ export default function JobsTable({
         item.recruiter?.phone || item.recruiterPhone || item.mobile || item.phone || '';
       const uniqueId = item.uniqueId || (item.job_id ? `JOB-${item.job_id}` : '');
       const mode = (item.mode || '').toLowerCase();
-      const location = item.location || '';
+      const location = formatLocation(item.location);
       const postType = (item.postType || 'Paid').toLowerCase();
 
       // 1. Search filter
@@ -311,7 +317,7 @@ export default function JobsTable({
         const mobile = item.recruiter?.phone || item.mobile || '';
         const packageVal = item.package || item.salary || '';
         const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : 'Remote';
-        const location = item.location || '';
+        const location = item.location ? formatLocation(item.location) : '';
         const postedDate = item.postedDate || '';
         const postType = resolvePostType(item);
         const status = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
@@ -593,9 +599,7 @@ export default function JobsTable({
                 const email = item.recruiter?.email || item.email || 'careers@example.com';
                 const packageVal = item.package || item.salary || '12 LPA';
                 const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : 'Remote';
-                const location = typeof item.location === 'object'
-                  ? ([item.location?.city, item.location?.state, item.location?.country].filter(Boolean).join(', ') || 'Remote')
-                  : (item.location || 'Remote');
+                const location = formatLocation(item.location);
                 const postedDate = item.postedDate || '28 Oct 2026';
                 const rawStatus = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
 
