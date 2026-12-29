@@ -277,7 +277,7 @@ export default function ManagedHiringPortalLayout() {
   };
 
   return (
-    <div className="h-screen w-full flex flex-col overflow-hidden bg-[#F8FAFC] font-['Inter',sans-serif] text-slate-800 antialiased select-none">
+    <div className="h-screen h-dvh w-full flex flex-col overflow-clip overscroll-none bg-[#F8FAFC] font-['Inter',sans-serif] text-slate-800 antialiased select-none">
       {/* 1. Full-Width Topbar (HireShala Deep Navy Theme) */}
       <header className="sticky top-0 z-40 w-full h-[60px] md:h-[76px] bg-[#012C95] border-b border-[#002A6A] shadow-sm flex items-center justify-between px-4 lg:px-12 shrink-0">
         {/* Left: Mobile hamburger + HireShala Brand Logo */}
@@ -465,7 +465,7 @@ export default function ManagedHiringPortalLayout() {
       </header>
 
       {/* 2. Main Body: Clean Sidebar + Content Area */}
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-1 min-h-0 overflow-hidden relative">
         <ManagedHiringSidebar
           isCollapsed={isCollapsed}
           onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
@@ -478,7 +478,7 @@ export default function ManagedHiringPortalLayout() {
         {/* Scrollable Main Content Container */}
         <main
           ref={mainRef}
-          className="flex-1 w-full h-full p-4 sm:p-6 lg:p-7 overflow-y-auto overflow-x-hidden"
+          className="flex-1 min-w-0 w-full h-full p-4 sm:p-6 lg:p-7 overflow-y-auto overflow-x-hidden overscroll-none"
         >
           <div className="max-w-[1400px] w-full mx-auto">
             <RouteErrorBoundary
