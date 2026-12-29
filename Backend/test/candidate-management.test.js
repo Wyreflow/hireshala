@@ -3147,3 +3147,67 @@ test("toggleStudentStatus persists blockReason and throwDisabledAccountError inc
     Recruiter.findOne = originalRecruiterFindOne;
   }
 });
+
+test("candidateManagementRepository.getStudentAnalytics returns academic year, state variants, openToWork, lookingFor, and passingYear facets", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [
+        {
+          registrationsByMonth: [{ _id: "2026-12", count: 10 }],
+          registrationsByDay: [],
+          degreeDistribution: [{ _id: "B.Tech", count: 8 }],
+          stateDistribution: [{ _id: "Maharashtra", count: 6 }],
+          birthplaceStateDistribution: [{ _id: "Bihar", count: 5 }],
+          collegeStateDistribution: [{ _id: "Karnataka", count: 7 }],
+          academicYearDistribution: [{ _id: "3rd Year", count: 6 }, { _id: "Final Year", count: 4 }],
+          passingYearDistribution: [{ _id: "2026", count: 6 }, { _id: "2027", count: 4 }],
+          openToWorkBreakdown: [{ _id: true, count: 8 }, { _id: false, count: 2 }],
+          lookingForDistribution: [{ _id: "Internship", count: 4 }, { _id: "Both", count: 4 }, { _id: "Job", count: 2 }],
+          profileCompletion: [{ _id: true, count: 7 }, { _id: false, count: 3 }],
+          experienceBreakdown: [{ _id: true, count: 3 }, { _id: false, count: 7 }],
+        },
+      ];
+    };
+
+    const result = await candidateManagementRepository.getStudentAnalytics({});
+    assert.deepStrictEqual(result.birthplaceStateDistribution, [{ _id: "Bihar", count: 5 }]);
+    assert.deepStrictEqual(result.collegeStateDistribution, [{ _id: "Karnataka", count: 7 }]);
+    assert.deepStrictEqual(result.academicYearDistribution, [
+      { _id: "3rd Year", count: 6 },
+      { _id: "Final Year", count: 4 },
+    ]);
+    assert.deepStrictEqual(result.passingYearDistribution, [
+      { _id: "2026", count: 6 },
+      { _id: "2027", count: 4 },
+    ]);
+    assert.deepStrictEqual(result.openToWorkBreakdown, [
+      { _id: true, count: 8 },
+      { _id: false, count: 2 },
+    ]);
+    assert.deepStrictEqual(result.lookingForDistribution, [
+      { _id: "Internship", count: 4 },
+      { _id: "Both", count: 4 },
+      { _id: "Job", count: 2 },
+    ]);
+
+    const addFieldsStage = capturedPipeline.find((stage) => stage.$addFields);
+    assert.ok(addFieldsStage?.$addFields?.analyticsBirthplaceState);
+    assert.ok(addFieldsStage?.$addFields?.analyticsCollegeState);
+    assert.ok(addFieldsStage?.$addFields?.analyticsAcademicYear);
+    assert.ok(addFieldsStage?.$addFields?.analyticsPassingYear);
+    assert.ok(addFieldsStage?.$addFields?.analyticsLookingFor);
+
+    const facetStage = capturedPipeline.find((stage) => stage.$facet);
+    assert.ok(facetStage?.$facet?.academicYearDistribution);
+    assert.ok(facetStage?.$facet?.birthplaceStateDistribution);
+    assert.ok(facetStage?.$facet?.collegeStateDistribution);
+    assert.ok(facetStage?.$facet?.openToWorkBreakdown);
+    assert.ok(facetStage?.$facet?.lookingForDistribution);
+    assert.ok(facetStage?.$facet?.passingYearDistribution);
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
