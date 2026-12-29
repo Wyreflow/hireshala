@@ -252,4 +252,33 @@ describe("CandidateLogin", () => {
     expect(screen.getByText("Recruit. Connect. Grow.").parentElement).toHaveClass("flex");
     expect(screen.getByRole("heading", { name: "Welcome Candidate" })).toBeVisible();
   });
+
+  it("displays the admin block reason when login returns a disabled account error with reason", async () => {
+    const disabledMsg = "Your account has been disabled. Reason: Violated platform guidelines";
+    mockPost.mockRejectedValueOnce({
+      response: {
+        status: 403,
+        data: { message: disabledMsg },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByPlaceholderText(/Enter your email/i), {
+      target: { value: "blocked@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Enter your password/i), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Log In/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(disabledMsg)).toBeInTheDocument();
+      expect(mockToastError).toHaveBeenCalledWith(disabledMsg);
+    });
+  });
 });

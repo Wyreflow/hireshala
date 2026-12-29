@@ -338,6 +338,7 @@ export const normalizeCandidateRecord = (s, idx, currentPage = 1, pageSize = 10)
   mobileNo: s.mobileNo || s.contactNumber || "N/A",
   gender: s.gender || "N/A",
   passingYear: s.passingYear || "N/A",
+  currentAcademicYear: s.currentAcademicYear || "N/A",
   currentState: s.currentState || s.state || "N/A",
   currentCity: s.currentCity || s.city || "N/A",
   birthplaceState: resolveBirthplaceState(s),
