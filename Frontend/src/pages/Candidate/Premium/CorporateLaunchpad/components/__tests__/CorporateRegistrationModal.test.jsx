@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   getQuote: vi.fn(),
   createOrder: vi.fn(),
   verifyPayment: vi.fn(),
+  validateCoupon: vi.fn(),
   profile: { firstName: "", lastName: "", email: "" },
   profileLoading: false,
 }));
@@ -35,6 +36,9 @@ vi.mock("../../../../../../services/student/corporateLaunchpadPayment.service", 
   getCareerLaunchpadQuote: mocks.getQuote,
   createCareerLaunchpadOrder: mocks.createOrder,
   verifyCareerLaunchpadPayment: mocks.verifyPayment,
+}));
+vi.mock("../../../../../../services/student/coupon.service", () => ({
+  validateCandidateCoupon: mocks.validateCoupon,
 }));
 vi.mock("../../../../../../components/Common_ui/Modal/PaymentApprovalModal", () => ({
   default: ({ isOpen, onClose, onConfirmPayment }) =>
@@ -481,6 +485,48 @@ describe("CorporateRegistrationModal", () => {
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith("Could not process payment verification.")
+    );
+  });
+
+  it("applies coupon discount to Remaining Program Fee while keeping Payable Today at initial registration fee", async () => {
+    mocks.validateCoupon.mockResolvedValue({
+      data: {
+        data: {
+          valid: true,
+          appliesTo: "REMAINING_FEE",
+          code: "LP10K",
+          name: "Launchpad 10K",
+          discountAmount: 10000,
+          finalAmount: 109000,
+        },
+      },
+    });
+    mocks.shouldUseApprovalBypass.mockReturnValue(true);
+
+    renderModal();
+    await screen.findByText("₹1,19,000");
+
+    fireEvent.change(screen.getByLabelText("Coupon or voucher code"), {
+      target: { value: "lp10k" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    await waitFor(() =>
+      expect(mocks.validateCoupon).toHaveBeenCalledWith({
+        code: "LP10K",
+        program: "Corporate Launchpad",
+      })
+    );
+
+    expect(await screen.findByText("₹1,09,000")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Proceed to Pay ₹1,000/i })).toBeInTheDocument();
+
+    fillValidForm();
+    clickProceed();
+    await waitFor(() =>
+      expect(mocks.createOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ couponCode: "LP10K" })
+      )
     );
   });
 });
