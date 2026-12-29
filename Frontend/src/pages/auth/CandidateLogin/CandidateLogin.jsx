@@ -274,12 +274,16 @@ function CandidateLogin() {
               "Please verify your email first. Check your inbox for the OTP.",
           }));
           toast.error("Please verify your email first.");
-        } else if (errorMessage.includes("disabled")) {
+        } else if (errorMessage.toLowerCase().includes("disabled")) {
+          const hasSpecificReason = /reason\s*:/i.test(errorMessage);
+          const displayMessage = hasSpecificReason
+            ? errorMessage
+            : "Your account has been disabled. Please contact support.";
           setErrors((prev) => ({
             ...prev,
-            email: "Your account has been disabled. Please contact support.",
+            email: displayMessage,
           }));
-          toast.error("Your account has been disabled.");
+          toast.error(displayMessage);
         } else {
           setErrors((prev) => ({
             ...prev,
