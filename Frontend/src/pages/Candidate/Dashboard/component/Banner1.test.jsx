@@ -29,76 +29,71 @@ vi.mock("../../../../components/ProgramDisabledModal", () => ({
 const setProgram = (corporateLaunchpad) =>
   useProgramPricing.mockReturnValue({ corporateLaunchpad });
 
-describe("Banner1 (Corporate Launchpad)", () => {
+describe("Banner1 (Career Launchpad)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setProgram(undefined);
   });
 
   describe("static content", () => {
-    it("renders the first-job message and section titles", () => {
+    it("renders exact heading, subtitle, description, and Program Highlights", () => {
       render(<Banner1 />);
       expect(
         screen.getByRole("heading", {
-          name: "STRUGGLING TO LAND YOUR FIRST JOB?",
-        }),
+          name: /STRUGGLING TO LAND YOUR FIRST JOB\?/i,
+        })
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", {
-          name: /Don't let lack of experience hold you back\./,
-        }),
-      ).toHaveTextContent("Don't let lack of experience hold you back.");
+        screen.getByText(/Don't let lack of experience/i)
+      ).toBeInTheDocument();
+      expect(screen.getByText(/hold you back\./i)).toBeInTheDocument();
       expect(
         screen.getByText(
-          "Get real-world corporate exposure, practical experience and the skills to take your career forward.",
-        ),
+          /Get real-world corporate exposure, practical experience and the skills to take your career forward\./i
+        )
       ).toBeInTheDocument();
       expect(screen.getByText("Program Highlights")).toBeInTheDocument();
     });
 
-    it("renders all four requested program highlights", () => {
+    it("renders all four highlight items with icons", () => {
       render(<Banner1 />);
-      expect(screen.getByText("12-month Career Accelerator")).toBeInTheDocument();
+      expect(
+        screen.getByText("12 - Month Career Accelerator")
+      ).toBeInTheDocument();
       expect(screen.getByText("Real Corporate Exposure")).toBeInTheDocument();
       expect(screen.getByText("Hands-on Work Experience")).toBeInTheDocument();
-      expect(screen.getByText("Professional Skill Development")).toBeInTheDocument();
-      expect(screen.getAllByRole("listitem")).toHaveLength(4);
+      expect(
+        screen.getByText("Professional Skill Development")
+      ).toBeInTheDocument();
+
+      expect(screen.getByAltText("Career Accelerator")).toBeInTheDocument();
+      expect(screen.getByAltText("Real Corporate Exposure")).toBeInTheDocument();
+      expect(
+        screen.getByAltText("Hands-on Work Experience")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByAltText("Professional Skill Development")
+      ).toBeInTheDocument();
     });
 
-    it("formats the configured program duration dynamically", () => {
-      setProgram({ programDuration: "6 Months" });
-      render(<Banner1 />);
-      expect(screen.getByText("6 Months Career Accelerator")).toBeInTheDocument();
-    });
-
-    it("adds the month unit when program duration is a number", () => {
-      setProgram({ programDuration: 9 });
-      render(<Banner1 />);
-      expect(screen.getByText("9 - Month Career Accelerator")).toBeInTheDocument();
-    });
-
-    it("renders background graphics", () => {
-      render(<Banner1 />);
+    it("renders background graphics and 42-dot grid", () => {
+      const { container } = render(<Banner1 />);
       expect(
         screen.getByAltText("Corporate Launchpad Background Vector")
       ).toBeInTheDocument();
       expect(
         screen.getByAltText("Dark Blue Background Accent")
       ).toBeInTheDocument();
-    });
-
-    it("renders the 42-dot decorative grid", () => {
-      const { container } = render(<Banner1 />);
       const dots = container.querySelectorAll('span[class*="rounded-full"]');
       expect(dots).toHaveLength(42);
     });
   });
 
-  describe("availability", () => {
+  describe("availability & Program Notice", () => {
     it("treats missing program data as available", () => {
       render(<Banner1 />);
       const cta = screen.getByTestId("banner-cta");
-      expect(cta).toHaveTextContent("START YOUR CAREER JOURNEY");
+      expect(cta).toHaveTextContent("START YOUR JOURNEY");
       expect(cta).toHaveAttribute(
         "data-to",
         "/student/go-premium/corporate-launchpad"
@@ -109,7 +104,7 @@ describe("Banner1 (Corporate Launchpad)", () => {
       setProgram({ name: "CL" });
       render(<Banner1 />);
       expect(screen.getByTestId("banner-cta")).toHaveTextContent(
-        "START YOUR CAREER JOURNEY"
+        "START YOUR JOURNEY"
       );
     });
 

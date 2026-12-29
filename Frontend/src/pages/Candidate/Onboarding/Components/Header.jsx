@@ -2,15 +2,13 @@ import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, LayoutDashboard } from "lucide-react";
 import logo from "../../../../assets/webp/hireshala_logo.webp";
-import profileAvatar from "../../../../assets/webp/avatar.webp";
 import { MailIcon, UserIcon, SettingsIcon, LogoutIcon } from "./Icons";
 import ContactSupport from "../../Dashboard/component/ContactSupport";
 import { useLogout } from "../../../../hooks/useLogout";
 import LogoutModal from "../../../../components/Common_ui/Logout/LogoutModal";
-import UserAvatar from "../../../../components/Common_ui/Avatar/UserAvatar";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
 
-function Header({ avatar = profileAvatar }) {
+function Header() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const { profile, isLoading: isProfileLoading } = useCandidateProfile();
@@ -31,6 +29,10 @@ function Header({ avatar = profileAvatar }) {
     ? "Loading profile..."
     : `${profile.firstName || ""} ${profile.lastName || ""}`.trim() ||
       "Unavailable";
+  const initials = isProfileLoading
+    ? ".."
+    : `${profile.firstName?.charAt(0) || ""}${profile.lastName?.charAt(0) || ""}`.toUpperCase() ||
+      "S";
 
   // Close profile dropdown when clicking outside
   useEffect(() => {
@@ -74,42 +76,62 @@ function Header({ avatar = profileAvatar }) {
             <button
               type="button"
               onClick={() => setIsProfileOpen(!isProfileOpen)}
-              className="w-auto min-w-[70px] md:min-w-[120px] max-w-[240px] h-[44px] md:h-[51px] bg-white/10 md:bg-[#EEF4FF] border border-white/40 md:border-[#C3C6D5] rounded-full md:rounded-[20px] flex items-center pl-1.5 pr-2.5 md:px-3.5 gap-2 hover:shadow transition cursor-pointer shrink-0"
+              className="group flex h-[40px] max-w-[160px] shrink-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/95 pl-1.5 pr-2 shadow-[0_4px_14px_rgba(2,18,66,0.22)] transition-all duration-200 hover:border-[#93C5FD] hover:bg-white hover:shadow-[0_6px_18px_rgba(2,18,66,0.28)] active:scale-[0.98] sm:h-[44px] sm:max-w-[260px] sm:gap-2.5 sm:pl-2 sm:pr-2.5 md:h-[48px] md:min-w-[210px] md:max-w-[285px]"
             >
-              <UserAvatar
-                src={avatar}
-                name={resolvedFullName}
-                className="w-9 h-9 md:w-8 md:h-8 shrink-0 rounded-full object-cover"
-              />
+              <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#003996] to-[#005DF6] text-[11px] font-bold tracking-wide text-white shadow-xs sm:h-8 sm:w-8 sm:text-xs">
+                  {initials}
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-white"
+                  />
+                </div>
 
-              <span className="hidden md:inline text-[15px] md:text-[16px] font-semibold text-[#2D3748] whitespace-nowrap">
-                {resolvedFirstName}
+                <div className="flex min-w-0 flex-col justify-center text-left">
+                  <span className="truncate text-[12px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A] sm:text-[13.5px]">
+                    {resolvedFirstName}
+                  </span>
+                  <div className="hidden items-center gap-1.5 sm:mt-0.5 sm:flex">
+                    <span className="truncate text-[10.5px] font-medium leading-tight text-slate-500">
+                      Student Account
+                    </span>
+                    <span className="inline-flex shrink-0 items-center rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-[#003996] border border-blue-200/70">
+                      {isProfileLoading
+                        ? "Loading..."
+                        : profile.studentId || "Unavailable"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500 transition-colors group-hover:bg-blue-50 group-hover:text-[#003996]">
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2.3}
+                  className={`transition-transform duration-200 ${isProfileOpen ? "rotate-180 text-[#003996]" : ""}`}
+                />
               </span>
-
-              <ChevronDown
-                size={18}
-                strokeWidth={3}
-                className={`text-white md:text-[#2D3748] shrink-0 transition-transform ${isProfileOpen ? "rotate-180" : ""
-                  }`}
-              />
             </button>
 
             {/* Dropdown Menu */}
             {isProfileOpen && (
-              <div className="absolute right-0 mt-2 w-[calc(100vw-24px)] max-w-[288px] md:w-[288px] bg-white rounded-[12px] border border-[#C4C6D3] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] overflow-hidden z-20 animate-in fade-in duration-150">
+              <div className="absolute right-0 mt-2 w-[calc(100vw-24px)] max-w-[292px] md:w-[292px] bg-white rounded-[14px] border border-[#DCE6F7] shadow-[0_18px_40px_-10px_rgba(1,44,149,0.22),0_4px_12px_rgba(15,23,42,0.08)] overflow-hidden z-20 animate-in fade-in duration-150">
                 {/* Header — name + email + Student ID */}
-                <div className="bg-[#EEF4FF] px-5 py-4">
+                <div className="border-b border-[#E2ECFF] bg-gradient-to-br from-[#F8FAFF] to-[#EEF4FF] px-4 py-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[17px] font-bold text-[#1A202C] leading-tight truncate">
-                      {resolvedFullName}
-                    </p>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-[#005DF6] border border-blue-200 shrink-0 font-mono">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#1D4ED8]">
+                      Student Account
+                    </span>
+                    <span className="inline-flex shrink-0 items-center rounded-md border border-[#BFDBFE] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#012C95] shadow-2xs">
                       ID: {isProfileLoading
                         ? "Loading..."
                         : profile.studentId || "Unavailable"}
                     </span>
                   </div>
-                  <p className="text-[14px] text-[#2D3748] mt-1 break-all truncate">
+                  <p className="mt-2 truncate text-[15px] font-bold leading-snug text-[#0F172A]">
+                    {resolvedFullName}
+                  </p>
+                  <p className="mt-0.5 truncate text-[12px] text-slate-500">
                     {profile.email}
                   </p>
                 </div>

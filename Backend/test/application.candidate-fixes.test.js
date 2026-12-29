@@ -658,3 +658,42 @@ test("CAND-12: getApplications populates managed opportunity fields and exposes 
     Candidate.findOne = originals.candidateFindOne;
   }
 });
+
+test("populates recruiterId and resolves non-placeholder companyName when companyId is HireShala or absent", async () => {
+  const originals = {
+    applicationFindOne: Application.findOne,
+  };
+  const detailPopulates = [];
+
+  Application.findOne = () => {
+    const chain = {
+      populate(arg) {
+        detailPopulates.push(arg);
+        return chain;
+      },
+      lean: async () => ({
+        _id: "app-amazon-1",
+        applicationCode: "APP-26-09",
+        applicationType: "JOB",
+        companyName: "HireShala",
+        jobId: {
+          _id: "job-amazon-1",
+          title: "AI",
+          companyId: { organizationName: "HireShala", logo: "" },
+          recruiterId: { companyName: "Amazon" },
+        },
+      }),
+    };
+    return chain;
+  };
+
+  try {
+    const detail = await applicationRepository.default.getApplicationById("app-amazon-1");
+    const detailJobPop = detailPopulates.find((p) => typeof p === "object" && p.path === "jobId");
+    assert.match(detailJobPop.select, /\brecruiterId\b/);
+    assert.equal(detail.companyName, "Amazon");
+    assert.equal(detail.applicationCode, "APP-26-09");
+  } finally {
+    Application.findOne = originals.applicationFindOne;
+  }
+});

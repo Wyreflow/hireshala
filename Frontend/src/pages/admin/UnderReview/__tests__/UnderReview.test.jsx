@@ -91,6 +91,36 @@ describe('Under Review page', () => {
     expect(screen.queryByText('Backend Engineer')).not.toBeInTheDocument();
   });
 
+  it('filters jobs and internships using the formatted location in the review queue', async () => {
+    serve({
+      jobs: [
+        { ...job('j1', 'UNDER_REVIEW', 'Pune Job'), location: { city: 'Pune', state: 'Maharashtra' } },
+        { ...job('j2', 'UNDER_REVIEW', 'Delhi Job'), location: { city: 'Delhi', state: 'Delhi' } },
+      ],
+      internships: [
+        { ...internship('i1', 'UNDER_REVIEW', 'Pune Internship'), location: { city: 'Pune', state: 'Maharashtra' } },
+        { ...internship('i2', 'UNDER_REVIEW', 'Delhi Internship'), location: { city: 'Delhi', state: 'Delhi' } },
+      ],
+    });
+
+    render(<UnderReview />);
+
+    expect(await screen.findByText('Pune Job')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'All locations' }), {
+      target: { value: 'Pune, Maharashtra' },
+    });
+    expect(screen.getByText('Pune Job')).toBeInTheDocument();
+    expect(screen.queryByText('Delhi Job')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /internships/i }));
+    expect(await screen.findByText('Pune Internship')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'All locations' }), {
+      target: { value: 'Pune, Maharashtra' },
+    });
+    expect(screen.getByText('Pune Internship')).toBeInTheDocument();
+    expect(screen.queryByText('Delhi Internship')).not.toBeInTheDocument();
+  });
+
   it('never shows approved or live opportunities', async () => {
     getAdminJobs.mockResolvedValue({
       success: true,

@@ -139,6 +139,10 @@ describe("CandidateLogin", () => {
 
     expect(screen.getByLabelText("OTP digit 1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Resend OTP in/i })).toBeDisabled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { name: /Your next career step starts here\./i }),
+    ).toBeInTheDocument();
 
     // Change Email resets back to email entry step
     fireEvent.click(screen.getByRole("button", { name: "Change Email" }));
@@ -251,5 +255,34 @@ describe("CandidateLogin", () => {
     expect(logo).toHaveClass("w-52", "sm:w-56", "max-w-full", "h-auto", "object-contain");
     expect(screen.getByText("Recruit. Connect. Grow.").parentElement).toHaveClass("flex");
     expect(screen.getByRole("heading", { name: "Welcome Candidate" })).toBeVisible();
+  });
+
+  it("displays the admin block reason when login returns a disabled account error with reason", async () => {
+    const disabledMsg = "Your account has been disabled. Reason: Violated platform guidelines";
+    mockPost.mockRejectedValueOnce({
+      response: {
+        status: 403,
+        data: { message: disabledMsg },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByPlaceholderText(/Enter your email/i), {
+      target: { value: "blocked@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Enter your password/i), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Log In/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(disabledMsg)).toBeInTheDocument();
+      expect(mockToastError).toHaveBeenCalledWith(disabledMsg);
+    });
   });
 });

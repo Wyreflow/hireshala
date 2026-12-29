@@ -98,16 +98,29 @@ const getEnquiries = async (program, page = 1, limit = 10, filters = {}) => {
 };
 
 const attachStudentIds = async (enquiries) => {
-  const studentAccounts = await premiumManagementRepository.findStudentIdsByEmails(
-    enquiries.map((enquiry) => enquiry.email)
+  const userIds = enquiries.map((enquiry) => enquiry.userId).filter(Boolean);
+  const [studentAccountsByUserId, studentAccountsByEmail] = await Promise.all([
+    userIds.length > 0 &&
+    typeof premiumManagementRepository.findStudentIdsByUserIds === "function"
+      ? premiumManagementRepository.findStudentIdsByUserIds(userIds)
+      : Promise.resolve([]),
+    premiumManagementRepository.findStudentIdsByEmails(
+      enquiries.map((enquiry) => enquiry.email)
+    ),
+  ]);
+  const studentIdByUserId = new Map(
+    studentAccountsByUserId.map(({ _id, studentId }) => [String(_id), studentId])
   );
   const studentIdByEmail = new Map(
-    studentAccounts.map(({ email, studentId }) => [String(email).toLowerCase(), studentId])
+    studentAccountsByEmail.map(({ email, studentId }) => [String(email).toLowerCase(), studentId])
   );
 
   return enquiries.map((enquiry) => ({
     ...enquiry,
-    studentId: studentIdByEmail.get(String(enquiry.email || "").toLowerCase()) || "",
+    studentId:
+      (enquiry.userId ? studentIdByUserId.get(String(enquiry.userId)) : "") ||
+      studentIdByEmail.get(String(enquiry.email || "").toLowerCase()) ||
+      "",
   }));
 };
 

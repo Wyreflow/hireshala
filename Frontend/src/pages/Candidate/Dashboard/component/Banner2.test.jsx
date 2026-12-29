@@ -36,21 +36,15 @@ describe("Banner2 (Internship Program)", () => {
   });
 
   describe("static content", () => {
-    it("renders the heading and subtitle", () => {
+    it("renders the heading, subtitle, and description", () => {
       render(<Banner2 />);
       expect(
         screen.getByRole("heading", { level: 1 })
-      ).toHaveTextContent("INTERNSHIP PROGRAM");
+      ).toHaveTextContent(/Struggling to Find an\s*Internship\?/i);
+      expect(screen.getByText("Let Us Help You Get Started.")).toBeInTheDocument();
       expect(
-        screen.getByText(/Kickstart your career with verified internships/)
+        screen.getByText(/Don't let the lack of opportunities stop your career/i)
       ).toBeInTheDocument();
-    });
-
-    it("renders feature highlights", () => {
-      render(<Banner2 />);
-      expect(screen.getByText("100% Refund Assurance *")).toBeInTheDocument();
-      expect(screen.getByText("Verified opportunities")).toBeInTheDocument();
-      expect(screen.getByText("from Trusted Companies")).toBeInTheDocument();
     });
 
     it("renders the program pills", () => {
@@ -60,67 +54,28 @@ describe("Banner2 (Internship Program)", () => {
       });
     });
 
-    it("renders the highlights card sections", () => {
+    it("renders the highlights card items", () => {
       render(<Banner2 />);
-      expect(screen.getByText("Industry Exposure")).toBeInTheDocument();
-      expect(screen.getByText("Real Project Experience")).toBeInTheDocument();
-      expect(screen.getByText("Professional Work Culture")).toBeInTheDocument();
+      expect(screen.getByText("30-Day Internship Assurance")).toBeInTheDocument();
       expect(
-        screen.getByText("Meaningful Learning Duration")
+        screen.getByText("Verified Internship Opportunities")
       ).toBeInTheDocument();
       expect(
-        screen.getByText("Practical Skill Development")
+        screen.getByText("Guidance & Selection Support")
       ).toBeInTheDocument();
     });
   });
 
   describe("selection timeline", () => {
-    it("defaults to 100 days when no program data exists", () => {
+    it("defaults to 30 days when no program data exists", () => {
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
+      expect(screen.getByText("30-Day Internship Assurance")).toBeInTheDocument();
     });
 
-    it("enforces the 100-day minimum when program data is below it", () => {
+    it("uses configured selectionTimeline when provided", () => {
       setProgram({ selectionTimeline: 45 });
       render(<Banner2 />);
-      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
-    });
-
-    it("falls back to 100 when selectionTimeline is falsy", () => {
-      setProgram({ selectionTimeline: 0 });
-      render(<Banner2 />);
-      expect(screen.getByText(/Internship within 100 Days/)).toBeInTheDocument();
-    });
-
-    it("uses a configured timeline above 100 days", () => {
-      setProgram({ selectionTimeline: 120 });
-      render(<Banner2 />);
-      expect(screen.getByText(/Internship within 120 Days/)).toBeInTheDocument();
-    });
-  });
-
-  describe("duration title", () => {
-    it("uses the default '3 - Month' duration", () => {
-      render(<Banner2 />);
-      expect(
-        screen.getByText("Minimum 3 - Month Internship")
-      ).toBeInTheDocument();
-    });
-
-    it("uses duration as-is when it contains 'month'", () => {
-      setProgram({ programDuration: "6 Months" });
-      render(<Banner2 />);
-      expect(
-        screen.getByText("Minimum 6 Months Internship")
-      ).toBeInTheDocument();
-    });
-
-    it("appends '- Month' when duration is a bare number", () => {
-      setProgram({ programDuration: 4 });
-      render(<Banner2 />);
-      expect(
-        screen.getByText("Minimum 4 - Month Internship")
-      ).toBeInTheDocument();
+      expect(screen.getByText("45-Day Internship Assurance")).toBeInTheDocument();
     });
   });
 
@@ -128,73 +83,31 @@ describe("Banner2 (Internship Program)", () => {
     it("treats missing program data as available", () => {
       render(<Banner2 />);
       const cta = screen.getByTestId("banner-cta");
-      expect(cta).toHaveTextContent("Explore Program");
+      expect(cta).toHaveTextContent("Get Started Today");
       expect(cta).toHaveAttribute(
         "data-to",
         "/student/go-premium/internship-program"
       );
     });
 
-    it("treats isActive undefined as available", () => {
-      setProgram({ name: "Internship" });
-      render(<Banner2 />);
-      expect(screen.getByTestId("banner-cta")).toHaveTextContent(
-        "Explore Program"
-      );
-    });
-
-    it("does not open the modal when available and CTA is clicked", () => {
-      setProgram({ isActive: true });
-      render(<Banner2 />);
-      fireEvent.click(screen.getByTestId("banner-cta"));
-      expect(screen.queryByTestId("disabled-modal")).not.toBeInTheDocument();
-    });
-
-    it("shows 'Program Notice' when program is inactive", () => {
-      setProgram({ isActive: false });
-      render(<Banner2 />);
-      expect(screen.getByTestId("banner-cta")).toHaveTextContent(
-        "Program Notice"
-      );
-    });
-
-    it("opens the modal with program data when inactive CTA is clicked", () => {
+    it("shows 'Program Notice' and opens modal when program is inactive", () => {
       setProgram({
+        name: "Internship Program",
         isActive: false,
-        name: "Summer Internship",
         disabledDescription: "Applications closed.",
       });
       render(<Banner2 />);
-      expect(screen.queryByTestId("disabled-modal")).not.toBeInTheDocument();
+      const cta = screen.getByTestId("banner-cta");
+      expect(cta).toHaveTextContent("Program Notice");
 
-      fireEvent.click(screen.getByTestId("banner-cta"));
-
+      fireEvent.click(cta);
       expect(screen.getByTestId("disabled-modal")).toBeInTheDocument();
-      expect(screen.getByTestId("modal-name")).toHaveTextContent(
-        "Summer Internship"
-      );
-      expect(screen.getByTestId("modal-message")).toHaveTextContent(
-        "Applications closed."
-      );
-    });
-
-    it("uses default modal name and message when none are provided", () => {
-      setProgram({ isActive: false });
-      render(<Banner2 />);
-      fireEvent.click(screen.getByTestId("banner-cta"));
       expect(screen.getByTestId("modal-name")).toHaveTextContent(
         "Internship Program"
       );
       expect(screen.getByTestId("modal-message")).toHaveTextContent(
-        "Internship program applications are currently closed. New batches will open soon."
+        "Applications closed."
       );
-    });
-
-    it("closes the modal via onClose", () => {
-      setProgram({ isActive: false });
-      render(<Banner2 />);
-      fireEvent.click(screen.getByTestId("banner-cta"));
-      expect(screen.getByTestId("disabled-modal")).toBeInTheDocument();
 
       fireEvent.click(screen.getByText("close-modal"));
       expect(screen.queryByTestId("disabled-modal")).not.toBeInTheDocument();

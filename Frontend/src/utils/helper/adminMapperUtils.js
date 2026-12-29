@@ -244,6 +244,14 @@ export const resolveRecruiterDisplay = (item, _sequenceNum, { checkRole = false 
     candidateUniqueId && !/^HSP[JIO]/i.test(candidateUniqueId)
       ? candidateUniqueId
       : "";
+  if (managed) {
+    const managedHrId =
+      normalizeId(item?.managedHiringHrId) ||
+      normalizeId(item?.recruiter?.managedHiringHrId);
+    if (managedHrId) {
+      return formatHrId(managedHrId);
+    }
+  }
   const rawId =
     normalizeId(item?.recruiterUniqueId) ||
     normalizeId(item?.recruiterCode) ||
@@ -278,3 +286,22 @@ export const resolveOpportunityRecruiterEmail = (
       recruiter?.personalEmail ||
       ""
   ).trim();
+
+export const formatLocation = (location) => {
+  if (!location) return 'Remote';
+
+  const rawLocation =
+    typeof location === 'object'
+      ? [location.city, location.state].filter(Boolean).join(', ')
+      : String(location);
+
+  const [city, state] = rawLocation
+    .split(/[,/]/)
+    .map(value => value.trim());
+
+  if (!city) return 'Remote';
+
+  return city.toLowerCase() === state?.toLowerCase()
+    ? city
+    : [city, state].filter(Boolean).join(', ');
+};

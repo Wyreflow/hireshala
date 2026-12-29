@@ -1,5 +1,5 @@
 import { Status } from "../../../application/models/application.model.js";
-import { buildPrefixedId } from "../../../auth/utils/student-id.util.js";
+import { resolveCanonicalRecruiterId } from "../../../recruiter/helper/recruiterId.helper.js";
 import { toUniqueId } from "../../job-management/utils/job-applicants.utils.js";
 import { sanitizeIdNumberForDisplay } from "../../../recruiter/helper/governmentId.helper.js";
 
@@ -84,9 +84,7 @@ export const mapRecruiterProfile = (recruiter) => {
   const idProofType = text(recruiter.idProofType || recruiter.governmentIdType);
 
   return {
-    uniqueId:
-      text(recruiter.recruiterUniqueId) ||
-      (recruiter._id ? buildPrefixedId(recruiter._id, "HSR") : ""),
+    uniqueId: resolveCanonicalRecruiterId(recruiter),
     firstName: text(recruiter.firstName),
     lastName: text(recruiter.lastName),
     designation: text(recruiter.designation),

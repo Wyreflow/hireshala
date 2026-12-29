@@ -39,6 +39,7 @@ vi.mock("../../../../utils/helper/detailsDataHelper", () => ({
 
 const baseApplication = {
   _id: "app-1",
+  applicationCode: "APP-26-01",
   applicationType: "JOB",
   status: "SELECTED",
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -74,6 +75,7 @@ describe("ApplicationDetail", () => {
     render(<ApplicationDetail />);
 
     expect(await screen.findByText("Frontend Engineer")).toBeDefined();
+    expect(screen.queryByText(/Application ID:/i)).toBeNull();
     expect(screen.getAllByText("Selected").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Acme Inc").length).toBeGreaterThan(0);
     expect(screen.getByText("First line")).toBeDefined();

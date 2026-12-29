@@ -7,6 +7,7 @@ import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
 import Target from "../models/target.model.js";
+import { formatManagedHrFallbackId } from "../../../recruiter/helper/recruiterId.helper.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
 import { detectOwnershipViolation } from "../../../security/services/accessControlThreatDetection.service.js";
@@ -676,7 +677,7 @@ const formatTargetHistoryLog = (log) => {
     timestamp: createdAt,
     dateTime: formatIstDateTime(createdAt),
     hrName: `${hr.firstName || ""} ${hr.lastName || ""}`.trim() || "HR Recruiter",
-    hrId: hr.managedHiringHrId || "HS-HR",
+    hrId: hr.managedHiringHrId || formatManagedHrFallbackId(hr._id) || "HR-0000",
     reportMonth: log.month,
     previousTarget: log.previousTarget || 0,
     newTarget: log.targetApplications,
@@ -1049,7 +1050,7 @@ export const getManagerPortalDashboard = async (managerId, { period = "This mont
 
     return {
       id: String(r._id),
-      hrId: r.managedHiringHrId || `HS-HR-${String(r._id).slice(-3).toUpperCase()}`,
+      hrId: r.managedHiringHrId || formatManagedHrFallbackId(r._id),
       name: fullName,
       avatarInitials: initials,
       email: r.personalEmail || r.companyEmail || "",
@@ -1173,7 +1174,7 @@ export const setHrTarget = async ({
   return {
     id: String(targetDoc._id),
     recruiterId: String(recruiter._id),
-    hrId: recruiter.managedHiringHrId || "HS-HR",
+    hrId: recruiter.managedHiringHrId || formatManagedHrFallbackId(recruiter._id) || "HR-0000",
     hrName: `${recruiter.firstName || ""} ${recruiter.lastName || ""}`.trim() || "HR Recruiter",
     month,
     targetApplications: targetDoc.targetApplications,

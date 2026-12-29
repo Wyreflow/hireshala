@@ -68,7 +68,11 @@ describe("dashboard banners", () => {
       screen.getByRole("link", { name: /start your journey/i })
     ).toBeInTheDocument();
 
-    expect(screen.getByText("CORPORATE")).toBeInTheDocument();
+    expect(
+      screen.getByText("STRUGGLING TO LAND YOUR FIRST JOB?")
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Program Highlights")).toBeInTheDocument();
   });
 
   it("opens the disabled notice from Banner1", () => {
@@ -105,7 +109,7 @@ describe("dashboard banners", () => {
     const { rerender } = renderRouter(<Banner2 />);
 
     expect(
-      screen.getByRole("link", { name: /explore program/i })
+      screen.getByRole("link", { name: /get started today/i })
     ).toBeInTheDocument();
 
     hookMock.mockReturnValue({

@@ -303,9 +303,17 @@ const applyForOpportunity = async (
 
   const resumeData = normalizeResumeData(data, candidateProfile);
   const jobTitle = targetOpportunity?.title || null;
+  const companyCandidates = [
+    targetOpportunity?.companyId?.organizationName,
+    targetOpportunity?.companyName,
+    targetOpportunity?.recruiterId?.companyName,
+  ].filter((name) => typeof name === "string" && name.trim());
   const companyName =
-    targetOpportunity?.companyId?.organizationName ||
-    targetOpportunity?.companyName ||
+    companyCandidates.find((name) => {
+      const normalized = name.trim().toLowerCase();
+      return normalized !== "hireshala" && normalized !== "hireshala partner";
+    }) ||
+    companyCandidates[0] ||
     null;
 
   const application = await applicationRepository.createApplication({

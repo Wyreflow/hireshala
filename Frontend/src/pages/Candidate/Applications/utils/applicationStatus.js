@@ -316,12 +316,23 @@ export const rememberSubmittedApplicationSnapshot = (apiResponse, snapshot) => {
   }
 };
 
+const isPlaceholderCompany = (name) => {
+  const normalized = String(name || "").trim().toLowerCase();
+  return !normalized || normalized === "hireshala" || normalized === "hireshala partner";
+};
+
 export const mergeCachedApplicationMeta = (appKey, liveMeta) => {
   const cached = appKey ? getApplicationSnapshot(appKey) : null;
   const liveTitle = liveMeta?.title || "";
+  const liveCompany = liveMeta?.companyName || "";
+  const cachedCompany = cached?.companyName || "";
+  const resolvedCompanyName =
+    liveTitle && !isPlaceholderCompany(liveCompany)
+      ? liveCompany
+      : (!isPlaceholderCompany(cachedCompany) ? cachedCompany : liveCompany || cachedCompany);
   const resolved = {
     title: liveTitle || cached?.title || liveMeta?.fallbackTitle || "",
-    companyName: liveTitle ? liveMeta.companyName : cached?.companyName || liveMeta.companyName,
+    companyName: resolvedCompanyName,
     logo: liveMeta.logo || cached?.logo || "",
     location:
       (liveMeta.hasLocation ? liveMeta.location : cached?.location) || liveMeta.location || "India",

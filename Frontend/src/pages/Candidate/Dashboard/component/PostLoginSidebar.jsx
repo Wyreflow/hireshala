@@ -81,7 +81,7 @@ function getGoPremiumBoxClass(open, isGoPremiumOpen) {
 function SidebarHeader({ open, isPremiumTheme, toggle }) {
   return (
     <div
-      className={`hidden h-12 items-center border-b md:flex ${
+      className={`hidden h-12 items-center border-b lg:flex ${
         open ? "justify-between px-3.5" : "justify-center"
       } ${isPremiumTheme ? "bg-[#052973] border-[#1B3A8A]" : "bg-slate-50/70 border-slate-200/70"}`}
     >
@@ -322,7 +322,7 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
   };
 
   const handleNavClick = () => {
-    if (typeof window !== "undefined" && window.innerWidth < 768 && open) {
+    if (typeof window !== "undefined" && window.innerWidth < 1024 && open) {
       toggle();
     }
   };
@@ -389,7 +389,7 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
         <div className="w-full">
           {open && (
             <div
-              className={`px-4 py-3 flex md:hidden items-center justify-between border-b ${
+              className={`px-4 py-3 flex lg:hidden items-center justify-between border-b ${
                 isPremiumTheme ? "border-[#1B3A8A] bg-[#06328A]" : "border-slate-100 bg-white"
               }`}
             >
