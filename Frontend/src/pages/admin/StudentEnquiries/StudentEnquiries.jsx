@@ -43,6 +43,7 @@ const mapBackendToEnquiry = (item, index) => {
     statusId: item.ticketId || item.enquiryId || item._id,
     sNo: index + 1,
     uniqueId: item.ticketId?.replace(/^#/, '') || item.enquiryId || '—',
+    studentId: item.studentId || '',
     name: item.fullName || 'Anonymous',
     email: item.email || '—',
     mobile: item.whatsappNumber || '',
