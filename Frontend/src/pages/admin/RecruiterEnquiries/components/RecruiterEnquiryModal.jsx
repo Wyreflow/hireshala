@@ -29,11 +29,15 @@ const RecruiterEnquiryModal = ({ isOpen, onClose, enquiry, onToggleStatus }) => 
       ? `Other - ${enquiry.customCategory.trim()}`
       : enquiry.category;
 
-  const handleCopyTicketId = () => {
-    if (!ticketCode) return;
-    navigator.clipboard?.writeText(ticketCode);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 1800);
+  const handleCopyTicketId = async () => {
+    if (!ticketCode || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(ticketCode);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // Ignore clipboard permission errors
+    }
   };
 
   return (

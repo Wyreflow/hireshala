@@ -26,6 +26,35 @@ body::-webkit-scrollbar {
   height: 0;
 }
 
+/* Subtle white/light scrollbar for explicit scrollable sections */
+.light-scrollbar {
+  -ms-overflow-style: auto !important;
+  scrollbar-width: auto !important;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .light-scrollbar {
+    scrollbar-width: thin !important;
+    scrollbar-color: #CBD5E1 #FFFFFF !important;
+  }
+}
+.light-scrollbar::-webkit-scrollbar {
+  display: block !important;
+  width: 8px !important;
+  height: 8px !important;
+}
+.light-scrollbar::-webkit-scrollbar-track {
+  background: #F8FAFC !important;
+  border-radius: 9999px;
+}
+.light-scrollbar::-webkit-scrollbar-thumb {
+  background: #CBD5E1 !important;
+  border: 1.5px solid #F8FAFC !important;
+  border-radius: 9999px;
+}
+.light-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8 !important;
+}
+
 html,
 body {
   overscroll-behavior-x: none;

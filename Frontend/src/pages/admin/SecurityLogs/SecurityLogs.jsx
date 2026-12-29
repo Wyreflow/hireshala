@@ -4,6 +4,7 @@ import {
   Activity,
   AlertTriangle,
   BellRing,
+  ChevronRight,
   Download,
   HelpCircle,
   Info,
@@ -102,27 +103,85 @@ const formatDateTime = (val) => {
   return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleString();
 };
 
+const getSeverityRowAccent = (severity) => {
+  switch (String(severity || "").toUpperCase()) {
+    case "CRITICAL":
+      return "border-l-[3px] border-l-rose-500";
+    case "HIGH":
+      return "border-l-[3px] border-l-orange-400";
+    case "MEDIUM":
+      return "border-l-[3px] border-l-amber-400";
+    default:
+      return "border-l-[3px] border-l-slate-200";
+  }
+};
+
+const getRiskBarColor = (score) => {
+  const n = Number(score) || 0;
+  if (n >= 80) return "bg-rose-500";
+  if (n >= 60) return "bg-orange-500";
+  if (n >= 40) return "bg-amber-500";
+  return "bg-emerald-500";
+};
+
+const getThreatIconTone = (severity) => {
+  switch (String(severity || "").toUpperCase()) {
+    case "CRITICAL":
+      return "bg-rose-50 text-rose-600 border-rose-200/80";
+    case "HIGH":
+      return "bg-orange-50 text-orange-600 border-orange-200/80";
+    case "MEDIUM":
+      return "bg-amber-50 text-amber-600 border-amber-200/80";
+    default:
+      return "bg-slate-100 text-slate-600 border-slate-200/80";
+  }
+};
+
+const getPortalPillClass = (portal) => {
+  const key = String(portal || "").toLowerCase();
+  if (key.includes("student")) return "bg-sky-50 text-sky-700 border-sky-200/80";
+  if (key.includes("recruiter")) return "bg-indigo-50 text-indigo-700 border-indigo-200/80";
+  if (key.includes("admin") || key.includes("manager")) {
+    return "bg-violet-50 text-violet-700 border-violet-200/80";
+  }
+  return "bg-slate-100 text-slate-700 border-slate-200/80";
+};
+
+const getActorInitials = (nameOrEmail) => {
+  const clean = String(nameOrEmail || "").trim();
+  if (!clean) return "?";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+};
+
 const renderActorCell = (profile, fallback = "Unauthenticated") => {
   if (profile) {
     const primaryName = profile.companyName
       ? `${profile.name || profile.email} (${profile.companyName})`
       : profile.name || profile.email || profile.accountId;
     const subParts = [profile.accountId, profile.email].filter(Boolean).join(" · ");
+    const initials = getActorInitials(profile.name || profile.email || profile.accountId);
     return (
-      <div className="space-y-0.5 max-w-[165px]">
-        <p className="font-medium text-slate-800 truncate" title={primaryName}>
-          {primaryName}
-        </p>
-        {subParts && (
-          <p className="text-[10px] font-mono text-slate-500 truncate" title={subParts}>
-            {subParts}
+      <div className="flex items-center gap-2.5 max-w-[235px]">
+        <span className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200/90 text-[10px] font-semibold text-slate-600 flex items-center justify-center shrink-0">
+          {initials}
+        </span>
+        <div className="space-y-0.5 min-w-0">
+          <p className="text-[12px] font-semibold text-slate-800 truncate" title={primaryName}>
+            {primaryName}
           </p>
-        )}
+          {subParts && (
+            <p className="text-[10px] font-mono text-slate-500 truncate" title={subParts}>
+              {subParts}
+            </p>
+          )}
+        </div>
       </div>
     );
   }
   return (
-    <span className="text-[11px] font-mono text-slate-500 truncate block max-w-[150px]" title={fallback}>
+    <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-500 truncate max-w-[170px]" title={fallback}>
       {fallback}
     </span>
   );
@@ -650,7 +709,7 @@ export default function SecurityLogs() {
       },
       {
         id: "active-incidents",
-        title: "Open / Investigating Incidents",
+        title: "Open Incidents",
         value: openInc + invInc,
         subtext: `${Number(stats.incidents?.activeHighRiskCount || 0)} High/Critical risk`,
         tone: "indigo",
@@ -672,83 +731,124 @@ export default function SecurityLogs() {
       {
         key: "occurredAt",
         label: "Time & ID",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
         render: (row) => (
-          <div className="space-y-0.5">
-            <p className="text-xs font-medium text-slate-700">{formatDateTime(row.occurredAt)}</p>
-            <p className="font-mono text-[10px] text-slate-400" title={row.eventId}>
-              #{String(row.eventId || "").slice(0, 10)}
+          <div className="space-y-1">
+            <p className="text-[12px] font-semibold text-slate-800 tabular-nums">
+              {formatDateTime(row.occurredAt)}
             </p>
+            <span
+              className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono text-[10px] border border-slate-200/70"
+              title={row.eventId}
+            >
+              #{String(row.eventId || "").slice(0, 10)}
+            </span>
           </div>
         ),
       },
       {
         key: "eventType",
         label: "Threat / Activity",
-        cellClassName: "py-3.5 px-3.5 align-middle",
+        cellClassName: "py-3.5 px-4 align-middle",
         render: (row) => {
           const info = getThreatExplanation(row.eventType, row.category);
           return (
-            <div className="space-y-0.5 max-w-[280px]">
-              <div className="flex items-center gap-1.5">
-                <p className="text-xs font-semibold text-slate-800 truncate" title={info.title}>
-                  {info.title}
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setThreatInfoModal({
-                      open: true,
-                      eventType: row.eventType,
-                      category: row.category,
-                      severity: row.severity,
-                      ruleId: row.evidence?.ruleId || null,
-                    })
-                  }
-                  aria-label={`Explain ${row.eventType}`}
+            <div className="flex items-start gap-2.5 max-w-[340px]">
+              <span
+                className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${getThreatIconTone(
+                  row.severity,
+                )}`}
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+              </span>
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p
+                    className="text-[12.5px] font-semibold text-slate-900 group-hover:text-[#005DF6] transition-colors truncate"
+                    title={info.title}
+                  >
+                    {info.title}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setThreatInfoModal({
+                        open: true,
+                        eventType: row.eventType,
+                        category: row.category,
+                        severity: row.severity,
+                        ruleId: row.evidence?.ruleId || null,
+                      });
+                    }}
+                    aria-label={`Explain ${row.eventType}`}
+                    title={info.meaning}
+                    className="shrink-0 p-0.5 rounded-full text-slate-400 hover:text-[#005DF6] hover:bg-blue-50 transition cursor-pointer"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p
+                  className="text-[11.5px] text-slate-600 leading-snug line-clamp-2 whitespace-normal"
                   title={info.meaning}
-                  className="shrink-0 text-slate-400 hover:text-[#005DF6] cursor-pointer"
                 >
-                  <Info className="w-3.5 h-3.5" />
-                </button>
+                  {info.shortMeaning || info.meaning}
+                </p>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">
+                    {getCategoryLabel(row.category)}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400 truncate" title={row.eventType}>
+                    {row.eventType}
+                  </span>
+                </div>
               </div>
-              <p className="text-[11px] text-slate-500 truncate" title={info.meaning}>
-                {info.meaning}
-              </p>
-              <p className="text-[10px] font-mono text-slate-400 truncate" title={row.eventType}>
-                {getCategoryLabel(row.category)} · <span>{row.eventType}</span>
-              </p>
             </div>
           );
         },
       },
       {
         key: "severity",
-        label: "Severity",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
-        render: (row) => (
-          <div className="space-y-1">
-            <SeverityBadge value={row.severity} />
-            <p className="text-[10px] text-slate-500 font-medium">
-              Risk: {row.riskScore ?? 0}/100
-            </p>
-          </div>
-        ),
+        label: "Severity & Risk",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
+        render: (row) => {
+          const score = Math.min(100, Math.max(0, Number(row.riskScore ?? 0)));
+          return (
+            <div className="space-y-1.5">
+              <SeverityBadge value={row.severity} />
+              <div className="flex items-center gap-2">
+                <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${getRiskBarColor(score)}`}
+                    style={{ width: `${score}%` }}
+                  />
+                </div>
+                <span className="text-[10.5px] text-slate-600 font-semibold tabular-nums">
+                  {score}/100
+                </span>
+              </div>
+            </div>
+          );
+        },
       },
       {
         key: "portal",
         label: "Portal & Network",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
         render: (row) => (
-          <div className="space-y-0.5">
-            <p className="text-xs font-medium text-slate-700 capitalize">
+          <div className="space-y-1">
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium capitalize ${getPortalPillClass(
+                row.actor?.portal,
+              )}`}
+            >
               {String(row.actor?.portal || "—").replaceAll("_", " ")}
-            </p>
+            </span>
             <p
               className="font-mono text-[10px] text-slate-400"
               title={row.request?.ipHash || ""}
             >
-              {row.request?.ipHash ? `${String(row.request.ipHash).slice(0, 8)}…` : "—"}
+              {row.request?.ipHash ? `IP ${String(row.request.ipHash).slice(0, 8)}…` : "—"}
             </p>
           </div>
         ),
@@ -756,7 +856,7 @@ export default function SecurityLogs() {
       {
         key: "actor",
         label: "Account / Actor",
-        cellClassName: "py-3.5 px-3.5 align-middle",
+        cellClassName: "py-3.5 px-4 align-middle",
         render: (row) =>
           renderActorCell(
             row.actorProfile,
@@ -770,10 +870,14 @@ export default function SecurityLogs() {
         render: (row) => (
           <button
             type="button"
-            onClick={() => handleOpenEventDetail(row.eventId)}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#005DF6] text-white hover:bg-blue-700 shadow-2xs cursor-pointer whitespace-nowrap"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenEventDetail(row.eventId);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#005DF6]/25 bg-[#EFF6FF]/80 text-[#005DF6] group-hover:bg-[#005DF6] group-hover:text-white group-hover:border-[#005DF6] transition-all cursor-pointer whitespace-nowrap"
           >
-            Inspect
+            <span>Inspect</span>
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         ),
       },
@@ -786,41 +890,49 @@ export default function SecurityLogs() {
       {
         key: "title",
         label: "Incident",
-        cellClassName: "py-3.5 px-3.5 align-middle",
+        cellClassName: "py-3.5 px-4 align-middle",
         render: (row) => {
           const info = getThreatExplanation(row.eventType, row.category);
           return (
-            <div className="space-y-0.5 max-w-xs">
+            <div className="space-y-1 max-w-xs">
               <div className="flex items-start gap-1.5">
-                <p className="text-xs font-semibold text-slate-800 truncate" title={row.title}>
+                <p
+                  className="text-[12.5px] font-semibold text-slate-900 group-hover:text-[#005DF6] transition-colors truncate"
+                  title={row.title}
+                >
                   {row.title}
                 </p>
                 {row.eventType && (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setThreatInfoModal({
                         open: true,
                         eventType: row.eventType,
                         category: row.category,
                         severity: row.severity,
                         ruleId: null,
-                      })
-                    }
+                      });
+                    }}
                     aria-label={`Explain ${row.eventType}`}
                     title={info.meaning}
-                    className="mt-0.5 shrink-0 text-slate-400 hover:text-[#005DF6] cursor-pointer"
+                    className="mt-0.5 shrink-0 p-0.5 rounded-full text-slate-400 hover:text-[#005DF6] hover:bg-blue-50 transition cursor-pointer"
                   >
                     <Info className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
-              <p className="text-[10px] text-slate-400">
-                {getCategoryLabel(row.category)} ·{" "}
-                {row.incidentSource === "RISK_ESCALATION"
-                  ? "Combined Risk Alert"
-                  : "Rule Threshold Alert"}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">
+                  {getCategoryLabel(row.category)}
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  {row.incidentSource === "RISK_ESCALATION"
+                    ? "Combined Risk Alert"
+                    : "Rule Threshold Alert"}
+                </span>
+              </div>
             </div>
           );
         },
@@ -828,32 +940,45 @@ export default function SecurityLogs() {
       {
         key: "severity",
         label: "Severity",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
         render: (row) => <SeverityBadge value={row.severity} />,
       },
       {
         key: "status",
         label: "Status",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
         render: (row) => <SeverityBadge value={row.status} />,
       },
       {
         key: "riskLevel",
         label: "Risk Level",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
-        render: (row) => (
-          <div className="flex items-center gap-1.5">
-            <SeverityBadge value={row.riskLevel || "LOW"} />
-            <span className="text-[11px] font-medium text-slate-600">{row.currentRiskScore ?? 0}</span>
-          </div>
-        ),
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
+        render: (row) => {
+          const score = Math.min(100, Math.max(0, Number(row.currentRiskScore ?? 0)));
+          return (
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5">
+                <SeverityBadge value={row.riskLevel || "LOW"} />
+                <span className="text-[11px] font-semibold text-slate-700 tabular-nums">
+                  {score}
+                </span>
+              </div>
+              <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${getRiskBarColor(score)}`}
+                  style={{ width: `${score}%` }}
+                />
+              </div>
+            </div>
+          );
+        },
       },
       {
         key: "portal",
         label: "Portal",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
         render: (row) => (
-          <span className="text-xs text-slate-600 capitalize">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100/90 border border-slate-200/80 text-[11px] font-medium text-slate-700 capitalize">
             {String(row.portal || "—").replaceAll("_", " ")}
           </span>
         ),
@@ -861,7 +986,7 @@ export default function SecurityLogs() {
       {
         key: "actor",
         label: "Account / Actor",
-        cellClassName: "py-3.5 px-3.5 align-middle",
+        cellClassName: "py-3.5 px-4 align-middle",
         render: (row) =>
           renderActorCell(
             row.actorProfile,
@@ -871,7 +996,7 @@ export default function SecurityLogs() {
       {
         key: "legalHold",
         label: "Hold",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
         render: (row) =>
           row.legalHold ? (
             <SeverityBadge value="CRITICAL" label="Hold" />
@@ -882,9 +1007,9 @@ export default function SecurityLogs() {
       {
         key: "lastSeenAt",
         label: "Last Seen",
-        cellClassName: "py-3.5 px-3.5 align-middle whitespace-nowrap",
+        cellClassName: "py-3.5 px-4 align-middle whitespace-nowrap",
         render: (row) => (
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11.5px] font-medium text-slate-600 tabular-nums">
             {formatDateTime(row.lastSeenAt)}
           </span>
         ),
@@ -896,10 +1021,14 @@ export default function SecurityLogs() {
         render: (row) => (
           <button
             type="button"
-            onClick={() => handleOpenIncidentDetail(row._id)}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#005DF6] text-white hover:bg-blue-700 shadow-2xs cursor-pointer whitespace-nowrap"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenIncidentDetail(row._id);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#005DF6]/25 bg-[#EFF6FF]/80 text-[#005DF6] group-hover:bg-[#005DF6] group-hover:text-white group-hover:border-[#005DF6] transition-all cursor-pointer whitespace-nowrap"
           >
-            Investigate
+            <span>Investigate</span>
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         ),
       },
@@ -1079,70 +1208,85 @@ export default function SecurityLogs() {
           <AdminStatsGrid stats={kpiStats} columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" />
         )}
 
-        {/* Portal Tabs & View Switcher */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-            <AdminFilterTabs
-              tabs={PORTAL_TABS}
-              activeTab={activePortal}
-              onTabChange={handlePortalChange}
-            />
-            <div className="flex items-center gap-2">
-              <label htmlFor="sec-window-hours" className="text-[11px] text-slate-500">
-                Stats Window:
-              </label>
-              <select
-                id="sec-window-hours"
-                value={windowHours}
-                onChange={(e) => setWindowHours(Number(e.target.value))}
-                className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700"
-              >
-                <option value={24}>24 Hours</option>
-                <option value={72}>3 Days</option>
-                <option value={168}>7 Days</option>
-                <option value={720}>30 Days</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Portal Filter, View Switcher & Stats Window */}
+        <div className="bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-base font-semibold text-slate-800">{portalHeading}</h2>
+              <h2 className="text-base font-semibold text-slate-900">{portalHeading}</h2>
               {activeView === "events" && eventsData.pagination && (
-                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE]/80 text-[#1D4ED8] text-[11px] font-semibold tabular-nums">
                   {eventsData.pagination.totalRecords} records
                 </span>
               )}
               {activeView === "incidents" && incidentsData.pagination && (
-                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE]/80 text-[#1D4ED8] text-[11px] font-semibold tabular-nums">
                   {incidentsData.pagination.totalRecords} incidents
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <AdminFilterTabs
-                tabs={VIEW_TABS}
-                activeTab={activeView}
-                onTabChange={setActiveView}
-              />
-              {activeView === "events" && canExport && (
-                <button
-                  type="button"
-                  disabled={exporting}
-                  onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900 disabled:opacity-50 cursor-pointer shrink-0"
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <label htmlFor="sec-portal-filter" className="text-[11px] font-medium text-slate-500">
+                  Portal:
+                </label>
+                <select
+                  id="sec-portal-filter"
+                  aria-label="Filter by portal"
+                  value={activePortal}
+                  onChange={(e) => handlePortalChange(e.target.value)}
+                  className="h-8 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs font-medium text-slate-700 transition cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  {exporting ? "Exporting..." : "Export CSV"}
-                </button>
-              )}
+                  {PORTAL_TABS.map((tab) => (
+                    <option key={tab.id} value={tab.id}>
+                      {tab.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label htmlFor="sec-window-hours" className="text-[11px] font-medium text-slate-500">
+                  Stats Window:
+                </label>
+                <select
+                  id="sec-window-hours"
+                  value={windowHours}
+                  onChange={(e) => setWindowHours(Number(e.target.value))}
+                  className="h-8 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs font-medium text-slate-700 transition cursor-pointer"
+                >
+                  <option value={24}>24 Hours</option>
+                  <option value={72}>3 Days</option>
+                  <option value={168}>7 Days</option>
+                  <option value={720}>30 Days</option>
+                </select>
+              </div>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <AdminFilterTabs
+              tabs={VIEW_TABS}
+              activeTab={activeView}
+              onTabChange={setActiveView}
+            />
+            {activeView === "events" && canExport && (
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition cursor-pointer shrink-0 ml-auto"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {exporting ? "Exporting..." : "Export CSV"}
+              </button>
+            )}
           </div>
 
           {/* VIEW 1: SECURITY EVENTS */}
           {activeView === "events" && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="space-y-3.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-[220px] flex-1">
                   <AdminSearchBar
                     value={eventFilters.search}
@@ -1159,7 +1303,7 @@ export default function SecurityLogs() {
                   onChange={(e) =>
                     setEventFilters((prev) => ({ ...prev, severity: e.target.value, page: 1 }))
                   }
-                  className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-700"
+                  className="h-9 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs font-medium text-slate-700 transition cursor-pointer"
                 >
                   <option value="">All Severities</option>
                   {SEVERITIES.map((s) => (
@@ -1175,7 +1319,7 @@ export default function SecurityLogs() {
                   onChange={(e) =>
                     setEventFilters((prev) => ({ ...prev, category: e.target.value, page: 1 }))
                   }
-                  className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-700"
+                  className="h-9 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs font-medium text-slate-700 transition cursor-pointer"
                 >
                   <option value="">All Threat Types</option>
                   {CATEGORIES.map((c) => (
@@ -1192,7 +1336,7 @@ export default function SecurityLogs() {
                   onChange={(e) =>
                     setEventFilters((prev) => ({ ...prev, startDate: e.target.value, page: 1 }))
                   }
-                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700"
+                  className="h-9 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs text-slate-700 transition"
                 />
                 <input
                   type="date"
@@ -1201,27 +1345,8 @@ export default function SecurityLogs() {
                   onChange={(e) =>
                     setEventFilters((prev) => ({ ...prev, endDate: e.target.value, page: 1 }))
                   }
-                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700"
+                  className="h-9 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-white focus:bg-white focus:border-[#005DF6] focus:outline-none px-2.5 text-xs text-slate-700 transition"
                 />
-
-                <select
-                  aria-label="Events page size"
-                  value={eventFilters.limit}
-                  onChange={(e) =>
-                    setEventFilters((prev) => ({
-                      ...prev,
-                      limit: Number(e.target.value),
-                      page: 1,
-                    }))
-                  }
-                  className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-700"
-                >
-                  {[10, 20, 50, 100].map((sz) => (
-                    <option key={sz} value={sz}>
-                      {sz} / page
-                    </option>
-                  ))}
-                </select>
 
                 <button
                   type="button"
@@ -1237,7 +1362,7 @@ export default function SecurityLogs() {
                       limit: 20,
                     })
                   }
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Clear
@@ -1259,19 +1384,23 @@ export default function SecurityLogs() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-[11px] text-slate-600">
-                <span className="font-semibold text-slate-700">Severity Guide:</span>
-                <span>
-                  <strong className="text-rose-700">CRITICAL</strong> = Act immediately
+              <div className="flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-50/80 border border-slate-200/80 text-[11px] text-slate-600">
+                <span className="font-semibold text-slate-700 mr-1">Severity Guide:</span>
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white border border-rose-200/80 text-rose-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  <strong>CRITICAL</strong> Act immediately
                 </span>
-                <span>
-                  <strong className="text-orange-700">HIGH</strong> = Investigate soon
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white border border-orange-200/80 text-orange-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                  <strong>HIGH</strong> Investigate soon
                 </span>
-                <span>
-                  <strong className="text-amber-700">MEDIUM</strong> = Suspicious activity
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white border border-amber-200/80 text-amber-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <strong>MEDIUM</strong> Suspicious
                 </span>
-                <span>
-                  <strong className="text-slate-600">LOW</strong> = Informational
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                  <strong>LOW</strong> Informational
                 </span>
                 <span className="ml-auto text-slate-500">
                   Tip: Click any <Info className="w-3 h-3 inline text-[#005DF6]" /> icon for a simple explanation
@@ -1286,10 +1415,17 @@ export default function SecurityLogs() {
 
               <AdminDataTable
                 variant="card"
-                theadRowClassName="bg-[#F8FAFC] border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none"
+                scrollContainerClassName="overflow-x-auto light-scrollbar"
+                theadRowClassName="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase tracking-wider select-none"
                 columns={eventColumns}
                 data={eventsData.events}
                 rowKey={(row) => row.eventId || row._id}
+                onRowClick={(row) => handleOpenEventDetail(row.eventId)}
+                rowClassName={(row, idx) =>
+                  `${getSeverityRowAccent(row.severity)} ${
+                    idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
+                  } hover:bg-[#EFF6FF]/60 transition-colors cursor-pointer group`
+                }
                 isLoading={eventsLoading}
                 loadingText="Loading immutable security events..."
                 emptyText="No security events match the selected filters."
@@ -1300,10 +1436,12 @@ export default function SecurityLogs() {
                         totalPages: eventsData.pagination.totalPages,
                         totalItems: eventsData.pagination.totalRecords,
                         rowsPerPage: eventsData.pagination.limit,
-                        showPageSize: false,
+                        pageSizeOptions: [10, 20, 50, 100],
                         itemLabel: "events",
                         onPageChange: (nextPage) =>
                           setEventFilters((prev) => ({ ...prev, page: nextPage })),
+                        onRowsPerPageChange: (nextSize) =>
+                          setEventFilters((prev) => ({ ...prev, limit: nextSize, page: 1 })),
                       }
                     : null
                 }
@@ -1409,10 +1547,17 @@ export default function SecurityLogs() {
 
               <AdminDataTable
                 variant="card"
-                theadRowClassName="bg-[#F8FAFC] border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider select-none"
+                scrollContainerClassName="overflow-x-auto light-scrollbar"
+                theadRowClassName="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase tracking-wider select-none"
                 columns={incidentColumns}
                 data={incidentsData.incidents}
                 rowKey={(row) => row._id || row.dedupKey}
+                onRowClick={(row) => handleOpenIncidentDetail(row._id)}
+                rowClassName={(row, idx) =>
+                  `${getSeverityRowAccent(row.severity)} ${
+                    idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
+                  } hover:bg-[#EFF6FF]/60 transition-colors cursor-pointer group`
+                }
                 isLoading={incidentsLoading}
                 loadingText="Loading security incidents..."
                 emptyText="No security incidents match the selected filters."
@@ -1423,10 +1568,12 @@ export default function SecurityLogs() {
                         totalPages: incidentsData.pagination.totalPages,
                         totalItems: incidentsData.pagination.totalRecords,
                         rowsPerPage: incidentsData.pagination.limit,
-                        showPageSize: false,
+                        pageSizeOptions: [10, 20, 50, 100],
                         itemLabel: "incidents",
                         onPageChange: (nextPage) =>
                           setIncidentFilters((prev) => ({ ...prev, page: nextPage })),
+                        onRowsPerPageChange: (nextSize) =>
+                          setIncidentFilters((prev) => ({ ...prev, limit: nextSize, page: 1 })),
                       }
                     : null
                 }

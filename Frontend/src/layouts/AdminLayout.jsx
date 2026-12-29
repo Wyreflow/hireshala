@@ -34,7 +34,7 @@ export default function AdminLayout() {
         </div>
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 w-full h-full p-4 md:p-6 overflow-y-auto overflow-x-hidden overscroll-none bg-[#F5F8FD] font-['Inter',sans-serif] text-slate-800">
+        <main className="flex-1 min-w-0 w-full h-full p-4 md:p-6 overflow-y-auto overflow-x-hidden overscroll-none bg-[#F5F8FD] font-['Inter',sans-serif] text-slate-800 light-scrollbar">
           <RouteErrorBoundary
             resetKey={location.pathname}
             fullScreen={false}
