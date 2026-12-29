@@ -21,6 +21,7 @@ import {
   buildOpportunityTableColumns,
   filterOpportunityTableColumns,
   resolveRecruiterDisplay,
+  formatLocation
 } from '../../../../utils/helper/adminMapperUtils';
 import EmptyTableRow from '../../../../components/admin/common/EmptyTableRow';
 import OpportunityTableHead from '../../../../components/admin/common/OpportunityTableHead';
@@ -127,9 +128,13 @@ export default function InternshipTable({
   // Unique locations for dropdown
   const locations = useMemo(() => {
     const set = new Set();
-    internships.forEach((i) => {
-      if (i.location) set.add(i.location);
+
+    internships.forEach((item) => {
+      if (item.location) {
+        set.add(formatLocation(item.location));
+      }
     });
+
     return Array.from(set);
   }, [internships]);
 
@@ -184,7 +189,7 @@ export default function InternshipTable({
       // 5. Location Filter
       if (
         locationFilter !== 'All locations' &&
-        item.location !== locationFilter
+        formatLocation(item.location) !== locationFilter
       ) {
         return false;
       }
@@ -277,7 +282,7 @@ export default function InternshipTable({
           item.stipend || '',
           formatOpenings(item),
           item.mode || '',
-          item.location || '',
+          item.location ? formatLocation(item.location) : '',
           item.postType || '',
           item.postedDate || '',
           item.status || '',
@@ -600,9 +605,7 @@ export default function InternshipTable({
 
                     {/* 10. LOCATION */}
                     <td className="px-3 py-2.5 text-left text-slate-600 font-normal whitespace-nowrap">
-                      {typeof item.location === 'object'
-                        ? ([item.location?.city, item.location?.state, item.location?.country].filter(Boolean).join(', ') || 'Remote')
-                        : (item.location || 'Remote')}
+                      {formatLocation(item.location)}
                     </td>
 
                     {/* 11. POST TYPE */}

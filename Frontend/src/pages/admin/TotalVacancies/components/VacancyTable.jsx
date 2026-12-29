@@ -5,6 +5,8 @@ import ExportButton from "../../../../components/admin/common/ExportButton";
 import { resolveRecruiterDisplay } from "../../../../utils/helper/adminMapperUtils";
 import { resolvePublicJobUrl } from "../utils/jobUrl";
 
+import {formatLocation} from '../../../../utils/helper/adminMapperUtils'
+
 const HEADER_CELL = "py-3 px-3.5";
 
 const renderCategoryBadge = (category) => {
@@ -156,6 +158,7 @@ const VacancyTable = ({
         label: "Location",
         headerClassName: HEADER_CELL,
         cellClassName: "py-3.5 px-3.5 text-xs text-[#334155] font-normal whitespace-nowrap",
+        render: (item) => formatLocation(item.location),
       },
       {
         key: "workMode",
