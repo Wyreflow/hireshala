@@ -139,6 +139,10 @@ describe("CandidateLogin", () => {
 
     expect(screen.getByLabelText("OTP digit 1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Resend OTP in/i })).toBeDisabled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { name: /Your next career step starts here\./i }),
+    ).toBeInTheDocument();
 
     // Change Email resets back to email entry step
     fireEvent.click(screen.getByRole("button", { name: "Change Email" }));

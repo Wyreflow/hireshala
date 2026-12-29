@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 import { CandidateAuthLayout } from "../components/AuthSplitLayout";
@@ -26,8 +26,9 @@ const EMAIL_MAX = 100;
 const PASSWORD_MAX = 50;
 
 function CandidateLogin() {
+  const location = useLocation();
   const [loginMode, setLoginMode] = useState("password");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => location.state?.email || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);

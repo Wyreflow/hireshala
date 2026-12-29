@@ -8,6 +8,7 @@ import StudentEmailVerification from "../UpdateEmail/StudentEmailVerification";
 const mocks = vi.hoisted(() => ({
   sendOtpHandler: vi.fn(),
   verifyOtpHandler: vi.fn(),
+  candidateSignup: vi.fn(),
   navigate: vi.fn(),
 }));
 
@@ -28,6 +29,13 @@ vi.mock("../../../services/constants/constantServices", () => ({
   sendOtpHandler: mocks.sendOtpHandler,
   verifyOtpHandler: mocks.verifyOtpHandler,
 }));
+vi.mock("../../../services/candidate/candidate-auth/candidate-authentication", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    candidateSignup: mocks.candidateSignup,
+  };
+});
 
 describe("candidate verification signup handoff", () => {
   beforeEach(() => {
@@ -52,7 +60,7 @@ describe("candidate verification signup handoff", () => {
       </MemoryRouter>
     );
 
-    screen.getAllByLabelText("OTP digit").forEach((input, index) => {
+    screen.getAllByLabelText(/OTP digit/i).forEach((input, index) => {
       fireEvent.change(input, { target: { value: String(index + 1) } });
     });
     fireEvent.click(screen.getByRole("button", { name: "Verify Email" }));
@@ -118,5 +126,38 @@ describe("candidate verification signup handoff", () => {
 
       unmount();
     }
+  });
+
+  it("keeps student signup on the same page and switches only the right side to OTP verification after submitting", async () => {
+    mocks.candidateSignup.mockResolvedValue({ success: true });
+
+    render(
+      <MemoryRouter initialEntries={["/student-signup"]}>
+        <CandidateSignup />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("FIRST NAME"), { target: { value: "Asha" } });
+    fireEvent.change(screen.getByLabelText("LAST NAME"), { target: { value: "Rao" } });
+    fireEvent.change(screen.getByLabelText("EMAIL ADDRESS"), { target: { value: "asha@example.com" } });
+    fireEvent.change(screen.getByLabelText("PASSWORD"), { target: { value: "Strong@123" } });
+    fireEvent.change(screen.getByLabelText("CONFIRM PASSWORD"), { target: { value: "Strong@123" } });
+    fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Verify Your Email" })).toBeInTheDocument();
+    });
+
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.getByText("asha@example.com")).toBeInTheDocument();
+    expect(
+      screen.getByText((_, node) =>
+        node?.tagName === "H1" && /Your next career step starts here\./i.test(node.textContent || "")
+      )
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Sign Up" }));
+    expect(screen.getByRole("heading", { name: "Create Candidate Account" })).toBeInTheDocument();
+    expect(mocks.navigate).not.toHaveBeenCalled();
   });
 });
