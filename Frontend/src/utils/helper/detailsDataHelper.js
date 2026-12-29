@@ -245,27 +245,37 @@ export const extractLogoUrl = (...sources) => {
   return "";
 };
 
+const isPlaceholderCompany = (value) => {
+  if (typeof value !== "string") return true;
+  const trimmed = value.trim();
+  return !trimmed || trimmed === "HireShala Partner" || trimmed === "HireShala";
+};
+
 export const extractCompanyName = (...sources) => {
   for (const src of sources) {
     if (!src) continue;
-    if (typeof src === "string" && src.trim() && src !== "HireShala Partner" && src !== "HireShala") {
-      return src.trim();
+    if (typeof src === "string") {
+      if (!isPlaceholderCompany(src)) return src.trim();
+      continue;
     }
     if (typeof src === "object") {
-      const name =
-        src.organizationName ||
-        src.companyName ||
-        src.name ||
-        src.companyId?.organizationName ||
-        src.companyId?.companyName ||
-        src.companyId?.name ||
-        src.companyDetails?.organizationName ||
-        src.companyDetails?.companyName ||
-        src.recruiterId?.organizationName ||
-        src.recruiterId?.companyName ||
-        src.company;
-      if (name && typeof name === "string" && name.trim() && name !== "HireShala Partner" && name !== "HireShala") {
-        return name.trim();
+      const candidates = [
+        src.organizationName,
+        src.companyName,
+        src.name,
+        src.companyId?.organizationName,
+        src.companyId?.companyName,
+        src.companyId?.name,
+        src.companyDetails?.organizationName,
+        src.companyDetails?.companyName,
+        src.recruiterId?.organizationName,
+        src.recruiterId?.companyName,
+        src.company,
+      ];
+      for (const candidate of candidates) {
+        if (!isPlaceholderCompany(candidate)) {
+          return candidate.trim();
+        }
       }
     }
   }
