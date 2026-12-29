@@ -30,8 +30,15 @@ const INITIAL_FORM = {
   jobDetails: "",
 };
 
+const LIMITS = {
+  companyName: 60, contactPerson: 50, personDesignation: 50,
+  workEmail: 80, website: 100, companyAddress: 150, country: 56,
+  jobRole: 60, numberOfOpenings: 4, jobLocation: 60,
+  experienceRequired: 30, salaryRange: 40, jobDetails: 1000,
+};
+
 // Reusable Input Field Component (matched in height, border, and spacing with Select/MultiSelect)
-const InputField = ({ label, name, type = "text", placeholder, required, value, error, onChange, maxLength, className = "" }) => (
+const InputField = ({ label, name, type = "text", placeholder, required, value, error, onChange, className = "" }) => (
   <div className={`w-full flex flex-col gap-1.5 ${className}`}>
     <label htmlFor={name} className="block text-sm font-bold text-gray-800 select-none">
       {label} {required && <span className="text-red-500">*</span>}
@@ -43,7 +50,6 @@ const InputField = ({ label, name, type = "text", placeholder, required, value, 
       value={value}
       onChange={onChange}
       placeholder={placeholder}
-      maxLength={maxLength}
       className={`w-full h-12 px-4 text-sm font-medium text-gray-900 placeholder:text-gray-400 placeholder:font-normal border rounded-xl outline-none transition-all duration-200 ${
         error
           ? "border-red-500 bg-red-50/30 focus:ring-2 focus:ring-red-200"
@@ -56,14 +62,15 @@ const InputField = ({ label, name, type = "text", placeholder, required, value, 
 
 const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
   const [formData, setFormData] = useState(INITIAL_FORM);
-  const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
+  const [limitHit, setLimitHit] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   const handleDone = useCallback(() => {
     setIsSubmitted(false);
     setFormData(INITIAL_FORM);
-    setErrors({});
+    setTouched({});
     onClose();
   }, [onClose]);
 
@@ -98,8 +105,12 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
       value = value.replace(/\D/g, "");
     }
 
+    const max = LIMITS[name];
+    const tooLong = Boolean(max) && value.length > max;
+    setLimitHit(tooLong ? name : "");
+    if (tooLong) value = value.slice(0, max);
+
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const handleChipToggle = (name, option) => {
@@ -110,7 +121,6 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
         : [...current, option];
       return { ...prev, [name]: updated };
     });
-    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const validate = () => {
@@ -173,20 +183,34 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
       errs.jobDetails = "Job details must be at least 20 characters";
     }
 
-    setErrors(errs);
+    Object.entries(LIMITS).forEach(([key, max]) => {
+      if (f[key].length > max) errs[key] = "Character limit exceeded";
+    });
+    // Backend needs at least 2 characters in these fields
+    ["contactPerson", "personDesignation", "companyAddress", "country", "jobRole"].forEach((key) => {
+      if (f[key].trim().length === 1) errs[key] = "Minimum 2 characters required";
+    });
+
     return errs;
+  };
+
+  const fieldErrors = validate();
+  const isFormValid = Object.keys(fieldErrors).length === 0;
+  const errors = Object.fromEntries(
+  Object.entries(fieldErrors).filter(([key]) => touched[key])
+);
+if (limitHit) errors[limitHit] = "Character limit exceeded";
+
+  const handleBlur = (e) => {
+    const { name } = e.target;
+    setLimitHit("");
+    if (name) setTouched((prev) => ({ ...prev, [name]: true }));
   };
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
 
-    const errs = validate();
-    const errorKeys = Object.keys(errs);
-    if (errorKeys.length > 0) {
-      const firstError = errs[errorKeys[0]];
-      toast.error(firstError || "Please fill in all required fields.");
-      return;
-    }
+    if (!isFormValid) return;
 
     setIsSubmitting(true);
     try {
@@ -302,7 +326,7 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
 
         {/* FORM BODY */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 pt-2 pb-6 sm:px-8 sm:pt-2 sm:pb-8 text-slate-800 min-w-0 break-words [overflow-wrap:anywhere]">
-          <form id="hiringRequirementForm" onSubmit={handleSubmit} noValidate className="space-y-6">
+          <form id="hiringRequirementForm" onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-6">
             {/* Section 1 */}
             <div>
               <h3 className={SECTION_HEADING_CLASS}>
@@ -347,7 +371,6 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                   value={formData.phone}
                   error={errors.phone}
                   onChange={handleChange}
-                  maxLength={10}
                 />
                 <InputField
                   label="Company Website"
@@ -443,7 +466,6 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
                   value={formData.experienceRequired}
                   error={errors.experienceRequired}
                   onChange={handleChange}
-                  maxLength={100}
                 />
                 <InputField
                   label="Salary / Stipend Range"
@@ -521,8 +543,8 @@ const TalkToHiringTeamModal = ({ isOpen, onClose }) => {
           <button
             type="submit"
             form="hiringRequirementForm"
-            disabled={isSubmitting}
-            className="w-full py-3.5 px-6 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-semibold text-sm rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-75 disabled:cursor-not-allowed"
+            disabled={!isFormValid || isSubmitting}
+            className="w-full py-3.5 px-6 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-semibold text-sm rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:bg-[#93C5FD] disabled:hover:bg-[#93C5FD] disabled:active:scale-100 disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <>
