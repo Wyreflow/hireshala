@@ -308,6 +308,86 @@ test("getContactUsEnquiries returns persisted ticket IDs without inventing legac
   }
 });
 
+test("getContactUsEnquiries attaches existing studentId via userId and email fallback while preserving enquiry fields", async () => {
+  const originalFindEnquiries = premiumManagementRepository.findEnquiries;
+  const originalFindStudentIdsByUserIds = premiumManagementRepository.findStudentIdsByUserIds;
+  const originalFindStudentIdsByEmails = premiumManagementRepository.findStudentIdsByEmails;
+
+  const createdAt = new Date("2026-12-20T10:00:00.000Z");
+
+  premiumManagementRepository.findEnquiries = async (program, options) => {
+    assert.equal(program, "GENERAL");
+    assert.deepEqual(options, { page: 1, limit: 100 });
+    return {
+      enquiries: [
+        {
+          _id: "enq-1",
+          ticketId: "#TK-10001",
+          userId: "user-1",
+          fullName: "Asha Verma",
+          email: "asha@example.com",
+          supportSubject: "Profile Issue",
+          status: "PENDING",
+          createdAt,
+        },
+        {
+          _id: "enq-2",
+          ticketId: "#TK-10002",
+          fullName: "Rohan Mehta",
+          email: "ROHAN@example.com",
+          supportSubject: "Application Query",
+          status: "IN_PROGRESS",
+          createdAt,
+        },
+        {
+          _id: "enq-3",
+          ticketId: "#TK-10003",
+          fullName: "Guest User",
+          email: "guest@example.com",
+          supportSubject: "General Query",
+          status: "RESOLVED",
+          createdAt,
+        },
+      ],
+      total: 3,
+    };
+  };
+
+  premiumManagementRepository.findStudentIdsByUserIds = async (userIds) => {
+    assert.deepEqual(userIds, ["user-1"]);
+    return [{ _id: "user-1", studentId: "HS-STU-0001" }];
+  };
+
+  premiumManagementRepository.findStudentIdsByEmails = async (emails) => {
+    assert.deepEqual(emails, ["asha@example.com", "ROHAN@example.com", "guest@example.com"]);
+    return [{ email: "rohan@example.com", studentId: "HS-STU-0002" }];
+  };
+
+  try {
+    const result = await premiumManagementService.getContactUsEnquiries(1, 100);
+    assert.equal(result.pagination.totalRecords, 3);
+    assert.equal(result.enquiries.length, 3);
+
+    assert.equal(result.enquiries[0].studentId, "HS-STU-0001");
+    assert.equal(result.enquiries[0].ticketId, "#TK-10001");
+    assert.equal(result.enquiries[0].fullName, "Asha Verma");
+    assert.equal(result.enquiries[0].supportSubject, "Profile Issue");
+    assert.equal(typeof result.enquiries[0].pendingDays, "number");
+
+    assert.equal(result.enquiries[1].studentId, "HS-STU-0002");
+    assert.equal(result.enquiries[1].ticketId, "#TK-10002");
+    assert.equal(result.enquiries[1].fullName, "Rohan Mehta");
+
+    assert.equal(result.enquiries[2].studentId, "");
+    assert.equal(result.enquiries[2].ticketId, "#TK-10003");
+    assert.equal(result.enquiries[2].fullName, "Guest User");
+  } finally {
+    premiumManagementRepository.findEnquiries = originalFindEnquiries;
+    premiumManagementRepository.findStudentIdsByUserIds = originalFindStudentIdsByUserIds;
+    premiumManagementRepository.findStudentIdsByEmails = originalFindStudentIdsByEmails;
+  }
+});
+
 const { default: app } = await import("../src/app.js");
 
 test("POST /api/v1/premium/need-help rejects invalid email addresses with 400", async () => {
