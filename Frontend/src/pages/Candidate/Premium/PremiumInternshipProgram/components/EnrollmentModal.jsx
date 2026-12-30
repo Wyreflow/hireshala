@@ -719,14 +719,19 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
             onChange={handleChange}
             className="mt-[2px] h-[15px] w-[15px] shrink-0 accent-[#2563eb] cursor-pointer"
           />
-          <span>
-            I agree to the Internship Program{" "}
-            <b className="text-[#172033]">Terms &amp; Conditions</b> and
-            understand the{" "}
-            <b className="text-[#172033]">{effectivePayableText}</b> program service
-            charge and {selectionTimeline}-Day Selection Guarantee, including its
-            applicable conditions.
-          </span>
+         <span>
+  I agree to the Internship Program{" "}
+  <a
+    href="/terms&services"
+    className="text-[#172033] no-underline font-bold"
+  >
+    Terms &amp; Conditions
+  </a>{" "}
+  and understand the{" "}
+  <b className="text-[#172033]">{formattedPrice}</b> program service
+  charge and {selectionTimeline}-Day Selection Guarantee, including its
+  applicable conditions.
+</span>
         </label>
 
         {/* Actions */}
