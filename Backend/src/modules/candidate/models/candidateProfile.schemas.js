@@ -9,6 +9,7 @@ const addressSchema = new mongoose.Schema(
     addressLine1: {
       type: String,
       trim: true,
+      maxlength: 150,
     },
 
     addressLine2: {
