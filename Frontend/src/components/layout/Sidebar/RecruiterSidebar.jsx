@@ -4,7 +4,6 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Briefcase,
-  List,
   Star,
   Sparkles,
   ChevronRight,
@@ -270,9 +269,6 @@ const RecruiterSidebar = ({
   const menuItems = [
     { name: 'Dashboard', path: `${basePath}/dashboard`, icon: LayoutDashboard, locked: false },
     { name: 'Jobs & Internships', path: `${basePath}/jobs`, icon: Briefcase, locked: isApprovalLocked },
-    ...(isManagedPortal
-      ? [{ name: 'Applications', path: `${basePath}/applications`, icon: List, locked: false }]
-      : []),
     { name: 'Shortlisted', path: `${basePath}/shortlisted`, icon: Star, locked: isApprovalLocked },
     { name: 'Selected', path: `${basePath}/selected`, icon: CheckCircle2, locked: isApprovalLocked },
   ];
