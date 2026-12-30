@@ -386,7 +386,6 @@ recruiterSchema.index(
   { recruiterUniqueId: 1 },
   { unique: true, sparse: true }
 );
-recruiterSchema.index({ accountStatus: 1, createdAt: -1 });
 
 recruiterSchema.index(
   { managedHiringHrId: 1 },

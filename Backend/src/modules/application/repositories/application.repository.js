@@ -480,49 +480,23 @@ const getRecruiterApplications = async ({
   if (search && search.trim()) {
     const s = search.trim();
     const escapedSearch = escapeRegex(s);
-    const scopeQuery =
-      queryConditions.length === 1 ? queryConditions[0] : { $and: queryConditions };
-    const candidateScopeIds =
-      typeof Application.distinct === "function"
-        ? await Application.distinct("candidateId", scopeQuery)
-        : null;
-
-    if (Array.isArray(candidateScopeIds) && candidateScopeIds.length === 0) {
-      return {
-        applications: [],
-        total: 0,
-        page: Math.max(Number(page) || 1, 1),
-        limit: safeLimit,
-        totalPages: 0,
-      };
-    }
-
-    const candidateFilter = {
-      ...(Array.isArray(candidateScopeIds) ? { userId: { $in: candidateScopeIds } } : {}),
+    const matchingCandidates = await Candidate.find({
       $or: [
         { firstName: { $regex: escapedSearch, $options: "i" } },
         { lastName: { $regex: escapedSearch, $options: "i" } },
       ],
-    };
-    const userFilter = {
-      ...(Array.isArray(candidateScopeIds) ? { _id: { $in: candidateScopeIds } } : {}),
-      email: { $regex: escapedSearch, $options: "i" },
-    };
-
-    const [matchingCandidates, users] = await Promise.all([
-      Candidate.find(candidateFilter).select("userId").lean(),
-      (() => {
-        try {
-          const User = mongoose.model("User");
-          return User.find(userFilter).select("_id").lean();
-        } catch {
-          return Promise.resolve([]);
-        }
-      })(),
-    ]);
+    }).select("userId").lean();
 
     const candidateUserIds = matchingCandidates.map((c) => c.userId).filter(Boolean);
-    const matchingUserIds = Array.isArray(users) ? users.map((u) => u._id) : [];
+
+    let matchingUserIds = [];
+    try {
+      const User = mongoose.model("User");
+      const users = await User.find({
+           email: { $regex: escapedSearch, $options: "i" },
+      }).select("_id").lean();
+      matchingUserIds = users.map((u) => u._id);
+    } catch {}
 
     const allUserIds = Array.from(new Set([
       ...candidateUserIds.map((id) => id.toString()),

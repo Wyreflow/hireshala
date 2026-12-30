@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import User from "../../../auth/models/user.model.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
@@ -16,49 +15,6 @@ const NOT_MANAGED_HIRING = {
     { personalEmail: { $in: KNOWN_MANAGED_HIRING_EMAILS } },
     { companyEmail: { $in: KNOWN_MANAGED_HIRING_EMAILS } },
   ],
-};
-
-const buildMissingRecruiterProfileDocs = (missingUsers = []) =>
-  missingUsers.map((u) => {
-    const emailPrefix = String(u.email || "").split("@")[0] || "Recruiter";
-    const safeFirst = String(u.firstName || "").trim().length >= 2
-      ? String(u.firstName).trim()
-      : (emailPrefix.length >= 2 ? emailPrefix.slice(0, 30) : "Recruiter");
-    const safeLast = String(u.lastName || "").trim().length >= 2
-      ? String(u.lastName).trim()
-      : "Account";
-    return {
-      userId: u._id,
-      firstName: safeFirst,
-      lastName: safeLast,
-      companyName: "Pending Company",
-      personalEmail: String(u.email || "").toLowerCase().trim(),
-      accountStatus: "under_review",
-      profileCompleted: false,
-    };
-  });
-
-const ensureMissingRecruiterProfilesOnly = async () => {
-  const missingUsers = await User.aggregate([
-    { $match: { role: ROLES.RECRUITER, isEmailVerified: true } },
-    {
-      $lookup: {
-        from: "recruiters",
-        localField: "_id",
-        foreignField: "userId",
-        pipeline: [{ $project: { _id: 1 } }],
-        as: "existingRecruiter",
-      },
-    },
-    { $match: { "existingRecruiter.0": { $exists: false } } },
-    { $project: { _id: 1, email: 1, firstName: 1, lastName: 1 } },
-  ]);
-
-  if (Array.isArray(missingUsers) && missingUsers.length > 0) {
-    await Recruiter.insertMany(buildMissingRecruiterProfileDocs(missingUsers), {
-      ordered: false,
-    }).catch(() => {});
-  }
 };
 
 export const ensureRecruiterProfilesForUsers = async () => {
@@ -81,67 +37,47 @@ export const ensureRecruiterProfilesForUsers = async () => {
   const missingUsers = recruiterUsers.filter((u) => !existingUserIds.has(String(u._id)));
   if (!missingUsers.length) return verifiedUserIds;
 
-  await Recruiter.insertMany(buildMissingRecruiterProfileDocs(missingUsers), { ordered: false }).catch(() => {});
+  const docs = missingUsers.map((u) => {
+    const emailPrefix = String(u.email || "").split("@")[0] || "Recruiter";
+    const safeFirst = String(u.firstName || "").trim().length >= 2
+      ? String(u.firstName).trim()
+      : (emailPrefix.length >= 2 ? emailPrefix.slice(0, 30) : "Recruiter");
+    const safeLast = String(u.lastName || "").trim().length >= 2
+      ? String(u.lastName).trim()
+      : "Account";
+    return {
+      userId: u._id,
+      firstName: safeFirst,
+      lastName: safeLast,
+      companyName: "Pending Company",
+      personalEmail: String(u.email || "").toLowerCase().trim(),
+      accountStatus: "under_review",
+      profileCompleted: false,
+    };
+  });
+
+  await Recruiter.insertMany(docs, { ordered: false }).catch(() => {});
   return verifiedUserIds;
 };
 
 export const getRecruiterStats = async () => {
-  let stats = [];
+  const verifiedUserIds = await ensureRecruiterProfilesForUsers();
+  const deletedIds = await findDeletedRecruiterIds();
+  const baseMatch = {
+    _id: { $nin: deletedIds },
+    userId: { $in: verifiedUserIds },
+    ...NOT_MANAGED_HIRING,
+  };
 
-  if (mongoose.connection?.readyState === 1) {
-    const [, deletedIds] = await Promise.all([
-      ensureMissingRecruiterProfilesOnly(),
-      findDeletedRecruiterIds(),
-    ]);
-
-    stats = await Recruiter.aggregate([
-      {
-        $match: {
-          _id: { $nin: deletedIds },
-          ...NOT_MANAGED_HIRING,
-        },
+  const stats = await Recruiter.aggregate([
+    { $match: baseMatch },
+    {
+      $group: {
+        _id: "$accountStatus",
+        count: { $sum: 1 },
       },
-      {
-        $lookup: {
-          from: "users",
-          localField: "userId",
-          foreignField: "_id",
-          pipeline: [
-            { $match: { role: ROLES.RECRUITER, isEmailVerified: true } },
-            { $project: { _id: 1 } },
-          ],
-          as: "verifiedUser",
-        },
-      },
-      { $match: { "verifiedUser.0": { $exists: true } } },
-      {
-        $group: {
-          _id: "$accountStatus",
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-  } else {
-    const [verifiedUserIds, deletedIds] = await Promise.all([
-      ensureRecruiterProfilesForUsers(),
-      findDeletedRecruiterIds(),
-    ]);
-    const baseMatch = {
-      _id: { $nin: deletedIds },
-      userId: { $in: verifiedUserIds },
-      ...NOT_MANAGED_HIRING,
-    };
-
-    stats = await Recruiter.aggregate([
-      { $match: baseMatch },
-      {
-        $group: {
-          _id: "$accountStatus",
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-  }
+    },
+  ]);
 
   const result = {
     total: 0,
@@ -151,30 +87,27 @@ export const getRecruiterStats = async () => {
     onHold: 0,
   };
 
-  let total = 0;
   stats.forEach((item) => {
-    const count = Number(item.count) || 0;
-    total += count;
     switch (item._id) {
       case "under_review":
-        result.underReview = count;
+        result.underReview = item.count;
         break;
 
       case "rejected":
-        result.rejected = count;
+        result.rejected = item.count;
         break;
 
       case "approved":
-        result.approved = count;
+        result.approved = item.count;
         break;
 
       case "on_hold":
-        result.onHold = count;
+        result.onHold = item.count;
         break;
     }
   });
 
-  result.total = total;
+  result.total = await Recruiter.countDocuments(baseMatch);
 
   return result;
 };
@@ -186,110 +119,11 @@ export const findRecruiters = async ({
   page = 1,
   limit = 10,
 }) => {
+  const verifiedUserIds = await ensureRecruiterProfilesForUsers();
   const skip = (page - 1) * limit;
 
-  if (mongoose.connection?.readyState === 1) {
-    const [, deletedIds] = await Promise.all([
-      ensureMissingRecruiterProfilesOnly(),
-      findDeletedRecruiterIds(),
-    ]);
-
-    const matchQuery = {
-      _id: { $nin: deletedIds },
-      ...NOT_MANAGED_HIRING,
-    };
-
-    const escapedSearch = escapeSearchTerm(search);
-    if (escapedSearch) {
-      matchQuery.$or = [
-        { firstName: { $regex: escapedSearch, $options: "i" } },
-        { lastName: { $regex: escapedSearch, $options: "i" } },
-        { companyName: { $regex: escapedSearch, $options: "i" } },
-      ];
-    }
-    if (status) {
-      matchQuery.accountStatus = status;
-    }
-    if (dateRange === "30") {
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      matchQuery.createdAt = { $gte: thirtyDaysAgo };
-    }
-
-    const [aggregated] = await Recruiter.aggregate([
-      { $match: matchQuery },
-      {
-        $lookup: {
-          from: "users",
-          localField: "userId",
-          foreignField: "_id",
-          pipeline: [
-            { $match: { role: ROLES.RECRUITER, isEmailVerified: true } },
-            { $project: { _id: 1, email: 1, lastLogin: 1 } },
-          ],
-          as: "verifiedUser",
-        },
-      },
-      { $match: { "verifiedUser.0": { $exists: true } } },
-      {
-        $facet: {
-          recruiters: [
-            { $sort: { createdAt: -1 } },
-            { $skip: skip },
-            { $limit: limit },
-            {
-              $lookup: {
-                from: "companies",
-                localField: "companyId",
-                foreignField: "_id",
-                pipeline: [
-                  {
-                    $project: {
-                      _id: 1,
-                      organizationName: 1,
-                      officialEmail: 1,
-                      contactNumber: 1,
-                      industry: 1,
-                      companySize: 1,
-                      website: 1,
-                      location: 1,
-                      headquartersLocation: 1,
-                      fullAddress: 1,
-                      createdBy: 1,
-                      createdByModel: 1,
-                      verificationStatus: 1,
-                    },
-                  },
-                ],
-                as: "companyDoc",
-              },
-            },
-            {
-              $set: {
-                userId: { $arrayElemAt: ["$verifiedUser", 0] },
-                companyId: { $ifNull: [{ $arrayElemAt: ["$companyDoc", 0] }, null] },
-              },
-            },
-            { $project: { verifiedUser: 0, companyDoc: 0, idNumberHash: 0 } },
-          ],
-          totalCount: [{ $count: "count" }],
-        },
-      },
-    ]);
-
-    return {
-      recruiters: aggregated?.recruiters || [],
-      totalRecords: aggregated?.totalCount?.[0]?.count || 0,
-    };
-  }
-
-  const [verifiedUserIds, deletedIds] = await Promise.all([
-    ensureRecruiterProfilesForUsers(),
-    findDeletedRecruiterIds(),
-  ]);
-
   const query = {
-    _id: { $nin: deletedIds },
+    _id: { $nin: await findDeletedRecruiterIds() },
     userId: { $in: verifiedUserIds },
     ...NOT_MANAGED_HIRING,
   };

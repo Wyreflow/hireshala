@@ -90,9 +90,6 @@ const candidateSchema = new mongoose.Schema(
   }
 );
 
-candidateSchema.index({ profileCompleted: 1, createdAt: -1 });
-candidateSchema.index({ createdAt: -1 });
-
 const Candidate = mongoose.model(
   "Candidate",
   candidateSchema
