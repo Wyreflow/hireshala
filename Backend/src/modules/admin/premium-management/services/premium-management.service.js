@@ -446,12 +446,15 @@ const getContactUsEnquiries = async (
     limit,
     filters
   );
-  return {
-    ...result,
-    enquiries: result.enquiries.map((enquiry) => ({
+  const enquiries = await attachStudentIds(
+    result.enquiries.map((enquiry) => ({
       ...enquiry,
       ticketId: enquiry.ticketId || null,
-    })),
+    }))
+  );
+  return {
+    ...result,
+    enquiries,
   };
 };
 
