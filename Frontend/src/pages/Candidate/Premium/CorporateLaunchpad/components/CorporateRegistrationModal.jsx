@@ -822,9 +822,19 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                 onChange={(e) => setField("terms", e.target.checked)}
                 className="mt-0.5 w-4 h-4 rounded border-slate-300 accent-[#083D9B] cursor-pointer shrink-0"
               />
-              <span className="text-xs text-slate-600 leading-relaxed">
-                I have reviewed and agree to the Corporate Launchpad <strong className="font-semibold text-slate-800">Terms &amp; Conditions</strong>, including the registration fee adjustment, payment schedule, deployment commitment and applicable refund policy.
-              </span>
+             <span className="text-xs text-slate-600 leading-relaxed">
+  I have reviewed and agree to the Corporate Launchpad{" "}
+  <a
+    href="/terms&services"
+    className="font-semibold text-[#083D9B] underline hover:text-[#062f7a] cursor-pointer"
+  >
+    Terms &amp; Conditions
+  </a>
+  , including the registration fee adjustment, payment schedule,
+  deployment commitment and applicable refund policy.
+</span>
+
+              
             </label>
             {errors.terms && <p className={errCls}>{errors.terms}</p>}
           </div>
