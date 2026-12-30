@@ -79,7 +79,6 @@ const recruiterAccessActionSchema = new mongoose.Schema(
 );
 
 recruiterAccessActionSchema.index({ recruiterId: 1, createdAt: -1 });
-recruiterAccessActionSchema.index({ resultingStatus: 1, recruiterId: 1, createdAt: -1 });
 
 const RecruiterAccessAction = mongoose.model(
   "RecruiterAccessAction",

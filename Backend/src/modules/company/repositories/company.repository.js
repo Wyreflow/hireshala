@@ -547,25 +547,7 @@ export const getAdminCompanies = async ({
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 3. Sort & Paginate Before Lookups                                      */
-    /* ---------------------------------------------------------------------- */
-
-    {
-      $sort: {
-        lastActivity: -1,
-      },
-    },
-
-    {
-      $skip: (page - 1) * limit,
-    },
-
-    {
-      $limit: limit,
-    },
-
-    /* ---------------------------------------------------------------------- */
-    /* 4. Get Related Jobs (ID & status only for current page)                */
+    /* 3. Get Related Jobs                                                     */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -573,13 +555,12 @@ export const getAdminCompanies = async ({
         from: "jobs",
         localField: "companyIds",
         foreignField: "companyId",
-        pipeline: [{ $project: { _id: 1, status: 1 } }],
         as: "jobs",
       },
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 5. Calculate Active Jobs                                               */
+    /* 4. Calculate Active Jobs                                                */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -599,7 +580,7 @@ export const getAdminCompanies = async ({
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 6. Get Related Internships (ID only for current page)                  */
+    /* 5. Get Related Internships                                              */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -607,13 +588,12 @@ export const getAdminCompanies = async ({
         from: "internships",
         localField: "companyIds",
         foreignField: "companyId",
-        pipeline: [{ $project: { _id: 1 } }],
         as: "internships",
       },
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 7. Count Job & Internship Applications (current page only)             */
+    /* 6. Get Job Applications                                                 */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -621,39 +601,41 @@ export const getAdminCompanies = async ({
         from: "applications",
         localField: "jobs._id",
         foreignField: "jobId",
-        pipeline: [{ $count: "count" }],
-        as: "jobApplicationCounts",
+        as: "jobApplications",
       },
     },
+
+    /* ---------------------------------------------------------------------- */
+    /* 7. Get Internship Applications                                          */
+    /* ---------------------------------------------------------------------- */
 
     {
       $lookup: {
         from: "applications",
         localField: "internships._id",
         foreignField: "internshipId",
-        pipeline: [{ $count: "count" }],
-        as: "internshipApplicationCounts",
+        as: "internshipApplications",
       },
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 8. Calculate Application Counts                                        */
+    /* 8. Calculate Application Counts                                         */
     /* ---------------------------------------------------------------------- */
 
     {
       $set: {
         jobApplicationCount: {
-          $ifNull: [{ $arrayElemAt: ["$jobApplicationCounts.count", 0] }, 0],
+          $size: "$jobApplications",
         },
 
         internshipApplicationCount: {
-          $ifNull: [{ $arrayElemAt: ["$internshipApplicationCounts.count", 0] }, 0],
+          $size: "$internshipApplications",
         },
       },
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 9. Calculate Total Applications                                        */
+    /* 9. Calculate Total Applications                                          */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -665,7 +647,29 @@ export const getAdminCompanies = async ({
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 10. Final Response                                                     */
+    /* 10. Sort                                                                */
+    /* ---------------------------------------------------------------------- */
+
+    {
+      $sort: {
+        lastActivity: -1,
+      },
+    },
+
+    /* ---------------------------------------------------------------------- */
+    /* 11. Pagination                                                          */
+    /* ---------------------------------------------------------------------- */
+
+    {
+      $skip: (page - 1) * limit,
+    },
+
+    {
+      $limit: limit,
+    },
+
+    /* ---------------------------------------------------------------------- */
+    /* 12. Final Response                                                      */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -839,7 +843,7 @@ export const getAdminCompanyStats = async () => {
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 2. Get Jobs (published IDs + status only)                              */
+    /* 2. Get Jobs                                                            */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -847,16 +851,12 @@ export const getAdminCompanyStats = async () => {
         from: "jobs",
         localField: "companyIds",
         foreignField: "companyId",
-        pipeline: [
-          { $match: { status: JOB_STATUS.PUBLISHED } },
-          { $project: { _id: 1, status: 1 } },
-        ],
         as: "jobs",
       },
     },
 
     /* ---------------------------------------------------------------------- */
-    /* 3. Get Internships (published IDs + status only)                       */
+    /* 3. Get Internships                                                     */
     /* ---------------------------------------------------------------------- */
 
     {
@@ -864,10 +864,6 @@ export const getAdminCompanyStats = async () => {
         from: "internships",
         localField: "companyIds",
         foreignField: "companyId",
-        pipeline: [
-          { $match: { status: INTERNSHIP_STATUS.PUBLISHED } },
-          { $project: { _id: 1, status: 1 } },
-        ],
         as: "internships",
       },
     },

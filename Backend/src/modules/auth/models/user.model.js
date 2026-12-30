@@ -116,9 +116,6 @@ googleId: {
 });
 
 userSchema.index({ studentId: 1 }, { unique: true, sparse: true });
-userSchema.index({ isEmailVerified: 1, role: 1 });
-userSchema.index({ isActive: 1, "emailPreferences.jobsAndInternships": 1 });
-userSchema.index({ isActive: 1, lastLogin: -1 });
 
 export const assignStudentIdBeforeSave = function(){
     if (
