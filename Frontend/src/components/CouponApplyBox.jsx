@@ -99,7 +99,7 @@ export default function CouponApplyBox({
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
-          <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Tag className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={codeInput}
@@ -116,7 +116,7 @@ export default function CouponApplyBox({
             disabled={disabled || isValidating}
             placeholder={placeholder}
             aria-label="Coupon or voucher code"
-            className="w-full h-9 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs font-mono uppercase text-slate-800 placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition"
+            className="w-full h-9 rounded-lg border border-blue-300/90 bg-white pl-8 pr-3 text-xs font-mono uppercase text-slate-800 placeholder:font-sans placeholder:normal-case placeholder:text-slate-500 outline-none hover:border-blue-400 focus:border-[#0047BA] focus:ring-2 focus:ring-blue-500/20 transition"
           />
         </div>
         <button

@@ -60,11 +60,20 @@ describe("ReferAndEarn Admin Page", () => {
     expect(screen.queryByText(/DEMO DATA/i)).not.toBeInTheDocument();
   });
 
-  it("updates default referral commission settings", () => {
-    render(<ReferAndEarn disableAutoFetch />);
+  it("updates default referral commission settings and applies to existing accounts", () => {
+    render(<ReferAndEarn disableAutoFetch initialAccounts={[TEST_ACCOUNT]} />);
 
     const typeSelect = screen.getByLabelText("Default Commission Type");
     const valueInput = screen.getByLabelText("Commission Value");
+
+    fireEvent.change(typeSelect, { target: { value: "Fixed" } });
+    fireEvent.change(valueInput, { target: { value: "1005" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Save Default Settings/i })
+    );
+
+    expect(valueInput).toHaveValue(1005);
+    expect(screen.getByText("₹1,005 / referral")).toBeInTheDocument();
 
     fireEvent.change(typeSelect, { target: { value: "Percentage" } });
     fireEvent.change(valueInput, { target: { value: "12" } });
@@ -73,6 +82,7 @@ describe("ReferAndEarn Admin Page", () => {
     );
 
     expect(valueInput).toHaveValue(12);
+    expect(screen.getByText("12%")).toBeInTheDocument();
   });
 
   it("updates an account via Edit Referral Account modal", () => {

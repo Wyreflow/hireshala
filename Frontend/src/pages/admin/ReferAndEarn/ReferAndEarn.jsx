@@ -141,6 +141,13 @@ export default function ReferAndEarn({
 
     if (disableAutoFetch || Array.isArray(initialAccounts)) {
       setDefaultValue(numericVal);
+      setAccounts((prev) =>
+        prev.map((acc) => ({
+          ...acc,
+          type: defaultType,
+          value: numericVal,
+        }))
+      );
       toast.success("Default referral commission settings saved.");
       return;
     }
@@ -154,11 +161,19 @@ export default function ReferAndEarn({
 
     if (res?.success) {
       const saved = res.data?.data || res.data;
-      if (saved) {
-        setDefaultType(saved.type || defaultType);
-        setDefaultValue(saved.value ?? numericVal);
-      }
-      toast.success("Default referral commission settings saved.");
+      const savedType = saved?.type || defaultType;
+      const savedValue = saved?.value ?? numericVal;
+      setDefaultType(savedType);
+      setDefaultValue(savedValue);
+      setAccounts((prev) =>
+        prev.map((acc) => ({
+          ...acc,
+          type: savedType,
+          value: savedValue,
+        }))
+      );
+      void fetchOverview({ silent: true });
+      toast.success("Default referral commission settings applied to all accounts.");
     } else {
       toast.error(
         res?.fieldErrors?.[0]?.message ||
@@ -614,8 +629,8 @@ export default function ReferAndEarn({
 
           <p className="text-[11px] text-slate-400">
             Default ₹1,000 per successful referral. Alternatively, choose a
-            percentage of the eligible enrollment amount. New referral accounts
-            inherit the saved default configuration.
+            percentage of the eligible enrollment amount. Saving applies to all
+            existing and new referral accounts.
           </p>
         </div>
       </div>

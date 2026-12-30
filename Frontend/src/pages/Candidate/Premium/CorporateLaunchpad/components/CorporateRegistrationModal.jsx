@@ -1,9 +1,24 @@
 import PaymentApprovalModal from "../../../../../components/Common_ui/Modal/PaymentApprovalModal";
 import PaymentProcessingOverlay from "../../../../../components/Common_ui/Modal/PaymentProcessingOverlay";
+import {
+  startOverlayTimer,
+  waitMinimumOverlayDuration,
+} from "../../../../../utils/helper/paymentOverlayTiming";
 import ProfileIncompleteModal from "../../../../../components/Common_ui/Modal/ProfileIncompleteModal";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Lock } from "lucide-react";
+import {
+  ArrowRight,
+  Briefcase,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  Rocket,
+  User,
+  UserCheck,
+  X,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
 import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSync";
@@ -82,7 +97,7 @@ const buildProfilePills = (profile, programData) => {
 };
 
 const inputCls =
-  "w-full px-4 py-2.5 text-sm bg-slate-50 text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:bg-white focus:border-[#083D9B] focus:ring-2 focus:ring-[#083D9B]/15 transition";
+  "w-full px-3.5 py-2.5 text-sm bg-slate-50 text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:bg-white focus:border-[#083D9B] focus:ring-2 focus:ring-[#083D9B]/15 transition";
 const selectCls = `${inputCls} appearance-none pr-10`;
 const errCls = "text-[11.5px] font-medium text-rose-600 mt-1";
 
@@ -130,6 +145,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     confirmGatedApproval,
   } = usePurchaseProfileGate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGatewayOpen, setIsGatewayOpen] = useState(false);
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
@@ -332,10 +348,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
           modal: {
             confirm_close: false,
             ondismiss: () => {
+              setIsGatewayOpen(false);
               setIsSubmitting(false);
             },
           },
           handler: async (razorpayResponse) => {
+            setIsGatewayOpen(false);
             dismissRazorpayCheckout(razorpayInstance);
             await verifyAndRedirect(razorpayResponse);
           },
@@ -345,10 +363,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
         razorpay.on("payment.failed", (err) => {
           console.log("Razorpay card payment failed, closing gateway and prompting approval:", err);
+          setIsGatewayOpen(false);
           closeGatewayAndShowApproval();
         });
 
         setIsSubmitting(false);
+        setIsGatewayOpen(true);
         razorpay.open();
       } else {
         setIsSubmitting(false);
@@ -410,6 +430,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
   const verifyAndRedirect = async (paymentData) => {
     setIsVerifyingPayment(true);
+    const startedAt = startOverlayTimer();
     try {
       const verifyResp = await verifyCareerLaunchpadPayment({
         razorpay_order_id: paymentData.razorpay_order_id,
@@ -422,6 +443,8 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
           verifyResp?.data?.message || "Payment verification failed."
         );
       }
+
+      await waitMinimumOverlayDuration(startedAt);
 
       toast.success("Payment successful! Complete your application.", {
         duration: 5000,
@@ -460,39 +483,54 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-      <button
-        type="button"
-        aria-label="Dismiss backdrop"
-        tabIndex={-1}
-        className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm cursor-default border-0"
-        onClick={!isSubmitting ? onClose : undefined}
-      />
-      <dialog
-        open
-        className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white text-slate-900 [color-scheme:light] rounded-3xl p-0 shadow-2xl border border-slate-200 m-0 z-10 min-w-0 break-words [overflow-wrap:anywhere]"
-        aria-labelledby="corporate-enrollment-title"
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#062873] to-[#083D9B] px-6 sm:px-8 py-5 text-white flex items-start justify-between gap-4 min-w-0">
-          <div className="min-w-0 flex-1">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-blue-200">
-              Corporate Launchpad · Registration
-            </p>
-            <h2 id="corporate-enrollment-title" className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1">
-              Start Your Corporate Career Journey
-            </h2>
-            <p className="text-xs sm:text-[13px] text-blue-100/90 mt-1">
-              Share your details to begin your registration for the {programDuration}-month Corporate Launchpad program.
-            </p>
+      {!(isGatewayOpen || isVerifyingPayment) && (
+        <>
+          <button
+            type="button"
+            aria-label="Dismiss backdrop"
+            tabIndex={-1}
+            className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm cursor-default border-0"
+            onClick={!isSubmitting ? onClose : undefined}
+          />
+          <dialog
+            open
+            className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white text-slate-900 [color-scheme:light] rounded-[26px] p-0 shadow-2xl border border-slate-200 m-0 z-10 min-w-0 break-words [overflow-wrap:anywhere]"
+            aria-labelledby="corporate-enrollment-title"
+          >
+        {/* Rich Blue Gradient Header with Enriched Icon */}
+        <div className="relative overflow-hidden bg-gradient-to-r from-[#041F5E] via-[#06328A] to-[#0B52CC] border-b border-[#062873]/40 px-6 sm:px-7 py-5 text-white flex items-start justify-between gap-4 min-w-0">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-10 h-36 w-36 rounded-full opacity-25"
+            style={{
+              background: "radial-gradient(circle, #93C5FD 0%, transparent 70%)",
+            }}
+          />
+          <div className="relative z-10 flex items-start gap-3.5 min-w-0 flex-1">
+            <div className="h-10 w-10 rounded-lg bg-white/15 border border-white/25 shadow-inner text-white flex items-center justify-center shrink-0 mt-0.5">
+              <Rocket className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-blue-200">
+                Corporate Launchpad · Registration
+              </p>
+              <h2 id="corporate-enrollment-title" className="text-lg sm:text-xl font-bold text-white tracking-tight mt-0.5">
+                Start Your Corporate Career Journey
+              </h2>
+              <p className="text-xs text-blue-100/90 mt-0.5 leading-relaxed">
+                Share your details to begin your registration for the {programDuration}-month Corporate Launchpad program.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close modal"
-            className="shrink-0 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+            className="relative z-10 shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-white/20 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
           >
-            Close
+            <X className="w-3.5 h-3.5" />
+            <span>Close</span>
           </button>
         </div>
 
@@ -520,8 +558,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         {/* Form Body */}
         <div className="px-6 sm:px-8 py-6 space-y-5 max-h-[60vh] overflow-y-auto">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900">
-              Personal &amp; Career Details
+            <h3 className="text-sm font-bold text-slate-900 inline-flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-[#0052CC]" />
+              <span>Personal &amp; Career Details</span>
             </h3>
             <span className="text-[11px] font-medium text-slate-500">
               * Required fields
@@ -530,8 +569,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label htmlFor="cl-fullName" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Full Name <span className="text-rose-600">*</span>
+              <label htmlFor="cl-fullName" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                <User className="w-3.5 h-3.5 text-slate-400" />
+                <span>Full Name <span className="text-rose-600">*</span></span>
               </label>
               <input
                 id="cl-fullName"
@@ -546,11 +586,12 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
             </div>
 
             <div>
-              <label htmlFor="cl-mobileNo" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Mobile Number <span className="text-rose-600">*</span>
+              <label htmlFor="cl-mobileNo" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                <Phone className="w-3.5 h-3.5 text-slate-400" />
+                <span>Mobile Number <span className="text-rose-600">*</span></span>
               </label>
               <div
-                className={`flex rounded-xl border bg-slate-50 focus-within:bg-white focus-within:border-[#083D9B] focus-within:ring-2 focus-within:ring-[#083D9B]/15 overflow-hidden transition ${
+                className={`flex rounded-lg border bg-slate-50 focus-within:bg-white focus-within:border-[#083D9B] focus-within:ring-2 focus-within:ring-[#083D9B]/15 overflow-hidden transition ${
                   errors.mobileNo ? "border-rose-500" : "border-slate-300"
                 }`}
               >
@@ -573,8 +614,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
             </div>
 
             <div>
-              <label htmlFor="cl-emailId" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Email Address <span className="text-rose-600">*</span>
+              <label htmlFor="cl-emailId" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                <Mail className="w-3.5 h-3.5 text-slate-400" />
+                <span>Email Address <span className="text-rose-600">*</span></span>
               </label>
               <input
                 id="cl-emailId"
@@ -589,8 +631,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
             </div>
 
             <div>
-              <label htmlFor="cl-candidateType" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Candidate Type <span className="text-rose-600">*</span>
+              <label htmlFor="cl-candidateType" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+                <span>Candidate Type <span className="text-rose-600">*</span></span>
               </label>
               <div className="relative">
                 <select
@@ -851,7 +894,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
@@ -859,17 +902,20 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
               type="button"
               onClick={handleProceed}
               disabled={isSubmitting || isCheckingProfile || !isPricingReady}
-              className="flex-1 px-6 py-2.5 rounded-xl bg-[#083D9B] hover:bg-[#062f7a] text-white font-bold text-xs sm:text-sm shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer inline-flex items-center justify-center gap-2"
+              className="flex-1 px-6 py-2.5 rounded-lg bg-[#083D9B] hover:bg-[#062f7a] text-white font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-65 disabled:cursor-not-allowed disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="animate-spin" size={16} />
-                  Processing Payment...
+                  Proceeding...
                 </>
               ) : !isPricingReady ? (
                 loadingQuote ? "Checking Fee..." : "Pricing Unavailable"
               ) : (
-                <>Proceed to Pay {formattedAmount}</>
+                <>
+                  <span>Proceed to Pay {formattedAmount}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
               )}
             </button>
           </div>
@@ -896,13 +942,15 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
           isSubmitting={isSubmitting}
         />
 
-        <PaymentProcessingOverlay isOpen={isVerifyingPayment} />
-
         <ProfileIncompleteModal
           isOpen={isProfileModalOpen}
           onClose={closeProfileModal}
         />
       </dialog>
+        </>
+      )}
+
+      <PaymentProcessingOverlay isOpen={isVerifyingPayment} />
     </div>
   );
 }
