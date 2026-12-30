@@ -36,6 +36,7 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
     expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
+    expect(screen.getByText("Voucher Analytics")).toBeInTheDocument();
     expect(screen.getByText("Settings")).toBeInTheDocument();
   });
 
@@ -124,6 +125,7 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
     expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
+    expect(screen.getByText("Voucher Analytics")).toBeInTheDocument();
     expect(screen.queryByText("Payment Management")).not.toBeInTheDocument();
   });
 });

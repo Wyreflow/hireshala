@@ -36,6 +36,7 @@ const CouponVoucher = lazy(() => import("../pages/admin/CouponVoucher/CouponVouc
 const BrokerVoucher = lazy(() => import("../pages/admin/BrokerVoucher/BrokerVoucher"));
 const AffiliateMarketing = lazy(() => import("../pages/admin/AffiliateMarketing/AffiliateMarketing"));
 const ReferAndEarn = lazy(() => import("../pages/admin/ReferAndEarn/ReferAndEarn"));
+const VoucherAnalytics = lazy(() => import("../pages/admin/VoucherAnalytics/VoucherAnalytics"));
 const SubAdminManagement = lazy(() => import("../pages/admin/SubAdminManagement/SubAdminManagement"));
 const SecurityLogs = lazy(() => import("../pages/admin/SecurityLogs/SecurityLogs"));
 const ClearedSecurityLogs = lazy(() => import("../pages/admin/SecurityLogs/ClearedSecurityLogs"));
@@ -92,6 +93,7 @@ const ADMIN_ROUTES = [
   { path: "broker-vouchers", Component: BrokerVoucher },
   { path: "affiliate-marketing", Component: AffiliateMarketing },
   { path: "refer-and-earn", Component: ReferAndEarn },
+  { path: "voucher-analytics", Component: VoucherAnalytics },
   { path: "sub-admin-management", Component: SubAdminManagement },
   { path: "security-logs", Component: SecurityLogs },
   { path: "security-logs-cleared", Component: ClearedSecurityLogs },
@@ -116,6 +118,7 @@ const ADMIN_REDIRECTS = [
   { from: "affiliate-vouchers", to: "/admin/affiliate-marketing" },
   { from: "affiliate-voucher", to: "/admin/affiliate-marketing" },
   { from: "refer-earn", to: "/admin/refer-and-earn" },
+  { from: "coupon-analytics", to: "/admin/voucher-analytics" },
 ];
 
 const AdminRouter = () => {

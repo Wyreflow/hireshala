@@ -49,6 +49,7 @@ export const FRONTEND_TO_BACKEND_MODULE_MAP = {
   broker_voucher: "coupon-management",
   affiliate_marketing: "coupon-management",
   refer_and_earn: "coupon-management",
+  voucher_analytics: "coupon-management",
   sub_admin_control: "roles-and-permissions",
   security_logs: "audit-logs",
   security_logs_cleared: "audit-logs",
