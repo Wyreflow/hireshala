@@ -49,6 +49,9 @@ const { default: User } = await import("../src/modules/auth/models/user.model.js
 const { default: Notification } = await import(
   "../src/modules/notification/models/notification.model.js"
 );
+const { getProgramPricingController } = await import(
+  "../src/modules/premium/controllers/programPricing.controller.js"
+);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const USER_ID = "64b000000000000000000101";
@@ -561,4 +564,253 @@ test("applicationService: unlocks managed internship re-apply after 15d too", as
   });
   assert.equal(reactivatedId, "app-prem-int");
   assert.equal(result.status, "APPLIED");
+});
+
+test("admin-configurable cooldown: supports HOURS (e.g. 1 hour) and 0 immediate re-apply", async (t) => {
+  t.after(restore);
+
+  const rejectedAt = new Date("2026-01-10T10:00:00.000Z");
+  const rejectedApp = {
+    status: "REJECTED",
+    statusHistory: [{ status: "REJECTED", changedAt: rejectedAt }],
+  };
+
+  // 1-hour cooldown configured by admin
+  const halfHourLater = new Date("2026-01-10T10:30:00.000Z");
+  const lockedOneHour = evaluatePremiumReapplyState(rejectedApp, halfHourLater, {
+    value: 1,
+    unit: "HOURS",
+  });
+  assert.equal(lockedOneHour.inCooldown, true);
+  assert.equal(lockedOneHour.canReapply, false);
+  assert.equal(lockedOneHour.hoursRemaining, 1);
+  assert.equal(lockedOneHour.cooldownUnit, "HOURS");
+  assert.match(formatReapplyCooldownMessage(lockedOneHour), /30 minutes/);
+
+  const twoHoursLater = new Date("2026-01-10T11:05:00.000Z");
+  const unlockedOneHour = evaluatePremiumReapplyState(rejectedApp, twoHoursLater, {
+    value: 1,
+    unit: "HOURS",
+  });
+  assert.equal(unlockedOneHour.inCooldown, false);
+  assert.equal(unlockedOneHour.canReapply, true);
+
+  // 0 cooldown unlocks immediately
+  const immediate = evaluatePremiumReapplyState(rejectedApp, rejectedAt, {
+    value: 0,
+    unit: "HOURS",
+  });
+  assert.equal(immediate.inCooldown, false);
+  assert.equal(immediate.canReapply, true);
+
+  // Service-level integration with PricingModel set to 1 HOUR
+  Job.findById = () =>
+    thenable({
+      _id: JOB_ID,
+      status: "PUBLISHED",
+      postedByType: "MANAGED_BY_HIRESHALA",
+      applicationEndDate: new Date(Date.now() + 10 * DAY_MS),
+    });
+  Candidate.findOne = () => thenable(completeCandidate());
+  PricingModel.findOne = () => ({
+    lean: async () => ({
+      price: 199,
+      currency: "INR",
+      reapplyCooldownValue: 1,
+      reapplyCooldownUnit: "HOURS",
+    }),
+  });
+  paymentRepository.findSuccessfulPayment = async () => null;
+  applicationRepository.findExistingApplication = async () => ({
+    _id: "app-hr",
+    status: "REJECTED",
+    statusHistory: [{ status: "REJECTED", changedAt: new Date(Date.now() - 30 * 60 * 1000) }],
+  });
+
+  const quoteInHour = await managedPaymentService.getPaymentQuote(USER_ID, {
+    opportunityType: "JOB",
+    opportunityId: JOB_ID,
+  });
+  assert.equal(quoteInHour.inCooldown, true);
+  assert.equal(quoteInHour.cooldownValue, 1);
+  assert.equal(quoteInHour.cooldownUnit, "HOURS");
+  assert.equal(quoteInHour.hoursRemaining, 1);
+
+  await assert.rejects(
+    () =>
+      managedPaymentService.createOrder(USER_ID, {
+        opportunityType: "JOB",
+        opportunityId: JOB_ID,
+      }),
+    (err) => err.statusCode === 400 && err.code === REAPPLY_COOLDOWN_ERROR_CODE,
+  );
+});
+
+test("admin-configurable cooldown: supports MINUTES (e.g. 5 minutes) end-to-end", async (t) => {
+  t.after(restore);
+
+  const rejectedAt = new Date("2026-01-10T10:00:00.000Z");
+  const rejectedApp = {
+    status: "REJECTED",
+    statusHistory: [{ status: "REJECTED", changedAt: rejectedAt }],
+  };
+
+  // At 3 minutes after rejection (2 minutes left)
+  const threeMinsLater = new Date("2026-01-10T10:03:00.000Z");
+  const lockedMin = evaluatePremiumReapplyState(rejectedApp, threeMinsLater, {
+    value: 5,
+    unit: "MINUTES",
+  });
+  assert.equal(lockedMin.inCooldown, true);
+  assert.equal(lockedMin.canReapply, false);
+  assert.equal(lockedMin.minutesRemaining, 2);
+  assert.equal(lockedMin.secondsRemaining, 120);
+  assert.equal(lockedMin.cooldownUnit, "MINUTES");
+  assert.match(formatReapplyCooldownMessage(lockedMin), /2 minutes/);
+
+  // Under 1 minute remaining displays seconds cleanly
+  const fourMinsThirtyLater = new Date("2026-01-10T10:04:30.000Z");
+  const subMinute = evaluatePremiumReapplyState(rejectedApp, fourMinsThirtyLater, {
+    value: 5,
+    unit: "MINUTES",
+  });
+  assert.equal(subMinute.inCooldown, true);
+  assert.equal(subMinute.secondsRemaining, 30);
+  assert.match(formatReapplyCooldownMessage(subMinute), /30 seconds/);
+
+  // Service integration with PricingModel set to 5 MINUTES: locked -> unlocked -> reactivated
+  const openJob = {
+    _id: JOB_ID,
+    title: "Minute Cooldown Role",
+    postedByType: "MANAGED_BY_HIRESHALA",
+    isManaged: true,
+    status: "PUBLISHED",
+    applicationEndDate: new Date(Date.now() + 10 * DAY_MS),
+  };
+  Job.findById = () => thenable(openJob);
+  Job.findOne = () => thenable(openJob);
+  Candidate.findOne = () => thenable(completeCandidate());
+  User.findById = () => thenable({ _id: USER_ID, email: "student@example.com" });
+  Notification.create = async (data) => ({ _id: "notif-min", ...data });
+  emailService.sendMail = async () => ({ messageId: "m-min" });
+  PricingModel.findOne = () => ({
+    lean: async () => ({
+      price: 199,
+      currency: "INR",
+      reapplyCooldownValue: 5,
+      reapplyCooldownUnit: "MINUTES",
+    }),
+  });
+  paymentRepository.findSuccessfulPayment = async () => null;
+  applicationRepository.findExistingApplication = async () => ({
+    _id: "app-min",
+    status: "REJECTED",
+    statusHistory: [{ status: "REJECTED", changedAt: new Date(Date.now() - 3 * 60 * 1000) }],
+  });
+
+  const lockedQuote = await managedPaymentService.getPaymentQuote(USER_ID, {
+    opportunityType: "JOB",
+    opportunityId: JOB_ID,
+  });
+  assert.equal(lockedQuote.inCooldown, true);
+  assert.equal(lockedQuote.cooldownValue, 5);
+  assert.equal(lockedQuote.cooldownUnit, "MINUTES");
+  assert.equal(lockedQuote.minutesRemaining, 2);
+
+  await assert.rejects(
+    () =>
+      applicationService.applyForOpportunity(USER_ID, {
+        applicationType: "JOB",
+        jobId: JOB_ID,
+      }),
+    (err) => err.statusCode === 400 && err.code === REAPPLY_COOLDOWN_ERROR_CODE,
+  );
+
+  // After 6 minutes, cooldown unlocks and application reactivates with fresh payment
+  const unlockedRejectedAt = new Date(Date.now() - 6 * 60 * 1000);
+  applicationRepository.findExistingApplication = async () => ({
+    _id: "app-min",
+    status: "REJECTED",
+    statusHistory: [{ status: "REJECTED", changedAt: unlockedRejectedAt }],
+  });
+  paymentRepository.findSuccessfulPayment = async () => ({
+    _id: "pay-min-2",
+    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    amount: 199,
+  });
+  let reactivatedId = null;
+  applicationRepository.reactivateRejectedApplication = async (id) => {
+    reactivatedId = id;
+    return {
+      _id: id,
+      applicationType: "JOB",
+      jobId: JOB_ID,
+      applicationCode: "APP-26-MIN",
+      status: "APPLIED",
+    };
+  };
+
+  const unlockedQuote = await managedPaymentService.getPaymentQuote(USER_ID, {
+    opportunityType: "JOB",
+    opportunityId: JOB_ID,
+  });
+  assert.equal(unlockedQuote.inCooldown, false);
+  assert.equal(unlockedQuote.canReapply, true);
+
+  const reapplied = await applicationService.applyForOpportunity(USER_ID, {
+    applicationType: "JOB",
+    jobId: JOB_ID,
+  });
+  assert.equal(reactivatedId, "app-min");
+  assert.equal(reapplied.status, "APPLIED");
+});
+
+test("public program-pricing endpoint selects and returns reapplyCooldownValue and reapplyCooldownUnit", async (t) => {
+  const origFind = PricingModel.find;
+  t.after(() => {
+    PricingModel.find = origFind;
+    restore();
+  });
+
+  let capturedSelect = "";
+  PricingModel.find = () => ({
+    select(fields) {
+      capturedSelect = fields;
+      return this;
+    },
+    lean: async () => [
+      {
+        _id: "pm-1",
+        key: "PREMIUM_OPPORTUNITY",
+        name: "Premium Opportunities",
+        price: 933,
+        isActive: true,
+        reapplyCooldownValue: 2,
+        reapplyCooldownUnit: "MINUTES",
+      },
+    ],
+  });
+
+  const payloadHolder = { headers: {}, statusCode: 200, body: null };
+  const res = {
+    set(k, v) {
+      payloadHolder.headers[k] = v;
+    },
+    status(code) {
+      payloadHolder.statusCode = code;
+      return this;
+    },
+    json(data) {
+      payloadHolder.body = data;
+      return this;
+    },
+  };
+
+  await getProgramPricingController({}, res, () => {});
+  assert.match(capturedSelect, /\breapplyCooldownValue\b/);
+  assert.match(capturedSelect, /\breapplyCooldownUnit\b/);
+  assert.equal(payloadHolder.statusCode, 200);
+  const prem = payloadHolder.body.data.find((d) => d.key === "PREMIUM_OPPORTUNITY");
+  assert.equal(prem.reapplyCooldownValue, 2);
+  assert.equal(prem.reapplyCooldownUnit, "MINUTES");
 });

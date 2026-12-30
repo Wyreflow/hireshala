@@ -108,6 +108,21 @@ const getApplicationFee = async () => {
   };
 };
 
+const getReapplyCooldownConfig = async () => {
+  try {
+    const pricing = await PricingModel.findOne({
+      key: PRICING_KEYS.PREMIUM_OPPORTUNITY,
+    }).lean();
+    if (!pricing) return { value: 15, unit: "DAYS" };
+    return {
+      value: pricing.reapplyCooldownValue ?? 15,
+      unit: pricing.reapplyCooldownUnit || "DAYS",
+    };
+  } catch {
+    return { value: 15, unit: "DAYS" };
+  }
+};
+
 const findExistingApplication = (userId, opportunityType, opportunityId) =>
   applicationRepository.findExistingApplication({
     candidateId: userId,
@@ -148,7 +163,15 @@ const getPaymentQuote = async (userId, { opportunityType, opportunityId }) => {
     findExistingApplication(userId, opportunityType, opportunityId),
   ]);
 
-  const reapplyState = application ? evaluatePremiumReapplyState(application) : null;
+  const isApplicationRejected =
+    Boolean(application) &&
+    String(application.status || "").trim().toUpperCase() === "REJECTED";
+  const cooldownConfig = isApplicationRejected
+    ? await getReapplyCooldownConfig()
+    : null;
+  const reapplyState = application
+    ? evaluatePremiumReapplyState(application, new Date(), cooldownConfig)
+    : null;
   const paidCutoff = reapplyState?.isRejected ? reapplyState.rejectedAt : null;
   const paid = await findPaidRecord(userId, opportunityType, opportunity, paidCutoff);
 
@@ -165,6 +188,12 @@ const getPaymentQuote = async (userId, { opportunityType, opportunityId }) => {
       rejectedAt: reapplyState.rejectedAt,
       reapplyAvailableAt: reapplyState.reapplyAvailableAt,
       daysRemaining: reapplyState.daysRemaining,
+      hoursRemaining: reapplyState.hoursRemaining,
+      minutesRemaining: reapplyState.minutesRemaining,
+      secondsRemaining: reapplyState.secondsRemaining,
+      remainingMs: reapplyState.remainingMs,
+      cooldownValue: reapplyState.cooldownValue,
+      cooldownUnit: reapplyState.cooldownUnit,
       cooldownDays: reapplyState.cooldownDays,
     };
   }
@@ -202,7 +231,15 @@ const createOrder = async (userId, { opportunityType, opportunityId }) => {
   }
 
   const existing = await findExistingApplication(userId, opportunityType, opportunityId);
-  const reapplyState = existing ? evaluatePremiumReapplyState(existing) : null;
+  const isExistingRejected =
+    Boolean(existing) &&
+    String(existing.status || "").trim().toUpperCase() === "REJECTED";
+  const cooldownConfig = isExistingRejected
+    ? await getReapplyCooldownConfig()
+    : null;
+  const reapplyState = existing
+    ? evaluatePremiumReapplyState(existing, new Date(), cooldownConfig)
+    : null;
 
   if (existing && !reapplyState?.isRejected) {
     throw new ApiError(409, "You have already applied for this opportunity.");
@@ -348,4 +385,5 @@ export default {
   createOrder,
   verifyPayment,
   assertPaymentCompleted,
+  getReapplyCooldownConfig,
 };

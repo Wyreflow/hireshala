@@ -260,6 +260,17 @@ const pricingEditableFields = {
 
   visibilityDuration: z.number().int("Visibility duration must be an integer").min(0).optional(),
 
+  reapplyCooldownValue: z
+    .number()
+    .int("Re-apply cooldown value must be a whole number")
+    .min(0, "Re-apply cooldown cannot be negative")
+    .max(10000, "Re-apply cooldown cannot exceed 10000")
+    .optional(),
+
+  reapplyCooldownUnit: z
+    .preprocess(normalizeEnum, z.enum(["DAYS", "HOURS", "MINUTES"]))
+    .optional(),
+
   applicationCapacity: z.string().trim().max(100, "Application capacity cannot exceed 100 characters").optional(),
 
   plans: z
