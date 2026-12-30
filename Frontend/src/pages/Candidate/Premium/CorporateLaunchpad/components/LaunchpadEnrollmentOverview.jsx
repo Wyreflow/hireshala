@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Check, Clock, Copy, FileText, ShieldCheck, Wallet } from "lucide-react";
+import { Briefcase, Calendar, Check, Clock, Copy, FileText, Hash, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { useSafeTimeout } from "../../../../../hooks/useSafeTimeout";
+import StudentReferEarnCard from "../../../../../components/StudentReferEarnCard";
 import LaunchpadStatusCard from "./LaunchpadStatusCard";
 
 const formatRupees = (value) =>
@@ -106,9 +107,136 @@ export default function LaunchpadEnrollmentOverview({ info }) {
       : 0;
 
   const isApproved = ["ONGOING", "COMPLETED", "ONBOARDED"].includes(code);
+  const isOnboarded = code === "ONBOARDED";
+  const isPaymentFullyDone =
+    ["COMPLETED", "ONBOARDED"].includes(code) && remaining <= 0;
+  const paymentCompletionStepDate =
+    info.paymentCompletionDate ||
+    info.paymentCompletedAt ||
+    info.completedAt ||
+    info.history?.find((step) => step.key === "completed")?.date;
+  const formattedPaymentCompletionDate = formatDate(paymentCompletionStepDate);
+
+  if (isOnboarded) {
+    return (
+      <div className="mx-auto flex min-h-[calc(100vh-104px)] w-full max-w-6xl flex-col space-y-4 px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
+        <section
+          aria-label="Corporate Launchpad onboarded confirmation"
+          className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_18px_-8px_rgba(15,23,42,0.12)]"
+        >
+          <div className="border-b border-slate-100 bg-gradient-to-r from-[#F8FAFF] via-white to-[#F0FDF7] px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#0052CC] ring-1 ring-inset ring-blue-200/80">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Corporate Launchpad
+              </span>
+
+              <span
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold shadow-2xs ${statusBadge.pill}`}
+              >
+                <span className={`h-2 w-2 rounded-full ${statusBadge.dot}`} />
+                {statusBadge.label}
+              </span>
+            </div>
+
+            <div className="mt-4 flex items-start gap-4">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-200/80">
+                <Check className="h-5 w-5 stroke-[2.75]" />
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                  Thank you for choosing Hireshala
+                </h1>
+                <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 sm:text-base">
+                  <Sparkles className="h-4 w-4 text-emerald-600" />
+                  <span>You are onboarded</span>
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
+                  Your Corporate Launchpad enrollment is complete and your onboarding access is active. Welcome aboard!
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3.5 p-5 sm:px-6 sm:py-4">
+            <dl className="grid grid-cols-1 divide-y divide-slate-200/80 rounded-xl border border-slate-200/80 bg-[#F8FAFC] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="flex items-center gap-3 px-4 py-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[#0052CC]">
+                  <Hash className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-medium text-slate-500">Enrollment ID</dt>
+                  <dd className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                    <span className="font-mono tabular-nums">{info.enrollmentId || "—"}</span>
+                    {info.enrollmentId && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyEnrollmentId(info.enrollmentId)}
+                        aria-label={copiedId ? "Enrollment ID copied" : "Copy enrollment ID"}
+                        title={copiedId ? "Copied" : "Copy"}
+                        className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md transition ${
+                          copiedId
+                            ? "bg-emerald-50 text-emerald-600"
+                            : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        }`}
+                      >
+                        {copiedId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      </button>
+                    )}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[#0052CC]">
+                  <Briefcase className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-medium text-slate-500">Profile name</dt>
+                  <dd className="mt-0.5 truncate text-sm font-bold text-slate-900">
+                    {info.selectedProfile || "—"}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[#0052CC]">
+                  <Calendar className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-medium text-slate-500">Registration date</dt>
+                  <dd className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">
+                    {formattedRegDate}
+                  </dd>
+                </div>
+              </div>
+            </dl>
+
+            <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2 text-xs">
+              <span className="text-slate-400">Corporate Launchpad · Enrollment Record</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Verified &amp; Active
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <StudentReferEarnCard
+          programLabel="Corporate Launchpad"
+          expanded
+          className="flex-1 min-h-[210px] sm:py-6"
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+    <div
+      className={`mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 ${
+        isPaymentFullyDone ? "space-y-4 py-3 sm:py-4" : "space-y-5 py-6"
+      }`}
+    >
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -151,7 +279,11 @@ export default function LaunchpadEnrollmentOverview({ info }) {
           )}
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+        <dl
+          className={`mt-5 grid grid-cols-2 gap-x-6 gap-y-5 ${
+            isPaymentFullyDone ? "lg:grid-cols-3" : "lg:grid-cols-4"
+          }`}
+        >
           <div>
             <dt className="text-xs font-medium text-slate-400">Enrollment ID</dt>
             <dd className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-slate-900 sm:text-[15px]">
@@ -199,6 +331,17 @@ export default function LaunchpadEnrollmentOverview({ info }) {
             </dd>
           </div>
 
+          {isPaymentFullyDone && (
+            <div>
+              <dt className="text-xs font-medium text-slate-400">
+                Payment completion date
+              </dt>
+              <dd className="mt-1.5 text-sm font-bold tabular-nums text-slate-900 sm:text-[15px]">
+                {formattedPaymentCompletionDate}
+              </dd>
+            </div>
+          )}
+
           <div>
             <dt className="text-xs font-medium text-slate-400">Registration</dt>
             <dd className="mt-1.5 text-sm font-bold text-emerald-600 sm:text-[15px]">
@@ -206,41 +349,46 @@ export default function LaunchpadEnrollmentOverview({ info }) {
             </dd>
           </div>
 
-          <div>
-            <dt className="text-xs font-medium text-slate-400">Registration fee paid</dt>
-            <dd className="mt-1.5 text-sm font-bold tabular-nums text-slate-900 sm:text-[15px]">
-              {formatRupees(registrationPaid)}
-            </dd>
-          </div>
+          {!isPaymentFullyDone && (
+            <>
+              <div>
+                <dt className="text-xs font-medium text-slate-400">Registration fee paid</dt>
+                <dd className="mt-1.5 text-sm font-bold tabular-nums text-slate-900 sm:text-[15px]">
+                  {formatRupees(registrationPaid)}
+                </dd>
+              </div>
 
-          <div>
-            <dt className="text-xs font-medium text-slate-400">Coupon code used</dt>
-            <dd className="mt-1.5 text-sm font-bold text-slate-900 sm:text-[15px]">
-              {info.couponCode ? (
-                <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
-                  {info.couponCode}
-                </span>
-              ) : (
-                "—"
-              )}
-            </dd>
-          </div>
+              <div>
+                <dt className="text-xs font-medium text-slate-400">Coupon code used</dt>
+                <dd className="mt-1.5 text-sm font-bold text-slate-900 sm:text-[15px]">
+                  {info.couponCode ? (
+                    <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                      {info.couponCode}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
 
-          <div>
-            <dt className="text-xs font-medium text-slate-400">Discount applied</dt>
-            <dd
-              className={`mt-1.5 text-sm font-bold tabular-nums sm:text-[15px] ${
-                discountAmount > 0 ? "text-emerald-600" : "text-slate-900"
-              }`}
-            >
-              {formatRupees(discountAmount)}
-            </dd>
-          </div>
+              <div>
+                <dt className="text-xs font-medium text-slate-400">Discount applied</dt>
+                <dd
+                  className={`mt-1.5 text-sm font-bold tabular-nums sm:text-[15px] ${
+                    discountAmount > 0 ? "text-emerald-600" : "text-slate-900"
+                  }`}
+                >
+                  {formatRupees(discountAmount)}
+                </dd>
+              </div>
+            </>
+          )}
         </dl>
       </section>
 
       {/* Card 2: Program fee summary */}
-      <section
+      {!isPaymentFullyDone && (
+        <section
         aria-label="Program fee summary"
         className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.08)] sm:p-6"
       >
@@ -365,9 +513,18 @@ export default function LaunchpadEnrollmentOverview({ info }) {
           </div>
         </div>
       </section>
+      )}
 
-      {/* Card 3: Registration & Progress Card */}
-      <LaunchpadStatusCard initialInfo={info} compact />
+      {/* Card 3: Registration & Progress Card (or Refer & Earn banner once fully paid) */}
+      {isPaymentFullyDone ? (
+        <StudentReferEarnCard
+          programLabel="Corporate Launchpad"
+          expanded
+          className="flex-1 min-h-[210px] sm:py-6"
+        />
+      ) : (
+        <LaunchpadStatusCard initialInfo={info} compact />
+      )}
     </div>
   );
 }
