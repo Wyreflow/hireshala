@@ -44,6 +44,48 @@ const unwrapList = (settledResult, key) => {
   return Array.isArray(payload[key]) ? payload[key] : [];
 };
 
+const makeCol = (key, label, render, extra = {}) => ({
+  key,
+  label,
+  render,
+  ...extra,
+});
+
+const fetchAnalyticsSources = async () => {
+  const fetchAffiliates =
+    typeof couponManagementApi.getAdminAffiliateVouchers === "function"
+      ? couponManagementApi.getAdminAffiliateVouchers()
+      : Promise.resolve({ success: false });
+
+  const results = await Promise.allSettled([
+    getAdminReferEarnOverview(),
+    couponManagementApi.getAdminBrokerVouchers(),
+    couponManagementApi.getAdminCoupons(),
+    fetchAffiliates,
+  ]);
+
+  const anySucceeded = results.some(
+    (res) => res.status === "fulfilled" && res.value?.success
+  );
+
+  if (!anySucceeded) {
+    return {
+      error: "Unable to load voucher and referral analytics.",
+      nextSources: [],
+    };
+  }
+
+  return {
+    error: "",
+    nextSources: normalizeAnalyticsSources({
+      referralAccounts: unwrapList(results[0], "accounts"),
+      brokers: unwrapList(results[1], "brokers"),
+      coupons: unwrapList(results[2], "vouchers"),
+      affiliates: unwrapList(results[3], "affiliates"),
+    }),
+  };
+};
+
 export default function VoucherAnalytics() {
   const [sources, setSources] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -61,50 +103,37 @@ export default function VoucherAnalytics() {
   const loadAnalytics = useCallback(async () => {
     setIsLoading(true);
     setLoadError("");
-
-    const fetchAffiliates =
-      typeof couponManagementApi.getAdminAffiliateVouchers === "function"
-        ? couponManagementApi.getAdminAffiliateVouchers()
-        : Promise.resolve({ success: false });
-
-    const results = await Promise.allSettled([
-      getAdminReferEarnOverview(),
-      couponManagementApi.getAdminBrokerVouchers(),
-      couponManagementApi.getAdminCoupons(),
-      fetchAffiliates,
-    ]);
-
-    const anySucceeded = results.some(
-      (res) => res.status === "fulfilled" && res.value?.success
-    );
-
-    if (!anySucceeded) {
+    try {
+      const { error, nextSources } = await fetchAnalyticsSources();
+      setSources(nextSources);
+      setLoadError(error);
+    } catch {
       setSources([]);
       setLoadError("Unable to load voucher and referral analytics.");
+    } finally {
       setIsLoading(false);
-      return;
     }
-
-    setSources(
-      normalizeAnalyticsSources({
-        referralAccounts: unwrapList(results[0], "accounts"),
-        brokers: unwrapList(results[1], "brokers"),
-        coupons: unwrapList(results[2], "vouchers"),
-        affiliates: unwrapList(results[3], "affiliates"),
-      })
-    );
-    setIsLoading(false);
   }, []);
 
   useEffect(() => {
     let active = true;
-    Promise.resolve().then(() => {
-      if (active) void loadAnalytics();
-    });
+    fetchAnalyticsSources()
+      .then(({ error, nextSources }) => {
+        if (!active) return;
+        setSources(nextSources);
+        setLoadError(error);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSources([]);
+        setLoadError("Unable to load voucher and referral analytics.");
+        setIsLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [loadAnalytics]);
+  }, []);
 
   const analytics = useMemo(
     () =>
@@ -209,13 +238,6 @@ export default function VoucherAnalytics() {
     }
     exportToCsv(buildAnalyticsCsvRows(rows), "hireshala-voucher-analytics.csv");
   };
-
-  const makeCol = (key, label, render, extra = {}) => ({
-    key,
-    label,
-    render,
-    ...extra,
-  });
 
   const topColumns = [
     makeCol("rank", "Rank", (row) => (
