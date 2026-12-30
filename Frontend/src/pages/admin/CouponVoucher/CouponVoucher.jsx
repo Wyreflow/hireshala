@@ -83,7 +83,7 @@ export default function CouponVoucher() {
     } else {
       setVouchers([]);
       setStats(EMPTY_STATS);
-      setLoadError(res?.message || "Unable to load coupons & vouchers.");
+      setLoadError(res?.message || "Unable to load discount coupons.");
     }
     setIsLoading(false);
   }, []);
@@ -135,14 +135,14 @@ export default function CouponVoucher() {
     () => [
       {
         id: "totalCount",
-        title: "Total Vouchers",
+        title: "Total Discount Coupons",
         value: isLoading ? "..." : stats.totalCount,
-        subtext: "All created coupon & voucher codes",
+        subtext: "All created discount coupon codes",
         valColor: "text-blue-600",
       },
       {
         id: "activeCount",
-        title: "Active Vouchers",
+        title: "Active Discount Coupons",
         value: isLoading ? "..." : stats.activeCount,
         subtext: "Currently available for candidates",
         valColor: "text-emerald-600",
@@ -192,14 +192,14 @@ export default function CouponVoucher() {
       if (res?.success) {
         toast.success(
           editingVoucher
-            ? "Coupon / voucher updated successfully."
-            : "Coupon / voucher created successfully."
+            ? "Discount coupon updated successfully."
+            : "Discount coupon created successfully."
         );
         setIsFormOpen(false);
         setEditingVoucher(null);
         await fetchCoupons();
       } else {
-        toast.error(res?.message || "Failed to save coupon / voucher.");
+        toast.error(res?.message || "Failed to save discount coupon.");
       }
     } finally {
       setIsSubmitting(false);
@@ -224,7 +224,9 @@ export default function CouponVoucher() {
       internalNote: voucher.internalNote || "",
     });
     if (res?.success) {
-      toast.success(`Voucher ${nextStatus === "Active" ? "activated" : "deactivated"}.`);
+      toast.success(
+        `Discount coupon ${nextStatus === "Active" ? "activated" : "deactivated"}.`
+      );
       await fetchCoupons();
     } else {
       toast.error(res?.message || "Unable to update status.");
@@ -235,11 +237,11 @@ export default function CouponVoucher() {
     if (!deletingVoucher) return;
     const res = await deleteAdminCoupon(deletingVoucher.id);
     if (res?.success) {
-      toast.success("Coupon / voucher deleted.");
+      toast.success("Discount coupon deleted.");
       setDeletingVoucher(null);
       await fetchCoupons();
     } else {
-      toast.error(res?.message || "Unable to delete coupon / voucher.");
+      toast.error(res?.message || "Unable to delete discount coupon.");
       setDeletingVoucher(null);
     }
   };
@@ -250,19 +252,19 @@ export default function CouponVoucher() {
       return;
     }
     if (!filteredVouchers.length) {
-      toast.error("No coupons or vouchers to export.");
+      toast.error("No discount coupons to export.");
       return;
     }
     exportToCsv(
       buildCouponCsvRows(filteredVouchers),
-      "hireshala-coupons-vouchers.csv"
+      "hireshala-discount-coupons.csv"
     );
   };
 
   const columns = [
     {
       key: "code",
-      label: "Voucher Code",
+      label: "Coupon Code",
       render: (row) => (
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
@@ -270,7 +272,7 @@ export default function CouponVoucher() {
               {row.code}
             </span>
             <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-              {row.voucherType === "Coupon" ? "Coupon" : "Voucher"}
+              {row.voucherType === "Coupon" ? "Coupon" : "Discount Coupon"}
             </span>
           </div>
           <span className="block text-[10.5px] text-slate-400 mt-0.5">
@@ -281,7 +283,7 @@ export default function CouponVoucher() {
     },
     {
       key: "name",
-      label: "Voucher Name",
+      label: "Coupon Name",
       render: (row) => (
         <span className="font-medium text-slate-800">{row.name}</span>
       ),
@@ -434,7 +436,7 @@ export default function CouponVoucher() {
                 onClick={() => {
                   if (Number(row.usedCount || 0) > 0) {
                     toast.error(
-                      "This voucher has redemption history. Deactivate it instead of deleting it."
+                      "This discount coupon has redemption history. Deactivate it instead of deleting it."
                     );
                     return;
                   }
@@ -457,8 +459,8 @@ export default function CouponVoucher() {
     <div className="space-y-6 pb-12 font-['Inter',sans-serif]">
       <AdminPageHeader
         icon={TicketPercent}
-        title="Coupon & Voucher"
-        subtitle="Create, manage, and track discount coupons and vouchers for candidate programs."
+        title="Discount Coupon"
+        subtitle="Create, manage, and track discount coupons for candidate programs."
         badge={`${stats.activeCount} Active`}
         badgeTone="emerald"
         actions={
@@ -469,7 +471,7 @@ export default function CouponVoucher() {
               className="h-9 px-4 rounded-xl bg-[#005DF6] hover:bg-[#0048C0] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               <Plus size={15} />
-              Create Coupon / Voucher
+              Create Discount Coupon
             </button>
           ) : null
         }
@@ -501,7 +503,7 @@ export default function CouponVoucher() {
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm sm:text-base font-semibold text-slate-800">
-              All Discount Coupons & Vouchers
+              All Discount Coupons
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               Filter by status, program, or validity and monitor redemptions.
@@ -526,7 +528,7 @@ export default function CouponVoucher() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search voucher code or name..."
+            placeholder="Search coupon code or name..."
           />
           <AdminSelect
             id="coupon-filter-status"
@@ -566,8 +568,8 @@ export default function CouponVoucher() {
           rowKey="id"
           minWidth="980px"
           isLoading={isLoading}
-          loadingText="Loading coupons & vouchers..."
-          emptyText="No coupons or discount vouchers found. Create your first coupon or voucher."
+          loadingText="Loading discount coupons..."
+          emptyText="No discount coupons found. Create your first discount coupon."
           paginationProps={{
             currentPage: safePage,
             totalPages,
@@ -617,7 +619,7 @@ export default function CouponVoucher() {
         isOpen={Boolean(deletingVoucher)}
         onClose={() => setDeletingVoucher(null)}
         onConfirm={handleDeleteConfirm}
-        title="Delete Coupon / Voucher"
+        title="Delete Discount Coupon"
         message={`Are you sure you want to delete "${deletingVoucher?.code || ""}"? This action cannot be undone.`}
         confirmLabel="Delete"
         variant="danger"

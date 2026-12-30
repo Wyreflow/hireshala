@@ -1,5 +1,5 @@
 export const COUPON_TYPE_OPTIONS = [
-  { value: "Discount Voucher", label: "Discount Voucher" },
+  { value: "Discount Voucher", label: "Discount Coupon" },
   { value: "Coupon", label: "Coupon" },
 ];
 
@@ -75,10 +75,10 @@ export const generateVoucherCode = (existingCodes = [], prefix = "HS") => {
 
 export const buildCouponCsvRows = (vouchers = []) =>
   vouchers.map((v) => ({
-    "Voucher ID": v.voucherId || "",
+    "Coupon ID": v.voucherId || "",
     Code: v.code || "",
     Name: v.name || "",
-    Type: v.voucherType || "Discount Voucher",
+    Type: v.voucherType === "Coupon" ? "Coupon" : "Discount Coupon",
     "Discount Type": v.discountType || "",
     "Discount Value": v.discountValue ?? "",
     "Applicable Program": v.applicableProgram || "",

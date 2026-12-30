@@ -84,7 +84,7 @@ export default function CouponFormModal({
   const validate = () => {
     const next = {};
     if (form.name.trim().length < 2) {
-      next.name = "Enter a valid voucher / coupon name (min 2 characters).";
+      next.name = "Enter a valid discount coupon name (min 2 characters).";
     }
     const normalizedCode = form.code.trim().toUpperCase();
     if (!/^[A-Z0-9_-]{3,40}$/.test(normalizedCode)) {
@@ -98,7 +98,7 @@ export default function CouponFormModal({
             String(editingVoucher.code).toUpperCase() !== normalizedCode)
       )
     ) {
-      next.code = "This voucher / coupon code already exists.";
+      next.code = "This discount coupon code already exists.";
     }
 
     const numericValue = Number(form.discountValue);
@@ -168,7 +168,7 @@ export default function CouponFormModal({
       isOpen={isOpen}
       onClose={onClose}
       icon={TicketPercent}
-      title={isEdit ? "Edit Coupon / Voucher" : "Create Coupon / Voucher"}
+      title={isEdit ? "Edit Discount Coupon" : "Create Discount Coupon"}
       subtitle="Configure your code, applicable program, discount value, usage limit, and validity."
       maxWidth="max-w-2xl"
       footer={
@@ -191,7 +191,7 @@ export default function CouponFormModal({
               ? "Saving..."
               : isEdit
                 ? "Save Changes"
-                : "Create Coupon / Voucher"}
+                : "Create Discount Coupon"}
           </button>
         </>
       }
@@ -203,14 +203,14 @@ export default function CouponFormModal({
         noValidate
       >
         <div className="rounded-xl border border-blue-100 bg-[#F1F6FF] px-3.5 py-2.5 text-xs text-[#37538C] leading-relaxed">
-          Configure your coupon or voucher code, applicable program, discount value, usage limit, and validity. Candidates can apply active codes during program checkout.
+          Configure your discount coupon code, applicable program, discount value, usage limit, and validity. Candidates can apply active codes during program checkout.
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
             <AdminSelect
               id="coupon-voucher-type"
-              label="Voucher / Coupon Type *"
+              label="Coupon Type *"
               value={form.voucherType}
               onChange={(val) => setField("voucherType", val)}
               options={COUPON_TYPE_OPTIONS}
@@ -219,7 +219,7 @@ export default function CouponFormModal({
 
           <div className="sm:col-span-2">
             <label htmlFor="coupon-name" className={labelCls}>
-              Coupon / Voucher Name <span className="text-rose-500">*</span>
+              Discount Coupon Name <span className="text-rose-500">*</span>
             </label>
             <input
               id="coupon-name"
@@ -234,7 +234,7 @@ export default function CouponFormModal({
 
           <div className="sm:col-span-2">
             <label htmlFor="coupon-code" className={labelCls}>
-              Coupon / Voucher Code <span className="text-rose-500">*</span>
+              Discount Coupon Code <span className="text-rose-500">*</span>
             </label>
             <div className="flex gap-2">
               <input

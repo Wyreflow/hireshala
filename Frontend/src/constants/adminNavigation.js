@@ -339,9 +339,13 @@ export const ADMIN_MANAGEMENT_GROUPS = [
     items: [
       {
         id: "coupon_and_voucher",
-        name: "Coupon & Voucher",
-        path: "/admin/coupon-and-voucher",
-        matchPaths: ["/admin/coupon-and-voucher", "/admin/coupons"],
+        name: "Discount Coupon",
+        path: "/admin/discount-coupon",
+        matchPaths: [
+          "/admin/discount-coupon",
+          "/admin/coupon-and-voucher",
+          "/admin/coupons",
+        ],
       },
       {
         id: "broker_voucher",
