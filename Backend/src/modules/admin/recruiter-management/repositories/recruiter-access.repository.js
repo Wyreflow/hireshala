@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import User from "../../../auth/models/user.model.js";
 import Job, { JOB_STATUS } from "../../../job/models/job.model.js";
@@ -27,7 +28,7 @@ export const findLatestAccessAction = async (recruiterId) =>
 
 const latestPerRecruiter = (match) => [
   { $match: { resultingStatus: { $in: ACCESS_STATUSES }, ...match } },
-  { $sort: { createdAt: -1 } },
+  { $sort: { recruiterId: 1, createdAt: -1 } },
   {
     $group: {
       _id: "$recruiterId",
@@ -46,6 +47,19 @@ export const findLatestAccessActions = async (recruiterIds) => {
 
 /** Recruiters whose newest access entry is "deleted". They are hidden from every admin list. */
 export const findDeletedRecruiterIds = async () => {
+  if (mongoose.connection?.readyState === 1) {
+    const everDeletedIds = await RecruiterAccessAction.distinct("recruiterId", {
+      resultingStatus: ACCESS_STATUS.DELETED,
+    });
+    if (!everDeletedIds.length) return [];
+
+    const latest = await RecruiterAccessAction.aggregate([
+      ...latestPerRecruiter({ recruiterId: { $in: everDeletedIds } }),
+      { $match: { status: ACCESS_STATUS.DELETED } },
+    ]);
+    return latest.map((entry) => entry._id);
+  }
+
   const latest = await RecruiterAccessAction.aggregate([
     ...latestPerRecruiter({}),
     { $match: { status: ACCESS_STATUS.DELETED } },

@@ -112,6 +112,9 @@ export const fetchAppliedCandidatesByCode = async (
     paymentStatus: PAYMENT_STATUSES.SUCCESS,
     couponCode: { $in: uniqueCodes },
   })
+    .select(
+      "_id userId couponCode paymentStatus moduleType referenceId amount originalAmount discountAmount paymentDate createdAt razorpayOrderId transactionId payerName payerMobile brokerCommissionEarned brokerCommissionGranted"
+    )
     .populate("userId", "email studentId")
     .sort({ paymentDate: -1, createdAt: -1 })
     .lean();

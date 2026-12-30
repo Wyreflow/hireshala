@@ -172,6 +172,9 @@ lastUpdatedBy: {
   }
 );
 
+ticketSchema.index({ recruiterId: 1, status: 1, createdAt: -1 });
+ticketSchema.index({ recruiterId: 1, createdAt: -1 });
+
 const Ticket = mongoose.model(
   "Ticket",
   ticketSchema

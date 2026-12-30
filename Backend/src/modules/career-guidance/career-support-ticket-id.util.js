@@ -83,6 +83,7 @@ export const backfillLegacyTicketIds = async () => {
   );
 
   let updatedCount = 0;
+  const dirtyBookingIds = new Set();
   for (const entry of entries) {
     const nextSeq = (sequenceByYear.get(entry.year) || 0) + 1;
     sequenceByYear.set(entry.year, nextSeq);
@@ -92,31 +93,66 @@ export const backfillLegacyTicketIds = async () => {
     if (bookingTickets?.[entry.ticketIndex]) {
       if (bookingTickets[entry.ticketIndex].ticketId !== nextTicketId) {
         bookingTickets[entry.ticketIndex].ticketId = nextTicketId;
+        dirtyBookingIds.add(String(entry.bookingId));
         updatedCount += 1;
       }
     }
   }
 
-  for (const [bookingId, updatedTickets] of ticketsByBooking.entries()) {
-    await CareerGuidance.updateOne(
-      { _id: bookingId },
-      { $set: { tickets: updatedTickets } },
-    );
-  }
+  if (mongoose.connection.readyState === 1 && typeof CareerGuidance.bulkWrite === "function") {
+    const guidanceOps = [];
+    for (const bookingId of dirtyBookingIds) {
+      guidanceOps.push({
+        updateOne: {
+          filter: { _id: bookingId },
+          update: { $set: { tickets: ticketsByBooking.get(bookingId) } },
+        },
+      });
+    }
+    if (guidanceOps.length > 0) {
+      await CareerGuidance.bulkWrite(guidanceOps, { ordered: false });
+    }
 
-  for (const [year, maxSequence] of sequenceByYear.entries()) {
+    const counterOps = [];
+    for (const [year, maxSequence] of sequenceByYear.entries()) {
+      counterOps.push({
+        updateOne: {
+          filter: { key: counterKeyForYear(year) },
+          update: { $max: { sequence: maxSequence } },
+          upsert: true,
+        },
+      });
+    }
+    counterOps.push({
+      updateOne: {
+        filter: { key: BACKFILL_KEY },
+        update: { $set: { sequence: 1 } },
+        upsert: true,
+      },
+    });
+    await CareerSupportTicketCounter.bulkWrite(counterOps, { ordered: false });
+  } else {
+    for (const [bookingId, updatedTickets] of ticketsByBooking.entries()) {
+      await CareerGuidance.updateOne(
+        { _id: bookingId },
+        { $set: { tickets: updatedTickets } },
+      );
+    }
+
+    for (const [year, maxSequence] of sequenceByYear.entries()) {
+      await CareerSupportTicketCounter.updateOne(
+        { key: counterKeyForYear(year) },
+        { $max: { sequence: maxSequence } },
+        { upsert: true, setDefaultsOnInsert: true },
+      );
+    }
+
     await CareerSupportTicketCounter.updateOne(
-      { key: counterKeyForYear(year) },
-      { $max: { sequence: maxSequence } },
+      { key: BACKFILL_KEY },
+      { $set: { sequence: 1 } },
       { upsert: true, setDefaultsOnInsert: true },
     );
   }
-
-  await CareerSupportTicketCounter.updateOne(
-    { key: BACKFILL_KEY },
-    { $set: { sequence: 1 } },
-    { upsert: true, setDefaultsOnInsert: true },
-  );
 
   return { skipped: false, updatedCount };
 };
