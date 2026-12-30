@@ -199,40 +199,39 @@ export default function StudentReferEarnModal({
       aria-modal="true"
       aria-labelledby="student-refer-modal-title"
     >
-      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xl overflow-hidden font-['Inter',sans-serif]">
-        {/* Branded Header */}
-        <div className="relative overflow-hidden bg-gradient-to-r from-[#0A2B72] via-[#1347B5] to-[#1D63DC] px-5 sm:px-6 py-4.5 text-white">
-          <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-xl" />
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 backdrop-blur-xs text-white flex items-center justify-center shrink-0 shadow-xs">
-                <Gift className="w-5 h-5" />
+      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-lg border border-slate-200 bg-white shadow-lg overflow-hidden font-['Inter',sans-serif]">
+        {/* Clean White Header */}
+        <div className="bg-white px-5 sm:px-6 py-4 text-slate-900 border-b border-slate-200">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-md bg-slate-100 border border-slate-200 text-[#0052CC] flex items-center justify-center shrink-0">
+                <Gift className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2
                     id="student-refer-modal-title"
-                    className="text-base sm:text-lg font-bold tracking-tight text-white"
+                    className="text-base sm:text-lg font-bold tracking-tight text-slate-900"
                   >
                     Refer &amp; Earn — Rewards &amp; Payouts
                   </h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-100">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     {account.status}
                   </span>
                 </div>
-                <p className="text-[11.5px] text-blue-100/90 mt-0.5 truncate">
+                <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">
                   {account.program} · ID: {account.hireshalaId} · {rewardLabel}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              <div className="hidden sm:block text-right rounded-xl bg-white/12 border border-white/20 px-3 py-1.5">
-                <span className="block text-[10px] uppercase tracking-wider text-blue-100/80">
+              <div className="hidden sm:block text-right rounded-md bg-slate-50 border border-slate-200 px-3 py-1.5">
+                <span className="block text-[10px] uppercase tracking-wider text-slate-500">
                   Available Balance
                 </span>
-                <strong className="text-sm font-bold text-white tabular-nums">
+                <strong className="text-sm font-bold text-slate-900 tabular-nums">
                   {formatINR(remaining)}
                 </strong>
               </div>
@@ -240,7 +239,7 @@ export default function StudentReferEarnModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close Refer & Earn modal"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer"
+                className="w-8 h-8 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -249,7 +248,7 @@ export default function StudentReferEarnModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-5 sm:px-6 py-3 border-b border-slate-200/80 bg-slate-50/70 grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="px-5 sm:px-6 py-2.5 border-b border-slate-200 bg-slate-50 grid grid-cols-2 sm:grid-cols-4 gap-2">
           {tabs.map((tab) => {
             const TabIcon = tab.icon;
             const selected = activeTab === tab.id;
@@ -258,20 +257,20 @@ export default function StudentReferEarnModal({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                   selected
-                    ? "bg-white text-[#0052CC] border border-blue-200 shadow-2xs"
-                    : "text-slate-600 hover:bg-white/70 hover:text-slate-900 border border-transparent"
+                    ? "bg-white text-[#0052CC] border border-slate-300 shadow-2xs"
+                    : "text-slate-600 hover:bg-white hover:text-slate-900 border border-transparent"
                 }`}
               >
                 <TabIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>{tab.label}</span>
                 {typeof tab.count === "number" && (
                   <span
-                    className={`ml-0.5 rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
+                    className={`ml-0.5 rounded px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
                       selected
                         ? "bg-blue-50 text-[#0052CC]"
-                        : "bg-slate-200/70 text-slate-600"
+                        : "bg-slate-200/80 text-slate-600"
                     }`}
                   >
                     {tab.count}
@@ -283,12 +282,12 @@ export default function StudentReferEarnModal({
         </div>
 
         {/* Body — Fixed equal dimensions across every tab */}
-        <div className="h-[460px] overflow-y-auto p-5 sm:p-6 space-y-5">
+        <div className="h-[460px] overflow-y-auto p-5 sm:p-6 space-y-4">
           {activeTab === "overview" && (
             <div className="space-y-4">
               {/* 4 KPI Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-stretch">
-                <div className="h-full min-h-[84px] flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
+                <div className="h-full min-h-[82px] flex flex-col justify-between rounded-md border border-slate-200 bg-white p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-medium text-slate-500">
                       Approved Referrals
@@ -299,9 +298,9 @@ export default function StudentReferEarnModal({
                     {approvedReferrals.length}
                   </strong>
                 </div>
-                <div className="h-full min-h-[84px] flex flex-col justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 shadow-2xs">
+                <div className="h-full min-h-[82px] flex flex-col justify-between rounded-md border border-slate-200 bg-white p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-emerald-800">
+                    <span className="text-[11px] font-medium text-slate-500">
                       Total Earned
                     </span>
                     <IndianRupee className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -310,7 +309,7 @@ export default function StudentReferEarnModal({
                     {formatINR(totalEarned)}
                   </strong>
                 </div>
-                <div className="h-full min-h-[84px] flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
+                <div className="h-full min-h-[82px] flex flex-col justify-between rounded-md border border-slate-200 bg-white p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-medium text-slate-500">
                       Amount Paid
@@ -321,21 +320,21 @@ export default function StudentReferEarnModal({
                     {formatINR(totalPaid)}
                   </strong>
                 </div>
-                <div className="h-full min-h-[84px] flex flex-col justify-between rounded-xl border border-blue-200 bg-[#EFF5FF] p-3.5 shadow-2xs">
+                <div className="h-full min-h-[82px] flex flex-col justify-between rounded-md border border-slate-200 bg-white p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[#1E40AF]">
+                    <span className="text-[11px] font-medium text-slate-500">
                       Remaining Balance
                     </span>
                     <Wallet className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
                   </div>
-                  <strong className="mt-1.5 block text-xl font-bold text-[#0052CC] tabular-nums">
+                  <strong className="mt-1.5 block text-xl font-bold text-slate-900 tabular-nums">
                     {formatINR(remaining)}
                   </strong>
                 </div>
               </div>
 
               {/* Referral Code Share Pass */}
-              <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-br from-[#F4F8FF] via-white to-[#EEF4FF] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-[#0052CC]">
                     <Sparkles className="w-3 h-3" />
@@ -345,7 +344,7 @@ export default function StudentReferEarnModal({
                     <strong className="text-xl sm:text-2xl font-mono font-extrabold tracking-wide text-slate-900">
                       {account.code}
                     </strong>
-                    <span className="rounded-lg bg-blue-100/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F3C9E]">
+                    <span className="rounded bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-semibold text-[#0F3C9E]">
                       {rewardLabel}
                     </span>
                   </div>
@@ -354,7 +353,7 @@ export default function StudentReferEarnModal({
                   <button
                     type="button"
                     onClick={() => void handleCopy()}
-                    className="h-9 px-3.5 rounded-xl bg-[#0052CC] hover:bg-[#0041A8] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+                    className="h-9 px-3.5 rounded-md bg-[#0052CC] hover:bg-[#0041A8] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
                   >
                     {copied ? (
                       <Check className="w-3.5 h-3.5" />
@@ -366,7 +365,7 @@ export default function StudentReferEarnModal({
                   <button
                     type="button"
                     onClick={handleShareWhatsApp}
-                    className="h-9 px-3.5 rounded-xl bg-[#3EA955] hover:bg-[#359449] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+                    className="h-9 px-3.5 rounded-md bg-[#3EA955] hover:bg-[#359449] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <span>WhatsApp</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
@@ -376,7 +375,7 @@ export default function StudentReferEarnModal({
 
               {/* Program Reward Rules */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
-                <div className="h-full rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 text-xs flex flex-col justify-center">
+                <div className="h-full rounded-md border border-slate-200 bg-white p-4 text-xs flex flex-col justify-center">
                   <p className="font-semibold text-slate-800">
                     Internship Program Referrals
                   </p>
@@ -385,7 +384,7 @@ export default function StudentReferEarnModal({
                     Internship Program enrollment payment succeeds.
                   </p>
                 </div>
-                <div className="h-full rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 text-xs flex flex-col justify-center">
+                <div className="h-full rounded-md border border-slate-200 bg-white p-4 text-xs flex flex-col justify-center">
                   <p className="font-semibold text-slate-800">
                     Corporate Launchpad Referrals
                   </p>
@@ -399,10 +398,10 @@ export default function StudentReferEarnModal({
           )}
 
           {activeTab === "referrals" && (
-            <div className="min-h-full rounded-2xl border border-slate-200/90 bg-white overflow-hidden flex flex-col">
+            <div className="min-h-full rounded-md border border-slate-200 bg-white overflow-hidden flex flex-col">
               {referrals.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-14 px-4 text-center space-y-2">
-                  <div className="mx-auto w-11 h-11 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center">
+                  <div className="mx-auto w-10 h-10 rounded-md bg-blue-50 text-[#0052CC] flex items-center justify-center">
                     <History className="w-5 h-5" />
                   </div>
                   <p className="text-sm font-semibold text-slate-800">
@@ -483,7 +482,7 @@ export default function StudentReferEarnModal({
           {activeTab === "bank" && (
             <form onSubmit={(e) => void handleBankSubmit(e)} className="space-y-4">
               <div
-                className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 ${bankMeta.banner}`}
+                className={`flex items-start justify-between gap-3 rounded-md border px-4 py-3 ${bankMeta.banner}`}
               >
                 <div className="flex items-start gap-2.5">
                   <BankBannerIcon className="w-4 h-4 shrink-0 mt-0.5" />
@@ -505,7 +504,7 @@ export default function StudentReferEarnModal({
                 </span>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-slate-50/40 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="rounded-md border border-slate-200 bg-slate-50/50 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label
                     htmlFor="student-bank-holder"
@@ -522,7 +521,7 @@ export default function StudentReferEarnModal({
                       setBankForm((p) => ({ ...p, holder: e.target.value }))
                     }
                     placeholder="Full name as per bank passbook"
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
                   />
                 </div>
                 <div>
@@ -541,7 +540,7 @@ export default function StudentReferEarnModal({
                       setBankForm((p) => ({ ...p, name: e.target.value }))
                     }
                     placeholder="e.g. HDFC Bank"
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
                   />
                 </div>
                 <div>
@@ -560,7 +559,7 @@ export default function StudentReferEarnModal({
                       setBankForm((p) => ({ ...p, account: e.target.value }))
                     }
                     placeholder="Enter bank account number"
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
                   />
                 </div>
                 <div>
@@ -583,7 +582,7 @@ export default function StudentReferEarnModal({
                       }))
                     }
                     placeholder="e.g. HDFC0001234"
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-mono uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
                   />
                   <span className="mt-1 block text-[10.5px] text-slate-400">
                     11 characters, 5th character must be 0 (e.g. HDFC0001234)
@@ -604,7 +603,7 @@ export default function StudentReferEarnModal({
                       setBankForm((p) => ({ ...p, branch: e.target.value }))
                     }
                     placeholder="Branch city / name"
-                    className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
                   />
                 </div>
               </div>
@@ -616,7 +615,7 @@ export default function StudentReferEarnModal({
                 <button
                   type="submit"
                   disabled={savingBank}
-                  className="h-9 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A8] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60 shadow-xs"
+                  className="h-9 px-4 rounded-md bg-[#0052CC] hover:bg-[#0041A8] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
                 >
                   <span>{savingBank ? "Saving..." : "Save Bank Details"}</span>
                 </button>
@@ -625,10 +624,10 @@ export default function StudentReferEarnModal({
           )}
 
           {activeTab === "payouts" && (
-            <div className="min-h-full rounded-2xl border border-slate-200/90 bg-white overflow-hidden flex flex-col">
+            <div className="min-h-full rounded-md border border-slate-200 bg-white overflow-hidden flex flex-col">
               {payouts.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-14 px-4 text-center space-y-2">
-                  <div className="mx-auto w-11 h-11 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center">
+                  <div className="mx-auto w-10 h-10 rounded-md bg-slate-100 text-slate-500 flex items-center justify-center">
                     <Wallet className="w-5 h-5" />
                   </div>
                   <p className="text-sm font-semibold text-slate-800">
@@ -680,14 +679,14 @@ export default function StudentReferEarnModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-6 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3">
+        <div className="px-5 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
           <span className="text-[11px] text-slate-400">
             Subject to Hireshala referral verification terms
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer"
+            className="h-8 px-4 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer"
           >
             Close
           </button>

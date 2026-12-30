@@ -1,4 +1,5 @@
 import PaymentApprovalModal from "../../../../../components/Common_ui/Modal/PaymentApprovalModal";
+import PaymentProcessingOverlay from "../../../../../components/Common_ui/Modal/PaymentProcessingOverlay";
 import ProfileIncompleteModal from "../../../../../components/Common_ui/Modal/ProfileIncompleteModal";
 
 import { useMemo, useState } from "react";
@@ -103,6 +104,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     email: tokenStorage.getUserEmail(),
   }));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -307,6 +309,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
   };
 
   const verifyAndRedirect = async (paymentData) => {
+    setIsVerifyingPayment(true);
     try {
       const verifyResp = await verifyInternshipProgramPayment({
         razorpay_order_id: paymentData.razorpay_order_id,
@@ -339,6 +342,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         { duration: 6000 }
       );
     } finally {
+      setIsVerifyingPayment(false);
       setIsSubmitting(false);
     }
   };
@@ -777,6 +781,8 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
         onConfirmPayment={handleConfirmPaymentYes}
         isSubmitting={isSubmitting}
       />
+
+      <PaymentProcessingOverlay isOpen={isVerifyingPayment} />
 
       <ProfileIncompleteModal
         isOpen={isProfileModalOpen}

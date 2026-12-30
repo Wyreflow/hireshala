@@ -4,6 +4,11 @@ import { ArrowUpRight, FileText } from "lucide-react";
 import CompanyLogo from "../../../../features/internships/components/CompanyLogo";
 import { resolveCandidateApplicationStatus } from "../utils/applicationStatus";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
+import {
+  evaluatePremiumReapplyState,
+  formatReapplyCooldownDate,
+  isOpportunityClosedForReapply,
+} from "../../../../utils/helper/reapplyCooldown";
 
 /**
  * Table view of the candidate's applications, used for both jobs and internships.
@@ -105,12 +110,42 @@ const ApplicationTable = ({ applications = [] }) => {
                     {application?.appliedDate || "Recently"}
                   </td>
                   <td className="px-4 py-4">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-hanken text-[11px] font-semibold ${statusMeta.className}`}
-                    >
-                      <span className={`size-1.5 rounded-full ${statusMeta.dotClassName}`} />
-                      {statusMeta.label}
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-hanken text-[11px] font-semibold ${statusMeta.className}`}
+                      >
+                        <span className={`size-1.5 rounded-full ${statusMeta.dotClassName}`} />
+                        {statusMeta.label}
+                      </span>
+                      {application?.isManaged &&
+                        !statusMeta.isOpportunityUnavailable &&
+                        (() => {
+                          const reapplyState = evaluatePremiumReapplyState(
+                            application?.rawApplication || application
+                          );
+                          if (!reapplyState.isRejected) return null;
+                          if (isOpportunityClosedForReapply(application)) {
+                            return (
+                              <span className="font-hanken text-[11px] text-slate-400">
+                                Opportunity closed
+                              </span>
+                            );
+                          }
+                          if (reapplyState.inCooldown) {
+                            return (
+                              <span className="font-hanken text-[11px] font-medium text-amber-700">
+                                Re-apply in {reapplyState.daysRemaining}d (on{" "}
+                                {formatReapplyCooldownDate(reapplyState.reapplyAvailableAt)})
+                              </span>
+                            );
+                          }
+                          return (
+                            <span className="font-hanken text-[11px] font-semibold text-[#0046BD]">
+                              Re-Apply available
+                            </span>
+                          );
+                        })()}
+                    </div>
                   </td>
                   <td className="px-5 py-4 text-right">
                     <button

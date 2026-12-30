@@ -43,6 +43,10 @@ import {
   formatStipendOrSalary,
 } from "../../../../../utils/helper/opportunityFormatter";
 import { formatPostedTime } from "../../../../../utils/helper/formatPostedTime";
+import {
+  evaluatePremiumReapplyState,
+  formatReapplyCooldownLabel,
+} from "../../../../../utils/helper/reapplyCooldown";
 
 const formatWorkModeDisplay = (mode) => {
   if (!mode) return "";
@@ -196,6 +200,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const location = useLocation();
   const [isConfirmManagedOpen, setIsConfirmManagedOpen] = useState(false);
   const [appliedIds, setAppliedIds] = useState(() => new Set());
+  const [applicationsByOppId, setApplicationsByOppId] = useState(() => new Map());
 
   useEffect(() => {
     void getCandidateApplications().then((res) => {
@@ -203,13 +208,21 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       const d = res.data?.data || res.data || {};
       const appsList = Array.isArray(d) ? d : d.applications || d.data?.applications || [];
       const ids = new Set();
+      const byOpp = new Map();
       appsList.forEach((app) => {
         const jId = app.jobId?._id || app.jobId;
         const iId = app.internshipId?._id || app.internshipId;
-        if (jId) ids.add(String(jId));
-        if (iId) ids.add(String(iId));
+        if (jId) {
+          ids.add(String(jId));
+          byOpp.set(String(jId), app);
+        }
+        if (iId) {
+          ids.add(String(iId));
+          byOpp.set(String(iId), app);
+        }
       });
       setAppliedIds(ids);
+      setApplicationsByOppId(byOpp);
     });
   }, []);
 
@@ -285,11 +298,26 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     : `${baseSection}/${targetRouteType}/apply`;
   const shareLabel = isJob ? "Share job" : "Share internship";
 
-  const isApplied = Boolean(
-    item.isApplied ||
-    item.hasApplied ||
-    (appliedIds instanceof Set && currentId && appliedIds.has(currentId))
+  const matchedApplication = currentId ? applicationsByOppId.get(currentId) : null;
+  const reapplyState =
+    isManagedRole && matchedApplication
+      ? evaluatePremiumReapplyState(matchedApplication)
+      : null;
+  const isInReapplyCooldown = Boolean(
+    reapplyState?.isRejected && reapplyState.inCooldown
   );
+  const canReapplyManaged = Boolean(
+    reapplyState?.isRejected && reapplyState.canReapply
+  );
+
+  const isApplied =
+    !isInReapplyCooldown &&
+    !canReapplyManaged &&
+    Boolean(
+      item.isApplied ||
+      item.hasApplied ||
+      (appliedIds instanceof Set && currentId && appliedIds.has(currentId))
+    );
   const isExpired = isDeadlineExpired(item);
 
   // Formatted Displays
@@ -458,7 +486,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-row sm:flex-col items-center sm:items-stretch gap-2 w-full sm:w-40 shrink-0 mt-2 sm:mt-0">
+          <div className="flex flex-row sm:flex-col items-center sm:items-stretch gap-2 w-full sm:w-44 shrink-0 mt-2 sm:mt-0">
             {isExpired ? (
               <button
                 disabled
@@ -467,6 +495,30 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               >
                 Closed
               </button>
+            ) : isInReapplyCooldown ? (
+              <button
+                disabled
+                type="button"
+                title={formatReapplyCooldownLabel(reapplyState)}
+                className="flex-1 sm:w-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center text-center cursor-not-allowed shadow-2xs"
+              >
+                Re-apply in {reapplyState.daysRemaining}d
+              </button>
+            ) : canReapplyManaged ? (
+              <Link
+                to={applyPath}
+                state={{
+                  selectedSlug: item.slug || item._id || item.id,
+                  jobData: item,
+                  internshipData: item,
+                  isReapply: true,
+                }}
+                className="flex-1 sm:w-full bg-[#0046BD] hover:bg-[#003796] active:scale-[0.99] text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,70,189,0.25)] hover:shadow-[0_6px_20px_rgba(0,70,189,0.35)] transition-all cursor-pointer border border-blue-400/30"
+              >
+                <Crown className="w-3.5 h-3.5 text-amber-300 fill-amber-300 shrink-0" />
+                <span>Re-Apply</span>
+                <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+              </Link>
             ) : isApplied ? (
               <button
                 disabled

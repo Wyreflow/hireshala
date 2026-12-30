@@ -23,6 +23,11 @@ import {
   formatPrettyDate,
 } from "../../../utils/helper/detailsDataHelper";
 import { isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
+import {
+  evaluatePremiumReapplyState,
+  formatReapplyCooldownLabel,
+  isOpportunityClosedForReapply,
+} from "../../../utils/helper/reapplyCooldown";
 import getApplicationStatus, {
   applyOpportunityStatusToRecord,
   getApplicationOpportunityId,
@@ -192,6 +197,7 @@ const ApplicationDetail = () => {
       isJob,
       isManaged: Boolean(application?.isManaged || isManagedOpportunity(opportunity)),
       opportunity,
+      opportunityId: resolved.opportunityId,
       title: resolved.title,
       companyName: resolved.companyName,
       logo: resolved.logo,
@@ -208,6 +214,20 @@ const ApplicationDetail = () => {
   }, [application, id]);
 
   const statusMeta = resolveCandidateApplicationStatus(application);
+  const reapplyState = useMemo(() => {
+    if (!details.isManaged || !application || statusMeta.isOpportunityUnavailable) {
+      return null;
+    }
+    return evaluatePremiumReapplyState(application);
+  }, [application, details.isManaged, statusMeta.isOpportunityUnavailable]);
+  const isClosedForReapply = useMemo(() => {
+    if (!reapplyState?.isRejected) return false;
+    return isOpportunityClosedForReapply(application, details.opportunity);
+  }, [application, details.opportunity, reapplyState]);
+  const reapplyPath = useMemo(() => {
+    if (!details.opportunityId) return "";
+    return `/student/premium-opportunities/${details.isJob ? "job" : "internship"}/apply/${details.opportunityId}`;
+  }, [details.isJob, details.opportunityId]);
 
   if (isLoading) {
     return (
@@ -277,8 +297,43 @@ const ApplicationDetail = () => {
                   This {details.isJob ? "job" : "internship"} post has been deleted and is no longer active.
                 </p>
               )}
+              {reapplyState?.isRejected && !statusMeta.isOpportunityUnavailable && (
+                isClosedForReapply ? (
+                  <p
+                    data-testid="reapply-closed-banner"
+                    className="mt-3 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 font-hanken text-xs font-medium text-slate-600"
+                  >
+                    This Premium Opportunity is closed or expired and is no longer accepting re-applications.
+                  </p>
+                ) : reapplyState.inCooldown ? (
+                  <p
+                    data-testid="reapply-cooldown-banner"
+                    className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 font-hanken text-xs font-medium text-amber-900"
+                  >
+                    {formatReapplyCooldownLabel(reapplyState)}
+                  </p>
+                ) : null
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {reapplyState?.canReapply && !isClosedForReapply && !statusMeta.isOpportunityUnavailable && reapplyPath && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(reapplyPath, {
+                      state: {
+                        isReapply: true,
+                        selectedSlug: details.opportunityId,
+                        jobData: details.opportunity,
+                        internshipData: details.opportunity,
+                      },
+                    })
+                  }
+                  className="rounded-lg bg-[#0046BD] px-3.5 py-1.5 font-hanken text-xs font-semibold text-white shadow-xs transition hover:bg-[#003796] cursor-pointer"
+                >
+                  Re-Apply
+                </button>
+              )}
               {details.isManaged && (
                 <span className="rounded-lg bg-amber-50 px-3 py-1.5 font-hanken text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
                   Premium Opportunity
