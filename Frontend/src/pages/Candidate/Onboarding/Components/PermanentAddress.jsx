@@ -1,5 +1,5 @@
 import CustomSelect from "./CustomSelect";
-import { INDIAN_STATES } from "../constants/onboarding";
+import { ADDRESS_LINE_MAX_LENGTH, INDIAN_STATES } from "../constants/onboarding";
 
 // Matches the CustomSelect trigger height/text so State, City and Pin Code
 // line up. mt-1 mirrors the spacing CustomSelect puts under its label.
@@ -93,14 +93,13 @@ function PermanentAddress({ formData, errors, onChange }) {
         </label>
 
         <div className="relative mt-1">
-          {/* Taller on phones: 50 characters wrap to 3–4 lines at this width,
-              and pb-7 keeps the last line clear of the character counter. */}
+          {/* Taller on phones so the address stays readable above its character counter. */}
           <textarea
             id="permanentAddress"
             name="permanentAddress"
             value={formData.permanentAddress}
             onChange={onChange}
-            maxLength={50}
+            maxLength={ADDRESS_LINE_MAX_LENGTH}
             rows={2}
             placeholder="Enter your permanent address"
             className="w-full h-[86px] md:h-[62px] resize-none rounded-xl border border-[#C3CADB]
@@ -108,8 +107,12 @@ function PermanentAddress({ formData, errors, onChange }) {
                        focus:outline-none focus:border-[#012C95]"
             disabled={formData.sameAsCurrent}
           />
-          <span className="absolute bottom-2 right-3 text-[12px] text-[#7A7F8E]">
-            {formData.permanentAddress.length}/50
+          <span
+            role="status"
+            aria-live="polite"
+            className="absolute bottom-2 right-3 text-[12px] text-[#7A7F8E]"
+          >
+            {formData.permanentAddress.length}/{ADDRESS_LINE_MAX_LENGTH}
           </span>
         </div>
         {errors.permanentAddress && <p className="text-red-500 text-sm mt-1">{errors.permanentAddress}</p>}

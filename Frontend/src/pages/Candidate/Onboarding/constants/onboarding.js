@@ -3,6 +3,8 @@ export { INDIAN_STATES } from "../../../../constants/indianStates";
 
 export const GENDERS = ["Male", "Female", "Other"];
 
+export const ADDRESS_LINE_MAX_LENGTH = 150;
+
 export const PERCENTAGE_RANGES = ["Below 60%", "Above 60%"];
 
 // ================= DEGREES =================

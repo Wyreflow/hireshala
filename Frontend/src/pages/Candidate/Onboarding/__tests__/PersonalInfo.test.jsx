@@ -352,6 +352,82 @@ describe("PersonalInfo address pincode matching", () => {
     });
   });
 
+  it("accepts 150 characters in both address fields and shows their counters", async () => {
+    render(
+      <MemoryRouter>
+        <PersonalInfo />
+      </MemoryRouter>
+    );
+
+    const [currentAddress, permanentAddress] = await screen.findAllByLabelText(
+      /Full Address/i,
+      { selector: "textarea" },
+    );
+    const exactLimit = "A".repeat(150);
+
+    expect(currentAddress).toHaveAttribute("maxLength", "150");
+    expect(permanentAddress).toHaveAttribute("maxLength", "150");
+
+    fireEvent.change(currentAddress, { target: { value: exactLimit } });
+    fireEvent.change(permanentAddress, { target: { value: exactLimit } });
+
+    expect(currentAddress).toHaveValue(exactLimit);
+    expect(permanentAddress).toHaveValue(exactLimit);
+    expect(screen.getAllByText("150/150")).toHaveLength(2);
+  });
+
+  it("clamps both address fields to 150 characters and mirrors the capped current address", async () => {
+    render(
+      <MemoryRouter>
+        <PersonalInfo />
+      </MemoryRouter>
+    );
+
+    const [currentAddress, permanentAddress] = await screen.findAllByLabelText(
+      /Full Address/i,
+      { selector: "textarea" },
+    );
+    const sameCheckbox = screen.getByLabelText("Same as Current Address");
+    const overLimit = "B".repeat(151);
+
+    fireEvent.change(currentAddress, { target: { value: overLimit } });
+    fireEvent.change(permanentAddress, { target: { value: overLimit } });
+
+    expect(currentAddress).toHaveValue("B".repeat(150));
+    expect(permanentAddress).toHaveValue("B".repeat(150));
+    expect(screen.getAllByText("150/150")).toHaveLength(2);
+
+    fireEvent.click(sameCheckbox);
+    expect(sameCheckbox).toBeChecked();
+    expect(currentAddress).toHaveValue("B".repeat(150));
+    expect(permanentAddress).toHaveValue("B".repeat(150));
+    expect(permanentAddress).toBeDisabled();
+  });
+
+  it("mirrors the clamped Current Address when Same as Current Address is enabled", async () => {
+    render(
+      <MemoryRouter>
+        <PersonalInfo />
+      </MemoryRouter>
+    );
+
+    const [currentAddress, permanentAddress] = await screen.findAllByLabelText(
+      /Full Address/i,
+      { selector: "textarea" },
+    );
+    const sameCheckbox = screen.getByLabelText("Same as Current Address");
+    const overLimit = "C".repeat(151);
+
+    fireEvent.click(sameCheckbox);
+    expect(sameCheckbox).toBeChecked();
+
+    fireEvent.change(currentAddress, { target: { value: overLimit } });
+
+    expect(currentAddress).toHaveValue("C".repeat(150));
+    expect(permanentAddress).toHaveValue("C".repeat(150));
+    expect(screen.getAllByText("150/150")).toHaveLength(2);
+  });
+
   it("accepts 462021 for Madhya Pradesh / BHOPAL in both Current and Permanent Address when lookup is unverified and keeps PIN as string", async () => {
     mockLookupPincode.mockImplementation(async (pin) => {
       if (pin === "462021") {

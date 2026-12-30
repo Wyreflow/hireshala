@@ -11,6 +11,7 @@ import CandidateUpdateEmailModal from "../../../auth/UpdateEmail/CandidateUpdate
 import { updateCandidatePersonal } from "../../../../services/candidate/candidateServices.js";
 import { formDataStorage } from "../../../../utils/helper/storageHelper";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
+import { ADDRESS_LINE_MAX_LENGTH } from "../constants/onboarding";
 import {
   INDIAN_PIN_REGEX,
   lookupIndianPincode,
@@ -381,13 +382,18 @@ function PersonalInfo() {
 
   // "Same as Current Address" — copies all four fields across
   const handleSameAsCurrentChange = (checked) => {
+    const currentAddress = String(formData.currentAddress || "").slice(
+      0,
+      ADDRESS_LINE_MAX_LENGTH,
+    );
     const updated = {
       ...formData,
       sameAsCurrent: checked,
+      currentAddress: checked ? currentAddress : formData.currentAddress,
       permanentState: checked ? formData.currentState : "",
       permanentCity: checked ? formData.currentCity : "",
       permanentPin: checked ? formData.currentPin : "",
-      permanentAddress: checked ? formData.currentAddress : "",
+      permanentAddress: checked ? currentAddress : "",
     };
     latestFormDataRef.current = updated;
     setFormData(updated);
@@ -407,14 +413,21 @@ function PersonalInfo() {
 
   // Everything else — plain text, selects and checkboxes
   const handleGenericChange = (name, value, type, checked) => {
+    const isAddressField = name === "currentAddress" || name === "permanentAddress";
+    const nextValue =
+      isAddressField && type !== "checkbox"
+        ? value.slice(0, ADDRESS_LINE_MAX_LENGTH)
+        : type === "checkbox"
+          ? checked
+          : value;
     const updated = {
       ...formData,
-      [name]: type === "checkbox" ? checked : value,
+      [name]: nextValue,
     };
     if (formData.sameAsCurrent) {
       if (name === "currentState") updated.permanentState = value;
       if (name === "currentCity") updated.permanentCity = value;
-      if (name === "currentAddress") updated.permanentAddress = value;
+      if (name === "currentAddress") updated.permanentAddress = nextValue;
     }
     latestFormDataRef.current = updated;
     setFormData(updated);
@@ -491,7 +504,11 @@ function PersonalInfo() {
     assign("currentPin", validatePin(formData.currentPin, formData.currentState));
     assign(
       "currentAddress",
-      formData.currentAddress.trim() ? "" : "Current Address is required",
+      !formData.currentAddress.trim()
+        ? "Current Address is required"
+        : formData.currentAddress.length > ADDRESS_LINE_MAX_LENGTH
+          ? `Current Address cannot exceed ${ADDRESS_LINE_MAX_LENGTH} characters`
+          : "",
     );
 
     assign(
@@ -502,7 +519,11 @@ function PersonalInfo() {
     assign("permanentPin", validatePin(formData.permanentPin, formData.permanentState));
     assign(
       "permanentAddress",
-      formData.permanentAddress.trim() ? "" : "Permanent Address is required",
+      !formData.permanentAddress.trim()
+        ? "Permanent Address is required"
+        : formData.permanentAddress.length > ADDRESS_LINE_MAX_LENGTH
+          ? `Permanent Address cannot exceed ${ADDRESS_LINE_MAX_LENGTH} characters`
+          : "",
     );
 
     setErrors(newErrors);
