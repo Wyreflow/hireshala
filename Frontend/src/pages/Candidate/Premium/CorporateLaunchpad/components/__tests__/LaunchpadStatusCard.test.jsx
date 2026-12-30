@@ -90,7 +90,7 @@ describe("LaunchpadStatusCard", () => {
 
     renderCard();
 
-    expect(await screen.findByText("Your registration is with our team")).toBeInTheDocument();
+    expect(await screen.findByText("Enrollment progress tracker")).toBeInTheDocument();
     expect(screen.getByText("1 of 4 steps done")).toBeInTheDocument();
     expect(screen.getByText("In progress")).toBeInTheDocument();
   });
