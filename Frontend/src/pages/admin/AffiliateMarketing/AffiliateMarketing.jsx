@@ -6,7 +6,7 @@ import {
   recordAdminAffiliateTransfer,
   updateAdminAffiliateVoucher,
 } from "../../../services/admin/coupon-management";
-import PartnerVoucherPage from "../BrokerVoucher/PartnerVoucherPage";
+import { PartnerVoucherPage } from "../BrokerVoucher/BrokerVoucher";
 import { AFFILIATE_PARTNER_CONFIG } from "../BrokerVoucher/utils/brokerVoucherHelpers";
 
 export default function AffiliateMarketing() {
