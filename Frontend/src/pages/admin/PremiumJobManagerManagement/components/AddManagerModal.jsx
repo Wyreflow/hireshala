@@ -5,6 +5,22 @@ import {
   isAllowedExpiryPaste,
 } from "../../../../utils/helper/validation";
 
+const getTomorrow = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+};
+
+const validateExpiry = (value) => {
+  const check = validateManagerExpiryDate(value);
+  if (check.valid && value && value < getTomorrow()) {
+    return { valid: false, message: "Expiry date must be a future date." };
+  }
+  return check;
+};
+
 export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
   const [formData, setFormData] = useState({
     name: "",
@@ -60,7 +76,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
     }
 
     if (formData.expiryDate) {
-      const expiryCheck = validateManagerExpiryDate(formData.expiryDate);
+      const expiryCheck = validateExpiry(formData.expiryDate);
       if (!expiryCheck.valid) {
         setExpiryError(expiryCheck.message);
         setError(expiryCheck.message);
@@ -298,7 +314,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                   ref={expiryInputRef}
                   id="add-mgr-expiry"
                   type="date"
-                  min="1900-01-01"
+                  min={getTomorrow()}
                   max="9999-12-31"
                   disabled={isSubmitting}
                   aria-invalid={expiryError ? "true" : "false"}
@@ -329,7 +345,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                     const badInput = Boolean(e.target.validity?.badInput);
                     setFormData((prev) => ({ ...prev, expiryDate: nextVal }));
                     if (nextVal) {
-                      const check = validateManagerExpiryDate(nextVal);
+                      const check = validateExpiry(nextVal);
                       setExpiryError(check.valid ? "" : check.message);
                     } else if (!badInput) {
                       setExpiryError("");
@@ -342,7 +358,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                         "Please enter a complete expiry date with a 4-digit year."
                       );
                     } else if (formData.expiryDate) {
-                      const check = validateManagerExpiryDate(formData.expiryDate);
+                      const check = validateExpiry(formData.expiryDate);
                       setExpiryError(check.valid ? "" : check.message);
                     } else {
                       setExpiryError("");
