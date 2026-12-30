@@ -51,7 +51,7 @@ export default function CouponCandidatesModal({ isOpen, onClose, voucher }) {
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-10 px-4 text-center text-xs text-slate-400">
           {candidates.length === 0
-            ? "No candidates have redeemed this coupon or voucher yet."
+            ? "No candidates have redeemed this discount coupon yet."
             : "No matching candidates found."}
         </div>
       ) : (

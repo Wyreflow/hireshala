@@ -25,9 +25,9 @@ export default function CouponViewModal({
       : Math.max(0, Number(voucher.usageLimit || 0) - Number(voucher.usedCount || 0));
 
   const details = [
-    ["Voucher / Coupon Name", voucher.name],
+    ["Discount Coupon Name", voucher.name],
     ["Code", voucher.code],
-    ["Type", voucher.voucherType || "Discount Voucher"],
+    ["Type", voucher.voucherType === "Coupon" ? "Coupon" : "Discount Coupon"],
     ["Discount Type", voucher.discountType],
     ["Discount Value", formatCouponDiscount(voucher)],
     ["Applicable Program", voucher.applicableProgram],
@@ -63,7 +63,7 @@ export default function CouponViewModal({
       isOpen={isOpen}
       onClose={onClose}
       icon={TicketPercent}
-      title="Coupon & Voucher Details"
+      title="Discount Coupon Details"
       subtitle={`${voucher.voucherId || ""} • ${voucher.code}`}
       maxWidth="max-w-2xl"
       footer={
@@ -81,7 +81,7 @@ export default function CouponViewModal({
               onClick={() => onEdit?.(voucher)}
               className="h-9 px-4 rounded-xl bg-[#005DF6] hover:bg-[#0048C0] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
             >
-              Edit Voucher
+              Edit Discount Coupon
             </button>
           )}
         </>

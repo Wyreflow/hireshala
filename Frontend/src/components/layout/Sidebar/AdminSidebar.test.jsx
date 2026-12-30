@@ -32,7 +32,7 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.getByText("Student Accounts")).toBeInTheDocument();
     expect(screen.getByText("Payment Management")).toBeInTheDocument();
     expect(screen.getByText("Coupon Management")).toBeInTheDocument();
-    expect(screen.getByText("Coupon & Voucher")).toBeInTheDocument();
+    expect(screen.getByText("Discount Coupon")).toBeInTheDocument();
     expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
     expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
@@ -121,7 +121,7 @@ describe("AdminSidebar sub-admin visibility", () => {
     renderSidebar();
 
     expect(screen.getByText("Coupon Management")).toBeInTheDocument();
-    expect(screen.getByText("Coupon & Voucher")).toBeInTheDocument();
+    expect(screen.getByText("Discount Coupon")).toBeInTheDocument();
     expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
     expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
