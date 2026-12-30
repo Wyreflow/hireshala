@@ -1156,6 +1156,9 @@ describe("StudentAccounts - Total Experience integrated filter", () => {
       "1+ yrs",
       "2-3 yrs",
       "3+ yrs",
+      "3-5 yrs",
+      "5-10 yrs",
+      "10+ yrs",
     ];
     const renderedOptions = Array.from(document.querySelectorAll('button:not([aria-haspopup="listbox"])'))
       .map((btn) => btn.textContent?.trim())
