@@ -2247,10 +2247,10 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
       (stage) => stage.$match && Array.isArray(stage.$match.$and)
     );
     const oneToTwoCond = oneToTwoMatch.$match.$and.find((cond) => cond.computedTotalExp);
-    for (const valid of ["1-2 yrs", "1–2 Years", "1-2 Years", "1–2 yrs", "1 to 2 years", "1 year", "1.5 years"]) {
+    for (const valid of ["1-2 yrs", "1–2 Years", "1-2 Years", "1–2 yrs", "1 to 2 years", "1 year", "1.5 years", "18 months"]) {
       assert.ok(oneToTwoCond.computedTotalExp.$regex.test(valid), `Expected 1-2 yrs to match "${valid}"`);
     }
-    for (const invalid of ["0-1 yrs", "0–1 Years", "2-3 yrs", "2–3 Years", "10+ Years", "1+ yrs", "Fresher", "College student"]) {
+    for (const invalid of ["0-1 yrs", "0–1 Years", "6 months", "2-3 yrs", "2–3 Years", "10+ Years", "1+ yrs", "Fresher", "College student"]) {
       assert.strictEqual(oneToTwoCond.computedTotalExp.$regex.test(invalid), false, `Expected 1-2 yrs NOT to match "${invalid}"`);
     }
 
@@ -2299,6 +2299,7 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
     const zeroToOneCond = zeroToOneMatch.$match.$and.find((cond) => cond.computedTotalExp);
     assert.ok(zeroToOneCond.computedTotalExp.$regex.test("0-1 yrs"));
     assert.ok(zeroToOneCond.computedTotalExp.$regex.test("0–1 Years"));
+    assert.ok(zeroToOneCond.computedTotalExp.$regex.test("6 months"));
     assert.strictEqual(zeroToOneCond.computedTotalExp.$regex.test("1–2 Years"), false);
     assert.strictEqual(zeroToOneCond.computedTotalExp.$regex.test("Fresher"), false);
 
