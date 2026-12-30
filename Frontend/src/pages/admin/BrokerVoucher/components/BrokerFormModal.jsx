@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Handshake, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { AdminModal, AdminSelect } from "../../../../components/admin/common";
 import {
-  BROKER_VOUCHER_TYPE_OPTIONS,
+  BROKER_PARTNER_CONFIG,
   DISCOUNT_TYPE_OPTIONS,
   PROGRAM_OPTIONS,
-  buildBrokerPayloadFromRecord,
-  generateBrokerVoucherCode,
+  buildPartnerPayloadFromRecord,
+  generatePartnerVoucherCode,
   getLocalDateToday,
 } from "../utils/brokerVoucherHelpers";
 import {
@@ -20,8 +20,8 @@ import {
   FIELD_LABEL_CLS,
 } from "./BrokerFormPrimitives";
 
-const MIN_TEXT_RULES = [
-  ["name", 2, "Enter broker name (minimum 2 characters)."],
+const buildMinTextRules = (partnerLower) => [
+  ["name", 2, `Enter ${partnerLower} name (minimum 2 characters).`],
   ["voucherName", 2, "Enter voucher name (minimum 2 characters)."],
   ["accountHolder", 2, "Enter bank account holder name."],
   ["bankName", 2, "Enter bank name."],
@@ -30,7 +30,7 @@ const MIN_TEXT_RULES = [
   ["branch", 2, "Enter bank branch name."],
 ];
 
-const buildInitialForm = (editingBroker) => {
+const buildInitialForm = (editingBroker, defaultVoucherType) => {
   if (!editingBroker) {
     return {
       name: "",
@@ -40,7 +40,7 @@ const buildInitialForm = (editingBroker) => {
       instagram: "",
       linkedin: "",
       address: "",
-      voucherType: "Broker Voucher",
+      voucherType: defaultVoucherType,
       voucherName: "",
       code: "",
       applicableProgram: "Both Programs",
@@ -64,7 +64,7 @@ const buildInitialForm = (editingBroker) => {
   }
   return {
     ...editingBroker,
-    voucherType: editingBroker.voucherType || "Broker Voucher",
+    voucherType: editingBroker.voucherType || defaultVoucherType,
     applicableProgram: editingBroker.applicableProgram || "Both Programs",
     usageType: editingBroker.usageType || "Unlimited",
     usageLimit:
@@ -105,9 +105,14 @@ function BrokerFormModalContent({
   editingBroker = null,
   existingCodes = [],
   isSubmitting = false,
+  partnerConfig = BROKER_PARTNER_CONFIG,
 }) {
   const isEdit = Boolean(editingBroker);
-  const [form, setForm] = useState(() => buildInitialForm(editingBroker));
+  const { idPrefix, voucherType, partnerLower } = partnerConfig;
+  const formId = `${idPrefix}-voucher-form`;
+  const [form, setForm] = useState(() =>
+    buildInitialForm(editingBroker, voucherType)
+  );
   const [errors, setErrors] = useState({});
   const todayStr = getLocalDateToday();
 
@@ -118,7 +123,7 @@ function BrokerFormModalContent({
 
   const validate = () => {
     const next = {};
-    MIN_TEXT_RULES.forEach(([key, minLen, msg]) => {
+    buildMinTextRules(partnerLower).forEach(([key, minLen, msg]) => {
       if (String(form[key] || "").trim().length < minLen) next[key] = msg;
     });
 
@@ -141,13 +146,13 @@ function BrokerFormModalContent({
             String(editingBroker.code).toUpperCase() !== normalizedCode)
       )
     ) {
-      next.code = "Broker voucher code already exists.";
+      next.code = partnerConfig.codeExistsError;
     }
 
     const commErr = validatePercentageOrPositive(
       form.commissionValue,
       form.commissionType,
-      "broker commission"
+      `${partnerLower} commission`
     );
     if (commErr) next.commissionValue = commErr;
 
@@ -191,16 +196,16 @@ function BrokerFormModalContent({
   const handleSubmit = async (e) => {
     e?.preventDefault();
     if (isSubmitting || !validate()) return;
-    await onSubmit?.(buildBrokerPayloadFromRecord(form));
+    await onSubmit?.(buildPartnerPayloadFromRecord(form, {}, voucherType));
   };
 
   return (
     <AdminModal
       isOpen
       onClose={onClose}
-      icon={Handshake}
-      title={isEdit ? "Edit Broker Voucher" : "Create Broker Voucher"}
-      subtitle="Add broker details, referral voucher code, commission, and payout bank details."
+      icon={partnerConfig.icon}
+      title={isEdit ? partnerConfig.formEditTitle : partnerConfig.formCreateTitle}
+      subtitle={partnerConfig.formSubtitle}
       maxWidth="max-w-3xl"
       footer={
         <>
@@ -214,7 +219,7 @@ function BrokerFormModalContent({
           </button>
           <button
             type="submit"
-            form="broker-voucher-form"
+            form={formId}
             disabled={isSubmitting}
             className="h-9 px-5 rounded-xl bg-[#005DF6] hover:bg-[#0048C0] text-white text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-60"
           >
@@ -224,46 +229,44 @@ function BrokerFormModalContent({
                 : "Creating..."
               : isEdit
                 ? "Save Changes"
-                : "Create Broker Voucher"}
+                : partnerConfig.createButtonLabel}
           </button>
         </>
       }
     >
       <form
-        id="broker-voucher-form"
+        id={formId}
         onSubmit={handleSubmit}
         noValidate
         className="space-y-5"
       >
-        <BrokerNotice>
-          Add broker information and configure the referral voucher, commission, and optional additional student discount.
-        </BrokerNotice>
+        <BrokerNotice>{partnerConfig.formNotice}</BrokerNotice>
 
         <div>
-          <BrokerSectionHeading title="01. Broker Information" />
+          <BrokerSectionHeading title={partnerConfig.section1Title} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <BrokerFormField
-              id="broker-name"
-              label="Broker Name"
+              id={`${idPrefix}-name`}
+              label={partnerConfig.nameColumnLabel}
               required
               type="text"
               value={form.name}
               onChange={(e) => setField("name", e.target.value)}
-              placeholder="Enter broker name"
+              placeholder={`Enter ${partnerLower} name`}
               error={errors.name}
             />
             <BrokerFormField
-              id="broker-email"
+              id={`${idPrefix}-email`}
               label="Email ID"
               required
               type="email"
               value={form.email}
               onChange={(e) => setField("email", e.target.value)}
-              placeholder="broker@email.com"
+              placeholder={partnerConfig.emailPlaceholder}
               error={errors.email}
             />
             <BrokerFormField
-              id="broker-mobile"
+              id={`${idPrefix}-mobile`}
               label="Mobile Number"
               required
               type="tel"
@@ -273,7 +276,7 @@ function BrokerFormModalContent({
               error={errors.mobile}
             />
             <BrokerFormField
-              id="broker-whatsapp"
+              id={`${idPrefix}-whatsapp`}
               label="WhatsApp Number"
               type="tel"
               value={form.whatsapp}
@@ -281,7 +284,7 @@ function BrokerFormModalContent({
               placeholder="WhatsApp number"
             />
             <BrokerFormField
-              id="broker-instagram"
+              id={`${idPrefix}-instagram`}
               label="Instagram URL"
               type="url"
               value={form.instagram}
@@ -289,7 +292,7 @@ function BrokerFormModalContent({
               placeholder="https://instagram.com/..."
             />
             <BrokerFormField
-              id="broker-linkedin"
+              id={`${idPrefix}-linkedin`}
               label="LinkedIn URL"
               type="url"
               value={form.linkedin}
@@ -297,62 +300,68 @@ function BrokerFormModalContent({
               placeholder="https://linkedin.com/..."
             />
             <BrokerFormField
-              id="broker-address"
+              id={`${idPrefix}-address`}
               label="Full Address"
               multiline
               fullWidth
               value={form.address}
               onChange={(e) => setField("address", e.target.value)}
-              placeholder="Enter broker address"
+              placeholder={partnerConfig.addressPlaceholder}
             />
           </div>
         </div>
 
         <div>
-          <BrokerSectionHeading title="02. Broker Voucher Details" />
+          <BrokerSectionHeading title={partnerConfig.section2Title} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="broker-voucher-type" className={FIELD_LABEL_CLS}>
+              <label htmlFor={`${idPrefix}-voucher-type`} className={FIELD_LABEL_CLS}>
                 Voucher Type <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
-                id="broker-voucher-type"
+                id={`${idPrefix}-voucher-type`}
                 ariaLabel="Voucher Type"
                 value={form.voucherType}
                 onChange={(val) => setField("voucherType", val)}
-                options={BROKER_VOUCHER_TYPE_OPTIONS}
+                options={partnerConfig.voucherTypeOptions}
                 className="h-10 rounded-xl"
               />
             </div>
 
             <BrokerFormField
-              id="broker-voucher-name"
+              id={`${idPrefix}-voucher-name`}
               label="Voucher Name"
               required
               type="text"
               value={form.voucherName}
               onChange={(e) => setField("voucherName", e.target.value)}
-              placeholder="e.g. Partner Referral 2027"
+              placeholder={partnerConfig.voucherNamePlaceholder}
               error={errors.voucherName}
             />
 
             <div className="sm:col-span-2">
-              <label htmlFor="broker-code" className={FIELD_LABEL_CLS}>
-                Broker Voucher Code <span className="text-rose-500">*</span>
+              <label htmlFor={`${idPrefix}-code`} className={FIELD_LABEL_CLS}>
+                {partnerConfig.codeLabel} <span className="text-rose-500">*</span>
               </label>
               <div className="flex items-center gap-2">
                 <input
-                  id="broker-code"
+                  id={`${idPrefix}-code`}
                   type="text"
                   value={form.code}
                   onChange={(e) => setField("code", e.target.value.toUpperCase())}
-                  placeholder="Enter unique broker code"
+                  placeholder={partnerConfig.codePlaceholder}
                   className={`${FIELD_INPUT_CLS} font-mono uppercase`}
                 />
                 <button
                   type="button"
                   onClick={() =>
-                    setField("code", generateBrokerVoucherCode(existingCodes))
+                    setField(
+                      "code",
+                      generatePartnerVoucherCode(
+                        existingCodes,
+                        partnerConfig.codePrefix
+                      )
+                    )
                   }
                   className="h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer"
                 >
@@ -360,18 +369,16 @@ function BrokerFormModalContent({
                   Auto Generate
                 </button>
               </div>
-              <p className={FIELD_HELP_CLS}>
-                This unique code identifies the broker responsible for the referral.
-              </p>
+              <p className={FIELD_HELP_CLS}>{partnerConfig.codeHelpText}</p>
               {errors.code && <p className={FIELD_ERR_CLS}>{errors.code}</p>}
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="broker-program" className={FIELD_LABEL_CLS}>
+              <label htmlFor={`${idPrefix}-program`} className={FIELD_LABEL_CLS}>
                 Applicable Program <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
-                id="broker-program"
+                id={`${idPrefix}-program`}
                 ariaLabel="Applicable Program"
                 value={form.applicableProgram}
                 onChange={(val) => setField("applicableProgram", val)}
@@ -382,7 +389,7 @@ function BrokerFormModalContent({
 
             <BrokerRadioGroup
               label="Target Uses"
-              name="brokerUsageType"
+              name={`${idPrefix}UsageType`}
               value={form.usageType}
               options={[
                 { value: "Unlimited", label: "Unlimited" },
@@ -393,7 +400,7 @@ function BrokerFormModalContent({
 
             {form.usageType === "Limited" && (
               <BrokerFormField
-                id="broker-usage-limit"
+                id={`${idPrefix}-usage-limit`}
                 label="Maximum Number of Uses"
                 required
                 fullWidth
@@ -410,7 +417,7 @@ function BrokerFormModalContent({
 
             <BrokerRadioGroup
               label="Expiry Date"
-              name="brokerExpiryType"
+              name={`${idPrefix}ExpiryType`}
               value={form.expiryType}
               options={[
                 { value: "Lifetime", label: "Lifetime" },
@@ -421,7 +428,7 @@ function BrokerFormModalContent({
 
             {form.expiryType === "Limited" && (
               <BrokerFormField
-                id="broker-expiry-date"
+                id={`${idPrefix}-expiry-date`}
                 label="Voucher Expiry Date"
                 required
                 fullWidth
@@ -437,16 +444,19 @@ function BrokerFormModalContent({
 
         <div>
           <BrokerSectionHeading
-            title="03. Broker Commission"
-            notice="Commission payable to the broker for successful, eligible referrals. This is separate from the student's discount."
+            title={partnerConfig.section3Title}
+            notice={partnerConfig.section3Notice}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="broker-commission-type" className={FIELD_LABEL_CLS}>
+              <label
+                htmlFor={`${idPrefix}-commission-type`}
+                className={FIELD_LABEL_CLS}
+              >
                 Commission Type <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
-                id="broker-commission-type"
+                id={`${idPrefix}-commission-type`}
                 ariaLabel="Commission Type"
                 value={form.commissionType}
                 onChange={(val) => setField("commissionType", val)}
@@ -456,7 +466,7 @@ function BrokerFormModalContent({
             </div>
 
             <BrokerFormField
-              id="broker-commission-value"
+              id={`${idPrefix}-commission-value`}
               label="Commission Value"
               required
               type="number"
@@ -477,7 +487,7 @@ function BrokerFormModalContent({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <BrokerRadioGroup
               label="Give Additional Discount to Student?"
-              name="brokerStudentDiscount"
+              name={`${idPrefix}StudentDiscount`}
               value={form.studentDiscount}
               options={[
                 { value: "Yes", label: "Yes" },
@@ -490,13 +500,13 @@ function BrokerFormModalContent({
               <>
                 <div>
                   <label
-                    htmlFor="broker-student-discount-type"
+                    htmlFor={`${idPrefix}-student-discount-type`}
                     className={FIELD_LABEL_CLS}
                   >
                     Student Discount Type <span className="text-rose-500">*</span>
                   </label>
                   <AdminSelect
-                    id="broker-student-discount-type"
+                    id={`${idPrefix}-student-discount-type`}
                     ariaLabel="Student Discount Type"
                     value={form.studentDiscountType}
                     onChange={(val) => setField("studentDiscountType", val)}
@@ -506,7 +516,7 @@ function BrokerFormModalContent({
                 </div>
 
                 <BrokerFormField
-                  id="broker-student-discount-value"
+                  id={`${idPrefix}-student-discount-value`}
                   label="Student Discount Value"
                   required
                   type="number"
@@ -530,12 +540,12 @@ function BrokerFormModalContent({
 
         <div>
           <BrokerSectionHeading
-            title="05. Broker Bank Details"
+            title={partnerConfig.section5Title}
             notice="Bank information is for authorised admin and finance personnel only. Never expose full bank details on public candidate pages."
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <BrokerFormField
-              id="broker-account-holder"
+              id={`${idPrefix}-account-holder`}
               label="Bank Account Holder Name"
               required
               type="text"
@@ -545,7 +555,7 @@ function BrokerFormModalContent({
               error={errors.accountHolder}
             />
             <BrokerFormField
-              id="broker-bank-name"
+              id={`${idPrefix}-bank-name`}
               label="Bank Name"
               required
               type="text"
@@ -555,7 +565,7 @@ function BrokerFormModalContent({
               error={errors.bankName}
             />
             <BrokerFormField
-              id="broker-account-number"
+              id={`${idPrefix}-account-number`}
               label="Account Number"
               required
               type="text"
@@ -566,7 +576,7 @@ function BrokerFormModalContent({
               error={errors.accountNumber}
             />
             <BrokerFormField
-              id="broker-ifsc"
+              id={`${idPrefix}-ifsc`}
               label="IFSC Code"
               required
               type="text"
@@ -577,7 +587,7 @@ function BrokerFormModalContent({
               error={errors.ifsc}
             />
             <BrokerFormField
-              id="broker-branch"
+              id={`${idPrefix}-branch`}
               label="Bank Branch"
               required
               fullWidth
@@ -594,12 +604,12 @@ function BrokerFormModalContent({
           <BrokerSectionHeading title="06. Account Status & Internal Notes" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="broker-status" className={FIELD_LABEL_CLS}>
-                Broker Voucher Status <span className="text-rose-500">*</span>
+              <label htmlFor={`${idPrefix}-status`} className={FIELD_LABEL_CLS}>
+                {partnerConfig.statusLabel} <span className="text-rose-500">*</span>
               </label>
               <AdminSelect
-                id="broker-status"
-                ariaLabel="Broker Voucher Status"
+                id={`${idPrefix}-status`}
+                ariaLabel={partnerConfig.statusLabel}
                 value={form.status}
                 onChange={(val) => setField("status", val)}
                 options={[
@@ -611,7 +621,7 @@ function BrokerFormModalContent({
             </div>
 
             <BrokerFormField
-              id="broker-note"
+              id={`${idPrefix}-note`}
               label="Internal Notes / Feedback"
               multiline
               value={form.note}
