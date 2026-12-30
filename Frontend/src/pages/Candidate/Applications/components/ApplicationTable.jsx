@@ -4,9 +4,13 @@ import { ArrowUpRight, FileText } from "lucide-react";
 import CompanyLogo from "../../../../features/internships/components/CompanyLogo";
 import { resolveCandidateApplicationStatus } from "../utils/applicationStatus";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
+import usePremiumOpportunityPrice from "../../../../hooks/usePremiumOpportunityPrice";
+import useCooldownClock from "../../../../hooks/useCooldownClock";
 import {
   evaluatePremiumReapplyState,
   formatReapplyCooldownDate,
+  formatReapplyCooldownShortUnit,
+  getCooldownUnlockTimestampMs,
   isOpportunityClosedForReapply,
 } from "../../../../utils/helper/reapplyCooldown";
 
@@ -15,6 +19,7 @@ import {
  */
 const ApplicationTable = ({ applications = [] }) => {
   const navigate = useNavigate();
+  const { reapplyCooldownValue, reapplyCooldownUnit } = usePremiumOpportunityPrice();
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [prevApplications, setPrevApplications] = useState(applications);
@@ -33,6 +38,21 @@ const ApplicationTable = ({ applications = [] }) => {
     const startIndex = (safeCurrentPage - 1) * rowsPerPage;
     return applications.slice(startIndex, startIndex + rowsPerPage);
   }, [applications, safeCurrentPage, rowsPerPage]);
+
+  const cooldownUnlockTargets = useMemo(() => {
+    const config = { value: reapplyCooldownValue, unit: reapplyCooldownUnit };
+    return paginatedApplications
+      .filter((app) => app?.isManaged)
+      .map((app) =>
+        getCooldownUnlockTimestampMs(app?.rawApplication || app, config)
+      )
+      .filter(Boolean);
+  }, [paginatedApplications, reapplyCooldownValue, reapplyCooldownUnit]);
+
+  const nowMs = useCooldownClock(
+    cooldownUnlockTargets,
+    `${reapplyCooldownValue}:${reapplyCooldownUnit}`
+  );
 
   const openApplication = (application) => {
     navigate(`/student/applications/${application?._id || application?.id}`);
@@ -121,7 +141,9 @@ const ApplicationTable = ({ applications = [] }) => {
                         !statusMeta.isOpportunityUnavailable &&
                         (() => {
                           const reapplyState = evaluatePremiumReapplyState(
-                            application?.rawApplication || application
+                            application?.rawApplication || application,
+                            new Date(nowMs),
+                            { value: reapplyCooldownValue, unit: reapplyCooldownUnit }
                           );
                           if (!reapplyState.isRejected) return null;
                           if (isOpportunityClosedForReapply(application)) {
@@ -134,7 +156,7 @@ const ApplicationTable = ({ applications = [] }) => {
                           if (reapplyState.inCooldown) {
                             return (
                               <span className="font-hanken text-[11px] font-medium text-amber-700">
-                                Re-apply in {reapplyState.daysRemaining}d (on{" "}
+                                Re-apply in {formatReapplyCooldownShortUnit(reapplyState)} (on{" "}
                                 {formatReapplyCooldownDate(reapplyState.reapplyAvailableAt)})
                               </span>
                             );

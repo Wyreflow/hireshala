@@ -7,7 +7,13 @@ import { X, ArrowRight, Loader2, Crown, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { loadRazorpay, dismissRazorpayCheckout, shouldUseApprovalBypass } from "../../../utils/helper/loadRazorpay";
 import usePremiumOpportunityPrice, { formatRupees } from "../../../hooks/usePremiumOpportunityPrice";
-import { formatReapplyCooldownLabel } from "../../../utils/helper/reapplyCooldown";
+import useCooldownClock from "../../../hooks/useCooldownClock";
+import {
+  formatReapplyCooldownLabel,
+  formatReapplyCooldownShortUnit,
+  getLiveQuoteCooldownState,
+  toValidDate,
+} from "../../../utils/helper/reapplyCooldown";
 import { usePurchaseProfileGate } from "../../../hooks/usePurchaseProfileGate";
 import {
   getPremiumOpportunityQuote,
@@ -85,22 +91,40 @@ export default function PremiumApplyModal({
     };
   }, [isOpen, opportunityId, opportunityType, quoteAttempt]);
 
+  const quoteUnlockAtMs =
+    isOpen && quote?.inCooldown
+      ? toValidDate(quote.reapplyAvailableAt)?.getTime() || null
+      : null;
+  const nowMs = useCooldownClock(quoteUnlockAtMs);
+
+  useEffect(() => {
+    if (!isOpen || !quote?.inCooldown || !quoteUnlockAtMs) return undefined;
+    const delayMs = quoteUnlockAtMs - Date.now();
+    if (delayMs <= 0 || delayMs > 24 * 60 * 60 * 1000) return undefined;
+    const timerId = window.setTimeout(() => {
+      setQuoteAttempt((attempt) => attempt + 1);
+    }, delayMs + 200);
+    return () => window.clearTimeout(timerId);
+  }, [isOpen, quote?.inCooldown, quoteUnlockAtMs]);
+
   if (!isOpen) return null;
+
+  const liveQuote = getLiveQuoteCooldownState(quote, nowMs);
 
   // The server's quote is the fee that will be charged. Until it arrives, show the fee the
   // admin has set; if neither is known, show nothing instead of a made-up number.
-  const amount = quote?.amount != null ? Number(quote.amount) : livePrice;
+  const amount = liveQuote?.amount != null ? Number(liveQuote.amount) : livePrice;
   const formattedAmount = amount === null ? "—" : formatRupees(amount);
-  const alreadyPaid = quote?.alreadyPaid;
-  const alreadyApplied = quote?.alreadyApplied;
-  const inCooldown = Boolean(quote?.inCooldown);
-  const canReapply = Boolean(quote?.canReapply);
+  const alreadyPaid = liveQuote?.alreadyPaid;
+  const alreadyApplied = liveQuote?.alreadyApplied;
+  const inCooldown = Boolean(liveQuote?.inCooldown);
+  const canReapply = Boolean(liveQuote?.canReapply);
 
   const handlePayment = async ({ forceNewOrder = false } = {}) => {
     if (isSubmitting || isCheckingProfile || !opportunityId) return;
 
     if (inCooldown) {
-      toast.error(formatReapplyCooldownLabel(quote));
+      toast.error(formatReapplyCooldownLabel(liveQuote));
       return;
     }
 
@@ -276,9 +300,9 @@ export default function PremiumApplyModal({
     if (inCooldown) {
       return (
         <div className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed font-medium">
-          <p className="font-semibold">{formatReapplyCooldownLabel(quote)}</p>
+          <p className="font-semibold">{formatReapplyCooldownLabel(liveQuote)}</p>
           <p className="mt-0.5 text-[11px] text-amber-800">
-            Re-application and fee payment are locked until the 15-day cooldown ends.
+            Re-application and fee payment are locked until the cooldown period ends.
           </p>
         </div>
       );
@@ -286,7 +310,7 @@ export default function PremiumApplyModal({
     if (canReapply && !alreadyPaid) {
       return (
         <div className="mt-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed font-medium">
-          Your 15-day cooldown is complete. Pay the application fee below to submit a fresh re-application.
+          Your cooldown is complete. Pay the application fee below to submit a fresh re-application.
         </div>
       );
     }
@@ -359,7 +383,7 @@ export default function PremiumApplyModal({
       );
     }
     if (inCooldown) {
-      return <span>Re-Apply Locked ({quote?.daysRemaining || 15}d left)</span>;
+      return <span>Re-Apply Locked ({formatReapplyCooldownShortUnit(liveQuote)} left)</span>;
     }
     if (alreadyApplied) {
       return <span>View Application Status</span>;

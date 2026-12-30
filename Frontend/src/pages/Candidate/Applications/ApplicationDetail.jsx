@@ -23,9 +23,12 @@ import {
   formatPrettyDate,
 } from "../../../utils/helper/detailsDataHelper";
 import { isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
+import usePremiumOpportunityPrice from "../../../hooks/usePremiumOpportunityPrice";
+import useCooldownClock from "../../../hooks/useCooldownClock";
 import {
   evaluatePremiumReapplyState,
   formatReapplyCooldownLabel,
+  getCooldownUnlockTimestampMs,
   isOpportunityClosedForReapply,
 } from "../../../utils/helper/reapplyCooldown";
 import getApplicationStatus, {
@@ -214,12 +217,42 @@ const ApplicationDetail = () => {
   }, [application, id]);
 
   const statusMeta = resolveCandidateApplicationStatus(application);
+  const { reapplyCooldownValue, reapplyCooldownUnit } = usePremiumOpportunityPrice();
+  const reapplyUnlockMs = useMemo(() => {
+    if (!details.isManaged || !application || statusMeta.isOpportunityUnavailable) {
+      return null;
+    }
+    return getCooldownUnlockTimestampMs(application, {
+      value: reapplyCooldownValue,
+      unit: reapplyCooldownUnit,
+    });
+  }, [
+    application,
+    details.isManaged,
+    statusMeta.isOpportunityUnavailable,
+    reapplyCooldownValue,
+    reapplyCooldownUnit,
+  ]);
+  const nowMs = useCooldownClock(
+    reapplyUnlockMs,
+    `${reapplyCooldownValue}:${reapplyCooldownUnit}`
+  );
   const reapplyState = useMemo(() => {
     if (!details.isManaged || !application || statusMeta.isOpportunityUnavailable) {
       return null;
     }
-    return evaluatePremiumReapplyState(application);
-  }, [application, details.isManaged, statusMeta.isOpportunityUnavailable]);
+    return evaluatePremiumReapplyState(application, new Date(nowMs), {
+      value: reapplyCooldownValue,
+      unit: reapplyCooldownUnit,
+    });
+  }, [
+    application,
+    details.isManaged,
+    statusMeta.isOpportunityUnavailable,
+    nowMs,
+    reapplyCooldownValue,
+    reapplyCooldownUnit,
+  ]);
   const isClosedForReapply = useMemo(() => {
     if (!reapplyState?.isRejected) return false;
     return isOpportunityClosedForReapply(application, details.opportunity);

@@ -50,6 +50,20 @@ export const SECTION_FIELD_CONFIG = {
   ],
   premiumOpportunities: [
     { key: "feePerApplication", label: "Fee per application", type: "currency", prefix: "₹" },
+    {
+      key: "reapplyCooldownValue",
+      label: "Re-apply cooldown",
+      type: "number",
+      min: 0,
+      placeholder: "15",
+      helpText: "Wait time after rejection before a candidate can re-apply (0 = immediate).",
+    },
+    {
+      key: "reapplyCooldownUnit",
+      label: "Cooldown unit",
+      type: "select",
+      options: ["Days", "Hours", "Minutes"],
+    },
     { key: "description", label: "Opportunity description", type: "textarea", fullWidth: true, helpText: "Description shown on homepage & candidate opportunity cards." },
   ],
 };
@@ -204,6 +218,8 @@ export const initialPricingData = {
     section: "candidate",
     isAvailable: true,
     feePerApplication: 299,
+    reapplyCooldownValue: 15,
+    reapplyCooldownUnit: "Days",
     description: "Get end-to-end hiring support from application to joining.",
     disabledDescription: "Premium Opportunity applications are temporarily disabled. Please check regular listings.",
   },

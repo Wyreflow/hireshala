@@ -22,7 +22,11 @@ import toast from "react-hot-toast";
 import LogoAvatar from "../../../pages/Candidate/Internships/ExploreInternship/components/LogoAvatar";
 import {
   formatReapplyCooldownLabel,
+  formatReapplyCooldownShortUnit,
+  getLiveQuoteCooldownState,
+  toValidDate,
 } from "../../../utils/helper/reapplyCooldown";
+import useCooldownClock from "../../../hooks/useCooldownClock";
 import { getCandidateProfile } from "../../../services/candidate/candidateServices";
 import {
   getManagedPaymentQuote,
@@ -111,6 +115,11 @@ export default function ConfirmManagedHiringModal({
 
   const targetId = opportunity?._id || opportunity?.id || null;
   const targetType = opportunityTypeProp || (looksLikeInternship(opportunity) ? "INTERNSHIP" : "JOB");
+  const quoteUnlockAtMs = quote?.inCooldown
+    ? toValidDate(quote.reapplyAvailableAt)?.getTime() || null
+    : null;
+  const nowMs = useCooldownClock(isOpen ? quoteUnlockAtMs : null);
+  const liveQuote = getLiveQuoteCooldownState(quote, nowMs);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -156,6 +165,16 @@ export default function ConfirmManagedHiringModal({
     setQuote(data);
     setQuoteStatus("ready");
   }, [targetId, targetType]);
+
+  useEffect(() => {
+    if (!isOpen || !quote?.inCooldown || !quoteUnlockAtMs) return undefined;
+    const delayMs = quoteUnlockAtMs - Date.now();
+    if (delayMs <= 0 || delayMs > 24 * 60 * 60 * 1000) return undefined;
+    const timerId = window.setTimeout(() => {
+      void loadQuote();
+    }, delayMs + 200);
+    return () => window.clearTimeout(timerId);
+  }, [isOpen, quote?.inCooldown, quoteUnlockAtMs, loadQuote]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -329,8 +348,8 @@ export default function ConfirmManagedHiringModal({
     }
     if (forceNewOrder) setPendingVerification(null);
 
-    if (quote?.inCooldown) {
-      toast.error(formatReapplyCooldownLabel(quote));
+    if (liveQuote?.inCooldown) {
+      toast.error(formatReapplyCooldownLabel(liveQuote));
       return;
     }
     if (quote?.alreadyApplied) {
@@ -509,15 +528,15 @@ export default function ConfirmManagedHiringModal({
 
   const payButtonLabel = pendingVerification
     ? "Retry Confirmation"
-    : quote?.inCooldown
-      ? `Re-Apply Locked (${quote.daysRemaining || 15}d left)`
-      : quote?.alreadyApplied
+    : liveQuote?.inCooldown
+      ? `Re-Apply Locked (${formatReapplyCooldownShortUnit(liveQuote)} left)`
+      : liveQuote?.alreadyApplied
         ? "Already applied"
-        : quote?.alreadyPaid || quote?.paymentRequired === false
-          ? quote?.canReapply
+        : liveQuote?.alreadyPaid || liveQuote?.paymentRequired === false
+          ? liveQuote?.canReapply
             ? "Continue to Re-Apply"
             : "Continue to Apply"
-          : quote?.canReapply
+          : liveQuote?.canReapply
             ? `Pay ${feeLabel} & Re-Apply`
             : `Proceed to Pay ${feeLabel}`;
 
@@ -714,13 +733,13 @@ export default function ConfirmManagedHiringModal({
             </div>
           )}
 
-          {quote?.inCooldown && (
+          {liveQuote?.inCooldown && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2" role="status">
               <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold">{formatReapplyCooldownLabel(quote)}</p>
+                <p className="font-semibold">{formatReapplyCooldownLabel(liveQuote)}</p>
                 <p className="text-[11px] text-amber-800 mt-0.5">
-                  You can pay the application fee and submit a fresh application once the 15-day cooldown ends, provided this opportunity is still open.
+                  You can pay the application fee and submit a fresh application once the cooldown period ends, provided this opportunity is still open.
                 </p>
               </div>
             </div>
