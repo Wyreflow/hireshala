@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowUpRight, Check, Copy, Sparkles, Wallet } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Copy, Share2, Sparkles, UserCheck, Wallet } from "lucide-react";
 import { getCandidateReferEarnOverview } from "../services/student/referEarn.service";
 import StudentReferEarnModal from "./StudentReferEarnModal";
 import { useAutoSync } from "../hooks/useAutoSync";
@@ -12,6 +12,8 @@ const formatINR = (amount) =>
 
 export default function StudentReferEarnCard({
   programLabel = "Corporate Launchpad",
+  className = "",
+  expanded = false,
 }) {
   const [account, setAccount] = useState(null);
   const [eligible, setEligible] = useState(false);
@@ -94,7 +96,9 @@ export default function StudentReferEarnCard({
 
   return (
     <>
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0A2B72] via-[#1347B8] to-[#1D5FE0] px-5 py-4 sm:px-6 sm:py-5 text-white shadow-sm border border-white/10">
+      <div
+        className={`relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0A2B72] via-[#1347B8] to-[#1D5FE0] px-5 py-4 sm:px-6 sm:py-5 text-white shadow-sm border border-white/10 flex flex-col justify-between ${className}`}
+      >
         <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
         <div className="pointer-events-none absolute -left-10 -bottom-12 h-32 w-32 rounded-full bg-sky-300/10 blur-2xl" />
 
@@ -157,13 +161,72 @@ export default function StudentReferEarnCard({
                 setModalOpen(true);
                 void refreshOverview();
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3.5 py-2.5 text-xs font-semibold text-white transition cursor-pointer backdrop-blur-xs"
+              className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-blue-50 border border-white px-3.5 py-2 text-xs font-bold text-[#0A2B72] shadow-sm hover:shadow active:scale-[0.98] transition cursor-pointer"
             >
-              <Wallet className="w-3.5 h-3.5" />
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E8F0FE] text-[#1346BD] shrink-0">
+                <Wallet className="w-3.5 h-3.5 stroke-[2.3]" />
+              </span>
               <span>Manage Earnings &amp; Bank Details</span>
+              <ChevronRight className="w-3.5 h-3.5 text-[#1346BD] shrink-0" />
             </button>
           </div>
         </div>
+
+        {/* Middle row (expanded mode): High-contrast 3-step referral flow */}
+        {expanded && (
+          <div className="relative my-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="flex items-center gap-3 rounded-xl border border-white/25 bg-white/14 px-4 py-3 backdrop-blur-xs shadow-2xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#1346BD] shadow-xs">
+                <Share2 className="w-4 h-4 stroke-[2.3]" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-blue-100">
+                  Step 1
+                </span>
+                <span className="block text-xs sm:text-[13px] font-extrabold text-white">
+                  Share Code
+                </span>
+                <span className="block text-[11px] font-medium text-blue-50/90">
+                  Send your unique code to peers
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-xl border border-white/25 bg-white/14 px-4 py-3 backdrop-blur-xs shadow-2xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#1346BD] shadow-xs">
+                <UserCheck className="w-4 h-4 stroke-[2.3]" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-blue-100">
+                  Step 2
+                </span>
+                <span className="block text-xs sm:text-[13px] font-extrabold text-white">
+                  Friend Enrolls
+                </span>
+                <span className="block text-[11px] font-medium text-blue-50/90">
+                  They complete program enrollment
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-xl border border-emerald-300/40 bg-emerald-400/18 px-4 py-3 backdrop-blur-xs shadow-2xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400 text-emerald-950 shadow-xs">
+                <Wallet className="w-4 h-4 stroke-[2.3]" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                  Step 3
+                </span>
+                <span className="block text-xs sm:text-[13px] font-extrabold text-white">
+                  Earn {rewardHeadline}
+                </span>
+                <span className="block text-[11px] font-medium text-emerald-50/95">
+                  Credited after verification
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Bottom bar: Code Chip + Copy & Share Actions */}
         <div className="relative mt-3.5 pt-3 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

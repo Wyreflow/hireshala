@@ -112,7 +112,13 @@ export default function CorporateLaunchpad() {
   };
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC] pb-14 pt-3 sm:pt-5">
+    <main
+      className={
+        isRegistered
+          ? "min-h-[calc(100vh-80px)] bg-[#F8FAFC] py-2 sm:py-3"
+          : "min-h-screen bg-[#F8FAFC] pb-14 pt-3 sm:pt-5"
+      }
+    >
       {!statusResolved ? (
         <div
           aria-busy="true"
@@ -168,16 +174,18 @@ export default function CorporateLaunchpad() {
       )}
 
       {/* Floating Action Button: NEED HELP */}
-      <div className="fixed right-6 sm:right-10 bottom-8 z-40 pointer-events-auto">
-        <button
-          type="button"
-          onClick={handleOpenHelp}
-          className="inline-flex items-center gap-2 bg-[#0052CC] hover:bg-[#0041a8] text-white font-bold px-5 py-3 sm:px-6 sm:py-3.5 rounded-full shadow-[0_8px_25px_rgba(0,82,204,0.35)] hover:shadow-[0_10px_30px_rgba(0,82,204,0.45)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer select-none text-xs sm:text-sm whitespace-nowrap"
-        >
-          <HelpCircle className="w-4 h-4 text-white" />
-          <span>Enquire now?</span>
-        </button>
-      </div>
+      {!isRegistered && (
+        <div className="fixed right-6 sm:right-10 bottom-8 z-40 pointer-events-auto">
+          <button
+            type="button"
+            onClick={handleOpenHelp}
+            className="inline-flex items-center gap-2 bg-[#0052CC] hover:bg-[#0041a8] text-white font-bold px-5 py-3 sm:px-6 sm:py-3.5 rounded-full shadow-[0_8px_25px_rgba(0,82,204,0.35)] hover:shadow-[0_10px_30px_rgba(0,82,204,0.45)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer select-none text-xs sm:text-sm whitespace-nowrap"
+          >
+            <HelpCircle className="w-4 h-4 text-white" />
+            <span>Enquire now?</span>
+          </button>
+        </div>
+      )}
 
       {/* Corporate Launchpad Registration Modal */}
       <CorporateRegistrationModal
