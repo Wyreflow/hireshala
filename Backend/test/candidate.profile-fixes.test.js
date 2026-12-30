@@ -10,6 +10,9 @@ const { getSectionStatus, calculateProfileCompletion } = await import(
 const { default: Candidate } = await import(
   "../src/modules/candidate/models/candidate.model.js"
 );
+const { personalUpdateSchema } = await import(
+  "../src/modules/candidate/validations/candidate.validation.js"
+);
 const { default: candidateRepository } = await import(
   "../src/modules/candidate/repositories/candidate.repository.js"
 );
@@ -17,6 +20,88 @@ const { default: candidateService } = await import(
   "../src/modules/candidate/services/candidate.service.js"
 );
 const { default: User } = await import("../src/modules/auth/models/user.model.js");
+test("personal address validation accepts 150 characters and rejects 151 for current and permanent payload shapes", () => {
+  const atLimit = "A".repeat(150);
+  const overLimit = "A".repeat(151);
+
+  assert.equal(
+    personalUpdateSchema.safeParse({
+      currentAddress: { addressLine1: atLimit },
+    }).success,
+    true,
+  );
+  assert.equal(
+    personalUpdateSchema.safeParse({
+      currentAddress: { addressLine1: overLimit },
+    }).success,
+    false,
+  );
+
+  for (const permanentAddress of [
+    { sameAsCurrent: false, address: { addressLine1: atLimit } },
+    { sameAsCurrent: false, addressLine1: atLimit },
+  ]) {
+    assert.equal(personalUpdateSchema.safeParse({ permanentAddress }).success, true);
+  }
+  for (const permanentAddress of [
+    { sameAsCurrent: false, address: { addressLine1: overLimit } },
+    { sameAsCurrent: false, addressLine1: overLimit },
+    { sameAsCurrent: true, address: { addressLine1: overLimit } },
+  ]) {
+    assert.equal(personalUpdateSchema.safeParse({ permanentAddress }).success, false);
+  }
+});
+
+test("personal address validation keeps addressLine1 trimmed and optional", () => {
+  assert.equal(personalUpdateSchema.safeParse({}).success, true);
+
+  const parsed = personalUpdateSchema.safeParse({
+    currentAddress: { addressLine1: "  12 MG Road  " },
+    permanentAddress: { address: {} },
+  });
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.data.currentAddress.addressLine1, "12 MG Road");
+  assert.equal(parsed.data.permanentAddress.address.addressLine1, undefined);
+
+  const blank = personalUpdateSchema.safeParse({
+    currentAddress: { addressLine1: "   " },
+  });
+  assert.equal(blank.success, true);
+  assert.equal(blank.data.currentAddress.addressLine1, "");
+});
+
+test("Mongoose addressLine1 max length applies to current and permanent addresses", async () => {
+  const createCandidate = (currentAddressLine1, permanentAddressLine1) =>
+    new Candidate({
+      userId: "507f1f77bcf86cd799439088",
+      firstName: "Asha",
+      lastName: "Rao",
+      personal: {
+        currentAddress: { addressLine1: currentAddressLine1 },
+        permanentAddress: {
+          sameAsCurrent: false,
+          address: { addressLine1: permanentAddressLine1 },
+        },
+      },
+    });
+
+  await assert.doesNotReject(
+    createCandidate("C".repeat(150), "P".repeat(150)).validate(),
+  );
+
+  const currentOverLimit = createCandidate("C".repeat(151), "P".repeat(150));
+  await assert.rejects(currentOverLimit.validate(), (error) => {
+    assert.equal(error.errors["personal.currentAddress.addressLine1"].kind, "maxlength");
+    return true;
+  });
+
+  const permanentOverLimit = createCandidate("C".repeat(150), "P".repeat(151));
+  await assert.rejects(permanentOverLimit.validate(), (error) => {
+    assert.equal(error.errors["personal.permanentAddress.address.addressLine1"].kind, "maxlength");
+    return true;
+  });
+});
+
 test("completed education credentials do not require language entries", () => {
   assert.equal(
     getSectionStatus({

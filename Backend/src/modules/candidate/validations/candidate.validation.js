@@ -44,7 +44,7 @@ export const candidateSignupSchema = z.object({
 
 
 const addressSchema = z.object({
-  addressLine1: z.string().trim().optional(),
+  addressLine1: z.string().trim().max(150).optional(),
 
   addressLine2: z.string().trim().optional(),
 
@@ -89,14 +89,11 @@ export const personalUpdateSchema = z.preprocess(
       whatsappNumber: z.string().regex(/^[6-9]\d{9}$/, "Invalid WhatsApp number").optional(),
       dateOfBirth: z.union([z.string(), z.date()]).optional(),
       currentAddress: addressSchema.optional(),
-      permanentAddress: z
-        .union([
-          z.object({
-            sameAsCurrent: z.boolean().optional(),
-            address: addressSchema.optional(),
-          }),
-          addressSchema.extend({ sameAsCurrent: z.boolean().optional() }),
-        ])
+      permanentAddress: addressSchema
+        .extend({
+          sameAsCurrent: z.boolean().optional(),
+          address: addressSchema.optional(),
+        })
         .optional(),
     })
     .passthrough()
