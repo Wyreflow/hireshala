@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import {
   computeCommissionAmount,
   ensureReferralAccountForCandidate,
+  generateCandidateReferralCode,
   getAdminReferEarnOverview,
   getCandidateReferEarnOverview,
   getDefaultReferralSettings,
@@ -57,6 +58,19 @@ test("Refer & Earn validation schemas reject invalid codes and non-positive payo
     remark: "Settled",
   });
   assert.equal(okPayout.success, true);
+});
+
+test("generateCandidateReferralCode generates random 10-character alphanumeric codes", () => {
+  const generated = new Set();
+  for (let i = 0; i < 50; i += 1) {
+    const code = generateCandidateReferralCode();
+    assert.equal(code.length, 10);
+    assert.match(code, /^[A-Z0-9]{10}$/);
+    assert.match(code, /[A-Z]/);
+    assert.match(code, /[0-9]/);
+    generated.add(code);
+  }
+  assert.equal(generated.size, 50);
 });
 
 test("computeCommissionAmount handles Fixed and Percentage modes accurately", () => {
@@ -322,7 +336,10 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
   });
   const rahulView = await getCandidateReferEarnOverview(rahulUserId);
   assert.equal(rahulView.eligible, true);
-  assert.ok(rahulView.account.code.startsWith("HSRAHUL"));
+  assert.match(rahulView.account.code, /^[A-Z0-9]{10}$/);
+  assert.match(rahulView.account.code, /[A-Z]/);
+  assert.match(rahulView.account.code, /[0-9]/);
+  assert.ok(!rahulView.account.code.includes("RAHUL"));
   assert.equal(rahulView.account.hireshalaId, "HSC1001");
   assert.equal(rahulView.account.value, 1500);
 
@@ -415,6 +432,10 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
     rahulView.account.code
   );
   const nehaAdmin = adminOverview.accounts.find((a) => a.hireshalaId === "HSC1003");
+  assert.match(nehaAdmin?.code || "", /^[A-Z0-9]{10}$/);
+  assert.match(nehaAdmin?.code || "", /[A-Z]/);
+  assert.match(nehaAdmin?.code || "", /[0-9]/);
+  assert.notEqual(nehaAdmin?.code, rahulView.account.code);
   assert.equal(nehaAdmin?.joinedWithCode, rahulView.account.code);
   assert.equal(nehaAdmin?.joinedReferrerName, "Rahul Sharma");
 
