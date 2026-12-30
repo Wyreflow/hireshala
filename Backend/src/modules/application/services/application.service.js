@@ -1,7 +1,13 @@
 import mongoose from "mongoose";
-import applicationRepository 
-from "../repositories/application.repository.js";
+import applicationRepository, {
+  isManagedOpportunityDoc,
+} from "../repositories/application.repository.js";
 import Application, { Status } from "../models/application.model.js";
+import {
+  evaluatePremiumReapplyState,
+  formatReapplyCooldownMessage,
+  REAPPLY_COOLDOWN_ERROR_CODE,
+} from "../utils/reapplyCooldown.util.js";
 import PricingModel from "../../admin/content-management/models/pricing-model.model.js";
 import { getEffectiveRecruiterPlan } from "../../recruiter/helper/recruiterPlan.helper.js";
 import ApiError from "../../../utils/apiError.util.js";
@@ -198,6 +204,7 @@ const sendApplicationConfirmationEmail = async ({
   application,
   applicationType,
   targetOpportunity,
+  afterDate = null,
 }) => {
   try {
     const user = await User.findById(candidateId).select("email");
@@ -222,14 +229,18 @@ const sendApplicationConfirmationEmail = async ({
       "";
     let premiumPayment = null;
     if (isPremiumOpportunity) {
-      premiumPayment = await paymentRepository.findSuccessfulPayment({
+      const paymentQuery = {
         userId: candidateId,
         moduleType:
           applicationType === "JOB"
             ? PAYMENT_MODULES.JOB
             : PAYMENT_MODULES.INTERNSHIP,
         referenceId: targetOpportunity._id,
-      });
+      };
+      if (afterDate) {
+        paymentQuery.afterDate = afterDate;
+      }
+      premiumPayment = await paymentRepository.findSuccessfulPayment(paymentQuery);
     }
     const template = applicationSubmittedTemplate({
       studentName: [candidateProfile.firstName, candidateProfile.lastName]
@@ -289,8 +300,20 @@ const applyForOpportunity = async (
     internshipId: data.internshipId,
   });
 
-  if (existing) {
+  const isManaged = isManagedOpportunityDoc(targetOpportunity);
+  const reapplyState =
+    isManaged && existing ? evaluatePremiumReapplyState(existing) : null;
+
+  if (existing && (!isManaged || !reapplyState?.isRejected)) {
     throw new ApiError(400, "Already applied for this opportunity");
+  }
+
+  if (reapplyState?.isRejected && reapplyState.inCooldown) {
+    throw new ApiError(
+      400,
+      formatReapplyCooldownMessage(reapplyState),
+      REAPPLY_COOLDOWN_ERROR_CODE
+    );
   }
 
   // Managed (premium) opportunities need a verified application fee payment first
@@ -299,6 +322,7 @@ const applyForOpportunity = async (
     applicationType: data.applicationType,
     jobId: data.jobId,
     internshipId: data.internshipId,
+    ...(reapplyState?.isRejected ? { afterDate: reapplyState.rejectedAt } : {}),
   });
 
   const resumeData = normalizeResumeData(data, candidateProfile);
@@ -316,7 +340,7 @@ const applyForOpportunity = async (
     companyCandidates[0] ||
     null;
 
-  const application = await applicationRepository.createApplication({
+  const applicationPayload = {
     candidateId,
     ...data,
     ...(jobTitle ? { jobTitle } : {}),
@@ -324,10 +348,21 @@ const applyForOpportunity = async (
     ...(resumeData
       ? { resume: resumeData, resumeId: resumeData.url || resumeData._id || resumeData }
       : {}),
-  });
+  };
+
+  const application = reapplyState?.isRejected
+    ? await applicationRepository.reactivateRejectedApplication(
+        existing._id,
+        applicationPayload
+      )
+    : await applicationRepository.createApplication(applicationPayload);
 
   // Keep the internship's applicant counter in step (a failed counter must not fail the apply).
-  if (application.applicationType === "INTERNSHIP" && application.internshipId) {
+  if (
+    !reapplyState?.isRejected &&
+    application.applicationType === "INTERNSHIP" &&
+    application.internshipId
+  ) {
     try {
       await InternshipRepository.incrementApplicationCount(application.internshipId);
     } catch (error) {
@@ -368,6 +403,7 @@ const applyForOpportunity = async (
     application,
     applicationType: data.applicationType,
     targetOpportunity,
+    afterDate: reapplyState?.isRejected ? reapplyState.rejectedAt : null,
   });
 
   return application;
