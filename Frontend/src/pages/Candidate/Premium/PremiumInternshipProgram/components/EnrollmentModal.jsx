@@ -157,6 +157,8 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     normalizeMobile(profile.personal?.contactNumber ?? profile.contactNumber);
   const email = form.email ?? (storedCandidate.email || profile.email);
 
+  const programCurrency = programData?.currency || "INR";
+
   const {
     formattedPrice,
     formattedActualPrice,
@@ -164,8 +166,15 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     offerDaysLabel,
   } = getInternshipPricingView(programData, "—");
 
+  const hasCouponDiscount =
+    appliedCoupon && Number(appliedCoupon.discountAmount || 0) > 0;
+
+  const formattedCouponDiscount = hasCouponDiscount
+    ? formatProgramCurrency(appliedCoupon.discountAmount, programCurrency)
+    : "";
+
   const effectivePayableText = appliedCoupon
-    ? formatProgramCurrency(appliedCoupon.finalAmount)
+    ? formatProgramCurrency(appliedCoupon.finalAmount, programCurrency)
     : formattedPrice;
 
   const programName = programData?.name || "Premium Internship Program";
@@ -720,62 +729,113 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
           </div>
         </div>
 
-        {/* Dynamic Fee Box */}
-        <div className="p-4.5 bg-[#eff6ff] border border-[#bfdbfe] rounded-xl">
-          <div className="flex justify-between items-center gap-2.5">
+        {/* Program Fee Summary */}
+        <section className="rounded-2xl border border-slate-200 overflow-hidden bg-white">
+          <div className="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[14px] font-bold text-[#172033]">
-                Program Service Charge
-              </div>
-              <div className="text-[12px] text-[#64748b] mt-[5px]">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                Program Fee Summary
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
                 One-time enrollment fee
-              </div>
-              <OfferCountdownBadge label={offerDaysLabel} className="mt-1" />
+              </p>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span className="text-[25px] font-extrabold text-[#1e40af]">
-                {effectivePayableText}
+            <OfferCountdownBadge label={offerDaysLabel} className="mt-0" />
+          </div>
+
+          <div className="px-5 py-4 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-3 text-slate-600">
+              <span>Program Service Charge</span>
+              <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                <strong className="font-semibold text-slate-900">
+                  {formattedPrice}
+                </strong>
+                {formattedActualPrice && (
+                  <span className="text-[11px] font-medium text-slate-400 line-through">
+                    {formattedActualPrice}
+                  </span>
+                )}
+                <DiscountPercentBadge label={discountPctLabel} compact />
               </span>
-              {(Number(appliedCoupon?.discountAmount || 0) > 0
-                ? formattedPrice
-                : formattedActualPrice) && (
-                <span className="text-[14px] font-semibold text-slate-400 line-through">
-                  {Number(appliedCoupon?.discountAmount || 0) > 0
-                    ? formattedPrice
-                    : formattedActualPrice}
+            </div>
+
+            {hasCouponDiscount && (
+              <div className="flex items-center justify-between gap-3 text-emerald-700 font-medium">
+                <span>Coupon Discount ({appliedCoupon.code})</span>
+                <strong>− {formattedCouponDiscount}</strong>
+              </div>
+            )}
+
+            <div className="border-t border-slate-200 pt-2.5 flex items-center justify-between gap-3">
+              <div>
+                <span className="font-semibold text-slate-700">
+                  Payable Program Fee
                 </span>
-              )}
-              <DiscountPercentBadge label={discountPctLabel} compact />
+                <p className="text-[10.5px] text-slate-400">
+                  Coupons &amp; vouchers apply to program fee
+                </p>
+              </div>
+              <span className="inline-flex items-baseline gap-2">
+                {hasCouponDiscount && (
+                  <span className="text-xs font-medium text-slate-400 line-through">
+                    {formattedPrice}
+                  </span>
+                )}
+                <strong className="text-base sm:text-lg font-extrabold text-slate-900">
+                  {effectivePayableText}
+                </strong>
+              </span>
+            </div>
+
+            <div className="mt-2">
+              <CouponApplyBox
+                program="Internship Program"
+                appliedCoupon={appliedCoupon}
+                onApply={setAppliedCoupon}
+                onRemove={() => setAppliedCoupon(null)}
+                disabled={isSubmitting}
+                enableCelebration={programData?.couponCelebrationEnabled !== false}
+                accentColor="#083D9B"
+                placeholder="Have a coupon or voucher for program fee?"
+                discountScopeLabel="off program fee"
+              />
+            </div>
+
+            <div className="mt-2">
+              <ReferralCodeApplyBox
+                program="Internship Program"
+                appliedReferral={appliedReferral}
+                onApply={setAppliedReferral}
+                onRemove={() => setAppliedReferral(null)}
+                onDraftChange={setDraftReferralCode}
+                disabled={isSubmitting}
+                accentColor="#083D9B"
+              />
+            </div>
+
+            <div className="mt-2 bg-blue-50/90 border border-blue-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-[#062873]">
+                  Payable Today
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  One-time enrollment charge
+                </div>
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold text-[#083D9B] tracking-tight">
+                {effectivePayableText}
+              </div>
             </div>
           </div>
+        </section>
 
-          <div className="mt-3 pt-3 border-t border-[#dbeafe] space-y-2.5">
-            <CouponApplyBox
-              program="Internship Program"
-              appliedCoupon={appliedCoupon}
-              onApply={setAppliedCoupon}
-              onRemove={() => setAppliedCoupon(null)}
-              disabled={isSubmitting}
-              enableCelebration={programData?.couponCelebrationEnabled !== false}
-              accentColor="#2563eb"
-            />
-            <ReferralCodeApplyBox
-              program="Internship Program"
-              appliedReferral={appliedReferral}
-              onApply={setAppliedReferral}
-              onRemove={() => setAppliedReferral(null)}
-              onDraftChange={setDraftReferralCode}
-              disabled={isSubmitting}
-              accentColor="#2563eb"
-            />
-          </div>
-
-          <div className="mt-[13px] pt-[12px] border-t border-[#dbeafe] text-[#334155] text-[12px] leading-[1.6]">
-            <strong>{selectionTimeline}-Day Selection Guarantee</strong>
-            <br />
-            100% refund if not selected within {selectionTimeline} days, subject
-            to the applicable program terms and eligibility conditions.
-          </div>
+        {/* Selection Guarantee Note */}
+        <div className="bg-[#F8FAFC] border border-slate-200/90 border-l-[3px] border-l-[#083D9B] rounded-r-2xl rounded-l-md px-4 py-3.5 text-[11px] text-slate-600 leading-relaxed">
+          <strong className="font-bold text-slate-800 block mb-0.5">
+            {selectionTimeline}-Day Selection Guarantee
+          </strong>
+          100% refund if not selected within {selectionTimeline} days, subject
+          to the applicable program terms and eligibility conditions.
         </div>
 
         {/* Terms */}
@@ -796,7 +856,7 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
     Terms &amp; Conditions
   </a>{" "}
   and understand the{" "}
-  <b className="text-[#172033]">{formattedPrice}</b> program service
+  <b className="text-[#172033]">{effectivePayableText}</b> program service
   charge and {selectionTimeline}-Day Selection Guarantee, including its
   applicable conditions.
 </span>
