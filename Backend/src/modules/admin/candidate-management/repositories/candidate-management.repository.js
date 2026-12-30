@@ -838,61 +838,61 @@ const normalizeExpFilterKey = (value) =>
     .replace(/\s+/g, " ")
     .trim();
 
-// Matches both onboarding labels (e.g. "1–2 Years") and legacy/short labels (e.g. "1-2 yrs", "1.5 years", "6 months")
+// Matches both onboarding labels (e.g. "1–2 Years") and legacy/short labels (e.g. "1-2 yrs", "1.5 years", "2 years", "6 months")
 const DURATION_BUCKET_REGEX_MAP = new Map([
   [
     "0-1",
     new RegExp(
-      `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1(?:\\s*${EXP_UNIT_PATTERN})?|0(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|<\\s*1\\s*${EXP_UNIT_PATTERN}|less\\s+than\\s+1\\s*${EXP_UNIT_PATTERN}|(?:[1-9]|1[01])\\s*months?)$`,
+      `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1(?:\\s*${EXP_UNIT_PATTERN})?|0(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|1(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|<\\s*1\\s*${EXP_UNIT_PATTERN}|less\\s+than\\s+1\\s*${EXP_UNIT_PATTERN}|(?:[1-9]|1[0-2])\\s*months?)$`,
       "i",
     ),
   ],
   [
     "1-2",
     new RegExp(
-      `^(?:1\\s*${EXP_DASH_PATTERN}\\s*2(?:\\s*${EXP_UNIT_PATTERN})?|1(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:1[2-9]|2[0-3])\\s*months?)$`,
+      `^(?:1\\s*${EXP_DASH_PATTERN}\\s*2(?:\\s*${EXP_UNIT_PATTERN})?|1(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|2(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:1[2-9]|2[0-4])\\s*months?)$`,
       "i",
     ),
   ],
   [
     "2-3",
     new RegExp(
-      `^(?:2\\s*${EXP_DASH_PATTERN}\\s*3(?:\\s*${EXP_UNIT_PATTERN})?|2(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:2[4-9]|3[0-5])\\s*months?)$`,
+      `^(?:2\\s*${EXP_DASH_PATTERN}\\s*3(?:\\s*${EXP_UNIT_PATTERN})?|2(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|3(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:2[4-9]|3[0-6])\\s*months?)$`,
       "i",
     ),
   ],
   [
     "3-5",
     new RegExp(
-      `^(?:(?:3|4)\\s*${EXP_DASH_PATTERN}\\s*(?:4|5)(?:\\s*${EXP_UNIT_PATTERN})?|(?:3|4)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      `^(?:(?:3|4)\\s*${EXP_DASH_PATTERN}\\s*(?:4|5)(?:\\s*${EXP_UNIT_PATTERN})?|(?:3|4)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|5(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:3[6-9]|[45]\\d|60)\\s*months?)$`,
       "i",
     ),
   ],
   [
     "5-10",
     new RegExp(
-      `^(?:[5-9]\\s*${EXP_DASH_PATTERN}\\s*(?:[6-9]|10)(?:\\s*${EXP_UNIT_PATTERN})?|[5-9](?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      `^(?:[5-9]\\s*${EXP_DASH_PATTERN}\\s*(?:[6-9]|10)(?:\\s*${EXP_UNIT_PATTERN})?|[5-9](?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|10(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:6\\d|[7-9]\\d|1[01]\\d|120)\\s*months?)$`,
       "i",
     ),
   ],
   [
     "10+",
     new RegExp(
-      `^(?:[1-9]\\d+\\+?(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d+\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?)$`,
+      `^(?:[1-9]\\d+(?:\\.\\d+)?\\+?(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d+\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|(?:1[2-9]\\d|[2-9]\\d{2,}|[1-9]\\d{3,})\\+?\\s*months?)$`,
       "i",
     ),
   ],
   [
     "1+",
     new RegExp(
-      `^(?:[1-9]\\d*\\+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:1[2-9]|[2-9]\\d|[1-9]\\d{2,})\\s*months?)$`,
+      `^(?:[1-9]\\d*\\+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:1[2-9]|[2-9]\\d|[1-9]\\d{2,})\\+?\\s*months?)$`,
       "i",
     ),
   ],
   [
     "3+",
     new RegExp(
-      `^(?:(?:[3-9]|[1-9]\\d+)\\+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:3[6-9]|[4-9]\\d|[1-9]\\d{2,})\\s*months?)$`,
+      `^(?:(?:[3-9]|[1-9]\\d+)\\+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:3[6-9]|[4-9]\\d|[1-9]\\d{2,})\\+?\\s*months?)$`,
       "i",
     ),
   ],
