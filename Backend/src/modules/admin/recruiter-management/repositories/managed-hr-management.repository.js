@@ -176,22 +176,46 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
       { recruiterId: { $in: recruiterIds } },
     ],
   };
+  const recruiterById = new Map(recruiters.map((r) => [r._id.toString(), r]));
+  const recruiterIdSet = new Set(recruiterById.keys());
   const [premiumJobs, premiumInternships] = await Promise.all([
     Job.find(premiumRecordsQuery)
-      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt recruiterId")
-      .populate("recruiterId", "isManagedHiringHr isAdminManaged managedHiringHrId")
+      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt title companyName category department workMode openings status stipend salary duration location skills roleResponsibilities requirements recruiterId")
       .lean(),
     Internship.find(premiumRecordsQuery)
-      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt recruiterId")
-      .populate("recruiterId", "isManagedHiringHr isAdminManaged managedHiringHrId")
+      .select("isManaged badge postedByType postingPlan plan createdAt publishedAt title companyName category department workMode openings status stipend duration location skills roleResponsibilities requirements recruiterId")
       .lean(),
   ]);
+
+  const extraRecruiterIds = [
+    ...new Set(
+      [...premiumJobs, ...premiumInternships]
+        .map((r) => (r.recruiterId ? r.recruiterId.toString() : ""))
+        .filter((id) => id && !recruiterIdSet.has(id))
+    ),
+  ];
+  const extraRecruiters = extraRecruiterIds.length
+    ? await Recruiter.find({ _id: { $in: extraRecruiterIds } })
+        .select("isManagedHiringHr isAdminManaged managedHiringHrId")
+        .lean()
+    : [];
+  for (const er of extraRecruiters) {
+    recruiterById.set(er._id.toString(), er);
+  }
+
+  const withRecruiterObj = (record) => {
+    const rid = record.recruiterId ? record.recruiterId.toString() : "";
+    return rid && recruiterById.has(rid)
+      ? { ...record, recruiterId: recruiterById.get(rid) }
+      : record;
+  };
+
   const premiumOpportunityIds = buildPremiumOpportunityIdMap([
     ...premiumJobs
-      .filter(isPremiumRecord)
+      .filter((record) => isPremiumRecord(withRecruiterObj(record)))
       .map((record) => ({ type: "Job", record })),
     ...premiumInternships
-      .filter(isPremiumRecord)
+      .filter((record) => isPremiumRecord(withRecruiterObj(record)))
       .map((record) => ({ type: "Internship", record })),
   ]);
 
@@ -200,15 +224,13 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const startOfYear = new Date(now.getFullYear(), 0, 1);
 
-  // 1. Batch fetch all jobs and internships across all recruiters
-  const [allJobs, allInternships] = await Promise.all([
-    Job.find({ recruiterId: { $in: recruiterIds } })
-      .select("title companyName category department workMode openings status createdAt stipend salary duration location skills roleResponsibilities requirements recruiterId")
-      .lean(),
-    Internship.find({ recruiterId: { $in: recruiterIds } })
-      .select("title companyName category department workMode openings status createdAt stipend duration location skills roleResponsibilities requirements recruiterId")
-      .lean(),
-  ]);
+  // Reuse the already-fetched jobs & internships owned by these managed recruiters
+  const allJobs = premiumJobs.filter(
+    (j) => j.recruiterId && recruiterIdSet.has(j.recruiterId.toString())
+  );
+  const allInternships = premiumInternships.filter(
+    (i) => i.recruiterId && recruiterIdSet.has(i.recruiterId.toString())
+  );
 
   // Group postings by recruiterId using Map (O(1) lookups)
   const recruiterJobsMap = new Map();

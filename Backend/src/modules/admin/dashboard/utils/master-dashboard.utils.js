@@ -334,6 +334,14 @@ const classifyStandardStatus = (doc, pendingValues, inProgressValues) => {
   return "resolved";
 };
 
+const sumWeightedDocs = (docs = []) => {
+  let total = 0;
+  for (const doc of docs) {
+    total += Number(doc?.count ?? 1);
+  }
+  return total;
+};
+
 const buildEnquiryChannelStats = ({
   id,
   category,
@@ -348,14 +356,17 @@ const buildEnquiryChannelStats = ({
   let pending = 0;
   let inProgress = 0;
   let resolved = 0;
+  let total = 0;
 
   for (const doc of docs) {
-    if (isInRange(doc.createdAt, todayBounds)) today += 1;
-    if (isInRange(doc.createdAt, monthBounds)) thisMonth += 1;
+    const weight = Number(doc?.count ?? 1);
+    total += weight;
+    if (isInRange(doc.createdAt, todayBounds)) today += weight;
+    if (isInRange(doc.createdAt, monthBounds)) thisMonth += weight;
     const bucket = classifier(doc);
-    if (bucket === "inProgress") inProgress += 1;
-    else if (bucket === "resolved") resolved += 1;
-    else pending += 1;
+    if (bucket === "inProgress") inProgress += weight;
+    else if (bucket === "resolved") resolved += weight;
+    else pending += weight;
   }
 
   let status = "Active";
@@ -368,7 +379,7 @@ const buildEnquiryChannelStats = ({
     route,
     today,
     thisMonth,
-    total: docs.length,
+    total,
     pending,
     inProgress,
     resolved,
@@ -521,6 +532,7 @@ const buildContext = (raw, filter, now) => {
     thirtyDaysAgoMs,
     users,
     candidates,
+    candidateStats: raw.candidateStats || null,
     recruiters,
     activeRecruiters,
     verifiedRecruiters,
@@ -531,6 +543,8 @@ const buildContext = (raw, filter, now) => {
     internships,
     applications,
     selectedApplications,
+    totalApplicationsCount: sumWeightedDocs(applications),
+    selectedApplicationsCount: sumWeightedDocs(selectedApplications),
     pricingByKey,
     careerGuidances,
     internshipEnrollments,
@@ -545,6 +559,7 @@ const buildContext = (raw, filter, now) => {
     availableMonths: buildAvailableMonths(timestamps, now),
     loginEvents: raw.loginEvents || [],
     publicVisits: raw.publicVisits || [],
+    trafficAggregates: raw.trafficAggregates || null,
     nonDeletedRecruiters,
   };
 };
@@ -552,12 +567,15 @@ const buildContext = (raw, filter, now) => {
 const getApplicationTargetId = (app) => toIdStr(app?.jobId || app?.internshipId);
 
 const buildOverviewCards = (ctx) => {
-  const activeStudents30d = ctx.candidates.filter((c) => {
-    const u = ctx.userById.get(toIdStr(c.userId));
-    if (u && u.isActive === false) return false;
-    const lastLogin = toDate(u?.lastLogin);
-    return lastLogin && lastLogin.getTime() >= ctx.thirtyDaysAgoMs;
-  }).length;
+  const activeStudents30d =
+    ctx.candidateStats?.activeStudents30d ??
+    ctx.candidates.filter((c) => {
+      const u = ctx.userById.get(toIdStr(c.userId));
+      if (u && u.isActive === false) return false;
+      const lastLogin = toDate(u?.lastLogin);
+      return lastLogin && lastLogin.getTime() >= ctx.thirtyDaysAgoMs;
+    }).length;
+  const totalCandidatesCount = ctx.candidateStats?.total ?? ctx.candidates.length;
 
   const liveJobs = ctx.jobs.filter((j) => isLiveJob(j, ctx.now));
   const liveInternships = ctx.internships.filter((i) => isLiveInternship(i, ctx.now));
@@ -572,8 +590,8 @@ const buildOverviewCards = (ctx) => {
     {
       id: "total-registered-students",
       label: "Total Registered Students",
-      value: ctx.candidates.length,
-      formattedValue: ctx.candidates.length.toLocaleString("en-IN"),
+      value: totalCandidatesCount,
+      formattedValue: totalCandidatesCount.toLocaleString("en-IN"),
       subtext: "All registered student accounts",
       subtextTone: "emerald",
       badge: { label: "Active", tone: "emerald" },
@@ -581,8 +599,8 @@ const buildOverviewCards = (ctx) => {
     {
       id: "total-selected-students",
       label: "Total Selected Students",
-      value: ctx.selectedApplications.length,
-      formattedValue: ctx.selectedApplications.length.toLocaleString("en-IN"),
+      value: ctx.selectedApplicationsCount,
+      formattedValue: ctx.selectedApplicationsCount.toLocaleString("en-IN"),
       subtext: "Selections across platform",
       subtextTone: "blue",
     },
@@ -654,8 +672,8 @@ const buildOverviewCards = (ctx) => {
     {
       id: "total-applications",
       label: "Total Applications",
-      value: ctx.applications.length,
-      formattedValue: ctx.applications.length.toLocaleString("en-IN"),
+      value: ctx.totalApplicationsCount,
+      formattedValue: ctx.totalApplicationsCount.toLocaleString("en-IN"),
       subtext: "Applications across all posts",
       subtextTone: "slate",
     },
@@ -707,9 +725,11 @@ const buildModelWiseCards = (ctx) => {
     freeRecruitersUsed ||
     ctx.activeRecruiters.filter((r) => r?.planConfig?.planType !== "Disabled").length;
   const freePostIdSet = new Set(periodFreePosts.map((p) => toIdStr(p._id)));
-  const periodFreeApps = ctx.applications.filter(
-    (app) => freePostIdSet.has(getApplicationTargetId(app)) && isInRange(app.appliedAt || app.createdAt, range)
-  ).length;
+  const periodFreeApps = sumWeightedDocs(
+    ctx.applications.filter(
+      (app) => freePostIdSet.has(getApplicationTargetId(app)) && isInRange(app.appliedAt || app.createdAt, range)
+    )
+  );
 
   const postsLimit = freePricing?.jobPostsPerMonth ?? 5;
   const appsLimit = freePricing?.applicationsPerJob ?? 50;
@@ -725,9 +745,11 @@ const buildModelWiseCards = (ctx) => {
     isInRange(p.createdAt, ctx.currentMonthBounds)
   ).length;
   const paidPostIdSet = new Set(periodPaidPosts.map((p) => toIdStr(p._id)));
-  const periodPaidApps = ctx.applications.filter(
-    (app) => paidPostIdSet.has(getApplicationTargetId(app)) && isInRange(app.appliedAt || app.createdAt, range)
-  ).length;
+  const periodPaidApps = sumWeightedDocs(
+    ctx.applications.filter(
+      (app) => paidPostIdSet.has(getApplicationTargetId(app)) && isInRange(app.appliedAt || app.createdAt, range)
+    )
+  );
   const paidRecruiterBuyers = new Set(
     periodPaidPosts.map((p) => toIdStr(p.recruiterId)).filter(Boolean)
   ).size;
@@ -745,8 +767,9 @@ const buildModelWiseCards = (ctx) => {
   const managedApps = ctx.applications.filter(
     (app) => periodManagedIds.has(getApplicationTargetId(app)) && isInRange(app.appliedAt || app.createdAt, range)
   );
-  const managedScreened = managedApps.filter((a) => SCREENED_STATUS_SET.has(a.status)).length;
-  const managedSelected = managedApps.filter((a) => SELECTION_STATUS_SET.has(a.status)).length;
+  const managedAppsCount = sumWeightedDocs(managedApps);
+  const managedScreened = sumWeightedDocs(managedApps.filter((a) => SCREENED_STATUS_SET.has(a.status)));
+  const managedSelected = sumWeightedDocs(managedApps.filter((a) => SELECTION_STATUS_SET.has(a.status)));
   const managedRev = sumConfirmedRevenue(ctx.confirmedPayments, range, "Premium Opportunities");
   const premPricing = ctx.pricingByKey.get("PREMIUM_OPPORTUNITY");
   const managedPriceBadge = premPricing?.price
@@ -906,7 +929,7 @@ const buildModelWiseCards = (ctx) => {
         { label: "Companies using Managed Hiring", value: managedCompaniesCount.toLocaleString("en-IN") },
         { label: "Managed Hiring HR accounts", value: ctx.activeManagedHrCount.toLocaleString("en-IN") },
         { label: "Active manager accounts", value: ctx.activeManagerCount.toLocaleString("en-IN") },
-        { label: "Student applications received", value: managedApps.length.toLocaleString("en-IN") },
+        { label: "Student applications received", value: managedAppsCount.toLocaleString("en-IN") },
         { label: "Candidates selected", value: managedSelected.toLocaleString("en-IN") },
         { label: "Application fee revenue", value: formatInrCurrency(managedRev.total) },
       ],
@@ -917,20 +940,20 @@ const buildModelWiseCards = (ctx) => {
         items: [
           {
             label: "Applied",
-            valueText: managedApps.length.toLocaleString("en-IN"),
-            percent: managedApps.length > 0 ? 100 : 0,
+            valueText: managedAppsCount.toLocaleString("en-IN"),
+            percent: managedAppsCount > 0 ? 100 : 0,
             color: "#1D63ED",
           },
           {
             label: "Screened",
             valueText: managedScreened.toLocaleString("en-IN"),
-            percent: managedApps.length > 0 ? Math.round((managedScreened / managedApps.length) * 100) : 0,
+            percent: managedAppsCount > 0 ? Math.round((managedScreened / managedAppsCount) * 100) : 0,
             color: "#1D63ED",
           },
           {
             label: "Selected",
             valueText: managedSelected.toLocaleString("en-IN"),
-            percent: managedApps.length > 0 ? Math.round((managedSelected / managedApps.length) * 100) : 0,
+            percent: managedAppsCount > 0 ? Math.round((managedSelected / managedAppsCount) * 100) : 0,
             color: "#10B981",
           },
         ],
@@ -1207,7 +1230,7 @@ const summarizeKindStats = (docs, isLiveFn, isExpiredFn, applications, targetKey
   const paid = postedDocs.filter((d) => isPaidPost(d) || isManagedPost(d)).length;
   const active = postedDocs.filter((d) => isLiveFn(d, now)).length;
   const expired = postedDocs.filter((d) => isExpiredFn(d, now)).length;
-  const appCount = applications.filter((a) => idSet.has(toIdStr(a[targetKey]))).length;
+  const appCount = sumWeightedDocs(applications.filter((a) => idSet.has(toIdStr(a[targetKey]))));
   return { total: postedDocs.length, free, paid, active, expired, applications: appCount };
 };
 
@@ -1463,28 +1486,34 @@ const buildLiveVacanciesSection = (ctx) => {
 };
 
 const buildCandidateActivitySection = (ctx) => {
-  const newRegistrationsMonth = ctx.candidates.filter((c) =>
-    isInRange(c.createdAt, ctx.currentMonthBounds)
-  ).length;
-  const completedProfiles = ctx.candidates.filter((c) => c.profileCompleted === true).length;
-  const openToWork = ctx.candidates.filter((c) => c.preferences?.openToWork === true).length;
+  const newRegistrationsMonth =
+    ctx.candidateStats?.newRegistrationsMonth ??
+    ctx.candidates.filter((c) => isInRange(c.createdAt, ctx.currentMonthBounds)).length;
+  const completedProfiles =
+    ctx.candidateStats?.completedProfiles ??
+    ctx.candidates.filter((c) => c.profileCompleted === true).length;
+  const openToWork =
+    ctx.candidateStats?.openToWork ??
+    ctx.candidates.filter((c) => c.preferences?.openToWork === true).length;
   const monthName = MONTH_FULL[ctx.istParts.monthIndex];
 
-  let internshipOnly = 0;
-  let intAndFresher = 0;
-  let fresherOnly = 0;
-  let experiencedJobs = 0;
+  let internshipOnly = ctx.candidateStats?.prefs?.internshipOnly ?? 0;
+  let intAndFresher = ctx.candidateStats?.prefs?.intAndFresher ?? 0;
+  let fresherOnly = ctx.candidateStats?.prefs?.fresherOnly ?? 0;
+  let experiencedJobs = ctx.candidateStats?.prefs?.experiencedJobs ?? 0;
 
-  for (const c of ctx.candidates) {
-    const types = (c.preferences?.preferredJobTypes || []).map((t) => String(t).toLowerCase());
-    const wantsInternship = types.some((t) => t.includes("intern"));
-    const wantsJob = types.some((t) => !t.includes("intern") && t.length > 0);
-    const hasExp = c.experience?.hasFullTimeExperience === true;
+  if (!ctx.candidateStats) {
+    for (const c of ctx.candidates) {
+      const types = (c.preferences?.preferredJobTypes || []).map((t) => String(t).toLowerCase());
+      const wantsInternship = types.some((t) => t.includes("intern"));
+      const wantsJob = types.some((t) => !t.includes("intern") && t.length > 0);
+      const hasExp = c.experience?.hasFullTimeExperience === true;
 
-    if (hasExp) experiencedJobs += 1;
-    else if (wantsInternship && wantsJob) intAndFresher += 1;
-    else if (wantsInternship) internshipOnly += 1;
-    else fresherOnly += 1;
+      if (hasExp) experiencedJobs += 1;
+      else if (wantsInternship && wantsJob) intAndFresher += 1;
+      else if (wantsInternship) internshipOnly += 1;
+      else fresherOnly += 1;
+    }
   }
 
   const paidOrManagedPostIds = new Set();
@@ -1495,8 +1524,9 @@ const buildCandidateActivitySection = (ctx) => {
   let freeApps = 0;
   let premiumApps = 0;
   for (const app of ctx.applications) {
-    if (paidOrManagedPostIds.has(getApplicationTargetId(app))) premiumApps += 1;
-    else freeApps += 1;
+    const w = Number(app?.count ?? 1);
+    if (paidOrManagedPostIds.has(getApplicationTargetId(app))) premiumApps += w;
+    else freeApps += w;
   }
 
   const paidCareerCount = ctx.careerGuidances.filter(
@@ -1529,7 +1559,7 @@ const buildCandidateActivitySection = (ctx) => {
       {
         id: "job-applications",
         label: "Job Applications",
-        value: ctx.applications.length.toLocaleString("en-IN"),
+        value: ctx.totalApplicationsCount.toLocaleString("en-IN"),
         subtext: "Total applications submitted",
         valueClassName: "text-slate-900",
       },
@@ -1606,8 +1636,8 @@ const buildCandidateActivitySection = (ctx) => {
       },
       {
         label: "Total Selected Candidates",
-        value: ctx.selectedApplications.length.toLocaleString("en-IN"),
-        numericValue: ctx.selectedApplications.length,
+        value: ctx.selectedApplicationsCount.toLocaleString("en-IN"),
+        numericValue: ctx.selectedApplicationsCount,
         valueClassName: "text-[#059669]",
         isTotal: true,
       },
@@ -1673,7 +1703,7 @@ const buildRecruiterCompanySection = (ctx) => {
   for (const app of ctx.selectedApplications) {
     const groupKey = postToCompanyKey.get(getApplicationTargetId(app));
     if (!groupKey || !companyGroups.has(groupKey)) continue;
-    companyGroups.get(groupKey).selected += 1;
+    companyGroups.get(groupKey).selected += Number(app?.count ?? 1);
   }
 
   const planRows = [...companyGroups.values()]
@@ -1841,21 +1871,44 @@ const resolvePortalForUserDoc = (user, candidateUserIds, recruiterUserIds) => {
   return null;
 };
 
-const buildPortalLoginWindowStats = (ctx, range, candidateUserIds, recruiterUserIds) => {
+const buildPortalLoginWindowStats = (
+  ctx,
+  range,
+  candidateUserIds,
+  recruiterUserIds,
+  bucketKey = null
+) => {
+  const preAgg = bucketKey ? ctx.trafficAggregates?.logins?.[bucketKey] : null;
   const uniqueIds = { student: new Set(), recruiter: new Set() };
   const eventUserIds = { student: new Set(), recruiter: new Set() };
-  const eventCounts = { student: 0, recruiter: 0 };
+  const eventCounts = {
+    student: preAgg ? preAgg.studentTotal : 0,
+    recruiter: preAgg ? preAgg.recruiterTotal : 0,
+  };
   const legacyOnlyCounts = { student: 0, recruiter: 0 };
 
-  for (const ev of ctx.loginEvents) {
-    if (!isInRange(ev?.loggedInAt, range)) continue;
-    const portal = ev?.portal === "recruiter" ? "recruiter" : ev?.portal === "student" ? "student" : null;
-    if (!portal) continue;
-    eventCounts[portal] += 1;
-    const uid = toIdStr(ev.userId);
-    if (uid) {
-      uniqueIds[portal].add(uid);
-      eventUserIds[portal].add(uid);
+  if (preAgg) {
+    for (const id of preAgg.studentIds || []) {
+      const s = String(id);
+      uniqueIds.student.add(s);
+      eventUserIds.student.add(s);
+    }
+    for (const id of preAgg.recruiterIds || []) {
+      const s = String(id);
+      uniqueIds.recruiter.add(s);
+      eventUserIds.recruiter.add(s);
+    }
+  } else {
+    for (const ev of ctx.loginEvents) {
+      if (!isInRange(ev?.loggedInAt, range)) continue;
+      const portal = ev?.portal === "recruiter" ? "recruiter" : ev?.portal === "student" ? "student" : null;
+      if (!portal) continue;
+      eventCounts[portal] += 1;
+      const uid = toIdStr(ev.userId);
+      if (uid) {
+        uniqueIds[portal].add(uid);
+        eventUserIds[portal].add(uid);
+      }
     }
   }
 
@@ -1891,7 +1944,18 @@ const buildPortalLoginWindowStats = (ctx, range, candidateUserIds, recruiterUser
   };
 };
 
-const buildPublicVisitWindowStats = (publicVisits, range) => {
+const buildPublicVisitWindowStats = (ctxOrVisits, range, bucketKey = null) => {
+  const preAgg = !Array.isArray(ctxOrVisits) && bucketKey
+    ? ctxOrVisits?.trafficAggregates?.visits?.[bucketKey]
+    : null;
+  if (preAgg) {
+    return {
+      uniqueVisitors: Number(preAgg.uniqueVisitors || 0),
+      overallViews: Number(preAgg.overallViews || 0),
+    };
+  }
+
+  const publicVisits = Array.isArray(ctxOrVisits) ? ctxOrVisits : ctxOrVisits?.publicVisits || [];
   const uniqueVisitors = new Set();
   let overallViews = 0;
 
@@ -1985,10 +2049,23 @@ const buildCustomRangeBuckets = (startKey, endKey) => {
   return buckets;
 };
 
-const computeTrafficTrend = (ctx, buckets, candidateUserIds, recruiterUserIds) =>
-  buckets.map(({ label, range }) => {
-    const loginStats = buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds);
-    const visitStats = buildPublicVisitWindowStats(ctx.publicVisits, range);
+const computeTrafficTrend = (
+  ctx,
+  buckets,
+  candidateUserIds,
+  recruiterUserIds,
+  keyPrefix = ""
+) =>
+  buckets.map(({ label, range }, idx) => {
+    const bucketKey = keyPrefix ? `${keyPrefix}_${idx}` : null;
+    const loginStats = buildPortalLoginWindowStats(
+      ctx,
+      range,
+      candidateUserIds,
+      recruiterUserIds,
+      bucketKey
+    );
+    const visitStats = buildPublicVisitWindowStats(ctx, range, bucketKey);
     return {
       label,
       loginsTotal: loginStats.combined.total,
@@ -2001,6 +2078,50 @@ const computeTrafficTrend = (ctx, buckets, candidateUserIds, recruiterUserIds) =
       visitsUnique: visitStats.uniqueVisitors,
     };
   });
+
+export const buildTrafficFacetDescriptors = ({
+  trafficStartDate = "",
+  trafficEndDate = "",
+  now = new Date(),
+} = {}) => {
+  const istParts = getIstDateParts(now);
+  const descriptors = [
+    { key: "today", range: getIstDayBounds(now) },
+    { key: "thisMonth", range: getIstMonthBounds(istParts.monthKey) },
+    { key: "thisYear", range: getIstYearBounds(now) },
+  ];
+
+  buildDayPartBuckets(istParts).forEach((b, idx) =>
+    descriptors.push({ key: `today_${idx}`, range: b.range })
+  );
+  buildMonthWeekBuckets(istParts).forEach((b, idx) =>
+    descriptors.push({ key: `thisMonth_${idx}`, range: b.range })
+  );
+  buildYearMonthBuckets(istParts.year).forEach((b, idx) =>
+    descriptors.push({ key: `thisYear_${idx}`, range: b.range })
+  );
+
+  const cleanStart = String(trafficStartDate || "").trim();
+  const cleanEnd = String(trafficEndDate || "").trim();
+  if (cleanStart || cleanEnd) {
+    let startKey = cleanStart || cleanEnd;
+    let endKey = cleanEnd || cleanStart;
+    if (startKey > endKey) [startKey, endKey] = [endKey, startKey];
+    const startBounds = getIstDateKeyBounds(startKey);
+    const endBounds = getIstDateKeyBounds(endKey);
+    if (startBounds && endBounds) {
+      descriptors.push({
+        key: "custom",
+        range: { start: startBounds.start, end: endBounds.end },
+      });
+      buildCustomRangeBuckets(startKey, endKey).forEach((b, idx) =>
+        descriptors.push({ key: `custom_${idx}`, range: b.range })
+      );
+    }
+  }
+
+  return descriptors;
+};
 
 const buildCustomTrafficStats = (
   ctx,
@@ -2028,14 +2149,19 @@ const buildCustomTrafficStats = (
   return {
     startDate: startKey,
     endDate: endKey,
-    logins: buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds),
-    preLoginVisits: buildPublicVisitWindowStats(ctx.publicVisits, range),
-    trend: computeTrafficTrend(ctx, buckets, candidateUserIds, recruiterUserIds),
+    logins: buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds, "custom"),
+    preLoginVisits: buildPublicVisitWindowStats(ctx, range, "custom"),
+    trend: computeTrafficTrend(ctx, buckets, candidateUserIds, recruiterUserIds, "custom"),
   };
 };
 
 const buildPortalTrafficSection = (ctx, trafficFilter = {}) => {
-  const candidateUserIds = new Set(ctx.candidates.map((c) => toIdStr(c.userId)).filter(Boolean));
+  const candidateUserIds = new Set(
+    [
+      ...ctx.candidates.map((c) => toIdStr(c.userId)),
+      ...(ctx.candidateStats?.extraCandidateUserIds || []).map((id) => toIdStr(id)),
+    ].filter(Boolean)
+  );
   const recruiterUserIds = new Set(
     ctx.nonDeletedRecruiters.map((r) => toIdStr(r.userId)).filter(Boolean)
   );
@@ -2050,8 +2176,8 @@ const buildPortalTrafficSection = (ctx, trafficFilter = {}) => {
   const preLoginVisits = {};
 
   for (const [key, range] of windows) {
-    logins[key] = buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds);
-    preLoginVisits[key] = buildPublicVisitWindowStats(ctx.publicVisits, range);
+    logins[key] = buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds, key);
+    preLoginVisits[key] = buildPublicVisitWindowStats(ctx, range, key);
   }
 
   const trends = {
@@ -2059,19 +2185,22 @@ const buildPortalTrafficSection = (ctx, trafficFilter = {}) => {
       ctx,
       buildDayPartBuckets(ctx.istParts),
       candidateUserIds,
-      recruiterUserIds
+      recruiterUserIds,
+      "today"
     ),
     thisMonth: computeTrafficTrend(
       ctx,
       buildMonthWeekBuckets(ctx.istParts),
       candidateUserIds,
-      recruiterUserIds
+      recruiterUserIds,
+      "thisMonth"
     ),
     thisYear: computeTrafficTrend(
       ctx,
       buildYearMonthBuckets(ctx.istParts.year),
       candidateUserIds,
-      recruiterUserIds
+      recruiterUserIds,
+      "thisYear"
     ),
   };
 

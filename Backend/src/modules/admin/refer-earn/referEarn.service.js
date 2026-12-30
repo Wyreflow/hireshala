@@ -299,6 +299,8 @@ export const syncEligibleApprovedEnrollments = async () => {
     ]),
   ];
 
+  const isLiveDb = mongoose.connection?.readyState === 1;
+
   if (candidateIds.length > 0) {
     const existingAccounts = await ReferralAccount.find({
       candidateId: { $in: candidateIds },
@@ -307,26 +309,180 @@ export const syncEligibleApprovedEnrollments = async () => {
       .lean();
     const existingSet = new Set(existingAccounts.map((a) => String(a.candidateId)));
 
+    const missingEntries = [];
     for (const item of approvedInternships) {
-      if (!existingSet.has(String(item.candidateId))) {
-        await ensureReferralAccountForCandidate({
+      const cid = String(item.candidateId);
+      if (!existingSet.has(cid)) {
+        existingSet.add(cid);
+        missingEntries.push({
           candidateId: item.candidateId,
           program: REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM,
           enrollmentId: formatInternshipEnrollmentId(item),
+          enrollmentAmount: 0,
         });
-        existingSet.add(String(item.candidateId));
       }
     }
-
     for (const item of approvedLaunchpads) {
-      if (!existingSet.has(String(item.candidateId))) {
-        await ensureReferralAccountForCandidate({
+      const cid = String(item.candidateId);
+      if (!existingSet.has(cid)) {
+        existingSet.add(cid);
+        missingEntries.push({
           candidateId: item.candidateId,
           program: REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD,
           enrollmentId: item.enrollmentId || "",
           enrollmentAmount: Number(item.totalFee || 0),
         });
-        existingSet.add(String(item.candidateId));
+      }
+    }
+
+    if (missingEntries.length > 0) {
+      if (isLiveDb) {
+        const missingCandIds = missingEntries.map((e) => e.candidateId);
+        const [defaults, candidates] = await Promise.all([
+          getDefaultReferralSettings(),
+          Candidate.find({ _id: { $in: missingCandIds } })
+            .select("_id userId firstName lastName personal phone mobile email")
+            .lean(),
+        ]);
+
+        const candidateMap = new Map(candidates.map((c) => [String(c._id), c]));
+        const missingUserIds = [
+          ...new Set(candidates.map((c) => c.userId).filter(Boolean).map(String)),
+        ];
+
+        const [users, existingByUser] = missingUserIds.length
+          ? await Promise.all([
+              User.find({ _id: { $in: missingUserIds } })
+                .select("email studentId")
+                .lean(),
+              ReferralAccount.find({ userId: { $in: missingUserIds } })
+                .select("candidateId userId")
+                .lean(),
+            ])
+          : [[], []];
+
+        const userMap = new Map(users.map((u) => [String(u._id), u]));
+        const existingUserIdSet = new Set(existingByUser.map((a) => String(a.userId)));
+
+        const needPaymentUserIds = [];
+        for (const entry of missingEntries) {
+          const cand = candidateMap.get(String(entry.candidateId));
+          if (cand?.userId && entry.enrollmentAmount <= 0 && !existingUserIdSet.has(String(cand.userId))) {
+            needPaymentUserIds.push(cand.userId);
+          }
+        }
+
+        const latestPaymentMap = new Map();
+        if (needPaymentUserIds.length > 0) {
+          const latestPayments = await Payment.aggregate([
+            {
+              $match: {
+                userId: { $in: needPaymentUserIds },
+                moduleType: {
+                  $in: [
+                    PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+                    PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+                  ],
+                },
+                paymentStatus: PAYMENT_STATUSES.SUCCESS,
+              },
+            },
+            { $sort: { paymentDate: -1, createdAt: -1 } },
+            {
+              $group: {
+                _id: { userId: "$userId", moduleType: "$moduleType" },
+                amount: { $first: "$amount" },
+              },
+            },
+          ]);
+          for (const row of latestPayments) {
+            latestPaymentMap.set(
+              `${String(row._id.userId)}::${row._id.moduleType}`,
+              Number(row.amount || 0)
+            );
+          }
+        }
+
+        const docsToInsert = [];
+        const usedCodes = new Set();
+        for (const entry of missingEntries) {
+          const cand = candidateMap.get(String(entry.candidateId));
+          if (!cand?.userId || existingUserIdSet.has(String(cand.userId))) continue;
+          existingUserIdSet.add(String(cand.userId));
+
+          const user = userMap.get(String(cand.userId));
+          const fullName =
+            [cand.firstName, cand.lastName]
+              .filter((p) => typeof p === "string" && p.trim())
+              .map((p) => p.trim())
+              .join(" ") ||
+            user?.email ||
+            "Candidate";
+          const hireshalaId =
+            user?.studentId || `HSC-${String(cand._id).slice(-6).toUpperCase()}`;
+          const mobile =
+            cand.personal?.contactNumber || cand.phone || cand.mobile || "";
+
+          let resolvedAmount = Number(entry.enrollmentAmount || 0);
+          if (resolvedAmount <= 0) {
+            const moduleType =
+              entry.program === REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD
+                ? PAYMENT_MODULES.CORPORATE_LAUNCHPAD
+                : PAYMENT_MODULES.INTERNSHIP_PROGRAM;
+            resolvedAmount =
+              latestPaymentMap.get(`${String(cand.userId)}::${moduleType}`) || 0;
+          }
+
+          let code = generateCandidateReferralCode({
+            firstName: cand.firstName || fullName,
+            studentId: user?.studentId,
+          });
+          while (usedCodes.has(code)) {
+            code = generateCandidateReferralCode({
+              firstName: cand.firstName || fullName,
+              suffix: crypto.randomBytes(2).toString("hex").toUpperCase().slice(0, 3),
+            });
+          }
+          usedCodes.add(code);
+
+          docsToInsert.push({
+            userId: cand.userId,
+            candidateId: cand._id,
+            hireshalaId,
+            name: fullName,
+            email: user?.email || cand.email || "",
+            mobile,
+            program: entry.program,
+            enrollmentId: entry.enrollmentId || "",
+            enrollmentAmount: resolvedAmount,
+            code,
+            commissionType: defaults.type,
+            commissionValue: defaults.value,
+            status: REFERRAL_ACCOUNT_STATUSES.ACTIVE,
+          });
+        }
+
+        if (docsToInsert.length > 0) {
+          try {
+            await ReferralAccount.insertMany(docsToInsert, { ordered: false });
+          } catch (err) {
+            // Fall back sequentially only for any individual doc that hit a code duplicate key
+            const failedIndices = new Set(
+              (err?.writeErrors || []).map((we) => we.index)
+            );
+            for (const entry of missingEntries) {
+              const cand = candidateMap.get(String(entry.candidateId));
+              if (!cand) continue;
+              if (failedIndices.size === 0 || [...failedIndices].some((idx) => String(docsToInsert[idx]?.candidateId) === String(entry.candidateId))) {
+                await ensureReferralAccountForCandidate(entry);
+              }
+            }
+          }
+        }
+      } else {
+        for (const entry of missingEntries) {
+          await ensureReferralAccountForCandidate(entry);
+        }
       }
     }
   }
@@ -340,44 +496,90 @@ export const syncEligibleApprovedEnrollments = async () => {
 
   if (pendingLaunchpadRecords.length > 0) {
     const refCandIds = pendingLaunchpadRecords.map((r) => r.referredCandidateId);
-    const completedLaunchpads = await LaunchpadEnrollment.find({
-      candidateId: { $in: refCandIds },
-      status: { $in: ["COMPLETED", "ONBOARDED"] },
-    })
-      .select("candidateId totalFee")
-      .lean();
+    const referrerAccIds = [
+      ...new Set(
+        pendingLaunchpadRecords.map((r) => r.referrerAccountId).filter(Boolean).map(String)
+      ),
+    ];
+
+    const [completedLaunchpads, referrerAccounts] = await Promise.all([
+      LaunchpadEnrollment.find({
+        candidateId: { $in: refCandIds },
+        status: { $in: ["COMPLETED", "ONBOARDED"] },
+      })
+        .select("candidateId totalFee")
+        .lean(),
+      isLiveDb && referrerAccIds.length > 0
+        ? ReferralAccount.find({ _id: { $in: referrerAccIds } })
+            .select("_id commissionType commissionValue")
+            .lean()
+        : Promise.resolve(null),
+    ]);
 
     const completedMap = new Map(
       completedLaunchpads.map((l) => [String(l.candidateId), l])
     );
 
-    for (const rec of pendingLaunchpadRecords) {
-      const completedEnrollment = completedMap.get(String(rec.referredCandidateId));
-      if (!completedEnrollment) continue;
-
-      const referrerAccount = await ReferralAccount.findById(rec.referrerAccountId).lean();
-      if (!referrerAccount) continue;
-
-      const baseAmount =
-        Number(completedEnrollment.totalFee || 0) || Number(rec.enrollmentAmount || 0);
-      const commissionAmount = computeCommissionAmount(referrerAccount, baseAmount);
-
-      await ReferralRecord.updateOne(
-        { _id: rec._id, status: REFERRAL_RECORD_STATUSES.PENDING_FULL_PAYMENT },
-        {
-          $set: {
-            status: REFERRAL_RECORD_STATUSES.APPROVED,
-            enrollmentAmount: baseAmount,
-            commissionAmount,
-            creditedAt: new Date(),
-          },
-        }
+    if (isLiveDb && Array.isArray(referrerAccounts)) {
+      const accountMap = new Map(
+        referrerAccounts.map((a) => [String(a._id), a])
       );
+      const bulkOps = [];
+      const creditedAt = new Date();
+      for (const rec of pendingLaunchpadRecords) {
+        const completedEnrollment = completedMap.get(String(rec.referredCandidateId));
+        if (!completedEnrollment) continue;
+        const referrerAccount = accountMap.get(String(rec.referrerAccountId));
+        if (!referrerAccount) continue;
+        const baseAmount =
+          Number(completedEnrollment.totalFee || 0) || Number(rec.enrollmentAmount || 0);
+        const commissionAmount = computeCommissionAmount(referrerAccount, baseAmount);
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: rec._id, status: REFERRAL_RECORD_STATUSES.PENDING_FULL_PAYMENT },
+            update: {
+              $set: {
+                status: REFERRAL_RECORD_STATUSES.APPROVED,
+                enrollmentAmount: baseAmount,
+                commissionAmount,
+                creditedAt,
+              },
+            },
+          },
+        });
+      }
+      if (bulkOps.length > 0) {
+        await ReferralRecord.bulkWrite(bulkOps, { ordered: false });
+      }
+    } else {
+      for (const rec of pendingLaunchpadRecords) {
+        const completedEnrollment = completedMap.get(String(rec.referredCandidateId));
+        if (!completedEnrollment) continue;
+
+        const referrerAccount = await ReferralAccount.findById(rec.referrerAccountId).lean();
+        if (!referrerAccount) continue;
+
+        const baseAmount =
+          Number(completedEnrollment.totalFee || 0) || Number(rec.enrollmentAmount || 0);
+        const commissionAmount = computeCommissionAmount(referrerAccount, baseAmount);
+
+        await ReferralRecord.updateOne(
+          { _id: rec._id, status: REFERRAL_RECORD_STATUSES.PENDING_FULL_PAYMENT },
+          {
+            $set: {
+              status: REFERRAL_RECORD_STATUSES.APPROVED,
+              enrollmentAmount: baseAmount,
+              commissionAmount,
+              creditedAt: new Date(),
+            },
+          }
+        );
+      }
     }
   }
 
   // Reconcile any verified Payment carrying a referralCode that has no ReferralRecord yet
-  if (mongoose.connection.readyState === 1 && typeof Payment.find === "function") {
+  if (isLiveDb && typeof Payment.find === "function") {
     const referredPayments = await Payment.find({
       paymentStatus: PAYMENT_STATUSES.SUCCESS,
       moduleType: {
@@ -387,46 +589,136 @@ export const syncEligibleApprovedEnrollments = async () => {
         ],
       },
       referralCode: { $nin: [null, ""] },
-    }).lean();
+    })
+      .select("_id userId moduleType amount referralCode payerName payerEmail")
+      .lean();
 
-    for (const pay of referredPayments) {
+    if (referredPayments.length === 0) return;
+
+    const paymentUserIds = [
+      ...new Set(referredPayments.map((p) => p.userId).filter(Boolean).map(String)),
+    ];
+    if (paymentUserIds.length === 0) return;
+
+    const existingRecords = await ReferralRecord.find({
+      referredUserId: { $in: paymentUserIds },
+    })
+      .select("referredUserId program")
+      .lean();
+    const existingRecordKeys = new Set(
+      existingRecords.map((r) => `${String(r.referredUserId)}::${r.program}`)
+    );
+
+    const pendingPayments = referredPayments.filter((pay) => {
       const program =
         pay.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD
           ? REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD
           : REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM;
-      const existingRec = await ReferralRecord.findOne({
-        referredUserId: pay.userId,
-        program,
-      }).lean();
-      if (existingRec) continue;
+      return pay.userId && !existingRecordKeys.has(`${String(pay.userId)}::${program}`);
+    });
 
-      const cand = await Candidate.findOne({ userId: pay.userId }).lean();
+    if (pendingPayments.length === 0) return;
+
+    const pendingUserIds = [
+      ...new Set(pendingPayments.map((p) => p.userId).map(String)),
+    ];
+    const [candidates, users, referrerAccounts] = await Promise.all([
+      Candidate.find({ userId: { $in: pendingUserIds } })
+        .select("_id userId firstName lastName")
+        .lean(),
+      User.find({ _id: { $in: pendingUserIds } }).select("_id email").lean(),
+      ReferralAccount.find({
+        code: {
+          $in: [
+            ...new Set(
+              pendingPayments
+                .map((p) => String(p.referralCode || "").trim().toUpperCase())
+                .filter(Boolean)
+            ),
+          ],
+        },
+        status: REFERRAL_ACCOUNT_STATUSES.ACTIVE,
+      })
+        .select("_id userId code status commissionType commissionValue")
+        .lean(),
+    ]);
+
+    const candByUserId = new Map(candidates.map((c) => [String(c.userId), c]));
+    const userById = new Map(users.map((u) => [String(u._id), u]));
+    const accountByCode = new Map(referrerAccounts.map((a) => [a.code, a]));
+
+    const launchpadCandIds = pendingPayments
+      .filter((p) => p.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD)
+      .map((p) => candByUserId.get(String(p.userId))?._id)
+      .filter(Boolean);
+    const launchpadEnrolls = launchpadCandIds.length
+      ? await LaunchpadEnrollment.find({ candidateId: { $in: launchpadCandIds } })
+          .select("candidateId status totalFee")
+          .lean()
+      : [];
+    const launchpadByCandId = new Map(
+      launchpadEnrolls.map((l) => [String(l.candidateId), l])
+    );
+
+    const recordsToInsert = [];
+    for (const pay of pendingPayments) {
+      const program =
+        pay.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD
+          ? REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD
+          : REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM;
+      const key = `${String(pay.userId)}::${program}`;
+      if (existingRecordKeys.has(key)) continue;
+
+      const cand = candByUserId.get(String(pay.userId));
       if (!cand) continue;
 
-      let fullProgramAmount = Number(pay.amount || 0);
-      let isFullPaymentComplete =
-        program === REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM;
+      const normalizedCode = String(pay.referralCode || "").trim().toUpperCase();
+      const account = accountByCode.get(normalizedCode);
+      if (!account || String(account.userId) === String(pay.userId)) continue;
 
+      let baseAmount = Number(pay.amount || 0);
+      let shouldCreditNow = program === REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM;
       if (program === REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD) {
-        const lpEnroll = await LaunchpadEnrollment.findOne({
-          candidateId: cand._id,
-        })
-          .select("status totalFee")
-          .lean();
-        if (lpEnroll?.totalFee) {
-          fullProgramAmount = Number(lpEnroll.totalFee);
-        }
-        isFullPaymentComplete = ["COMPLETED", "ONBOARDED"].includes(
+        const lpEnroll = launchpadByCandId.get(String(cand._id));
+        if (lpEnroll?.totalFee) baseAmount = Number(lpEnroll.totalFee);
+        shouldCreditNow = ["COMPLETED", "ONBOARDED"].includes(
           String(lpEnroll?.status || "").toUpperCase()
         );
       }
 
-      await recordReferralForVerifiedPayment({
-        payment: pay,
-        candidate: cand,
+      const user = userById.get(String(pay.userId));
+      const referredName =
+        [cand.firstName, cand.lastName]
+          .filter((p) => typeof p === "string" && p.trim())
+          .map((p) => p.trim())
+          .join(" ") ||
+        pay.payerName ||
+        user?.email ||
+        "Candidate";
+
+      existingRecordKeys.add(key);
+      recordsToInsert.push({
+        referrerAccountId: account._id,
+        referrerUserId: account.userId,
+        referredCandidateId: cand._id,
+        referredUserId: pay.userId,
+        referredName,
+        referredEmail: pay.payerEmail || user?.email || "",
+        referralCode: account.code,
         program,
-        fullProgramAmount,
-        isFullPaymentComplete,
+        paymentId: pay._id || null,
+        enrollmentAmount: baseAmount,
+        commissionAmount: shouldCreditNow ? computeCommissionAmount(account, baseAmount) : 0,
+        status: shouldCreditNow
+          ? REFERRAL_RECORD_STATUSES.APPROVED
+          : REFERRAL_RECORD_STATUSES.PENDING_FULL_PAYMENT,
+        creditedAt: shouldCreditNow ? new Date() : null,
+      });
+    }
+
+    if (recordsToInsert.length > 0) {
+      await ReferralRecord.insertMany(recordsToInsert, { ordered: false }).catch((err) => {
+        if (err?.code !== 11000) throw err;
       });
     }
   }
