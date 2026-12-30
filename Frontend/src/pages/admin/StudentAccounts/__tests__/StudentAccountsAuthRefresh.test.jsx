@@ -196,7 +196,8 @@ describe("Admin Student Accounts Auth & Token Refresh Flow", () => {
     expect(localStorage.getItem("userRole")).toBeNull();
   });
 
-  it("adminLogout clears auth storage and removes token", () => {
+  it("adminLogout clears auth storage, removes token, and revokes server session", () => {
+    const logoutSpy = vi.spyOn(API, "post").mockResolvedValueOnce({ data: { success: true } });
     tokenStorage.setToken(freshToken);
     localStorage.setItem("userRole", "admin");
 
@@ -204,6 +205,14 @@ describe("Admin Student Accounts Auth & Token Refresh Flow", () => {
 
     expect(tokenStorage.getToken()).toBeNull();
     expect(localStorage.getItem("userRole")).toBeNull();
+    expect(logoutSpy).toHaveBeenCalledWith(
+      "/auth/logout",
+      null,
+      expect.objectContaining({
+        withCredentials: true,
+        headers: { Authorization: `Bearer ${freshToken}` },
+      })
+    );
   });
 
   it("adminLogin stores token for admin role, rejects non-admin roles, and handles errors", async () => {

@@ -654,15 +654,44 @@ const buildRankedBreakdownWithTail = (
   }));
 };
 
+const normalizeDegreeLabel = (rawName) => {
+  const cleaned = String(rawName || "").trim();
+  const compact = cleaned.toLowerCase().replaceAll(".", "").replaceAll(" ", "");
+  if (compact === "btech" || compact === "be") {
+    return "BTech/BE";
+  }
+  return cleaned;
+};
+
 /**
- * Normalizes top degree breakdown against true total candidates with a long-tail bucket.
+ * Normalizes all actual degree streams individually without "Other" or tail grouping.
  */
-export const buildDegreeBreakdown = (entries = [], totalCandidates = 0) =>
-  buildRankedBreakdownWithTail(entries, totalCandidates, {
-    maxTop: 5,
-    fallbackName: "Other",
-    tailLabel: "Other Degrees",
-  });
+export const buildDegreeBreakdown = (entries = []) => {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+
+  const mergedMap = new Map();
+  for (const item of entries) {
+    const rawName =
+      item?._id === null || item?._id === undefined ? "" : String(item._id).trim();
+    if (!rawName || rawName.toLowerCase() === "other") continue;
+    const count = Number(item?.count) || 0;
+    if (count <= 0) continue;
+    const label = normalizeDegreeLabel(rawName);
+    mergedMap.set(label, (mergedMap.get(label) || 0) + count);
+  }
+
+  if (mergedMap.size === 0) return [];
+
+  const entrySum = Array.from(mergedMap.values()).reduce((sum, c) => sum + c, 0) || 1;
+
+  return Array.from(mergedMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => ({
+      name,
+      count,
+      percentage: Math.round((count / entrySum) * 100),
+    }));
+};
 
 /**
  * Normalizes top state breakdown against true total candidates with a long-tail bucket.
