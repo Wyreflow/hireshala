@@ -164,7 +164,7 @@ const getCandidateApplications = async (
       .populate("candidateId", "firstName lastName email profilePicture")
       .populate({
         path: "jobId",
-        select: "title companyName location package companyId recruiterId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
+        select: "title companyName location package companyId recruiterId isManaged postedByType badge employmentType status applicationEndDate isDeleted deletedAt deletedByRole",
         populate: [
           {
             path: "companyId",
@@ -178,7 +178,7 @@ const getCandidateApplications = async (
       })
       .populate({
         path: "internshipId",
-        select: "title companyName location stipend companyId recruiterId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
+        select: "title companyName location stipend companyId recruiterId isManaged postedByType badge internshipType status applicationDeadline isActive isDeleted deletedAt deletedByRole",
         populate: [
           {
             path: "companyId",
@@ -228,7 +228,7 @@ const getApplicationById = async (applicationId) => {
   })
     .populate({
       path: "jobId",
-      select: "title companyName companyId recruiterId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
+      select: "title companyName companyId recruiterId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status applicationEndDate isDeleted deletedAt deletedByRole",
       populate: [
         { path: "companyId", select: "organizationName logo" },
         { path: "recruiterId", select: "firstName lastName companyName" },
@@ -236,7 +236,7 @@ const getApplicationById = async (applicationId) => {
     })
     .populate({
       path: "internshipId",
-      select: "title companyName companyId recruiterId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
+      select: "title companyName companyId recruiterId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status applicationDeadline isActive isDeleted deletedAt deletedByRole",
       populate: [
         { path: "companyId", select: "organizationName logo" },
         { path: "recruiterId", select: "firstName lastName companyName" },
@@ -728,6 +728,49 @@ const updateApplicationStatus = async (
     return application;
 };
 
+// --------------------------------------------------- //
+//     Reactivate Rejected Premium Application         //
+// --------------------------------------------------- //
+const reactivateRejectedApplication = async (
+  applicationId,
+  {
+    resume,
+    resumeId,
+    coverLetter,
+    availability,
+    expectedStipend,
+    appliedAt,
+  } = {},
+) => {
+  const application = await Application.findById(applicationId);
+
+  if (!application) {
+    throw new ApiError(404, "Application not found");
+  }
+
+  const now = appliedAt instanceof Date ? appliedAt : new Date();
+  application.status = Status.APPLIED;
+  application.appliedAt = now;
+  application.joiningDate = null;
+  application.joiningWorkMode = null;
+
+  if (resume !== undefined) application.resume = resume;
+  if (resumeId !== undefined) application.resumeId = resumeId;
+  if (coverLetter !== undefined) application.coverLetter = coverLetter;
+  if (availability !== undefined) application.availability = availability;
+  if (expectedStipend !== undefined) application.expectedStipend = expectedStipend;
+
+  application.statusHistory.push({
+    status: Status.APPLIED,
+    changedAt: now,
+    note: "Candidate re-applied after cooldown",
+  });
+
+  await application.save();
+
+  return application;
+};
+
 
 const SELECTED_STATUS_LIST = [
   Status.SELECTED,
@@ -823,6 +866,8 @@ export default {
   createApplication,
 
   findExistingApplication,
+
+  reactivateRejectedApplication,
 
   getCandidateApplications,
 
