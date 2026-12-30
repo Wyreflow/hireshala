@@ -8,6 +8,9 @@ import {
   createSupportTicket,
 } from "../../../services/candidate/careerGuidanceApi";
 
+const TICKET_SUBJECT_MAX_LENGTH = 120;
+const TICKET_SUMMARY_MAX_LENGTH = 500;
+
 export default function CareerSupportDashboard() {
   const navigate = useNavigate();
 
@@ -593,13 +596,20 @@ export default function CareerSupportDashboard() {
                   id="ticket-subject"
                   type="text"
                   required
+                  maxLength={TICKET_SUBJECT_MAX_LENGTH}
                   value={ticketForm.subject}
                   onChange={(e) =>
-                    setTicketForm({ ...ticketForm, subject: e.target.value })
+                    setTicketForm({
+                      ...ticketForm,
+                      subject: e.target.value.slice(0, TICKET_SUBJECT_MAX_LENGTH),
+                    })
                   }
                   placeholder="What do you need help with?"
                   className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
                 />
+                <p className="mt-1 text-right text-xs text-slate-400" aria-live="polite">
+                  {ticketForm.subject.length} / {TICKET_SUBJECT_MAX_LENGTH}
+                </p>
               </div>
 
               {/* Row 4: Summary */}
@@ -610,13 +620,20 @@ export default function CareerSupportDashboard() {
                 <textarea
                   id="ticket-summary"
                   rows={4}
+                  maxLength={TICKET_SUMMARY_MAX_LENGTH}
                   value={ticketForm.summary}
                   onChange={(e) =>
-                    setTicketForm({ ...ticketForm, summary: e.target.value })
+                    setTicketForm({
+                      ...ticketForm,
+                      summary: e.target.value.slice(0, TICKET_SUMMARY_MAX_LENGTH),
+                    })
                   }
                   placeholder="Briefly describe your request..."
                   className="mt-1.5 w-full rounded-xl border border-slate-200 p-4 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
                 />
+                <p className="mt-1 text-right text-xs text-slate-400" aria-live="polite">
+                  {ticketForm.summary.length} / {TICKET_SUMMARY_MAX_LENGTH}
+                </p>
               </div>
 
               {/* Action Buttons */}
