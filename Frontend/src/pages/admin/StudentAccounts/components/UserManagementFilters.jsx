@@ -21,6 +21,9 @@ const TOTAL_EXPERIENCE_DURATION_OPTIONS = [
   "1+ yrs",
   "2-3 yrs",
   "3+ yrs",
+  "3-5 yrs",
+  "5-10 yrs",
+  "10+ yrs",
 ];
 const EXCLUDED_DYNAMIC_TOTAL_EXPERIENCE = new Set([
   "n/a",
@@ -29,6 +32,20 @@ const EXCLUDED_DYNAMIC_TOTAL_EXPERIENCE = new Set([
   "experienced",
   "college student",
 ]);
+
+const canonicalizeDurationKey = (val) =>
+  String(val || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2012\u2013\u2014\u2015\u2212]/g, "-")
+    .replace(/\s*-\s*/g, "-")
+    .replace(/\s*\+\s*/g, "+")
+    .replace(/\s*(?:years?|yrs?)$/i, " yrs")
+    .replace(/\s+/g, " ");
+
+const CANONICAL_DURATION_OPTION_SET = new Set(
+  TOTAL_EXPERIENCE_DURATION_OPTIONS.map(canonicalizeDurationKey)
+);
 
 /**
  * Clean, modern FilterSelect Dropdown matching screenshot
@@ -328,14 +345,13 @@ const UserManagementFilters = React.memo(function UserManagementFilters({
       internshipExp: ["Yes", "No"],
       fullTimeExp: ["Yes", "No"],
       totalExp: (() => {
-        const durationSet = new Set(TOTAL_EXPERIENCE_DURATION_OPTIONS);
         const extraSet = new Set();
         data.forEach((row) => {
           const trimmed = row?.totalExp ? String(row.totalExp).trim() : "";
           if (
             trimmed &&
             !EXCLUDED_DYNAMIC_TOTAL_EXPERIENCE.has(trimmed.toLowerCase()) &&
-            !durationSet.has(trimmed)
+            !CANONICAL_DURATION_OPTION_SET.has(canonicalizeDurationKey(trimmed))
           ) {
             extraSet.add(trimmed);
           }
