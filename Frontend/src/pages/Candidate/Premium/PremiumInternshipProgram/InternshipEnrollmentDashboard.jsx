@@ -331,7 +331,7 @@ export default function InternshipEnrollmentDashboard() {
   const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);
   const showReferEarnPanel =
     !["REJECTED", "REFUND"].includes(normalizedStatus) &&
-    referEligible !== false;
+    referEligible === true;
 
   return (
     <div className="w-full min-h-[calc(100vh-80px)] lg:h-[calc(100vh-80px)] bg-[#F5F8FC] px-3 py-3 sm:px-5 sm:py-4 flex flex-col overflow-x-hidden font-['Inter',sans-serif]">
