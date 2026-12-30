@@ -121,11 +121,11 @@ describe("CouponVoucher admin page", () => {
     expect(screen.getByText("HS5718EB")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "View NEWYEAR20" }));
-    expect(await screen.findByText("Coupon & Voucher Details")).toBeInTheDocument();
+    expect(await screen.findByText("Discount Coupon Details")).toBeInTheDocument();
     expect(screen.getByText("Campaign note")).toBeInTheDocument();
   });
 
-  it("creates a new coupon/voucher through the modal form", async () => {
+  it("creates a new discount coupon through the modal form", async () => {
     mocks.createAdminCoupon.mockResolvedValue({
       success: true,
       data: { data: { ...sampleVoucher, id: "v-2", code: "INTERN500" } },
@@ -135,13 +135,13 @@ describe("CouponVoucher admin page", () => {
     await screen.findByText("NEWYEAR20");
 
     fireEvent.click(
-      screen.getByRole("button", { name: /create coupon \/ voucher/i })
+      screen.getByRole("button", { name: /create discount coupon/i })
     );
 
-    fireEvent.change(screen.getByLabelText(/coupon \/ voucher name/i), {
+    fireEvent.change(screen.getByLabelText(/discount coupon name/i), {
       target: { value: "Internship Flat 500" },
     });
-    fireEvent.change(screen.getByLabelText(/coupon \/ voucher code/i), {
+    fireEvent.change(screen.getByLabelText(/discount coupon code/i), {
       target: { value: "intern500" },
     });
     fireEvent.change(screen.getByLabelText(/discount type/i), {
@@ -180,7 +180,7 @@ describe("CouponVoucher admin page", () => {
 
     await screen.findByText("NEWYEAR20");
     expect(
-      screen.queryByRole("button", { name: /create coupon \/ voucher/i })
+      screen.queryByRole("button", { name: /create discount coupon/i })
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Edit NEWYEAR20" })
