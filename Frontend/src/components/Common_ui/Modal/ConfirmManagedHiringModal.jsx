@@ -8,8 +8,7 @@ import {
   Briefcase,
   Clock,
   ShieldCheck,
-  Bell,
-  Handshake,
+  Check,
   Info,
   Loader2,
   Lock,
@@ -585,7 +584,7 @@ export default function ConfirmManagedHiringModal({
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full shrink-0">
                   <Sparkles className="w-2.5 h-2.5 text-amber-500 fill-amber-500" />
-                  Managed
+                  Premium
                 </span>
               </div>
 
@@ -625,52 +624,27 @@ export default function ConfirmManagedHiringModal({
               <span>What's Included in Your Application</span>
             </h5>
 
-            <div className="space-y-2 text-left">
-              {/* Point 1 */}
-              <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 stroke-[2.2]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 leading-snug">
-                    100% Interview Evaluation
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                    Profile evaluated directly by the hiring team under program terms.
-                  </p>
-                </div>
-              </div>
-
-              {/* Point 2 */}
-              <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-100 text-[#0047BA] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                  <Bell className="w-3.5 h-3.5 text-[#0047BA] stroke-[2.2]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 leading-snug">
-                    Transparent Status Updates
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                    Track your shortlisting, feedback, and interview schedules live.
-                  </p>
-                </div>
-              </div>
-
-              {/* Point 3 */}
-              <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                  <Handshake className="w-3.5 h-3.5 text-indigo-600 stroke-[2.2]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 leading-snug">
-                    End-to-End Onboarding Support
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                    Dedicated HireShala coordinator guidance through the interview cycle.
-                  </p>
-                </div>
-              </div>
-            </div>
+            <ul className="space-y-2.5 text-left">
+              {[
+                "100% Interview Guarantee",
+                "Complete Hiring Management",
+                "Selection / Rejection Updates",
+                "Dedicated Candidate Support",
+                "Joining Assistance",
+              ].map((benefit) => (
+                <li key={benefit} className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#FBBF24] text-white shadow-2xs"
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                  <span className="text-xs font-semibold text-slate-900 leading-snug">
+                    {benefit}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           {/* Application Fee Summary Box */}
