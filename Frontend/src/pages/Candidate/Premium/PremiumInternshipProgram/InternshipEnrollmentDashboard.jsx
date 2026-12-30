@@ -254,7 +254,9 @@ export default function InternshipEnrollmentDashboard() {
   // Auto-update enrollment status & referral metrics without refresh
   const shouldSyncWaitingList =
     isEnrolled &&
-    String(enrollment?.statusCode || "").toUpperCase() !== "SELECTED";
+    !["COMPLETED", "REFUND", "REJECTED"].includes(
+      String(enrollment?.statusCode || "").toUpperCase()
+    );
 
   useAutoSync(
     () => {
@@ -323,18 +325,18 @@ export default function InternshipEnrollmentDashboard() {
     return <Navigate to="/student/internship-program" replace />;
   }
 
-  if (String(enrollment.statusCode || "").toUpperCase() === "SELECTED") {
+  const normalizedStatus = String(enrollment.statusCode || "").toUpperCase();
+  if (!["REFUND", "REJECTED"].includes(normalizedStatus)) {
     return <SelectedEnrollmentView enrollment={enrollment} />;
   }
 
-  const normalizedStatus = String(enrollment.statusCode || "").toUpperCase();
   const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);
   const showReferEarnPanel =
     !["REJECTED", "REFUND"].includes(normalizedStatus) &&
     referEligible === true;
 
   return (
-    <div className="w-full min-h-[calc(100vh-80px)] lg:h-[calc(100vh-80px)] bg-[#F5F8FC] px-3 py-3 sm:px-5 sm:py-4 flex flex-col overflow-x-hidden font-['Inter',sans-serif]">
+    <div className="w-full min-h-[calc(100vh-80px)] bg-[#F5F8FC] px-3 py-3 sm:px-5 sm:py-4 flex flex-col overflow-x-hidden font-['Inter',sans-serif]">
       <style>{`
         @media print {
           body * {
@@ -386,15 +388,13 @@ export default function InternshipEnrollmentDashboard() {
           </div>
         )}
 
-        <div
-          className={`flex-1 min-h-0 rounded-[22px] border border-slate-200/85 bg-white shadow-md overflow-hidden grid grid-cols-1 ${
-            showReferEarnPanel ? "lg:grid-cols-[1.18fr_0.82fr]" : ""
-          }`}
-        >
-          {/* Left: Enrollment Confirmation, Selection Status, Overview & Assurance */}
+        <div className="flex-1 flex flex-col gap-3.5">
+          {/* Top: Enrollment Confirmation, Selection Status, Overview & Assurance */}
           <div
             id="enrollment-confirmation-print"
-            className="relative z-10 bg-white p-4 sm:p-5 lg:p-6 flex flex-col justify-between space-y-3"
+            className={`relative z-10 rounded-[18px] border border-slate-200/85 bg-white shadow-sm p-4 sm:p-5 flex flex-col justify-between space-y-2.5 ${
+              showReferEarnPanel ? "" : "flex-1"
+            }`}
           >
             <div className="space-y-3">
               {/* Top Confirmed Banner & Selection Status */}
@@ -437,12 +437,12 @@ export default function InternshipEnrollmentDashboard() {
               </div>
 
               {/* Enrollment Overview */}
-              <div className="rounded-xl border border-slate-100 bg-slate-50/75 p-3.5 sm:p-4">
-                <h3 className="text-xs sm:text-sm font-bold text-slate-900 mb-2.5">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/75 p-3 sm:p-3.5">
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 mb-2">
                   Enrollment Overview
                 </h3>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-2.5 gap-x-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-y-2 gap-x-4">
                   <div>
                     <span className="text-[10.5px] font-medium text-slate-400">Program</span>
                     <p className="mt-0.5 text-xs sm:text-[13px] font-bold text-slate-900">
@@ -542,14 +542,17 @@ export default function InternshipEnrollmentDashboard() {
             </div>
           </div>
 
-          {/* Right: Persistent Refer & Earn Panel across Ongoing, Approved & Closed stages */}
+          {/* Bottom: Persistent Refer & Earn Panel across Ongoing, Approved & Closed stages */}
           {showReferEarnPanel && (
-            <InternshipReferEarnPanel
-              referralCodeFallback={enrollment.referralCode}
-              referralAccount={referralAccount}
-              onAccountUpdated={setReferralAccount}
-              onRefreshOverview={refreshReferEarn}
-            />
+            <div className="flex-1 flex flex-col rounded-[18px] overflow-hidden shadow-md border border-blue-900/10 [&>*]:flex-1">
+              <InternshipReferEarnPanel
+                layout="stacked"
+                referralCodeFallback={enrollment.referralCode}
+                referralAccount={referralAccount}
+                onAccountUpdated={setReferralAccount}
+                onRefreshOverview={refreshReferEarn}
+              />
+            </div>
           )}
         </div>
       </div>

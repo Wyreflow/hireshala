@@ -84,8 +84,8 @@ const ENROLLED_STATUS_FIXTURE = {
   programName: "Premium Internship Program",
   selectedRole: "Full-Stack Developer",
   selectedCandidateType: "Student",
-  status: "ONGOING",
-  statusLabel: "Ongoing",
+  status: "PENDING",
+  statusLabel: "Waiting List",
   enrollmentDate: "2026-12-01T00:00:00.000Z",
   selectionDeadline: "2027-03-11T00:00:00.000Z",
   commitmentDays: 100,
@@ -166,18 +166,15 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Enrollment Confirmed!")).toBeInTheDocument();
+      expect(screen.getByText("Congratulations!")).toBeInTheDocument();
     });
 
     expect(screen.getByText("HS-INT-2026-0000E1")).toBeInTheDocument();
     expect(screen.getByText("Full-Stack Developer")).toBeInTheDocument();
-    expect(screen.getByText("Ongoing")).toBeInTheDocument();
+    expect(screen.getByText("Waiting List")).toBeInTheDocument();
     expect(screen.getByText("1 Dec 2026")).toBeInTheDocument();
-    expect(screen.getByText("11 March 2027")).toBeInTheDocument();
-    expect(screen.getByText("100 Days")).toBeInTheDocument();
-    expect(screen.getByText("₹12,000 · Paid")).toBeInTheDocument();
-    expect(screen.getByText("100-Day Selection Assurance")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Go to Dashboard/i })).toBeInTheDocument();
+    expect(screen.getByText("Application Accepted")).toBeInTheDocument();
+    expect(screen.queryByText("Enrollment Confirmed!")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Download Confirmation/i })).not.toBeInTheDocument();
     expect(localStorage.getItem("internshipProgramEnrolled")).toBe("true");
   });
@@ -329,7 +326,7 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Enrollment Confirmed!")).toBeInTheDocument();
+      expect(screen.getByText("Congratulations!")).toBeInTheDocument();
     });
 
     expect(getInternshipProgramStatus).toHaveBeenCalledTimes(2);
@@ -451,8 +448,9 @@ describe("InternshipEnrollmentDashboard edge cases", () => {
     renderEnrollmentDashboard();
 
     await waitFor(() => {
-      expect(screen.getByText("Ongoing")).toBeInTheDocument();
+      expect(screen.getAllByText("Ongoing").length).toBeGreaterThan(0);
     });
+    expect(screen.getByText("In progress")).toBeInTheDocument();
   });
 });
 
