@@ -1955,16 +1955,27 @@ const createStudentManually = async ({
   };
 };
 
+const normalizeFeedbackObjectId = (value) => {
+  if (value instanceof mongoose.Types.ObjectId) return value;
+  if (typeof value !== "string") return null;
+
+  const normalized = value.trim();
+  if (!/^[a-f\d]{24}$/i.test(normalized)) return null;
+  return new mongoose.Types.ObjectId(normalized);
+};
+
 const resolveCandidateForFeedback = async ({ candidateId, userId, email }) => {
-  if (candidateId && mongoose.Types.ObjectId.isValid(String(candidateId))) {
-    const byId = await Candidate.findById(candidateId).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+  const safeCandidateId = normalizeFeedbackObjectId(candidateId);
+  if (safeCandidateId) {
+    const byId = await Candidate.findById(safeCandidateId).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
     if (byId) return byId;
-    const byUser = await Candidate.findOne({ userId: candidateId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    const byUser = await Candidate.findOne({ userId: safeCandidateId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
     if (byUser) return byUser;
   }
 
-  if (userId && mongoose.Types.ObjectId.isValid(String(userId))) {
-    const byUser = await Candidate.findOne({ userId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+  const safeUserId = normalizeFeedbackObjectId(userId);
+  if (safeUserId) {
+    const byUser = await Candidate.findOne({ userId: safeUserId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
     if (byUser) return byUser;
   }
 

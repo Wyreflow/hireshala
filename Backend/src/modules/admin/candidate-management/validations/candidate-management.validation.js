@@ -182,6 +182,51 @@ export const updateStudentParamsSchema = z
 const scalarOrNullString = (max = 200) =>
   z.union([z.string().trim().max(max), z.null()]).optional();
 
+const feedbackObjectIdQuery = z.preprocess(
+  (value) => {
+    if (value === null || (typeof value === "string" && value.trim() === "")) {
+      return undefined;
+    }
+    return value;
+  },
+  z
+    .string()
+    .trim()
+    .regex(/^[a-f\d]{24}$/i, "Must be a valid ObjectId")
+    .transform((value) => value.toLowerCase())
+    .optional(),
+);
+
+const feedbackEmail = z.preprocess(
+  (value) => {
+    if (value === null || (typeof value === "string" && value.trim() === "")) {
+      return undefined;
+    }
+    return value;
+  },
+  z.string().trim().max(254).optional(),
+);
+
+export const candidateFeedbackQuerySchema = z
+  .object({
+    candidateId: feedbackObjectIdQuery,
+    userId: feedbackObjectIdQuery,
+    email: feedbackEmail,
+  })
+  .strict();
+
+export const updateCandidateFeedbackBodySchema = z
+  .object({
+    candidateId: feedbackObjectIdQuery,
+    userId: feedbackObjectIdQuery,
+    email: feedbackEmail,
+    feedbackNotes: z.union([
+      z.string().trim().max(2000),
+      z.null(),
+    ]).optional(),
+  })
+  .passthrough();
+
 export const updateStudentBodySchema = z
   .object({
     firstName: z.string().trim().max(100).optional(),
@@ -256,5 +301,15 @@ export const validateUpdateStudentParams = parseRequestPart(
 
 export const validateUpdateStudentBody = parseRequestPart(
   updateStudentBodySchema,
+  "body",
+);
+
+export const validateCandidateFeedbackQuery = parseRequestPart(
+  candidateFeedbackQuerySchema,
+  "query",
+);
+
+export const validateUpdateCandidateFeedbackBody = parseRequestPart(
+  updateCandidateFeedbackBodySchema,
   "body",
 );
