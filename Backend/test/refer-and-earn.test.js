@@ -241,6 +241,10 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
     Object.assign(found, $set);
     return makeQuery(found);
   });
+  t.mock.method(ReferralAccount, "updateMany", async (_filter, { $set }) => {
+    accountStore.forEach((acc) => Object.assign(acc, $set));
+    return { modifiedCount: accountStore.length };
+  });
 
   const matchRecords = (filter = {}) =>
     recordStore.filter((r) => {
@@ -456,4 +460,21 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
   });
   assert.equal(updatedAcc.status, REFERRAL_ACCOUNT_STATUSES.INACTIVE);
   assert.equal(updatedAcc.type, "Percentage");
+
+  // 10b. Saving new default settings updates existing referral accounts as well
+  const updatedDefaults = await updateDefaultReferralSettings({
+    type: REFERRAL_COMMISSION_TYPES.FIXED,
+    value: 1005,
+  });
+  assert.equal(updatedDefaults.type, "Fixed");
+  assert.equal(updatedDefaults.value, 1005);
+  assert.equal(updatedDefaults.updatedAccountsCount, accountStore.length);
+
+  adminOverview = await getAdminReferEarnOverview();
+  adminOverview.accounts.forEach((acc) => {
+    assert.equal(acc.type, "Fixed");
+    assert.equal(acc.value, 1005);
+  });
+  const rahulAfterDefaultUpdate = await getCandidateReferEarnOverview(rahulUserId);
+  assert.equal(rahulAfterDefaultUpdate.account.value, 1005);
 });
