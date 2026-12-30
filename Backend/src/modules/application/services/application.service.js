@@ -301,8 +301,17 @@ const applyForOpportunity = async (
   });
 
   const isManaged = isManagedOpportunityDoc(targetOpportunity);
+  const isExistingRejected =
+    isManaged &&
+    Boolean(existing) &&
+    String(existing.status || "").trim().toUpperCase() === "REJECTED";
+  const cooldownConfig = isExistingRejected
+    ? await managedPaymentService.getReapplyCooldownConfig()
+    : null;
   const reapplyState =
-    isManaged && existing ? evaluatePremiumReapplyState(existing) : null;
+    isManaged && existing
+      ? evaluatePremiumReapplyState(existing, new Date(), cooldownConfig)
+      : null;
 
   if (existing && (!isManaged || !reapplyState?.isRejected)) {
     throw new ApiError(400, "Already applied for this opportunity");
