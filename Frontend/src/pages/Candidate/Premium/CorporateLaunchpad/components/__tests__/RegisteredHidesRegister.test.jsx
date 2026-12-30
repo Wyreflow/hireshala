@@ -63,16 +63,15 @@ describe("Corporate Launchpad page for a candidate who has registered", () => {
     expect(registerButtons()).toHaveLength(4);
   });
 
-  it("hides every register button once the candidate has registered, and keeps the help buttons", async () => {
+  it("shows the enrollment overview and hides every register button once registered, while keeping enquire button", async () => {
     getStatus.mockResolvedValue(reply(registeredStatus()));
 
     renderPage();
 
-    expect(await screen.findByText("LPE-2026-0009")).toBeInTheDocument();
-    // The page hides the buttons one render after the status card appears.
+    expect((await screen.findAllByText("LPE-2026-0009")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Your enrollment overview")).toBeInTheDocument();
     await waitFor(() => expect(registerButtons()).toHaveLength(0));
-    expect(screen.getAllByRole("button", { name: /help & enquiry/i }).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: /ask about fees/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /enquire now/i })).toBeInTheDocument();
   });
 
   it("hides them for an approved, a pending and a rejected registration alike", async () => {
@@ -82,7 +81,7 @@ describe("Corporate Launchpad page for a candidate who has registered", () => {
 
       renderPage();
 
-      expect(await screen.findByText("LPE-2026-0009")).toBeInTheDocument();
+      expect((await screen.findAllByText("LPE-2026-0009")).length).toBeGreaterThanOrEqual(1);
       await waitFor(() => expect(registerButtons()).toHaveLength(0));
     }
   });
