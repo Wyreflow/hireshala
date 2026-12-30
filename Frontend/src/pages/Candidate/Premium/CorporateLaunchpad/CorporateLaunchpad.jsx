@@ -25,6 +25,7 @@ export default function CorporateLaunchpad() {
   const [disabledModalOpen, setDisabledModalOpen] = useState(false);
   const [disabledMessage, setDisabledMessage] = useState("");
   const [statusInfo, setStatusInfo] = useState(null);
+  const [statusResolved, setStatusResolved] = useState(false);
   const isRegistered = Boolean(statusInfo?.registered);
 
   const loadStatus = useCallback(async () => {
@@ -50,6 +51,8 @@ export default function CorporateLaunchpad() {
         }
       } catch {
         // Keep the landing page usable if status check fails.
+      } finally {
+        if (active) setStatusResolved(true);
       }
     };
     void run();
@@ -110,7 +113,17 @@ export default function CorporateLaunchpad() {
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] pb-14 pt-3 sm:pt-5">
-      {isRegistered ? (
+      {!statusResolved ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading Corporate Launchpad"
+          className="mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-5 animate-pulse"
+        >
+          <div className="h-28 rounded-2xl bg-slate-200/75" />
+          <div className="h-44 rounded-2xl bg-slate-200/60" />
+          <div className="h-36 rounded-2xl bg-slate-200/50" />
+        </div>
+      ) : isRegistered ? (
         <LaunchpadEnrollmentOverview info={statusInfo} />
       ) : (
         <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">

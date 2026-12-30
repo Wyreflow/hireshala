@@ -1,5 +1,9 @@
 import PaymentApprovalModal from "./PaymentApprovalModal";
 import PaymentProcessingOverlay from "./PaymentProcessingOverlay";
+import {
+  startOverlayTimer,
+  waitMinimumOverlayDuration,
+} from "../../../utils/helper/paymentOverlayTiming";
 import ProfileIncompleteModal from "./ProfileIncompleteModal";
 import { usePurchaseProfileGate } from "../../../hooks/usePurchaseProfileGate";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -97,6 +101,7 @@ export default function ConfirmManagedHiringModal({
   const [quote, setQuote] = useState(null);
   const [quoteStatus, setQuoteStatus] = useState("idle"); // idle | loading | ready | error | login
   const [quoteError, setQuoteError] = useState("");
+  const [isGatewayOpen, setIsGatewayOpen] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
@@ -307,11 +312,15 @@ export default function ConfirmManagedHiringModal({
 
   const verifyCheckoutResult = async (checkoutResult) => {
     setIsVerifying(true);
+    const startedAt = startOverlayTimer();
     const result = await verifyManagedPayment({
       razorpay_order_id: checkoutResult.razorpay_order_id,
       razorpay_payment_id: checkoutResult.razorpay_payment_id,
       razorpay_signature: checkoutResult.razorpay_signature,
     });
+    if (result?.success) {
+      await waitMinimumOverlayDuration(startedAt);
+    }
     if (!isMountedRef.current) return;
     setIsVerifying(false);
 
@@ -366,6 +375,7 @@ export default function ConfirmManagedHiringModal({
     if (!gateResult.allowed) return;
 
     setIsSubmitting(true);
+    const proceedStartedAt = startOverlayTimer();
     try {
       let order = forceNewOrder ? null : activeOrder;
       if (!order?.id || String(order.id).startsWith("order_sim_")) {
@@ -425,6 +435,7 @@ export default function ConfirmManagedHiringModal({
           retry: { enabled: false },
           theme: { color: "#0047BA" },
           handler: (checkoutResult) => {
+            setIsGatewayOpen(false);
             dismissRazorpayCheckout(checkoutInstance);
             setIsSubmitting(false);
             setShowApprovalModal(false);
@@ -434,6 +445,7 @@ export default function ConfirmManagedHiringModal({
             confirm_close: false,
             ondismiss: () => {
               if (!isMountedRef.current) return;
+              setIsGatewayOpen(false);
               setIsSubmitting(false);
               if (!paymentFailed) setActiveOrder(null);
             },
@@ -444,10 +456,14 @@ export default function ConfirmManagedHiringModal({
 
         checkout.on("payment.failed", (err) => {
           console.log("Razorpay payment failed, closing gateway and prompting approval:", err);
+          setIsGatewayOpen(false);
           closeGatewayAndShowApproval();
         });
 
+        await waitMinimumOverlayDuration(proceedStartedAt, { minMs: 350 });
+        if (!isMountedRef.current) return;
         setIsSubmitting(false);
+        setIsGatewayOpen(true);
         checkout.open();
       } else {
         setIsSubmitting(false);
@@ -471,6 +487,7 @@ export default function ConfirmManagedHiringModal({
       return;
     }
     setIsSubmitting(true);
+    const proceedStartedAt = startOverlayTimer();
     try {
       let order = activeOrder;
       if (!order?.id) {
@@ -552,14 +569,16 @@ export default function ConfirmManagedHiringModal({
       aria-modal="true"
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200 overflow-y-auto overscroll-contain"
     >
-      <button
-        type="button"
-        aria-label="Close modal"
-        onClick={handleClose}
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-default"
-      />
-      {/* Modal Card */}
-      <div className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 transform transition-all animate-in zoom-in-95 duration-200 font-sans min-w-0 break-words [overflow-wrap:anywhere]">
+      {!(isGatewayOpen || isVerifying) && (
+        <>
+          <button
+            type="button"
+            aria-label="Close modal"
+            onClick={handleClose}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-default"
+          />
+          {/* Modal Card */}
+          <div className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 transform transition-all animate-in zoom-in-95 duration-200 font-sans min-w-0 break-words [overflow-wrap:anywhere]">
         {/* Header - Royal Brand Blue Gradient with clean accents */}
         <div className="relative bg-gradient-to-r from-[#003896] via-[#0047BA] to-[#0A58CA] px-5 sm:px-6 py-4 text-white overflow-hidden">
           {/* Subtle Ambient Glow */}
@@ -810,12 +829,12 @@ export default function ConfirmManagedHiringModal({
                   Boolean(quote?.alreadyApplied && !pendingVerification)
                 }
                 onClick={handleContinueAndPay}
-                className="flex-1 h-11 rounded-xl bg-gradient-to-r from-[#0047BA] to-[#0052CC] hover:from-[#003896] hover:to-[#0047BA] text-white font-semibold text-sm transition-all shadow-sm hover:shadow-md active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex-1 h-11 rounded-xl bg-gradient-to-r from-[#0047BA] to-[#0052CC] hover:from-[#003896] hover:to-[#0047BA] text-white font-semibold text-sm transition-all shadow-sm hover:shadow-md active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-65 disabled:cursor-not-allowed disabled:pointer-events-none disabled:shadow-none"
               >
                 {isBusy ? (
                   <span className="flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-white" />
-                    <span>{isVerifying ? "Confirming..." : "Processing..."}</span>
+                    <span>{isVerifying ? "Confirming..." : "Proceeding..."}</span>
                   </span>
                 ) : (
                   <span className="flex items-center gap-1.5">
@@ -828,9 +847,11 @@ export default function ConfirmManagedHiringModal({
           </div>
         </div>
       </div>
+        </>
+      )}
       {/* Payment Credentials & Approval Modal */}
       <PaymentApprovalModal
-        isOpen={showApprovalModal}
+        isOpen={showApprovalModal && !isVerifying}
         onClose={() => {
           setShowApprovalModal(false);
           setActiveOrder(null);

@@ -24,18 +24,16 @@ describe("Student Refer & Earn Components", () => {
   });
 
   it("ReferralCodeApplyBox validates referral code and triggers onApply without changing price", async () => {
-    referEarnService.validateCandidateReferralCode.mockResolvedValueOnce({
-      data: {
-        data: {
-          valid: true,
-          code: "HSRAHUL100",
-          referrerName: "Rahul Sharma",
-        },
-      },
-    });
+    let resolveValidation;
+    referEarnService.validateCandidateReferralCode.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveValidation = resolve;
+        })
+    );
     const onApply = vi.fn();
 
-    render(
+    const { rerender } = render(
       <ReferralCodeApplyBox
         program="Internship Program"
         appliedReferral={null}
@@ -49,13 +47,53 @@ describe("Student Refer & Earn Components", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Apply Code" }));
 
-    await waitFor(() => {
-      expect(onApply).toHaveBeenCalledWith({
-        valid: true,
-        code: "HSRAHUL100",
-        referrerName: "Rahul Sharma",
-      });
+    // Button hides and inline circular verification status appears while checking (no extra line below)
+    expect(
+      screen.queryByRole("button", { name: "Apply Code" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Verifying...");
+    expect(screen.queryByText(/Checking referral code/i)).not.toBeInTheDocument();
+
+    resolveValidation({
+      data: {
+        data: {
+          valid: true,
+          code: "HSRAHUL100",
+          referrerName: "Rahul Sharma",
+        },
+      },
     });
+
+    await waitFor(
+      () => {
+        expect(onApply).toHaveBeenCalledWith({
+          valid: true,
+          code: "HSRAHUL100",
+          referrerName: "Rahul Sharma",
+        });
+      },
+      { timeout: 3000 }
+    );
+
+    rerender(
+      <ReferralCodeApplyBox
+        program="Internship Program"
+        appliedReferral={{
+          valid: true,
+          code: "HSRAHUL100",
+          referrerName: "Rahul Sharma",
+        }}
+        onApply={onApply}
+        onRemove={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("referral code applied")).toBeInTheDocument();
+    expect(
+      screen.getByText("Referral code verified and linked to your enrollment.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Rahul Sharma/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/reward/i)).not.toBeInTheDocument();
   });
 
   it("StudentReferEarnCard stays hidden when not eligible and shows code + hub when eligible", async () => {

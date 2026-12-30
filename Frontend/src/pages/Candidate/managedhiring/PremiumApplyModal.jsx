@@ -1,5 +1,9 @@
 import PaymentApprovalModal from "../../../components/Common_ui/Modal/PaymentApprovalModal";
 import PaymentProcessingOverlay from "../../../components/Common_ui/Modal/PaymentProcessingOverlay";
+import {
+  startOverlayTimer,
+  waitMinimumOverlayDuration,
+} from "../../../utils/helper/paymentOverlayTiming";
 import ProfileIncompleteModal from "../../../components/Common_ui/Modal/ProfileIncompleteModal";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -32,6 +36,7 @@ export default function PremiumApplyModal({
   const navigate = useNavigate();
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGatewayOpen, setIsGatewayOpen] = useState(false);
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
@@ -145,6 +150,7 @@ export default function PremiumApplyModal({
     if (!gateResult.allowed) return;
 
     setIsSubmitting(true);
+    const proceedStartedAt = startOverlayTimer();
     try {
       let order = forceNewOrder ? null : activeOrder;
       if (!order?.id || String(order.id).startsWith("order_sim_")) {
@@ -204,11 +210,13 @@ export default function PremiumApplyModal({
           modal: {
             confirm_close: false,
             ondismiss: () => {
+              setIsGatewayOpen(false);
               setIsSubmitting(false);
               if (!paymentFailed) setActiveOrder(null);
             },
           },
           handler: async (razorpayResponse) => {
+            setIsGatewayOpen(false);
             dismissRazorpayCheckout(razorpayInstance);
             await verifyAndProceed(razorpayResponse);
           },
@@ -218,10 +226,13 @@ export default function PremiumApplyModal({
 
         razorpay.on("payment.failed", (err) => {
           console.log("Razorpay card rejected/failed, dismissing gateway and prompting approval:", err);
+          setIsGatewayOpen(false);
           closeGatewayAndShowApproval();
         });
 
+        await waitMinimumOverlayDuration(proceedStartedAt, { minMs: 350 });
         setIsSubmitting(false);
+        setIsGatewayOpen(true);
         razorpay.open();
       } else {
         setIsSubmitting(false);
@@ -245,6 +256,7 @@ export default function PremiumApplyModal({
 
   const verifyAndProceed = async (paymentData) => {
     setIsVerifyingPayment(true);
+    const startedAt = startOverlayTimer();
     try {
       const verifyResp = await verifyPremiumOpportunityPayment({
         razorpay_order_id: paymentData.razorpay_order_id,
@@ -257,6 +269,8 @@ export default function PremiumApplyModal({
           verifyResp?.data?.message || "Payment verification failed."
         );
       }
+
+      await waitMinimumOverlayDuration(startedAt);
 
       toast.success(
         "Payment verified successfully! Redirecting to application status...",
@@ -378,7 +392,7 @@ export default function PremiumApplyModal({
       return (
         <>
           <Loader2 className="animate-spin" size={19} />
-          Processing...
+          Proceeding...
         </>
       );
     }
@@ -406,18 +420,20 @@ export default function PremiumApplyModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-      <button
-        type="button"
-        aria-label="Dismiss backdrop"
-        tabIndex={-1}
-        className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm cursor-default border-0"
-        onClick={!isSubmitting ? onClose : undefined}
-      />
-      <dialog
-        open
-        className="relative w-full max-w-[500px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,18,60,0.25)] border border-slate-150/70 m-0 z-10 min-w-0 break-words [overflow-wrap:anywhere]"
-        aria-labelledby="premium-apply-title"
-      >
+      {!(isGatewayOpen || isVerifyingPayment) && (
+        <>
+          <button
+            type="button"
+            aria-label="Dismiss backdrop"
+            tabIndex={-1}
+            className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm cursor-default border-0"
+            onClick={!isSubmitting ? onClose : undefined}
+          />
+          <dialog
+            open
+            className="relative w-full max-w-[500px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,18,60,0.25)] border border-slate-150/70 m-0 z-10 min-w-0 break-words [overflow-wrap:anywhere]"
+            aria-labelledby="premium-apply-title"
+          >
         <div className="flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-bold text-[11px] tracking-wider uppercase">
             <Crown className="w-3 h-3 text-amber-600 fill-amber-500" />
@@ -489,13 +505,15 @@ export default function PremiumApplyModal({
           cancelLabel="No, Try Again"
         />
 
-        <PaymentProcessingOverlay isOpen={isVerifyingPayment} />
-
         <ProfileIncompleteModal
           isOpen={isProfileModalOpen}
           onClose={closeProfileModal}
         />
       </dialog>
+        </>
+      )}
+
+      <PaymentProcessingOverlay isOpen={isVerifyingPayment} />
     </div>
   );
 }
