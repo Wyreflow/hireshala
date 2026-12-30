@@ -180,11 +180,87 @@ export const verifyPayment = async ({
   razorpay_payment_id,
   razorpay_signature,
 }) => {
+  if (!razorpay_order_id) {
+    throw new ApiError(
+      400,
+      "Missing required payment verification details: order_id is required.",
+      "ORDER_ID_REQUIRED"
+    );
+  }
+
   const { recruiter, opportunity, isJob } = await resolveOpportunity(
     userId,
     opportunityType,
     opportunityId
   );
+
+  const existingOrder = await paymentRepository.findPaymentByOrderId(razorpay_order_id);
+  if (!existingOrder) {
+    throw new ApiError(404, "Payment record not found.", "PAYMENT_NOT_FOUND");
+  }
+
+  if (!existingOrder.userId || String(existingOrder.userId) !== String(userId)) {
+    throw new ApiError(
+      403,
+      "This payment order does not belong to your account.",
+      "PAYMENT_OWNERSHIP_MISMATCH"
+    );
+  }
+
+  if (existingOrder.moduleType !== PAYMENT_MODULES.RECRUITER_POSTING) {
+    throw new ApiError(
+      400,
+      "This payment order is not valid for recruiter opportunity postings.",
+      "PAYMENT_MODULE_MISMATCH"
+    );
+  }
+
+  if (
+    !existingOrder.referenceId ||
+    String(existingOrder.referenceId) !== String(opportunity._id)
+  ) {
+    throw new ApiError(
+      400,
+      "This payment order does not belong to the specified opportunity.",
+      "PAYMENT_REFERENCE_MISMATCH"
+    );
+  }
+
+  if (opportunity.isPaid) {
+    if (
+      String(opportunity.paymentId || "") === String(existingOrder._id) &&
+      existingOrder.paymentStatus === PAYMENT_STATUSES.SUCCESS
+    ) {
+      return {
+        success: true,
+        alreadyVerified: true,
+        message: "Payment already verified for this opportunity.",
+        opportunityId: opportunity._id,
+        status: opportunity.status,
+        plan: opportunity.plan,
+        isPaid: opportunity.isPaid,
+      };
+    }
+
+    throw new ApiError(
+      409,
+      "This opportunity has already been paid for.",
+      "OPPORTUNITY_ALREADY_PAID"
+    );
+  }
+
+  if (
+    existingOrder.paymentStatus === PAYMENT_STATUSES.SUCCESS &&
+    existingOrder.razorpayPaymentId &&
+    razorpay_payment_id &&
+    existingOrder.razorpayPaymentId !== razorpay_payment_id
+  ) {
+    throw new ApiError(
+      409,
+      "This payment order has already been verified with another payment.",
+      "PAYMENT_REPLAY_DETECTED"
+    );
+  }
 
   const verifiedPayment = await paymentService.verifyPayment({
     razorpay_order_id,

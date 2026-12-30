@@ -57,6 +57,9 @@ const { refreshTokenService } = await import(
 const { logoutUser } = await import(
   "../src/modules/auth/services/logout.service.js"
 );
+const { authMiddleware } = await import(
+  "../src/middlewares/auth.middleware.js"
+);
 
 test.beforeEach(() => {
   state.user = {
@@ -129,4 +132,46 @@ test("student refresh rejects tokens issued before passwordChangedAt", async () 
   await assert.rejects(() => refreshTokenService(token), {
     code: "PASSWORD_CHANGED",
   });
+});
+
+test("logout immediately revokes active 400-day student access tokens and rejects reuse after re-login", async () => {
+  const access = generateAccessToken(state.user);
+
+  // Access token works before logout
+  let allowedErr = null;
+  await authMiddleware(
+    { cookies: {}, headers: { authorization: `Bearer ${access}` } },
+    {},
+    (err) => {
+      allowedErr = err || null;
+    },
+  );
+  assert.equal(allowedErr, null);
+
+  // After logout (tokenVersion increments and Redis revocation records), old 400d access token is immediately rejected
+  await logoutUser("student-1");
+  state.user.tokenVersion = 1;
+
+  let revokedErr = null;
+  await authMiddleware(
+    { cookies: {}, headers: { authorization: `Bearer ${access}` } },
+    {},
+    (err) => {
+      revokedErr = err;
+    },
+  );
+  assert.equal(revokedErr?.statusCode, 401);
+  assert.equal(revokedErr?.code, "SESSION_REVOKED");
+
+  // New token minted after logout with updated tokenVersion succeeds cleanly even in the same second
+  const newAccess = generateAccessToken(state.user);
+  let freshErr = null;
+  await authMiddleware(
+    { cookies: {}, headers: { authorization: `Bearer ${newAccess}` } },
+    {},
+    (err) => {
+      freshErr = err || null;
+    },
+  );
+  assert.equal(freshErr, null);
 });

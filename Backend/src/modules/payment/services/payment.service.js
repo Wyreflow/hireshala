@@ -123,6 +123,15 @@ const verifyPayment = async (payload) => {
     throw new Error("Payment record not found.");
   }
 
+  if (
+    existing.paymentStatus === PAYMENT_STATUSES.SUCCESS &&
+    existing.razorpayPaymentId &&
+    razorpay_payment_id &&
+    existing.razorpayPaymentId !== razorpay_payment_id
+  ) {
+    throw new Error("Payment order has already been verified with another payment.");
+  }
+
   const keySecret = getRazorpaySecret();
   const isSimulated =
     isSimulationAllowed() &&

@@ -363,6 +363,31 @@ export const refreshTokenService = async (refreshToken, requestMeta = {}) => {
       );
     }
   }
+
+  const refreshVersionRevoked =
+    typeof user.tokenVersion === "number" &&
+    Number(decoded?.tv ?? 0) < user.tokenVersion;
+  const refreshRevokedByTs =
+    user.tokensRevokedAt &&
+    decoded?.iat &&
+    decoded.iat < Math.floor(new Date(user.tokensRevokedAt).getTime() / 1000);
+  if (refreshVersionRevoked || refreshRevokedByTs) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRefreshTokenThreat({
+          reason: "REVOKED_REFRESH_REUSE",
+          user,
+          incomingToken: refreshToken,
+          requestMeta,
+        }),
+      "refreshTokenService.TOKEN_VERSION_REVOKED",
+    );
+    throw new ApiError(
+      401,
+      "Refresh token expired or not found",
+      "REFRESH_TOKEN_INVALID",
+    );
+  }
   if (
     user.role === ROLES.ADMIN ||
     user.role === ROLES.SUB_ADMIN

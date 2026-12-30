@@ -82,6 +82,16 @@ googleId: {
         default: null,
     },
 
+    tokenVersion: {
+        type: Number,
+        default: 0,
+    },
+
+    tokensRevokedAt: {
+        type: Date,
+        default: null,
+    },
+
     // Optional product-email choices managed from Account Settings.
     // Security, authentication, and payment emails are not controlled here.
     emailPreferences: {
