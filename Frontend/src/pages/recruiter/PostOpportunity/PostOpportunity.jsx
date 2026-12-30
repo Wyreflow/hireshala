@@ -352,7 +352,7 @@ const PostOpportunity = ({ listType = "all" }) => {
     }
   };
 
-  if (!isManagedPortal && selectedApplicationsItem) {
+  if (selectedApplicationsItem) {
     return (
       <Applications
         jobId={selectedApplicationsItem.id || selectedApplicationsItem._id}
@@ -402,11 +402,7 @@ const PostOpportunity = ({ listType = "all" }) => {
         onDeleteJob={handleDeleteJob}
         onToggleCloseJob={handleToggleCloseJob}
         onRefresh={fetchJobs}
-        onViewApplications={
-          !isManagedPortal
-            ? (item) => setSelectedApplicationsItem(item)
-            : undefined
-        }
+        onViewApplications={(item) => setSelectedApplicationsItem(item)}
         newOpportunityPath={listType === "internships" ? `${basePath}/post-internship` : `${basePath}/post-job`}
         listingDetailsPath={listType === "internships" ? `${basePath}/internships/details` : `${basePath}/jobs/details`}
       />

@@ -41,13 +41,14 @@ describe("RecruiterManageHiringSidebar", () => {
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
   });
 
-  it("keeps Applications in Managed Hiring sidebar but hides it in standard Recruiter sidebar", () => {
+  it("hides Applications in both Managed Hiring sidebar and standard Recruiter sidebar", () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={["/premium-hr-recruiter/dashboard"]}>
         <RecruiterManageHiringSidebar isCollapsed={false} onToggleCollapse={vi.fn()} />
       </MemoryRouter>
     );
-    expect(screen.getByRole("link", { name: "Applications" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Applications" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Jobs & Internships" })).toBeInTheDocument();
     unmount();
 
     render(
