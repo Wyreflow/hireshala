@@ -18,6 +18,7 @@ export default function InternshipReferEarnPanel({
   referralAccount = null,
   onAccountUpdated,
   onRefreshOverview,
+  layout = "split",
 }) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -75,21 +76,31 @@ export default function InternshipReferEarnPanel({
     );
   };
 
+  const isStacked = layout === "stacked";
+
   return (
     <>
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#072670] via-[#1346BD] to-[#2363E6] p-5 sm:p-6 lg:py-6 lg:px-7 lg:pl-14 text-white flex flex-col justify-between">
+      <div
+        className={`relative overflow-hidden bg-gradient-to-br from-[#072670] via-[#1346BD] to-[#2363E6] text-white ${
+          isStacked
+            ? "p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] lg:items-center gap-4"
+            : "p-5 sm:p-6 lg:py-6 lg:px-7 lg:pl-14 flex flex-col justify-between"
+        }`}
+      >
         {/* Smooth concave S-curve transition from left white panel */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 60 400"
-          preserveAspectRatio="none"
-          className="hidden lg:block pointer-events-none absolute inset-y-0 -left-px h-full w-11 z-10"
-        >
-          <path
-            d="M0,0 L28,0 C55,115 2,265 44,400 L0,400 Z"
-            fill="#FFFFFF"
-          />
-        </svg>
+        {!isStacked && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 60 400"
+            preserveAspectRatio="none"
+            className="hidden lg:block pointer-events-none absolute inset-y-0 -left-px h-full w-11 z-10"
+          >
+            <path
+              d="M0,0 L28,0 C55,115 2,265 44,400 L0,400 Z"
+              fill="#FFFFFF"
+            />
+          </svg>
+        )}
 
         {/* Ambient glow circles */}
         <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
@@ -103,7 +114,7 @@ export default function InternshipReferEarnPanel({
                 Referral Rewards
               </span>
 
-              {referralAccount && (
+              {!isStacked && referralAccount && (
                 <button
                   type="button"
                   onClick={() => {
@@ -164,7 +175,25 @@ export default function InternshipReferEarnPanel({
           </div>
         </div>
 
-        <div className="relative z-10 mt-4 space-y-2.5">
+        <div className={`relative z-10 space-y-2.5 ${isStacked ? "" : "mt-4"}`}>
+          {isStacked && referralAccount && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(true);
+                  if (onRefreshOverview) void onRefreshOverview();
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-blue-50 border border-white px-3 py-1.5 text-xs font-bold text-[#0A2B72] shadow-sm transition cursor-pointer"
+              >
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E8F0FE] text-[#1346BD] shrink-0">
+                  <Wallet className="w-3.5 h-3.5 stroke-[2.3]" />
+                </span>
+                <span>Manage Earnings &amp; Bank Details</span>
+                <ChevronRight className="w-3.5 h-3.5 text-[#1346BD] shrink-0" />
+              </button>
+            </div>
+          )}
           <div className="rounded-xl border border-dashed border-white/35 bg-white/12 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
               <span className="block text-[10.5px] text-blue-100/90 font-medium">
