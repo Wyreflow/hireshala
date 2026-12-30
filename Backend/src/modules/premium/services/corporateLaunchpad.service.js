@@ -364,7 +364,7 @@ const getCorporateLaunchpadStatus = async (userId) => {
   const [
     { default: paymentRepository },
     { PAYMENT_MODULES },
-    { default: LaunchpadEnrollment },
+    { default: LaunchpadEnrollment, resolveLaunchpadCommitmentDays },
   ] = await Promise.all([
     import("../../payment/repositories/payment.repository.js"),
     import("../../payment/models/payment.model.js"),
@@ -380,7 +380,7 @@ const getCorporateLaunchpadStatus = async (userId) => {
       referenceId: candidate._id,
     }),
     PricingModel.findOne({ key: PRICING_KEYS.CAREER_LAUNCHPAD })
-      .select("price discountedPrice discountDurationDays discountExpiresAt currency")
+      .select("price discountedPrice discountDurationDays discountExpiresAt currency deploymentCommitment")
       .lean(),
   ]);
 
@@ -388,8 +388,10 @@ const getCorporateLaunchpadStatus = async (userId) => {
     payment,
     application,
     enrollment,
+    publishedProgramFee: pricing?.price,
     currentProgramFee: resolveEffectiveProgramPricing(pricing)?.effectivePrice,
     currentProgramCurrency: pricing?.currency || "INR",
+    deploymentCommitmentDays: resolveLaunchpadCommitmentDays(pricing),
   });
 };
 
