@@ -214,7 +214,7 @@ const Shortlisted = () => {
 
   const handleConfirmStatusChange = () => {
     if (!statusToConfirm) return;
-    if (statusToConfirm.statusCode === "ACCEPTED") {
+    if (statusToConfirm.statusCode === "SELECTED" || statusToConfirm.statusCode === "ACCEPTED") {
       void handleSelectCandidate(statusToConfirm.candidate);
     } else if (statusToConfirm.statusCode === "REJECTED") {
       void handleRejectCandidate(statusToConfirm.candidate);
