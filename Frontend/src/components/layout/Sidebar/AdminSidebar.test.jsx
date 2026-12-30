@@ -34,6 +34,7 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.getByText("Coupon Management")).toBeInTheDocument();
     expect(screen.getByText("Coupon & Voucher")).toBeInTheDocument();
     expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
+    expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
     expect(screen.getByText("Settings")).toBeInTheDocument();
   });
@@ -121,6 +122,7 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.getByText("Coupon Management")).toBeInTheDocument();
     expect(screen.getByText("Coupon & Voucher")).toBeInTheDocument();
     expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
+    expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
     expect(screen.queryByText("Payment Management")).not.toBeInTheDocument();
   });

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { AdminModal, AdminSelect } from "../../../../components/admin/common";
 import {
+  BROKER_PARTNER_CONFIG,
   TRANSFER_MODE_OPTIONS,
   formatRupees,
   getLocalDateToday,
@@ -31,9 +32,11 @@ function BrokerTransferModalContent({
   canEdit = false,
   onSubmitTransfer,
   isSubmitting = false,
+  partnerConfig = BROKER_PARTNER_CONFIG,
 }) {
   const [form, setForm] = useState(() => buildTransferForm(broker));
   const [errors, setErrors] = useState({});
+  const formId = `${partnerConfig.idPrefix}-transfer-form`;
 
   const earned = Number(broker.totalCommission || 0);
   const paid = Number(broker.transferredAmount || 0);
@@ -66,8 +69,7 @@ function BrokerTransferModalContent({
         (t) => String(t?.txn || "").trim().toLowerCase() === normalizedTxn
       )
     ) {
-      next.txn =
-        "This transaction ID / UTR is already recorded for this broker.";
+      next.txn = partnerConfig.transferDuplicateTxnError;
     }
 
     setErrors(next);
@@ -114,7 +116,7 @@ function BrokerTransferModalContent({
           {canEdit && (
             <button
               type="submit"
-              form="broker-transfer-form"
+              form={formId}
               disabled={isSubmitting || payoutDisabled}
               className="h-9 px-5 rounded-xl bg-[#005DF6] hover:bg-[#0048C0] text-white text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -126,14 +128,12 @@ function BrokerTransferModalContent({
     >
       {canEdit && (
         <form
-          id="broker-transfer-form"
+          id={formId}
           onSubmit={handleSubmit}
           noValidate
           className="space-y-4"
         >
-          <BrokerNotice>
-            Record each payment made to the broker. Pending commission is calculated automatically from total earned minus all recorded transfers.
-          </BrokerNotice>
+          <BrokerNotice>{partnerConfig.transferNotice}</BrokerNotice>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <BrokerFormField
@@ -183,7 +183,7 @@ function BrokerTransferModalContent({
               disabled={payoutDisabled}
               value={form.holder}
               onChange={(e) => setField("holder", e.target.value)}
-              placeholder="Broker account holder"
+              placeholder={partnerConfig.transferHolderPlaceholder}
               error={errors.holder}
             />
             <BrokerFormField

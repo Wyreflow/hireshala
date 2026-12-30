@@ -3,7 +3,6 @@ import toast from "react-hot-toast";
 import {
   AlertCircle,
   Eye,
-  Handshake,
   Pencil,
   Plus,
   RefreshCw,
@@ -21,40 +20,40 @@ import {
 import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
-import {
-  createAdminBrokerVoucher,
-  deleteAdminBrokerVoucher,
-  getAdminBrokerVouchers,
-  recordAdminBrokerTransfer,
-  updateAdminBrokerVoucher,
-} from "../../../services/admin/coupon-management";
+import * as couponManagementApi from "../../../services/admin/coupon-management";
 import BrokerFormModal from "./components/BrokerFormModal";
 import BrokerViewModal from "./components/BrokerViewModal";
 import BrokerUsersModal from "./components/BrokerUsersModal";
 import BrokerTransferModal from "./components/BrokerTransferModal";
 import {
+  BROKER_PARTNER_CONFIG,
   PROGRAM_FILTER_OPTIONS,
   STATUS_FILTER_OPTIONS,
-  buildBrokerCsvRows,
-  buildBrokerPayloadFromRecord,
+  buildPartnerCsvRows,
+  buildPartnerPayloadFromRecord,
   formatBrokerCommission,
   formatRupees,
   formatStudentAdditionalDiscount,
 } from "./utils/brokerVoucherHelpers";
 import { VoucherStatusBadge } from "./components/BrokerFormPrimitives";
 
-const EMPTY_STATS = {
-  totalBrokers: 0,
-  activeBrokers: 0,
-  totalReferrals: 0,
-  totalCommission: 0,
-};
-
-export default function BrokerVoucher() {
-  const canEdit = canCurrentUserEditModule("broker_voucher");
+export function PartnerVoucherPage({
+  partnerConfig = BROKER_PARTNER_CONFIG,
+  api,
+}) {
+  const canEdit = canCurrentUserEditModule(partnerConfig.moduleId);
+  const emptyStats = useMemo(
+    () => ({
+      [partnerConfig.totalStatKey]: 0,
+      [partnerConfig.activeStatKey]: 0,
+      totalReferrals: 0,
+      totalCommission: 0,
+    }),
+    [partnerConfig.activeStatKey, partnerConfig.totalStatKey]
+  );
 
   const [brokers, setBrokers] = useState([]);
-  const [stats, setStats] = useState(EMPTY_STATS);
+  const [stats, setStats] = useState(emptyStats);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -74,35 +73,40 @@ export default function BrokerVoucher() {
   const [transferBroker, setTransferBroker] = useState(null);
   const [deletingBroker, setDeletingBroker] = useState(null);
 
-  const applyBrokerPayload = useCallback((res) => {
-    if (res?.success) {
-      const payload = res.data?.data || res.data || {};
-      const nextBrokers = Array.isArray(payload.brokers) ? payload.brokers : [];
-      setBrokers(nextBrokers);
-      setStats(payload.stats || EMPTY_STATS);
-      setTransferBroker((prev) =>
-        prev ? nextBrokers.find((b) => b.id === prev.id) || null : null
-      );
-      setLoadError("");
-    } else {
-      setBrokers([]);
-      setStats(EMPTY_STATS);
-      setLoadError(res?.message || "Unable to load broker vouchers.");
-    }
-    setIsLoading(false);
-  }, []);
+  const applyBrokerPayload = useCallback(
+    (res) => {
+      if (res?.success) {
+        const payload = res.data?.data || res.data || {};
+        const nextBrokers = Array.isArray(payload[partnerConfig.listKey])
+          ? payload[partnerConfig.listKey]
+          : [];
+        setBrokers(nextBrokers);
+        setStats(payload.stats || emptyStats);
+        setTransferBroker((prev) =>
+          prev ? nextBrokers.find((b) => b.id === prev.id) || null : null
+        );
+        setLoadError("");
+      } else {
+        setBrokers([]);
+        setStats(emptyStats);
+        setLoadError(res?.message || partnerConfig.loadErrorText);
+      }
+      setIsLoading(false);
+    },
+    [emptyStats, partnerConfig.listKey, partnerConfig.loadErrorText]
+  );
 
   const fetchBrokers = useCallback(async () => {
     setIsLoading(true);
     setLoadError("");
-    const res = await getAdminBrokerVouchers();
+    const res = await api.list();
     applyBrokerPayload(res);
-  }, [applyBrokerPayload]);
+  }, [api, applyBrokerPayload]);
 
   useEffect(() => {
     let cancelled = false;
     const loadInitial = async () => {
-      const res = await getAdminBrokerVouchers();
+      const res = await api.list();
       if (!cancelled) {
         applyBrokerPayload(res);
       }
@@ -111,7 +115,7 @@ export default function BrokerVoucher() {
     return () => {
       cancelled = true;
     };
-  }, [applyBrokerPayload]);
+  }, [api, applyBrokerPayload]);
 
   const filteredBrokers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -152,17 +156,17 @@ export default function BrokerVoucher() {
   const statCards = useMemo(
     () => [
       {
-        id: "totalBrokers",
-        title: "Total Brokers",
-        value: isLoading ? "..." : stats.totalBrokers,
-        subtext: "Registered broker vouchers",
+        id: partnerConfig.totalStatKey,
+        title: partnerConfig.totalStatTitle,
+        value: isLoading ? "..." : stats[partnerConfig.totalStatKey],
+        subtext: partnerConfig.totalStatSubtext,
         valColor: "text-blue-600",
       },
       {
-        id: "activeBrokers",
-        title: "Active Brokers",
-        value: isLoading ? "..." : stats.activeBrokers,
-        subtext: "Currently active vouchers",
+        id: partnerConfig.activeStatKey,
+        title: partnerConfig.activeStatTitle,
+        value: isLoading ? "..." : stats[partnerConfig.activeStatKey],
+        subtext: partnerConfig.activeStatSubtext,
         valColor: "text-emerald-600",
       },
       {
@@ -180,7 +184,7 @@ export default function BrokerVoucher() {
         valColor: "text-amber-600",
       },
     ],
-    [isLoading, stats]
+    [isLoading, partnerConfig, stats]
   );
 
   const existingCodes = useMemo(
@@ -205,19 +209,21 @@ export default function BrokerVoucher() {
     setIsSubmitting(true);
     try {
       const res = editingBroker
-        ? await updateAdminBrokerVoucher(editingBroker.id, payload)
-        : await createAdminBrokerVoucher(payload);
+        ? await api.update(editingBroker.id, payload)
+        : await api.create(payload);
       if (res?.success) {
         toast.success(
           editingBroker
-            ? "Broker voucher updated successfully."
-            : "Broker voucher created successfully."
+            ? `${partnerConfig.voucherLabel} updated successfully.`
+            : `${partnerConfig.voucherLabel} created successfully.`
         );
         setIsFormOpen(false);
         setEditingBroker(null);
         await fetchBrokers();
       } else {
-        toast.error(res?.message || "Failed to save broker voucher.");
+        toast.error(
+          res?.message || `Failed to save ${partnerConfig.partnerLower} voucher.`
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -227,7 +233,7 @@ export default function BrokerVoucher() {
   const handleSaveTransfer = async (brokerId, payload) => {
     setIsSubmitting(true);
     try {
-      const res = await recordAdminBrokerTransfer(brokerId, payload);
+      const res = await api.recordTransfer(brokerId, payload);
       if (res?.success) {
         toast.success(
           "Transfer history saved. Pending amount updated automatically."
@@ -235,7 +241,9 @@ export default function BrokerVoucher() {
         setTransferBroker(null);
         await fetchBrokers();
       } else {
-        toast.error(res?.message || "Failed to record broker transfer.");
+        toast.error(
+          res?.message || `Failed to record ${partnerConfig.partnerLower} transfer.`
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -245,13 +253,17 @@ export default function BrokerVoucher() {
   const handleToggleStatus = async (broker) => {
     if (!canEdit) return;
     const nextStatus = broker.status === "Active" ? "Inactive" : "Active";
-    const res = await updateAdminBrokerVoucher(
+    const res = await api.update(
       broker.id,
-      buildBrokerPayloadFromRecord(broker, { status: nextStatus })
+      buildPartnerPayloadFromRecord(
+        broker,
+        { status: nextStatus },
+        partnerConfig.voucherType
+      )
     );
     if (res?.success) {
       toast.success(
-        `Broker voucher ${nextStatus === "Active" ? "activated" : "deactivated"}.`
+        `${partnerConfig.voucherLabel} ${nextStatus === "Active" ? "activated" : "deactivated"}.`
       );
       await fetchBrokers();
     } else {
@@ -261,13 +273,15 @@ export default function BrokerVoucher() {
 
   const handleDeleteConfirm = async () => {
     if (!deletingBroker) return;
-    const res = await deleteAdminBrokerVoucher(deletingBroker.id);
+    const res = await api.remove(deletingBroker.id);
     if (res?.success) {
-      toast.success("Broker voucher deleted.");
+      toast.success(`${partnerConfig.voucherLabel} deleted.`);
       setDeletingBroker(null);
       await fetchBrokers();
     } else {
-      toast.error(res?.message || "Unable to delete broker voucher.");
+      toast.error(
+        res?.message || `Unable to delete ${partnerConfig.partnerLower} voucher.`
+      );
       setDeletingBroker(null);
     }
   };
@@ -278,19 +292,19 @@ export default function BrokerVoucher() {
       return;
     }
     if (!filteredBrokers.length) {
-      toast.error("No broker records to export.");
+      toast.error(partnerConfig.emptyExportText);
       return;
     }
     exportToCsv(
-      buildBrokerCsvRows(filteredBrokers),
-      "hireshala-broker-vouchers.csv"
+      buildPartnerCsvRows(filteredBrokers, partnerConfig.nameColumnLabel),
+      partnerConfig.csvFileName
     );
   };
 
   const columns = [
     {
       key: "name",
-      label: "Broker Name",
+      label: partnerConfig.nameColumnLabel,
       render: (row) => (
         <div className="min-w-0">
           <div className="font-semibold text-slate-800">{row.name}</div>
@@ -526,9 +540,7 @@ export default function BrokerVoucher() {
                     Number(row.usedCount || 0) > 0 ||
                     (row.transfers || []).length > 0
                   ) {
-                    toast.error(
-                      "This broker has referral or payout history. Deactivate the broker instead of deleting it."
-                    );
+                    toast.error(partnerConfig.deleteGuardText);
                     return;
                   }
                   setDeletingBroker(row);
@@ -549,10 +561,10 @@ export default function BrokerVoucher() {
   return (
     <div className="space-y-6 pb-12 font-['Inter',sans-serif]">
       <AdminPageHeader
-        icon={Handshake}
-        title="Broker Vouchers"
-        subtitle="Manage broker accounts, referral vouchers, commissions, payouts, and student discounts."
-        badge={`${stats.activeBrokers} Active`}
+        icon={partnerConfig.icon}
+        title={partnerConfig.pageTitle}
+        subtitle={partnerConfig.pageSubtitle}
+        badge={`${stats[partnerConfig.activeStatKey]} Active`}
         badgeTone="emerald"
         actions={
           canEdit ? (
@@ -562,7 +574,7 @@ export default function BrokerVoucher() {
               className="h-9 px-4 rounded-xl bg-[#005DF6] hover:bg-[#0048C0] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               <Plus size={15} />
-              Create Broker Voucher
+              {partnerConfig.createButtonLabel}
             </button>
           ) : null
         }
@@ -594,10 +606,10 @@ export default function BrokerVoucher() {
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm sm:text-base font-semibold text-slate-800">
-              All Broker Vouchers
+              {partnerConfig.tableHeading}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Track partner referral codes, earned commissions, payouts, and student usage.
+              {partnerConfig.tableSubtext}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -619,10 +631,10 @@ export default function BrokerVoucher() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search broker name, code, email or mobile..."
+            placeholder={partnerConfig.searchPlaceholder}
           />
           <AdminSelect
-            id="broker-filter-status"
+            id={`${partnerConfig.idPrefix}-filter-status`}
             ariaLabel="Filter by status"
             value={statusFilter}
             onChange={(val) => {
@@ -632,7 +644,7 @@ export default function BrokerVoucher() {
             options={STATUS_FILTER_OPTIONS}
           />
           <AdminSelect
-            id="broker-filter-program"
+            id={`${partnerConfig.idPrefix}-filter-program`}
             ariaLabel="Filter by program"
             value={programFilter}
             onChange={(val) => {
@@ -649,8 +661,8 @@ export default function BrokerVoucher() {
           rowKey="id"
           minWidth="1350px"
           isLoading={isLoading}
-          loadingText="Loading broker vouchers..."
-          emptyText="No broker vouchers found. Create your first broker voucher."
+          loadingText={partnerConfig.loadingText}
+          emptyText={partnerConfig.emptyText}
           paginationProps={{
             currentPage: safePage,
             totalPages,
@@ -676,6 +688,7 @@ export default function BrokerVoucher() {
         editingBroker={editingBroker}
         existingCodes={existingCodes}
         isSubmitting={isSubmitting}
+        partnerConfig={partnerConfig}
       />
 
       <BrokerViewModal
@@ -692,12 +705,14 @@ export default function BrokerVoucher() {
           setViewingBroker(null);
           setTransferBroker(b);
         }}
+        partnerConfig={partnerConfig}
       />
 
       <BrokerUsersModal
         isOpen={Boolean(usersBroker)}
         onClose={() => setUsersBroker(null)}
         broker={usersBroker}
+        partnerConfig={partnerConfig}
       />
 
       <BrokerTransferModal
@@ -707,17 +722,33 @@ export default function BrokerVoucher() {
         canEdit={canEdit}
         onSubmitTransfer={handleSaveTransfer}
         isSubmitting={isSubmitting}
+        partnerConfig={partnerConfig}
       />
 
       <ConfirmModal
         isOpen={Boolean(deletingBroker)}
         onClose={() => setDeletingBroker(null)}
         onConfirm={handleDeleteConfirm}
-        title="Delete Broker Voucher"
-        message={`Are you sure you want to delete broker voucher "${deletingBroker?.code || ""}"? This action cannot be undone.`}
+        title={partnerConfig.deleteModalTitle}
+        message={partnerConfig.deleteModalMessage(deletingBroker?.code || "")}
         confirmLabel="Delete"
         variant="danger"
       />
     </div>
   );
+}
+
+export default function BrokerVoucher() {
+  const api = useMemo(
+    () => ({
+      list: couponManagementApi.getAdminBrokerVouchers,
+      create: couponManagementApi.createAdminBrokerVoucher,
+      update: couponManagementApi.updateAdminBrokerVoucher,
+      remove: couponManagementApi.deleteAdminBrokerVoucher,
+      recordTransfer: couponManagementApi.recordAdminBrokerTransfer,
+    }),
+    []
+  );
+
+  return <PartnerVoucherPage api={api} />;
 }

@@ -350,6 +350,16 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         matchPaths: ["/admin/broker-vouchers", "/admin/broker-voucher"],
       },
       {
+        id: "affiliate_marketing",
+        name: "Affiliate Marketing",
+        path: "/admin/affiliate-marketing",
+        matchPaths: [
+          "/admin/affiliate-marketing",
+          "/admin/affiliate-vouchers",
+          "/admin/affiliate-voucher",
+        ],
+      },
+      {
         id: "refer_and_earn",
         permissionId: "coupon_and_voucher",
         name: "Refer & Earn",
