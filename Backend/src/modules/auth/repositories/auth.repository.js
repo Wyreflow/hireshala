@@ -170,6 +170,8 @@ export const findOtpByEmailAndPurpose = async(
 
 export const updatePasswordAndClearToken = async (user, newPassword) => {
   user.password = newPassword;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  user.tokensRevokedAt = new Date();
   const savedUser = await user.save();
 
   const userId = savedUser?._id || user?._id;

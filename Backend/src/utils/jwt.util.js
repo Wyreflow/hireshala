@@ -17,10 +17,12 @@ export const generateAccessToken = (user, sessionId) => {
       email: user.email,
       role: user.role,
       sessionId: sessionId,
+      tv: Number(user?.tokenVersion ?? 0),
     },
     jwtConfig.secret,
     {
       expiresIn,
+      algorithm: "HS256",
     },
   );
 };
@@ -29,17 +31,16 @@ export const generateAccessToken = (user, sessionId) => {
 
 export const generateRefreshToken = (user, sessionId) => {
   const options = STUDENT_ROLES.includes(user.role)
-    ? {}
-    : { expiresIn: jwtConfig.refreshTokenExpiry };
+    ? { algorithm: "HS256" }
+    : { expiresIn: jwtConfig.refreshTokenExpiry, algorithm: "HS256" };
 
   return jwt.sign(
     {
       id: user._id,
       sessionId: sessionId,
+      tv: Number(user?.tokenVersion ?? 0),
     },
-
     jwtConfig.secret,
-
     options,
   );
 };
@@ -47,5 +48,5 @@ export const generateRefreshToken = (user, sessionId) => {
 // Verify Token
 
 export const verifyToken = (token) => {
-  return jwt.verify(token, jwtConfig.secret);
+  return jwt.verify(token, jwtConfig.secret, { algorithms: ["HS256"] });
 };

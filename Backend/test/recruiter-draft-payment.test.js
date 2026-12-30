@@ -422,6 +422,10 @@ test("recruiterPaymentService.verifyPayment only transitions unpaid posting afte
   mock.method(Job, "findById", async () => unpaidJob);
   mock.method(paymentRepository, "findPaymentByOrderId", async () => ({
     _id: paymentDocId,
+    userId,
+    moduleType: "RecruiterPosting",
+    referenceId: jobObjectId,
+    paymentStatus: "PENDING",
     razorpayOrderId: "order_live_1",
   }));
   const failUpdate = mock.method(paymentRepository, "updatePaymentStatus", async () => ({
@@ -466,4 +470,138 @@ test("recruiterPaymentService.verifyPayment only transitions unpaid posting afte
   assert.equal(verifyResult.status, JOB_STATUS.UNDER_REVIEW);
   assert.equal(unpaidJob.saveCalled, true);
   assert.equal(String(unpaidJob.paymentId), String(paymentDocId));
+});
+
+test("recruiterPaymentService.verifyPayment blocks cross-opportunity, cross-user, cross-module, and replay abuse", async () => {
+  const userId = oid();
+  const otherUserId = oid();
+  const recruiterId = oid();
+  const paidJobId = oid();
+  const secondUnpaidJobId = oid();
+  const paymentDocId = oid();
+
+  const makeJob = (id, isPaid = false, linkedPaymentId = null) => ({
+    _id: id,
+    recruiterId,
+    status: isPaid ? JOB_STATUS.UNDER_REVIEW : JOB_STATUS.PENDING_PAYMENT,
+    isPaid,
+    plan: isPaid ? "PREMIUM" : "FREE",
+    postingPlan: isPaid ? "PREMIUM" : "free",
+    paymentId: linkedPaymentId,
+    isActive: isPaid,
+    saveCalled: false,
+    async save() {
+      this.saveCalled = true;
+      return this;
+    },
+  });
+
+  mock.method(Recruiter, "findOne", () => ({
+    select: async () => ({ _id: recruiterId, personalEmail: "hr@acme.com" }),
+  }));
+
+  const verifyServiceSpy = mock.method(paymentService, "verifyPayment", async () => ({
+    _id: paymentDocId,
+    paymentStatus: "SUCCESS",
+  }));
+
+  // 1. Cross-opportunity replay: Job A's order must NOT mark Job B paid
+  const secondJob = makeJob(secondUnpaidJobId, false);
+  mock.method(Job, "findById", async () => secondJob);
+  mock.method(paymentRepository, "findPaymentByOrderId", async () => ({
+    _id: paymentDocId,
+    userId,
+    moduleType: "RecruiterPosting",
+    referenceId: paidJobId,
+    paymentStatus: "SUCCESS",
+    razorpayOrderId: "order_paid_job_a",
+    razorpayPaymentId: "pay_job_a",
+  }));
+
+  await assert.rejects(
+    () =>
+      recruiterPaymentService.verifyPayment({
+        userId,
+        opportunityType: "job",
+        opportunityId: String(secondUnpaidJobId),
+        razorpay_order_id: "order_paid_job_a",
+        razorpay_payment_id: "pay_job_a",
+        razorpay_signature: "sig_job_a",
+      }),
+    (err) => err.statusCode === 400 && err.code === "PAYMENT_REFERENCE_MISMATCH"
+  );
+  assert.equal(secondJob.isPaid, false);
+  assert.equal(secondJob.saveCalled, false);
+  assert.equal(verifyServiceSpy.mock.callCount(), 0);
+
+  // 2. Cross-user replay -> 403 PAYMENT_OWNERSHIP_MISMATCH
+  mock.method(paymentRepository, "findPaymentByOrderId", async () => ({
+    _id: paymentDocId,
+    userId: otherUserId,
+    moduleType: "RecruiterPosting",
+    referenceId: secondUnpaidJobId,
+    paymentStatus: "PENDING",
+    razorpayOrderId: "order_other_user",
+  }));
+
+  await assert.rejects(
+    () =>
+      recruiterPaymentService.verifyPayment({
+        userId,
+        opportunityType: "job",
+        opportunityId: String(secondUnpaidJobId),
+        razorpay_order_id: "order_other_user",
+        razorpay_payment_id: "pay_other",
+        razorpay_signature: "sig_other",
+      }),
+    (err) => err.statusCode === 403 && err.code === "PAYMENT_OWNERSHIP_MISMATCH"
+  );
+
+  // 3. Wrong moduleType replay -> 400 PAYMENT_MODULE_MISMATCH
+  mock.method(paymentRepository, "findPaymentByOrderId", async () => ({
+    _id: paymentDocId,
+    userId,
+    moduleType: "InternshipProgram",
+    referenceId: secondUnpaidJobId,
+    paymentStatus: "SUCCESS",
+    razorpayOrderId: "order_wrong_mod",
+  }));
+
+  await assert.rejects(
+    () =>
+      recruiterPaymentService.verifyPayment({
+        userId,
+        opportunityType: "job",
+        opportunityId: String(secondUnpaidJobId),
+        razorpay_order_id: "order_wrong_mod",
+        razorpay_payment_id: "pay_mod",
+        razorpay_signature: "sig_mod",
+      }),
+    (err) => err.statusCode === 400 && err.code === "PAYMENT_MODULE_MISMATCH"
+  );
+
+  // 4. Safe idempotent retry on the SAME already-paid listing succeeds without re-saving
+  const paidJobA = makeJob(paidJobId, true, paymentDocId);
+  mock.method(Job, "findById", async () => paidJobA);
+  mock.method(paymentRepository, "findPaymentByOrderId", async () => ({
+    _id: paymentDocId,
+    userId,
+    moduleType: "RecruiterPosting",
+    referenceId: paidJobId,
+    paymentStatus: "SUCCESS",
+    razorpayOrderId: "order_paid_job_a",
+    razorpayPaymentId: "pay_job_a",
+  }));
+
+  const idempotentRes = await recruiterPaymentService.verifyPayment({
+    userId,
+    opportunityType: "job",
+    opportunityId: String(paidJobId),
+    razorpay_order_id: "order_paid_job_a",
+    razorpay_payment_id: "pay_job_a",
+    razorpay_signature: "sig_job_a",
+  });
+  assert.equal(idempotentRes.success, true);
+  assert.equal(idempotentRes.alreadyVerified, true);
+  assert.equal(paidJobA.saveCalled, false);
 });
