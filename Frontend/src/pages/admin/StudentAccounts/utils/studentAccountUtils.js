@@ -284,7 +284,7 @@ export const resolveTotalExperience = (s = {}) =>
   s.totalExp ||
   s.workingExperience ||
   s.totalExperience ||
-  "0-1 yrs";
+  "N/A";
 
 const cleanStateText = (val) => {
   if (val === undefined || val === null) return "";
