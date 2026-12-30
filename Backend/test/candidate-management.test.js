@@ -2310,6 +2310,19 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
     );
     assert.strictEqual(fresherBranch.case.$in[1].includes("0-1 yrs"), false);
 
+    // Verify all generated totalExp regexes avoid \uXXXX escapes (rejected by MongoDB PCRE2)
+    for (const opt of ["0-1 yrs", "1-2 yrs", "1+ yrs", "2-3 yrs", "3+ yrs", "3-5 yrs", "5-10 yrs", "10+ yrs", "4–6 Years", "true", "false"]) {
+      await candidateManagementRepository.getStudents({
+        totalExp: opt,
+        page: 1,
+        limit: 10,
+      });
+      const serialized = JSON.stringify(capturedPipeline, (_k, v) =>
+        v instanceof RegExp ? v.source : v
+      );
+      assert.strictEqual(/\\u[0-9a-f]{4}/i.test(serialized), false, `PCRE2-unsafe \\u escape found for "${opt}"`);
+    }
+
     // Verify export uses the same computedTotalExp projection
     Candidate.aggregate = async (pipeline) => {
       capturedPipeline = pipeline;

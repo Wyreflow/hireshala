@@ -823,7 +823,8 @@ const WORK_EXPERIENCE_CATEGORY_MAP = new Map([
   ["experienced", "Experienced"],
 ]);
 
-const EXP_DASH_PATTERN = "(?:[-\\u2012-\\u2015\\u2212]|\\bto\\b)";
+// Literal Unicode dashes (not \uXXXX escapes) because MongoDB PCRE2 rejects \u escapes in $regex
+const EXP_DASH_PATTERN = "(?:[-\u2012-\u2015\u2212]|\\bto\\b)";
 const EXP_UNIT_PATTERN = "(?:yrs?|years?)";
 
 const normalizeExpFilterKey = (value) =>
