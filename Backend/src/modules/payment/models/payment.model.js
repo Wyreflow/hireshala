@@ -180,14 +180,5 @@ paymentSchema.index(
   { transactionId: 1 },
   { unique: true, partialFilterExpression: { transactionId: { $type: "string" } } }
 );
-paymentSchema.index({ paymentStatus: 1, moduleType: 1, paymentDate: -1, createdAt: -1 });
-paymentSchema.index(
-  { paymentStatus: 1, couponCode: 1, paymentDate: -1 },
-  { partialFilterExpression: { couponCode: { $type: "string" } } }
-);
-paymentSchema.index(
-  { referralCode: 1, paymentStatus: 1, moduleType: 1 },
-  { partialFilterExpression: { referralCode: { $type: "string" } } }
-);
 
 export default mongoose.model("Payment", paymentSchema);

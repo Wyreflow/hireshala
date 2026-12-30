@@ -582,70 +582,6 @@ export const loadPaymentKpiStats = async ({ service, moduleType } = {}, now = ne
 };
 
 /**
- * Derives lightweight SUCCESS summaries for offline Launchpad installment entries
- * from preloaded LaunchpadEnrollment docs (avoiding a duplicate collection scan).
- */
-export const toConfirmedOfflineLaunchpadPaymentSummaries = (enrollments = []) => {
-  const summaries = [];
-  for (const enrollment of enrollments) {
-    const entries = Array.isArray(enrollment?.payments) ? enrollment.payments : [];
-    for (const entry of entries) {
-      if (!entry || entry.isOffline === false) continue;
-      const rawStatus = normalizePaymentStatus(entry.verification || PAYMENT_STATUSES.SUCCESS);
-      if (rawStatus !== PAYMENT_STATUSES.SUCCESS) continue;
-      const paidAt =
-        validDateOrNull(entry.date) ||
-        validDateOrNull(entry.createdAt) ||
-        validDateOrNull(enrollment.createdAt);
-      summaries.push({
-        moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
-        serviceName: "Corporate Launchpad",
-        rawStatus: PAYMENT_STATUSES.SUCCESS,
-        paymentStatus: "Success",
-        amount: Number(entry.amount) || 0,
-        dateRaw: toIsoDateKey(paidAt),
-        paidAtIso: paidAt ? paidAt.toISOString() : null,
-        paidAtMs: paidAt ? paidAt.getTime() : 0,
-      });
-    }
-  }
-  return summaries;
-};
-
-/**
- * Aggregates ONLY online Payment SUCCESS summaries from MongoDB.
- */
-export const loadConfirmedOnlinePaymentSummaries = async () => {
-  const onlineSuccess = await Payment.aggregate([
-    {
-      $project: {
-        _id: 0,
-        moduleType: 1,
-        enrollmentType: 1,
-        amount: { $ifNull: ["$amount", 0] },
-        rawStatus: buildOnlineStatusSwitch(),
-        paidAt: ONLINE_PAID_AT_EXPR,
-      },
-    },
-    { $match: { rawStatus: PAYMENT_STATUSES.SUCCESS } },
-  ]);
-
-  return onlineSuccess.map((row) => {
-    const paidAt = validDateOrNull(row.paidAt);
-    return {
-      moduleType: row.moduleType,
-      serviceName: resolveServiceName(row.enrollmentType || row.moduleType),
-      rawStatus: PAYMENT_STATUSES.SUCCESS,
-      paymentStatus: "Success",
-      amount: Number(row.amount) || 0,
-      dateRaw: toIsoDateKey(paidAt),
-      paidAtIso: paidAt ? paidAt.toISOString() : null,
-      paidAtMs: paidAt ? paidAt.getTime() : 0,
-    };
-  });
-};
-
-/**
  * Loads lightweight SUCCESS records scoped by moduleType/paidAt directly from MongoDB
  * without loading or enriching User/Candidate/Recruiter/Job/Internship documents.
  */
@@ -727,44 +663,6 @@ export const loadPaymentAnalyticsData = async (
     trends: computeCollectionTrends(records, { period: trendPeriod, service, moduleType }, now),
     revenueByService: computeRevenueByService(records, { period: revenuePeriod }, now),
   };
-};
-
-const hydratePaymentRefs = async (pageRefs = []) => {
-  if (!pageRefs.length) return [];
-
-  const pageOnlineIds = pageRefs.filter((r) => r.source === "online").map((r) => r.id);
-  const pageOfflineRefs = pageRefs.filter((r) => r.source === "offline");
-  const pageEnrollmentIds = toIdStrings(pageOfflineRefs.map((r) => r.enrollmentId));
-
-  const [pagedOnlinePayments, pagedRawEnrollments] = await Promise.all([
-    pageOnlineIds.length ? Payment.find({ _id: { $in: pageOnlineIds } }).lean() : [],
-    pageEnrollmentIds.length
-      ? LaunchpadEnrollment.find({ _id: { $in: pageEnrollmentIds } })
-          .select("_id enrollmentId candidateId applicationId completedAt createdAt payments")
-          .lean()
-      : [],
-  ]);
-
-  const allowedEntryIdsByEnroll = new Map();
-  for (const ref of pageOfflineRefs) {
-    const k = String(ref.enrollmentId);
-    if (!allowedEntryIdsByEnroll.has(k)) allowedEntryIdsByEnroll.set(k, new Set());
-    allowedEntryIdsByEnroll.get(k).add(String(ref.entryId));
-  }
-
-  const pagedOfflineEnrollments = pagedRawEnrollments.map((enroll) => {
-    const allowed = allowedEntryIdsByEnroll.get(String(enroll._id)) || new Set();
-    return {
-      ...enroll,
-      payments: (enroll.payments || []).filter(
-        (entry) => entry && entry.isOffline !== false && allowed.has(String(entry._id))
-      ),
-    };
-  });
-
-  const enriched = await enrichPaymentCollections(pagedOnlinePayments, pagedOfflineEnrollments);
-  enriched.sort((a, b) => (b.paidAtMs || 0) - (a.paidAtMs || 0));
-  return enriched;
 };
 
 /**
@@ -920,7 +818,38 @@ export const loadPaginatedEnrichedPayments = async ({
   ].sort((a, b) => b.paidAtMs - a.paidAtMs);
 
   const pageRefs = mergedRefs.slice(offset, offset + safeLimit);
-  const enrichedPage = await hydratePaymentRefs(pageRefs);
+  const pageOnlineIds = pageRefs.filter((r) => r.source === "online").map((r) => r.id);
+  const pageOfflineRefs = pageRefs.filter((r) => r.source === "offline");
+  const pageEnrollmentIds = toIdStrings(pageOfflineRefs.map((r) => r.enrollmentId));
+
+  const [pagedOnlinePayments, pagedRawEnrollments] = await Promise.all([
+    pageOnlineIds.length ? Payment.find({ _id: { $in: pageOnlineIds } }).lean() : [],
+    pageEnrollmentIds.length
+      ? LaunchpadEnrollment.find({ _id: { $in: pageEnrollmentIds } })
+          .select("_id enrollmentId candidateId applicationId completedAt createdAt payments")
+          .lean()
+      : [],
+  ]);
+
+  const allowedEntryIdsByEnroll = new Map();
+  for (const ref of pageOfflineRefs) {
+    const k = String(ref.enrollmentId);
+    if (!allowedEntryIdsByEnroll.has(k)) allowedEntryIdsByEnroll.set(k, new Set());
+    allowedEntryIdsByEnroll.get(k).add(String(ref.entryId));
+  }
+
+  const pagedOfflineEnrollments = pagedRawEnrollments.map((enroll) => {
+    const allowed = allowedEntryIdsByEnroll.get(String(enroll._id)) || new Set();
+    return {
+      ...enroll,
+      payments: (enroll.payments || []).filter(
+        (entry) => entry && entry.isOffline !== false && allowed.has(String(entry._id))
+      ),
+    };
+  });
+
+  const enrichedPage = await enrichPaymentCollections(pagedOnlinePayments, pagedOfflineEnrollments);
+  enrichedPage.sort((a, b) => (b.paidAtMs || 0) - (a.paidAtMs || 0));
 
   const payments = enrichedPage.map((row, idx) => ({
     ...row,
@@ -936,78 +865,6 @@ export const loadPaginatedEnrichedPayments = async ({
       totalPages,
     },
   };
-};
-
-/**
- * Streams DB-filtered and sorted payment records in bounded batches without loading
- * entire payment/enrollment collections into Node.js memory during CSV exports.
- */
-export const streamFilteredEnrichedPayments = async (
-  { search, status, service, moduleType, startDate, endDate } = {},
-  onChunk,
-  { chunkSize = 200 } = {}
-) => {
-  if (!canUseLiveAggregation()) {
-    const allPayments = await loadAllEnrichedPayments();
-    const filtered = allPayments.filter((row) =>
-      matchesPaymentFilters(row, { search, status, service, moduleType, startDate, endDate })
-    );
-    if (filtered.length > 0) {
-      await onChunk(filtered);
-    }
-    return;
-  }
-
-  const { includeLaunchpad, onlineMatch, offlineMatchExpr } = buildPaymentFilterStages({
-    status,
-    service,
-    moduleType,
-    startDate,
-    endDate,
-  });
-
-  const [onlineRefs, offlineRefs] = await Promise.all([
-    Payment.aggregate([
-      ...(Object.keys(onlineMatch).length ? [{ $match: onlineMatch }] : []),
-      { $project: { _id: 1, paidAt: ONLINE_PAID_AT_EXPR } },
-    ]),
-    includeLaunchpad
-      ? LaunchpadEnrollment.aggregate([
-          { $match: { "payments.0": { $exists: true } } },
-          { $unwind: "$payments" },
-          { $match: { $expr: offlineMatchExpr } },
-          { $project: { _id: 1, entryId: "$payments._id", paidAt: OFFLINE_PAID_AT_EXPR } },
-        ])
-      : [],
-  ]);
-
-  const sortedRefs = [
-    ...onlineRefs.map((r) => ({
-      source: "online",
-      id: r._id,
-      paidAtMs: validDateOrNull(r.paidAt)?.getTime() || 0,
-    })),
-    ...offlineRefs.map((r) => ({
-      source: "offline",
-      enrollmentId: r._id,
-      entryId: r.entryId,
-      paidAtMs: validDateOrNull(r.paidAt)?.getTime() || 0,
-    })),
-  ].sort((a, b) => b.paidAtMs - a.paidAtMs);
-
-  const hasSearch = Boolean(search && String(search).trim());
-  for (let i = 0; i < sortedRefs.length; i += chunkSize) {
-    const batchRefs = sortedRefs.slice(i, i + chunkSize);
-    let enrichedChunk = await hydratePaymentRefs(batchRefs);
-    if (hasSearch) {
-      enrichedChunk = enrichedChunk.filter((row) =>
-        matchesPaymentFilters(row, { search, status, service, moduleType, startDate, endDate })
-      );
-    }
-    if (enrichedChunk.length > 0) {
-      await onChunk(enrichedChunk);
-    }
-  }
 };
 
 /**

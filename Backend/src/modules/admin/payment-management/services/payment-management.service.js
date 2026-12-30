@@ -1,11 +1,12 @@
 import {
+  loadAllEnrichedPayments,
   loadPaginatedEnrichedPayments,
   loadPaymentKpiStats,
   loadPaymentAnalyticsData,
   findEnrichedPaymentById,
-  streamFilteredEnrichedPayments,
 } from "../repositories/payment-management.repository.js";
 import {
+  matchesPaymentFilters,
   formatPaymentReceiptText,
 } from "../utils/payment-management.utils.js";
 import ApiError from "../../../../utils/apiError.util.js";
@@ -120,37 +121,35 @@ export const exportPaymentsCsvService = async ({
   endDate,
   writable,
 }) => {
+  const allPayments = await loadAllEnrichedPayments();
+  const filtered = allPayments.filter((row) =>
+    matchesPaymentFilters(row, { search, status, service, moduleType, startDate, endDate })
+  );
+
   writable.write(CSV_HEADERS.join(",") + "\n");
 
-  let rowIndex = 0;
-  await streamFilteredEnrichedPayments(
-    { search, status, service, moduleType, startDate, endDate },
-    async (chunk) => {
-      for (const row of chunk) {
-        rowIndex += 1;
-        const csvRow = [
-          rowIndex,
-          row.hsUniqueId,
-          row.name,
-          row.email,
-          row.mobile,
-          row.transactionId,
-          row.serviceName,
-          row.jobRole || "—",
-          row.formattedAmount,
-          row.paymentMethod,
-          row.utrNo,
-          row.paymentDate,
-          row.serviceExpiryDate,
-          row.paymentStatus,
-        ]
-          .map(escapeCsvValue)
-          .join(",");
+  filtered.forEach((row, index) => {
+    const csvRow = [
+      index + 1,
+      row.hsUniqueId,
+      row.name,
+      row.email,
+      row.mobile,
+      row.transactionId,
+      row.serviceName,
+      row.jobRole || "—",
+      row.formattedAmount,
+      row.paymentMethod,
+      row.utrNo,
+      row.paymentDate,
+      row.serviceExpiryDate,
+      row.paymentStatus,
+    ]
+      .map(escapeCsvValue)
+      .join(",");
 
-        writable.write(csvRow + "\n");
-      }
-    }
-  );
+    writable.write(csvRow + "\n");
+  });
 };
 
 /**

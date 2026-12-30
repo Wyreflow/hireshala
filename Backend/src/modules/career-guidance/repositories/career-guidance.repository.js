@@ -137,25 +137,18 @@ const ensureEnrollmentId = async (booking) => {
 
   let seq = 0;
   let resolvedId = null;
-  const bulkOps = [];
   for (const item of paidBookings) {
     seq += 1;
     const idForItem = String(item.enrollmentId || "").trim() || formatEnrollmentId(year, seq);
     if (!item.enrollmentId) {
-      bulkOps.push({
-        updateOne: {
-          filter: { _id: item._id, enrollmentId: null },
-          update: { $set: { enrollmentId: idForItem } },
-        },
-      });
+      await CareerGuidance.updateOne(
+        { _id: item._id, enrollmentId: null },
+        { $set: { enrollmentId: idForItem } },
+      );
     }
     if (String(item._id) === String(booking._id)) {
       resolvedId = idForItem;
     }
-  }
-
-  if (bulkOps.length > 0) {
-    await CareerGuidance.bulkWrite(bulkOps, { ordered: false });
   }
 
   return resolvedId || formatEnrollmentId(year, paidBookings.length + 1);
