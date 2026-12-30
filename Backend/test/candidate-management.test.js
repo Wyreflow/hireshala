@@ -2206,7 +2206,7 @@ test("application creation backfills legacy records and assigns unique yearly co
     resetApplicationCodeBackfillForTests();
   }
 });
-test("candidateManagementRepository maps totalExp from computedTotalExp and builds exact totalExp filter conditions", async () => {
+test("candidateManagementRepository maps totalExp from computedTotalExp and builds normalized totalExp filter conditions", async () => {
   const originalAggregate = Candidate.aggregate;
   try {
     let capturedPipeline = null;
@@ -2231,10 +2231,47 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
     );
     const expCondition = matchStage.$match.$and.find((cond) => cond.computedTotalExp);
     assert.ok(expCondition);
-    assert.strictEqual(expCondition.computedTotalExp.$regex, "^2-3 yrs$");
-    assert.strictEqual(expCondition.computedTotalExp.$options, "i");
+    assert.ok(expCondition.computedTotalExp.$regex instanceof RegExp);
+    assert.ok(expCondition.computedTotalExp.$regex.test("2-3 yrs"));
+    assert.ok(expCondition.computedTotalExp.$regex.test("2–3 Years"));
+    assert.ok(expCondition.computedTotalExp.$regex.test("2 years"));
+    assert.strictEqual(expCondition.computedTotalExp.$regex.test("1–2 Years"), false);
 
-    // Verify 1+ yrs filter matches both 1+ yrs and range buckets like 1-2 / 2-3 / 3+
+    // Verify 1-2 yrs filter matches both onboarding ("1–2 Years") and short ("1-2 yrs") formats
+    await candidateManagementRepository.getStudents({
+      totalExp: "1-2 yrs",
+      page: 1,
+      limit: 10,
+    });
+    const oneToTwoMatch = capturedPipeline.find(
+      (stage) => stage.$match && Array.isArray(stage.$match.$and)
+    );
+    const oneToTwoCond = oneToTwoMatch.$match.$and.find((cond) => cond.computedTotalExp);
+    for (const valid of ["1-2 yrs", "1–2 Years", "1-2 Years", "1–2 yrs", "1 to 2 years", "1 year", "1.5 years"]) {
+      assert.ok(oneToTwoCond.computedTotalExp.$regex.test(valid), `Expected 1-2 yrs to match "${valid}"`);
+    }
+    for (const invalid of ["0-1 yrs", "0–1 Years", "2-3 yrs", "2–3 Years", "10+ Years", "1+ yrs", "Fresher", "College student"]) {
+      assert.strictEqual(oneToTwoCond.computedTotalExp.$regex.test(invalid), false, `Expected 1-2 yrs NOT to match "${invalid}"`);
+    }
+
+    // Verify 3+ yrs matches 3+ yrs as well as 3–5 Years, 5–10 Years, and 10+ Years
+    await candidateManagementRepository.getStudents({
+      totalExp: "3+ yrs",
+      page: 1,
+      limit: 10,
+    });
+    const threePlusMatch = capturedPipeline.find(
+      (stage) => stage.$match && Array.isArray(stage.$match.$and)
+    );
+    const threePlusCond = threePlusMatch.$match.$and.find((cond) => cond.computedTotalExp);
+    for (const valid of ["3+ yrs", "3+ Years", "3–5 Years", "5–10 Years", "10+ Years", "4 years"]) {
+      assert.ok(threePlusCond.computedTotalExp.$regex.test(valid), `Expected 3+ yrs to match "${valid}"`);
+    }
+    for (const invalid of ["0-1 yrs", "1–2 Years", "2–3 Years", "1+ yrs"]) {
+      assert.strictEqual(threePlusCond.computedTotalExp.$regex.test(invalid), false, `Expected 3+ yrs NOT to match "${invalid}"`);
+    }
+
+    // Verify 1+ yrs filter matches both 1+ yrs and range buckets like 1–2 Years / 2-3 yrs / 3–5 Years / 10+ Years
     await candidateManagementRepository.getStudents({
       totalExp: "1+ yrs",
       page: 1,
@@ -2244,9 +2281,34 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
       (stage) => stage.$match && Array.isArray(stage.$match.$and)
     );
     const onePlusCond = onePlusMatch.$match.$and.find((cond) => cond.computedTotalExp);
-    assert.ok(onePlusCond.computedTotalExp.$regex.test("1+ yrs"));
-    assert.ok(onePlusCond.computedTotalExp.$regex.test("2-3 yrs"));
+    for (const valid of ["1+ yrs", "1–2 Years", "2-3 yrs", "3–5 Years", "5–10 Years", "10+ Years"]) {
+      assert.ok(onePlusCond.computedTotalExp.$regex.test(valid), `Expected 1+ yrs to match "${valid}"`);
+    }
     assert.strictEqual(onePlusCond.computedTotalExp.$regex.test("0-1 yrs"), false);
+    assert.strictEqual(onePlusCond.computedTotalExp.$regex.test("0–1 Years"), false);
+
+    // Verify 0-1 yrs and resolvedWorkExperienceType treat 0-1 yrs & 0–1 Years consistently
+    await candidateManagementRepository.getStudents({
+      totalExp: "0-1 yrs",
+      page: 1,
+      limit: 10,
+    });
+    const zeroToOneMatch = capturedPipeline.find(
+      (stage) => stage.$match && Array.isArray(stage.$match.$and)
+    );
+    const zeroToOneCond = zeroToOneMatch.$match.$and.find((cond) => cond.computedTotalExp);
+    assert.ok(zeroToOneCond.computedTotalExp.$regex.test("0-1 yrs"));
+    assert.ok(zeroToOneCond.computedTotalExp.$regex.test("0–1 Years"));
+    assert.strictEqual(zeroToOneCond.computedTotalExp.$regex.test("1–2 Years"), false);
+    assert.strictEqual(zeroToOneCond.computedTotalExp.$regex.test("Fresher"), false);
+
+    const resolvedStage = capturedPipeline.find(
+      (stage) => stage.$addFields && stage.$addFields.resolvedWorkExperienceType
+    );
+    const fresherBranch = resolvedStage.$addFields.resolvedWorkExperienceType.$switch.branches.find(
+      (b) => b.then === "Fresher"
+    );
+    assert.strictEqual(fresherBranch.case.$in[1].includes("0-1 yrs"), false);
 
     // Verify export uses the same computedTotalExp projection
     Candidate.aggregate = async (pipeline) => {

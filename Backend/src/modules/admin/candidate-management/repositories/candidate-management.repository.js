@@ -823,6 +823,80 @@ const WORK_EXPERIENCE_CATEGORY_MAP = new Map([
   ["experienced", "Experienced"],
 ]);
 
+const EXP_DASH_PATTERN = "(?:[-\\u2012-\\u2015\\u2212]|\\bto\\b)";
+const EXP_UNIT_PATTERN = "(?:yrs?|years?)";
+
+const normalizeExpFilterKey = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2012\u2013\u2014\u2015\u2212]/g, "-")
+    .replace(/\s*-\s*/g, "-")
+    .replace(/\s*\+\s*/g, "+")
+    .replace(/\s*(?:years?|yrs?)$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+// Matches both onboarding labels (e.g. "1–2 Years") and legacy/short labels (e.g. "1-2 yrs", "1.5 years")
+const DURATION_BUCKET_REGEX_MAP = new Map([
+  [
+    "0-1",
+    new RegExp(
+      `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1(?:\\s*${EXP_UNIT_PATTERN})?|0(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|<\\s*1\\s*${EXP_UNIT_PATTERN}|less\\s+than\\s+1\\s*${EXP_UNIT_PATTERN})$`,
+      "i",
+    ),
+  ],
+  [
+    "1-2",
+    new RegExp(
+      `^(?:1\\s*${EXP_DASH_PATTERN}\\s*2(?:\\s*${EXP_UNIT_PATTERN})?|1(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      "i",
+    ),
+  ],
+  [
+    "2-3",
+    new RegExp(
+      `^(?:2\\s*${EXP_DASH_PATTERN}\\s*3(?:\\s*${EXP_UNIT_PATTERN})?|2(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      "i",
+    ),
+  ],
+  [
+    "3-5",
+    new RegExp(
+      `^(?:(?:3|4)\\s*${EXP_DASH_PATTERN}\\s*(?:4|5)(?:\\s*${EXP_UNIT_PATTERN})?|(?:3|4)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      "i",
+    ),
+  ],
+  [
+    "5-10",
+    new RegExp(
+      `^(?:[5-9]\\s*${EXP_DASH_PATTERN}\\s*(?:[6-9]|10)(?:\\s*${EXP_UNIT_PATTERN})?|[5-9](?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      "i",
+    ),
+  ],
+  [
+    "10+",
+    new RegExp(
+      `^(?:[1-9]\\d+\\+?(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d+\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?)$`,
+      "i",
+    ),
+  ],
+  [
+    "1+",
+    new RegExp(
+      `^(?:[1-9]\\d*\\+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      "i",
+    ),
+  ],
+  [
+    "3+",
+    new RegExp(
+      `^(?:(?:[3-9]|[1-9]\\d+)\\+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN})$`,
+      "i",
+    ),
+  ],
+]);
+
 const buildTotalExpCondition = (totalExp) => {
   if (totalExp === undefined || totalExp === "" || totalExp === null) return null;
 
@@ -840,7 +914,12 @@ const buildTotalExpCondition = (totalExp) => {
       $or: [
         {
           computedTotalExp: {
-            $not: { $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i },
+            $not: {
+              $regex: new RegExp(
+                `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1\\s*${EXP_UNIT_PATTERN}|0\\s*${EXP_UNIT_PATTERN}|fresher|college\\s*student|student|none|no)?$`,
+                "i",
+              ),
+            },
           },
         },
         { "experience.hasFullTimeExperience": true },
@@ -853,23 +932,28 @@ const buildTotalExpCondition = (totalExp) => {
   if (totalExp === false || expStr === "false" || expStr === "no") {
     return {
       computedTotalExp: {
-        $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i,
+        $regex: new RegExp(
+          `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1\\s*${EXP_UNIT_PATTERN}|0\\s*${EXP_UNIT_PATTERN}|fresher|none|no)?$`,
+          "i",
+        ),
       },
     };
   }
 
-  if (expStr === "1+ yrs" || expStr === "1+ yr" || expStr === "1+") {
-    return {
-      computedTotalExp: {
-        $regex: /^(1\+\s*yrs?|1-2|2-3|3\+)/i,
-      },
-    };
+  const bucketKey = normalizeExpFilterKey(rawExp);
+  const bucketRegex = DURATION_BUCKET_REGEX_MAP.get(bucketKey);
+  if (bucketRegex) {
+    return { computedTotalExp: { $regex: bucketRegex } };
   }
+
+  const fallbackPattern = escapeSearchTerm(rawExp)
+    .replace(/\s*[\u2012\u2013\u2014\u2015\u2212-]\s*/g, `\\s*${EXP_DASH_PATTERN}\\s*`)
+    .replace(/\s*(?:years?|yrs?)$/i, `\\s*${EXP_UNIT_PATTERN}`)
+    .replace(/\s+/g, "\\s+");
 
   return {
     computedTotalExp: {
-      $regex: `^${escapeSearchTerm(rawExp)}$`,
-      $options: "i",
+      $regex: new RegExp(`^${fallbackPattern}$`, "i"),
     },
   };
 };
@@ -1157,49 +1241,33 @@ const buildStudentPipeline = (filters = {}) => {
         computedTotalExp: {
           $let: {
             vars: {
-              workingExp: {
-                $trim: {
-                  input: { $toString: { $ifNull: ["$experience.workingExperience", ""] } },
-                },
-              },
-              totalExpField: {
-                $trim: {
-                  input: { $toString: { $ifNull: ["$experience.totalExperience", ""] } },
-                },
-              },
-              legacyExp: {
-                $trim: {
-                  input: { $toString: { $ifNull: ["$totalExp", ""] } },
-                },
-              },
+              explicitExp: firstNonEmptyExpr(
+                [
+                  "$experience.workingExperience",
+                  "$experience.totalExperience",
+                  "$experience.experienceLevel",
+                  "$totalExp",
+                  "$workingExperience",
+                  "$totalExperience",
+                ],
+                "",
+              ),
             },
             in: {
               $cond: [
-                { $ne: ["$$workingExp", ""] },
-                "$$workingExp",
+                { $ne: ["$$explicitExp", ""] },
+                "$$explicitExp",
                 {
                   $cond: [
-                    { $ne: ["$$totalExpField", ""] },
-                    "$$totalExpField",
                     {
-                      $cond: [
-                        { $ne: ["$$legacyExp", ""] },
-                        "$$legacyExp",
-                        {
-                          $cond: [
-                            {
-                              $or: [
-                                { $eq: ["$experience.hasFullTimeExperience", true] },
-                                { $eq: ["$experience.hasInternshipExperience", true] },
-                                { $eq: ["$experience.hasExperience", true] },
-                              ],
-                            },
-                            "1+ yrs",
-                            "0-1 yrs",
-                          ],
-                        },
+                      $or: [
+                        { $eq: ["$experience.hasFullTimeExperience", true] },
+                        { $eq: ["$experience.hasInternshipExperience", true] },
+                        { $eq: ["$experience.hasExperience", true] },
                       ],
                     },
+                    "1+ yrs",
+                    "0-1 yrs",
                   ],
                 },
               ],
@@ -1257,7 +1325,7 @@ const buildStudentPipeline = (filters = {}) => {
                 case: {
                   $in: [
                     { $toLower: "$savedWorkExperienceRaw" },
-                    ["fresher", "0-1 yrs", "0-1 yr", "0 yrs", "0 yr", "none", "no"],
+                    ["fresher", "0 yrs", "0 yr", "0 years", "0 year", "none", "no"],
                   ],
                 },
                 then: "Fresher",
