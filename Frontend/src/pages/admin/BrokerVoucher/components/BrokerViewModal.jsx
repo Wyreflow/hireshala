@@ -1,6 +1,6 @@
-import { Handshake } from "lucide-react";
 import { AdminModal } from "../../../../components/admin/common";
 import {
+  BROKER_PARTNER_CONFIG,
   formatBrokerCommission,
   formatRupees,
   formatStudentAdditionalDiscount,
@@ -15,6 +15,7 @@ export default function BrokerViewModal({
   onEdit,
   onViewUsers,
   onViewTransfers,
+  partnerConfig = BROKER_PARTNER_CONFIG,
 }) {
   if (!broker) return null;
 
@@ -23,7 +24,7 @@ export default function BrokerViewModal({
     : [];
 
   const details = [
-    ["Broker Name", broker.name],
+    [partnerConfig.nameColumnLabel, broker.name],
     ["Email ID", broker.email],
     ["Mobile Number", broker.mobile],
     ["WhatsApp Number", broker.whatsapp || "—"],
@@ -42,7 +43,7 @@ export default function BrokerViewModal({
       "Expiry",
       broker.expiryType === "Lifetime" ? "Lifetime" : broker.expiryDate || "—",
     ],
-    ["Broker Commission", formatBrokerCommission(broker)],
+    [partnerConfig.viewCommissionLabel, formatBrokerCommission(broker)],
     ["Student Additional Discount", formatStudentAdditionalDiscount(broker)],
     [
       "Total Commission Earned",
@@ -74,8 +75,8 @@ export default function BrokerViewModal({
     <AdminModal
       isOpen={isOpen}
       onClose={onClose}
-      icon={Handshake}
-      title="Broker Voucher Details"
+      icon={partnerConfig.icon}
+      title={partnerConfig.viewTitle}
       subtitle={`${broker.name} • ${broker.code}`}
       maxWidth="max-w-3xl"
       footer={
@@ -102,7 +103,7 @@ export default function BrokerViewModal({
               onClick={() => onEdit?.(broker)}
               className="h-9 px-4 rounded-xl bg-[#005DF6] hover:bg-[#0048C0] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
             >
-              Edit Broker
+              {partnerConfig.viewEditLabel}
             </button>
           )}
         </>

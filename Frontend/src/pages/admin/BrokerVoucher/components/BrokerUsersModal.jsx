@@ -1,9 +1,17 @@
 import { useMemo, useState } from "react";
 import { Users } from "lucide-react";
 import { AdminModal, AdminSearchBar } from "../../../../components/admin/common";
-import { formatRupees } from "../utils/brokerVoucherHelpers";
+import {
+  BROKER_PARTNER_CONFIG,
+  formatRupees,
+} from "../utils/brokerVoucherHelpers";
 
-export default function BrokerUsersModal({ isOpen, onClose, broker }) {
+export default function BrokerUsersModal({
+  isOpen,
+  onClose,
+  broker,
+  partnerConfig = BROKER_PARTNER_CONFIG,
+}) {
   const [search, setSearch] = useState("");
 
   const users = useMemo(
@@ -89,7 +97,7 @@ export default function BrokerUsersModal({ isOpen, onClose, broker }) {
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-10 px-4 text-center text-xs text-slate-400">
           {users.length === 0
-            ? "No students have redeemed this broker voucher yet."
+            ? partnerConfig.usersEmptyText
             : "No matching student referrals found."}
         </div>
       ) : (
