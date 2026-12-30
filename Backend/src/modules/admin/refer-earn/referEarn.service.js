@@ -152,21 +152,33 @@ export const getDefaultReferralSettings = async () => {
 };
 
 export const updateDefaultReferralSettings = async ({ type, value, updatedBy = null }) => {
+  const numericValue = Number(value);
   const doc = await ReferralSettings.findOneAndUpdate(
     { key: DEFAULT_SETTINGS_KEY },
     {
       $set: {
         commissionType: type,
-        commissionValue: Number(value),
+        commissionValue: numericValue,
         ...(updatedBy ? { updatedBy } : {}),
       },
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   ).lean();
 
+  const updateRes = await ReferralAccount.updateMany(
+    {},
+    {
+      $set: {
+        commissionType: doc.commissionType,
+        commissionValue: Number(doc.commissionValue),
+      },
+    }
+  );
+
   return {
     type: doc.commissionType,
     value: Number(doc.commissionValue),
+    updatedAccountsCount: Number(updateRes?.modifiedCount || 0),
   };
 };
 
