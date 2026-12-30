@@ -812,7 +812,9 @@ const ListingsTable = ({
                       {/* MODE */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-left">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200/60 uppercase">
-                          {item.mode || "Hybrid"}
+                          {item.mode === "WORK_FROM_OFFICE"
+                           ? "On-Site"
+                            : item.mode || "Hybrid"}
                         </span>
                       </td>
 
