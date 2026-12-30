@@ -93,7 +93,26 @@ describe("Corporate Launchpad page for a candidate who has registered", () => {
     renderPage();
 
     await waitFor(() => expect(getStatus).toHaveBeenCalled());
-    expect(registerButtons()).toHaveLength(4);
+    await waitFor(() => expect(registerButtons()).toHaveLength(4));
+  });
+
+  it("does not flash register buttons while initial status check is still pending", async () => {
+    let resolveStatus;
+    getStatus.mockReturnValue(
+      new Promise((resolve) => {
+        resolveStatus = resolve;
+      })
+    );
+
+    renderPage();
+
+    expect(screen.getByLabelText("Loading Corporate Launchpad")).toBeInTheDocument();
+    expect(registerButtons()).toHaveLength(0);
+
+    resolveStatus(reply(registeredStatus()));
+
+    expect((await screen.findAllByText("LPE-2026-0009")).length).toBeGreaterThanOrEqual(1);
+    expect(registerButtons()).toHaveLength(0);
   });
 });
 
