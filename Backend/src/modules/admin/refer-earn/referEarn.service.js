@@ -63,23 +63,35 @@ const formatDateShort = (value) => {
   });
 };
 
-const normalizeNamePrefix = (firstName = "") => {
-  const cleaned = String(firstName || "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 6);
-  return cleaned || "USER";
-};
+const REFERRAL_CODE_LENGTH = 10;
+const REFERRAL_CODE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const REFERRAL_CODE_DIGITS = "0123456789";
+const REFERRAL_CODE_ALPHANUMERIC = `${REFERRAL_CODE_LETTERS}${REFERRAL_CODE_DIGITS}`;
 
-const generateCandidateReferralCode = ({ firstName, studentId, suffix }) => {
-  const prefix = normalizeNamePrefix(firstName);
-  const idPart = String(studentId || "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .slice(-3);
-  const randomPart =
-    suffix || crypto.randomBytes(2).toString("hex").toUpperCase().slice(0, 3);
-  return `HS${prefix}${idPart || randomPart}${suffix ? suffix : ""}`.slice(0, 20);
+/**
+ * Generates a cryptographically random 10-character uppercase alphanumeric
+ * referral code guaranteed to include at least one letter and one digit.
+ */
+export const generateCandidateReferralCode = () => {
+  const chars = [
+    REFERRAL_CODE_LETTERS[crypto.randomInt(REFERRAL_CODE_LETTERS.length)],
+    REFERRAL_CODE_DIGITS[crypto.randomInt(REFERRAL_CODE_DIGITS.length)],
+  ];
+
+  while (chars.length < REFERRAL_CODE_LENGTH) {
+    chars.push(
+      REFERRAL_CODE_ALPHANUMERIC[
+        crypto.randomInt(REFERRAL_CODE_ALPHANUMERIC.length)
+      ]
+    );
+  }
+
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+
+  return chars.join("");
 };
 
 const formatReferralRecordItem = (rec) => ({
@@ -237,14 +249,7 @@ export const ensureReferralAccountForCandidate = async ({
   const defaults = await getDefaultReferralSettings();
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const code = generateCandidateReferralCode({
-      firstName: candidate.firstName || fullName,
-      studentId: attempt === 0 ? user?.studentId : "",
-      suffix:
-        attempt === 0
-          ? ""
-          : crypto.randomBytes(2).toString("hex").toUpperCase().slice(0, 3),
-    });
+    const code = generateCandidateReferralCode();
 
     try {
       const created = await ReferralAccount.create({
