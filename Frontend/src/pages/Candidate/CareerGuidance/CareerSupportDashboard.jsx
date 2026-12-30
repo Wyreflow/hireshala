@@ -362,8 +362,8 @@ export default function CareerSupportDashboard() {
         {/* ========================================================
             ROW 2: RAISE A TICKET SECTION
         ======================================================== */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-          <div className="flex items-center justify-between">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900">
               Raise a Ticket
             </h2>
@@ -374,7 +374,7 @@ export default function CareerSupportDashboard() {
 
           {/* Sub-header banner */}
           <div className="mt-4 flex flex-col justify-between gap-4 rounded-xl border border-slate-200/80 bg-[#FAFCFF] p-4 sm:flex-row sm:items-center sm:p-5">
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-slate-900">
                 Need help or want to discuss something?
               </h3>
@@ -389,27 +389,27 @@ export default function CareerSupportDashboard() {
 
           {/* ACTIVE TICKET (YELLOW / AMBER CARD) */}
           {activeTicket ? (
-            <div className="mt-4 rounded-2xl border border-[#FDE68A] bg-[#FFFDF5] p-5 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">
+            <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-[#FDE68A] bg-[#FFFDF5] p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700 break-all">
                   Ticket ID: {activeTicket.ticketId}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 shrink-0">
                   <span className="h-2 w-2 rounded-full bg-amber-500" />
                   {activeTicket.status}
                 </span>
               </div>
 
-              <h3 className="mt-2 text-base font-bold text-slate-900">
+              <h3 className="mt-2 text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                 {activeTicket.topic}
               </h3>
 
-              <div className="mt-1 flex flex-wrap gap-4 text-xs text-slate-500">
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                 <span>Raised: {activeTicket.raisedDate}</span>
                 <span>Availability: {activeTicket.availability}</span>
               </div>
 
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-600 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 <strong className="font-semibold text-slate-700">
                   Summary:{" "}
                 </strong>
@@ -479,7 +479,7 @@ export default function CareerSupportDashboard() {
                         Ticket ID: {item.ticketId}
                       </span>
                     )}
-                    <p className="text-sm font-semibold text-slate-800">
+                    <p className="text-sm font-semibold text-slate-800 break-words [overflow-wrap:anywhere]">
                       {item.topic}
                     </p>
                   </div>

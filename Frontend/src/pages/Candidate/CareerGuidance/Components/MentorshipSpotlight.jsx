@@ -50,16 +50,19 @@ const MentorshipSpotlight = () => {
   const [slideWidth, setSlideWidth] = useState(0);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    const el = containerRef.current;
+    if (!el) return undefined;
 
     const updateWidth = () => {
+      if (!containerRef.current) return;
       setSlideWidth(containerRef.current.offsetWidth);
     };
 
     updateWidth();
 
+    if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(updateWidth);
-    observer.observe(containerRef.current);
+    observer.observe(el);
 
     return () => observer.disconnect();
   }, []);
