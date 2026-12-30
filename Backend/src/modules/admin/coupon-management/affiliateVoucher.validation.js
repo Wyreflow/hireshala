@@ -1,16 +1,14 @@
 import { createPartnerVoucherSchemas } from "./partnerVoucher.validation.js";
 
-const {
-  createSchema: createAffiliateVoucherSchema,
-  updateSchema: updateAffiliateVoucherSchema,
-  recordTransferSchema: recordAffiliateTransferSchema,
-} = createPartnerVoucherSchemas({
+const affiliateVoucherSchemas = createPartnerVoucherSchemas({
   partnerLabel: "Affiliate",
   defaultVoucherType: "Affiliate Voucher",
 });
 
-export {
-  createAffiliateVoucherSchema,
-  updateAffiliateVoucherSchema,
-  recordAffiliateTransferSchema,
-};
+export const {
+  createSchema: createAffiliateVoucherSchema,
+  updateSchema: updateAffiliateVoucherSchema,
+  recordTransferSchema: recordAffiliateTransferSchema,
+} = affiliateVoucherSchemas;
+
+export default affiliateVoucherSchemas;

@@ -1,16 +1,14 @@
 import { createPartnerVoucherSchemas } from "./partnerVoucher.validation.js";
 
-const {
-  createSchema: createBrokerVoucherSchema,
-  updateSchema: updateBrokerVoucherSchema,
-  recordTransferSchema: recordBrokerTransferSchema,
-} = createPartnerVoucherSchemas({
+const brokerVoucherSchemas = createPartnerVoucherSchemas({
   partnerLabel: "Broker",
   defaultVoucherType: "Broker Voucher",
 });
 
-export {
-  createBrokerVoucherSchema,
-  updateBrokerVoucherSchema,
-  recordBrokerTransferSchema,
-};
+export const {
+  createSchema: createBrokerVoucherSchema,
+  updateSchema: updateBrokerVoucherSchema,
+  recordTransferSchema: recordBrokerTransferSchema,
+} = brokerVoucherSchemas;
+
+export default brokerVoucherSchemas;

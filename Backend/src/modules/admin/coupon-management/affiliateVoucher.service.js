@@ -1,15 +1,7 @@
 import AffiliateVoucher from "./affiliateVoucher.model.js";
 import { createPartnerVoucherService } from "./partnerVoucher.service.js";
 
-const {
-  formatRecord: formatAffiliateVoucherRecord,
-  listRecords: listAffiliateVouchers,
-  getRecordById: getAffiliateVoucherById,
-  createRecord: createAffiliateVoucher,
-  updateRecord: updateAffiliateVoucher,
-  deleteRecord: deleteAffiliateVoucher,
-  recordTransfer: recordAffiliateTransfer,
-} = createPartnerVoucherService({
+const affiliateVoucherService = createPartnerVoucherService({
   Model: AffiliateVoucher,
   partnerLabel: "Affiliate",
   defaultVoucherType: "Affiliate Voucher",
@@ -19,12 +11,14 @@ const {
   excludeKey: "excludeAffiliateId",
 });
 
-export {
-  formatAffiliateVoucherRecord,
-  listAffiliateVouchers,
-  getAffiliateVoucherById,
-  createAffiliateVoucher,
-  updateAffiliateVoucher,
-  deleteAffiliateVoucher,
-  recordAffiliateTransfer,
-};
+export const {
+  formatRecord: formatAffiliateVoucherRecord,
+  listRecords: listAffiliateVouchers,
+  getRecordById: getAffiliateVoucherById,
+  createRecord: createAffiliateVoucher,
+  updateRecord: updateAffiliateVoucher,
+  deleteRecord: deleteAffiliateVoucher,
+  recordTransfer: recordAffiliateTransfer,
+} = affiliateVoucherService;
+
+export default affiliateVoucherService;
