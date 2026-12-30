@@ -769,13 +769,18 @@ export const incrementViews = async (jobId) => {
 /* -------------------------------------------------------------------------- */
 
 export const getAllJobs = async (query) => {
-  return await Job.find(query)
-    .populate("companyId")
+  const queryChain = Job.find(query)
+    .populate("companyId", "organizationName name officialEmail contactNumber logo industry website location")
     .populate({
       path: "recruiterId",
+      select: "firstName lastName companyName personalEmail companyEmail contactNumber userId",
       populate: { path: "userId", select: "email" },
     })
     .sort({ createdAt: -1 });
+
+  return typeof queryChain?.lean === "function"
+    ? await queryChain.lean()
+    : await queryChain;
 };
 
 /* -------------------------------------------------------------------------- */

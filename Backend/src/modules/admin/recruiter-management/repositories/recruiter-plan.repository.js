@@ -236,7 +236,10 @@ export const findRecruitersForPlanManagement = async ({
   limit = 10,
 }) => {
   const now = new Date();
-  const deletedIds = await findDeletedRecruiterIds();
+  const [deletedIds, freePricing] = await Promise.all([
+    findDeletedRecruiterIds(),
+    PricingModel.findOne({ key: "FREE_JOB_POST" }).lean(),
+  ]);
 
   const baseMatch = {
     _id: { $nin: deletedIds },
@@ -247,18 +250,15 @@ export const findRecruitersForPlanManagement = async ({
     ],
   };
 
-  const [recruiters, freePricing] = await Promise.all([
-    Recruiter.find(baseMatch)
-      .select("+recruiterUniqueId")
-      .populate("userId", "email phone")
-      .populate(
-        "companyId",
-        "organizationName industry companySize website location headquartersLocation registrationNumber cinNumber gstNumber"
-      )
-      .sort({ createdAt: -1 })
-      .lean(),
-    PricingModel.findOne({ key: "FREE_JOB_POST" }).lean(),
-  ]);
+  const recruiters = await Recruiter.find(baseMatch)
+    .select("+recruiterUniqueId")
+    .populate("userId", "email phone")
+    .populate(
+      "companyId",
+      "organizationName industry companySize website location headquartersLocation registrationNumber cinNumber gstNumber"
+    )
+    .sort({ createdAt: -1 })
+    .lean();
 
   const recruiterIds = recruiters.map((r) => r._id);
   const countsMap = await aggregatePostingCounts(recruiterIds, now);

@@ -201,32 +201,29 @@ const ensureMissingCandidateProfilesForVerifiedStudents = async () => {
   if (mongoose.connection?.readyState !== 1) return;
 
   try {
-    const verifiedStudents = await User.find({
-      role: { $in: ["student", "candidate"] },
-      isEmailVerified: true,
-    })
-      .select("_id email createdAt")
-      .lean();
+    const missingUsers = await User.aggregate([
+      {
+        $match: {
+          role: { $in: ["student", "candidate"] },
+          isEmailVerified: true,
+        },
+      },
+      {
+        $lookup: {
+          from: "candidates",
+          localField: "_id",
+          foreignField: "userId",
+          pipeline: [{ $project: { _id: 1 } }],
+          as: "existingCandidate",
+        },
+      },
+      { $match: { "existingCandidate.0": { $exists: false } } },
+      { $project: { _id: 1, email: 1, createdAt: 1 } },
+    ]);
 
-    if (!Array.isArray(verifiedStudents) || verifiedStudents.length === 0) {
+    if (!Array.isArray(missingUsers) || missingUsers.length === 0) {
       return;
     }
-
-    const userIds = verifiedStudents.map((u) => u._id);
-    const existingCandidates = await Candidate.find({
-      userId: { $in: userIds },
-    })
-      .select("userId")
-      .lean();
-
-    const existingUserIdSet = new Set(
-      (existingCandidates || []).map((c) => String(c.userId))
-    );
-    const missingUsers = verifiedStudents.filter(
-      (u) => !existingUserIdSet.has(String(u._id))
-    );
-
-    if (missingUsers.length === 0) return;
 
     await Candidate.insertMany(missingUsers.map(buildBackfillCandidateDoc), {
       ordered: false,
