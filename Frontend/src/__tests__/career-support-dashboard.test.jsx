@@ -134,6 +134,27 @@ describe("CareerSupportDashboard", () => {
     expect(await screen.findByText("Ticket ID: ticket-123")).toBeInTheDocument();
   });
 
+  it("limits ticket subject and summary input and shows live character counts", async () => {
+    render(<CareerSupportDashboard />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Raise a Ticket" }));
+    const subject = screen.getByLabelText("Subject");
+    const summary = screen.getByLabelText("Summary");
+
+    expect(subject).toHaveAttribute("maxLength", "120");
+    expect(summary).toHaveAttribute("maxLength", "500");
+    expect(screen.getByText("0 / 120")).toBeInTheDocument();
+    expect(screen.getByText("0 / 500")).toBeInTheDocument();
+
+    fireEvent.change(subject, { target: { value: "s".repeat(121) } });
+    fireEvent.change(summary, { target: { value: "d".repeat(501) } });
+
+    expect(subject).toHaveValue("s".repeat(120));
+    expect(summary).toHaveValue("d".repeat(500));
+    expect(screen.getByText("120 / 120")).toBeInTheDocument();
+    expect(screen.getByText("500 / 500")).toBeInTheDocument();
+  });
+
   it("shows active ticket details without a completion action", async () => {
     getCareerDashboardData.mockResolvedValue(success({
       plan: activePlan,
