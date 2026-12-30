@@ -11,6 +11,7 @@ import Coupon, {
 import BrokerVoucher, {
   BROKER_STUDENT_DISCOUNT_FLAGS,
 } from "./brokerVoucher.model.js";
+import AffiliateVoucher from "./affiliateVoucher.model.js";
 import Payment, { PAYMENT_MODULES, PAYMENT_STATUSES } from "../../payment/models/payment.model.js";
 import Candidate from "../../candidate/models/candidate.model.js";
 import LaunchpadEnrollment from "../enrollment-management/models/launchpad-enrollment.model.js";
@@ -388,11 +389,40 @@ const canQueryModel = (Model, method = "findOne") =>
   mongoose.connection.readyState === 1 ||
   Model[method] !== mongoose.Model[method];
 
+const PARTNER_VOUCHER_SOURCES = [
+  {
+    Model: BrokerVoucher,
+    kind: "broker",
+    defaultVoucherType: "Broker Voucher",
+    excludeKey: "excludeBrokerId",
+    collisionMessage: "This code is already registered as a broker voucher.",
+  },
+  {
+    Model: AffiliateVoucher,
+    kind: "affiliate",
+    defaultVoucherType: "Affiliate Voucher",
+    excludeKey: "excludeAffiliateId",
+    collisionMessage: "This code is already registered as an affiliate voucher.",
+  },
+];
+
+const findPartnerVoucherByCode = async (normalizedCode) => {
+  for (const source of PARTNER_VOUCHER_SOURCES) {
+    if (!canQueryModel(source.Model, "findOne")) continue;
+    const doc = await source.Model.findOne({ code: normalizedCode }).lean();
+    if (doc) {
+      return { partner: doc, source };
+    }
+  }
+  return null;
+};
+
 export const assertUniqueVoucherCode = async (
   normalizedCode,
-  { excludeCouponId = null, excludeBrokerId = null } = {}
+  { excludeCouponId = null, excludeBrokerId = null, excludeAffiliateId = null } = {}
 ) => {
   const codePattern = new RegExp(`^${escapeRegex(normalizedCode)}$`, "i");
+  const excludeIds = { excludeBrokerId, excludeAffiliateId };
 
   if (canQueryModel(Coupon, "findOne")) {
     const couponQuery = excludeCouponId
@@ -404,16 +434,15 @@ export const assertUniqueVoucherCode = async (
     }
   }
 
-  if (canQueryModel(BrokerVoucher, "findOne")) {
-    const brokerQuery = excludeBrokerId
-      ? { _id: { $ne: excludeBrokerId }, code: codePattern }
+  for (const source of PARTNER_VOUCHER_SOURCES) {
+    if (!canQueryModel(source.Model, "findOne")) continue;
+    const excludeId = excludeIds[source.excludeKey];
+    const query = excludeId
+      ? { _id: { $ne: excludeId }, code: codePattern }
       : { code: codePattern };
-    const existingBroker = await BrokerVoucher.findOne(brokerQuery).lean();
-    if (existingBroker) {
-      throw new ApiError(
-        409,
-        "This code is already registered as a broker voucher."
-      );
+    const existing = await source.Model.findOne(query).lean();
+    if (existing) {
+      throw new ApiError(409, source.collisionMessage);
     }
   }
 };
@@ -655,27 +684,26 @@ export const validateCouponForProgram = async ({
     };
   }
 
-  const brokerVoucher = canQueryModel(BrokerVoucher, "findOne")
-    ? await BrokerVoucher.findOne({ code: normalizedCode }).lean()
-    : null;
+  const match = await findPartnerVoucherByCode(normalizedCode);
 
-  if (!brokerVoucher) {
+  if (!match) {
     throw new ApiError(404, "Invalid coupon or voucher code.", "COUPON_NOT_FOUND");
   }
 
-  assertVoucherEligibility(brokerVoucher, program, now);
+  const { partner, source } = match;
+  assertVoucherEligibility(partner, program, now);
 
   const hasStudentDiscount =
-    brokerVoucher.studentDiscount === BROKER_STUDENT_DISCOUNT_FLAGS.YES &&
-    brokerVoucher.studentDiscountType &&
-    Number(brokerVoucher.studentDiscountValue || 0) > 0;
+    partner.studentDiscount === BROKER_STUDENT_DISCOUNT_FLAGS.YES &&
+    partner.studentDiscountType &&
+    Number(partner.studentDiscountValue || 0) > 0;
 
   const numericBase = Number(baseAmount);
   const pricing = hasStudentDiscount
     ? calculateCouponDiscount(
         {
-          discountType: brokerVoucher.studentDiscountType,
-          discountValue: brokerVoucher.studentDiscountValue,
+          discountType: partner.studentDiscountType,
+          discountValue: partner.studentDiscountValue,
         },
         numericBase,
         { minFinalAmount }
@@ -686,19 +714,25 @@ export const validateCouponForProgram = async ({
         finalAmount: numericBase,
       };
 
+  const partnerNameField =
+    source.kind === "affiliate"
+      ? { affiliateName: partner.name }
+      : { brokerName: partner.name };
+
   return {
-    couponId: String(brokerVoucher._id),
-    isBrokerVoucher: true,
+    couponId: String(partner._id),
+    isBrokerVoucher: source.kind === "broker",
+    isAffiliateVoucher: source.kind === "affiliate",
     voucherId: "",
-    voucherType: brokerVoucher.voucherType || "Broker Voucher",
-    name: brokerVoucher.voucherName || brokerVoucher.name,
-    brokerName: brokerVoucher.name,
-    code: brokerVoucher.code,
-    discountType: hasStudentDiscount ? brokerVoucher.studentDiscountType : "None",
+    voucherType: partner.voucherType || source.defaultVoucherType,
+    name: partner.voucherName || partner.name,
+    ...partnerNameField,
+    code: partner.code,
+    discountType: hasStudentDiscount ? partner.studentDiscountType : "None",
     discountValue: hasStudentDiscount
-      ? Number(brokerVoucher.studentDiscountValue)
+      ? Number(partner.studentDiscountValue)
       : 0,
-    applicableProgram: brokerVoucher.applicableProgram,
+    applicableProgram: partner.applicableProgram,
     ...pricing,
   };
 };
@@ -731,9 +765,10 @@ export const redeemCouponForVerifiedPayment = async (payment, PaymentModel) => {
     ? await Coupon.findOneAndUpdate(usageFilter, { $inc: { usedCount: 1 } })
     : null;
 
-  if (!redeemedCoupon && canQueryModel(BrokerVoucher, "findOne")) {
-    const broker = await BrokerVoucher.findOne({ code: normalizedCode }).lean();
-    if (broker) {
+  if (!redeemedCoupon) {
+    const match = await findPartnerVoucherByCode(normalizedCode);
+    if (match) {
+      const { partner, source } = match;
       const isLaunchpad =
         payment.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD;
       const remainingAfterDiscount = Math.max(
@@ -745,10 +780,10 @@ export const redeemCouponForVerifiedPayment = async (payment, PaymentModel) => {
         (Number(payment.originalAmount || 0) > 0 && remainingAfterDiscount === 0);
 
       const earned = isFullPaymentComplete
-        ? computeBrokerCommissionAmount(broker, payment)
+        ? computeBrokerCommissionAmount(partner, payment)
         : 0;
 
-      await BrokerVoucher.findOneAndUpdate(usageFilter, {
+      await source.Model.findOneAndUpdate(usageFilter, {
         $inc: earned > 0 ? { usedCount: 1, totalCommission: earned } : { usedCount: 1 },
       });
 
@@ -770,8 +805,8 @@ export const redeemCouponForVerifiedPayment = async (payment, PaymentModel) => {
 };
 
 /**
- * Grants or revokes broker referral commission for a Corporate Launchpad candidate
- * based on whether the candidate has completed their full remaining program payment.
+ * Grants or revokes partner (broker/affiliate) referral commission for a Corporate Launchpad
+ * candidate based on whether the candidate has completed their full remaining program payment.
  */
 export const syncBrokerCommissionForLaunchpadCandidate = async ({
   candidateId,
@@ -782,7 +817,7 @@ export const syncBrokerCommissionForLaunchpadCandidate = async ({
   if (
     !candidateId ||
     !canQueryModel(Payment, "findOne") ||
-    !canQueryModel(BrokerVoucher, "findOne")
+    !PARTNER_VOUCHER_SOURCES.some((s) => canQueryModel(s.Model, "findOne"))
   ) {
     return { updated: false };
   }
@@ -801,10 +836,11 @@ export const syncBrokerCommissionForLaunchpadCandidate = async ({
   }
 
   const normalizedCode = String(payment.couponCode).trim().toUpperCase();
-  const broker = await BrokerVoucher.findOne({ code: normalizedCode }).lean();
-  if (!broker) {
+  const match = await findPartnerVoucherByCode(normalizedCode);
+  if (!match) {
     return { updated: false };
   }
+  const { partner, source } = match;
 
   const isPaymentComplete =
     (Number(totalFee) > 0 && Number(totalPaid) >= Number(totalFee)) ||
@@ -812,7 +848,7 @@ export const syncBrokerCommissionForLaunchpadCandidate = async ({
     enrollmentStatus === "ONBOARDED";
 
   if (isPaymentComplete && !payment.brokerCommissionGranted) {
-    const earned = computeBrokerCommissionAmount(broker, payment);
+    const earned = computeBrokerCommissionAmount(partner, payment);
     const claimed = await Payment.findOneAndUpdate(
       { _id: payment._id, brokerCommissionGranted: { $ne: true } },
       {
@@ -826,8 +862,8 @@ export const syncBrokerCommissionForLaunchpadCandidate = async ({
     if (!claimed) return { updated: false };
 
     if (earned > 0) {
-      await BrokerVoucher.findOneAndUpdate(
-        { _id: broker._id },
+      await source.Model.findOneAndUpdate(
+        { _id: partner._id },
         { $inc: { totalCommission: earned } }
       );
     }
@@ -851,10 +887,10 @@ export const syncBrokerCommissionForLaunchpadCandidate = async ({
     if (previousEarned > 0) {
       const nextCommission = Math.max(
         0,
-        Number(broker.totalCommission || 0) - previousEarned
+        Number(partner.totalCommission || 0) - previousEarned
       );
-      await BrokerVoucher.findOneAndUpdate(
-        { _id: broker._id },
+      await source.Model.findOneAndUpdate(
+        { _id: partner._id },
         { $set: { totalCommission: nextCommission } }
       );
     }
