@@ -77,6 +77,23 @@ const pricingModelSchema = new mongoose.Schema(
       },
     },
 
+    reapplyCooldownValue: {
+      type: Number,
+      default: 15,
+      min: 0,
+      validate: {
+        validator: (value) =>
+          value === null || value === undefined || Number.isInteger(value),
+        message: "Re-apply cooldown value must be a whole number",
+      },
+    },
+
+    reapplyCooldownUnit: {
+      type: String,
+      enum: ["DAYS", "HOURS", "MINUTES"],
+      default: "DAYS",
+    },
+
     programDuration: {
       type: Number,
       min: 1,

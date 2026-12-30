@@ -64,9 +64,21 @@ export const formatPublicProgramPricing = (program, now = new Date()) => {
   const resolved = resolveEffectiveProgramPricing(program, now);
   if (!resolved) return program;
 
+  const rawCooldown = parseFiniteNumber(program.reapplyCooldownValue);
+  const reapplyCooldownValue =
+    rawCooldown !== null && Number.isInteger(rawCooldown) && rawCooldown >= 0
+      ? rawCooldown
+      : 15;
+  const rawUnit = String(program.reapplyCooldownUnit || "DAYS").trim().toUpperCase();
+  const reapplyCooldownUnit = ["HOURS", "MINUTES"].includes(rawUnit)
+    ? rawUnit
+    : "DAYS";
+
   return {
     ...program,
     couponCelebrationEnabled: program.couponCelebrationEnabled !== false,
+    reapplyCooldownValue,
+    reapplyCooldownUnit,
     price: resolved.effectivePrice,
     actualPrice: resolved.actualPrice,
     discountedPrice: resolved.discountedPrice,
