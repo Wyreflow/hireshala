@@ -26,6 +26,8 @@ import {
   extractEmailsFromCsvText,
   MAX_BULK_RECIPIENTS,
 } from "../utils/emailListParser";
+import { sanitizeHtml } from "../../../../utils/helper/sanitizeHtml";
+import { safeExternalUrl } from "../../../../utils/security/safeExternalUrl";
 
 export default function ComposeSendTab({
   recipientText,
@@ -49,12 +51,13 @@ export default function ComposeSendTab({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   useEffect(() => {
+    const safeBody = sanitizeHtml(htmlBody);
     if (
       editorMode === "visual" &&
       visualEditorRef.current &&
-      visualEditorRef.current.innerHTML !== htmlBody
+      visualEditorRef.current.innerHTML !== safeBody
     ) {
-      visualEditorRef.current.innerHTML = htmlBody;
+      visualEditorRef.current.innerHTML = safeBody;
     }
   }, [editorMode, htmlBody]);
 
@@ -92,13 +95,21 @@ export default function ComposeSendTab({
   const handleAddLink = () => {
     const url = window.prompt("Enter link URL (https://...)");
     if (!url) return;
-    applyFormat("createLink", url.trim());
+    const trimmed = url.trim();
+    const safeHref =
+      safeExternalUrl(trimmed) ||
+      (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(trimmed) ? trimmed : null);
+    if (!safeHref) {
+      toast.error("Please enter a valid http://, https://, or mailto: URL.");
+      return;
+    }
+    applyFormat("createLink", safeHref);
   };
 
   const handleModeSwitch = (nextMode) => {
     if (nextMode === editorMode) return;
     if (nextMode === "visual" && visualEditorRef.current) {
-      visualEditorRef.current.innerHTML = htmlBody;
+      visualEditorRef.current.innerHTML = sanitizeHtml(htmlBody);
     }
     onEditorModeChange(nextMode);
   };
@@ -750,7 +761,7 @@ export default function ComposeSendTab({
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 min-h-[200px] text-sm text-slate-800 overflow-x-auto">
             {hasBodyText ? (
-              <div dangerouslySetInnerHTML={{ __html: htmlBody }} />
+              <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlBody) }} />
             ) : (
               <p className="text-slate-400 text-xs">No email body content yet.</p>
             )}

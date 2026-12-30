@@ -147,90 +147,90 @@ export default function CollegeEnquiriesTable({
 
       {/* TABLE */}
       <div className="overflow-x-auto border-t border-slate-100">
-        <table className="w-full min-w-[3000px] table-fixed border-collapse text-left text-xs sm:text-sm">
+        <table className="w-full min-w-[3400px] table-fixed border-collapse text-left text-xs sm:text-sm">
           <colgroup>
-            <col className="w-[55px]" />   {/* S.No */}
-            <col className="w-[220px]" />  {/* College */}
+            <col className="w-[60px]" />   {/* S.No */}
+            <col className="w-[225px]" />  {/* College */}
             <col className="w-[150px]" />  {/* State */}
-            <col className="w-[200px]" />  {/* College Email */}
-            <col className="w-[190px]" />  {/* College Contact */}
-            <col className="w-[190px]" />  {/* TPO Name */}
-            <col className="w-[200px]" />  {/* TPO Email */}
-            <col className="w-[145px]" />  {/* TPO Contact */}
-            <col className="w-[160px]" />  {/* Coordinator Name */}
-            <col className="w-[180px]" />  {/* Coordinator Email */}
+            <col className="w-[205px]" />  {/* College Email */}
+            <col className="w-[215px]" />  {/* College Contact */}
+            <col className="w-[235px]" />  {/* TPO Name */}
+            <col className="w-[205px]" />  {/* TPO Email */}
+            <col className="w-[185px]" />  {/* TPO Contact */}
+            <col className="w-[185px]" />  {/* Coordinator Name */}
+            <col className="w-[200px]" />  {/* Coordinator Email */}
             <col className="w-[240px]" />  {/* Coordinator Contact */}
             <col className="w-[150px]" />  {/* City */}
-            <col className="w-[230px]" />  {/* Students Placement */}
-            <col className="w-[230px]" />  {/* Students Internship */}
+            <col className="w-[235px]" />  {/* Students Placement */}
+            <col className="w-[235px]" />  {/* Students Internship */}
             <col className="w-[190px]" />  {/* Requirements */}
             <col className="w-[185px]" />  {/* Submitted */}
-            <col className="w-[120px]" />  {/* Pending Days */}
-            <col className="w-[100px]" />  {/* Status */}
-            <col className="w-[85px]" />   {/* Action */}
+            <col className="w-[130px]" />  {/* Pending Days */}
+            <col className="w-[110px]" />  {/* Status */}
+            <col className="w-[90px]" />   {/* Action */}
           </colgroup>
                    <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider select-none">
-              <th className="px-3.5 py-3 text-center whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 S.No
               </th>
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 College / Institution Name
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 State
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 College Email
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 College Contact Number
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 TPO / Placement Head Name
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 TPO Email
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 TPO Contact Number
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Coordinator Name
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Coordinator Email
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Coordinator Contact Number
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 City
               </th>
 
-              <th className="px-3.5 py-3 text-center whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 Students Ready for Placement
               </th>
 
-              <th className="px-3.5 py-3 text-center whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 Students Ready for Internship
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Requirements
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Submitted
               </th>
 
@@ -239,11 +239,11 @@ export default function CollegeEnquiriesTable({
                 onSortChange={onPendingDaysSortChange}
               />
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Status
               </th>
 
-              <th className="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-50 border-l border-slate-200/70 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-20">
+              <th className="px-4 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-50 border-l border-slate-200/70 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-20">
                 Action
               </th>
             </tr>
