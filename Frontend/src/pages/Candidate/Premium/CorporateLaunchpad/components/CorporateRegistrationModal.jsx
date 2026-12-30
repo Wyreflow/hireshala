@@ -24,6 +24,9 @@ import {
   DiscountPercentBadge,
   OfferCountdownBadge,
 } from "../../../../../components/InternshipDiscountBadges";
+import CouponApplyBox from "../../../../../components/CouponApplyBox";
+import ReferralCodeApplyBox from "../../../../../components/ReferralCodeApplyBox";
+import { formatProgramCurrency } from "../../../../../utils/internshipPricing";
 
 const CANDIDATE_TYPE_OPTIONS = [
   "College Student",
@@ -132,6 +135,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   const [quoteFailed, setQuoteFailed] = useState(false);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [quoteAttempt, setQuoteAttempt] = useState(0);
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [appliedReferral, setAppliedReferral] = useState(null);
+  const [draftReferralCode, setDraftReferralCode] = useState("");
 
   const pricing = mergeLaunchpadQuote(quote, programData);
   const isPricingReady = pricing.isConfigured && pricing.amount > 0;
@@ -145,6 +151,18 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     formattedAmount,
     formattedRemaining,
   } = formatLaunchpadPricing(pricing);
+
+  const remainingAfterCoupon =
+    appliedCoupon && pricing.isConfigured && pricing.remainingFee !== null
+      ? Math.max(
+          0,
+          Number(pricing.remainingFee) - Number(appliedCoupon.discountAmount || 0)
+        )
+      : pricing.remainingFee;
+  const formattedRemainingAfterCoupon =
+    appliedCoupon && pricing.isConfigured && remainingAfterCoupon !== null
+      ? formatProgramCurrency(remainingAfterCoupon, pricing.currency || "INR")
+      : formattedRemaining;
   const programName = programData?.name || "Corporate Launchpad";
   const programDuration = Number(programData?.programDuration) > 0 ? Number(programData.programDuration) : 12;
   const deploymentCommitment = Number(programData?.deploymentCommitment) > 0 ? Number(programData.deploymentCommitment) : 60;
@@ -240,12 +258,17 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
 
   if (!isOpen) return null;
 
+  const effectiveReferralCode =
+    appliedReferral?.code || draftReferralCode.trim().toUpperCase();
+
   const orderPayload = {
     profile: form.careerDomain || undefined,
     candidateType: form.candidateType,
     qualification: form.qualification,
     careerDomain: form.careerDomain || undefined,
     joiningAvailability: form.joiningAvailability,
+    couponCode: appliedCoupon?.code || undefined,
+    ...(effectiveReferralCode ? { referralCode: effectiveReferralCode } : {}),
   };
 
   const handlePayment = async () => {
@@ -342,6 +365,25 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         toast.error(
           error?.response?.data?.message ||
             "Corporate Launchpad pricing is not available right now. Please try again later."
+        );
+        return;
+      }
+
+      if (String(error?.response?.data?.code || "").startsWith("COUPON_")) {
+        setAppliedCoupon(null);
+        toast.error(
+          error?.response?.data?.message ||
+            "Your coupon or voucher is no longer valid."
+        );
+        return;
+      }
+
+      if (String(error?.response?.data?.code || "").startsWith("REFERRAL_")) {
+        setAppliedReferral(null);
+        setDraftReferralCode("");
+        toast.error(
+          error?.response?.data?.message ||
+            "This referral code cannot be applied."
         );
         return;
       }
@@ -692,9 +734,63 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                 </strong>
               </div>
 
+              {appliedCoupon && Number(appliedCoupon.discountAmount || 0) > 0 && (
+                <div className="flex items-center justify-between gap-3 text-emerald-700 font-medium">
+                  <span>Coupon Discount ({appliedCoupon.code})</span>
+                  <strong>
+                    − {formatProgramCurrency(appliedCoupon.discountAmount, pricing.currency || "INR")}
+                  </strong>
+                </div>
+              )}
+
               <div className="border-t border-slate-200 pt-2.5 flex items-center justify-between gap-3">
-                <span className="font-semibold text-slate-700">Remaining Program Fee</span>
-                <strong className="text-base sm:text-lg font-extrabold text-slate-900">{formattedRemaining}</strong>
+                <div>
+                  <span className="font-semibold text-slate-700">Remaining Program Fee</span>
+                  <p className="text-[10.5px] text-slate-400">
+                    Coupons &amp; vouchers apply to remaining fee
+                  </p>
+                </div>
+                <span className="inline-flex items-baseline gap-2">
+                  {appliedCoupon && Number(appliedCoupon.discountAmount || 0) > 0 && (
+                    <span className="text-xs font-medium text-slate-400 line-through">
+                      {formattedRemaining}
+                    </span>
+                  )}
+                  <strong className="text-base sm:text-lg font-extrabold text-slate-900">
+                    {formattedRemainingAfterCoupon}
+                  </strong>
+                </span>
+              </div>
+
+              {pricing.isConfigured && pricing.remainingFee > 0 && (
+                <div className="mt-2">
+                  <CouponApplyBox
+                    program="Corporate Launchpad"
+                    appliedCoupon={appliedCoupon}
+                    onApply={setAppliedCoupon}
+                    onRemove={() => setAppliedCoupon(null)}
+                    disabled={isSubmitting || !isPricingReady}
+                    enableCelebration={
+                      (quote?.couponCelebrationEnabled ??
+                        programData?.couponCelebrationEnabled) !== false
+                    }
+                    accentColor="#083D9B"
+                    placeholder="Have a coupon or voucher for remaining fee?"
+                    discountScopeLabel="off remaining fee"
+                  />
+                </div>
+              )}
+
+              <div className="mt-2">
+                <ReferralCodeApplyBox
+                  program="Corporate Launchpad"
+                  appliedReferral={appliedReferral}
+                  onApply={setAppliedReferral}
+                  onRemove={() => setAppliedReferral(null)}
+                  onDraftChange={setDraftReferralCode}
+                  disabled={isSubmitting || !isPricingReady}
+                  accentColor="#083D9B"
+                />
               </div>
 
               <div className="mt-2 bg-blue-50/90 border border-blue-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
@@ -726,16 +822,9 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                 onChange={(e) => setField("terms", e.target.checked)}
                 className="mt-0.5 w-4 h-4 rounded border-slate-300 accent-[#083D9B] cursor-pointer shrink-0"
               />
-             <span className="text-xs text-slate-600 leading-relaxed">
-  I have reviewed and agree to the Corporate Launchpad{" "}
-  <a
-    href="/terms&services"
-    className="font-semibold text-slate-800 no-underline"
-  >
-    Terms &amp; Conditions
-  </a>
-  , including the registration fee adjustment, payment schedule, deployment commitment and applicable refund policy.
-</span>
+              <span className="text-xs text-slate-600 leading-relaxed">
+                I have reviewed and agree to the Corporate Launchpad <strong className="font-semibold text-slate-800">Terms &amp; Conditions</strong>, including the registration fee adjustment, payment schedule, deployment commitment and applicable refund policy.
+              </span>
             </label>
             {errors.terms && <p className={errCls}>{errors.terms}</p>}
           </div>
