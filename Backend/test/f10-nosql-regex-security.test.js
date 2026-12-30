@@ -396,6 +396,103 @@ test("F-10 HTTP: enrollment & candidate admin endpoints reject NoSQL operators/i
   }
 });
 
+test("F-10 HTTP: candidate feedback validates scalar ObjectIds before database access and uses canonical IDs", async () => {
+  const adminAuth = stubAuthUser(ROLES.ADMIN);
+  const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
+  const candidateId = new mongoose.Types.ObjectId();
+  const userId = new mongoose.Types.ObjectId();
+  const candidate = {
+    _id: candidateId,
+    adminFeedback: "Saved feedback",
+    adminFeedbackUpdatedAt: new Date("2026-12-01T00:00:00Z"),
+  };
+
+  try {
+    const capturedQueries = [];
+    Candidate.findById = (id) => {
+      capturedQueries.push({ method: "findById", id });
+      return { select: () => ({ lean: async () => null }) };
+    };
+    Candidate.findOne = (filter) => {
+      capturedQueries.push({ method: "findOne", filter });
+      return { select: () => ({ lean: async () => candidate }) };
+    };
+
+    const candidateIdResponse = await request(app)
+      .get(`/api/v1/admin/candidate-management/feedback?candidateId=${candidateId}`)
+      .set("Authorization", `Bearer ${adminAuth.token}`);
+    assert.equal(candidateIdResponse.status, 200);
+    assert.equal(capturedQueries[0].method, "findById");
+    assert.ok(capturedQueries[0].id instanceof mongoose.Types.ObjectId);
+    assert.equal(String(capturedQueries[0].id), String(candidateId));
+    assert.deepEqual(capturedQueries[1].filter, {
+      userId: new mongoose.Types.ObjectId(String(candidateId)),
+    });
+
+    capturedQueries.length = 0;
+    const userIdResponse = await request(app)
+      .get(`/api/v1/admin/candidate-management/feedback?userId=${userId}`)
+      .set("Authorization", `Bearer ${adminAuth.token}`);
+    assert.equal(userIdResponse.status, 200);
+    assert.equal(capturedQueries.length, 1);
+    assert.equal(capturedQueries[0].method, "findOne");
+    assert.ok(capturedQueries[0].filter.userId instanceof mongoose.Types.ObjectId);
+    assert.equal(String(capturedQueries[0].filter.userId), String(userId));
+
+    let databaseCalls = 0;
+    Candidate.findById = () => {
+      databaseCalls += 1;
+      throw new Error("invalid feedback query reached Candidate.findById");
+    };
+    Candidate.findOne = () => {
+      databaseCalls += 1;
+      throw new Error("invalid feedback query reached Candidate.findOne");
+    };
+
+    const invalidQueries = [
+      "candidateId=not-an-object-id",
+      "userId=not-an-object-id",
+      "candidateId[$ne]=x",
+      "userId[$gt]=x",
+      "candidateId[$where]=this._id",
+      "userId=aaaaaaaaaaaaaaaaaaaaaaaa&userId=bbbbbbbbbbbbbbbbbbbbbbbb",
+      "candidateId[]=aaaaaaaaaaaaaaaaaaaaaaaa",
+    ];
+    for (const query of invalidQueries) {
+      const response = await request(app)
+        .get(`/api/v1/admin/candidate-management/feedback?${query}`)
+        .set("Authorization", `Bearer ${adminAuth.token}`);
+      assert.equal(response.status, 400, `Expected 400 for ${query}`);
+    }
+
+    const invalidBodyResponse = await request(app)
+      .patch("/api/v1/admin/candidate-management/feedback")
+      .set("Authorization", `Bearer ${adminAuth.token}`)
+      .send({ userId: { $ne: null }, feedbackNotes: "unchanged" });
+    assert.equal(invalidBodyResponse.status, 400);
+        const invalidFeedbackBodies = [
+      { userId: userId.toString(), feedbackNotes: { $ne: null } },
+      { userId: userId.toString(), feedbackNotes: ["unexpected"] },
+      { userId: userId.toString(), feedbackNotes: "x".repeat(2001) },
+    ];
+
+    for (const body of invalidFeedbackBodies) {
+      const response = await request(app)
+        .patch("/api/v1/admin/candidate-management/feedback")
+        .set("Authorization", `Bearer ${adminAuth.token}`)
+        .send(body);
+
+      assert.equal(response.status, 400);
+    }
+    assert.equal(databaseCalls, 0);
+  } finally {
+    Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
+    adminAuth.restore();
+  }
+});
+
 test("F-10 HTTP: recruiter and employer admin endpoints validate query params and block operators", async () => {
   const adminAuth = stubAuthUser(ROLES.ADMIN);
   const origUserFind = User.find;

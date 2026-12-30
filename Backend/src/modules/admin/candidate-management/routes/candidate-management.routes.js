@@ -7,8 +7,10 @@ import {
   validateCandidateStatsQuery,
   validateCandidateStudentsQuery,
   validateCandidateStudentsExportQuery,
+  validateCandidateFeedbackQuery,
   validateUpdateStudentParams,
   validateUpdateStudentBody,
+  validateUpdateCandidateFeedbackBody,
 } from "../validations/candidate-management.validation.js";
 
 
@@ -703,11 +705,13 @@ router.delete(
  */
 router.get(
   "/feedback",
+  validateCandidateFeedbackQuery,
   candidateManagementController.getCandidateFeedback,
 );
 
 router.patch(
   "/feedback",
+  validateUpdateCandidateFeedbackBody,
   candidateManagementController.updateCandidateFeedback,
 );
 

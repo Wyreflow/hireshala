@@ -412,7 +412,7 @@ const getStudentAnalytics = async (req, res, next) => {
 
 const getCandidateFeedback = async (req, res, next) => {
   try {
-    const { candidateId, userId, email } = req.query;
+    const { candidateId, userId, email } = req.validatedQuery || req.query;
     const data = await candidateManagementService.getCandidateFeedback({
       candidateId,
       userId,
@@ -430,7 +430,8 @@ const getCandidateFeedback = async (req, res, next) => {
 
 const updateCandidateFeedback = async (req, res, next) => {
   try {
-    const { candidateId, userId, email, feedbackNotes } = req.body;
+    const { candidateId, userId, email, feedbackNotes } =
+      req.validatedBody || req.body;
     const data = await candidateManagementService.updateCandidateFeedback({
       candidateId,
       userId,
