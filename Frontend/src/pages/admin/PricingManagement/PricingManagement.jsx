@@ -114,9 +114,14 @@ const mapApiPricingToSection = (pricing, sectionId) => {
   }
 
   if (sectionId === "premiumOpportunities") {
+    const rawUnit = String(pricing.reapplyCooldownUnit || "DAYS").toUpperCase();
+    const uiUnit =
+      rawUnit === "MINUTES" ? "Minutes" : rawUnit === "HOURS" ? "Hours" : "Days";
     return {
       title: pricing.name || "Premium Opportunities",
       feePerApplication: pricing.price ?? 199,
+      reapplyCooldownValue: pricing.reapplyCooldownValue ?? 15,
+      reapplyCooldownUnit: uiUnit,
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
       disabledDescription: pricing.disabledDescription ?? "",
@@ -189,6 +194,20 @@ const buildApiPayload = (sectionId, section) => {
 
   if (sectionId === "premiumOpportunities") {
     payload.price = Number(section.feePerApplication);
+    const rawCooldown = Number(section.reapplyCooldownValue);
+    payload.reapplyCooldownValue =
+      Number.isFinite(rawCooldown) && rawCooldown >= 0
+        ? Math.floor(rawCooldown)
+        : 15;
+    const rawUnit = String(section.reapplyCooldownUnit || "Days")
+      .trim()
+      .toUpperCase();
+    payload.reapplyCooldownUnit =
+      rawUnit === "MINUTES"
+        ? "MINUTES"
+        : rawUnit === "HOURS"
+          ? "HOURS"
+          : "DAYS";
     payload.description = section.description?.trim() || "";
   }
 

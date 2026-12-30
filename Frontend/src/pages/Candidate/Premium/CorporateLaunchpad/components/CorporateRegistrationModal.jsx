@@ -1,4 +1,5 @@
 import PaymentApprovalModal from "../../../../../components/Common_ui/Modal/PaymentApprovalModal";
+import PaymentProcessingOverlay from "../../../../../components/Common_ui/Modal/PaymentProcessingOverlay";
 import ProfileIncompleteModal from "../../../../../components/Common_ui/Modal/ProfileIncompleteModal";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -129,6 +130,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     confirmGatedApproval,
   } = usePurchaseProfileGate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
   const [quote, setQuote] = useState(null);
@@ -407,6 +409,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   };
 
   const verifyAndRedirect = async (paymentData) => {
+    setIsVerifyingPayment(true);
     try {
       const verifyResp = await verifyCareerLaunchpadPayment({
         razorpay_order_id: paymentData.razorpay_order_id,
@@ -438,6 +441,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
         { duration: 6000 }
       );
     } finally {
+      setIsVerifyingPayment(false);
       setIsSubmitting(false);
     }
   };
@@ -891,6 +895,8 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
           onConfirmPayment={handleConfirmPaymentYes}
           isSubmitting={isSubmitting}
         />
+
+        <PaymentProcessingOverlay isOpen={isVerifyingPayment} />
 
         <ProfileIncompleteModal
           isOpen={isProfileModalOpen}

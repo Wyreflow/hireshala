@@ -174,7 +174,11 @@ const isManagedHiring =
   const handleSubmit = async () => {
     if (!canSubmit) return;
     if (profileProgress !== null && profileProgress < 100) {
-      setErrorMessage(`Your profile completion is ${profileProgress}%. You must have at least 80% profile completion to apply for opportunities.`);
+      setErrorMessage(
+        isManagedHiring
+          ? `Your profile completion is ${profileProgress}%. You must have 100% profile completion to apply for Premium Opportunities.`
+          : `Your profile completion is ${profileProgress}%. You must have at least 80% profile completion to apply for opportunities.`
+      );
       return;
     }
 
