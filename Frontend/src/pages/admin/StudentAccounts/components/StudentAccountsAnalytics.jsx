@@ -984,7 +984,7 @@ function InteractiveDegreeRoseChart({ degrees = [], resetKey = "" }) {
   const { hoveredIdx, selectedIdx, setHoveredIdx, toggleSelectedIdx } =
     useAxisSelection(resetKey);
 
-  const visibleDegrees = useMemo(() => degrees.slice(0, 6), [degrees]);
+  const visibleDegrees = useMemo(() => degrees, [degrees]);
   const sectors = useMemo(
     () => buildPolarRoseSectors(visibleDegrees, 64, 64, 16, 52),
     [visibleDegrees]
@@ -1035,9 +1035,9 @@ function InteractiveDegreeRoseChart({ degrees = [], resetKey = "" }) {
         )}
       </div>
 
-      {/* Polar Area (Nightingale Rose) Chart + Interactive Legend */}
-      <div className="flex flex-col sm:flex-row items-center gap-5">
-        <div className="relative w-36 h-36 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center">
+      {/* Polar Area (Nightingale Rose) Chart + Compact Interactive Legend */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="relative w-40 h-40 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center mx-auto sm:mx-0">
           <svg
             viewBox="0 0 128 128"
             className="w-full h-full overflow-visible"
@@ -1101,8 +1101,8 @@ function InteractiveDegreeRoseChart({ degrees = [], resetKey = "" }) {
           </svg>
         </div>
 
-        {/* Synchronized Ranked Degree Pills */}
-        <div className="flex-1 w-full space-y-1.5">
+        {/* Compact Synchronized Ranked Degree Legend */}
+        <div className="w-full sm:max-w-[235px] max-h-[210px] overflow-y-auto pr-0.5 space-y-1">
           {visibleDegrees.map((deg, idx) => {
             const palette = DEGREE_ROSE_PALETTE[idx % DEGREE_ROSE_PALETTE.length];
             const isHovered = hoveredIdx === idx;
@@ -1120,19 +1120,19 @@ function InteractiveDegreeRoseChart({ degrees = [], resetKey = "" }) {
                 onMouseLeave={() => setHoveredIdx(null)}
                 onFocus={() => setHoveredIdx(idx)}
                 onBlur={() => setHoveredIdx(null)}
-                className={`w-full text-left rounded-xl border px-2.5 py-1.5 transition-all duration-200 cursor-pointer ${
+                className={`w-full text-left rounded-lg border px-2 py-1 transition-all duration-200 cursor-pointer ${
                   isActive
                     ? "bg-purple-50/75 border-purple-300 shadow-2xs"
                     : "bg-white border-slate-200/70 hover:border-purple-200"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="flex items-center gap-2 font-semibold text-slate-700 min-w-0 truncate">
-                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${palette.dot}`} />
+                <div className="flex items-center justify-between gap-1.5 text-[11px]">
+                  <span className="flex items-center gap-1.5 font-semibold text-slate-700 min-w-0 truncate">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${palette.dot}`} />
                     <span className="truncate">{deg.name}</span>
                   </span>
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold border tabular-nums shrink-0 ${palette.badge}`}
+                    className={`px-1.5 py-px rounded text-[10px] font-bold border tabular-nums shrink-0 ${palette.badge}`}
                   >
                     <AnimatedCount value={deg.count} /> (<AnimatedCount value={deg.percentage} />%)
                   </span>

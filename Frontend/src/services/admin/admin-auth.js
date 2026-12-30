@@ -5,6 +5,7 @@ import {
   safeSetStoredUser,
 } from "../../utils/helper/storageHelper";
 import PrivateApi from "../../utils/privateApi";
+import API from "../../utils/api";
 import { tokenStorage } from "../../utils/helper/tokenStorage";
 import { normalizeRole, isManagerRole } from "../../utils/helper/roleUtils";
 import {
@@ -152,7 +153,17 @@ import { stopTokenExpirationWatcher } from "../../utils/session/tokenExpirationH
  * Admin Logout Service
  */
 export function adminLogout() {
+  const currentToken = tokenStorage.getToken();
   stopTokenExpirationWatcher();
   clearAuthStorage();
   tokenStorage.removeToken();
+  if (currentToken) {
+    void Promise.resolve(
+      API.post("/auth/logout", null, {
+        withCredentials: true,
+        suppressErrorToast: true,
+        headers: { Authorization: `Bearer ${currentToken}` },
+      })
+    ).catch(() => {});
+  }
 }

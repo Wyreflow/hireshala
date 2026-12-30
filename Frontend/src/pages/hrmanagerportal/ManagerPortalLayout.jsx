@@ -26,6 +26,8 @@ import {
 import UserAvatar from '../../components/Common_ui/Avatar/UserAvatar';
 import { clearAuthStorage } from '../../utils/helper/storageHelper';
 import { tokenStorage } from '../../utils/helper/tokenStorage';
+import API from '../../utils/api';
+import { stopTokenExpirationWatcher } from '../../utils/session/tokenExpirationHandler';
 import hireshalaLogo from '../../assets/webp/hireshala_logo.webp';
 import bellIcon from '../../assets/icons/bell.svg';
 import profileImg from '../../assets/images/male avatar.svg';
@@ -266,9 +268,20 @@ export default function ManagedHiringPortalLayout() {
   };
 
   const handleSignOutConfirm = () => {
+    const currentToken = tokenStorage.getToken();
     setIsSignOutModalOpen(false);
+    stopTokenExpirationWatcher();
     tokenStorage.removeToken();
     clearAuthStorage();
+    void Promise.resolve(
+      API.post('/auth/logout', null, {
+        withCredentials: true,
+        suppressErrorToast: true,
+        ...(currentToken
+          ? { headers: { Authorization: `Bearer ${currentToken}` } }
+          : {}),
+      })
+    ).catch(() => {});
     toast.success('Signed out from Job Manager Portal');
     void navigate(
       import.meta.env.VITE_SUPER_ADMIN_ROUTE || '/hs-secure-root-9874/login',

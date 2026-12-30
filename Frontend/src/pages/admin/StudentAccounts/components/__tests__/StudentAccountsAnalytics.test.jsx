@@ -311,23 +311,23 @@ describe("StudentAccountsAnalytics", () => {
     expect(manyYears.points).toHaveLength(11);
     expect(manyYears.totalCount).toBe(28);
 
-    const longTailDegrees = buildDegreeBreakdown(
+    const individualDegrees = buildDegreeBreakdown(
       [
         { _id: "B.Tech", count: 40 },
         { _id: "MCA", count: 20 },
         { _id: "B.Sc", count: 10 },
-        { _id: "B.E", count: 5 },
+        { _id: "B.E.", count: 5 },
         { _id: "B.Com", count: 5 },
         { _id: "BA", count: 5 },
+        { _id: "Other", count: 10 },
+        { _id: null, count: 5 },
       ],
       100
     );
-    expect(longTailDegrees[0]).toMatchObject({ name: "B.Tech", percentage: 40 });
-    expect(longTailDegrees[longTailDegrees.length - 1]).toMatchObject({
-      name: "Other Degrees",
-      count: 20,
-      percentage: 20,
-    });
+    expect(individualDegrees).toHaveLength(5);
+    expect(individualDegrees[0]).toMatchObject({ name: "BTech/BE", count: 45, percentage: 53 });
+    expect(individualDegrees.some((d) => d.name === "Other" || d.name === "Other Degrees")).toBe(false);
+    expect(individualDegrees.find((d) => d.name === "BA")).toMatchObject({ count: 5, percentage: 6 });
   });
 
   it("renders all 5 new analytics widgets and switches State-Wise tabs interactively", async () => {
@@ -363,7 +363,7 @@ describe("StudentAccountsAnalytics", () => {
     fireEvent.mouseEnter(internBtn);
     expect(screen.getByText(/4 candidates/i)).toBeTruthy();
 
-    const degBtn = screen.getByRole("button", { name: /B\.Tech: 10 \(100%\)/i });
+    const degBtn = screen.getByRole("button", { name: /BTech\/BE: 10 \(100%\)/i });
     fireEvent.mouseEnter(degBtn);
     expect(screen.getByText(/10 candidates/i)).toBeTruthy();
 
