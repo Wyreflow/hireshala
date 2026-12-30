@@ -17,7 +17,7 @@ const findPaymentByOrderId = async (razorpayOrderId) => {
   return await Payment.findOne({ razorpayOrderId: { $eq: String(razorpayOrderId) } });
 };
 
-const findSuccessfulPayment = async ({ userId, moduleType, referenceId }) => {
+const findSuccessfulPayment = async ({ userId, moduleType, referenceId, afterDate }) => {
   const query = {
     paymentStatus: PAYMENT_STATUSES.SUCCESS,
   };
@@ -32,6 +32,22 @@ const findSuccessfulPayment = async ({ userId, moduleType, referenceId }) => {
       ? new mongoose.Types.ObjectId(referenceId)
       : referenceId;
   }
+
+  const cutoff =
+    afterDate instanceof Date && !Number.isNaN(afterDate.getTime())
+      ? afterDate
+      : afterDate
+        ? new Date(afterDate)
+        : null;
+
+  if (cutoff && !Number.isNaN(cutoff.getTime())) {
+    query.$or = [
+      { paymentDate: { $gt: cutoff } },
+      { createdAt: { $gt: cutoff } },
+    ];
+    return await Payment.findOne(query).sort({ paymentDate: -1, createdAt: -1 });
+  }
+
   return await Payment.findOne(query);
 };
 
