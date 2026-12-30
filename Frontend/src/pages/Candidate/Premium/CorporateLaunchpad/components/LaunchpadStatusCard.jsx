@@ -65,7 +65,7 @@ const STATUS_THEME = {
 // a date or a result the team has not given.
 const HEADLINES = {
   PENDING: {
-    title: "Your registration is with our team",
+    title: "Enrollment progress tracker",
     text: "We are reviewing it. The decision will show up here as soon as it is made.",
   },
   ONGOING: {
@@ -287,9 +287,14 @@ function FeeSummary({ fees, currentProgramFee }) {
   );
 }
 
-export default function LaunchpadStatusCard({ onRegisteredChange }) {
+export default function LaunchpadStatusCard({
+  onRegisteredChange,
+  initialInfo = null,
+  compact = false,
+}) {
   const { corporateLaunchpad } = useProgramPricing();
-  const [info, setInfo] = useState(null);
+  const [fetchedInfo, setFetchedInfo] = useState(null);
+  const info = fetchedInfo || initialInfo;
   const [joinedReferral, setJoinedReferral] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -325,7 +330,7 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
 
     const run = () => {
       void fetchStatus().then((data) => {
-        if (mounted.current && data) setInfo(data);
+        if (mounted.current && data) setFetchedInfo(data);
       });
       void fetchJoinedReferral().then((joined) => {
         if (mounted.current) setJoinedReferral(joined);
@@ -364,7 +369,7 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
     if (refreshing) return;
     setRefreshing(true);
     const [data, joined] = await Promise.all([fetchStatus(), fetchJoinedReferral()]);
-    if (mounted.current && data) setInfo(data);
+    if (mounted.current && data) setFetchedInfo(data);
     if (mounted.current) setJoinedReferral(joined);
     // Keep the spinner visible for a moment so the click clearly did something.
     spinTimer.current = setTimeout(() => {
@@ -435,7 +440,7 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
             </h2>
             <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{headline.text}</p>
 
-            {details.length > 0 && (
+            {!compact && details.length > 0 && (
               <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                 {details.map((item) => (
                   <Detail
@@ -501,7 +506,7 @@ export default function LaunchpadStatusCard({ onRegisteredChange }) {
       </div>
 
       <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4 pl-6">
-        {info.fees && (
+        {!compact && info.fees && (
           <FeeSummary
             fees={info.fees}
             currentProgramFee={

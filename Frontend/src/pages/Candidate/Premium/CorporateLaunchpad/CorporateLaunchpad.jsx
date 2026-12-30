@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { HelpCircle } from "lucide-react";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 import { readLaunchpadPricing } from "./utils/launchpadPricing";
+import { getCorporateLaunchpadStatus } from "../../../../services/candidate/corporateLaunchpadServices";
 
 /* Modal components matching exact preview screenshots */
 import CorporateHelpModal from "./components/CorporateHelpModal";
 import CorporateRegistrationModal from "./components/CorporateRegistrationModal";
-import LaunchpadStatusCard from "./components/LaunchpadStatusCard";
+import LaunchpadEnrollmentOverview from "./components/LaunchpadEnrollmentOverview";
 
 /* Page sections */
 import CorporateHeroBanner from "./components/CorporateHeroBanner";
@@ -23,8 +24,52 @@ export default function CorporateLaunchpad() {
   const [regOpen, setRegOpen] = useState(false);
   const [disabledModalOpen, setDisabledModalOpen] = useState(false);
   const [disabledMessage, setDisabledMessage] = useState("");
-  // True once the student has registered; the register buttons are hidden then.
-  const [isRegistered, setIsRegistered] = useState(false);
+  const [statusInfo, setStatusInfo] = useState(null);
+  const isRegistered = Boolean(statusInfo?.registered);
+
+  const loadStatus = useCallback(async () => {
+    try {
+      const result = await getCorporateLaunchpadStatus();
+      const data = result?.data?.data;
+      if (result?.success && data?.registered) {
+        setStatusInfo(data);
+      }
+    } catch {
+      // Keep the landing page usable if status check fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      try {
+        const result = await getCorporateLaunchpadStatus();
+        const data = result?.data?.data;
+        if (active && result?.success && data?.registered) {
+          setStatusInfo(data);
+        }
+      } catch {
+        // Keep the landing page usable if status check fails.
+      }
+    };
+    void run();
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void run();
+    };
+    window.addEventListener("focus", run);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void run();
+    }, 8000);
+
+    return () => {
+      active = false;
+      window.removeEventListener("focus", run);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const isAvailable = corporateLaunchpad ? corporateLaunchpad.isActive !== false : true;
   const isPricingConfigured = readLaunchpadPricing(corporateLaunchpad).isConfigured;
@@ -51,7 +96,10 @@ export default function CorporateLaunchpad() {
     }
     setRegOpen(true);
   };
-  const handleCloseReg = () => setRegOpen(false);
+  const handleCloseReg = () => {
+    setRegOpen(false);
+    void loadStatus();
+  };
 
   const handleScrollToExplore = () => {
     const el = document.getElementById("program-benefits");
@@ -62,48 +110,49 @@ export default function CorporateLaunchpad() {
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] pb-14 pt-3 sm:pt-5">
-      <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
-        {/* 1. Hero Banner */}
-        <CorporateHeroBanner
-          onExplore={handleScrollToExplore}
-          onQuestion={handleOpenHelp}
-          onApply={handleOpenReg}
-          programData={corporateLaunchpad}
-          isRegistered={isRegistered}
-        />
+      {isRegistered ? (
+        <LaunchpadEnrollmentOverview info={statusInfo} />
+      ) : (
+        <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+          {/* 1. Hero Banner */}
+          <CorporateHeroBanner
+            onExplore={handleScrollToExplore}
+            onQuestion={handleOpenHelp}
+            onApply={handleOpenReg}
+            programData={corporateLaunchpad}
+            isRegistered={isRegistered}
+          />
 
-        {/* Registration status and history (only once the candidate has registered) */}
-        <LaunchpadStatusCard onRegisteredChange={setIsRegistered} />
+          {/* 2. Deployment Commitment & Program Benefits */}
+          <div id="program-benefits" className="scroll-mt-6">
+            <WhatYouBuild programData={corporateLaunchpad} />
+          </div>
 
-        {/* 2. Deployment Commitment & Program Benefits */}
-        <div id="program-benefits" className="scroll-mt-6">
-          <WhatYouBuild programData={corporateLaunchpad} />
+          {/* 3. After You Register - 4 Steps */}
+          <div id="next-steps-section" className="scroll-mt-6">
+            <TwelveMonthJourney programData={corporateLaunchpad} />
+          </div>
+
+          {/* 4. Transparent Pricing & Fee Summary */}
+          <ProgramInvestment
+            onEnroll={handleOpenReg}
+            onAsk={handleOpenHelp}
+            programData={corporateLaunchpad}
+            isRegistered={isRegistered}
+          />
+
+          {/* 5. Frequently Asked Questions */}
+          <CorporateFaqSection programData={corporateLaunchpad} />
+
+          {/* 6. Ready to Take Your Next Career Step CTA & Disclaimer */}
+          <CorporateCtaBar
+            onRegister={handleOpenReg}
+            onTalk={handleOpenHelp}
+            programData={corporateLaunchpad}
+            isRegistered={isRegistered}
+          />
         </div>
-
-        {/* 3. After You Register - 4 Steps */}
-        <div id="next-steps-section" className="scroll-mt-6">
-          <TwelveMonthJourney programData={corporateLaunchpad} />
-        </div>
-
-        {/* 4. Transparent Pricing & Fee Summary */}
-        <ProgramInvestment
-          onEnroll={handleOpenReg}
-          onAsk={handleOpenHelp}
-          programData={corporateLaunchpad}
-          isRegistered={isRegistered}
-        />
-
-        {/* 5. Frequently Asked Questions */}
-        <CorporateFaqSection programData={corporateLaunchpad} />
-
-        {/* 6. Ready to Take Your Next Career Step CTA & Disclaimer */}
-        <CorporateCtaBar
-          onRegister={handleOpenReg}
-          onTalk={handleOpenHelp}
-          programData={corporateLaunchpad}
-          isRegistered={isRegistered}
-        />
-      </div>
+      )}
 
       {/* Floating Action Button: NEED HELP */}
       <div className="fixed right-6 sm:right-10 bottom-8 z-40 pointer-events-auto">
