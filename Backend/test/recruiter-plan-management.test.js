@@ -1107,3 +1107,37 @@ test("Custom Credit Plan save persists only to targeted recruiter, survives deta
     }
   );
 });
+
+test("assertFreeDeadlineWithinLimit enforces dynamic postLiveDuration for free posts", async () => {
+  const {
+    resolveFreePostLiveDurationDays,
+    assertFreeDeadlineWithinLimit,
+  } = await import("../src/modules/recruiter/helper/recruiterPlan.helper.js");
+
+  assert.equal(resolveFreePostLiveDurationDays({ postLiveDuration: 15 }), 15);
+  assert.equal(resolveFreePostLiveDurationDays(null), 30);
+
+  const now = new Date("2026-12-31T08:00:00.000Z"); // 13:30 IST on 2026-12-31
+
+  // Within 15 days -> allowed
+  assert.doesNotThrow(() =>
+    assertFreeDeadlineWithinLimit({
+      deadline: "2027-01-15T18:29:59.000Z",
+      freePricing: { postLiveDuration: 15 },
+      now,
+    })
+  );
+
+  // Beyond 15 days -> rejected
+  assert.throws(
+    () =>
+      assertFreeDeadlineWithinLimit({
+        deadline: "2027-01-16T00:00:00.000Z",
+        freePricing: { postLiveDuration: 15 },
+        now,
+      }),
+    (err) =>
+      err.statusCode === 400 &&
+      /15 days/i.test(err.message)
+  );
+});

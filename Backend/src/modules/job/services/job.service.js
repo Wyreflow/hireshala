@@ -247,6 +247,20 @@ async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
   jobData.postingPlan = "FREE";
   jobData.plan = "FREE";
 
+  if (!isAdminManaged && jobData.applicationEndDate) {
+    const PricingModel = (
+      await import("../../admin/content-management/models/pricing-model.model.js")
+    ).default;
+    const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+      "../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const freePricing = await loadFreePricingSafely(PricingModel);
+    assertFreeDeadlineWithinLimit({
+      deadline: jobData.applicationEndDate,
+      freePricing,
+    });
+  }
+
   const publishedOrReview = isAdminManaged
     ? JOB_STATUS.PUBLISHED
     : JOB_STATUS.UNDER_REVIEW;
@@ -468,6 +482,31 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
     }
 
     const safeUpdateData = pickAllowedJobFields(updateData);
+
+    const effectivePlan =
+      safeUpdateData.postingPlan ??
+      safeUpdateData.plan ??
+      job.postingPlan ??
+      job.plan;
+    if (
+      !isAdminManaged &&
+      !job.isPaid &&
+      !isPremiumPlanValue(effectivePlan) &&
+      safeUpdateData.applicationEndDate !== undefined &&
+      safeUpdateData.status !== JOB_STATUS.CLOSED
+    ) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      const freePricing = await loadFreePricingSafely(PricingModel);
+      assertFreeDeadlineWithinLimit({
+        deadline: safeUpdateData.applicationEndDate,
+        freePricing,
+      });
+    }
 
     await validateJobStatusUpdate(
       job,
