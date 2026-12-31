@@ -9,7 +9,6 @@ import JobSummary from "./Components/JobSummary";
 import { ConfirmationModal } from "../../common";
 import BannerCloseButton from "../../common/BannerCloseButton";
 import { useDismissedBanners } from "../../common/dismissedBanners";
-import ReopenOpportunityModal from "../../../../components/common/ReopenOpportunityModal";
 
 // Import API services
 import {
@@ -163,7 +162,6 @@ const JobDetails = ({ jobDetails }) => {
     : '/recruiter';
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showReopenModal, setShowReopenModal] = useState(false);
   const [liveJob, setLiveJob] = useState(null);
   const [jobApplications, setJobApplications] = useState([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -429,53 +427,7 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   // Toggle Close / Reopen Job handler
-  const executeReopenWithDeadline = async (newDeadline) => {
-    if (!targetJobId) return;
-    setIsUpdatingStatus(true);
-    const payload = {
-      status: "PUBLISHED",
-      ...(isIntern
-        ? { applicationDeadline: `${newDeadline}T23:59:59` }
-        : { applicationEndDate: `${newDeadline}T23:59:59` }),
-    };
-    let res = isIntern
-      ? await updateInternship(targetJobId, payload)
-      : await updateJob(targetJobId, payload);
-
-    if (!res?.success) {
-      const altPayload = {
-        status: "PUBLISHED",
-        ...(isIntern
-          ? { applicationEndDate: `${newDeadline}T23:59:59` }
-          : { applicationDeadline: `${newDeadline}T23:59:59` }),
-      };
-      res = isIntern
-        ? await updateJob(targetJobId, altPayload)
-        : await updateInternship(targetJobId, altPayload);
-    }
-
-    setIsUpdatingStatus(false);
-    if (res?.success) {
-      toast.success(`${isIntern ? "Internship" : "Job"} reopened successfully!`);
-      setLiveJob((prev) => ({
-        ...(prev || job),
-        status: "PUBLISHED",
-        rawStatus: "PUBLISHED",
-        reopenedAt: new Date().toISOString(),
-        ...(res.data?.data || res.data || {}),
-      }));
-      setShowReopenModal(false);
-    } else {
-      toast.error(res?.message || "Failed to reopen.");
-    }
-  };
-
   const handleToggleClose = async () => {
-    const isClosedOrExpired = jobStatus === "CLOSED" || jobStatus === "EXPIRED";
-    if (isClosedOrExpired && (liveJob?.isPaid || job?.isPaid)) {
-      setShowReopenModal(true);
-      return;
-    }
     if (!targetJobId) {
       // Local state fallback if previewing
       const isCurrentlyClosed = jobStatus === "CLOSED";
@@ -717,41 +669,7 @@ const JobDetails = ({ jobDetails }) => {
           canReopen={canReopen}
           onToggleClose={handleToggleClose}
           isUpdatingStatus={isUpdatingStatus}
-          paidMeta={
-            !location.pathname.startsWith("/recruiter-manage-hiring") &&
-            !location.pathname.startsWith("/premium-hr-recruiter") &&
-            !(liveJob?.isManaged || job?.isManaged)
-              ? {
-                  isPaid: Boolean(liveJob?.isPaid || job?.isPaid),
-                  isManaged: Boolean(liveJob?.isManaged || job?.isManaged),
-                  remainingPaidDays:
-                    liveJob?.remainingPaidDays ?? job?.remainingPaidDays ?? null,
-                  paidExpiresAt: liveJob?.paidExpiresAt || job?.paidExpiresAt || null,
-                  closedAt: liveJob?.closedAt || job?.closedAt || null,
-                  reopenedAt: liveJob?.reopenedAt || job?.reopenedAt || null,
-                  reopenHistory: Array.isArray(liveJob?.reopenHistory)
-                    ? liveJob.reopenHistory
-                    : Array.isArray(job?.reopenHistory)
-                      ? job.reopenHistory
-                      : [],
-                }
-              : null
-          }
         />
-
-        {showReopenModal && (
-          <ReopenOpportunityModal
-            isOpen
-            onClose={() => setShowReopenModal(false)}
-            title={liveJob?.title || job?.title || job?.jobTitle || "Opportunity"}
-            isPaid={Boolean(liveJob?.isPaid || job?.isPaid)}
-            isManaged={Boolean(liveJob?.isManaged || job?.isManaged)}
-            remainingPaidDays={liveJob?.remainingPaidDays ?? job?.remainingPaidDays ?? null}
-            paidExpiresAt={liveJob?.paidExpiresAt || job?.paidExpiresAt || null}
-            isSubmitting={isUpdatingStatus}
-            onConfirm={executeReopenWithDeadline}
-          />
-        )}
       </div>
     </div>
   );

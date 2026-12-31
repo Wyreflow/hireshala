@@ -3,7 +3,6 @@ import DeletePostModal from './DeletePostModal';
 import ReasonConfirmModal from './ReasonConfirmModal';
 import RejectPostModal from './RejectPostModal';
 import ConfirmModal from '../../Common_ui/Modal/ConfirmModal';
-import ReopenOpportunityModal from '../../common/ReopenOpportunityModal';
 
 const RECHECK_PRESET_REASONS = [
   'Incomplete or unclear role description',
@@ -26,7 +25,6 @@ export default function OpportunityModalFooter({
   rejectConfirmMessage,
   recheckConfirmMessage = 'Are you sure you want to send this post for recheck / need improvement?',
   allowRecheck = true,
-  paidMeta = null,
   onStatusChange,
   onDeletePost,
   onClose,
@@ -36,7 +34,6 @@ export default function OpportunityModalFooter({
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [isRecheckModalOpen, setIsRecheckModalOpen] = useState(false);
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
-  const [isReopenModalOpen, setIsReopenModalOpen] = useState(false);
 
   const normalizedStatus = String(status || '').trim().toLowerCase();
   const isAlreadyLive =
@@ -47,11 +44,6 @@ export default function OpportunityModalFooter({
   const isDeleted = normalizedStatus === 'deleted';
   const isRejected = normalizedStatus === 'rejected';
   const isExpired = normalizedStatus === 'expired';
-  const isClosed = normalizedStatus === 'closed';
-  const canReopenPaid =
-    Boolean(paidMeta?.isPaid) &&
-    !paidMeta?.isManaged &&
-    (isExpired || isClosed);
   const canRecheck =
     Boolean(allowRecheck) && !isAlreadyLive && !isDeleted && !isExpired && normalizedStatus !== 'draft';
 
@@ -126,20 +118,6 @@ export default function OpportunityModalFooter({
               className="px-4 py-2 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Reject
-            </button>
-          )}
-          {canReopenPaid && (
-            <button
-              type="button"
-              disabled={isUpdating || (paidMeta?.remainingPaidDays !== null && paidMeta.remainingPaidDays <= 0)}
-              onClick={() => setIsReopenModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <span>
-                {paidMeta?.remainingPaidDays !== null && paidMeta.remainingPaidDays <= 0
-                  ? 'Paid Window Ended (0d left)'
-                  : `Reopen (${paidMeta?.remainingPaidDays ?? 0}d left)`}
-              </span>
             </button>
           )}
           {canRecheck && (
@@ -221,38 +199,6 @@ export default function OpportunityModalFooter({
         message={`Are you sure you want to approve and publish this ${entityLabel} live?`}
         confirmLabel="Approve & Live"
       />
-
-      {isReopenModalOpen && (
-        <ReopenOpportunityModal
-          isOpen
-          onClose={() => setIsReopenModalOpen(false)}
-          title={paidMeta?.title || `Reopen ${entityLabel}`}
-          isPaid={Boolean(paidMeta?.isPaid)}
-          isManaged={Boolean(paidMeta?.isManaged)}
-          remainingPaidDays={paidMeta?.remainingPaidDays ?? null}
-          paidExpiresAt={paidMeta?.paidExpiresAt || null}
-          isSubmitting={isUpdating}
-          onConfirm={async (newDeadline) => {
-            if (isUpdating) return;
-            setIsUpdating(true);
-            try {
-              const deadlineKey =
-                entityLabel.toLowerCase() === 'internship'
-                  ? 'applicationDeadline'
-                  : 'applicationEndDate';
-              const saved = await onStatusChange?.(itemId, 'Live', {
-                [deadlineKey]: `${newDeadline}T23:59:59`,
-              });
-              if (saved) {
-                setIsReopenModalOpen(false);
-                onClose?.();
-              }
-            } finally {
-              setIsUpdating(false);
-            }
-          }}
-        />
-      )}
     </>
   );
 }
