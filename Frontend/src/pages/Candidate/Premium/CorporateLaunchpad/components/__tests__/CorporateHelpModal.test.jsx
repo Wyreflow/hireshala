@@ -147,6 +147,74 @@ describe("CorporateHelpModal Component", () => {
       expect(screen.getByText("Please agree to be contacted regarding your enquiry")).toBeInTheDocument();
       expect(PrivateApi.post).not.toHaveBeenCalled();
     });
+
+    it("accepts exactly 2,000 Key Skills characters and submits them", async () => {
+      const skills = "A".repeat(2000);
+      PrivateApi.post.mockResolvedValueOnce({
+        data: { success: true, data: { id: "6735a1b2c3d4e5f67890ef04" } },
+      });
+
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
+      const skillsInput = screen.getByLabelText(/key skills/i);
+      fireEvent.change(skillsInput, { target: { value: skills } });
+
+      expect(skillsInput).toHaveAttribute("maxLength", "2000");
+      expect(skillsInput).toHaveValue(skills);
+      expect(screen.getByText("2000 / 2000 characters")).toBeInTheDocument();
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      await waitFor(() => {
+        expect(PrivateApi.post).toHaveBeenCalledWith(
+          "/premium/corporate-launchpad/help-enquiries",
+          expect.objectContaining({ skills })
+        );
+      });
+    });
+
+    it("prevents Key Skills input from exceeding 2,000 characters", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      const skillsInput = screen.getByLabelText(/key skills/i);
+
+      fireEvent.change(skillsInput, { target: { value: "A".repeat(2001) } });
+
+      expect(skillsInput).toHaveValue("A".repeat(2000));
+      expect(screen.getByText("2000 / 2000 characters")).toBeInTheDocument();
+    });
+
+    it("rejects digits-only Key Skills after trimming whitespace without submitting", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
+      fireEvent.change(screen.getByLabelText(/key skills/i), {
+        target: { value: "  123456  " },
+      });
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      expect(screen.getByText("Please enter a skill name, not only numbers")).toBeInTheDocument();
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+    });
+
+    it("accepts skill names containing digits and punctuation", async () => {
+      PrivateApi.post.mockResolvedValueOnce({
+        data: { success: true, data: { id: "6735a1b2c3d4e5f67890ef05" } },
+      });
+
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
+      fireEvent.change(screen.getByLabelText(/key skills/i), {
+        target: { value: "Python 3, C++, Node.js" },
+      });
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      await waitFor(() => {
+        expect(PrivateApi.post).toHaveBeenCalledWith(
+          "/premium/corporate-launchpad/help-enquiries",
+          expect.objectContaining({ skills: "Python 3, C++, Node.js" })
+        );
+      });
+    });
   });
 
   describe("D. Submission, Ticket Confirmation & Duplicate Guard", () => {

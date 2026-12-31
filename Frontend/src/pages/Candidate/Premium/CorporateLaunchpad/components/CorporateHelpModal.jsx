@@ -7,6 +7,7 @@ import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSyn
 import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
 
 const SUPPORT_EMAIL = "support@hireshala.com";
+const MAX_SKILLS_LENGTH = 2000;
 
 const HELP_SELECT_OPTIONS = {
   qualification: ["Diploma", "B.Tech / B.E.", "BCA", "MCA", "BBA", "MBA", "B.Com", "M.Com", "B.Sc", "M.Sc", "BA", "MA", "Other"],
@@ -293,10 +294,12 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
   };
 
   const setField = (name, value) => {
-    const nextValue =
-      name === "mobileNumber"
-        ? String(value ?? "").replace(/\D/g, "").slice(0, 10)
-        : value;
+    let nextValue = value;
+    if (name === "mobileNumber") {
+      nextValue = String(value ?? "").replace(/\D/g, "").slice(0, 10);
+    } else if (name === "skills") {
+      nextValue = String(value ?? "").slice(0, MAX_SKILLS_LENGTH);
+    }
     setFormData((prev) => ({
       ...prev,
       [name]: nextValue,
@@ -325,6 +328,12 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
       const val = trim ? formData[key].trim() : formData[key];
       if (!val) next[key] = msg;
     });
+    const trimmedSkills = formData.skills.trim();
+    if (formData.skills.length > MAX_SKILLS_LENGTH) {
+      next.skills = `Key skills cannot exceed ${MAX_SKILLS_LENGTH} characters`;
+    } else if (trimmedSkills && /^\d+$/.test(trimmedSkills)) {
+      next.skills = "Please enter a skill name, not only numbers";
+    }
     if (!careerDomainOptions.includes(formData.careerDomain)) {
       next.careerDomain = "Please select your preferred career domain";
     } else if (formData.careerDomain === "Other" && !formData.otherCareerDomain.trim()) {
@@ -572,11 +581,18 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
                 label="Key Skills"
                 required
                 multiline
+                maxLength={MAX_SKILLS_LENGTH}
                 value={formData.skills}
                 onChange={(e) => setField("skills", e.target.value)}
                 placeholder="Mention your skills, tools or technologies"
                 error={errors.skills}
               />
+              <p
+                className="mt-1 text-right text-[11px] text-slate-500"
+                aria-live="polite"
+              >
+                {formData.skills.length} / {MAX_SKILLS_LENGTH} characters
+              </p>
             </div>
 
             <div className="space-y-4">
