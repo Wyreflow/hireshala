@@ -9,6 +9,7 @@ import {
   sendOtpHandler,
   verifyOtpHandler,
 } from "../../../services/constants/constantServices";
+import { isValidEmailSyntax } from "../../../utils/helper/validation";
 import { clearFormPersistenceStorage } from "../../../utils/helper/storageHelper";
 
 const OTP_LENGTH = 6;
@@ -51,7 +52,12 @@ export default function CandidateOtpVerificationPanel({
   const otpSentRef = useRef(false);
 
   useEffect(() => {
-    if (!sendOnMount || otpSentRef.current || !normalizedEmail || normalizedEmail === "abc@gmail.com") {
+    if (
+      !sendOnMount ||
+      otpSentRef.current ||
+      !isValidEmailSyntax(normalizedEmail, { maxLength: 100 }) ||
+      normalizedEmail === "abc@gmail.com"
+    ) {
       return;
     }
 
@@ -80,6 +86,13 @@ export default function CandidateOtpVerificationPanel({
 
   const handleResend = async () => {
     if (resendCountdown > 0 || isSendingOtp) return;
+    if (
+      !isValidEmailSyntax(normalizedEmail, { maxLength: 100 }) ||
+      normalizedEmail === "abc@gmail.com"
+    ) {
+      toast.error("Please provide a valid email address.");
+      return;
+    }
 
     setIsSendingOtp(true);
     try {

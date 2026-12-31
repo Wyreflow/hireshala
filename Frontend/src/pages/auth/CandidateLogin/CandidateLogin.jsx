@@ -266,12 +266,13 @@ function CandidateLogin() {
           errorMessage = "Invalid email or password. Please try again.";
         }
         if (errorMessage.includes("verify")) {
+          const notRegisteredMessage =
+            "This email address is not registered with Hireshala. Please sign up to create your account.";
           setErrors((prev) => ({
             ...prev,
-            email:
-              "Please verify your email first. Check your inbox for the OTP.",
+            email: notRegisteredMessage,
           }));
-          toast.error("Please verify your email first.");
+          toast.error(notRegisteredMessage);
         } else if (errorMessage.toLowerCase().includes("disabled")) {
           const hasSpecificReason = /reason\s*:/i.test(errorMessage);
           const displayMessage = hasSpecificReason
