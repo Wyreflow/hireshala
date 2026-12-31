@@ -47,8 +47,8 @@ function CardCarouselSection({
   const opportunityLabel =
     { internship: "internships", job: "jobs" }[type] || "opportunities";
 
-  // Sidebar open → 3 cards, sidebar collapsed → 4 cards
-  const cardCount = isSidebarOpen ? 3 : 4;
+  // Always show up to 4 opportunity cards on desktop (Internships, Jobs, Premium)
+  const cardCount = 4;
   const desktopItems = safeItems.slice(0, cardCount);
 
   return (
@@ -126,8 +126,13 @@ function CardCarouselSection({
             </div>
           )}
 
-          {/* Tablet & Desktop View (sm+): same grid the internships page uses */}
-          <div className={`hidden sm:grid w-full py-2 pb-4 ${gridCols} ${gridGap}`}>
+          {/* Tablet & Desktop View (sm+): 4-column row on xl+ so all 4 cards fit */}
+          <div
+            className={`hidden sm:grid w-full py-2 pb-4 ${gridCols.replace(
+              "xl:grid-cols-3 2xl:grid-cols-4",
+              "xl:grid-cols-4"
+            )} ${gridGap}`}
+          >
             {desktopItems.map((item, idx) => (
               <CardWrapper
                 key={`${type}-desktop-${item.id || item._id || item.slug || item.title || idx}-${idx}`}

@@ -382,6 +382,28 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
     });
   });
 
+  describe("experienceRequired bucket filtering", () => {
+    it("filters numeric and free-text experienceRequired values across experience buckets", async () => {
+      const zero = raw("zero", { hiring: { experienceRequired: "0" } });
+      const two = raw("two", { hiring: { experienceRequired: "2" } });
+      const reactThree = raw("react3", { hiring: { experienceRequired: "3 years in React.js" } });
+      const thirtyTwo = raw("thirtyTwo", { hiring: { experienceRequired: "32" } });
+      await loadWith([zero, two, reactThree, thirtyTwo]);
+
+      await setFilter("experience", "FRESHER");
+      await waitFor(() => expect(ids()).toEqual(["zero"]));
+
+      await setFilter("experience", "1-2_YEARS");
+      await waitFor(() => expect(ids()).toEqual(["two"]));
+
+      await setFilter("experience", "2-5_YEARS");
+      await waitFor(() => expect(ids()).toEqual(["two", "react3"]));
+
+      await setFilter("experience", "5_PLUS_YEARS");
+      await waitFor(() => expect(ids()).toEqual(["thirtyTwo"]));
+    });
+  });
+
   describe("server-side filters (search & status)", () => {
     it("debounces the search and sends the trimmed term to the API", async () => {
       await loadWith();
