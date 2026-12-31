@@ -51,7 +51,7 @@ export default function SelectedEnrollmentView({ enrollment }) {
     };
   }, [applyOverview]);
 
-  useAutoSync(refreshOverview, { enabled: true, intervalMs: 8000 });
+  useAutoSync(refreshOverview, { enabled: true, intervalMs: 30000 });
 
   const summaryRows = [
     { label: "Enrollment ID", value: enrollment.enrollmentId, valueClass: "break-all font-mono", Icon: Hash },

@@ -55,7 +55,7 @@ export default function StudentReferEarnCard({
     };
   }, [programLabel]);
 
-  useAutoSync(refreshOverview, { enabled: true, intervalMs: 8000 });
+  useAutoSync(refreshOverview, { enabled: true, intervalMs: 30000 });
 
   if (!eligible || !account) return null;
 

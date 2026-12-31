@@ -279,7 +279,7 @@ export default function InternshipEnrollmentDashboard() {
           // Ignore silent poll errors
         });
     },
-    { enabled: shouldSyncWaitingList, intervalMs: 8000 }
+    { enabled: shouldSyncWaitingList, intervalMs: 30000 }
   );
 
   if (isVerifyingEnrollment) {
