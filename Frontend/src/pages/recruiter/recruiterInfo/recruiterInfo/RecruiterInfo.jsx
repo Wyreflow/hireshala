@@ -65,7 +65,10 @@ const RecruiterInfo = () => {
         profileCompleted: true,
       });
     }
-    if (String(currentUser?.accountStatus || "").toLowerCase() === "approved") {
+    const resolvedAccountStatus = String(
+      data?.accountStatus || currentUser?.accountStatus || ""
+    ).toLowerCase();
+    if (resolvedAccountStatus === "approved") {
       navigate(`${basePath}/profile`, { state: { recruiterData: safeData } });
       return;
     }

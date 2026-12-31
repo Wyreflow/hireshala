@@ -105,6 +105,8 @@ describe("RecruiterProfile", () => {
 
     expect((await screen.findAllByText("Verified")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Under review")).toBeNull();
+    expect(screen.queryByRole("button", { name: /edit/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /complete/i })).toBeNull();
   });
 
   it("shows masked ID and real company address with a single CIN/REGISTRATION NUMBER field", async () => {

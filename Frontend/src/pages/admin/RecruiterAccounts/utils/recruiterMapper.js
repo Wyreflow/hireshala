@@ -64,6 +64,61 @@ export const toUiAccessFields = (accessState, reason, accountStatus, profileComp
 export const toBackendRecruiterStatus = (uiStatus) =>
   lookup(UI_TO_BACKEND_STATUS, String(uiStatus || "").trim().toLowerCase());
 
+const hasDetailValue = (value) =>
+  typeof value === "string" ? value.trim().length > 0 : Boolean(value);
+
+/**
+ * Computes admin Profile Verification checklist completion and whether approval is allowed.
+ * Uses backend completion flags when present, with a strict required-field fallback.
+ */
+export const getRecruiterVerificationChecklist = (recruiter) => {
+  if (!recruiter) {
+    return { recruiterInfoDone: false, companyInfoDone: false, canApprove: false };
+  }
+
+  const isManaged = Boolean(
+    recruiter.isManaged ||
+      recruiter.isManagedRecruiter ||
+      /managed/i.test(String(recruiter.accountType || ""))
+  );
+
+  const recruiterInfoDone =
+    typeof recruiter.profileCompletion?.completed === "boolean"
+      ? recruiter.profileCompletion.completed
+      : Boolean(
+          (hasDetailValue(recruiter.name) ||
+            (hasDetailValue(recruiter.firstName) && hasDetailValue(recruiter.lastName))) &&
+            (hasDetailValue(recruiter.company) || hasDetailValue(recruiter.organizationName)) &&
+            (hasDetailValue(recruiter.personalEmail) || hasDetailValue(recruiter.email)) &&
+            (hasDetailValue(recruiter.mobile) || hasDetailValue(recruiter.contactNo)) &&
+            hasDetailValue(recruiter.designation) &&
+            (isManaged ||
+              ((hasDetailValue(recruiter.whatsappNo) || hasDetailValue(recruiter.whatsappNumber)) &&
+                (hasDetailValue(recruiter.workLocation) || hasDetailValue(recruiter.location))))
+        );
+
+  const companyInfoDone =
+    typeof recruiter.companyCompletion?.completed === "boolean"
+      ? recruiter.companyCompletion.completed
+      : Boolean(
+          isManaged ||
+            ((hasDetailValue(recruiter.company) || hasDetailValue(recruiter.organizationName)) &&
+              (hasDetailValue(recruiter.officialEmail) ||
+                hasDetailValue(recruiter.officialCompanyEmail)) &&
+              hasDetailValue(recruiter.companyContactNumber) &&
+              hasDetailValue(recruiter.companySize) &&
+              (hasDetailValue(recruiter.headquarters) ||
+                hasDetailValue(recruiter.headquartersLocation)) &&
+              hasDetailValue(recruiter.fullAddress))
+        );
+
+  return {
+    recruiterInfoDone,
+    companyInfoDone,
+    canApprove: Boolean(recruiterInfoDone && companyInfoDone),
+  };
+};
+
 export const toUiRecruiterStatus = (backendStatus, profileCompleted) => {
   const mapped =
     lookup(BACKEND_TO_UI_STATUS, backendStatus) || BACKEND_TO_UI_STATUS.under_review;
@@ -187,6 +242,8 @@ export const mergeRecruiterOverview = (recruiter, overview) => {
   return {
     ...recruiter,
     ...(nextPlan ? { plan: nextPlan } : {}),
+    profileCompletion: overview.profileCompletion || recruiter.profileCompletion || null,
+    companyCompletion: overview.companyCompletion || recruiter.companyCompletion || null,
     firstName: profile.firstName || "",
     lastName: profile.lastName || "",
     designation: profile.designation || "",
