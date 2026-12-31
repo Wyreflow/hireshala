@@ -1202,6 +1202,17 @@ const formatEnrollmentFields = (
     resolveTimeCycleFields(enrollment, paymentTimestamp, referenceNow);
 
   const feePaid = payment?.amount != null ? `₹${payment.amount.toLocaleString("en-IN")}` : null;
+  const amountPaid = payment?.amount != null ? Number(payment.amount) : null;
+  const couponCode = payment
+    ? typeof payment.couponCode === "string" && payment.couponCode.trim()
+      ? payment.couponCode.trim()
+      : null
+    : null;
+  const discountAmount = payment
+    ? payment.discountAmount != null && Number.isFinite(Number(payment.discountAmount))
+      ? Number(payment.discountAmount)
+      : 0
+    : null;
   const internshipProfile =
     enrollment.applicationId?.internshipProgramSelection?.internshipProgram ||
     enrollment.internshipId?.title ||
@@ -1231,6 +1242,9 @@ const formatEnrollmentFields = (
         })
       : null,
     feePaid,
+    amountPaid,
+    couponCode,
+    discountAmount,
     internshipProfile,
     // The profile (role) the student picked in the enrollment form; null for
     // enrollments made before students could choose one.
