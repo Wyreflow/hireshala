@@ -436,3 +436,21 @@ export const isDeadlineWithinFreeLimit = (deadlineStr, activeDays, baseDate = ne
   if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return true;
   return normalized <= getMaxFreeDeadlineDate(activeDays, baseDate);
 };
+
+export const getFreeDeadlineConfig = ({ isManagedHiring, postingPlan, freeJobPost }) => {
+  const isFreeDeadlineLimited = !isManagedHiring && postingPlan === "free";
+  const freeActiveDays = resolveFreeActiveDays(freeJobPost);
+  return {
+    isFreeDeadlineLimited,
+    freeActiveDays,
+    minDeadlineDate: getLocalDateString(),
+    maxDeadlineDate: isFreeDeadlineLimited ? getMaxFreeDeadlineDate(freeActiveDays) : undefined,
+  };
+};
+
+export const getFreeDeadlineError = (deadline, { isFreeDeadlineLimited, freeActiveDays }) => {
+  if (isFreeDeadlineLimited && deadline && !isDeadlineWithinFreeLimit(deadline, freeActiveDays)) {
+    return `Free plan application deadline cannot exceed ${freeActiveDays} days from today.`;
+  }
+  return "";
+};

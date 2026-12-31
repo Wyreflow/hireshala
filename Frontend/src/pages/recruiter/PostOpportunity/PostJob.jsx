@@ -52,11 +52,10 @@ import {
   normalizeOpeningsPayload,
   getExperienceError,
   getOpportunityApiError,
-  getLocalDateString,
-  resolveFreeActiveDays,
-  getMaxFreeDeadlineDate,
-  isDeadlineWithinFreeLimit,
+  getFreeDeadlineConfig,
+  getFreeDeadlineError,
 } from "./postingHelpers";
+import ApplicationDeadlineField from "./components/ApplicationDeadlineField";
 
 const WORK_MODE_OPTIONS = [
   { id: "Remote", label: "Remote", symbol: "⌘" },
@@ -217,12 +216,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [postingPlan, setPostingPlan] = useState("free");
-  const isFreeDeadlineLimited = !isManagedHiring && postingPlan === "free";
-  const freeActiveDays = resolveFreeActiveDays(freeJobPost);
-  const minDeadlineDate = getLocalDateString();
-  const maxDeadlineDate = isFreeDeadlineLimited
-    ? getMaxFreeDeadlineDate(freeActiveDays)
-    : undefined;
+  const { isFreeDeadlineLimited, freeActiveDays, minDeadlineDate, maxDeadlineDate } =
+    getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
   const [ctcToggle, setCtcToggle] = useState("offered");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
@@ -234,17 +229,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [formData, setFormData] = useState(
     () => getInitialJobData(location.state?.editItem)?.formData || INITIAL_JOB_FORM_DATA
   );
-
-  useEffect(() => {
-    if (
-      isFreeDeadlineLimited &&
-      maxDeadlineDate &&
-      formData.deadline &&
-      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
-    ) {
-      setFormData((prev) => ({ ...prev, deadline: "" }));
-    }
-  }, [isFreeDeadlineLimited, maxDeadlineDate, formData.deadline, freeActiveDays]);
 
   // Benefits Toggles
   const [selectedBenefits, setSelectedBenefits] = useState(INITIAL_JOB_BENEFITS);
@@ -551,12 +535,12 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error(experienceError);
       return false;
     }
-    if (
-      isFreeDeadlineLimited &&
-      formData.deadline &&
-      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
-    ) {
-      toast.error(`Free plan application deadline cannot exceed ${freeActiveDays} days from today.`);
+    const deadlineError = getFreeDeadlineError(formData.deadline, {
+      isFreeDeadlineLimited,
+      freeActiveDays,
+    });
+    if (deadlineError) {
+      toast.error(deadlineError);
       return false;
     }
     if (ctcToggle === "offered" && (!formData.ctcMin || Number(formData.ctcMin) <= 0)) {
@@ -964,28 +948,16 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                   </div>
 
                   {/* Application Deadline */}
-                  <div>
-                    <label htmlFor="deadline" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Application Deadline
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="deadline"
-                        type="date"
-                        min={minDeadlineDate}
-                        max={maxDeadlineDate}
-                        value={formData.deadline}
-                        onChange={(e) => handleInputChange("deadline", e.target.value)}
-                        onClick={(e) => e.currentTarget.showPicker?.()}
-                        className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 outline-none transition-all duration-200 cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-                      />
-                    </div>
-                    {isFreeDeadlineLimited && (
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Free plan allows a maximum deadline of {freeActiveDays} days from today.
-                      </p>
-                    )}
-                  </div>
+                  <ApplicationDeadlineField
+                    label="Application Deadline"
+                    value={formData.deadline}
+                    onChange={(val) => handleInputChange("deadline", val)}
+                    onClear={() => setFormData((prev) => ({ ...prev, deadline: "" }))}
+                    minDeadlineDate={minDeadlineDate}
+                    maxDeadlineDate={maxDeadlineDate}
+                    isFreeDeadlineLimited={isFreeDeadlineLimited}
+                    freeActiveDays={freeActiveDays}
+                  />
 
                   {/* CTC Offered * */}
                   <fieldset className="col-span-1 md:col-span-2 border-none p-0 m-0">

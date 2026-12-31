@@ -51,11 +51,10 @@ import {
   getOpeningsError,
   normalizeOpeningsPayload,
   getOpportunityApiError,
-  getLocalDateString,
-  resolveFreeActiveDays,
-  getMaxFreeDeadlineDate,
-  isDeadlineWithinFreeLimit,
+  getFreeDeadlineConfig,
+  getFreeDeadlineError,
 } from './postingHelpers';
+import ApplicationDeadlineField from './components/ApplicationDeadlineField';
 
 // Perks list specified for internships
 const INTERNSHIP_PERKS = [
@@ -268,12 +267,8 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
-  const isFreeDeadlineLimited = !isManagedHiring && postingPlan === 'free';
-  const freeActiveDays = resolveFreeActiveDays(freeJobPost);
-  const minDeadlineDate = getLocalDateString();
-  const maxDeadlineDate = isFreeDeadlineLimited
-    ? getMaxFreeDeadlineDate(freeActiveDays)
-    : undefined;
+  const { isFreeDeadlineLimited, freeActiveDays, minDeadlineDate, maxDeadlineDate } =
+    getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
   const [workMode, setWorkMode] = useState('Remote');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
@@ -301,17 +296,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     stipendMin: '',
     stipendMax: '',
   });
-
-  useEffect(() => {
-    if (
-      isFreeDeadlineLimited &&
-      maxDeadlineDate &&
-      formData.deadline &&
-      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
-    ) {
-      setFormData((prev) => ({ ...prev, deadline: '' }));
-    }
-  }, [isFreeDeadlineLimited, maxDeadlineDate, formData.deadline, freeActiveDays]);
 
   const [department, setDepartment] = useState('');
   const [skills, setSkills] = useState([]);
@@ -552,12 +536,12 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error(openingsError);
       return false;
     }
-    if (
-      isFreeDeadlineLimited &&
-      formData.deadline &&
-      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
-    ) {
-      toast.error(`Free plan application deadline cannot exceed ${freeActiveDays} days from today.`);
+    const deadlineError = getFreeDeadlineError(formData.deadline, {
+      isFreeDeadlineLimited,
+      freeActiveDays,
+    });
+    if (deadlineError) {
+      toast.error(deadlineError);
       return false;
     }
     if (!hasRichTextContent(formData.aboutRole)) {
@@ -1051,28 +1035,16 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                   )}
 
                   {/* Application Closing Date */}
-                  <div>
-                    <label htmlFor="deadline" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Application Closing Date
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="deadline"
-                        type="date"
-                        min={minDeadlineDate}
-                        max={maxDeadlineDate}
-                        value={formData.deadline}
-                        onChange={(e) => handleInputChange('deadline', e.target.value)}
-                        onClick={(e) => e.currentTarget.showPicker?.()}
-                        className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 outline-none transition-all duration-200 cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-                      />
-                    </div>
-                    {isFreeDeadlineLimited && (
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Free plan allows a maximum deadline of {freeActiveDays} days from today.
-                      </p>
-                    )}
-                  </div>
+                  <ApplicationDeadlineField
+                    label="Application Closing Date"
+                    value={formData.deadline}
+                    onChange={(val) => handleInputChange('deadline', val)}
+                    onClear={() => setFormData((prev) => ({ ...prev, deadline: '' }))}
+                    minDeadlineDate={minDeadlineDate}
+                    maxDeadlineDate={maxDeadlineDate}
+                    isFreeDeadlineLimited={isFreeDeadlineLimited}
+                    freeActiveDays={freeActiveDays}
+                  />
                 </div>
               </div>
             </section>
