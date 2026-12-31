@@ -142,4 +142,80 @@ describe("Student Refer & Earn Components", () => {
     expect(screen.getByText("Amit Verma")).toBeInTheDocument();
     expect(screen.getByText("Pending Full Payment")).toBeInTheDocument();
   });
+
+  it("enforces character limits and type validation on Bank Details inputs", async () => {
+    referEarnService.getCandidateReferEarnOverview.mockResolvedValueOnce({
+      data: {
+        data: {
+          eligible: true,
+          account: {
+            id: "acc-2",
+            hireshalaId: "HSC1002",
+            program: "Internship Program",
+            code: "HSAYUSH100",
+            type: "Fixed",
+            value: 1005,
+            status: "Active",
+            referrals: [],
+            payouts: [],
+            bank: { status: "Not Submitted" },
+          },
+        },
+      },
+    });
+    referEarnService.updateCandidateReferralBank.mockResolvedValueOnce({
+      data: { data: { id: "acc-2", bank: { status: "Not Verified" } } },
+    });
+
+    render(<StudentReferEarnCard programLabel="Internship Program" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Manage Earnings & Bank Details/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Bank Details$/i }));
+
+    const holderInput = screen.getByLabelText(/Account Holder Name/i);
+    const bankNameInput = screen.getByLabelText(/Bank Name/i);
+    const accountInput = screen.getByLabelText(/Account Number/i);
+    const ifscInput = screen.getByLabelText(/IFSC Code/i);
+    const branchInput = screen.getByLabelText(/Branch/i);
+
+    // Strips invalid characters & enforces maxLength
+    fireEvent.change(holderInput, { target: { value: "Ayush123 Kumar!" } });
+    expect(holderInput).toHaveValue("Ayush Kumar");
+
+    fireEvent.change(bankNameInput, { target: { value: "HDFC Bank 99" } });
+    expect(bankNameInput).toHaveValue("HDFC Bank ");
+
+    fireEvent.change(accountInput, {
+      target: { value: "abc123456789012345678999" },
+    });
+    expect(accountInput).toHaveValue("123456789012345678");
+
+    fireEvent.change(ifscInput, { target: { value: "hdfc0001234extra" } });
+    expect(ifscInput).toHaveValue("HDFC0001234");
+
+    // Too short account number triggers validation error and blocks API call
+    fireEvent.change(accountInput, { target: { value: "12345" } });
+    fireEvent.submit(holderInput.closest("form"));
+    expect(
+      await screen.findByText(/Account number must be 6–18 digits only/i)
+    ).toBeInTheDocument();
+    expect(referEarnService.updateCandidateReferralBank).not.toHaveBeenCalled();
+
+    // Valid values submit cleanly
+    fireEvent.change(accountInput, { target: { value: "123456789012" } });
+    fireEvent.change(branchInput, { target: { value: "Indore Main" } });
+    fireEvent.submit(holderInput.closest("form"));
+
+    await waitFor(() => {
+      expect(referEarnService.updateCandidateReferralBank).toHaveBeenCalledWith({
+        holder: "Ayush Kumar",
+        name: "HDFC Bank",
+        account: "123456789012",
+        ifsc: "HDFC0001234",
+        branch: "Indore Main",
+        program: "Internship Program",
+      });
+    });
+  });
 });

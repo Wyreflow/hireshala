@@ -82,7 +82,7 @@ export default function InternshipReferEarnPanel({
       <div
         className={`relative overflow-hidden bg-gradient-to-br from-[#072670] via-[#1346BD] to-[#2363E6] text-white ${
           isStacked
-            ? "p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] lg:items-center gap-4"
+            ? "px-4 py-3.5 sm:px-5 sm:py-4 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] lg:items-center gap-3.5"
             : "p-5 sm:p-6 lg:py-6 lg:px-7 lg:pl-14 flex flex-col justify-between"
         }`}
       >
@@ -105,7 +105,7 @@ export default function InternshipReferEarnPanel({
         <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
         <div className="pointer-events-none absolute left-10 -bottom-14 h-36 w-36 rounded-full bg-sky-300/10 blur-2xl" />
 
-        <div className="relative z-10 space-y-3">
+        <div className={`relative z-10 ${isStacked ? "space-y-2" : "space-y-3"}`}>
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-100">
@@ -174,7 +174,7 @@ export default function InternshipReferEarnPanel({
           </div>
         </div>
 
-        <div className={`relative z-10 space-y-2.5 ${isStacked ? "" : "mt-4"}`}>
+        <div className={`relative z-10 ${isStacked ? "space-y-2" : "space-y-2.5 mt-4"}`}>
           {isStacked && referralAccount && (
             <div className="flex justify-end">
               <button
