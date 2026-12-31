@@ -47,16 +47,34 @@ export const forgotPasswordService = async (email, requestMeta = {}, portal = nu
   // Find user
   const user = await findUserForPasswordReset(email);
 
-  // Return silently for non-existent, disabled, unverified, wrong-portal,
-  // or non-candidate Google accounts to prevent email/provider/role enumeration.
-  if (
-    !user ||
-    user.isActive === false ||
-    !user.isEmailVerified ||
-    (portal && !isRoleAllowedForPortal(user.role, portal)) ||
-    (user.provider === "GOOGLE" && !CANDIDATE_ROLES.has(user.role))
-  ) {
-    return true;
+  if (!user) {
+    throw new ApiError(404, "Email is not registered");
+  }
+
+  if (user.isActive === false) {
+    throw new ApiError(
+      403,
+      "Your account has been disabled. Please contact support.",
+    );
+  }
+
+  if (!user.isEmailVerified) {
+    throw new ApiError(
+      403,
+      "This email address is not registered with Hireshala. Please sign up to create your account.",
+    );
+  }
+
+  if (portal && !isRoleAllowedForPortal(user.role, portal)) {
+    throw new ApiError(404, "Email is not registered for this portal");
+  }
+
+  if (user.provider === "GOOGLE" && !CANDIDATE_ROLES.has(user.role)) {
+    throw new ApiError(
+      400,
+      "Password reset is not available for Google accounts",
+      "GOOGLE_AUTH_USER",
+    );
   }
 
   const name = await getPasswordResetName(user);

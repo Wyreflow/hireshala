@@ -130,7 +130,9 @@ mock.module(new URL("../src/utils/refreshTokenRedis.util.js", import.meta.url).h
     },
     getRefreshToken: async () => null,
     deleteRefreshToken: async () => {},
+    revokeUserRefreshTokens: async () => {},
     isRefreshTokenValid: async () => false,
+    isRefreshTokenRevoked: async () => false,
     getRefreshTokenTtl: async () => 0,
     REFRESH_TOKEN_TTL: 604800,
   },
@@ -242,22 +244,26 @@ test("Candidate Email OTP Login end-to-end flows & security", async (t) => {
     assert.equal(loginRes.user.authProvider, "GOOGLE");
   });
 
-  await t.test("nonexistent, unverified, inactive, and recruiter/admin accounts return generic 200 without sending OTP", async () => {
+  await t.test("nonexistent, unverified, inactive, and recruiter/admin accounts are rejected without sending OTP", async () => {
     resetState();
     mockUsersByEmail.set("unverified@example.com", makeUser({ email: "unverified@example.com", isEmailVerified: false }));
     mockUsersByEmail.set("inactive@example.com", makeUser({ email: "inactive@example.com", isActive: false }));
     mockUsersByEmail.set("recruiter@example.com", makeUser({ email: "recruiter@example.com", role: ROLES.RECRUITER }));
     mockUsersByEmail.set("admin@example.com", makeUser({ email: "admin@example.com", role: ROLES.ADMIN }));
 
-    for (const email of [
-      "missing@example.com",
-      "unverified@example.com",
-      "inactive@example.com",
-      "recruiter@example.com",
-      "admin@example.com",
-    ]) {
-      const res = await sendCandidateLoginOtpService({ email });
-      assert.equal(res.message, GENERIC_OTP_SENT_MESSAGE);
+    const expectedStatuses = [
+      ["missing@example.com", 404],
+      ["unverified@example.com", 403],
+      ["inactive@example.com", 403],
+      ["recruiter@example.com", 403],
+      ["admin@example.com", 403],
+    ];
+
+    for (const [email, expectedStatus] of expectedStatuses) {
+      await assert.rejects(
+        () => sendCandidateLoginOtpService({ email }),
+        (err) => err.statusCode === expectedStatus,
+      );
       assert.equal(lastSentEmail, null);
       assert.equal(redisStore.has(`otp:${OTP_PURPOSE.CANDIDATE_LOGIN}:${email}`), false);
     }
@@ -345,6 +351,7 @@ test("Candidate Email OTP Login end-to-end flows & security", async (t) => {
 
   await t.test("Redis failure throws 503", async () => {
     resetState();
+    mockUsersByEmail.set("redis@example.com", makeUser({ email: "redis@example.com" }));
     redisOpen = false;
 
     await assert.rejects(

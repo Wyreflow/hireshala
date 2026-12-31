@@ -27,27 +27,10 @@ import {
 
 import { ROLES, STUDENT_ROLES } from "../../../constants/roles.constant.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
-import { sendWelcomeEmail } from "../../../services/email.service.js";
-import logger from "../../../config/logger.config.js";
+import { sendStudentWelcomeEmail } from "../utils/studentWelcomeEmail.util.js";
 import { detectAuthContextAnomalies } from "../../security/services/authContextAnomaly.service.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-
-const sendSignupWelcomeEmail = async (user, firstName, lastName) => {
-  try {
-    const name = [firstName, lastName]
-      .filter((part) => typeof part === "string")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ");
-    await sendWelcomeEmail(user.email, name);
-  } catch (error) {
-    logger.error("Failed to send student welcome email", {
-      userId: String(user._id),
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
 
 const verifyGoogleToken = async (token) => {
   try {
@@ -134,7 +117,7 @@ const createGoogleCandidate = async (user, payload) => {
       preferences: {},
     });
 
-    await sendSignupWelcomeEmail(user, names.firstName, names.lastName);
+    await sendStudentWelcomeEmail(user, names.firstName, names.lastName);
     await createWelcomeNotification(user, { source: "google-signup", provider: "GOOGLE" });
     return names;
   } catch (error) {

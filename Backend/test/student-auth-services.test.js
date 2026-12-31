@@ -308,6 +308,60 @@ test("successful registration OTP assigns a missing studentId and preserves its 
   assert.equal(state.registeredUser.studentId, "HS000001");
   assert.deepEqual(state.marked, [["student@example.com", OTP_PURPOSE.REGISTER]]);
   assert.deepEqual(state.deleted, [["student@example.com", OTP_PURPOSE.REGISTER]]);
+  assert.deepEqual(state.welcomeEmailCalls, [["student@example.com", "Existing Student"]]);
+});
+
+test("registration OTP sends student welcome email once, handles failures gracefully, and skips non-students", async () => {
+  state.registeredUser = {
+    _id: "cand-1",
+    email: "cand@example.com",
+    role: "candidate",
+    isEmailVerified: false,
+    studentId: "HS000010",
+    async save() {},
+  };
+  state.candidate = { firstName: "Tanish", lastName: "Agrawal" };
+  state.welcomeEmailError = new Error("SMTP unavailable");
+
+  await verifyOtpService({
+    email: "cand@example.com",
+    otp: "1234",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+
+  assert.deepEqual(state.welcomeEmailCalls, [["cand@example.com", "Tanish Agrawal"]]);
+  assert.equal(state.loggerErrors.length, 1);
+
+  resetState();
+  state.registeredUser = {
+    _id: "cand-2",
+    email: "already@example.com",
+    role: "candidate",
+    isEmailVerified: true,
+    studentId: "HS000011",
+    async save() {},
+  };
+  await verifyOtpService({
+    email: "already@example.com",
+    otp: "1234",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+  assert.equal(state.welcomeEmailCalls.length, 0);
+
+  resetState();
+  state.registeredUser = {
+    _id: "rec-1",
+    email: "rec@example.com",
+    role: "recruiter",
+    isEmailVerified: false,
+    async save() {},
+  };
+  await verifyOtpService({
+    email: "rec@example.com",
+    otp: "1234",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+  assert.equal(state.welcomeEmailCalls.length, 0);
 });
 
 test("registration OTP saves an already identified account and tolerates a missing account", async () => {
@@ -708,8 +762,7 @@ test("F-25: candidate registration allows unverified candidate re-signup and sen
   }
 });
 
-test("F-25: candidate registration creates new unverified account, maps E11000 to 409, and rolls back User on profile failure", async () => {
-  state.welcomeEmailError = new Error("SMTP unavailable");
+test("F-25: candidate registration creates new unverified account without sending welcome email before OTP verification, maps E11000 to 409, and rolls back User on profile failure", async () => {
   const newResult = await candidateService.registerCandidate({
     firstName: "New",
     lastName: "Student",
@@ -721,8 +774,8 @@ test("F-25: candidate registration creates new unverified account, maps E11000 t
   assert.equal(state.createdCandidateAccountData[0].email, "new@example.com");
   assert.equal(state.createdCandidateAccountData[0].role, "candidate");
   assert.equal(state.createdCandidateAccountData[0].isEmailVerified, false);
-  assert.deepEqual(state.welcomeEmailCalls[0], ["new@example.com", "New Student"]);
-  assert.equal(state.loggerErrors.length, 1);
+  assert.equal(state.welcomeEmailCalls.length, 0);
+  assert.equal(state.loggerErrors.length, 0);
 
   resetState();
   state.createAccountError = Object.assign(new Error("E11000 duplicate key"), { code: 11000 });

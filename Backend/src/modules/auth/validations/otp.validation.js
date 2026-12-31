@@ -1,11 +1,14 @@
 import { z } from "zod";
+import { isStrictEmailSyntax } from "../../../utils/emailValidation.util.js";
 
 export const sendOtpSchema = z.object({
   email: z
     .string()
     .trim()
     .toLowerCase()
-    .pipe(z.email({ error: "Please provide a valid email address." }))
+    .refine((email) => isStrictEmailSyntax(email, { maxLength: 100 }), {
+      message: "Please provide a valid email address.",
+    })
     .optional(),
 
   phone: z

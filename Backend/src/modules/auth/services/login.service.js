@@ -125,7 +125,10 @@ const validateLocalCredentials = async (
   }
 
   if (!user.isEmailVerified) {
-    throw new ApiError(403, "Please verify your email first");
+    throw new ApiError(
+      403,
+      "This email address is not registered with Hireshala. Please sign up to create your account.",
+    );
   }
 };
 

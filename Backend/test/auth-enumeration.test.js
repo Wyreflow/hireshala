@@ -139,7 +139,7 @@ test("loginUser prevents email, Google-provider, role, and account-status enumer
   );
 });
 
-test("forgotPassword, resetPassword, and sendOtp do not expose unregistered, Google, disabled, or wrong-portal emails", async (t) => {
+test("forgotPassword, resetPassword, and sendOtp reject unregistered, Google-recruiter, disabled, and wrong-portal emails", async (t) => {
   const usersByEmail = new Map([
     [
       "google.recruiter@example.com",
@@ -163,6 +163,17 @@ test("forgotPassword, resetPassword, and sendOtp do not expose unregistered, Goo
         isEmailVerified: true,
       },
     ],
+    [
+      "student@example.com",
+      {
+        _id: new mongoose.Types.ObjectId(),
+        email: "student@example.com",
+        role: ROLES.STUDENT,
+        provider: "LOCAL",
+        isActive: true,
+        isEmailVerified: true,
+      },
+    ],
   ]);
 
   t.mock.method(User, "findOne", ({ email }) => {
@@ -173,10 +184,22 @@ test("forgotPassword, resetPassword, and sendOtp do not expose unregistered, Goo
     };
   });
 
-  // forgotPassword returns true uniformly without throwing 404/403/400
-  assert.equal(await forgotPasswordService("missing@example.com"), true);
-  assert.equal(await forgotPasswordService("disabled@example.com"), true);
-  assert.equal(await forgotPasswordService("google.recruiter@example.com", {}, "recruiter"), true);
+  await assert.rejects(
+    () => forgotPasswordService("missing@example.com"),
+    (err) => err.statusCode === 404 && /not registered/i.test(err.message),
+  );
+  await assert.rejects(
+    () => forgotPasswordService("disabled@example.com"),
+    (err) => err.statusCode === 403 && /disabled/i.test(err.message),
+  );
+  await assert.rejects(
+    () => forgotPasswordService("student@example.com", {}, "recruiter"),
+    (err) => err.statusCode === 404 && /not registered for this portal/i.test(err.message),
+  );
+  await assert.rejects(
+    () => forgotPasswordService("google.recruiter@example.com", {}, "recruiter"),
+    (err) => err.statusCode === 400 && err.code === "GOOGLE_AUTH_USER",
+  );
 
   // resetPassword without an OTP returns generic 400 rather than 404 "User not found"
   await assert.rejects(
@@ -184,13 +207,13 @@ test("forgotPassword, resetPassword, and sendOtp do not expose unregistered, Goo
     (err) => err.statusCode === 400 && /not found or expired/i.test(err.message),
   );
 
-  // sendOtp for unauthenticated LOGIN / FORGOT_PASSWORD with unregistered email returns true instead of 404
-  assert.equal(
-    await sendOtp({ email: "missing@example.com", purpose: OTP_PURPOSE.FORGOT_PASSWORD }),
-    true,
+  // sendOtp for unauthenticated LOGIN / FORGOT_PASSWORD with unregistered email rejects with 404
+  await assert.rejects(
+    () => sendOtp({ email: "missing@example.com", purpose: OTP_PURPOSE.FORGOT_PASSWORD }),
+    (err) => err.statusCode === 404 && /not registered/i.test(err.message),
   );
-  assert.equal(
-    await sendOtp({ email: "missing@example.com", purpose: OTP_PURPOSE.LOGIN }),
-    true,
+  await assert.rejects(
+    () => sendOtp({ email: "missing@example.com", purpose: OTP_PURPOSE.LOGIN }),
+    (err) => err.statusCode === 404 && /not registered/i.test(err.message),
   );
 });
