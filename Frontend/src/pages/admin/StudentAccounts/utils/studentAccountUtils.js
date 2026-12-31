@@ -62,6 +62,19 @@ export const formatLastLogin = (value) => {
   return `${formattedDate}, ${formattedTime}`;
 };
 
+export const formatAccountCreated = (value) => {
+  if (!value) return "N/A";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "N/A";
+  const day = date.toLocaleDateString("en-GB", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true,
+  });
+  return `${day}, ${time}`;
+};
+
 export const RECENT_LOGIN_ALL = "All Students";
 export const RECENT_LOGIN_1_DAY = "Last 1 Day";
 export const RECENT_LOGIN_2_DAYS = "Last 2 Days";
@@ -370,6 +383,7 @@ export const normalizeCandidateRecord = (s, idx, currentPage = 1, pageSize = 10)
   profilePercentage: resolveProfilePercentage(s),
   rawLastLogin: s.lastLogin ?? s.lastActive ?? null,
   lastLogin: formatLastLogin(s.lastLogin || s.lastActive),
+  rawCreatedAt: s.createdAt ?? null,
   createdAt: s.createdAt ? String(s.createdAt).slice(0, 10) : "N/A",
 });
 

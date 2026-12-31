@@ -399,7 +399,38 @@ describe("StudentAccounts - Recent Login filter", () => {
     });
   });
 
-  it("keeps Recent Login and Last Login Date independent and combines them with AND logic", async () => {
+  it("retains creation dates and ordering across pages and resets to page one on sort", async () => {
+    candidateApi.getCandidatesList.mockResolvedValue({
+      success: true,
+      data: {
+        students: [{ ...sampleStudents[0], createdAt: "2026-12-05T18:00:23" }],
+        pagination: { total: 11, totalPages: 2 },
+      },
+    });
+    render(<StudentAccounts />);
+    expect(await screen.findByText("05 Dec 2026, 06:00:23 PM")).toBeInTheDocument();
+    const sort = () => fireEvent.click(screen.getByRole("button", { name: "Account Created" }));
+    const checkQuery = (expected) => waitFor(() => {
+      expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(expect.objectContaining(expected));
+    });
+    await checkQuery({ page: 1, createdAtOrder: "desc" });
+    fireEvent.click(screen.getByRole("button", { name: /Account Created Date/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 7 Days" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await checkQuery({ startDate: expect.any(String), endDate: expect.any(String) });
+    const { startDate, endDate } = candidateApi.getCandidatesList.mock.lastCall[0];
+    sort();
+    await checkQuery({ page: 1, createdAtOrder: "asc", startDate, endDate });
+    fireEvent.click(await screen.findByRole("button", { name: "Page 2" }));
+    await checkQuery({ page: 2, createdAtOrder: "asc", startDate, endDate });
+    sort();
+    await checkQuery({ page: 1, createdAtOrder: "desc", startDate, endDate });
+    openRecentLoginDropdown();
+    fireEvent.click(screen.getByRole("button", { name: "Last 3 Days" }));
+    await checkQuery({ page: 2, limit: 100, recentLogin: "3d", createdAtOrder: "desc", startDate, endDate });
+  });
+
+  it("keeps Recent Login and Account Created Date independent and combines them with AND logic", async () => {
     render(<StudentAccounts />);
     await waitFor(() => expect(screen.getByText("Aarav Recent")).toBeInTheDocument());
 
@@ -412,8 +443,7 @@ describe("StudentAccounts - Recent Login filter", () => {
       );
     });
 
-    // Open Last Login Date popover and select Last 7 Days preset
-    fireEvent.click(screen.getByRole("button", { name: /Last Login Date/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Account Created Date/i }));
     fireEvent.click(screen.getByRole("button", { name: "Last 7 Days" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
@@ -423,13 +453,13 @@ describe("StudentAccounts - Recent Login filter", () => {
         expect.objectContaining({
           recentLogin: "3d",
           period: "all",
-          lastLoginStartDate: expect.any(String),
-          lastLoginEndDate: expect.any(String),
+          startDate: expect.any(String),
+          endDate: expect.any(String),
         })
       );
     });
 
-    // Change Recent Login to Last 7 Days -> Last Login Date remains selected
+    // Changing Recent Login preserves the creation dates.
     openRecentLoginDropdown();
     fireEvent.click(screen.getByRole("button", { name: "Last 7 Days" }));
     await waitFor(() => {
@@ -437,9 +467,18 @@ describe("StudentAccounts - Recent Login filter", () => {
         expect.objectContaining({
           recentLogin: "7d",
           period: "all",
-          lastLoginStartDate: expect.any(String),
-          lastLoginEndDate: expect.any(String),
+          startDate: expect.any(String),
+          endDate: expect.any(String),
         })
+      );
+    });
+    const query = candidateApi.getCandidatesList.mock.lastCall[0];
+    expect(query).not.toHaveProperty("lastLoginStartDate");
+    expect(query).not.toHaveProperty("lastLoginEndDate");
+    fireEvent.click(screen.getByTitle("Clear date range"));
+    await waitFor(() => {
+      expect(candidateApi.getCandidatesList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ recentLogin: "7d", startDate: undefined, endDate: undefined })
       );
     });
   });
@@ -461,13 +500,19 @@ describe("StudentAccounts - Recent Login filter", () => {
       );
     });
 
+    fireEvent.click(screen.getByRole("button", { name: /Account Created Date/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 7 Days" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     fireEvent.click(screen.getByRole("button", { name: /Export/i }));
     fireEvent.click(screen.getByRole("button", { name: /Export Table \(CSV\)/i }));
 
     await waitFor(() => {
       expect(candidateApi.exportCandidatesData).toHaveBeenCalledWith(
-        expect.objectContaining({ period: "today", format: "csv" })
+        expect.objectContaining({
+          period: "today", format: "csv", startDate: expect.any(String), endDate: expect.any(String),
+        })
       );
+      expect(candidateApi.exportCandidatesData.mock.lastCall[0]).not.toHaveProperty("createdAtOrder");
       expect(clickSpy).toHaveBeenCalled();
     });
 
