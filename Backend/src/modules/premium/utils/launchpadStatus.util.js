@@ -94,33 +94,46 @@ export const buildLaunchpadStatus = ({
   deploymentCommitmentDays = DEFAULT_COMMITMENT_DAYS,
 }) => {
   const registered = Boolean(payment || enrollment);
+  const refunded = enrollment?.status === "REFUND";
   const rejected =
-    application?.reviewStatus === "REJECTED" || enrollment?.status === "REJECTED";
-  const onboarded = enrollment?.status === "ONBOARDED";
+    !refunded &&
+    (application?.reviewStatus === "REJECTED" || enrollment?.status === "REJECTED");
+  const closed = enrollment?.status === "CLOSED";
+  const onboarded = enrollment?.status === "ONBOARDED" || closed;
   const completed = enrollment?.status === "COMPLETED" || onboarded;
   const approved =
     application?.reviewStatus === "ACCEPTED" ||
     enrollment?.status === "ONGOING" ||
     completed;
-  const rawReason = rejected
-    ? enrollment?.rejectionReason || application?.rejectionReason
-    : "";
+  const rawReason =
+    rejected || refunded
+      ? enrollment?.rejectionReason || application?.rejectionReason
+      : "";
   const rejectionReason = typeof rawReason === "string" ? rawReason.trim() : "";
 
   // Same wording the admin sees in the enrollments table.
   let status = { code: "PENDING", label: "Not Approved" };
-  if (rejected) status = { code: "REJECTED", label: "Rejected" };
+  if (refunded) status = { code: "REFUND", label: "Refunded" };
+  else if (rejected) status = { code: "REJECTED", label: "Rejected" };
+  else if (closed) status = { code: "CLOSED", label: "Closed" };
   else if (onboarded) status = { code: "ONBOARDED", label: "Onboarded" };
   else if (completed) status = { code: "COMPLETED", label: "Payment Completed" };
   else if (approved) status = { code: "ONGOING", label: "Approved/Payment Due" };
 
   const stateOf = (done, current) => (done ? "done" : current ? "current" : "upcoming");
 
+  const registrationDate = toDate(
+    enrollment?.registrationStartDate ||
+      payment?.paymentDate ||
+      payment?.updatedAt ||
+      enrollment?.createdAt
+  );
+
   const history = [
     {
       key: "registered",
       label: "Registered and paid the registration fee",
-      date: toDate(payment?.paymentDate || payment?.updatedAt || enrollment?.createdAt),
+      date: registrationDate,
       state: stateOf(registered, !registered),
     },
     {
@@ -153,12 +166,6 @@ export const buildLaunchpadStatus = ({
     });
   }
 
-  const registrationDate = toDate(
-    enrollment?.registrationStartDate ||
-      payment?.paymentDate ||
-      payment?.updatedAt ||
-      enrollment?.createdAt
-  );
   const commitment = computeCommitmentProgress(
     registrationDate,
     enrollment?.deploymentCommitmentDays ?? deploymentCommitmentDays

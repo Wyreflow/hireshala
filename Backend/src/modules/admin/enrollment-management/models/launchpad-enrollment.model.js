@@ -141,7 +141,9 @@ const launchpadEnrollmentSchema = new mongoose.Schema(
         "ONGOING",
         "COMPLETED",
         "ONBOARDED",
+        "CLOSED",
         "REJECTED",
+        "REFUND",
       ],
       default: "PENDING",
       index: true,
@@ -170,6 +172,43 @@ const launchpadEnrollmentSchema = new mongoose.Schema(
     },
 
     completedAt: {
+      type: Date,
+      default: null,
+    },
+
+    onboardedAt: {
+      type: Date,
+      default: null,
+    },
+
+    onboardingStartDate: {
+      type: Date,
+      default: null,
+    },
+
+    onboardingEndDate: {
+      type: Date,
+      default: null,
+    },
+
+    onboardingCompanyName: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+      default: "",
+    },
+
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+
+    refundedAt: {
+      type: Date,
+      default: null,
+    },
+
+    closedAt: {
       type: Date,
       default: null,
     },
