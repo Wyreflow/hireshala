@@ -558,3 +558,48 @@ test("getRecruiterOverviewService marks company.isListed true only for listed Pa
     }
   );
 });
+
+test("getRecruiterOverviewService exposes incomplete profileCompletion and companyCompletion for signup-only recruiters", async () => {
+  const recruiterId = oid();
+  const sharedCompanyId = oid();
+
+  await withStubs(
+    overviewStubs({
+      recruiter: {
+        _id: recruiterId,
+        firstName: "Ronit",
+        lastName: "Patel",
+        companyName: "Amazon",
+        personalEmail: "58patelronit@gmail.com",
+        workLocation: "Global",
+        accountStatus: "under_review",
+        companyId: sharedCompanyId,
+      },
+      company: {
+        _id: sharedCompanyId,
+        organizationName: "Amazon",
+        officialEmail: "hr@amazon.com",
+        contactNumber: "9876543210",
+        industry: "Technology",
+        companySize: "1000+",
+        headquartersLocation: "Bengaluru",
+        fullAddress: "Bengaluru",
+        verificationStatus: "VERIFIED",
+        createdBy: oid(),
+        createdByModel: "Recruiter",
+      },
+      jobs: [],
+      internships: [],
+      count: 0,
+      hired: [],
+      candidates: [],
+    }),
+    async () => {
+      const overview = await getRecruiterOverviewService(String(recruiterId));
+      assert.equal(overview.profileCompletion.completed, false);
+      assert.ok(overview.profileCompletion.incomplete.includes("Contact number"));
+      assert.ok(overview.profileCompletion.incomplete.includes("Designation"));
+      assert.equal(overview.companyCompletion.completed, false);
+    }
+  );
+});

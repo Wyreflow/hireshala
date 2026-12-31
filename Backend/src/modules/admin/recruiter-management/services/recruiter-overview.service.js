@@ -15,6 +15,10 @@ import {
 } from "../repositories/recruiter-overview.repository.js";
 import { mapRecruiterToPlanDto } from "../repositories/recruiter-plan.repository.js";
 import {
+  getPostingEligibility,
+  resolveVisibleCompanyForRecruiter,
+} from "../../../recruiter/helper/profileCompletion.helper.js";
+import {
   HIRED_STATUSES,
   isPaidPost,
   isCompanyListedInPartnerDirectory,
@@ -122,11 +126,17 @@ export const getRecruiterOverviewService = async (recruiterId) => {
   const access = (await getAccessSummaries([recruiter._id]))(recruiter._id);
   const now = new Date();
   const postingCounts = summarizePostingCounts(jobs, internships, now);
+  const eligibility = getPostingEligibility(
+    recruiter,
+    resolveVisibleCompanyForRecruiter(recruiter, company)
+  );
 
   return {
     access,
     profile: mapRecruiterProfile(recruiter),
     company: mapRecruiterCompany(company, recruiter, { isListed }),
+    profileCompletion: eligibility.recruiterCompletion,
+    companyCompletion: eligibility.companyCompletion,
     plan: mapRecruiterToPlanDto(recruiter, postingCounts, freePricing, now),
     stats: buildRecruiterStats({
       jobs,

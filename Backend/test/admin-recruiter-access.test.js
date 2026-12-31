@@ -481,18 +481,49 @@ test("rejecting a recruiter through the status endpoint records the reason", asy
   );
 });
 
-test("approving a recruiter through the status endpoint records nothing extra", async () => {
+test("approving a recruiter through the status endpoint records nothing extra when both profiles are complete", async () => {
   const { stubs, calls } = scenario();
   const recruiterId = oid();
+  const companyId = oid();
+  const completeRecruiter = {
+    _id: recruiterId,
+    firstName: "Asha",
+    lastName: "Rao",
+    companyName: "Acme Inc",
+    personalEmail: "asha@acme.com",
+    contactNumber: "9876543210",
+    whatsappNumber: "9876543211",
+    designation: "HR Manager",
+    workLocation: "Bengaluru",
+    companyId,
+  };
+  const completeCompany = {
+    _id: companyId,
+    organizationName: "Acme Inc",
+    officialEmail: "hr@acme.com",
+    contactNumber: "9876543210",
+    industry: "Technology",
+    companySize: "51-200",
+    headquartersLocation: "Bengaluru",
+    fullAddress: "MG Road, Bengaluru",
+    createdBy: recruiterId,
+    createdByModel: "Recruiter",
+  };
 
   await withStubs(
-    [...stubs, [Recruiter, "findByIdAndUpdate", () => ({ lean: async () => ({ _id: recruiterId, accountStatus: "approved" }) })]],
+    [
+      ...stubs,
+      [Recruiter, "findById", () => ({ populate: () => ({ lean: async () => completeRecruiter }) })],
+      [Company, "findById", () => ({ lean: async () => completeCompany })],
+      [Recruiter, "findByIdAndUpdate", () => ({ lean: async () => ({ _id: recruiterId, accountStatus: "approved" }) })],
+    ],
     async () => {
-      const { res } = await runController(updateRecruiterStatusController, {
+      const { res, error } = await runController(updateRecruiterStatusController, {
         params: { recruiterId: String(recruiterId) },
         body: { status: "approved" },
       });
 
+      assert.equal(error, undefined);
       assert.equal(res.statusCode, 200);
       assert.equal(calls.created.length, 0);
       assert.equal(calls.notifications.length, 0);
