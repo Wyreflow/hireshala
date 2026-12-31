@@ -132,7 +132,7 @@ export default function LaunchpadEnrollmentOverview({ info }) {
 
   if (isOnboarded) {
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col space-y-3 px-4 py-2 sm:px-6 sm:py-2.5 lg:px-8">
+      <div className="mx-auto flex flex-1 w-full max-w-6xl flex-col space-y-3 px-4 py-2 sm:px-6 sm:py-3 lg:px-8">
         <section
           aria-label="Corporate Launchpad onboarded confirmation"
           className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_18px_-8px_rgba(15,23,42,0.12)]"
@@ -238,6 +238,7 @@ export default function LaunchpadEnrollmentOverview({ info }) {
         <StudentReferEarnCard
           programLabel="Corporate Launchpad"
           expanded
+          className="flex-1"
         />
       </div>
     );
@@ -246,7 +247,9 @@ export default function LaunchpadEnrollmentOverview({ info }) {
   return (
     <div
       className={`mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 ${
-        isPaymentFullyDone ? "space-y-3 py-2.5 sm:py-3" : "space-y-5 py-6"
+        isPaymentFullyDone
+          ? "flex flex-1 flex-col space-y-3 py-2.5 sm:py-3"
+          : "space-y-5 py-6"
       }`}
     >
       {/* Header */}
@@ -540,6 +543,7 @@ export default function LaunchpadEnrollmentOverview({ info }) {
         <StudentReferEarnCard
           programLabel="Corporate Launchpad"
           expanded
+          className="flex-1"
         />
       ) : (
         <LaunchpadStatusCard initialInfo={info} compact />
