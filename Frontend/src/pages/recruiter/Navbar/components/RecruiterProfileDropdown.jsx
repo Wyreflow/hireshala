@@ -3,9 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronDown, LogOut, Tag, Settings, Lock } from "lucide-react";
 
-import profileImg from "../../../../assets/images/male avatar.svg";
 import iconPeople2 from "../../../../assets/icons/Icon_people2.svg";
-import UserAvatar from "./UserAvatar";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import {
   getRecruiterBasePath,
@@ -65,6 +63,15 @@ export default function RecruiterProfileDropdown({
     : recruiterInfo.uniqueId ||
       recruiterInfo.recruiterId ||
       tokenStorage.getRecruiterUniqueId();
+  const initials = firstName
+    ? `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase()
+    : displayName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part.charAt(0))
+        .join("")
+        .toUpperCase() || "R";
 
   // Calculate coordinates to align dropdown nicely under the trigger button
   const updatePosition = useCallback(() => {
@@ -117,38 +124,39 @@ export default function RecruiterProfileDropdown({
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label="User profile menu"
-        className="relative z-10 flex items-center justify-between gap-3 px-3 h-[42px] md:h-[48px] md:min-w-[170px] md:max-w-[220px] border border-[#CBD5E1] rounded-full md:rounded-[22px] bg-[#EEF4FF] hover:bg-[#E4EDFF] transition-all duration-200 cursor-pointer shadow-sm active:scale-[0.98]"
+        className="group relative z-10 flex h-[38px] max-w-[148px] shrink-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/95 pl-1.5 pr-2 shadow-[0_4px_14px_rgba(2,18,66,0.22)] transition-all duration-200 hover:border-[#93C5FD] hover:bg-white hover:shadow-[0_6px_18px_rgba(2,18,66,0.28)] active:scale-[0.98] sm:h-[44px] sm:max-w-[260px] sm:gap-2.5 sm:pl-2 sm:pr-2.5 md:h-[48px] md:min-w-[210px] md:max-w-[285px]"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <UserAvatar
-            src={profileImg}
-            name={displayName}
-            className="w-8 h-8 md:w-[34px] md:h-[34px] rounded-full object-cover shrink-0 ring-2 ring-white/90 shadow-2xs"
-          />
-          <div className="hidden md:flex flex-col text-left min-w-0 justify-center">
-            <span className="text-[13.5px] font-semibold text-slate-900 truncate leading-tight tracking-tight">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#003996] to-[#005DF6] text-[11px] font-bold tracking-wide text-white shadow-xs sm:h-8 sm:w-8 sm:text-xs">
+            {initials}
+          </div>
+
+          <div className="flex min-w-0 flex-col justify-center text-left">
+            <span className="truncate text-[12px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A] sm:text-[13.5px]">
               {displayName}
             </span>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-              {isManagedPortal ? (
-                <span className="text-[11px] font-medium text-slate-600 leading-tight">
-                  Recruiter
-                </span>
-              ) : (
-                <span className="text-[10px] font-medium text-slate-500 font-mono leading-tight">
+            <div className="hidden items-center gap-1.5 sm:mt-0.5 sm:flex">
+              <span className="truncate text-[10.5px] font-medium leading-tight text-slate-500">
+                Recruiter Account
+              </span>
+              {!isManagedPortal && recruiterId && (
+                <span className="inline-flex shrink-0 items-center rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-[#003996] border border-blue-200/70">
                   {recruiterId}
                 </span>
               )}
             </div>
           </div>
         </div>
-        <ChevronDown
-          size={16}
-          className={`text-slate-600 transition-transform duration-200 shrink-0 ${
-            isOpen ? "rotate-180" : ""
-          }`}
-        />
+
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500 transition-colors group-hover:bg-blue-50 group-hover:text-[#003996]">
+          <ChevronDown
+            size={14}
+            strokeWidth={2.3}
+            className={`transition-transform duration-200 ${
+              isOpen ? "rotate-180 text-[#003996]" : ""
+            }`}
+          />
+        </span>
       </button>
 
       {/* Portaled Backdrop & Dropdown Panel */}
@@ -166,37 +174,41 @@ export default function RecruiterProfileDropdown({
             {/* Dropdown Menu Card */}
             <div
               role="menu"
-              className="fixed z-[9999] w-72 bg-white border border-[#C4C6D3] rounded-xl shadow-lg overflow-hidden flex flex-col justify-between animate-in fade-in duration-150"
+              className="fixed z-[9999] flex w-[276px] sm:w-[292px] flex-col overflow-hidden rounded-[14px] border border-[#DCE6F7] bg-white shadow-[0_18px_40px_-10px_rgba(1,44,149,0.22),0_4px_12px_rgba(15,23,42,0.08)] animate-in fade-in duration-150"
               style={{
                 top: `${coords.top}px`,
                 right: `${coords.right}px`,
               }}
             >
               {/* User Info Header */}
-              <div className="bg-[#EEF4FF] p-4 border-b border-[#C4C6D3] flex flex-col justify-center shrink-0">
+              <div className="border-b border-[#E2ECFF] bg-gradient-to-br from-[#F8FAFF] to-[#EEF4FF] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-base font-bold text-[#121C28] truncate leading-tight">
-                    {displayName}
-                  </h4>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-[#012C95]">
-                    Recruiter
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#1D4ED8]">
+                    Recruiter Account
                   </span>
-                </div>
-                <p className="text-sm font-normal text-[#434653] truncate mt-1">
-                  {displayEmail}
-                </p>
-                {!isManagedPortal && (
-                  <div className="mt-2.5 pt-2 border-t border-blue-200/60 flex items-center justify-between text-xs">
-                    <span className="text-[#64748B] font-medium text-[11px]">Recruiter ID:</span>
-                    <span className="font-semibold text-[#005DF6] font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-blue-200">
-                      {recruiterId}
+                  {!isManagedPortal && recruiterId && (
+                    <span className="inline-flex shrink-0 items-center rounded-md border border-[#BFDBFE] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#012C95] shadow-2xs">
+                      ID: {recruiterId}
                     </span>
+                  )}
+                </div>
+                <div className="mt-2.5 flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#003996] to-[#005DF6] text-xs font-bold text-white shadow-xs">
+                    {initials}
                   </div>
-                )}
+                  <div className="min-w-0">
+                    <p className="truncate text-[14.5px] font-bold leading-snug text-[#0F172A]">
+                      {displayName}
+                    </p>
+                    <p className="truncate text-[12px] text-slate-500">
+                      {displayEmail}
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {/* Menu Items */}
-              <div className="p-2 flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5 border-b border-slate-100 p-2">
                 {resolvedMenuItems.map((item) =>
                   locked ? (
                     <button
@@ -204,18 +216,18 @@ export default function RecruiterProfileDropdown({
                       type="button"
                       disabled
                       title="Complete your profile setup to unlock"
-                      className="flex items-center gap-3.5 w-full px-4 py-2.5 rounded-lg bg-slate-50/70 opacity-60 cursor-not-allowed text-left"
+                      className="flex h-[40px] w-full items-center gap-3 rounded-[9px] bg-slate-50/70 px-3 text-left opacity-60 cursor-not-allowed"
                     >
                       {item.icon && (
                         <img
                           src={item.icon}
                           alt=""
-                          className="w-4 h-4 object-contain shrink-0 grayscale" loading="lazy" decoding="async" width="16" height="16" />
+                          className="h-[18px] w-[18px] object-contain shrink-0 grayscale" loading="lazy" decoding="async" width="18" height="18" />
                       )}
                       {item.iconLucide && (
-                        <item.iconLucide size={16} className="text-slate-400 shrink-0" />
+                        <item.iconLucide size={18} className="text-slate-400 shrink-0" />
                       )}
-                      <span className="text-sm text-slate-500 font-normal">
+                      <span className="text-[13.5px] text-slate-500 font-medium">
                         {item.label}
                       </span>
                       <Lock
@@ -229,37 +241,35 @@ export default function RecruiterProfileDropdown({
                       key={item.path}
                       to={item.path}
                       onClick={handleClose}
-                      className="group flex items-center gap-3.5 w-full px-4 py-2.5 rounded-lg hover:bg-[#EEF4FF] transition-all duration-200"
+                      className="group flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[9px] px-3 text-[13.5px] font-medium text-[#1E293B] transition-colors hover:bg-[#EFF6FF] hover:text-[#012C95]"
                     >
                       {item.icon && (
                         <img
                           src={item.icon}
                           alt=""
-                          className="w-4 h-4 object-contain shrink-0" loading="lazy" decoding="async" width="16" height="16" />
+                          className="h-[18px] w-[18px] object-contain shrink-0" loading="lazy" decoding="async" width="18" height="18" />
                       )}
                       {item.iconLucide && (
-                        <item.iconLucide size={16} className="text-[#003996] shrink-0" />
+                        <item.iconLucide size={18} className="text-slate-500 transition-colors group-hover:text-[#012C95] shrink-0" />
                       )}
-                      <span className="text-sm text-[#121C28] font-normal group-hover:font-semibold transition-all">
-                        {item.label}
-                      </span>
+                      <span>{item.label}</span>
                     </Link>
                   )
                 )}
               </div>
 
               {/* Logout Button */}
-              <div className="p-2 border-t border-[#C4C6D3] shrink-0">
+              <div className="p-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     handleClose();
                     if (onSignOutClick) onSignOutClick();
                   }}
-                  className="flex items-center gap-3.5 w-full px-4 py-2.5 rounded-lg hover:bg-[#FDECEC] transition-all duration-200 text-[#BA1A1A] cursor-pointer"
+                  className="flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[9px] px-3 text-[13.5px] font-semibold text-[#DC2626] transition-colors hover:bg-[#FEF2F2]"
                 >
-                  <LogOut size={18} className="shrink-0 text-[#BA1A1A]" />
-                  <span className="text-sm font-semibold">Sign Out</span>
+                  <LogOut size={18} className="shrink-0 text-[#DC2626]" />
+                  <span>Sign Out</span>
                 </button>
               </div>
             </div>

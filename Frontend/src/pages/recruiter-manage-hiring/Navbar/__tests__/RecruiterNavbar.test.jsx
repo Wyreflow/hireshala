@@ -85,7 +85,13 @@ describe("Premium Recruiter Portal notification removal", () => {
     );
 
     expect(screen.queryByRole("button", { name: /notifications/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /user profile menu/i })).toBeInTheDocument();
+    const profileTrigger = screen.getByRole("button", { name: /user profile menu/i });
+    expect(profileTrigger).toBeInTheDocument();
+    expect(profileTrigger.querySelector("img")).toBeNull();
+    expect(profileTrigger.querySelector(".bg-emerald-400, .bg-emerald-500")).toBeNull();
+    expect(screen.getByText("PS")).toBeInTheDocument();
+    expect(screen.getByText("Priya Sharma")).toBeInTheDocument();
+    expect(screen.getByText("Recruiter Account")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /hireshala logo/i })).toHaveAttribute(
       "href",
       "/premium-hr-recruiter/dashboard"
@@ -121,6 +127,11 @@ describe("Premium Recruiter Portal notification removal", () => {
 
     const bellButton = await screen.findByRole("button", { name: /view notifications \(3 unread\)/i });
     expect(bellButton).toBeInTheDocument();
+
+    expect(screen.getByText("HSR-101")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /user profile menu/i }));
+    expect(await screen.findByText("ID: HSR-101")).toBeInTheDocument();
+    expect(screen.getByText("priya@hireshala.com")).toBeInTheDocument();
 
     fireEvent.click(bellButton);
     expect(await screen.findByText(/All \(/i)).toBeInTheDocument();
