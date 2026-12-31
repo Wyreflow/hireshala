@@ -9,7 +9,10 @@ import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
  */
 export async function getDirectoryCompanies(params = {}) {
   try {
-    const response = await API.get("/companies/directory", { params });
+    const response = await API.get("/companies/directory", {
+      params,
+      suppressErrorToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error("Failed to fetch directory companies:", error);
@@ -24,7 +27,10 @@ export async function getDirectoryCompanies(params = {}) {
  */
 export async function getNotListedCompanies(params = {}) {
   try {
-    const response = await PrivateApi.get("/companies/not-listed", { params });
+    const response = await PrivateApi.get("/companies/not-listed", {
+      params,
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error("Failed to fetch not listed companies:", error);
@@ -40,7 +46,9 @@ export async function getNotListedCompanies(params = {}) {
  */
 export async function promoteCompany(id, promotionData = {}) {
   try {
-    const response = await PrivateApi.patch(`/companies/${id}/promote`, promotionData);
+    const response = await PrivateApi.patch(`/companies/${id}/promote`, promotionData, {
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error(`Failed to promote company ${id}:`, error);
@@ -55,7 +63,9 @@ export async function promoteCompany(id, promotionData = {}) {
  */
 export async function createDirectoryCompany(companyData = {}) {
   try {
-    const response = await PrivateApi.post("/companies/admin", companyData);
+    const response = await PrivateApi.post("/companies/admin", companyData, {
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error("Failed to create directory company:", error);
@@ -70,7 +80,7 @@ export async function createDirectoryCompany(companyData = {}) {
  */
 export async function deleteCompany(id) {
   try {
-    const response = await PrivateApi.delete(`/companies/${id}`);
+    const response = await PrivateApi.delete(`/companies/${id}`, { skipToast: true });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error(`Failed to delete company ${id}:`, error);
@@ -87,9 +97,11 @@ export async function deleteCompany(id) {
  */
 export async function updateCompanyDirectoryVisibility(id, showInDirectory = false) {
   try {
-    const response = await PrivateApi.patch(`/companies/${id}/directory-visibility`, {
-      showInDirectory,
-    });
+    const response = await PrivateApi.patch(
+      `/companies/${id}/directory-visibility`,
+      { showInDirectory },
+      { skipToast: true }
+    );
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error(`Failed to update directory visibility for company ${id}:`, error);
@@ -103,7 +115,9 @@ export async function updateCompanyDirectoryVisibility(id, showInDirectory = fal
  */
 export async function getHomepageCompanyLogos() {
   try {
-    const response = await API.get("/companies/homepage-logos");
+    const response = await API.get("/companies/homepage-logos", {
+      suppressErrorToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error("Failed to fetch homepage company logos:", error);
@@ -117,12 +131,16 @@ export async function getHomepageCompanyLogos() {
  */
 export async function getWebsiteLogos() {
   try {
-    const response = await PrivateApi.get("/companies/website-logos");
+    const response = await PrivateApi.get("/companies/website-logos", {
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     // If auth error or PrivateApi fallback, try public API
     try {
-      const fallbackResponse = await API.get("/companies/website-logos");
+      const fallbackResponse = await API.get("/companies/website-logos", {
+        suppressErrorToast: true,
+      });
       return ApiResponseMessage.success(fallbackResponse.data);
     } catch {
       console.error("Failed to fetch website logos:", error);
@@ -149,7 +167,9 @@ export async function createWebsiteLogo(data) {
       visible: data.visible !== undefined ? Boolean(data.visible) : (data.showOnWebsite !== undefined ? Boolean(data.showOnWebsite) : true),
     };
 
-    const response = await PrivateApi.post("/companies/website-logos", payload);
+    const response = await PrivateApi.post("/companies/website-logos", payload, {
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error("Failed to create website logo:", error);
@@ -176,7 +196,9 @@ export async function updateWebsiteLogo(id, data) {
       visible: data.visible !== undefined ? Boolean(data.visible) : (data.showOnWebsite !== undefined ? Boolean(data.showOnWebsite) : true),
     };
 
-    const response = await PrivateApi.put(`/companies/website-logos/${id}`, payload);
+    const response = await PrivateApi.put(`/companies/website-logos/${id}`, payload, {
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error(`Failed to update website logo ${id}:`, error);
@@ -191,7 +213,9 @@ export async function updateWebsiteLogo(id, data) {
  */
 export async function deleteWebsiteLogo(id) {
   try {
-    const response = await PrivateApi.delete(`/companies/website-logos/${id}`);
+    const response = await PrivateApi.delete(`/companies/website-logos/${id}`, {
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error(`Failed to delete website logo ${id}:`, error);
@@ -207,10 +231,14 @@ export async function deleteWebsiteLogo(id) {
  */
 export async function updateWebsiteLogoVisibility(id, showOnWebsite) {
   try {
-    const response = await PrivateApi.patch(`/companies/website-logos/${id}/visibility`, {
-      showOnWebsite: Boolean(showOnWebsite),
-      visible: Boolean(showOnWebsite),
-    });
+    const response = await PrivateApi.patch(
+      `/companies/website-logos/${id}/visibility`,
+      {
+        showOnWebsite: Boolean(showOnWebsite),
+        visible: Boolean(showOnWebsite),
+      },
+      { skipToast: true }
+    );
     return ApiResponseMessage.success(response.data);
   } catch (error) {
     console.error(`Failed to update website logo visibility for ${id}:`, error);

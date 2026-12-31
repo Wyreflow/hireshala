@@ -1,6 +1,6 @@
 import { lazy, useEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { Toaster } from "react-hot-toast";
+import AppToaster from "./components/Common_ui/AppToaster";
 import ScrollToTop from "./components/Common_ui/ScrollToTop";
 import Loader from "./components/Common_ui/Loader/Loader";
 import { withFullscreenSuspense } from "./components/Common_ui/withFullscreenSuspense";
@@ -162,17 +162,7 @@ function App() {
         </Routes>
       </RouteErrorBoundary>
 
-      <Toaster
-        position="top-right"
-        containerStyle={{ zIndex: 999999 }}
-        toastOptions={{
-          duration: 3000,
-          style: {
-            background: "#333",
-            color: "#fff",
-          },
-        }}
-      />
+      <AppToaster />
     </>
   );
 }

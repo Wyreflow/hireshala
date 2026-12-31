@@ -60,14 +60,12 @@ export function usePurchaseProfileGate({
         if (!response?.success) {
           const msg = response?.message || PROFILE_CHECK_ERROR_MSG;
           setProfileCheckError(msg);
-          toast.error(msg);
           return { allowed: false, reason: "error", message: msg };
         }
 
         const normalized = normalizeProfile(response);
         if (!normalized.hasCompletionStatus) {
           setProfileCheckError(PROFILE_CHECK_ERROR_MSG);
-          toast.error(PROFILE_CHECK_ERROR_MSG);
           return {
             allowed: false,
             reason: "unknown",
@@ -87,7 +85,6 @@ export function usePurchaseProfileGate({
           err?.message ||
           PROFILE_CHECK_ERROR_MSG;
         setProfileCheckError(msg);
-        toast.error(msg);
         return { allowed: false, reason: "error", message: msg };
       } finally {
         setIsCheckingProfile(false);

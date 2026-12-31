@@ -201,7 +201,6 @@ function CandidateLogin() {
 
     if (otpExpiry <= 0) {
       setOtpError("OTP has expired. Please request a new one.");
-      toast.error("OTP has expired. Please request a new one.");
       return;
     }
 
@@ -210,7 +209,6 @@ function CandidateLogin() {
     try {
       const response = await verifyCandidateLoginOtp({ email, otp: code });
       if (response.success) {
-        toast.success("Login successful!");
         await handleCandidateLoginRedirect(navigate, response);
       } else {
         handleError(response.originalError || new Error(response.message), {
@@ -219,7 +217,6 @@ function CandidateLogin() {
         const msg =
           response.message || "Invalid or expired OTP. Please try again.";
         setOtpError(msg);
-        toast.error(msg);
       }
     } catch (error) {
       handleError(error, { showToast: true });

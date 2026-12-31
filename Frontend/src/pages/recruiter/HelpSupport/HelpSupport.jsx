@@ -59,7 +59,6 @@ export default function HelpSupport() {
       void navigator.clipboard.writeText(ticketId);
     }
     setCopiedTicketId(true);
-    toast.success(`Copied ${ticketId}`);
     scheduleTimeout(() => setCopiedTicketId(false), 1800);
   };
 
@@ -176,11 +175,10 @@ export default function HelpSupport() {
     const mailtoUrl = "mailto:support@Hireshala.com?subject=Recruiter%20Support%20Request";
     const gmailUrl = "https://mail.google.com/mail/?view=cm&fs=1&to=support@Hireshala.com&su=Recruiter%20Support%20Request";
 
-    // Copy email to clipboard & show toast confirmation
+    // Copy email to clipboard silently
     if (navigator.clipboard) {
       void navigator.clipboard.writeText("support@Hireshala.com");
     }
-    toast.success("Opening Email support (support@Hireshala.com)...");
 
     // Open Gmail web compose in a new tab
     window.open(gmailUrl, "_blank", "noopener,noreferrer");

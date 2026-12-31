@@ -98,7 +98,11 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
  */
 export async function adminLogin({ email, password }) {
   try {
-    const response = await loginWithCredentials({ email, password });
+    const response = await loginWithCredentials({
+      email,
+      password,
+      portal: "admin",
+    });
 
     if (response.data?.data?.accessToken) {
       const token = response.data.data.accessToken;
