@@ -16,6 +16,7 @@ export const formatDisplayDate = (value) => {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 };
 
@@ -116,6 +117,9 @@ const computeLegacyTimeCycleDisplay = (
   if (currentStatus === "Onboarded") {
     return { label: "Onboarded", style: TIME_CYCLE_STYLES.ONBOARDED };
   }
+  if (currentStatus === "Closed") {
+    return { label: "Closed", style: TIME_CYCLE_STYLES.NEUTRAL };
+  }
   if (
     currentStatus === "Rejected" ||
     currentStatus === "Rejected / Refund Pending" ||
@@ -160,6 +164,9 @@ const computeSnapshotTimeCycleDisplay = (
   }
   if (status === "Onboarded") {
     return { label: "Onboarded", style: TIME_CYCLE_STYLES.ONBOARDED };
+  }
+  if (status === "Closed") {
+    return { label: "Closed", style: TIME_CYCLE_STYLES.NEUTRAL };
   }
 
   const commitmentDays = parsePositiveInt(student.deploymentCommitmentDays);
@@ -245,6 +252,8 @@ export const mapBackendToStudent = (item, idx = 0) => {
   let currentStatus = "Registration Completed";
   if (rawStatus === "REFUND") {
     currentStatus = "Refunded";
+  } else if (rawStatus === "CLOSED") {
+    currentStatus = "Closed";
   } else if (rawStatus === "REJECTED" || (rawStatus === "PENDING" && reviewStatus === "REJECTED")) {
     currentStatus = "Rejected / Refund Pending";
   } else if (rawStatus === "ONBOARDED") {
@@ -331,7 +340,8 @@ export const mapBackendToStudent = (item, idx = 0) => {
       ? computedSum
       : currentStatus === "Payment Completed" ||
         currentStatus === "Payment Completed / Onboarding Pending" ||
-        currentStatus === "Onboarded"
+        currentStatus === "Onboarded" ||
+        currentStatus === "Closed"
       ? totalFee
       : portalPaid;
 
@@ -412,12 +422,21 @@ export const mapBackendToStudent = (item, idx = 0) => {
     branchQualification,
     workModeLocation: formatWorkModeLocation(item),
     registrationDate,
-    registrationDateIso: effectiveRegistrationDate.toISOString().slice(0, 10),
+    registrationDateIso: new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(effectiveRegistrationDate),
     approvedDate: formatDisplayDate(item.startDate),
     paymentCompleteDate: formatDisplayDate(item.completedAt),
     onboardedDate: formatDisplayDate(item.onboardedAt),
+    onboardingStartDate: formatDisplayDate(item.onboardingStartDate),
+    onboardingEndDate: formatDisplayDate(item.onboardingEndDate),
+    onboardingCompanyName: item.onboardingCompanyName || "",
     rejectedDate: formatDisplayDate(item.rejectedAt),
     refundedDate: formatDisplayDate(item.refundedAt),
+    closedDate: formatDisplayDate(item.closedAt),
     couponCode,
     discountAmount,
     deploymentCommitmentDays: isSnapshotTimeCycle ? commitmentDays : null,

@@ -24,8 +24,6 @@ const LAUNCHPAD_COLUMNS = [
   { key: "couponCode", label: "Coupon & Discount" },
   { key: "paymentCompleteDate", label: "Payment Complete Date" },
   { key: "currentStatus", label: "Current Status" },
-  { key: "rejectionReason", label: "Rejection Reason" },
-  { key: "refundedDate", label: "Refunded Date" },
 ];
 import {
   formatINR,
@@ -78,6 +76,12 @@ export const StatusBadge = memo(function StatusBadge({ status }) {
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EFF6FF] text-[#1D4ED8] whitespace-nowrap">
           Onboarded
+        </span>
+      );
+    case "Closed":
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">
+          Closed
         </span>
       );
     default:
@@ -315,31 +319,6 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
       {/* Current Status */}
       <td className="px-3 py-3 whitespace-nowrap">
         <StatusBadge status={student.currentStatus} />
-      </td>
-
-      {/* Rejection Reason */}
-      <td className="px-3 py-3 max-w-[200px]">
-        {student.rejectionReason ? (
-          <span
-            title={student.rejectionReason}
-            className="block truncate text-[12px] text-[#DC2626] font-medium"
-          >
-            {student.rejectionReason}
-          </span>
-        ) : (
-          <span className="text-slate-400 font-medium">—</span>
-        )}
-      </td>
-
-      {/* Refunded Date */}
-      <td className="px-3 py-3 whitespace-nowrap">
-        {student.refundedDate && student.refundedDate !== "—" ? (
-          <span className="font-semibold text-[#7E22CE]">
-            {student.refundedDate}
-          </span>
-        ) : (
-          <span className="text-slate-400 font-medium">—</span>
-        )}
       </td>
 
       {/* Sticky View Action */}

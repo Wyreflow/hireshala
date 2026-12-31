@@ -11,10 +11,11 @@ const formatDate = (value) => {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-GB", {
+  return date.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 };
 
@@ -38,11 +39,23 @@ const getStatusBadgeConfig = (code) => {
         pill: "bg-emerald-50 text-emerald-700 border-emerald-200",
         dot: "bg-emerald-500",
       };
+    case "CLOSED":
+      return {
+        label: "Closed",
+        pill: "bg-slate-100 text-slate-700 border-slate-200",
+        dot: "bg-slate-500",
+      };
     case "REJECTED":
       return {
         label: "Not Approved",
         pill: "bg-rose-50 text-rose-700 border-rose-200",
         dot: "bg-rose-500",
+      };
+    case "REFUND":
+      return {
+        label: "Refunded",
+        pill: "bg-purple-50 text-purple-700 border-purple-200",
+        dot: "bg-purple-500",
       };
     default:
       return {
@@ -106,7 +119,7 @@ export default function LaunchpadEnrollmentOverview({ info }) {
       ? Math.min(100, Math.max(0, Math.round((daysPassed / commitmentDays) * 100)))
       : 0;
 
-  const isApproved = ["ONGOING", "COMPLETED", "ONBOARDED"].includes(code);
+  const isApproved = ["ONGOING", "COMPLETED", "ONBOARDED", "CLOSED"].includes(code);
   const isOnboarded = code === "ONBOARDED";
   const isPaymentFullyDone =
     ["COMPLETED", "ONBOARDED"].includes(code) && remaining <= 0;

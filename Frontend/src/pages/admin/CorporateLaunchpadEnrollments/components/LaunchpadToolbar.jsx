@@ -30,6 +30,7 @@ export const LaunchpadStatusTabs = memo(function LaunchpadStatusTabs({
       count: stats.onboardingPending ?? 0,
     },
     { id: "Onboarded", label: "Onboarded", count: stats.onboarded ?? 0 },
+    { id: "Closed", label: "Closed", count: stats.closed ?? 0 },
     {
       id: "Rejected / Refund Pending",
       label: "Rejected / Refund Pending",
@@ -67,6 +68,7 @@ const STATUS_OPTIONS = [
   "Approved / Payment Pending",
   "Payment Completed / Onboarding Pending",
   "Onboarded",
+  "Closed",
   "Rejected / Refund Pending",
   "Refunded",
 ];

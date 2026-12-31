@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from "react";
 import toast from "react-hot-toast";
-import { Pencil, Trash2 } from "lucide-react";
+import { Check, Copy, Pencil, Trash2 } from "lucide-react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import {
   updateLaunchpadEnrollmentStatus,
   recordLaunchpadOfflinePayment,
@@ -20,14 +21,22 @@ import { StatusBadge } from "./LaunchpadEnrollmentTable";
 import ConfirmModal from "../../../../components/Common_ui/Modal/ConfirmModal";
 import CandidateFeedbackSection from "../../../../components/admin/common/CandidateFeedbackSection";
 
-const getTodayIso = () => new Date().toISOString().slice(0, 10);
+const formatIstIsoDate = (date) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+
+const getTodayIso = () => formatIstIsoDate(new Date());
 
 const toDateInputValue = (value) => {
   if (!value) return getTodayIso();
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return getTodayIso();
-  return d.toISOString().slice(0, 10);
+  return formatIstIsoDate(d);
 };
 
 const PAYMENT_MODES = [
@@ -105,6 +114,14 @@ export default function ViewProfileModal({
   const [rejectionReason, setRejectionReason] = useState(
     student?.rejectionReason || ""
   );
+  const [onboardingCompanyName, setOnboardingCompanyName] = useState(
+    student?.onboardingCompanyName || ""
+  );
+  const [onboardingStartDate, setOnboardingStartDate] = useState("");
+  const [onboardingEndDate, setOnboardingEndDate] = useState("");
+  const [onboardingDateError, setOnboardingDateError] = useState("");
+  const [copiedId, setCopiedId] = useState(false);
+  const scheduleTimeout = useSafeTimeout();
 
   const metrics = useMemo(() => {
     if (!student) {
@@ -126,14 +143,14 @@ export default function ViewProfileModal({
       student.portalPaid !== undefined
         ? Number(student.portalPaid)
         : payments
-            .filter((p) => !p.isOffline)
-            .reduce((sum, p) => sum + Number(p.amount || 0), 0) || DEFAULT_PORTAL_FEE;
+          .filter((p) => !p.isOffline)
+          .reduce((sum, p) => sum + Number(p.amount || 0), 0) || DEFAULT_PORTAL_FEE;
     const offlinePaid =
       student.offlinePaid !== undefined
         ? Number(student.offlinePaid)
         : payments
-            .filter((p) => p.isOffline && isVerifiedPayment(p))
-            .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          .filter((p) => p.isOffline && isVerifiedPayment(p))
+          .reduce((sum, p) => sum + Number(p.amount || 0), 0);
     const totalPaid =
       student.totalPaid !== undefined
         ? Number(student.totalPaid)
@@ -150,8 +167,8 @@ export default function ViewProfileModal({
       student.lastOfflinePayment !== undefined
         ? student.lastOfflinePayment
         : verifiedOfflineEntries.length
-        ? verifiedOfflineEntries[verifiedOfflineEntries.length - 1]
-        : null;
+          ? verifiedOfflineEntries[verifiedOfflineEntries.length - 1]
+          : null;
     const latestPaymentMode =
       student.latestPaymentMode ||
       (lastOfflinePayment ? lastOfflinePayment.mode : payments[0]?.mode || "Portal Online");
@@ -193,6 +210,7 @@ export default function ViewProfileModal({
       currentStatus !== "Rejected / Refund Pending" &&
       currentStatus !== "Rejected" &&
       currentStatus !== "Refunded" &&
+      currentStatus !== "Closed" &&
       metrics.remainingDue > 0);
 
   const resetPaymentForm = () => {
@@ -219,7 +237,11 @@ export default function ViewProfileModal({
     return updated;
   };
 
-  const handleStatusTransition = async (backendStatus, reason = "") => {
+  const handleStatusTransition = async (
+    backendStatus,
+    reason = "",
+    extraPayload = {}
+  ) => {
     const targetId = student.enrollmentId || student.id;
     if (!targetId) {
       toast.error("Missing enrollment ID.");
@@ -231,6 +253,7 @@ export default function ViewProfileModal({
       const res = await updateLaunchpadEnrollmentStatus(targetId, {
         status: backendStatus,
         ...(reason ? { rejectionReason: reason } : {}),
+        ...extraPayload,
       });
 
       if (!res?.success) {
@@ -253,6 +276,8 @@ export default function ViewProfileModal({
         toast.success(`Enrollment ${student.uniqueId} marked as Refunded.`);
       } else if (backendStatus === "ONBOARDED") {
         toast.success(`${student.name} (${student.uniqueId}) marked as Onboarded.`);
+      } else if (backendStatus === "CLOSED") {
+        toast.success(`Enrollment ${student.uniqueId} marked as Closed.`);
       } else if (backendStatus === "COMPLETED") {
         toast.success(
           `${student.name} (${student.uniqueId}) marked as Payment Completed / Onboarding Pending.`
@@ -265,6 +290,18 @@ export default function ViewProfileModal({
     }
   };
 
+  const handleCopyEnrollmentId = async () => {
+    const id = student.uniqueId;
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedId(true);
+      scheduleTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // Ignore clipboard restrictions
+    }
+  };
+
   const handleConfirmRejection = () => {
     const trimmed = rejectionReason.trim();
     if (!trimmed) {
@@ -272,6 +309,29 @@ export default function ViewProfileModal({
       return;
     }
     void handleStatusTransition("REJECTED", trimmed);
+  };
+
+  const handleSaveOnboarding = (e) => {
+    e.preventDefault();
+    setOnboardingDateError("");
+    const trimmedCompany = onboardingCompanyName.trim();
+    if (!trimmedCompany) {
+      setOnboardingDateError("Please enter the company name.");
+      return;
+    }
+    if (!onboardingStartDate || !onboardingEndDate) {
+      setOnboardingDateError("Please select both start date and end date.");
+      return;
+    }
+    if (onboardingEndDate < onboardingStartDate) {
+      setOnboardingDateError("End date cannot be before start date.");
+      return;
+    }
+    void handleStatusTransition("ONBOARDED", "", {
+      onboardingCompanyName: trimmedCompany,
+      onboardingStartDate,
+      onboardingEndDate,
+    });
   };
 
   const handleFillRemaining = () => {
@@ -468,7 +528,24 @@ export default function ViewProfileModal({
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
               Enrollment ID
             </p>
-            <p className="text-xs font-bold text-[#1D4ED8] mt-1">{student.uniqueId}</p>
+            <div className="mt-1 flex items-center gap-1.5">
+              <p className="text-xs font-bold text-[#1D4ED8]">{student.uniqueId}</p>
+              {student.uniqueId && (
+                <button
+                  type="button"
+                  onClick={handleCopyEnrollmentId}
+                  aria-label={copiedId ? "Enrollment ID copied" : "Copy enrollment ID"}
+                  title={copiedId ? "Copied" : "Copy"}
+                  className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md transition ${
+                    copiedId
+                      ? "bg-emerald-50 text-emerald-600"
+                      : "text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                  }`}
+                >
+                  {copiedId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                </button>
+              )}
+            </div>
           </div>
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
@@ -583,28 +660,77 @@ export default function ViewProfileModal({
                 </p>
               </div>
             )}
-          {currentStatus === "Onboarded" && (
-            <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                Onboarded Date
-              </p>
-              <p className="text-xs font-bold text-[#1D4ED8] mt-1">
-                {student.onboardedDate || "—"}
-              </p>
-            </div>
+          {(currentStatus === "Onboarded" || currentStatus === "Closed") && (
+            <>
+              <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  Onboarded Date
+                </p>
+                <p className="text-xs font-bold text-[#1D4ED8] mt-1">
+                  {student.onboardedDate || "—"}
+                </p>
+              </div>
+              <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  Company Name
+                </p>
+                <p className="text-xs font-bold text-slate-900 mt-1">
+                  {student.onboardingCompanyName || "—"}
+                </p>
+              </div>
+              <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  Start Date
+                </p>
+                <p className="text-xs font-bold text-slate-900 mt-1">
+                  {student.onboardingStartDate || "—"}
+                </p>
+              </div>
+              <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  End Date
+                </p>
+                <p className="text-xs font-bold text-slate-900 mt-1">
+                  {student.onboardingEndDate || "—"}
+                </p>
+              </div>
+              {currentStatus === "Closed" && (
+                <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    Closed Date
+                  </p>
+                  <p className="text-xs font-bold text-slate-700 mt-1">
+                    {student.closedDate || "—"}
+                  </p>
+                </div>
+              )}
+            </>
           )}
           {(currentStatus === "Rejected / Refund Pending" ||
             currentStatus === "Rejected" ||
             currentStatus === "Refunded") && (
-            <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                Rejected Date
-              </p>
-              <p className="text-xs font-bold text-[#DC2626] mt-1">
-                {student.rejectedDate || "—"}
-              </p>
-            </div>
-          )}
+              <>
+                <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    Rejected Date
+                  </p>
+                  <p className="text-xs font-bold text-[#DC2626] mt-1">
+                    {student.rejectedDate || "—"}
+                  </p>
+                </div>
+                <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    Rejection Reason
+                  </p>
+                  <p
+                    title={student.rejectionReason || ""}
+                    className="text-xs font-semibold text-[#DC2626] mt-1 break-words"
+                  >
+                    {student.rejectionReason || "Not specified"}
+                  </p>
+                </div>
+              </>
+            )}
           {currentStatus === "Refunded" && (
             <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
               <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
@@ -653,72 +779,64 @@ export default function ViewProfileModal({
 
         {(currentStatus === "Registration Completed" ||
           currentStatus === "Not Approved") && (
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="text-xs text-slate-600 space-y-1">
-              <p className="font-bold text-slate-900">Awaiting Admin Approval</p>
-              <p>
-                {student.isSnapshotTimeCycle ? (
-                  <>
-                    Approving sets Approved Date to today, moves status to{" "}
-                    <strong className="text-[#EA580C]">Approved / Payment Pending</strong>, and unlocks offline payment entry below. Time Cycle continues from the saved Registration Start Date.
-                  </>
-                ) : (
-                  <>
-                    Approving sets Approved Date to today, starts the legacy Time Cycle, moves status to{" "}
-                    <strong className="text-[#EA580C]">Approved / Payment Pending</strong>, and unlocks offline payment entry below.
-                  </>
-                )}
-              </p>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="text-xs text-slate-600 space-y-1">
+                <p className="font-bold text-slate-900">Awaiting Admin Approval</p>
+                <p>
+                  {student.isSnapshotTimeCycle ? (
+                    <>
+                      Approving sets Approved Date to today, moves status to{" "}
+                      <strong className="text-[#EA580C]">Approved / Payment Pending</strong>, and unlocks offline payment entry below. Time Cycle continues from the saved Registration Start Date.
+                    </>
+                  ) : (
+                    <>
+                      Approving sets Approved Date to today, starts the legacy Time Cycle, moves status to{" "}
+                      <strong className="text-[#EA580C]">Approved / Payment Pending</strong>, and unlocks offline payment entry below.
+                    </>
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={() => setShowRejectBox((prev) => !prev)}
+                  className="px-4 py-2 rounded-lg bg-[#FEF2F2] hover:bg-rose-100 disabled:opacity-50 border border-rose-200 text-[#DC2626] text-xs font-bold transition cursor-pointer"
+                >
+                  Reject Enrollment
+                </button>
+                <button
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={() => setPendingStatusTransition("ONGOING")}
+                  className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  {isUpdatingStatus ? "Updating..." : "Approve Enrollment"}
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => setShowRejectBox((prev) => !prev)}
-                className="px-4 py-2 rounded-lg bg-[#FEF2F2] hover:bg-rose-100 disabled:opacity-50 border border-rose-200 text-[#DC2626] text-xs font-bold transition cursor-pointer"
-              >
-                Reject Enrollment
-              </button>
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => setPendingStatusTransition("ONGOING")}
-                className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
-              >
-                {isUpdatingStatus ? "Updating..." : "Approve Enrollment"}
-              </button>
-            </div>
-          </div>
-        )}
+          )}
 
         {(currentStatus === "Approved / Payment Pending" ||
           currentStatus === "Approved/Payment Due" ||
           currentStatus === "Payment Due") && (
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FFF7ED] border border-orange-200 rounded-lg px-4 py-2.5 text-xs">
-            <div className="text-orange-950">
-              <span className="font-bold">
-                Approved on {student.approvedDate || "—"}
-              </span>
-              <span className="mx-1.5">·</span>
-              <span>
-                Remaining Due: <strong>{formatINR(metrics.remainingDue)}</strong>
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FFF7ED] border border-orange-200 rounded-lg px-4 py-2.5 text-xs">
+              <div className="text-orange-950">
+                <span className="font-bold">
+                  Approved on {student.approvedDate || "—"}
+                </span>
+                <span className="mx-1.5">·</span>
+                <span>
+                  Remaining Due: <strong>{formatINR(metrics.remainingDue)}</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] font-semibold text-[#EA580C]">
+                  Offline payment entry unlocked below
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-semibold text-[#EA580C]">
-                Offline payment entry unlocked below
-              </span>
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => setShowRejectBox((prev) => !prev)}
-                className="px-3 py-1 rounded-md bg-white hover:bg-rose-50 border border-rose-200 text-[#DC2626] text-[11px] font-bold transition cursor-pointer"
-              >
-                Reject
-              </button>
-            </div>
-          </div>
-        )}
+          )}
 
         {showRejectBox && (
           <div className="bg-[#FEF2F2] border border-rose-200 rounded-xl p-4 space-y-3">
@@ -761,53 +879,162 @@ export default function ViewProfileModal({
 
         {(currentStatus === "Payment Completed / Onboarding Pending" ||
           currentStatus === "Payment Completed") && (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="text-xs text-slate-600">
-              <p className="font-bold text-[#059669]">
-                Full Program Fee Paid ({formatINR(metrics.totalFee)} Completed)
-              </p>
-              <p className="mt-0.5">
-                Approved on {student.approvedDate || "—"} · Payment completed on{" "}
-                {student.paymentCompleteDate || "—"}.
-              </p>
-            </div>
+            <form onSubmit={handleSaveOnboarding} className="space-y-4">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  Onboarding details
+                </h4>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Set the onboarding dates. Saving these details moves the candidate to Onboarded.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label
+                    htmlFor="onboardingCompanyNameInput"
+                    className="block text-xs font-semibold text-slate-800 mb-1.5"
+                  >
+                    Company name
+                  </label>
+                  <input
+                    id="onboardingCompanyNameInput"
+                    type="text"
+                    value={onboardingCompanyName}
+                    onChange={(e) => {
+                      setOnboardingCompanyName(e.target.value);
+                      setOnboardingDateError("");
+                    }}
+                    placeholder="Enter company name"
+                    className="w-full px-3.5 py-2.5 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-[#0A58D0] focus:ring-2 focus:ring-[#0A58D0]/10"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="onboardingStartDateInput"
+                    className="block text-xs font-semibold text-slate-800 mb-1.5"
+                  >
+                    Start date
+                  </label>
+                  <input
+                    id="onboardingStartDateInput"
+                    type="date"
+                    value={onboardingStartDate}
+                    onClick={(e) => {
+                      try {
+                        e.currentTarget.showPicker?.();
+                      } catch {
+                        // Fallback when browser blocks programmatic showPicker
+                      }
+                    }}
+                    onChange={(e) => {
+                      setOnboardingStartDate(e.target.value);
+                      setOnboardingDateError("");
+                    }}
+                    className="w-full px-3.5 py-2.5 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-[#0A58D0] focus:ring-2 focus:ring-[#0A58D0]/10 cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="onboardingEndDateInput"
+                    className="block text-xs font-semibold text-slate-800 mb-1.5"
+                  >
+                    End date
+                  </label>
+                  <input
+                    id="onboardingEndDateInput"
+                    type="date"
+                    value={onboardingEndDate}
+                    min={onboardingStartDate || undefined}
+                    onClick={(e) => {
+                      try {
+                        e.currentTarget.showPicker?.();
+                      } catch {
+                        // Fallback when browser blocks programmatic showPicker
+                      }
+                    }}
+                    onChange={(e) => {
+                      setOnboardingEndDate(e.target.value);
+                      setOnboardingDateError("");
+                    }}
+                    className="w-full px-3.5 py-2.5 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-[#0A58D0] focus:ring-2 focus:ring-[#0A58D0]/10 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {onboardingDateError && (
+                <p className="text-xs font-medium text-[#DC2626]">
+                  {onboardingDateError}
+                </p>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isUpdatingStatus}
+                  className="px-5 py-2.5 rounded-xl bg-[#0A58D0] hover:bg-[#0847ad] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shadow-2xs"
+                >
+                  {isUpdatingStatus ? "Updating..." : "Save & update onboarding"}
+                </button>
+              </div>
+            </form>
+          )}
+
+        {currentStatus === "Onboarded" && (
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-[#EFF6FF] border border-blue-200 rounded-lg px-4 py-2.5 text-xs text-[#1D4ED8]">
+            <p className="font-semibold">
+              Candidate is Approved, Payment Completed ({student.paymentCompleteDate || "—"}), and Onboarded
+              {student.onboardingCompanyName ? ` at ${student.onboardingCompanyName}` : ""}
+              {student.onboardingStartDate &&
+                student.onboardingStartDate !== "—" &&
+                student.onboardingEndDate &&
+                student.onboardingEndDate !== "—"
+                ? ` (${student.onboardingStartDate} – ${student.onboardingEndDate}).`
+                : "."}
+            </p>
             <button
               type="button"
               disabled={isUpdatingStatus}
-              onClick={() => setPendingStatusTransition("ONBOARDED")}
-              className="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+              onClick={() => setPendingStatusTransition("CLOSED")}
+              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shrink-0"
             >
-              {isUpdatingStatus ? "Updating..." : "Mark as Onboarded"}
+              {isUpdatingStatus ? "Updating..." : "Mark as Closed"}
             </button>
           </div>
         )}
 
-        {currentStatus === "Onboarded" && (
-          <div className="bg-[#EFF6FF] border border-blue-200 rounded-lg px-4 py-2.5 text-xs text-[#1D4ED8] font-semibold">
-            Candidate is Approved, Payment Completed ({student.paymentCompleteDate || "—"}), and Onboarded.
+        {currentStatus === "Closed" && (
+          <div className="bg-slate-100 border border-slate-200 rounded-lg px-4 py-2.5 text-xs text-slate-700 font-semibold">
+            Enrollment Closed
+            {student.closedDate && student.closedDate !== "—"
+              ? ` on ${student.closedDate}`
+              : ""}
+            {student.onboardingCompanyName ? ` · ${student.onboardingCompanyName}` : ""}.
           </div>
         )}
 
         {(currentStatus === "Rejected / Refund Pending" ||
           currentStatus === "Rejected") && (
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-[#FEF2F2] border border-rose-200 rounded-lg px-4 py-2.5 text-xs text-[#DC2626]">
-            <div className="space-y-1">
-              <p className="font-bold">Enrollment Rejected · Refund Pending</p>
-              <p>
-                <span className="font-semibold">Reason:</span>{" "}
-                {student.rejectionReason || "Not specified"}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-[#FEF2F2] border border-rose-200 rounded-lg px-4 py-2.5 text-xs text-[#DC2626]">
+              <div className="space-y-1">
+                <p className="font-bold">Enrollment Rejected · Refund Pending</p>
+                <p>
+                  <span className="font-semibold">Reason:</span>{" "}
+                  {student.rejectionReason || "Not specified"}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isUpdatingStatus}
+                onClick={() => setPendingStatusTransition("REFUND")}
+                className="px-4 py-2 rounded-lg bg-[#7E22CE] hover:bg-purple-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+              >
+                {isUpdatingStatus ? "Updating..." : "Mark as Refunded"}
+              </button>
             </div>
-            <button
-              type="button"
-              disabled={isUpdatingStatus}
-              onClick={() => setPendingStatusTransition("REFUND")}
-              className="px-4 py-2 rounded-lg bg-[#7E22CE] hover:bg-purple-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
-            >
-              {isUpdatingStatus ? "Updating..." : "Mark as Refunded"}
-            </button>
-          </div>
-        )}
+          )}
 
         {currentStatus === "Refunded" && (
           <div className="bg-[#F3E8FF] border border-purple-200 rounded-lg px-4 py-2.5 text-xs text-[#7E22CE] space-y-1">
@@ -855,6 +1082,14 @@ export default function ViewProfileModal({
             <p className="text-lg font-bold text-slate-900 mt-1">
               {formatINR(metrics.totalFee)}
             </p>
+            {(student.couponCode || student.discountAmount > 0) && (
+              <p className="mt-1 text-[11px] font-medium text-[#059669]">
+                {student.couponCode ? `Coupon: ${student.couponCode}` : "Discount applied"}
+                {student.discountAmount > 0
+                  ? ` · ${formatINR(student.discountAmount)} off`
+                  : ""}
+              </p>
+            )}
           </div>
           <div className="bg-[#F8FAFC] border border-slate-200/90 rounded-xl p-3.5">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
@@ -877,9 +1112,8 @@ export default function ViewProfileModal({
               Remaining Due
             </p>
             <p
-              className={`text-lg font-bold mt-1 ${
-                metrics.remainingDue > 0 ? "text-[#EA580C]" : "text-[#059669]"
-              }`}
+              className={`text-lg font-bold mt-1 ${metrics.remainingDue > 0 ? "text-[#EA580C]" : "text-[#059669]"
+                }`}
             >
               {formatINR(metrics.remainingDue)}
             </p>
@@ -923,11 +1157,10 @@ export default function ViewProfileModal({
               </p>
               <div className="mt-1.5">
                 <span
-                  className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold ${
-                    metrics.latestPaymentMode === "Portal Online"
-                      ? "bg-slate-200/70 text-slate-700"
-                      : "bg-blue-50 text-[#1D4ED8] border border-blue-200/70"
-                  }`}
+                  className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold ${metrics.latestPaymentMode === "Portal Online"
+                    ? "bg-slate-200/70 text-slate-700"
+                    : "bg-blue-50 text-[#1D4ED8] border border-blue-200/70"
+                    }`}
                 >
                   {metrics.latestPaymentMode}
                 </span>
@@ -987,18 +1220,17 @@ export default function ViewProfileModal({
           {!isFormUnlocked && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 text-xs font-medium text-amber-900">
               {currentStatus === "Registration Completed" ||
-              currentStatus === "Not Approved"
+                currentStatus === "Not Approved"
                 ? 'Registration is completed and awaiting approval. Click "Approve Enrollment" above to unlock offline payment recording.'
                 : currentStatus === "Rejected / Refund Pending" ||
                   currentStatus === "Rejected"
-                ? "This enrollment is Rejected / Refund Pending. Offline payment recording is disabled."
-                : currentStatus === "Refunded"
-                ? "This enrollment is Refunded. Offline payment recording is disabled."
-                : `Full fee of ${formatINR(metrics.totalFee)} has been completed${
-                    student.paymentCompleteDate && student.paymentCompleteDate !== "—"
+                  ? "This enrollment is Rejected / Refund Pending. Offline payment recording is disabled."
+                  : currentStatus === "Refunded"
+                    ? "This enrollment is Refunded. Offline payment recording is disabled."
+                    : `Full fee of ${formatINR(metrics.totalFee)} has been completed${student.paymentCompleteDate && student.paymentCompleteDate !== "—"
                       ? ` on ${student.paymentCompleteDate}`
                       : ""
-                  }. Edit or delete an existing offline entry below to adjust payments.`}
+                    }. Edit or delete an existing offline entry below to adjust payments.`}
             </div>
           )}
 
@@ -1172,8 +1404,8 @@ export default function ViewProfileModal({
                   {isSubmittingPayment
                     ? "Saving..."
                     : editingPaymentId
-                    ? "Update Payment"
-                    : "Record Payment"}
+                      ? "Update Payment"
+                      : "Record Payment"}
                 </button>
               </div>
             </div>
@@ -1330,21 +1562,27 @@ export default function ViewProfileModal({
             ? "Approve Enrollment"
             : pendingStatusTransition === "REFUND"
               ? "Mark Enrollment as Refunded"
-              : "Mark Candidate as Onboarded"
+              : pendingStatusTransition === "CLOSED"
+                ? "Mark Enrollment as Closed"
+                : "Mark Candidate as Onboarded"
         }
         message={
           pendingStatusTransition === "ONGOING"
             ? "Are you sure you want to approve this Corporate Launchpad enrollment?"
             : pendingStatusTransition === "REFUND"
               ? "Are you sure you want to mark this rejected enrollment as Refunded?"
-              : "Are you sure you want to mark this candidate as Onboarded?"
+              : pendingStatusTransition === "CLOSED"
+                ? "Are you sure you want to close this Onboarded enrollment?"
+                : "Are you sure you want to mark this candidate as Onboarded?"
         }
         confirmLabel={
           pendingStatusTransition === "ONGOING"
             ? "Approve Enrollment"
             : pendingStatusTransition === "REFUND"
               ? "Mark as Refunded"
-              : "Mark as Onboarded"
+              : pendingStatusTransition === "CLOSED"
+                ? "Mark as Closed"
+                : "Mark as Onboarded"
         }
       />
     </div>
