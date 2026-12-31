@@ -22,7 +22,14 @@ export default function HeroSection({
           <p className="text-[13px] sm:text-[16px] font-semibold text-[#576985] mb-1.5 wrap-anywhere">
             {title}
           </p>
-          <Badge type="managed" isManaged={isManaged} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge type="managed" isManaged={isManaged} />
+            {isManaged && (item?.jobId || item?.internshipId || item?.rawJob?.jobId || item?.rawJob?.internshipId) && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                ID: {item?.jobId || item?.internshipId || item?.rawJob?.jobId || item?.rawJob?.internshipId}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
