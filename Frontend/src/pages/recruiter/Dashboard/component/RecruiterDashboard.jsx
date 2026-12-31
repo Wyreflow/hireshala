@@ -295,6 +295,10 @@ const RecruiterDashboard = () => {
     setActiveModal({ type: "close", item });
   }, []);
 
+  const handleOpenReopen = useCallback((item) => {
+    setActiveModal({ type: "reopen", item });
+  }, []);
+
   const handleOpenDelete = useCallback((item) => {
     setActiveModal({ type: "delete", item });
   }, []);
@@ -466,6 +470,7 @@ const RecruiterDashboard = () => {
           loading={loading}
           onApplications={handleApplicationsClick}
           onClose={handleOpenClose}
+          onReopen={isManagedPortal ? handleOpenReopen : undefined}
           onDelete={handleOpenDelete}
         />
       </div>

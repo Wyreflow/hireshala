@@ -36,9 +36,11 @@ const STATUS_FILTER_MAP = {
   Recheck: "RECHECK",
   "Recheck / Need improvement": "RECHECK",
   Onhold: "ON_HOLD",
+  "On Hold": "ON_HOLD",
   Accepted: "PUBLISHED",
   Published: "PUBLISHED",
   Active: "PUBLISHED",
+  Inactive: "CLOSED",
   Draft: "DRAFT",
   Closed: "CLOSED",
   Expired: "EXPIRED",
@@ -63,7 +65,8 @@ const formatListingItem = (item, isInternship) => {
   const isClosedStatus =
     (!(isInternship && isDraft) && isExpired) ||
     rawStatusUpper === "CLOSED" ||
-    rawStatusUpper === "EXPIRED";
+    rawStatusUpper === "EXPIRED" ||
+    rawStatusUpper === "ON_HOLD";
 
   const isUnderReview = rawStatusUpper === "UNDER_REVIEW" || rawStatusUpper === "UNDER REVIEW";
   const isRecheck = rawStatusUpper === "RECHECK";
@@ -86,7 +89,15 @@ const formatListingItem = (item, isInternship) => {
   else if (isDraft) displayStatus = "Draft";
   else if (isRejected) displayStatus = "Rejected";
 
-  const statusKey = isDeleted ? "DELETED" : isClosedStatus ? "EXPIRED" : (rawStatusUpper || "UNDER_REVIEW");
+  const statusKey = isDeleted
+    ? "DELETED"
+    : rawStatusUpper === "CLOSED"
+    ? "CLOSED"
+    : rawStatusUpper === "ON_HOLD"
+    ? "ON_HOLD"
+    : isExpired || rawStatusUpper === "EXPIRED"
+    ? "EXPIRED"
+    : rawStatusUpper || "UNDER_REVIEW";
 
   const openings = item.numberOfOpenings ?? null;
 
@@ -321,7 +332,8 @@ const PostOpportunity = ({ listType = "all" }) => {
 
   const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus) => {
     const isIntern = isInternshipItem || listType === "internships";
-    const newStatus = currentStatus === "Closed" ? "PUBLISHED" : "CLOSED";
+    const isCurrentlyInactive = ["Closed", "Inactive", "On Hold"].includes(currentStatus);
+    const newStatus = isCurrentlyInactive ? "PUBLISHED" : "CLOSED";
 
     let res = isIntern
       ? await updateInternship(jobId, { status: newStatus })

@@ -69,6 +69,7 @@ const JobSummary = ({
   location = "",
   status = "Active",
   isClosed = false,
+  canReopen = false,
   onToggleClose = () => {},
   isUpdatingStatus = false,
 }) => {
@@ -364,6 +365,17 @@ const JobSummary = ({
               className="w-full mt-4 py-2.5 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm text-center transition-colors shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isIntern ? "Close Internship" : "Close Job"}
+            </button>
+          )}
+
+          {isCurrentlyClosed && canReopen && (
+            <button
+              type="button"
+              onClick={onToggleClose}
+              disabled={isUpdatingStatus}
+              className="w-full mt-4 py-2.5 px-4 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-sm text-center transition-colors shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isIntern ? "Activate Internship" : "Activate Job"}
             </button>
           )}
 

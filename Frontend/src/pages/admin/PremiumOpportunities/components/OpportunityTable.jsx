@@ -17,9 +17,11 @@ const OpportunityTable = ({
   onPageChange,
   onRowsPerPageChange,
   onSelectOpportunity,
+  onStatusChange,
   onClearFilters,
 }) => {
   const [applicationsOpportunity, setApplicationsOpportunity] = useState(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const totalPages =
     propTotalPages || Math.max(1, Math.ceil(totalItems / rowsPerPage));
@@ -135,16 +137,48 @@ const OpportunityTable = ({
         cellClassName: "py-3.5 px-3.5 whitespace-nowrap",
         render: (item) => {
           const isActive = item.status === "Active";
+          const isBusy = updatingStatusId === item.id;
+          if (!onStatusChange) {
+            return (
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  isActive
+                    ? "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]"
+                    : "bg-[#FFF1F2] text-[#E11D48] border-[#FECDD3]"
+                }`}
+              >
+                {item.status}
+              </span>
+            );
+          }
+
           return (
-            <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+            <select
+              aria-label={`Change status for ${item.profile || item.jobId || item.id}`}
+              value={isActive ? "Active" : "Inactive"}
+              disabled={isBusy}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onChange={async (e) => {
+                e.stopPropagation();
+                const nextStatus = e.target.value;
+                if (nextStatus === item.status || isBusy) return;
+                setUpdatingStatusId(item.id);
+                try {
+                  await onStatusChange(item, nextStatus);
+                } finally {
+                  setUpdatingStatusId(null);
+                }
+              }}
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer outline-none transition disabled:opacity-60 disabled:cursor-not-allowed ${
                 isActive
-                  ? "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]"
-                  : "bg-[#FFF1F2] text-[#E11D48] border-[#FECDD3]"
+                  ? "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0] hover:bg-emerald-100/70"
+                  : "bg-[#FFF1F2] text-[#E11D48] border-[#FECDD3] hover:bg-rose-100/70"
               }`}
             >
-              {item.status}
-            </span>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
           );
         },
       },
@@ -168,7 +202,7 @@ const OpportunityTable = ({
         ),
       },
     ],
-    [currentPage, rowsPerPage, onSelectOpportunity]
+    [currentPage, rowsPerPage, onSelectOpportunity, onStatusChange, updatingStatusId]
   );
 
   return (
