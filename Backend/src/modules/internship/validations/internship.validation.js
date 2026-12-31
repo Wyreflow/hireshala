@@ -22,6 +22,10 @@ import {
   optionalBooleanSchema,
   optionalAllableEnumSchema,
 } from "../../../utils/validation.util.js";
+import {
+  extractWorkModeTokens,
+  preprocessWorkModeBody,
+} from "../../../helpers/workMode.helper.js";
 
 /* Input limits */
 const MAX_OPENINGS = 1000;
@@ -110,9 +114,31 @@ const internshipBaseSchema = z
       .max(120, "Title cannot exceed 120 characters"),
 
     workMode: z.preprocess(
-      normalizeWorkMode,
-      z.enum(Object.values(INTERNSHIP_WORK_MODES)),
+      (value) => {
+        const tokens = extractWorkModeTokens(value);
+        return Array.isArray(tokens) ? tokens.join(", ") : value;
+      },
+      z
+        .string({ error: "Work mode is required" })
+        .trim()
+        .min(1, "Work mode is required")
+        .refine(
+          (value) => {
+            const tokens = extractWorkModeTokens(value);
+            const allowed = Object.values(INTERNSHIP_WORK_MODES);
+            return (
+              Array.isArray(tokens) &&
+              tokens.length > 0 &&
+              tokens.every((token) => allowed.includes(token))
+            );
+          },
+          { message: "Invalid work mode" },
+        ),
     ),
+
+    workModes: z
+      .array(z.enum(Object.values(INTERNSHIP_WORK_MODES)))
+      .optional(),
 
     numberOfOpenings: z.coerce
       .number()
@@ -233,29 +259,30 @@ const draftInternshipObject = internshipBaseSchema.partial().extend({
 export const createInternshipSchema = z
   .preprocess(
     (data) => {
-      if (data && typeof data === "object") {
+      const normalized = preprocessWorkModeBody(data);
+      if (normalized && typeof normalized === "object") {
         // Default status = DRAFT
         if (
-          data.status === undefined ||
-          data.status === null ||
-          data.status === ""
+          normalized.status === undefined ||
+          normalized.status === null ||
+          normalized.status === ""
         ) {
           return {
-            ...data,
+            ...normalized,
             status: INTERNSHIP_STATUS.DRAFT,
           };
         }
 
         // Normalize status
-        if (typeof data.status === "string") {
+        if (typeof normalized.status === "string") {
           return {
-            ...data,
-            status: data.status.trim().toUpperCase(),
+            ...normalized,
+            status: normalized.status.trim().toUpperCase(),
           };
         }
       }
 
-      return data;
+      return normalized;
     },
 
     z.discriminatedUnion("status", [
@@ -406,10 +433,11 @@ export const recruiterInternshipQuerySchema = internshipQueryObject
 
 export const updateInternshipSchema = z
   .preprocess((data) => {
-    if (data && typeof data === "object" && typeof data.status === "string") {
-      return { ...data, status: data.status.trim().toUpperCase() };
+    const normalized = preprocessWorkModeBody(data);
+    if (normalized && typeof normalized === "object" && typeof normalized.status === "string") {
+      return { ...normalized, status: normalized.status.trim().toUpperCase() };
     }
-    return data;
+    return normalized;
   }, z.union([
     draftInternshipObject
       .partial()

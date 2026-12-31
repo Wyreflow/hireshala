@@ -260,8 +260,10 @@ test("M5: recruiter count uses the same workMode filter as the list", async () =
   Internship.countDocuments = async (f) => (filters.push(f), 0);
   try { await getRecruiterInternshipsService("u", { workMode: "REMOTE", page: 1, limit: 10 }); }
   finally { [Recruiter.findOne, Internship.find, Internship.countDocuments] = o; }
-  assert.equal(filters[0].workMode, "REMOTE");
-  assert.equal(filters[1].workMode, "REMOTE");
+  assert.equal(filters[0].$or[0].workModes, "REMOTE");
+  assert.equal(filters[0].$or[1].workMode.test("ONSITE, REMOTE"), true);
+  assert.equal(filters[1].$or[0].workModes, "REMOTE");
+  assert.equal(filters[1].$or[1].workMode.test("ONSITE, REMOTE"), true);
   assert.ok(!("isActive" in filters[0])); // M10
 });
 

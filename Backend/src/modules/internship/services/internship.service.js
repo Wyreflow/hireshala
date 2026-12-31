@@ -4,7 +4,9 @@ import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.
 import Internship, {
   INTERNSHIP_STATUS,
   INTERNSHIP_POSTED_BY_TYPES,
+  INTERNSHIP_WORK_MODES,
 } from "../models/internship.model.js";
+import { syncWorkModeFields } from "../../../helpers/workMode.helper.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import {
   assertCanPostOpportunity,
@@ -244,6 +246,7 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
 const ALLOWED_INTERNSHIP_CLIENT_FIELDS = [
   "title",
   "workMode",
+  "workModes",
   "numberOfOpenings",
   "internshipDuration",
   "department",
@@ -359,7 +362,10 @@ export const createInternshipService = async (
     // queue — their internships go straight to PUBLISHED immediately.
     const isAdminManaged = isManagedHiringRecruiter(recruiter, user.email);
 
-    const safeInput = pickAllowedInternshipFields(internshipData);
+    const safeInput = syncWorkModeFields(
+      pickAllowedInternshipFields(internshipData),
+      Object.values(INTERNSHIP_WORK_MODES),
+    );
 
     const isStarterPlan =
       String(safeInput.postingPlan || "").toUpperCase() === "PREMIUM" ||
@@ -557,7 +563,10 @@ export const updateInternshipService = async (
       );
     }
 
-    const safeInput = pickAllowedInternshipFields(internshipData);
+    const safeInput = syncWorkModeFields(
+      pickAllowedInternshipFields(internshipData),
+      Object.values(INTERNSHIP_WORK_MODES),
+    );
     const { status: newStatus, ...fields } = safeInput;
 
     const effectivePlan =

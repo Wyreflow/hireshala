@@ -1,6 +1,7 @@
 import { Parser } from "json2csv";
 import { buildExpiredStatusCondition } from "../../../../helpers/opportunityExpiry.helper.js";
 import { buildSafeRegex } from "../../../../utils/regex.util.js";
+import { applyWorkModeFilter } from "../../../../helpers/workMode.helper.js";
 
 export const buildJobQuery = (query) => {
     const { status , workMode , jobType , search } = query;
@@ -17,7 +18,7 @@ export const buildJobQuery = (query) => {
     }
 
     if (workMode) {
-        queryObject.workMode = workMode;
+        applyWorkModeFilter(queryObject, workMode);
     }
 
     if (jobType) {

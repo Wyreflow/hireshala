@@ -24,7 +24,12 @@ import ApiError from "../../../utils/apiError.util.js";
 import { ROLES } from "../../../constants/roles.constant.js";
 import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 
-import Job, { JOB_POSTED_BY_TYPES, JOB_STATUS } from "../models/job.model.js";
+import Job, {
+  JOB_POSTED_BY_TYPES,
+  JOB_STATUS,
+  JOB_WORK_MODES,
+} from "../models/job.model.js";
+import { syncWorkModeFields } from "../../../helpers/workMode.helper.js";
 import {
   detectOwnershipViolation,
   detectRbacViolation,
@@ -187,6 +192,7 @@ const ALLOWED_JOB_CLIENT_FIELDS = [
   "category",
   "department",
   "workMode",
+  "workModes",
   "location",
   "package",
   "aboutTheRole",
@@ -280,7 +286,10 @@ async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
 }
 
 export const createJobService = async (jobData, user) => {
-  const safeJobData = pickAllowedJobFields(jobData);
+  const safeJobData = syncWorkModeFields(
+    pickAllowedJobFields(jobData),
+    Object.values(JOB_WORK_MODES),
+  );
   safeJobData.isPaid = false;
   safeJobData.paymentId = null;
 
@@ -481,7 +490,10 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
       throw new ApiError(400, "Only draft, rejected or recheck jobs can be modified.");
     }
 
-    const safeUpdateData = pickAllowedJobFields(updateData);
+    const safeUpdateData = syncWorkModeFields(
+      pickAllowedJobFields(updateData),
+      Object.values(JOB_WORK_MODES),
+    );
 
     const effectivePlan =
       safeUpdateData.postingPlan ??

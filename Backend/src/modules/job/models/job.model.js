@@ -92,8 +92,30 @@ const jobSchema = new mongoose.Schema(
     },
     workMode: {
       type: String,
-      enum: Object.values(JOB_WORK_MODES),
       required: requiredUnlessDraft("Work mode is required"),
+      validate: {
+        validator(value) {
+          if (value === undefined || value === null || value === "") {
+            return true;
+          }
+          const tokens = String(value)
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean);
+          const allowed = Object.values(JOB_WORK_MODES);
+          return (
+            tokens.length > 0 &&
+            tokens.every((token) => allowed.includes(token))
+          );
+        },
+        message: "Invalid work mode",
+      },
+      index: true,
+    },
+    workModes: {
+      type: [String],
+      enum: Object.values(JOB_WORK_MODES),
+      default: [],
       index: true,
     },
     applicationEndDate: {

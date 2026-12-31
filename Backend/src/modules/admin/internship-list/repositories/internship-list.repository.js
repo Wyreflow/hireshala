@@ -12,6 +12,7 @@ import { buildExpiredStatusCondition } from "../../../../helpers/opportunityExpi
 import "../../../recruiter/models/recruiter.model.js";
 import { buildSafeRegex } from "../../../../utils/regex.util.js";
 import { enrichOpportunityEmails } from "../../../recruiter/helper/recruiterEmail.helper.js";
+import { applyWorkModeFilter } from "../../../../helpers/workMode.helper.js";
 
 /* -------------------------------------------------------------------------- */
 /*                               Escape Regex                                 */
@@ -86,7 +87,7 @@ const buildAdminInternshipQuery = async ({ search, workMode, status } = {}) => {
   /* ------------------------------------------------------------------------ */
 
   if (workMode) {
-    query.workMode = workMode;
+    applyWorkModeFilter(query, workMode);
   }
 
   /* ------------------------------------------------------------------------ */
@@ -162,6 +163,7 @@ export const getAdminInternships = async ({
         "internshipDuration",
         "internshipType",
         "workMode",
+        "workModes",
         "numberOfOpenings",
         "location",
         "stipend",
