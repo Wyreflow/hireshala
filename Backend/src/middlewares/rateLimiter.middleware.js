@@ -5,6 +5,20 @@ import { detectOtpSendEvent } from "../modules/security/services/authThreatDetec
 
 const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
 const MAX_MEMORY_KEYS = 10_000;
+const REDIS_EVAL_TIMEOUT_MS = 300;
+
+const withTimeout = (promise, timeoutMs = REDIS_EVAL_TIMEOUT_MS) => {
+  if (!timeoutMs || timeoutMs <= 0) return promise;
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(`Rate limiter Redis call timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId) clearTimeout(timerId);
+  });
+};
 
 // Atomic increment + TTL assignment on first hit to prevent orphaned keys without expiry.
 const RATE_LIMIT_LUA = `
@@ -83,10 +97,13 @@ export const createRateLimiter = ({
     try {
       const redis = redisClientProvider?.();
       if (redis?.isOpen) {
-        const result = await redis.eval(RATE_LIMIT_LUA, {
-          keys: [redisKey],
-          arguments: [String(windowMs)],
-        });
+        const result = await withTimeout(
+          redis.eval(RATE_LIMIT_LUA, {
+            keys: [redisKey],
+            arguments: [String(windowMs)],
+          }),
+          REDIS_EVAL_TIMEOUT_MS
+        );
         count = Number(result?.[0] || 1);
         const rawTtl = Number(result?.[1]);
         ttlMs = Number.isFinite(rawTtl) && rawTtl > 0 ? rawTtl : windowMs;

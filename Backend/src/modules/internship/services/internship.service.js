@@ -50,6 +50,7 @@ import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.he
 import {
   cached,
   publicListCacheKey,
+  publicDetailCacheKey,
   invalidatePublicListCache,
   withLock,
 } from "../utils/internship.cache.js";
@@ -166,9 +167,19 @@ export const getPublicInternshipByIdService = async (
   viewerReq = null,
 ) => {
   try {
-    const internship = await getPublicInternshipById(internshipId);
+    const loadInternship = () => getPublicInternshipById(internshipId);
+    let internship;
 
-    if (!internship) {
+    if (env.NODE_ENV !== "production" && env.AUTO_PUBLISH_INTERNSHIPS) {
+      internship = await loadInternship();
+    } else {
+      const key = await publicDetailCacheKey(internshipId);
+      internship = key
+        ? await cached(key, loadInternship, undefined, { cacheNullish: false })
+        : await loadInternship();
+    }
+
+    if (!internship || (internship.applicationDeadline && isDeadlinePassed(internship.applicationDeadline))) {
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 

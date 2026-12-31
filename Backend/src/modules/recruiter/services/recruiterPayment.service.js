@@ -18,6 +18,8 @@ import {
   notifyManagerOpportunityPosted,
   shouldNotifyManagerOnOpportunitySubmit,
 } from "../../job/events/opportunity.events.js";
+import { invalidateJobCaches } from "../../../utils/responseCache.util.js";
+import { invalidatePublicListCache } from "../../internship/utils/internship.cache.js";
 
 /**
  * Get the dynamic Starter plan price from admin-managed pricing.
@@ -292,6 +294,12 @@ export const verifyPayment = async ({
   }
 
   await opportunity.save();
+
+  if (isJob && opportunity.status === JOB_STATUS.PUBLISHED) {
+    await invalidateJobCaches();
+  } else if (!isJob && opportunity.status === INTERNSHIP_STATUS.PUBLISHED) {
+    await invalidatePublicListCache();
+  }
 
   if (shouldNotifyManagerOnOpportunitySubmit(previousStatus, opportunity.status)) {
     await notifyManagerOpportunityPosted({

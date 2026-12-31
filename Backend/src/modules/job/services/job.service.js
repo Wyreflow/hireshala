@@ -59,32 +59,53 @@ import {
   emitOpportunityRemoved,
   emitOpportunityStatusChanged,
 } from "../events/opportunity.events.js";
+import {
+  CACHE_KEYS,
+  CACHE_TTLS,
+  getOrLoadCached,
+  getOrLoadNamespacedCached,
+  invalidateJobCaches,
+} from "../../../utils/responseCache.util.js";
 
 // ================ getPublicJobs ========== //
 
 export const getPublicJobsService = async (filters = {}) => {
-  const [jobs, total] = await Promise.all([
-    findPublicJobs(filters),
-    countPublicJobs(filters),
-  ]);
+  const { page = 1, limit = 10 } = filters;
 
-  return {
-    jobs,
-    pagination: {
-      page: filters.page,
-      limit: filters.limit,
-      total,
-      totalPages: Math.ceil(total / filters.limit),
+  return await getOrLoadNamespacedCached(
+    CACHE_KEYS.JOB_PUBLIC_LIST_NAMESPACE,
+    { ...filters, page, limit },
+    async () => {
+      const [jobs, total] = await Promise.all([
+        findPublicJobs(filters),
+        countPublicJobs(filters),
+      ]);
+
+      return {
+        jobs,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
     },
-  };
+    { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_LIST_SECONDS },
+  );
 };
 
 // ========== getPublicJobById ========== //
 
 export const getPublicJobByIdService = async (jobId, viewerReq = null) => {
-  const job = await findPublicJobById(jobId);
+  const job = await getOrLoadNamespacedCached(
+    CACHE_KEYS.JOB_PUBLIC_DETAIL_NAMESPACE,
+    { id: String(jobId) },
+    () => findPublicJobById(jobId),
+    { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_DETAIL_SECONDS, cacheNullish: false },
+  );
 
-  if (!job) {
+  if (!job || (job.applicationEndDate && isDeadlinePassed(job.applicationEndDate))) {
     throw new ApiError(404, "Job opportunity not found.");
   }
 
@@ -99,7 +120,11 @@ export const getPublicJobByIdService = async (jobId, viewerReq = null) => {
 };
 
 export const getPublicJobFiltersService = async () => {
-  return await findPublicJobFilterOptions();
+  return await getOrLoadCached(
+    CACHE_KEYS.JOB_PUBLIC_FILTERS,
+    () => findPublicJobFilterOptions(),
+    { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_FILTERS_SECONDS },
+  );
 };
 
 export const getPublicJobSuggestionsService = async (searchTerm) => {
@@ -330,6 +355,9 @@ export const createJobService = async (jobData, user) => {
   safeJobData.jobId = await generateJobId();
 
   const createdJob = await createJob(safeJobData);
+  if (createdJob?.status === JOB_STATUS.PUBLISHED) {
+    await invalidateJobCaches();
+  }
   if (recruiter && shouldNotifyManagerOnOpportunitySubmit(null, createdJob.status)) {
     await notifyManagerOpportunityPosted({
       recruiter,
@@ -589,6 +617,12 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
     }
 
     const updatedJob = await updateJob(jobId, safeUpdateData);
+    if (
+      currentStatus === JOB_STATUS.PUBLISHED ||
+      updatedJob?.status === JOB_STATUS.PUBLISHED
+    ) {
+      await invalidateJobCaches();
+    }
     if (shouldNotifyManagerOnOpportunitySubmit(currentStatus, updatedJob?.status)) {
       await notifyManagerOpportunityPosted({
         recruiter,
@@ -655,11 +689,16 @@ export const deleteJobService = async (jobId, userId) => {
 
   const wasAlreadyDeleted =
     job.status === JOB_STATUS.DELETED || job.isDeleted === true;
+  const wasPublished = job.status === JOB_STATUS.PUBLISHED;
 
   const deleted = await deleteJob(jobId, {
     deletedBy: userId,
     deletedByRole: "RECRUITER",
   });
+
+  if (wasPublished) {
+    await invalidateJobCaches();
+  }
 
   if (!wasAlreadyDeleted) {
     await recordDeletedOpportunity(recruiter._id);
@@ -776,6 +815,10 @@ export const getDashboardStatsService = async (userId) => {
 export const expireJobsService = async () => {
   try {
     const result = await expireJobs();
+
+    if (result?.modifiedCount > 0) {
+      await invalidateJobCaches();
+    }
 
     logger.info("Expired jobs updated", {
       modifiedCount: result.modifiedCount,
