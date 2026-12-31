@@ -821,25 +821,43 @@ const buildModelWiseCards = (ctx) => {
     1
   );
 
-  // 6. Corporate Launchpad
+  // 6. Corporate Launchpad (aligned with Corporate Launchpad Enrollments lifecycle statuses)
   const lpPricing = ctx.pricingByKey.get("CAREER_LAUNCHPAD");
   const periodLpApps = ctx.launchpadApplications.filter(
     (a) => a.applicationStatus === "SUBMITTED" && isInRange(a.submittedAt || a.createdAt, range)
   );
-  const approvedLpApps = periodLpApps.filter((a) => a.reviewStatus === "ACCEPTED").length;
-  const periodLpEnrolls = ctx.launchpadEnrollments.filter((e) => isInRange(e.createdAt, range));
-  const lpPaidCount = periodLpEnrolls.filter((e) =>
-    Array.isArray(e.payments) &&
-    e.payments.some((p) => String(p.verification || "").toLowerCase().startsWith("verified"))
-  ).length;
+  const hasCandidateDirectory = ctx.candidates.length > 0 && ctx.users.length > 0;
+  const activeUserIds = hasCandidateDirectory
+    ? new Set(ctx.users.map((u) => toIdStr(u._id)).filter(Boolean))
+    : null;
+  const activeCandidateIds = hasCandidateDirectory
+    ? new Set(
+        ctx.candidates
+          .filter((c) => activeUserIds.has(toIdStr(c.userId)))
+          .map((c) => toIdStr(c._id))
+          .filter(Boolean)
+      )
+    : null;
+  const periodLpEnrolls = ctx.launchpadEnrollments.filter(
+    (e) =>
+      isInRange(e.createdAt, range) &&
+      (!activeCandidateIds || activeCandidateIds.has(toIdStr(e.candidateId)))
+  );
+  const lpPendingCandidates = periodLpEnrolls.filter((e) => {
+    const st = String(e?.status || "").toUpperCase();
+    return st === "ONGOING" || st === "PAYMENT_DUE";
+  }).length;
+  const lpCompletedCandidates = periodLpEnrolls.filter((e) => {
+    const st = String(e?.status || "").toUpperCase();
+    return st === "COMPLETED" || st === "ONBOARDED" || st === "CLOSED";
+  }).length;
+  const approvedLpCount = lpPendingCandidates + lpCompletedCandidates;
   const lpRev = sumConfirmedRevenue(ctx.confirmedPayments, range, "Corporate Launchpad");
-  const lpCompletedCandidates = Math.min(approvedLpApps, Math.max(lpPaidCount, lpRev.count));
-  const lpPendingCandidates = Math.max(0, approvedLpApps - lpCompletedCandidates);
   const lpEnquiriesCount =
     ctx.enquiryChannels.find((c) => c.id === "corporate-launchpad")?.total || 0;
   const deployDays = lpPricing?.deploymentCommitment ?? 60;
-  const lpTotalCount = periodLpApps.length;
-  const lpChartMax = Math.max(lpTotalCount, approvedLpApps, lpCompletedCandidates, 0);
+  const lpTotalCount = Math.max(periodLpApps.length, periodLpEnrolls.length);
+  const lpChartMax = Math.max(lpTotalCount, approvedLpCount, lpCompletedCandidates, 0);
   const toLpPercent = (val) => (lpChartMax > 0 ? Math.round((val / lpChartMax) * 100) : 0);
 
   return [
@@ -1034,7 +1052,7 @@ const buildModelWiseCards = (ctx) => {
       metrics: [
         { label: "Total candidates enrolled", value: periodLpEnrolls.length.toLocaleString("en-IN") },
         { label: "Total registrations", value: periodLpApps.length.toLocaleString("en-IN") },
-        { label: "Approved candidates", value: approvedLpApps.toLocaleString("en-IN") },
+        { label: "Approved candidates", value: approvedLpCount.toLocaleString("en-IN") },
         { label: "Payment pending (candidates)", value: lpPendingCandidates.toLocaleString("en-IN") },
         { label: "Payment completed (candidates)", value: lpCompletedCandidates.toLocaleString("en-IN") },
         { label: "Total enquiries", value: lpEnquiriesCount.toLocaleString("en-IN") },
@@ -1054,9 +1072,9 @@ const buildModelWiseCards = (ctx) => {
           },
           {
             label: "Approved",
-            value: approvedLpApps,
-            valueText: approvedLpApps.toLocaleString("en-IN"),
-            percent: toLpPercent(approvedLpApps),
+            value: approvedLpCount,
+            valueText: approvedLpCount.toLocaleString("en-IN"),
+            percent: toLpPercent(approvedLpCount),
             color: "#1D63ED",
           },
           {

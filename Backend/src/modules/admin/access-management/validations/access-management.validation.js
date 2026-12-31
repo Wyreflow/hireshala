@@ -50,8 +50,21 @@ const coerceExpiryDate = (value) => {
 
 const subAdminFields = {
   
-  fullName: z.string().trim().min(2).max(120),
-  email: z.string().trim().max(254).pipe(z.email()),
+  fullName: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .regex(/^[A-Za-z][A-Za-z\s.'-]{1,119}$/, "Full name must contain letters only"),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .pipe(z.email())
+    .refine(
+      (val) => !val.includes("..") && val.split("@")[0].length >= 2,
+      "Please enter a valid email address"
+    ),
   roleId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid role ID"),
   permissions: permissionsSchema.optional(),
   expiryDate: z.preprocess(coerceExpiryDate, z.coerce.date().nullable().optional()),

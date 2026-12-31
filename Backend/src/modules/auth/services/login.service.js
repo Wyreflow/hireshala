@@ -45,7 +45,9 @@ export const throwDisabledAccountError = async (user) => {
     typeof user?.blockReason === "string" ? user.blockReason.trim() : "";
   const defaultDisabledMessage = blockReason
     ? `Your account has been disabled. Reason: ${blockReason}`
-    : "Account is disabled";
+    : user?.role === ROLES.SUB_ADMIN
+      ? "Account is inactive"
+      : "Account is disabled";
   // A recruiter closed by an admin or a blocked student with a reason is told why.
   throw new ApiError(
     403,
@@ -253,7 +255,7 @@ export const assertSubAdminLoginAllowed = async (user) => {
     .select("canExportCsv permissions expiryDate fullName isActive")
     .lean();
   if (subAdminProfile && !subAdminProfile.isActive) {
-    throw new ApiError(403, "Sub-admin account is disabled");
+    throw new ApiError(403, "Sub-admin account is inactive");
   }
   if (
     subAdminProfile?.expiryDate &&

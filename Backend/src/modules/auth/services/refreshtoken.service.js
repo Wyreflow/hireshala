@@ -331,7 +331,9 @@ export const refreshTokenService = async (refreshToken, requestMeta = {}) => {
     }
     throw new ApiError(
       403,
-      "Account is disabled",
+      user.role === ROLES.SUB_ADMIN
+        ? "Account is inactive"
+        : "Account is disabled",
       "ACCOUNT_DISABLED",
     );
   }
