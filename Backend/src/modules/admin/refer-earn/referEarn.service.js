@@ -194,6 +194,38 @@ export const updateDefaultReferralSettings = async ({ type, value, updatedBy = n
   };
 };
 
+let accountIndexSyncPromise = null;
+
+const ensureProgramScopedAccountIndexes = async () => {
+  if (
+    mongoose.connection.readyState !== 1 ||
+    typeof ReferralAccount.collection?.indexes !== "function"
+  ) {
+    return;
+  }
+  if (!accountIndexSyncPromise) {
+    accountIndexSyncPromise = (async () => {
+      try {
+        const existingIndexes = await ReferralAccount.collection.indexes();
+        const legacyUniqueNames = ["userId_1", "candidateId_1"];
+        let dropped = false;
+        for (const idx of existingIndexes) {
+          if (idx.unique && legacyUniqueNames.includes(idx.name)) {
+            await ReferralAccount.collection.dropIndex(idx.name);
+            dropped = true;
+          }
+        }
+        if (dropped && typeof ReferralAccount.syncIndexes === "function") {
+          await ReferralAccount.syncIndexes();
+        }
+      } catch {
+        // Collection may not exist yet or indexes are already synced
+      }
+    })();
+  }
+  await accountIndexSyncPromise;
+};
+
 export const ensureReferralAccountForCandidate = async ({
   userId = null,
   candidateId,
@@ -203,7 +235,10 @@ export const ensureReferralAccountForCandidate = async ({
 }) => {
   if (!candidateId) return null;
 
+  await ensureProgramScopedAccountIndexes();
+
   const existing = await ReferralAccount.findOne({
+    ...(program ? { program } : {}),
     $or: [
       { candidateId },
       ...(userId ? [{ userId }] : []),
@@ -284,6 +319,7 @@ export const ensureReferralAccountForCandidate = async ({
       if (err?.code === 11000) {
         const raceExisting = await ReferralAccount.findOne({
           candidateId: candidate._id,
+          ...(program ? { program } : {}),
         }).lean();
         if (raceExisting) return raceExisting;
         continue;
@@ -292,7 +328,10 @@ export const ensureReferralAccountForCandidate = async ({
     }
   }
 
-  return ReferralAccount.findOne({ candidateId: candidate._id }).lean();
+  return ReferralAccount.findOne({
+    candidateId: candidate._id,
+    ...(program ? { program } : {}),
+  }).lean();
 };
 
 export const syncEligibleApprovedEnrollments = async () => {
@@ -320,30 +359,34 @@ export const syncEligibleApprovedEnrollments = async () => {
     const existingAccounts = await ReferralAccount.find({
       candidateId: { $in: candidateIds },
     })
-      .select("candidateId")
+      .select("candidateId program")
       .lean();
-    const existingSet = new Set(existingAccounts.map((a) => String(a.candidateId)));
+    const existingSet = new Set(
+      existingAccounts.map((a) => `${String(a.candidateId)}::${a.program}`)
+    );
 
     for (const item of approvedInternships) {
-      if (!existingSet.has(String(item.candidateId))) {
+      const key = `${String(item.candidateId)}::${REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM}`;
+      if (!existingSet.has(key)) {
         await ensureReferralAccountForCandidate({
           candidateId: item.candidateId,
           program: REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM,
           enrollmentId: formatInternshipEnrollmentId(item),
         });
-        existingSet.add(String(item.candidateId));
+        existingSet.add(key);
       }
     }
 
     for (const item of approvedLaunchpads) {
-      if (!existingSet.has(String(item.candidateId))) {
+      const key = `${String(item.candidateId)}::${REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD}`;
+      if (!existingSet.has(key)) {
         await ensureReferralAccountForCandidate({
           candidateId: item.candidateId,
           program: REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD,
           enrollmentId: item.enrollmentId || "",
           enrollmentAmount: Number(item.totalFee || 0),
         });
-        existingSet.add(String(item.candidateId));
+        existingSet.add(key);
       }
     }
   }
@@ -472,6 +515,14 @@ export const validateReferralCodeForCheckout = async ({
     );
   }
 
+  if (program && account.program && account.program !== program) {
+    throw new ApiError(
+      400,
+      `This referral code is only valid for ${account.program}.`,
+      "REFERRAL_PROGRAM_MISMATCH"
+    );
+  }
+
   if (currentUserId && String(account.userId) === String(currentUserId)) {
     throw new ApiError(
       400,
@@ -521,6 +572,10 @@ export const recordReferralForVerifiedPayment = async ({
 
   const account = await ReferralAccount.findOne({ code: normalizedCode }).lean();
   if (!account || account.status !== REFERRAL_ACCOUNT_STATUSES.ACTIVE) {
+    return null;
+  }
+
+  if (program && account.program && account.program !== program) {
     return null;
   }
 
@@ -845,16 +900,25 @@ export const recordReferralPayoutById = async (
   return formatReferralAccountRecord(account.toObject(), allRecords);
 };
 
-export const getCandidateReferralCodeIfEligible = async (userId, candidateId) => {
+const normalizeRequestedProgram = (program) =>
+  Object.values(REFERRAL_PROGRAMS).includes(program) ? program : null;
+
+export const getCandidateReferralCodeIfEligible = async (
+  userId,
+  candidateId,
+  program = null
+) => {
   if (!userId && !candidateId) return null;
+  const targetProgram = normalizeRequestedProgram(program);
 
   let existing = await ReferralAccount.findOne({
+    ...(targetProgram ? { program: targetProgram } : {}),
     $or: [
       ...(candidateId ? [{ candidateId }] : []),
       ...(userId ? [{ userId }] : []),
     ],
   })
-    .select("code status commissionType commissionValue")
+    .select("code status commissionType commissionValue program")
     .lean();
 
   if (existing) {
@@ -863,19 +927,28 @@ export const getCandidateReferralCodeIfEligible = async (userId, candidateId) =>
 
   if (!candidateId) return null;
 
+  const checkInternship =
+    !targetProgram || targetProgram === REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM;
+  const checkLaunchpad =
+    !targetProgram || targetProgram === REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD;
+
   const [approvedInternship, approvedLaunchpad] = await Promise.all([
-    InternshipEnrollment.findOne({
-      candidateId,
-      status: { $in: APPROVED_INTERNSHIP_STATUSES },
-    })
-      .select("candidateId status")
-      .lean(),
-    LaunchpadEnrollment.findOne({
-      candidateId,
-      status: { $in: APPROVED_LAUNCHPAD_STATUSES },
-    })
-      .select("candidateId enrollmentId totalFee status")
-      .lean(),
+    checkInternship
+      ? InternshipEnrollment.findOne({
+          candidateId,
+          status: { $in: APPROVED_INTERNSHIP_STATUSES },
+        })
+          .select("candidateId status")
+          .lean()
+      : null,
+    checkLaunchpad
+      ? LaunchpadEnrollment.findOne({
+          candidateId,
+          status: { $in: APPROVED_LAUNCHPAD_STATUSES },
+        })
+          .select("candidateId enrollmentId totalFee status")
+          .lean()
+      : null,
   ]);
 
   if (approvedInternship) {
@@ -976,14 +1049,15 @@ const getJoinedReferralsByUser = async (userId) => {
   return joinedReferrals;
 };
 
-export const getCandidateReferEarnOverview = async (userId) => {
+export const getCandidateReferEarnOverview = async (userId, program = null) => {
   const candidate = await Candidate.findOne({ userId }).lean();
   if (!candidate) {
     throw new ApiError(404, "Candidate profile not found.");
   }
 
+  const targetProgram = normalizeRequestedProgram(program);
   const [accountDoc, joinedReferrals] = await Promise.all([
-    getCandidateReferralCodeIfEligible(userId, candidate._id),
+    getCandidateReferralCodeIfEligible(userId, candidate._id, targetProgram),
     getJoinedReferralsByUser(userId),
   ]);
 
@@ -1011,7 +1085,11 @@ export const getCandidateReferEarnOverview = async (userId) => {
   };
 };
 
-export const updateCandidateReferralBankDetails = async (userId, bankData) => {
+export const updateCandidateReferralBankDetails = async (
+  userId,
+  bankData,
+  program = null
+) => {
   const candidate = await Candidate.findOne({ userId }).lean();
   if (!candidate) {
     throw new ApiError(404, "Candidate profile not found.");
@@ -1019,7 +1097,8 @@ export const updateCandidateReferralBankDetails = async (userId, bankData) => {
 
   const accountDoc = await getCandidateReferralCodeIfEligible(
     userId,
-    candidate._id
+    candidate._id,
+    normalizeRequestedProgram(program)
   );
   if (!accountDoc) {
     throw new ApiError(

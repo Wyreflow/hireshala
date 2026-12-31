@@ -74,6 +74,7 @@ export const candidateUpdateBankDetailsSchema = z.object({
       message: IFSC_MSG,
     }),
   branch: z.string().trim().max(120).optional().default(""),
+  program: z.enum(Object.values(REFERRAL_PROGRAMS)).optional(),
 });
 
 export const recordReferralPayoutSchema = z.object({

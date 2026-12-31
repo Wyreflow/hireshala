@@ -71,7 +71,10 @@ export const validateCandidateReferralCodeController = asyncHandler(
 
 export const getCandidateReferEarnOverviewController = asyncHandler(
   async (req, res) => {
-    const data = await getCandidateReferEarnOverview(req.user.id);
+    const data = await getCandidateReferEarnOverview(
+      req.user.id,
+      req.query?.program || null
+    );
     return res
       .status(200)
       .json(new ApiResponse(200, data, "Candidate Refer & Earn status fetched."));
@@ -80,7 +83,11 @@ export const getCandidateReferEarnOverviewController = asyncHandler(
 
 export const updateCandidateReferralBankController = asyncHandler(
   async (req, res) => {
-    const account = await updateCandidateReferralBankDetails(req.user.id, req.body);
+    const account = await updateCandidateReferralBankDetails(
+      req.user.id,
+      req.body,
+      req.body?.program || null
+    );
     return res
       .status(200)
       .json(new ApiResponse(200, account, "Bank details saved for verification."));
