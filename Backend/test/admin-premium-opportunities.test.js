@@ -261,3 +261,18 @@ test("returns premium opportunity descriptions as readable plain text", async ()
   );
   assert.equal(internship.description, "Analyze data & report findings");
 });
+
+test("prefers canonical jobId and internshipId over fallback HSPO IDs when present", async () => {
+  sampleJobs[0].jobId = "HSPJ42";
+  sampleInternships[0].internshipId = "HSPI17";
+  try {
+    const result = await getPremiumOpportunitiesService({ type: "All" });
+    const job = result.opportunities.find((o) => o.id === sampleJobs[0]._id);
+    const internship = result.opportunities.find((o) => o.id === sampleInternships[0]._id);
+    assert.equal(job?.jobId, "HSPJ42");
+    assert.equal(internship?.jobId, "HSPI17");
+  } finally {
+    delete sampleJobs[0].jobId;
+    delete sampleInternships[0].internshipId;
+  }
+});
