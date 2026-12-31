@@ -6,6 +6,7 @@ import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 const h = vi.hoisted(() => ({
   getPremiumOpportunities: vi.fn(),
   deletePremiumOpportunity: vi.fn(),
+  updatePremiumOpportunityStatus: vi.fn(),
   getAdminJobApplicants: vi.fn(),
   getAdminInternshipApplicants: vi.fn(),
   toastSuccess: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("react-hot-toast", () => ({ default: { success: h.toastSuccess, error: v
 vi.mock("../../../../services/admin/premiumOpportunitiesService", () => ({
   getPremiumOpportunities: h.getPremiumOpportunities,
   deletePremiumOpportunity: h.deletePremiumOpportunity,
+  updatePremiumOpportunityStatus: h.updatePremiumOpportunityStatus,
 }));
 vi.mock("../../../../services/admin/admin-jobs", () => ({
   getAdminJobApplicants: h.getAdminJobApplicants,
@@ -308,5 +310,33 @@ describe("PremiumOpportunities", () => {
 
     await waitFor(() => expect(h.getAdminInternshipApplicants).toHaveBeenCalledWith("i1"));
     expect(await screen.findByText("No candidates have applied to this internship yet.")).toBeDefined();
+  });
+
+  it("allows admin to change opportunity status between Active and Inactive from table and modal", async () => {
+    h.updatePremiumOpportunityStatus
+      .mockResolvedValueOnce({ success: true, data: { data: { id: "j1", status: "Inactive" } } })
+      .mockResolvedValueOnce({ success: true, data: { data: { id: "j1", status: "Active" } } });
+
+    render(<PremiumOpportunities />);
+    await screen.findByText("Frontend Engineer");
+
+    const statusSelect = screen.getByLabelText("Change status for Frontend Engineer");
+    expect(statusSelect.value).toBe("Active");
+
+    fireEvent.change(statusSelect, { target: { value: "Inactive" } });
+    await waitFor(() =>
+      expect(h.updatePremiumOpportunityStatus).toHaveBeenCalledWith("Job", "j1", "Inactive")
+    );
+    expect(h.toastSuccess).toHaveBeenCalledWith('Job status updated to "Inactive"');
+
+    // Open detail modal and set it back to Active
+    fireEvent.click(screen.getByText("Frontend Engineer"));
+    const activateBtn = await screen.findByRole("button", { name: "Set Active" });
+    fireEvent.click(activateBtn);
+
+    await waitFor(() =>
+      expect(h.updatePremiumOpportunityStatus).toHaveBeenCalledWith("Job", "j1", "Active")
+    );
+    expect(h.toastSuccess).toHaveBeenCalledWith('Job status updated to "Active"');
   });
 });

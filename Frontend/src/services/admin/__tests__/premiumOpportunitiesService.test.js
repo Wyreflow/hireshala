@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import PrivateApi from "../../../utils/privateApi";
-import { getPremiumOpportunities } from "../premiumOpportunitiesService";
+import {
+  getPremiumOpportunities,
+  updatePremiumOpportunityStatus,
+} from "../premiumOpportunitiesService";
 
 vi.mock("../../../utils/privateApi", () => ({
-  default: { get: vi.fn() },
+  default: { get: vi.fn(), patch: vi.fn() },
 }));
 
 describe("premiumOpportunitiesService", () => {
@@ -40,7 +43,21 @@ describe("premiumOpportunitiesService", () => {
     PrivateApi.get.mockRejectedValue(new Error("offline"));
     const result = await getPremiumOpportunities();
     expect(result.success).toBe(false);
-    expect(result.success).toBe(false);
     expect(result.message).toBe("offline");
+  });
+
+  it("updates a premium opportunity status via PATCH", async () => {
+    PrivateApi.patch.mockResolvedValue({
+      data: { success: true, data: { id: "j1", status: "Inactive" } },
+    });
+
+    const result = await updatePremiumOpportunityStatus("Job", "j1", "Inactive");
+    expect(PrivateApi.patch).toHaveBeenCalledWith(
+      "/admin/premium-opportunities/job/j1/status",
+      { status: "Inactive" },
+      { skipToast: true }
+    );
+    expect(result.success).toBe(true);
+    expect(result.data.data.status).toBe("Inactive");
   });
 });

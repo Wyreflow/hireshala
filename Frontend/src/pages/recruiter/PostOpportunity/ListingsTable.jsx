@@ -1,8 +1,14 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../utils/helper/recruiterBasePath";
 import { formatDateStr } from "../../../utils/helper/detailsDataHelper";
-import { formatWorkMode } from "../../../utils/helper/opportunityFormatter";
+import {
+  formatWorkMode,
+  isDeadlineExpired,
+} from "../../../utils/helper/opportunityFormatter";
 import Loader from "../../../components/Common_ui/Loader/Loader";
 import CommonPagination from "../../../components/admin/common/CommonPagination";
 import ConfirmationModal from "../Dashboard/component/ConfirmationModal";
@@ -15,6 +21,7 @@ import {
   MoreVertical,
   Edit3,
   Lock,
+  RotateCcw,
   Trash2,
   Eye,
   AlertCircle,
@@ -210,6 +217,7 @@ const ListingsTable = ({
   const navigate = useNavigate();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
 
   // Local states
   const [searchTerm, setSearchTerm] = useState("");
@@ -407,6 +415,10 @@ const ListingsTable = ({
 
   const handleToggleClose = (item) => {
     setActiveConfirmModal({ type: "close", item });
+  };
+
+  const handleToggleReopen = (item) => {
+    setActiveConfirmModal({ type: "reopen", item });
   };
 
   const handleDelete = (item) => {
@@ -703,12 +715,35 @@ const ListingsTable = ({
                     !isPendingPayment &&
                     !isRejected &&
                     (rawStatusNormalized === "ACTIVE" || rawStatusNormalized === "PUBLISHED" || item.status === "Active");
+                  const isClosedOrInactive =
+                    !isDeleted &&
+                    !isDeletedByAdmin &&
+                    !isUnderReview &&
+                    !isRecheck &&
+                    !isDraft &&
+                    !isPendingPayment &&
+                    !isRejected &&
+                    !isActiveStatus &&
+                    (["CLOSED", "EXPIRED", "ON HOLD", "INACTIVE"].includes(rawStatusNormalized) ||
+                      ["Closed", "Inactive", "On Hold"].includes(item.status));
+                  const isExpiredItem =
+                    rawStatusNormalized === "EXPIRED" ||
+                    isDeadlineExpired(
+                      item.applicationDeadline ||
+                        item.rawJob?.applicationEndDate ||
+                        item.rawJob?.applicationDeadline
+                    );
+                  const canReopenInManaged =
+                    isManagedPortal && isClosedOrInactive && !isExpiredItem;
+                  const canToggleManagedStatus =
+                    isManagedPortal && (isActiveStatus || canReopenInManaged);
                   const isEditable =
                     !isDeleted &&
                     !isDeletedByAdmin &&
                     ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT", "RECHECK", "RECHECK / NEED IMPROVEMENT"].includes(rawStatusNormalized);
                   const canDelete = !isDeleted && !isDeletedByAdmin;
-                  const hasMoreActions = isEditable || isActiveStatus || canDelete;
+                  const hasMoreActions =
+                    isEditable || isActiveStatus || canReopenInManaged || canDelete;
                   const statusBadge = resolveListingStatusBadge({
                     isRecheck,
                     isUnderReview,
@@ -861,13 +896,36 @@ const ListingsTable = ({
 
                       {/* STATUS */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-left">
-                        <span
-                          title={statusBadge.title}
-                          className={`border px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 ${statusBadge.pill}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
-                          {statusBadge.label}
-                        </span>
+                        {canToggleManagedStatus ? (
+                          <select
+                            aria-label={`Change status for ${item.jobTitle || "opportunity"}`}
+                            value={isActiveStatus ? "Active" : "Inactive"}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              if (next === "Inactive" && isActiveStatus) {
+                                handleToggleClose(item);
+                              } else if (next === "Active" && !isActiveStatus) {
+                                handleToggleReopen(item);
+                              }
+                            }}
+                            className={`border px-2.5 py-0.5 rounded-full text-[11px] font-medium cursor-pointer outline-none transition-colors ${
+                              isActiveStatus
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200/80 hover:bg-emerald-100/70"
+                                : "bg-rose-50 text-rose-700 border-rose-200/80 hover:bg-rose-100/70"
+                            }`}
+                          >
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                          </select>
+                        ) : (
+                          <span
+                            title={statusBadge.title}
+                            className={`border px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 ${statusBadge.pill}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
+                            {statusBadge.label}
+                          </span>
+                        )}
                       </td>
 
                       {/* ACTIONS */}
@@ -967,6 +1025,22 @@ const ListingsTable = ({
                                   >
                                     <Lock className="w-3.5 h-3.5 text-slate-500" />
                                     <span>Close</span>
+                                  </button>
+                                )}
+
+                                {canReopenInManaged && (
+                                  <button
+                                    type="button"
+                                    onMouseDown={(e) => e.stopPropagation()}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setActiveActionMenuId(null);
+                                      handleToggleReopen(item);
+                                    }}
+                                    className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition-colors text-left cursor-pointer"
+                                  >
+                                    <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span>Set Active</span>
                                   </button>
                                 )}
 

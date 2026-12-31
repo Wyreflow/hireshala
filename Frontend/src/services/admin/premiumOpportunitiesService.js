@@ -37,3 +37,21 @@ export async function deletePremiumOpportunity(type, id, reason) {
     return ApiResponseMessage.err(error);
   }
 }
+
+/**
+ * Update the status (Active / Inactive) of a premium opportunity.
+ * Endpoint: PATCH /api/v1/admin/premium-opportunities/:type/:id/status
+ */
+export async function updatePremiumOpportunityStatus(type, id, status) {
+  try {
+    const normalizedType = String(type || "").trim().toLowerCase();
+    const response = await PrivateApi.patch(
+      `/admin/premium-opportunities/${encodeURIComponent(normalizedType)}/${encodeURIComponent(id)}/status`,
+      { status },
+      { skipToast: true }
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    return ApiResponseMessage.err(error);
+  }
+}
