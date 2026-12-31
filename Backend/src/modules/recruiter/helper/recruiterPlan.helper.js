@@ -296,3 +296,100 @@ export function assertFreeDeadlineWithinLimit({
     );
   }
 }
+
+export async function loadPaidPricingSafely(PricingModel) {
+  if (
+    mongoose.connection?.readyState !== 1 &&
+    PricingModel?.findOne === mongoose.Model.findOne
+  ) {
+    return null;
+  }
+  return (
+    (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+    (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean())
+  );
+}
+
+/**
+ * Validates that a paid job/internship being reopened still has remaining
+ * paid visibility days and that the new deadline falls within that window.
+ */
+export async function assertPaidReopenDeadlineWithinWindow({
+  record,
+  newDeadline,
+  paidPricing,
+  now = new Date(),
+}) {
+  const {
+    resolvePaidVisibilityDays,
+    resolvePaidExpiresAt,
+    getRemainingPaidDays,
+  } = await import("../../../helpers/opportunityExpiry.helper.js");
+
+  const visibilityDays = record?.paidVisibilityDays
+    ? resolvePaidVisibilityDays(null, record)
+    : record?.paidExpiresAt
+      ? 30
+      : 30;
+  const paidExpiresAt = resolvePaidExpiresAt(record, visibilityDays);
+  const remainingDays = getRemainingPaidDays(record, visibilityDays, now);
+
+  if (paidExpiresAt && remainingDays <= 0) {
+    throw new ApiError(
+      400,
+      "Paid visibility window has expired. No remaining days left to reopen."
+    );
+  }
+
+  const parsedDeadline = newDeadline ? new Date(newDeadline) : null;
+  if (
+    !parsedDeadline ||
+    Number.isNaN(parsedDeadline.getTime()) ||
+    parsedDeadline.getTime() <= now.getTime()
+  ) {
+    throw new ApiError(
+      400,
+      "Please provide a future application deadline to reopen this opportunity."
+    );
+  }
+
+  if (paidExpiresAt) {
+    const expiresEndOfDay = new Date(
+      Date.UTC(
+        paidExpiresAt.getUTCFullYear(),
+        paidExpiresAt.getUTCMonth(),
+        paidExpiresAt.getUTCDate(),
+        23,
+        59,
+        59,
+        999
+      )
+    );
+    if (parsedDeadline.getTime() > expiresEndOfDay.getTime()) {
+      throw new ApiError(
+        400,
+        `Application deadline cannot exceed the remaining ${remainingDays} days of your paid visibility window.`
+      );
+    }
+  }
+
+  return { visibilityDays, paidExpiresAt, remainingDays, parsedDeadline };
+}
+
+export function buildReopenHistoryEntry({
+  record,
+  newDeadline,
+  deadlineField,
+  role = "RECRUITER",
+  userId = null,
+  now = new Date(),
+}) {
+  return {
+    closedAt: record?.closedAt || (record?.[deadlineField] ? new Date(record[deadlineField]) : null),
+    reopenedAt: now,
+    reopenedByRole: role,
+    reopenedById: userId || null,
+    previousDeadline: record?.[deadlineField] ? new Date(record[deadlineField]) : null,
+    newDeadline: newDeadline ? new Date(newDeadline) : null,
+  };
+}

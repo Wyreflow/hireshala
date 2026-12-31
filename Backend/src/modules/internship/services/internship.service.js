@@ -45,7 +45,10 @@ import {
 } from "../repositories/internship.repository.js";
 import env from "../../../config/env.config.js";
 import logger from "../../../config/logger.config.js";
-import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import {
+  isDeadlinePassed,
+  attachPaidVisibilityMeta,
+} from "../../../helpers/opportunityExpiry.helper.js";
 import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 import {
   cached,
@@ -461,7 +464,7 @@ export const getRecruiterInternshipsService = async (userId, filters = {}) => {
     ]);
 
     return {
-      internships,
+      internships: internships.map((i) => attachPaidVisibilityMeta(i)),
       pagination: buildPagination(page, limit, total),
     };
   } catch (error) {
@@ -491,7 +494,7 @@ export const getRecruiterInternshipByIdService = async (
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    return internship;
+    return attachPaidVisibilityMeta(internship);
   } catch (error) {
     logUnexpected("Failed to fetch recruiter internship details", error);
 
@@ -605,9 +608,20 @@ export const updateInternshipService = async (
       });
     }
 
+    const isReopeningPaidInternship =
+      !isAdminManaged &&
+      Boolean(internship.isPaid) &&
+      (internship.status === INTERNSHIP_STATUS.CLOSED || isExpiredForRecruiter) &&
+      newStatus === INTERNSHIP_STATUS.PUBLISHED;
+
     // A recruiter can only keep it as a draft or send it for review.
-    // PUBLISHED, REJECTED, CLOSED and ON_HOLD are admin decisions.
-    if (!isAdminManaged && newStatus !== undefined && !RECRUITER_SETTABLE_STATUSES.includes(newStatus)) {
+    // PUBLISHED, REJECTED, CLOSED and ON_HOLD are admin decisions (except paid reopen).
+    if (
+      !isAdminManaged &&
+      !isReopeningPaidInternship &&
+      newStatus !== undefined &&
+      !RECRUITER_SETTABLE_STATUSES.includes(newStatus)
+    ) {
       throw new ApiError(
         403,
         "Only admin can set this status.",
@@ -638,7 +652,90 @@ export const updateInternshipService = async (
     const previousStatus = internship.status;
     internship.set(fields);
 
-    if (isExpiredForRecruiter && newStatus !== INTERNSHIP_STATUS.CLOSED) {
+    const isReopeningClosedOrExpired =
+      (previousStatus === INTERNSHIP_STATUS.CLOSED || isExpiredForRecruiter) &&
+      newStatus !== INTERNSHIP_STATUS.CLOSED &&
+      newStatus !== INTERNSHIP_STATUS.DRAFT;
+
+    if (newStatus === INTERNSHIP_STATUS.CLOSED && previousStatus !== INTERNSHIP_STATUS.CLOSED) {
+      internship.closedAt = new Date();
+    }
+
+    if (isReopeningClosedOrExpired && internship.isPaid) {
+      const now = new Date();
+      const nextDeadline = internship.applicationDeadline;
+
+      if (!isAdminManaged) {
+        const PricingModel = (
+          await import("../../admin/content-management/models/pricing-model.model.js")
+        ).default;
+        const {
+          loadPaidPricingSafely,
+          assertPaidReopenDeadlineWithinWindow,
+          buildReopenHistoryEntry,
+        } = await import("../../recruiter/helper/recruiterPlan.helper.js");
+        const paidPricing = await loadPaidPricingSafely(PricingModel);
+        const { visibilityDays, paidExpiresAt, parsedDeadline } =
+          await assertPaidReopenDeadlineWithinWindow({
+            record: internship,
+            newDeadline: nextDeadline,
+            paidPricing,
+            now,
+          });
+        internship.paidVisibilityDays = internship.paidVisibilityDays || visibilityDays;
+        if (paidExpiresAt && !internship.paidExpiresAt) {
+          internship.paidExpiresAt = paidExpiresAt;
+        }
+        internship.reopenHistory = [
+          ...(Array.isArray(internship.reopenHistory) ? internship.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: internship,
+            newDeadline: parsedDeadline,
+            deadlineField: "applicationDeadline",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      } else {
+        if (
+          !nextDeadline ||
+          Number.isNaN(new Date(nextDeadline).getTime()) ||
+          new Date(nextDeadline).getTime() <= now.getTime()
+        ) {
+          throw new ApiError(
+            400,
+            "Please provide a future application deadline to reopen this expired internship.",
+            CODES.VALIDATION,
+          );
+        }
+        const { buildReopenHistoryEntry } = await import(
+          "../../recruiter/helper/recruiterPlan.helper.js"
+        );
+        internship.reopenHistory = [
+          ...(Array.isArray(internship.reopenHistory) ? internship.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: internship,
+            newDeadline: nextDeadline,
+            deadlineField: "applicationDeadline",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      }
+
+      internship.status = INTERNSHIP_STATUS.PUBLISHED;
+      internship.isActive = true;
+      internship.publishedAt = internship.publishedAt || now;
+      internship.reopenedAt = now;
+      internship.rejectionReason = "";
+      internship.rejectedAt = null;
+      internship.rejectedBy = null;
+      internship.recheckReason = "";
+      internship.recheckedAt = null;
+      internship.recheckedBy = null;
+    } else if (isExpiredForRecruiter && newStatus !== INTERNSHIP_STATUS.CLOSED) {
       if (
         !internship.applicationDeadline ||
         Number.isNaN(new Date(internship.applicationDeadline).getTime()) ||

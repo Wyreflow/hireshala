@@ -69,6 +69,8 @@ const updateJobStatusSchema = z
     reason: optionalReasonSchema,
     rejectionReason: optionalReasonSchema,
     comment: optionalReasonSchema,
+    applicationEndDate: z.coerce.date().optional(),
+    deadline: z.coerce.date().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.status === JOB_STATUS.REJECTED) {

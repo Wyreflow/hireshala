@@ -256,6 +256,44 @@ const internshipSchema = new mongoose.Schema(
       default: null,
     },
 
+    paidVisibilityDays: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
+
+    paidExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
+    closedAt: {
+      type: Date,
+      default: null,
+    },
+
+    reopenedAt: {
+      type: Date,
+      default: null,
+    },
+
+    reopenHistory: {
+      type: [
+        new mongoose.Schema(
+          {
+            closedAt: { type: Date, default: null },
+            reopenedAt: { type: Date, required: true },
+            reopenedByRole: { type: String, enum: ["RECRUITER", "ADMIN"], required: true },
+            reopenedById: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+            previousDeadline: { type: Date, default: null },
+            newDeadline: { type: Date, default: null },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+
     contactEmail: {
       type: String,
       trim: true,

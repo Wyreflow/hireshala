@@ -466,15 +466,16 @@ export const getAdminInternshipById = async (internshipId) => {
 export const updateAdminInternshipStatus = async (
   internshipId,
   status,
-  { reason = "", adminUserId = null } = {},
+  { reason = "", adminUserId = null, extraFields = {} } = {},
 ) => {
   const updateData = {
     status,
+    ...extraFields,
   };
 
   // Admin publishes internship
   if (status === INTERNSHIP_STATUS.PUBLISHED) {
-    updateData.publishedAt = new Date();
+    updateData.publishedAt = extraFields.publishedAt || new Date();
     updateData.isActive = true;
     updateData.rejectionReason = "";
     updateData.rejectedAt = null;
