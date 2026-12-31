@@ -3,7 +3,6 @@ import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
 import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
-import LaunchpadStats from "./components/LaunchpadStats";
 import LaunchpadToolbar, { LaunchpadStatusTabs } from "./components/LaunchpadToolbar";
 import LaunchpadEnrollmentTable from "./components/LaunchpadEnrollmentTable";
 
@@ -68,23 +67,38 @@ export default function EnrollLaunchpadProgram() {
   const stats = useMemo(() => {
     const counts = {
       all: allStudents.length,
-      rejected: 0,
-      approved: 0,
-      paymentDue: 0,
-      paymentCompleted: 0,
+      registrationCompleted: 0,
+      paymentPending: 0,
+      onboardingPending: 0,
       onboarded: 0,
+      rejected: 0,
+      refunded: 0,
     };
 
     allStudents.forEach((s) => {
-      if (s.currentStatus === "Rejected") counts.rejected += 1;
-      else if (s.currentStatus === "Not Approved" || s.currentStatus === "Approved")
-        counts.approved += 1;
+      if (s.currentStatus === "Refunded") counts.refunded += 1;
       else if (
+        s.currentStatus === "Rejected / Refund Pending" ||
+        s.currentStatus === "Rejected"
+      )
+        counts.rejected += 1;
+      else if (
+        s.currentStatus === "Registration Completed" ||
+        s.currentStatus === "Not Approved" ||
+        s.currentStatus === "Approved"
+      )
+        counts.registrationCompleted += 1;
+      else if (
+        s.currentStatus === "Approved / Payment Pending" ||
         s.currentStatus === "Approved/Payment Due" ||
         s.currentStatus === "Payment Due"
       )
-        counts.paymentDue += 1;
-      else if (s.currentStatus === "Payment Completed") counts.paymentCompleted += 1;
+        counts.paymentPending += 1;
+      else if (
+        s.currentStatus === "Payment Completed / Onboarding Pending" ||
+        s.currentStatus === "Payment Completed"
+      )
+        counts.onboardingPending += 1;
       else if (s.currentStatus === "Onboarded") counts.onboarded += 1;
     });
 
@@ -148,13 +162,36 @@ export default function EnrollLaunchpadProgram() {
     // Status filter
     if (activeStatus !== "All") {
       list = list.filter((s) => {
-        if (activeStatus === "Not Approved") {
-          return s.currentStatus === "Not Approved" || s.currentStatus === "Approved";
-        }
-        if (activeStatus === "Approved/Payment Due") {
+        if (activeStatus === "Registration Completed" || activeStatus === "Not Approved") {
           return (
+            s.currentStatus === "Registration Completed" ||
+            s.currentStatus === "Not Approved" ||
+            s.currentStatus === "Approved"
+          );
+        }
+        if (
+          activeStatus === "Approved / Payment Pending" ||
+          activeStatus === "Approved/Payment Due"
+        ) {
+          return (
+            s.currentStatus === "Approved / Payment Pending" ||
             s.currentStatus === "Approved/Payment Due" ||
             s.currentStatus === "Payment Due"
+          );
+        }
+        if (
+          activeStatus === "Payment Completed / Onboarding Pending" ||
+          activeStatus === "Payment Completed"
+        ) {
+          return (
+            s.currentStatus === "Payment Completed / Onboarding Pending" ||
+            s.currentStatus === "Payment Completed"
+          );
+        }
+        if (activeStatus === "Rejected / Refund Pending" || activeStatus === "Rejected") {
+          return (
+            s.currentStatus === "Rejected / Refund Pending" ||
+            s.currentStatus === "Rejected"
           );
         }
         return s.currentStatus === activeStatus;
@@ -317,8 +354,12 @@ export default function EnrollLaunchpadProgram() {
       "Last Payment Date",
       "Last Payment Transaction ID",
       "Payment Mode",
+      "Coupon Code",
+      "Discount Amount",
       "Payment Complete Date",
       "Current Status",
+      "Rejection Reason",
+      "Refunded Date",
     ];
     const rows = filteredStudents.map((s, idx) => [
       idx + 1,
@@ -340,8 +381,12 @@ export default function EnrollLaunchpadProgram() {
       s.lastOfflinePayment ? formatDisplayDate(s.lastOfflinePayment.date) : "—",
       s.lastOfflinePayment?.reference || "—",
       s.latestPaymentMode || "Portal Online",
+      s.couponCode || "—",
+      s.discountAmount || 0,
       s.paymentCompleteDate || "—",
       s.currentStatus || "",
+      s.rejectionReason || "—",
+      s.refundedDate || "—",
     ]);
     exportToCsv("corporate-launchpad-enrollments", headers, rows);
     toast.success("Launchpad enrollments exported successfully");
@@ -358,14 +403,7 @@ export default function EnrollLaunchpadProgram() {
   return (
     <div className="w-full space-y-6 pb-12 animate-in fade-in duration-300">
       <div className={isModalOpen ? "hidden" : "space-y-6"}>
-        {/* 2. Top 6 Metric Stat Cards */}
-        <LaunchpadStats
-          stats={stats}
-          activeStatus={activeStatus}
-          onSelectStatus={handleSelectStatus}
-        />
-
-        {/* 3. Quick Status Pill Tabs Row (sitting on page background above table card) */}
+        {/* Quick Status Pill Tabs Row (sitting on page background above table card) */}
         <LaunchpadStatusTabs
           activeStatus={activeStatus}
           onSelectStatus={handleSelectStatus}

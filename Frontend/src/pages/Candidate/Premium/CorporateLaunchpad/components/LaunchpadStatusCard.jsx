@@ -275,9 +275,8 @@ function FeeSummary({ fees, currentProgramFee }) {
         </div>
 
         <span
-          className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-3 py-1 text-[11px] font-semibold ring-1 ring-inset sm:self-center ${
-            cleared ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-blue-50 text-[#0052CC] ring-blue-200"
-          }`}
+          className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-3 py-1 text-[11px] font-semibold ring-1 ring-inset sm:self-center ${cleared ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-blue-50 text-[#0052CC] ring-blue-200"
+            }`}
         >
           {cleared ? <BadgeCheck size={13} /> : <Hourglass size={13} />}
           {cleared ? "All dues cleared" : `${percent}% paid`}
@@ -291,6 +290,7 @@ export default function LaunchpadStatusCard({
   onRegisteredChange,
   initialInfo = null,
   compact = false,
+  onRefresh = null,
 }) {
   const { corporateLaunchpad } = useProgramPricing();
   const [fetchedInfo, setFetchedInfo] = useState(null);
@@ -327,6 +327,15 @@ export default function LaunchpadStatusCard({
 
   useEffect(() => {
     mounted.current = true;
+    // When the parent owns status polling (e.g. CorporateLaunchpad -> LaunchpadEnrollmentOverview),
+    // skip duplicate getCorporateLaunchpadStatus polling here.
+    if (onRefresh) {
+      return () => {
+        mounted.current = false;
+        clearTimeout(copyTimer.current);
+        clearTimeout(spinTimer.current);
+      };
+    }
 
     const run = () => {
       void fetchStatus().then((data) => {
@@ -357,7 +366,7 @@ export default function LaunchpadStatusCard({
       clearTimeout(copyTimer.current);
       clearTimeout(spinTimer.current);
     };
-  }, [fetchStatus, fetchJoinedReferral]);
+  }, [fetchStatus, fetchJoinedReferral, onRefresh]);
 
   // Let the page know, so it can hide the register buttons once the candidate has registered.
   const isRegistered = Boolean(info);
@@ -368,9 +377,13 @@ export default function LaunchpadStatusCard({
   const refresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
-    const [data, joined] = await Promise.all([fetchStatus(), fetchJoinedReferral()]);
-    if (mounted.current && data) setFetchedInfo(data);
-    if (mounted.current) setJoinedReferral(joined);
+    if (onRefresh) {
+      await onRefresh();
+    } else {
+      const [data, joined] = await Promise.all([fetchStatus(), fetchJoinedReferral()]);
+      if (mounted.current && data) setFetchedInfo(data);
+      if (mounted.current) setJoinedReferral(joined);
+    }
     // Keep the spinner visible for a moment so the click clearly did something.
     spinTimer.current = setTimeout(() => {
       if (mounted.current) setRefreshing(false);
@@ -414,192 +427,190 @@ export default function LaunchpadStatusCard({
 
   return (
     <>
-    <section
-      aria-label="Your Corporate Launchpad registration"
-      className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_6px_18px_-12px_rgba(15,23,42,0.2)] transition-shadow duration-300 hover:shadow-[0_14px_30px_-16px_rgba(15,23,42,0.3)]"
-    >
-      <style>{`
+      <section
+        aria-label="Your Corporate Launchpad registration"
+        className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_6px_18px_-12px_rgba(15,23,42,0.2)] transition-shadow duration-300 hover:shadow-[0_14px_30px_-16px_rgba(15,23,42,0.3)]"
+      >
+        <style>{`
         @keyframes launchpadLineX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
         @keyframes launchpadLineY { from { transform: scaleY(0); } to { transform: scaleY(1); } }
         @media (prefers-reduced-motion: reduce) { .launchpad-line { animation: none !important; } }
       `}</style>
 
-      <span className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${theme.edge}`} />
+        <span className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${theme.edge}`} />
 
-      <div className="flex flex-col gap-3 px-5 py-4 pl-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3.5">
-          <span
-            className={`mt-0.5 hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:flex ${theme.tile}`}
-          >
-            <StatusIcon size={19} strokeWidth={2.2} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold leading-snug tracking-tight text-slate-900">
-              <span className="sr-only">Your registration: </span>
-              {headline.title}
-            </h2>
-            <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{headline.text}</p>
-
-            {!compact && details.length > 0 && (
-              <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                {details.map((item) => (
-                  <Detail
-                    key={item.label}
-                    label={item.label}
-                    action={
-                      item.copy && (
-                        <button
-                          type="button"
-                          onClick={() => copyId(item.value)}
-                          aria-label={copied ? "Enrollment ID copied" : "Copy enrollment ID"}
-                          title={copied ? "Copied" : "Copy"}
-                          className={`inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md transition ${
-                            copied
-                              ? "bg-emerald-50 text-emerald-600"
-                              : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                          }`}
-                        >
-                          {copied ? <Check size={12} strokeWidth={3} /> : <Copy size={12} />}
-                        </button>
-                      )
-                    }
-                  >
-                    {item.value}
-                  </Detail>
-                ))}
-              </dl>
-            )}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-row items-center gap-2.5 sm:flex-col sm:items-end sm:gap-1.5">
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            {code === "REJECTED" && info.rejectionReason && (
-              <span
-                title={info.rejectionReason}
-                className="max-w-xs truncate rounded-full bg-rose-50/80 px-3 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200/80"
-              >
-                Reason: {info.rejectionReason}
-              </span>
-            )}
+        <div className="flex flex-col gap-3 px-5 py-4 pl-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3.5">
             <span
-              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold ring-1 ring-inset ${theme.badge}`}
+              className={`mt-0.5 hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:flex ${theme.tile}`}
             >
-              <span className={`h-2 w-2 rounded-full ${theme.dot}`} />
-              {info.status?.label}
+              <StatusIcon size={19} strokeWidth={2.2} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold leading-snug tracking-tight text-slate-900">
+                <span className="sr-only">Your registration: </span>
+                {headline.title}
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{headline.text}</p>
+
+              {!compact && details.length > 0 && (
+                <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {details.map((item) => (
+                    <Detail
+                      key={item.label}
+                      label={item.label}
+                      action={
+                        item.copy && (
+                          <button
+                            type="button"
+                            onClick={() => copyId(item.value)}
+                            aria-label={copied ? "Enrollment ID copied" : "Copy enrollment ID"}
+                            title={copied ? "Copied" : "Copy"}
+                            className={`inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md transition ${copied
+                                ? "bg-emerald-50 text-emerald-600"
+                                : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                              }`}
+                          >
+                            {copied ? <Check size={12} strokeWidth={3} /> : <Copy size={12} />}
+                          </button>
+                        )
+                      }
+                    >
+                      {item.value}
+                    </Detail>
+                  ))}
+                </dl>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-row items-center gap-2.5 sm:flex-col sm:items-end sm:gap-1.5">
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {code === "REJECTED" && info.rejectionReason && (
+                <span
+                  title={info.rejectionReason}
+                  className="max-w-xs truncate rounded-full bg-rose-50/80 px-3 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200/80"
+                >
+                  Reason: {info.rejectionReason}
+                </span>
+              )}
+              <span
+                className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold ring-1 ring-inset ${theme.badge}`}
+              >
+                <span className={`h-2 w-2 rounded-full ${theme.dot}`} />
+                {info.status?.label}
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+              {doneCount} of {steps.length} steps done
+              <button
+                type="button"
+                onClick={refresh}
+                disabled={refreshing}
+                aria-label="Refresh status"
+                title="Refresh status"
+                className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-default"
+              >
+                <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
+              </button>
             </span>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-            {doneCount} of {steps.length} steps done
-            <button
-              type="button"
-              onClick={refresh}
-              disabled={refreshing}
-              aria-label="Refresh status"
-              title="Refresh status"
-              className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-default"
-            >
-              <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
-            </button>
-          </span>
         </div>
-      </div>
 
-      <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4 pl-6">
-        {!compact && info.fees && (
-          <FeeSummary
-            fees={info.fees}
-            currentProgramFee={
-              info.currentProgramFee ??
-              resolveInternshipPriceDisplay(corporateLaunchpad).effectivePrice
-            }
-          />
-        )}
-        <ol className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr">
-          {steps.map((step, index) => {
-            const next = steps[index + 1];
-            const hintId = `launchpad-step-hint-${step.key}`;
+        <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4 pl-6">
+          {!compact && info.fees && (
+            <FeeSummary
+              fees={info.fees}
+              currentProgramFee={
+                info.currentProgramFee ??
+                resolveInternshipPriceDisplay(corporateLaunchpad).effectivePrice
+              }
+            />
+          )}
+          <ol className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr">
+            {steps.map((step, index) => {
+              const next = steps[index + 1];
+              const hintId = `launchpad-step-hint-${step.key}`;
 
-            return (
-              <li
-                key={step.key}
-                className="group relative flex gap-3.5 pb-5 last:pb-0 lg:flex-col lg:gap-2.5 lg:pb-0 lg:pr-4"
-              >
-                <button
-                  type="button"
-                  aria-label={step.label}
-                  aria-describedby={hintId}
-                  className="relative z-10 flex w-fit shrink-0 cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC]/50"
+              return (
+                <li
+                  key={step.key}
+                  className="group relative flex gap-3.5 pb-5 last:pb-0 lg:flex-col lg:gap-2.5 lg:pb-0 lg:pr-4"
                 >
-                  <StepNode step={step} />
-                </button>
-
-                {next && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="launchpad-line absolute left-4 top-9 bottom-0 w-[3px] -translate-x-1/2 rounded-full lg:hidden"
-                      style={{
-                        ...connectorStyle(step, next, true),
-                        transformOrigin: "top",
-                        animation: `launchpadLineY 500ms ease-out ${index * 160}ms both`,
-                      }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="launchpad-line absolute left-11 right-2 top-4 hidden h-[3px] -translate-y-1/2 rounded-full lg:block"
-                      style={{
-                        ...connectorStyle(step, next, false),
-                        transformOrigin: "left",
-                        animation: `launchpadLineX 600ms ease-out ${index * 160}ms both`,
-                      }}
-                    />
-                  </>
-                )}
-
-                <div className="min-w-0 pt-0.5 lg:pt-0">
-                  <p
-                    className={`text-xs font-semibold leading-snug ${
-                      step.state === "upcoming" ? "text-slate-400" : "text-slate-800"
-                    }`}
+                  <button
+                    type="button"
+                    aria-label={step.label}
+                    aria-describedby={hintId}
+                    className="relative z-10 flex w-fit shrink-0 cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC]/50"
                   >
-                    {step.label}
-                  </p>
-                  {stepAmount(step, info.fees) && (
-                    <p className="mt-0.5 text-[11px] font-semibold text-slate-700">
-                      {stepAmount(step, info.fees)}
+                    <StepNode step={step} />
+                  </button>
+
+                  {next && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="launchpad-line absolute left-4 top-9 bottom-0 w-[3px] -translate-x-1/2 rounded-full lg:hidden"
+                        style={{
+                          ...connectorStyle(step, next, true),
+                          transformOrigin: "top",
+                          animation: `launchpadLineY 500ms ease-out ${index * 160}ms both`,
+                        }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="launchpad-line absolute left-11 right-2 top-4 hidden h-[3px] -translate-y-1/2 rounded-full lg:block"
+                        style={{
+                          ...connectorStyle(step, next, false),
+                          transformOrigin: "left",
+                          animation: `launchpadLineX 600ms ease-out ${index * 160}ms both`,
+                        }}
+                      />
+                    </>
+                  )}
+
+                  <div className="min-w-0 pt-0.5 lg:pt-0">
+                    <p
+                      className={`text-xs font-semibold leading-snug ${step.state === "upcoming" ? "text-slate-400" : "text-slate-800"
+                        }`}
+                    >
+                      {step.label}
                     </p>
-                  )}
-                  {formatDate(step.date) ? (
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-500">{formatDate(step.date)}</p>
-                  ) : (
-                    step.state === "current" && (
-                      <p className={`mt-1 inline-block rounded-full px-2 py-px text-[10.5px] font-semibold ${theme.soft}`}>
-                        In progress
+                    {stepAmount(step, info.fees) && (
+                      <p className="mt-0.5 text-[11px] font-semibold text-slate-700">
+                        {stepAmount(step, info.fees)}
                       </p>
-                    )
-                  )}
-                </div>
+                    )}
+                    {formatDate(step.date) ? (
+                      <p className="mt-0.5 text-[11px] font-medium text-slate-500">{formatDate(step.date)}</p>
+                    ) : (
+                      step.state === "current" && (
+                        <p className={`mt-1 inline-block rounded-full px-2 py-px text-[10.5px] font-semibold ${theme.soft}`}>
+                          In progress
+                        </p>
+                      )
+                    )}
+                  </div>
 
-                <span
-                  id={hintId}
-                  role="tooltip"
-                  className="pointer-events-none absolute left-12 top-0 z-20 w-52 translate-y-1 rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium leading-snug text-white opacity-0 shadow-xl transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 lg:bottom-full lg:left-0 lg:top-auto lg:mb-2"
-                >
-                  {STEP_HINTS[step.key]}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-    </section>
+                  <span
+                    id={hintId}
+                    role="tooltip"
+                    className="pointer-events-none absolute left-12 top-0 z-20 w-52 translate-y-1 rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium leading-snug text-white opacity-0 shadow-xl transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 lg:bottom-full lg:left-0 lg:top-auto lg:mb-2"
+                  >
+                    {STEP_HINTS[step.key]}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </section>
 
-    {["COMPLETED", "ONBOARDED"].includes(code) && (
-      <div className="mt-5">
-        <StudentReferEarnCard programLabel="Corporate Launchpad" />
-      </div>
-    )}
+      {["COMPLETED", "ONBOARDED"].includes(code) && (
+        <div className="mt-5">
+          <StudentReferEarnCard programLabel="Corporate Launchpad" />
+        </div>
+      )}
     </>
   );
 }

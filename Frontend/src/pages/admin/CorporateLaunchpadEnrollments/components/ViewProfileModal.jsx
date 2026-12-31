@@ -30,15 +30,6 @@ const toDateInputValue = (value) => {
   return d.toISOString().slice(0, 10);
 };
 
-const STATUS_TO_BACKEND = {
-  "Not Approved": "PENDING",
-  Approved: "ONGOING",
-  "Approved/Payment Due": "ONGOING",
-  "Payment Completed": "COMPLETED",
-  Onboarded: "ONBOARDED",
-  Rejected: "REJECTED",
-};
-
 const PAYMENT_MODES = [
   "UPI / QR",
   "Bank Transfer / NEFT / IMPS",
@@ -111,10 +102,6 @@ export default function ViewProfileModal({
 
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [showRejectBox, setShowRejectBox] = useState(false);
-  const [showApprovalEditor, setShowApprovalEditor] = useState(false);
-  const [selectedApprovalStatus, setSelectedApprovalStatus] = useState(
-    student?.currentStatus || "Not Approved"
-  );
   const [rejectionReason, setRejectionReason] = useState(
     student?.rejectionReason || ""
   );
@@ -183,7 +170,7 @@ export default function ViewProfileModal({
 
   if (!isOpen || !student) return null;
 
-  const currentStatus = student.currentStatus || "Not Approved";
+  const currentStatus = student.currentStatus || "Registration Completed";
   const timeCycleDisplay = computeTimeCycleDisplay(student, currentStatus);
 
   const editingPayment = editingPaymentId
@@ -197,10 +184,15 @@ export default function ViewProfileModal({
 
   const isFormUnlocked =
     Boolean(editingPaymentId) ||
-    ((currentStatus === "Approved/Payment Due" || currentStatus === "Payment Due") &&
+    ((currentStatus === "Approved / Payment Pending" ||
+      currentStatus === "Approved/Payment Due" ||
+      currentStatus === "Payment Due") &&
       metrics.remainingDue > 0) ||
-    (currentStatus !== "Not Approved" &&
+    (currentStatus !== "Registration Completed" &&
+      currentStatus !== "Not Approved" &&
+      currentStatus !== "Rejected / Refund Pending" &&
       currentStatus !== "Rejected" &&
+      currentStatus !== "Refunded" &&
       metrics.remainingDue > 0);
 
   const resetPaymentForm = () => {
@@ -222,7 +214,6 @@ export default function ViewProfileModal({
       ...mapped,
       id: student.id || mapped.id,
     };
-    setSelectedApprovalStatus(updated.currentStatus);
     onUpdateStudent?.(updated);
     onRefresh?.();
     return updated;
@@ -250,7 +241,6 @@ export default function ViewProfileModal({
       const payload = res.data?.data || res.data;
       applyServerUpdate(payload);
       setShowRejectBox(false);
-      setShowApprovalEditor(false);
       setRejectionReason(reason || "");
 
       if (backendStatus === "ONGOING") {
@@ -258,11 +248,15 @@ export default function ViewProfileModal({
           `Approved ${student.name} (${student.uniqueId}). Offline payment entry is now enabled.`
         );
       } else if (backendStatus === "REJECTED") {
-        toast.success(`Enrollment ${student.uniqueId} marked as Rejected.`);
+        toast.success(`Enrollment ${student.uniqueId} marked as Rejected / Refund Pending.`);
+      } else if (backendStatus === "REFUND") {
+        toast.success(`Enrollment ${student.uniqueId} marked as Refunded.`);
       } else if (backendStatus === "ONBOARDED") {
         toast.success(`${student.name} (${student.uniqueId}) marked as Onboarded.`);
       } else if (backendStatus === "COMPLETED") {
-        toast.success(`${student.name} (${student.uniqueId}) marked as Payment Completed.`);
+        toast.success(
+          `${student.name} (${student.uniqueId}) marked as Payment Completed / Onboarding Pending.`
+        );
       } else {
         toast.success("Approval status updated successfully.");
       }
@@ -278,16 +272,6 @@ export default function ViewProfileModal({
       return;
     }
     void handleStatusTransition("REJECTED", trimmed);
-  };
-
-  const handleSaveApprovalEditor = (e) => {
-    e.preventDefault();
-    const backendStatus = STATUS_TO_BACKEND[selectedApprovalStatus] || "PENDING";
-    if (backendStatus === "REJECTED" && !rejectionReason.trim()) {
-      toast.error("Please enter a rejection reason first.");
-      return;
-    }
-    void handleStatusTransition(backendStatus, rejectionReason.trim());
   };
 
   const handleFillRemaining = () => {
@@ -572,14 +556,65 @@ export default function ViewProfileModal({
               {student.portalTxnId || student.uniqueId}
             </p>
           </div>
-          <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-              Approved Date
-            </p>
-            <p className="text-xs font-bold text-slate-900 mt-1">
-              {student.approvedDate || "—"}
-            </p>
-          </div>
+          {currentStatus !== "Registration Completed" &&
+            currentStatus !== "Not Approved" &&
+            student.approvedDate &&
+            student.approvedDate !== "—" && (
+              <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  Approved Date
+                </p>
+                <p className="text-xs font-bold text-slate-900 mt-1">
+                  {student.approvedDate}
+                </p>
+              </div>
+            )}
+          {(currentStatus === "Payment Completed / Onboarding Pending" ||
+            currentStatus === "Payment Completed" ||
+            currentStatus === "Onboarded") &&
+            student.paymentCompleteDate &&
+            student.paymentCompleteDate !== "—" && (
+              <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  Payment Complete Date
+                </p>
+                <p className="text-xs font-bold text-[#059669] mt-1">
+                  {student.paymentCompleteDate}
+                </p>
+              </div>
+            )}
+          {currentStatus === "Onboarded" && (
+            <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                Onboarded Date
+              </p>
+              <p className="text-xs font-bold text-[#1D4ED8] mt-1">
+                {student.onboardedDate || "—"}
+              </p>
+            </div>
+          )}
+          {(currentStatus === "Rejected / Refund Pending" ||
+            currentStatus === "Rejected" ||
+            currentStatus === "Refunded") && (
+            <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                Rejected Date
+              </p>
+              <p className="text-xs font-bold text-[#DC2626] mt-1">
+                {student.rejectedDate || "—"}
+              </p>
+            </div>
+          )}
+          {currentStatus === "Refunded" && (
+            <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                Refunded Date
+              </p>
+              <p className="text-xs font-bold text-[#7E22CE] mt-1">
+                {student.refundedDate || "—"}
+              </p>
+            </div>
+          )}
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
               Time Cycle
@@ -591,110 +626,33 @@ export default function ViewProfileModal({
               {timeCycleDisplay.label}
             </p>
           </div>
+          <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+              Coupon &amp; Discount
+            </p>
+            {student.couponCode || student.discountAmount > 0 ? (
+              <p className="text-xs font-bold text-[#059669] mt-1">
+                {student.couponCode ? (
+                  <span className="font-mono text-[#1D4ED8] mr-1.5">
+                    {student.couponCode}
+                  </span>
+                ) : null}
+                {student.discountAmount > 0
+                  ? `${formatINR(student.discountAmount)} off`
+                  : ""}
+              </p>
+            ) : (
+              <p className="text-xs font-semibold text-slate-400 mt-1">—</p>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* Section 2: Approval & Lifecycle Action Bar */}
+      {/* Section 2: Enrollment Actions */}
       <section className="bg-white border border-[#E5E7EB] rounded-[12px] p-5 shadow-2xs space-y-3.5">
-        <div className="border-b border-slate-100 pb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Approval &amp; Lifecycle Action Bar
-            </h3>
-            <p className="text-xs text-slate-500">
-              {student.isSnapshotTimeCycle
-                ? "Approve student registration to enable offline installment recording (Time Cycle runs from the Registration Start Date)"
-                : "Approve student registration to start the legacy Time Cycle and enable offline installment recording"}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={isUpdatingStatus}
-            onClick={() => {
-              setSelectedApprovalStatus(currentStatus);
-              setRejectionReason(student.rejectionReason || "");
-              setShowApprovalEditor((prev) => !prev);
-              setShowRejectBox(false);
-            }}
-            className="px-3.5 py-1.5 rounded-lg border border-blue-200 bg-[#EFF6FF] hover:bg-blue-100 text-[#1D4ED8] text-xs font-bold transition cursor-pointer"
-          >
-            {showApprovalEditor ? "Close Status Editor" : "Update Approval Status"}
-          </button>
-        </div>
 
-        {showApprovalEditor && (
-          <form
-            onSubmit={handleSaveApprovalEditor}
-            className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-4 space-y-3"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-              <div className="lg:col-span-4">
-                <label
-                  htmlFor="approvalStatusSelect"
-                  className="block text-[11px] font-bold text-slate-700 mb-1"
-                >
-                  Approval Status
-                </label>
-                <select
-                  id="approvalStatusSelect"
-                  value={selectedApprovalStatus}
-                  onChange={(e) => setSelectedApprovalStatus(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-[#2563EB]"
-                >
-                  <option value="Not Approved">Not Approved</option>
-                  <option value="Approved/Payment Due">Approved/Payment Due</option>
-                  <option value="Payment Completed">Payment Completed</option>
-                  <option value="Onboarded">Onboarded</option>
-                  <option value="Rejected">Rejected</option>
-                </select>
-              </div>
-
-              {selectedApprovalStatus === "Rejected" && (
-                <div className="lg:col-span-5">
-                  <label
-                    htmlFor="approvalEditorRejectReason"
-                    className="block text-[11px] font-bold text-slate-700 mb-1"
-                  >
-                    Rejection Reason <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="approvalEditorRejectReason"
-                    value={rejectionReason}
-                    onChange={(e) => setRejectionReason(e.target.value)}
-                    placeholder="Enter reason for rejection..."
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              )}
-
-              <div
-                className={`flex items-center gap-2 ${
-                  selectedApprovalStatus === "Rejected"
-                    ? "lg:col-span-3 justify-end"
-                    : "lg:col-span-8 justify-end"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setShowApprovalEditor(false)}
-                  className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdatingStatus}
-                  className="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1e40af] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-                >
-                  {isUpdatingStatus ? "Saving..." : "Save Status"}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-
-        {currentStatus === "Not Approved" && (
+        {(currentStatus === "Registration Completed" ||
+          currentStatus === "Not Approved") && (
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="text-xs text-slate-600 space-y-1">
               <p className="font-bold text-slate-900">Awaiting Admin Approval</p>
@@ -702,12 +660,12 @@ export default function ViewProfileModal({
                 {student.isSnapshotTimeCycle ? (
                   <>
                     Approving sets Approved Date to today, moves status to{" "}
-                    <strong className="text-[#EA580C]">Approved/Payment Due</strong>, and unlocks offline payment entry below. Time Cycle continues from the saved Registration Start Date.
+                    <strong className="text-[#EA580C]">Approved / Payment Pending</strong>, and unlocks offline payment entry below. Time Cycle continues from the saved Registration Start Date.
                   </>
                 ) : (
                   <>
                     Approving sets Approved Date to today, starts the legacy Time Cycle, moves status to{" "}
-                    <strong className="text-[#EA580C]">Approved/Payment Due</strong>, and unlocks offline payment entry below.
+                    <strong className="text-[#EA580C]">Approved / Payment Pending</strong>, and unlocks offline payment entry below.
                   </>
                 )}
               </p>
@@ -716,24 +674,26 @@ export default function ViewProfileModal({
               <button
                 type="button"
                 disabled={isUpdatingStatus}
-                onClick={() => setPendingStatusTransition("ONGOING")}
-                className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
-              >
-                {isUpdatingStatus ? "Updating..." : "Approve Enrollment"}
-              </button>
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
                 onClick={() => setShowRejectBox((prev) => !prev)}
                 className="px-4 py-2 rounded-lg bg-[#FEF2F2] hover:bg-rose-100 disabled:opacity-50 border border-rose-200 text-[#DC2626] text-xs font-bold transition cursor-pointer"
               >
                 Reject Enrollment
               </button>
+              <button
+                type="button"
+                disabled={isUpdatingStatus}
+                onClick={() => setPendingStatusTransition("ONGOING")}
+                className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+              >
+                {isUpdatingStatus ? "Updating..." : "Approve Enrollment"}
+              </button>
             </div>
           </div>
         )}
 
-        {(currentStatus === "Approved/Payment Due" || currentStatus === "Payment Due") && (
+        {(currentStatus === "Approved / Payment Pending" ||
+          currentStatus === "Approved/Payment Due" ||
+          currentStatus === "Payment Due") && (
           <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FFF7ED] border border-orange-200 rounded-lg px-4 py-2.5 text-xs">
             <div className="text-orange-950">
               <span className="font-bold">
@@ -799,7 +759,8 @@ export default function ViewProfileModal({
           </div>
         )}
 
-        {currentStatus === "Payment Completed" && (
+        {(currentStatus === "Payment Completed / Onboarding Pending" ||
+          currentStatus === "Payment Completed") && (
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="text-xs text-slate-600">
               <p className="font-bold text-[#059669]">
@@ -827,13 +788,41 @@ export default function ViewProfileModal({
           </div>
         )}
 
-        {currentStatus === "Rejected" && (
-          <div className="bg-[#FEF2F2] border border-rose-200 rounded-lg px-4 py-2.5 text-xs text-[#DC2626] space-y-1">
-            <p className="font-bold">Enrollment Rejected</p>
-            <p>
-              <span className="font-semibold">Reason:</span>{" "}
-              {student.rejectionReason || "Not specified"}
+        {(currentStatus === "Rejected / Refund Pending" ||
+          currentStatus === "Rejected") && (
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-[#FEF2F2] border border-rose-200 rounded-lg px-4 py-2.5 text-xs text-[#DC2626]">
+            <div className="space-y-1">
+              <p className="font-bold">Enrollment Rejected · Refund Pending</p>
+              <p>
+                <span className="font-semibold">Reason:</span>{" "}
+                {student.rejectionReason || "Not specified"}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isUpdatingStatus}
+              onClick={() => setPendingStatusTransition("REFUND")}
+              className="px-4 py-2 rounded-lg bg-[#7E22CE] hover:bg-purple-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+            >
+              {isUpdatingStatus ? "Updating..." : "Mark as Refunded"}
+            </button>
+          </div>
+        )}
+
+        {currentStatus === "Refunded" && (
+          <div className="bg-[#F3E8FF] border border-purple-200 rounded-lg px-4 py-2.5 text-xs text-[#7E22CE] space-y-1">
+            <p className="font-bold">
+              Enrollment Refunded
+              {student.refundedDate && student.refundedDate !== "—"
+                ? ` · ${student.refundedDate}`
+                : ""}
             </p>
+            {student.rejectionReason && (
+              <p>
+                <span className="font-semibold">Reason:</span>{" "}
+                {student.rejectionReason}
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -997,10 +986,14 @@ export default function ViewProfileModal({
 
           {!isFormUnlocked && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 text-xs font-medium text-amber-900">
-              {currentStatus === "Not Approved"
-                ? 'Student is currently Not Approved. Click "Approve Enrollment" above to unlock offline payment recording.'
-                : currentStatus === "Rejected"
-                ? "This enrollment is Rejected. Offline payment recording is disabled."
+              {currentStatus === "Registration Completed" ||
+              currentStatus === "Not Approved"
+                ? 'Registration is completed and awaiting approval. Click "Approve Enrollment" above to unlock offline payment recording.'
+                : currentStatus === "Rejected / Refund Pending" ||
+                  currentStatus === "Rejected"
+                ? "This enrollment is Rejected / Refund Pending. Offline payment recording is disabled."
+                : currentStatus === "Refunded"
+                ? "This enrollment is Refunded. Offline payment recording is disabled."
                 : `Full fee of ${formatINR(metrics.totalFee)} has been completed${
                     student.paymentCompleteDate && student.paymentCompleteDate !== "—"
                       ? ` on ${student.paymentCompleteDate}`
@@ -1335,15 +1328,23 @@ export default function ViewProfileModal({
         title={
           pendingStatusTransition === "ONGOING"
             ? "Approve Enrollment"
-            : "Mark Candidate as Onboarded"
+            : pendingStatusTransition === "REFUND"
+              ? "Mark Enrollment as Refunded"
+              : "Mark Candidate as Onboarded"
         }
         message={
           pendingStatusTransition === "ONGOING"
             ? "Are you sure you want to approve this Corporate Launchpad enrollment?"
-            : "Are you sure you want to mark this candidate as Onboarded?"
+            : pendingStatusTransition === "REFUND"
+              ? "Are you sure you want to mark this rejected enrollment as Refunded?"
+              : "Are you sure you want to mark this candidate as Onboarded?"
         }
         confirmLabel={
-          pendingStatusTransition === "ONGOING" ? "Approve Enrollment" : "Mark as Onboarded"
+          pendingStatusTransition === "ONGOING"
+            ? "Approve Enrollment"
+            : pendingStatusTransition === "REFUND"
+              ? "Mark as Refunded"
+              : "Mark as Onboarded"
         }
       />
     </div>

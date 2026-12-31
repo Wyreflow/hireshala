@@ -107,7 +107,10 @@ const computeLegacyTimeCycleDisplay = (
   currentStatus,
   referenceDate = new Date()
 ) => {
-  if (currentStatus === "Payment Completed") {
+  if (
+    currentStatus === "Payment Completed" ||
+    currentStatus === "Payment Completed / Onboarding Pending"
+  ) {
     return { label: "Completed", style: TIME_CYCLE_STYLES.COMPLETED };
   }
   if (currentStatus === "Onboarded") {
@@ -115,7 +118,11 @@ const computeLegacyTimeCycleDisplay = (
   }
   if (
     currentStatus === "Rejected" ||
-    (currentStatus !== "Approved/Payment Due" && currentStatus !== "Payment Due")
+    currentStatus === "Rejected / Refund Pending" ||
+    currentStatus === "Refunded" ||
+    (currentStatus !== "Approved/Payment Due" &&
+      currentStatus !== "Approved / Payment Pending" &&
+      currentStatus !== "Payment Due")
   ) {
     return { label: "—", style: TIME_CYCLE_STYLES.NEUTRAL };
   }
@@ -144,7 +151,11 @@ const computeSnapshotTimeCycleDisplay = (
   referenceDate = new Date()
 ) => {
   const status = currentStatus ?? student.currentStatus;
-  if (status === "Rejected") {
+  if (
+    status === "Rejected" ||
+    status === "Rejected / Refund Pending" ||
+    status === "Refunded"
+  ) {
     return { label: "—", style: TIME_CYCLE_STYLES.NEUTRAL };
   }
   if (status === "Onboarded") {
@@ -231,17 +242,19 @@ export const mapBackendToStudent = (item, idx = 0) => {
 
   const rawStatus = String(item.status || "PENDING").toUpperCase();
   const reviewStatus = item.application?.reviewStatus;
-  let currentStatus = "Not Approved";
-  if (rawStatus === "REJECTED" || (rawStatus === "PENDING" && reviewStatus === "REJECTED")) {
-    currentStatus = "Rejected";
+  let currentStatus = "Registration Completed";
+  if (rawStatus === "REFUND") {
+    currentStatus = "Refunded";
+  } else if (rawStatus === "REJECTED" || (rawStatus === "PENDING" && reviewStatus === "REJECTED")) {
+    currentStatus = "Rejected / Refund Pending";
   } else if (rawStatus === "ONBOARDED") {
     currentStatus = "Onboarded";
   } else if (rawStatus === "COMPLETED") {
-    currentStatus = "Payment Completed";
+    currentStatus = "Payment Completed / Onboarding Pending";
   } else if (rawStatus === "ONGOING" || rawStatus === "PAYMENT_DUE") {
-    currentStatus = "Approved/Payment Due";
+    currentStatus = "Approved / Payment Pending";
   } else if (rawStatus === "PENDING") {
-    currentStatus = "Not Approved";
+    currentStatus = "Registration Completed";
   }
 
   const createdAt = item.createdAt ? new Date(item.createdAt) : new Date();
@@ -316,7 +329,9 @@ export const mapBackendToStudent = (item, idx = 0) => {
       ? Number(item.totalPaid)
       : normalizedPayments.length > 0
       ? computedSum
-      : currentStatus === "Payment Completed" || currentStatus === "Onboarded"
+      : currentStatus === "Payment Completed" ||
+        currentStatus === "Payment Completed / Onboarding Pending" ||
+        currentStatus === "Onboarded"
       ? totalFee
       : portalPaid;
 
@@ -367,6 +382,10 @@ export const mapBackendToStudent = (item, idx = 0) => {
     item.application?.careerPreferences?.availabilityToJoin ||
     "—";
 
+  const portalPayment = Array.isArray(item.portalPayments) ? item.portalPayments[0] : null;
+  const couponCode = item.couponCode || portalPayment?.couponCode || "";
+  const discountAmount = Number(item.discountAmount ?? portalPayment?.discountAmount ?? 0) || 0;
+
   return {
     id: item._id || item.enrollmentId || idx + 1,
     sNo: idx + 1,
@@ -396,6 +415,11 @@ export const mapBackendToStudent = (item, idx = 0) => {
     registrationDateIso: effectiveRegistrationDate.toISOString().slice(0, 10),
     approvedDate: formatDisplayDate(item.startDate),
     paymentCompleteDate: formatDisplayDate(item.completedAt),
+    onboardedDate: formatDisplayDate(item.onboardedAt),
+    rejectedDate: formatDisplayDate(item.rejectedAt),
+    refundedDate: formatDisplayDate(item.refundedAt),
+    couponCode,
+    discountAmount,
     deploymentCommitmentDays: isSnapshotTimeCycle ? commitmentDays : null,
     registrationStartDate: isSnapshotTimeCycle
       ? validRegStartDate.toISOString()

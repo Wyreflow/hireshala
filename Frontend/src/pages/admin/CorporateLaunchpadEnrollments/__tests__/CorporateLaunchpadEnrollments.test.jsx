@@ -17,21 +17,14 @@ vi.mock("../../../../components/admin/common", () => ({
   ExportButton: ({ onClick, label }) => <button type="button" onClick={onClick}>{label}</button>,
 }));
 
-vi.mock("../components/LaunchpadStats", () => ({
-  default: ({ stats, onSelectStatus }) => (
-    <div>
-      <span>{stats.all} Total Cards</span>
-      <button type="button" onClick={() => onSelectStatus("Onboarded")}>Stat Onboarded</button>
-    </div>
-  ),
-}));
-
 vi.mock("../components/LaunchpadToolbar", () => ({
-  LaunchpadStatusTabs: ({ onSelectStatus }) => (
+  LaunchpadStatusTabs: ({ stats, onSelectStatus }) => (
     <div>
+      <span>{stats.all} Total Tabs</span>
       <button type="button" onClick={() => onSelectStatus("Rejected")}>Tab Rejected</button>
       <button type="button" onClick={() => onSelectStatus("Not Approved")}>Tab Not Approved</button>
       <button type="button" onClick={() => onSelectStatus("Approved/Payment Due")}>Tab Payment Due</button>
+      <button type="button" onClick={() => onSelectStatus("Onboarded")}>Tab Onboarded</button>
     </div>
   ),
   default: ({
@@ -178,7 +171,7 @@ describe("CorporateLaunchpadEnrollments component", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Aarav Sharma/)).toBeInTheDocument();
-      expect(screen.getByText("5 Total Cards")).toBeInTheDocument();
+      expect(screen.getByText("5 Total Tabs")).toBeInTheDocument();
     });
   });
 
@@ -211,7 +204,7 @@ describe("CorporateLaunchpadEnrollments component", () => {
     render(<EnrollLaunchpadProgram />);
 
     await waitFor(() => {
-      expect(screen.getByText("0 Total Cards")).toBeInTheDocument();
+      expect(screen.getByText("0 Total Tabs")).toBeInTheDocument();
     });
   });
 
@@ -228,7 +221,7 @@ describe("CorporateLaunchpadEnrollments component", () => {
     fireEvent.click(screen.getByText("Tab Rejected"));
     fireEvent.click(screen.getByText("Tab Not Approved"));
     fireEvent.click(screen.getByText("Tab Payment Due"));
-    fireEvent.click(screen.getByText("Stat Onboarded"));
+    fireEvent.click(screen.getByText("Tab Onboarded"));
 
     // Test Search
     const searchInput = screen.getByLabelText("search");

@@ -185,7 +185,6 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     expect(screen.getAllByText(/AI & Machine Learning/).length).toBeGreaterThan(0);
     expect(screen.getByText("Within 15 Days")).toBeInTheDocument();
     expect(screen.queryByText("Preferred Career Domain")).not.toBeInTheDocument();
-    expect(screen.getByText("Approval & Lifecycle Action Bar")).toBeInTheDocument();
     expect(screen.getByText("Fee Summary & Record Offline Payment")).toBeInTheDocument();
     expect(screen.getByText("Last Payment & Date")).toBeInTheDocument();
     expect(screen.getAllByText("Payment Mode").length).toBeGreaterThanOrEqual(2);
@@ -283,21 +282,7 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
       />
     );
 
-    // 1. Update Approval Status
-    fireEvent.click(screen.getByRole("button", { name: "Update Approval Status" }));
-    fireEvent.change(screen.getByLabelText("Approval Status"), {
-      target: { value: "Onboarded" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save Status" }));
-
-    await waitFor(() => {
-      expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith(
-        "LPE-2026-0005",
-        { status: "ONBOARDED" }
-      );
-    });
-
-    // 2. Edit Payment
+    // Edit Payment
     fireEvent.click(screen.getByRole("button", { name: "Edit payment" }));
     expect(screen.getByText("Edit Offline Payment")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Amount Received/i), {
@@ -370,10 +355,10 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     fireEvent.click(screen.getAllByText("Onboarded")[0]);
-    fireEvent.click(screen.getAllByText("Rejected")[1]);
+    fireEvent.click(screen.getAllByText("Rejected / Refund Pending")[1]);
     fireEvent.click(screen.getByTitle("Clear search"));
     fireEvent.click(screen.getByText("All Statuses"));
-    fireEvent.click(screen.getAllByText("Payment Completed")[1]);
+    fireEvent.click(screen.getAllByText("Payment Completed / Onboarding Pending")[1]);
     fireEvent.click(screen.getByText("All Roles"));
     fireEvent.click(screen.getByText("Data Analyst"));
     fireEvent.click(screen.getByText("Clear Filters"));
@@ -640,7 +625,6 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
       />
     );
     expect(screen.getByText("20 days left")).toBeInTheDocument();
-    expect(screen.getByText(/Time Cycle runs from the Registration Start Date/i)).toBeInTheDocument();
     expect(screen.getByText(/Time Cycle continues from the saved Registration Start Date/i)).toBeInTheDocument();
     expect(screen.queryByText(/60-day/i)).not.toBeInTheDocument();
 
@@ -656,7 +640,6 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
         onRefresh={vi.fn()}
       />
     );
-    expect(screen.getByText(/start the legacy Time Cycle/i)).toBeInTheDocument();
     expect(screen.getByText(/starts the legacy Time Cycle/i)).toBeInTheDocument();
     expect(screen.queryByText(/Time Cycle runs from the Registration Start Date/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/60-day/i)).not.toBeInTheDocument();
