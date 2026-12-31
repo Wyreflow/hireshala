@@ -265,7 +265,7 @@ test("sub-admin update payload accepts a status-only hold or activate request", 
 test("sub-admin authorization rejects inactive and expired accounts", () => {
   assert.throws(
     () => assertSubAdminAccessState({ isActive: false, permissions: [] }),
-    { statusCode: 403, message: "Sub-admin account is disabled" },
+    { statusCode: 403, message: "Sub-admin account is inactive" },
   );
   assert.throws(
     () => assertSubAdminAccessState({ isActive: true, expiryDate: new Date("2020-01-01"), permissions: [] }),

@@ -98,7 +98,10 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
     }
     throw new ApiError(
       403,
-      accessMessage || "Account is disabled",
+      accessMessage ||
+        (user.role === ROLES.SUB_ADMIN
+          ? "Account is inactive"
+          : "Account is disabled"),
       "ACCOUNT_DISABLED"
     );
   }
