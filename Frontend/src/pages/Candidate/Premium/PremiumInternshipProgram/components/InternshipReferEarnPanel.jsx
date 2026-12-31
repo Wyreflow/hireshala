@@ -57,7 +57,6 @@ export default function InternshipReferEarnPanel({
         await navigator.clipboard.writeText(code);
       }
       setCopiedCode(true);
-      toast.success("Referral code copied!");
       scheduleTimeout(() => setCopiedCode(false), 2000);
     } catch {
       toast.error("Could not copy referral code.");

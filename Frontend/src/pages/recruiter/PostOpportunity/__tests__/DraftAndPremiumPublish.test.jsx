@@ -453,6 +453,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Number of Openings/i), {
       target: { value: "2" },
     });
+    fireEvent.change(screen.getByLabelText(/Experience Level/i), {
+      target: { value: "1-2 Years" },
+    });
     fireEvent.change(screen.getByLabelText(/Minimum CTC/i), {
       target: { value: "800000" },
     });

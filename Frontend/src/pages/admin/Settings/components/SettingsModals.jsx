@@ -271,12 +271,10 @@ export const SendTestMailModal = ({
     const emailRegex = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
     if (!email || !email.trim()) {
       setError("Email address is required.");
-      toast.error("Please enter an email address.");
       return;
     }
     if (!emailRegex.test(email.trim())) {
       setError("Please enter a valid email address.");
-      toast.error("Please enter a valid email address.");
       return;
     }
     setError("");

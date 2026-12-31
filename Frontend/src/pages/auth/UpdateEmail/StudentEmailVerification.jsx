@@ -50,10 +50,6 @@ export default function StudentEmailVerification() {
         "Email update failed"
       );
     }
-    // toast.success("Email updated successfully!");
-
-    // navigate("/student/settings");
-
     toast.success("Email updated successfully! Please log in with your new email.");
     clearAuthStorage();
     navigate("/student-login");

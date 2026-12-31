@@ -1,7 +1,6 @@
 
 import { useState } from "react";
 import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
-import toast from "react-hot-toast";
 import CompanyLogo from "../../../features/internships/components/CompanyLogo";
 import Modal from "./Modal";
 import { Check, Copy } from "lucide-react";
@@ -105,20 +104,6 @@ export default function ShareApplyModal({
       .then(() => {
         setCopied(true);
         scheduleTimeout(() => setCopied(false), 2500);
-        toast.success("Opportunity link copied to clipboard", {
-          duration: 3000,
-          style: {
-            background: "#0046BD",
-            color: "#fff",
-            borderRadius: "12px",
-            fontWeight: "bold",
-            fontSize: "14px",
-          },
-          iconTheme: {
-            primary: "#fff",
-            secondary: "#0046BD",
-          },
-        });
       })
       .catch((err) => {
         console.error("Failed to copy URL: ", err);

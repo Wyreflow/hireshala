@@ -78,7 +78,6 @@ export default function StudentReferEarnCard({
     try {
       await navigator.clipboard.writeText(account.code);
       setCopiedCode(true);
-      toast.success("Referral code copied!");
       setTimeout(() => setCopiedCode(false), 2000);
     } catch {
       toast.error("Could not copy referral code.");

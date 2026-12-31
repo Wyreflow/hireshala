@@ -140,7 +140,6 @@ export default function StudentReferEarnModal({
     try {
       await navigator.clipboard.writeText(account.code);
       setCopied(true);
-      toast.success("Referral code copied!");
       setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error("Could not copy referral code.");

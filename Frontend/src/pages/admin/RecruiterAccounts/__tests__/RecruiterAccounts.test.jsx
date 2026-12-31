@@ -257,7 +257,7 @@ describe('RecruiterAccounts page', () => {
 
     fireEvent.click(screen.getByText('unsupported'));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('"Blacklist" is not supported yet'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Invalid recruiter status selected.'));
     expect(updateAdminRecruiterStatus).not.toHaveBeenCalled();
   });
 

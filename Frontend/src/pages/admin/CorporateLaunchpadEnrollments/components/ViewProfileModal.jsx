@@ -445,7 +445,6 @@ export default function ViewProfileModal({
       if (!res?.success) {
         const errMsg = res?.message || "Failed to save payment record.";
         setFormError(errMsg);
-        toast.error(errMsg);
         return;
       }
 

@@ -50,7 +50,11 @@ async function recruiterLogin({ email, password, portalType = "recruiter" }) {
     let recruiterProfileCompleted = false;
     let companyProfileCompleted = true;
     let isManagedRecruiter = false;
-    const response = await loginWithCredentials({ email, password });
+    const response = await loginWithCredentials({
+      email,
+      password,
+      portal: portalType === "managed" ? "admin" : "recruiter",
+    });
 
     if (response.data?.data?.accessToken) {
       const token = response.data.data.accessToken;
