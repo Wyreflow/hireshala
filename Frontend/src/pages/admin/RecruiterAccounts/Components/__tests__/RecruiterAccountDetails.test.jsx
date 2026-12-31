@@ -193,6 +193,22 @@ describe('RecruiterAccountDetails - real data', () => {
     expect(screen.getByText('Organization details submitted')).toBeInTheDocument();
     unmount();
 
+    const { unmount: unmountIncomplete } = renderPage(
+      emptyRecruiter({
+        name: 'Ronit Patel',
+        firstName: 'Ronit',
+        lastName: 'Patel',
+        email: '58patelronit@gmail.com',
+        personalEmail: '58patelronit@gmail.com',
+        company: 'Amazon',
+        officialEmail: '58patelronit@gmail.com',
+        workLocation: 'Global',
+      })
+    );
+    expect(screen.getByText('Personal details missing')).toBeInTheDocument();
+    expect(screen.getByText('Organization details missing')).toBeInTheDocument();
+    unmountIncomplete();
+
     renderPage(emptyRecruiter({ name: '' }));
     expect(screen.getByText('Personal details missing')).toBeInTheDocument();
     expect(screen.getByText('Organization details missing')).toBeInTheDocument();
@@ -426,6 +442,33 @@ describe('RecruiterAccountDetails - admin actions', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Reject' })[1]);
     confirmWith('Yes, Reject Account', { reason: 'Logo missing' });
     expect(onUpdateStatus).toHaveBeenLastCalledWith('rec1', 'Rejected', undefined, 'Logo missing');
+  });
+
+  it('disables Approve buttons when recruiter or company details are incomplete', () => {
+    const { onUpdateStatus } = setup(
+      emptyRecruiter({
+        name: 'Ronit Patel',
+        firstName: 'Ronit',
+        lastName: 'Patel',
+        email: '58patelronit@gmail.com',
+        personalEmail: '58patelronit@gmail.com',
+        company: 'Amazon',
+        officialEmail: '58patelronit@gmail.com',
+      })
+    );
+
+    const approveAndVerifyBtn = screen.getByRole('button', { name: 'Approve & Verify' });
+    const cardApproveBtn = screen.getByRole('button', { name: 'Approve' });
+    expect(approveAndVerifyBtn).toBeDisabled();
+    expect(cardApproveBtn).toBeDisabled();
+    expect(
+      screen.getByText('Complete both Recruiter Information and Company Information before approving.')
+    ).toBeInTheDocument();
+
+    fireEvent.click(approveAndVerifyBtn);
+    fireEvent.click(cardApproveBtn);
+    expect(onUpdateStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Yes, Approve/i })).not.toBeInTheDocument();
   });
 
   it('does not fail when the page was not given the action handlers', async () => {

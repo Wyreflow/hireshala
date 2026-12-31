@@ -50,6 +50,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
     setValue,
     setError,
     clearErrors,
+    trigger,
     control,
     getValues,
     formState: { errors, isSubmitting, dirtyFields },
@@ -59,6 +60,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   const [showIdNumber, setShowIdNumber] = useState(false);
   const [initialIdNumber, setInitialIdNumber] = useState("");
   const [accountStatus, setAccountStatus] = useState("");
+  const [isProfileLocked, setIsProfileLocked] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [accountLoginEmail, setAccountLoginEmail] = useState(() =>
     tokenStorage.getRecruiterLoginEmail()
@@ -77,7 +79,20 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
 
         if (response.data?.data) {
           const apiData = response.data.data;
-          setAccountStatus(String(apiData.accountStatus || "").toLowerCase());
+          const normalizedStatus = String(apiData.accountStatus || "").toLowerCase();
+          const isManagedHr = Boolean(
+            apiData.isManagedHiringHr ||
+              apiData.isAdminManaged ||
+              apiData.managedHiringHrId
+          );
+          setAccountStatus(normalizedStatus);
+          setIsProfileLocked(
+            Boolean(
+              !isManagedPortal &&
+                !isManagedHr &&
+                (apiData.isProfileLocked || normalizedStatus === "approved")
+            )
+          );
           setRejectionReason(String(apiData.rejectionReason || "").trim());
           const resolvedCompanyEmail =
             apiData.email ||
@@ -122,7 +137,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
     };
 
     void loadRecruiterData();
-  }, [setValue]);
+  }, [setValue, isManagedPortal]);
 
   const handleNameInput = useCallback(
     (event, fieldName, fieldLabel) => {
@@ -145,6 +160,10 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   }, []);
 
   const onSubmit = async (data) => {
+    if (isProfileLocked) {
+      onSubmitSuccess?.({ accountStatus });
+      return;
+    }
     setIsApiSubmitting(true);
     try {
       const preparedIdNumber = isManagedPortal
@@ -243,6 +262,16 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
       {/* Blue progress bar accent */}
       <div className="h-[3px] w-64 sm:w-80 bg-[#155EEF] rounded-full mt-3.5 mb-7" />
 
+      {isProfileLocked && (
+        <div
+          role="status"
+          className="mb-6 rounded-lg border border-[#FEDF89] bg-[#FFFAEB] px-4 py-3 text-sm text-[#93370D]"
+        >
+          Your recruiter profile is locked after admin approval and can&apos;t be
+          changed here. Contact the HireShala admin if something needs to be updated.
+        </div>
+      )}
+
       {accountStatus === "rejected" && (
         <div className="mb-6 rounded-xl border border-red-200 bg-red-50/70 p-4 text-xs sm:text-sm text-red-800">
           <p className="font-semibold text-red-900">Profile Rejected — Update &amp; Resubmit</p>
@@ -254,6 +283,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         </div>
       )}
 
+      <fieldset disabled={isProfileLocked} className="m-0 min-w-0 border-0 p-0">
       {/* ================= SECTION 01: PERSONAL INFORMATION ================= */}
       <div>
         {/* Section Header */}
@@ -700,6 +730,8 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         </div>
       )}
 
+      </fieldset>
+
       {/* ================= FOOTER / ACTION ================= */}
       <div className="mt-8 pt-6 border-t border-[#F1F5F9] flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-xs text-[#64748B] text-center sm:text-left">
@@ -707,7 +739,8 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         </p>
 
         <button
-          type="submit"
+          type={isProfileLocked ? "button" : "submit"}
+          onClick={isProfileLocked ? () => onSubmitSuccess?.({ accountStatus }) : undefined}
           disabled={isSubmitting || isApiSubmitting}
           className="w-full sm:w-auto h-11 px-6 rounded-lg bg-[#155EEF] hover:bg-[#004AC6] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
         >
@@ -715,6 +748,11 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             <>
               <Loader2 size={18} className="animate-spin" />
               <span>Saving...</span>
+            </>
+          ) : isProfileLocked ? (
+            <>
+              <span>Back to Profile</span>
+              <ArrowRight size={18} aria-hidden="true" />
             </>
           ) : (
             <>
