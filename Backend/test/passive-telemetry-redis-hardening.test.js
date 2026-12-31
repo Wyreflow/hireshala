@@ -675,12 +675,15 @@ test("AUDIT-1.5 OTP send and verify paths do not wait on slow detectOtpSendEvent
 
   const originalFindOne = User.findOne;
   try {
-    User.findOne = () => ({ select: async () => null });
-    const sendRes = await sendCandidateLoginOtpService(
-      { email: "nonexistent-candidate@example.com" },
-      { ipAddress: "203.0.113.5" },
+    User.findOne = async () => null;
+    await assert.rejects(
+      () =>
+        sendCandidateLoginOtpService(
+          { email: "nonexistent-candidate@example.com" },
+          { ipAddress: "203.0.113.5" },
+        ),
+      (err) => err.statusCode === 404,
     );
-    assert.ok(sendRes.message);
     assert.equal(sendDone, false);
 
     await assert.rejects(
