@@ -174,6 +174,7 @@ export default function StudentReferEarnModal({
         account: bankForm.account.trim(),
         ifsc: cleanIfsc,
         branch: bankForm.branch.trim(),
+        ...(account?.program ? { program: account.program } : {}),
       });
       const updatedAccount = response?.data?.data || response?.data;
       if (updatedAccount) {

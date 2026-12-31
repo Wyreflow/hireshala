@@ -143,4 +143,47 @@ describe("InternshipEnrollmentDashboard Refer & Earn persistence", () => {
     });
     expect(screen.queryByText("Refer & Earn")).not.toBeInTheDocument();
   });
+
+  it("hides Refer & Earn box when application review is PENDING from admin side", async () => {
+    h.getInternshipProgramStatus.mockResolvedValueOnce({
+      data: { data: { ...baseStatus, status: "PENDING", statusLabel: "Waiting List" } },
+    });
+    h.getCandidateReferEarnOverview.mockResolvedValueOnce({
+      data: {
+        data: {
+          eligible: false,
+          account: null,
+          joinedReferrals: overviewResponse.data.data.joinedReferrals,
+        },
+      },
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
+    expect(screen.getByText("Waiting List")).toBeInTheDocument();
+    expect(screen.getByText("Pending review")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(h.getCandidateReferEarnOverview).toHaveBeenCalled();
+    });
+    expect(screen.getByText("HSHARLEE675 (Harleen Keswani)")).toBeInTheDocument();
+    expect(screen.queryByText("Refer & Earn")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Copy Code/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Share on WhatsApp/i })).not.toBeInTheDocument();
+  });
+
+  it("hides Refer & Earn box on PENDING internship review even if another program referral account exists", async () => {
+    h.getInternshipProgramStatus.mockResolvedValueOnce({
+      data: { data: { ...baseStatus, status: "PENDING", statusLabel: "Waiting List" } },
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
+    expect(screen.getByText("Pending review")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(h.getCandidateReferEarnOverview).toHaveBeenCalled();
+    });
+    expect(screen.queryByText("Refer & Earn")).not.toBeInTheDocument();
+  });
 });

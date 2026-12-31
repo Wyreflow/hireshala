@@ -10,33 +10,38 @@ import InternshipReferEarnPanel from "./InternshipReferEarnPanel";
  */
 export default function SelectedEnrollmentView({ enrollment }) {
   const [referralAccount, setReferralAccount] = useState(null);
+  const [referEligible, setReferEligible] = useState(null);
   const [joinedReferral, setJoinedReferral] = useState(null);
+
+  const applyOverview = useCallback((res) => {
+    const data = res?.data?.data || res?.data;
+    if (typeof data?.eligible === "boolean") {
+      setReferEligible(data.eligible);
+    }
+    if (data?.eligible && data?.account) {
+      setReferralAccount(data.account);
+    } else if (data?.eligible === false) {
+      setReferralAccount(null);
+    }
+    const joined = data?.joinedReferrals?.["Internship Program"] || null;
+    setJoinedReferral(joined?.code ? joined : null);
+  }, []);
 
   const refreshOverview = useCallback(async () => {
     try {
-      const res = await getCandidateReferEarnOverview();
-      const data = res?.data?.data || res?.data;
-      if (data?.eligible && data?.account) {
-        setReferralAccount(data.account);
-      }
-      const joined = data?.joinedReferrals?.["Internship Program"] || null;
-      setJoinedReferral(joined?.code ? joined : null);
+      const res = await getCandidateReferEarnOverview("Internship Program");
+      applyOverview(res);
     } catch {
       // Fallback to existing state safely if offline
     }
-  }, []);
+  }, [applyOverview]);
 
   useEffect(() => {
     let mounted = true;
-    getCandidateReferEarnOverview()
+    getCandidateReferEarnOverview("Internship Program")
       .then((res) => {
         if (!mounted) return;
-        const data = res?.data?.data || res?.data;
-        if (data?.eligible && data?.account) {
-          setReferralAccount(data.account);
-        }
-        const joined = data?.joinedReferrals?.["Internship Program"] || null;
-        setJoinedReferral(joined?.code ? joined : null);
+        applyOverview(res);
       })
       .catch(() => {
         // Fallback to enrollment prop safely if offline
@@ -44,7 +49,7 @@ export default function SelectedEnrollmentView({ enrollment }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [applyOverview]);
 
   useAutoSync(refreshOverview, { enabled: true, intervalMs: 8000 });
 
@@ -75,6 +80,9 @@ export default function SelectedEnrollmentView({ enrollment }) {
   const isPending = normalizedStatus === "PENDING";
   const isCompleted = normalizedStatus === "COMPLETED";
   const isOngoing = normalizedStatus === "ONGOING" || normalizedStatus === "RUNNING";
+  const showReferEarnPanel =
+    ["SELECTED", "ONGOING", "RUNNING", "COMPLETED"].includes(normalizedStatus) &&
+    referEligible !== false;
 
   const topBadge = isCompleted
     ? { label: "Completed", pill: "bg-emerald-50 border-emerald-200 text-emerald-700" }
@@ -257,15 +265,17 @@ export default function SelectedEnrollmentView({ enrollment }) {
         </div>
 
         {/* Bottom: Refer & Earn Panel */}
-        <div className="flex-1 flex flex-col rounded-2xl overflow-hidden shadow-md border border-blue-900/10 [&>*]:flex-1">
-          <InternshipReferEarnPanel
-            layout="stacked"
-            referralCodeFallback={enrollment.referralCode}
-            referralAccount={referralAccount}
-            onAccountUpdated={setReferralAccount}
-            onRefreshOverview={refreshOverview}
-          />
-        </div>
+        {showReferEarnPanel && (
+          <div className="flex-1 flex flex-col rounded-2xl overflow-hidden shadow-md border border-blue-900/10 [&>*]:flex-1">
+            <InternshipReferEarnPanel
+              layout="stacked"
+              referralCodeFallback={enrollment.referralCode}
+              referralAccount={referralAccount}
+              onAccountUpdated={setReferralAccount}
+              onRefreshOverview={refreshOverview}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
