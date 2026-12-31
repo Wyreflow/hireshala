@@ -385,7 +385,7 @@ export default function LaunchpadStatusCard({
     document.addEventListener("visibilitychange", onVisible);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") run();
-    }, 8000);
+    }, 30000);
 
     return () => {
       mounted.current = false;
