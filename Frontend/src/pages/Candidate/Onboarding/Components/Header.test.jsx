@@ -45,7 +45,9 @@ describe("onboarding header student ID", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("button"));
+    const triggerBtn = screen.getByRole("button");
+    expect(triggerBtn.querySelector(".bg-emerald-400")).toBeNull();
+    fireEvent.click(triggerBtn);
 
     expect(await screen.findByText("ID: BACKEND-STUDENT-ID")).toBeInTheDocument();
     expect(screen.queryByText("ID: CACHED-ID")).not.toBeInTheDocument();
@@ -67,7 +69,9 @@ describe("onboarding header student ID", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("button"));
+    const triggerBtn = screen.getByRole("button");
+    expect(triggerBtn.querySelector(".bg-emerald-400")).toBeNull();
+    fireEvent.click(triggerBtn);
     expect(screen.getByText("ID: Loading...")).toBeInTheDocument();
     expect(screen.queryByText("Stale")).not.toBeInTheDocument();
   });
