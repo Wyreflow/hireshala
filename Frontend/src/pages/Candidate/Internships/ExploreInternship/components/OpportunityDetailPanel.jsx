@@ -360,7 +360,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const openingsDisplay = String(
     item.openings ?? item.numberOfOpenings ?? item.vacancies ?? "Not specified by company"
   );
-  const postedTime = isJob ? formatPostedTime(item.postedAt) : "";
+  const postedTime = isJob && !isManagedRole ? formatPostedTime(item.postedAt) : "";
 
   // Parsed sections
   const aboutText = item.about || item.aboutTheRole || item.description || "";
@@ -439,11 +439,6 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-900 bg-amber-50/90 border border-amber-300/80 px-2.5 py-0.5 rounded-full shadow-2xs">
                     <Crown className="w-3 h-3 text-amber-600 fill-amber-500" />
                     <span>HireShala Verified</span>
-                  </span>
-                )}
-                {isManagedRole && (isJob ? (item?.jobId || item?.rawJob?.jobId) : (item?.internshipId || item?.rawJob?.internshipId)) && (
-                  <span className="inline-flex items-center text-[11px] font-mono font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
-                    ID: {isJob ? (item?.jobId || item?.rawJob?.jobId) : (item?.internshipId || item?.rawJob?.internshipId)}
                   </span>
                 )}
                 <span className="sm:ml-6 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
