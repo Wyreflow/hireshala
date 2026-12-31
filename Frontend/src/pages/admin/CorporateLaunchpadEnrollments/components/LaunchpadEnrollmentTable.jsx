@@ -21,8 +21,11 @@ const LAUNCHPAD_COLUMNS = [
   { label: "Last Payment & Date" },
   { label: "Last Payment Transaction ID" },
   { key: "latestPaymentMode", label: "Payment Mode" },
+  { key: "couponCode", label: "Coupon & Discount" },
   { key: "paymentCompleteDate", label: "Payment Complete Date" },
   { key: "currentStatus", label: "Current Status" },
+  { key: "rejectionReason", label: "Rejection Reason" },
+  { key: "refundedDate", label: "Refunded Date" },
 ];
 import {
   formatINR,
@@ -35,30 +38,40 @@ import {
  */
 export const StatusBadge = memo(function StatusBadge({ status }) {
   switch (status) {
+    case "Rejected / Refund Pending":
     case "Rejected":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FEF2F2] text-[#DC2626] whitespace-nowrap">
-          Rejected
+          {status === "Rejected" ? "Rejected / Refund Pending" : status}
         </span>
       );
+    case "Refunded":
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F3E8FF] text-[#7E22CE] whitespace-nowrap">
+          Refunded
+        </span>
+      );
+    case "Registration Completed":
     case "Not Approved":
     case "Approved":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EEF2FF] text-[#4F46E5] whitespace-nowrap">
-          Not Approved
+          Registration Completed
         </span>
       );
+    case "Approved / Payment Pending":
     case "Approved/Payment Due":
     case "Payment Due":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FFF7ED] text-[#EA580C] whitespace-nowrap">
-          Approved/Payment Due
+          Approved / Payment Pending
         </span>
       );
+    case "Payment Completed / Onboarding Pending":
     case "Payment Completed":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669] whitespace-nowrap">
-          Payment Completed
+          Payment Completed / Onboarding Pending
         </span>
       );
     case "Onboarded":
@@ -268,6 +281,26 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
         </span>
       </td>
 
+      {/* Coupon & Discount */}
+      <td className="px-3 py-3 whitespace-nowrap">
+        {student.couponCode || student.discountAmount > 0 ? (
+          <div className="leading-tight whitespace-nowrap">
+            {student.couponCode && (
+              <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-[#1D4ED8] font-mono text-[11px] font-semibold">
+                {student.couponCode}
+              </span>
+            )}
+            {student.discountAmount > 0 && (
+              <span className="block text-[10.5px] font-semibold text-[#059669] mt-0.5">
+                {formatINR(student.discountAmount)} off
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-slate-400 font-medium">—</span>
+        )}
+      </td>
+
       {/* Payment Complete Date */}
       <td className="px-3 py-3 whitespace-nowrap">
         {student.paymentCompleteDate && student.paymentCompleteDate !== "—" ? (
@@ -282,6 +315,31 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
       {/* Current Status */}
       <td className="px-3 py-3 whitespace-nowrap">
         <StatusBadge status={student.currentStatus} />
+      </td>
+
+      {/* Rejection Reason */}
+      <td className="px-3 py-3 max-w-[200px]">
+        {student.rejectionReason ? (
+          <span
+            title={student.rejectionReason}
+            className="block truncate text-[12px] text-[#DC2626] font-medium"
+          >
+            {student.rejectionReason}
+          </span>
+        ) : (
+          <span className="text-slate-400 font-medium">—</span>
+        )}
+      </td>
+
+      {/* Refunded Date */}
+      <td className="px-3 py-3 whitespace-nowrap">
+        {student.refundedDate && student.refundedDate !== "—" ? (
+          <span className="font-semibold text-[#7E22CE]">
+            {student.refundedDate}
+          </span>
+        ) : (
+          <span className="text-slate-400 font-medium">—</span>
+        )}
       </td>
 
       {/* Sticky View Action */}
