@@ -51,6 +51,10 @@ import {
   getOpeningsError,
   normalizeOpeningsPayload,
   getOpportunityApiError,
+  getLocalDateString,
+  resolveFreeActiveDays,
+  getMaxFreeDeadlineDate,
+  isDeadlineWithinFreeLimit,
 } from './postingHelpers';
 
 // Perks list specified for internships
@@ -205,7 +209,9 @@ const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'fre
       ? new Date(formData.deadline).toISOString()
       : isDraft
       ? null
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      : new Date(
+          Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+        ).toISOString(),
     aboutRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || 'Join our team as an intern to build scalable products.'),
     rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || 'Design, develop, and maintain components.'),
     requirements: isDraft ? trimmedElig : (trimmedElig || 'Pursuing or completed a Bachelor degree in related field.'),
@@ -262,6 +268,12 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
+  const isFreeDeadlineLimited = !isManagedHiring && postingPlan === 'free';
+  const freeActiveDays = resolveFreeActiveDays(freeJobPost);
+  const minDeadlineDate = getLocalDateString();
+  const maxDeadlineDate = isFreeDeadlineLimited
+    ? getMaxFreeDeadlineDate(freeActiveDays)
+    : undefined;
   const [workMode, setWorkMode] = useState('Remote');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
@@ -289,6 +301,17 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     stipendMin: '',
     stipendMax: '',
   });
+
+  useEffect(() => {
+    if (
+      isFreeDeadlineLimited &&
+      maxDeadlineDate &&
+      formData.deadline &&
+      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
+    ) {
+      setFormData((prev) => ({ ...prev, deadline: '' }));
+    }
+  }, [isFreeDeadlineLimited, maxDeadlineDate, formData.deadline, freeActiveDays]);
 
   const [department, setDepartment] = useState('');
   const [skills, setSkills] = useState([]);
@@ -527,6 +550,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     const openingsError = getOpeningsError(formData.openings);
     if (openingsError) {
       toast.error(openingsError);
+      return false;
+    }
+    if (
+      isFreeDeadlineLimited &&
+      formData.deadline &&
+      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
+    ) {
+      toast.error(`Free plan application deadline cannot exceed ${freeActiveDays} days from today.`);
       return false;
     }
     if (!hasRichTextContent(formData.aboutRole)) {
@@ -1028,13 +1059,19 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                       <input
                         id="deadline"
                         type="date"
-                        min={new Date().toISOString().split('T')[0]}
+                        min={minDeadlineDate}
+                        max={maxDeadlineDate}
                         value={formData.deadline}
                         onChange={(e) => handleInputChange('deadline', e.target.value)}
                         onClick={(e) => e.currentTarget.showPicker?.()}
                         className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 outline-none transition-all duration-200 cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
                       />
                     </div>
+                    {isFreeDeadlineLimited && (
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Free plan allows a maximum deadline of {freeActiveDays} days from today.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

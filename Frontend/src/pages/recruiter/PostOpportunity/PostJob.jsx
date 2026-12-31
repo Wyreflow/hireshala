@@ -52,6 +52,10 @@ import {
   normalizeOpeningsPayload,
   getExperienceError,
   getOpportunityApiError,
+  getLocalDateString,
+  resolveFreeActiveDays,
+  getMaxFreeDeadlineDate,
+  isDeadlineWithinFreeLimit,
 } from "./postingHelpers";
 
 const WORK_MODE_OPTIONS = [
@@ -213,6 +217,12 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [postingPlan, setPostingPlan] = useState("free");
+  const isFreeDeadlineLimited = !isManagedHiring && postingPlan === "free";
+  const freeActiveDays = resolveFreeActiveDays(freeJobPost);
+  const minDeadlineDate = getLocalDateString();
+  const maxDeadlineDate = isFreeDeadlineLimited
+    ? getMaxFreeDeadlineDate(freeActiveDays)
+    : undefined;
   const [ctcToggle, setCtcToggle] = useState("offered");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
@@ -224,6 +234,17 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [formData, setFormData] = useState(
     () => getInitialJobData(location.state?.editItem)?.formData || INITIAL_JOB_FORM_DATA
   );
+
+  useEffect(() => {
+    if (
+      isFreeDeadlineLimited &&
+      maxDeadlineDate &&
+      formData.deadline &&
+      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
+    ) {
+      setFormData((prev) => ({ ...prev, deadline: "" }));
+    }
+  }, [isFreeDeadlineLimited, maxDeadlineDate, formData.deadline, freeActiveDays]);
 
   // Benefits Toggles
   const [selectedBenefits, setSelectedBenefits] = useState(INITIAL_JOB_BENEFITS);
@@ -471,7 +492,9 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         ).toISOString()
       : isDraft
       ? null
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      : new Date(
+          Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+        ).toISOString();
 
     return payload;
   };
@@ -526,6 +549,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const experienceError = getExperienceError(formData.experienceLevel);
     if(experienceError){
       toast.error(experienceError);
+      return false;
+    }
+    if (
+      isFreeDeadlineLimited &&
+      formData.deadline &&
+      !isDeadlineWithinFreeLimit(formData.deadline, freeActiveDays)
+    ) {
+      toast.error(`Free plan application deadline cannot exceed ${freeActiveDays} days from today.`);
       return false;
     }
     if (ctcToggle === "offered" && (!formData.ctcMin || Number(formData.ctcMin) <= 0)) {
@@ -941,13 +972,19 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                       <input
                         id="deadline"
                         type="date"
-                        min={new Date().toISOString().split("T")[0]}
+                        min={minDeadlineDate}
+                        max={maxDeadlineDate}
                         value={formData.deadline}
                         onChange={(e) => handleInputChange("deadline", e.target.value)}
                         onClick={(e) => e.currentTarget.showPicker?.()}
                         className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 outline-none transition-all duration-200 cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
                       />
                     </div>
+                    {isFreeDeadlineLimited && (
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Free plan allows a maximum deadline of {freeActiveDays} days from today.
+                      </p>
+                    )}
                   </div>
 
                   {/* CTC Offered * */}

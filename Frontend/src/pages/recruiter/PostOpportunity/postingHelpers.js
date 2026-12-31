@@ -405,3 +405,34 @@ export const getOpportunityApiError = (res, fallback = "An error occurred. Pleas
   }
   return res?.message || res?.error?.message || fallback;
 };
+
+export const getLocalDateString = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+export const resolveFreeActiveDays = (freeJobPost) => {
+  const raw = Number(freeJobPost?.postLiveDuration);
+  return Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 30;
+};
+
+export const getMaxFreeDeadlineDate = (activeDays, baseDate = new Date()) => {
+  const days = Number.isFinite(Number(activeDays)) && Number(activeDays) > 0
+    ? Math.trunc(Number(activeDays))
+    : 30;
+  const maxDate = new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate() + days
+  );
+  return getLocalDateString(maxDate);
+};
+
+export const isDeadlineWithinFreeLimit = (deadlineStr, activeDays, baseDate = new Date()) => {
+  if (!deadlineStr) return true;
+  const normalized = String(deadlineStr).split("T")[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return true;
+  return normalized <= getMaxFreeDeadlineDate(activeDays, baseDate);
+};
