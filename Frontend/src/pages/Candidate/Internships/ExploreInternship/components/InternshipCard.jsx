@@ -12,7 +12,7 @@ export default function InternshipCard({ item, active = false, onClick }) {
   const termText = isJobOpportunity(item)
     ? item.experience || item.duration
     : item.duration || item.experience;
-  const postedTime = isJobOpportunity(item) ? formatPostedTime(item.postedAt) : "";
+  const postedTime = !isManaged && isJobOpportunity(item) ? formatPostedTime(item.postedAt) : "";
 
   return (
     <button

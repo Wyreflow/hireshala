@@ -121,6 +121,8 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
             opportunityType: "JOB",
             postedByType: "MANAGED_BY_HIRESHALA",
             isManaged: true,
+            jobId: "HSPJ45",
+            postedAt: new Date().toISOString(),
             deadline: futureDeadline,
           }}
         />
@@ -131,6 +133,27 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.getByText("Experience")).toBeInTheDocument();
     expect(screen.queryByText("Duration")).not.toBeInTheDocument();
     expect(screen.getAllByText("1-3 Years").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/ID:\s*HSPJ45/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Today")).not.toBeInTheDocument();
+  });
+
+  it("hides posted time in the card for premium/managed jobs", () => {
+    render(
+      <InternshipCard
+        item={{
+          title: "Cloud Engineer",
+          company: "HireShala Managed Hiring",
+          workMode: "Remote",
+          location: "Bengaluru",
+          experience: "1-3 Years",
+          postedAt: new Date().toISOString(),
+          opportunityType: "JOB",
+          isManaged: true,
+        }}
+      />
+    );
+
+    expect(screen.queryByText("Today")).not.toBeInTheDocument();
   });
 
   it("shows Duration for internships", async () => {
