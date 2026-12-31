@@ -8,6 +8,10 @@ import {
   applyDeletedByRoleFilter,
 } from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
+import {
+  applyWorkModeFilter,
+  buildWorkModeCondition,
+} from "../../../helpers/workMode.helper.js";
 
 import logger from "../../../config/logger.config.js";
 
@@ -27,6 +31,7 @@ const CandidateJobBaseSelect = `
   isManaged
   badge
   workMode
+  workModes
   experience
   location
   package
@@ -69,6 +74,7 @@ const RecruiterJobBaseSelect = `
   isManaged
   badge
   workMode
+  workModes
   experience
   location
   package
@@ -174,7 +180,10 @@ const buildPublicJobQuery = ({
   }
 
   if (workMode) {
-    query.workMode = workMode;
+    const workModeCondition = buildWorkModeCondition(workMode);
+    if (workModeCondition) {
+      andConditions.push(workModeCondition);
+    }
   }
 
   if (department) {
@@ -250,10 +259,6 @@ const buildRecruiterJobQuery = async ({
     query.$text = { $search: search };
   }
 
-  if (workMode) {
-    query.workMode = workMode;
-  }
-
   const statusFilter = buildRecruiterStatusFilter({
     status,
     deadlineField: "applicationEndDate",
@@ -261,6 +266,10 @@ const buildRecruiterJobQuery = async ({
   });
   applyRecruiterStatusFilter(query, statusFilter);
   await applyDeletedByRoleFilter(query, status);
+
+  if (workMode) {
+    applyWorkModeFilter(query, workMode);
+  }
 
   if (recruiterId) {
     query.recruiterId = recruiterId;

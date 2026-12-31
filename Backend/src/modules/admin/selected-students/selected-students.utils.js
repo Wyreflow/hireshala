@@ -1,4 +1,5 @@
 import { buildStudentId as buildPersistedStudentId } from "../../auth/utils/student-id.util.js";
+import { extractWorkModeTokens } from "../../../helpers/workMode.helper.js";
 import {
   JOINING_STATUS,
   JOINING_STATUS_BY_APPLICATION_STATUS,
@@ -47,8 +48,9 @@ const getSelectionDate = (application) => {
 
 const getWorkModeLabel = (workMode) => {
   if (!workMode) return "—";
-  const key = String(workMode).toUpperCase();
-  return WORK_MODE_LABELS[key] || String(workMode);
+  const tokens = extractWorkModeTokens(workMode);
+  if (!Array.isArray(tokens) || tokens.length === 0) return String(workMode);
+  return tokens.map((key) => WORK_MODE_LABELS[key] || key).join(", ");
 };
 
 const getJoiningStatus = (status) =>

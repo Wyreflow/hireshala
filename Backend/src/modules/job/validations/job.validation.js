@@ -15,6 +15,10 @@ import {
   optionalBooleanSchema,
   optionalAllableEnumSchema,
 } from "../../../utils/validation.util.js";
+import {
+  extractWorkModeTokens,
+  preprocessWorkModeBody,
+} from "../../../helpers/workMode.helper.js";
 
 
 /* -------------------------------------------------------------------------- */
@@ -220,11 +224,30 @@ const baseJobObject = z.object({
 
 
   workMode: z.preprocess(
-    normalizeWorkMode,
-    z.enum(Object.values(JOB_WORK_MODES), {
-      errorMap: () => ({ message: "Work mode is required" }),
-    }),
+    (value) => {
+      const tokens = extractWorkModeTokens(value);
+      return Array.isArray(tokens) ? tokens.join(", ") : value;
+    },
+    z
+      .string({ error: "Work mode is required" })
+      .trim()
+      .min(1, "Work mode is required")
+      .refine(
+        (value) => {
+          const tokens = extractWorkModeTokens(value);
+          const allowed = Object.values(JOB_WORK_MODES);
+          return (
+            Array.isArray(tokens) &&
+            tokens.length > 0 &&
+            tokens.every((token) => allowed.includes(token))
+          );
+        },
+        { message: "Work mode is required" },
+      ),
   ),
+  workModes: z
+    .array(z.enum(Object.values(JOB_WORK_MODES)))
+    .optional(),
   experience: z.preprocess(
     emptyStringToUndefined,
     z
@@ -366,21 +389,22 @@ const draftJobObject = baseJobObject
 /* -------------------------------------------------------------------------- */
 export const createJobSchema = z.preprocess(
   (data) => {
-    if (data && typeof data === "object") {
+    const normalized = preprocessWorkModeBody(data);
+    if (normalized && typeof normalized === "object") {
       // Default missing/empty status to DRAFT
       if (
-        data.status === undefined ||
-        data.status === null ||
-        data.status === ""
+        normalized.status === undefined ||
+        normalized.status === null ||
+        normalized.status === ""
       ) {
-        return { ...data, status: JOB_STATUS.DRAFT };
+        return { ...normalized, status: JOB_STATUS.DRAFT };
       }
       // Ensure string status is trimmed and uppercased
-      if (typeof data.status === "string") {
-        return { ...data, status: data.status.trim().toUpperCase() };
+      if (typeof normalized.status === "string") {
+        return { ...normalized, status: normalized.status.trim().toUpperCase() };
       }
     }
-    return data;
+    return normalized;
   },
   z.discriminatedUnion("status", [
     draftJobObject.extend({ status: z.literal(JOB_STATUS.DRAFT) }),
@@ -420,10 +444,11 @@ const draftUpdateJobSchema = draftJobObject;
 
 export const updateJobSchema = z
   .preprocess((data) => {
-    if (data && typeof data === "object" && typeof data.status === "string") {
-      return { ...data, status: data.status.trim().toUpperCase() };
+    const normalized = preprocessWorkModeBody(data);
+    if (normalized && typeof normalized === "object" && typeof normalized.status === "string") {
+      return { ...normalized, status: normalized.status.trim().toUpperCase() };
     }
-    return data;
+    return normalized;
   }, z.union([
     draftUpdateJobSchema.extend({ status: z.literal(JOB_STATUS.DRAFT) }),
     partialUpdateJobSchema,

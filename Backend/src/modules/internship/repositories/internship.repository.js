@@ -17,6 +17,7 @@ import {
   applyDeletedByRoleFilter,
 } from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
+import { applyWorkModeFilter } from "../../../helpers/workMode.helper.js";
 
 /* -------------------------------------------------------------------------- */
 /*                               Select Fields                                */
@@ -24,7 +25,7 @@ import { buildManagedOpportunityCondition } from "../../../utils/managedOpportun
 
 // Public responses never include the recruiter (no personal data).
 export const publicInternshipBaseSelect =
-  "internshipId title companyId department category postedByType isManaged badge workMode location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
+  "internshipId title companyId department category postedByType isManaged badge workMode workModes location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
 
 // The owner's own views also carry the recruiter reference.
 const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt isDeleted deletedBy deletedByRole rejectionReason rejectedAt recheckReason recheckedAt`;
@@ -104,7 +105,7 @@ export const buildPublicInternshipQuery = async ({
   await applySearch(query, search);
 
   if (workMode) {
-    query.workMode = workMode;
+    applyWorkModeFilter(query, workMode);
   }
 
   if (department) {
@@ -165,10 +166,6 @@ const buildRecruiterInternshipQuery = async ({
     deletedByRole: { $ne: "RECRUITER" },
   };
 
-  if (workMode) {
-    query.workMode = workMode;
-  }
-
   await applySearch(query, search);
 
   const statusFilter = buildRecruiterStatusFilter({
@@ -178,6 +175,10 @@ const buildRecruiterInternshipQuery = async ({
   });
   applyRecruiterStatusFilter(query, statusFilter);
   await applyDeletedByRoleFilter(query, status);
+
+  if (workMode) {
+    applyWorkModeFilter(query, workMode);
+  }
 
   return query;
 };

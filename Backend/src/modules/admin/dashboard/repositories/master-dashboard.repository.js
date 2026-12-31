@@ -120,11 +120,11 @@ export const fetchMasterDashboardRawData = async ({
     findLean(Company, "organizationName verificationStatus createdAt"),
     findLean(
       Job,
-      "recruiterId companyId status workMode numberOfOpenings experience applicationEndDate isPaid plan postingPlan isManaged postedByType createdAt"
+      "recruiterId companyId status workMode workModes numberOfOpenings experience applicationEndDate isPaid plan postingPlan isManaged postedByType createdAt"
     ),
     findLean(
       Internship,
-      "recruiterId companyId status isActive workMode numberOfOpenings experience applicationDeadline isPaid plan postingPlan isManaged postedByType createdAt"
+      "recruiterId companyId status isActive workMode workModes numberOfOpenings experience applicationDeadline isPaid plan postingPlan isManaged postedByType createdAt"
     ),
     findLean(Application, "applicationType jobId internshipId status appliedAt createdAt"),
     findLean(Manager, "userId fullName expiryDate createdAt"),

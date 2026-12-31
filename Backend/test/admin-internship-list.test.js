@@ -156,7 +156,8 @@ test("admin count uses the same filter as the list", async () => {
 
   assert.equal(countQuery.isActive, undefined);
   assert.ok(countQuery.status.$in.includes("UNDER_REVIEW"));
-  assert.equal(countQuery.workMode, "REMOTE");
+  assert.equal(countQuery.$or[0].workModes, "REMOTE");
+  assert.equal(countQuery.$or[1].workMode.test("ONSITE, REMOTE"), true);
 });
 
 test("admin can open and update an internship that is not live yet", async () => {
