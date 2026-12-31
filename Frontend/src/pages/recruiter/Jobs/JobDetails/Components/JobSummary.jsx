@@ -72,7 +72,20 @@ const JobSummary = ({
   canReopen = false,
   onToggleClose = () => {},
   isUpdatingStatus = false,
+  paidMeta = null,
 }) => {
+  const formatTimestamp = (val) => {
+    if (!val) return null;
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
   const displayCompany = company || "edunova";
   const displayType = employmentType || (isIntern ? "Internship" : "Full Time");
   const displayMode = mode || "Remote";
@@ -379,6 +392,32 @@ const JobSummary = ({
             </button>
           )}
 
+          {isCurrentlyClosed &&
+            !canReopen &&
+            !isDeleted &&
+            !isRejected &&
+            !isUnderReview &&
+            paidMeta?.isPaid &&
+            !paidMeta?.isManaged && (
+              <button
+                type="button"
+                onClick={onToggleClose}
+                disabled={
+                  isUpdatingStatus ||
+                  (paidMeta.remainingPaidDays !== null && paidMeta.remainingPaidDays <= 0)
+                }
+                className="w-full mt-4 py-2.5 px-4 rounded-lg bg-[#1D61E7] hover:bg-blue-700 text-white font-semibold text-sm text-center transition-colors shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {paidMeta.remainingPaidDays !== null && paidMeta.remainingPaidDays <= 0
+                  ? "Paid Window Ended (0 days left)"
+                  : `Reopen ${isIntern ? "Internship" : "Job"}${
+                      paidMeta.remainingPaidDays !== null
+                        ? ` (${paidMeta.remainingPaidDays}d left)`
+                        : ""
+                    }`}
+              </button>
+            )}
+
           <p className="text-xs text-slate-500 mt-3 font-normal leading-relaxed">
             {isDeleted
               ? "This listing was deleted by an administrator and is hidden from candidates."
@@ -387,6 +426,77 @@ const JobSummary = ({
                 : "Closing a job hides it from candidates."}
           </p>
         </div>
+
+        {paidMeta?.isPaid && !paidMeta?.isManaged && (
+          <div className="bg-white rounded-xl border border-slate-200/90 p-6 shadow-2xs space-y-3">
+            <h3 className="text-base font-bold text-slate-900">
+              Paid Visibility &amp; Lifecycle
+            </h3>
+            <div className="space-y-2.5 text-sm">
+              {paidMeta.remainingPaidDays !== null && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">Remaining Days</span>
+                  <span
+                    className={`font-bold ${
+                      paidMeta.remainingPaidDays > 0 ? "text-emerald-700" : "text-rose-600"
+                    }`}
+                  >
+                    {paidMeta.remainingPaidDays}{" "}
+                    {paidMeta.remainingPaidDays === 1 ? "day" : "days"}
+                  </span>
+                </div>
+              )}
+              {paidMeta.paidExpiresAt && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">Paid Valid Till</span>
+                  <span className="text-slate-900 font-semibold text-right">
+                    {formatTimestamp(paidMeta.paidExpiresAt)}
+                  </span>
+                </div>
+              )}
+              {paidMeta.closedAt && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">Closed / Expired On</span>
+                  <span className="text-slate-900 font-semibold text-right">
+                    {formatTimestamp(paidMeta.closedAt)}
+                  </span>
+                </div>
+              )}
+              {paidMeta.reopenedAt && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">Last Reopened On</span>
+                  <span className="text-slate-900 font-semibold text-right">
+                    {formatTimestamp(paidMeta.reopenedAt)}
+                  </span>
+                </div>
+              )}
+              {Array.isArray(paidMeta.reopenHistory) && paidMeta.reopenHistory.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                  <span className="text-xs font-semibold text-slate-600 block">
+                    Reopen History ({paidMeta.reopenHistory.length})
+                  </span>
+                  <div className="space-y-1.5">
+                    {paidMeta.reopenHistory.map((entry, idx) => (
+                      <div
+                        key={idx}
+                        className="text-xs bg-slate-50 border border-slate-200/80 rounded-lg p-2 text-slate-700"
+                      >
+                        <div className="font-semibold text-slate-800">
+                          Reopened by {entry.reopenedByRole} · {formatTimestamp(entry.reopenedAt)}
+                        </div>
+                        {entry.closedAt && (
+                          <div className="text-slate-500">
+                            Closed: {formatTimestamp(entry.closedAt)}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
