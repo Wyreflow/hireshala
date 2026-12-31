@@ -219,7 +219,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [postingPlan, setPostingPlan] = useState("free");
-  const { isFreeDeadlineLimited, freeActiveDays, minDeadlineDate, maxDeadlineDate } =
+  const { freeActiveDays, minDeadlineDate } =
     getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
   const [ctcToggle, setCtcToggle] = useState("offered");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -231,6 +231,12 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   // Form State
   const [formData, setFormData] = useState(
     () => getInitialJobData(location.state?.editItem)?.formData || INITIAL_JOB_FORM_DATA
+  );
+  const isFreeDeadlineExceeded = Boolean(
+    getFreeDeadlineError(formData.deadline, {
+      isFreeDeadlineLimited: !isManagedHiring,
+      freeActiveDays,
+    })
   );
 
   // Benefits Toggles
@@ -501,7 +507,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       : isDraft
       ? null
       : new Date(
-          Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+          Date.now() + (!isManagedHiring && postingPlan === "free" ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
         ).toISOString();
 
     return payload;
@@ -560,14 +566,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const experienceError = getExperienceError(formData.experienceLevel);
     if(experienceError){
       toast.error(experienceError);
-      return false;
-    }
-    const deadlineError = getFreeDeadlineError(formData.deadline, {
-      isFreeDeadlineLimited,
-      freeActiveDays,
-    });
-    if (deadlineError) {
-      toast.error(deadlineError);
       return false;
     }
     if (ctcToggle === "offered" && (!formData.ctcMin || Number(formData.ctcMin) <= 0)) {
@@ -775,6 +773,13 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const handlePublishWithPlan = async (chosenPlan) => {
+    if (chosenPlan !== "premium" && isFreeDeadlineExceeded) {
+      toast.error(
+        `Free plan application deadline cannot exceed ${freeActiveDays} days from today.`
+      );
+      setIsPlanModalOpen(false);
+      return;
+    }
     setPostingPlan(chosenPlan);
     if (chosenPlan !== "premium" && !isManagedHiring) {
       setIsFreeConfirmModalOpen(true);
@@ -958,10 +963,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                     label="Application Deadline"
                     value={formData.deadline}
                     onChange={(val) => handleInputChange("deadline", val)}
-                    onClear={() => setFormData((prev) => ({ ...prev, deadline: "" }))}
                     minDeadlineDate={minDeadlineDate}
-                    maxDeadlineDate={maxDeadlineDate}
-                    isFreeDeadlineLimited={isFreeDeadlineLimited}
+                    isManagedHiring={isManagedHiring}
                     freeActiveDays={freeActiveDays}
                   />
 
@@ -1306,6 +1309,8 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
             disabledNote={postingQuota.disabledNote}
             appsPerPost={postingQuota.appsPerPost}
             selectedPlan={postingPlan}
+            isFreeDeadlineExceeded={isFreeDeadlineExceeded}
+            freeActiveDays={freeActiveDays}
           />
           <FreePostConfirmModal
             isOpen={isFreeConfirmModalOpen}

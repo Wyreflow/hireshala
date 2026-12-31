@@ -219,7 +219,7 @@ const buildPayload = (
       : isDraft
       ? null
       : new Date(
-          Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+          Date.now() + (!isManagedHiring && postingPlan === 'free' ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
         ).toISOString(),
     aboutRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || 'Join our team as an intern to build scalable products.'),
     rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || 'Design, develop, and maintain components.'),
@@ -277,7 +277,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
-  const { isFreeDeadlineLimited, freeActiveDays, minDeadlineDate, maxDeadlineDate } =
+  const { freeActiveDays, minDeadlineDate } =
     getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
   const [workModes, setWorkModes] = useState(['Remote']);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -306,6 +306,12 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     stipendMin: '',
     stipendMax: '',
   });
+  const isFreeDeadlineExceeded = Boolean(
+    getFreeDeadlineError(formData.deadline, {
+      isFreeDeadlineLimited: !isManagedHiring,
+      freeActiveDays,
+    })
+  );
 
   const [department, setDepartment] = useState('');
   const [skills, setSkills] = useState([]);
@@ -554,14 +560,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       toast.error(openingsError);
       return false;
     }
-    const deadlineError = getFreeDeadlineError(formData.deadline, {
-      isFreeDeadlineLimited,
-      freeActiveDays,
-    });
-    if (deadlineError) {
-      toast.error(deadlineError);
-      return false;
-    }
     if (!hasRichTextContent(formData.aboutRole)) {
       toast.error('Please provide information in "About the Internship".');
       return false;
@@ -773,6 +771,13 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const handlePublishWithPlan = async (chosenPlan) => {
+    if (chosenPlan !== 'premium' && isFreeDeadlineExceeded) {
+      toast.error(
+        `Free plan application deadline cannot exceed ${freeActiveDays} days from today.`
+      );
+      setIsPlanModalOpen(false);
+      return;
+    }
     setPostingPlan(chosenPlan);
     if (chosenPlan !== 'premium' && !isManagedHiring) {
       setIsFreeConfirmModalOpen(true);
@@ -1034,10 +1039,8 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                     label="Application Closing Date"
                     value={formData.deadline}
                     onChange={(val) => handleInputChange('deadline', val)}
-                    onClear={() => setFormData((prev) => ({ ...prev, deadline: '' }))}
                     minDeadlineDate={minDeadlineDate}
-                    maxDeadlineDate={maxDeadlineDate}
-                    isFreeDeadlineLimited={isFreeDeadlineLimited}
+                    isManagedHiring={isManagedHiring}
                     freeActiveDays={freeActiveDays}
                   />
                 </div>
@@ -1271,6 +1274,8 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
             disabledNote={postingQuota.disabledNote}
             appsPerPost={postingQuota.appsPerPost}
             selectedPlan={postingPlan}
+            isFreeDeadlineExceeded={isFreeDeadlineExceeded}
+            freeActiveDays={freeActiveDays}
           />
           <FreePostConfirmModal
             isOpen={isFreeConfirmModalOpen}
