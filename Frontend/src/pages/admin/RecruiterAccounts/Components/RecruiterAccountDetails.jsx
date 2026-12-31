@@ -14,6 +14,7 @@ import CustomCreditPlanModal from './modals/CustomCreditPlanModal';
 import { updateAdminRecruiterPlan } from '../../../../services/admin/admin-recruiter-plans';
 import { announceProgramPricingChange } from '../../../../hooks/useProgramPricing';
 import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
+import { getRecruiterVerificationChecklist } from '../utils/recruiterMapper';
 
 const NOT_PROVIDED = 'Not provided';
 const NOT_LOADED = '—';
@@ -517,11 +518,11 @@ export default function RecruiterAccountDetails({
     document.body.removeChild(link);
   };
 
-  // Profile Verification steps reflect what the recruiter really submitted
-  const recruiterInfoDone = Boolean(recruiter.name && (recruiter.mobile || recruiter.email));
-  const companyInfoDone = Boolean(
-    recruiter.company && (recruiter.officialEmail || recruiter.website || recruiter.fullAddress)
-  );
+  const {
+    recruiterInfoDone,
+    companyInfoDone,
+    canApprove,
+  } = getRecruiterVerificationChecklist(recruiter);
 
   // Avatar Initials
   const getInitials = (name) => {
@@ -576,16 +577,19 @@ export default function RecruiterAccountDetails({
           {!isVerified && (
             <button
               type="button"
-              onClick={() =>
+              disabled={!canApprove}
+              title={!canApprove ? 'Complete both recruiter and company details before approving' : undefined}
+              onClick={() => {
+                if (!canApprove) return;
                 triggerConfirmation(
                   isRejected ? 'reapprove' : 'approve',
                   () => {
                     onUpdateStatus?.(recruiter.id, 'Verified', 'Not blocked');
                   },
                   'Verified'
-                )
-              }
-              className="inline-flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-medium px-4 py-1.5 rounded-full transition-all cursor-pointer shadow-none"
+                );
+              }}
+              className="inline-flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-medium px-4 py-1.5 rounded-full transition-all cursor-pointer shadow-none disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200"
             >
               <Check size={13} strokeWidth={2.2} />
               {isRejected ? 'Re-Approve' : 'Approve & Verify'}
@@ -1156,16 +1160,19 @@ export default function RecruiterAccountDetails({
               {!isVerified && (
                 <button
                   type="button"
-                  onClick={() =>
+                  disabled={!canApprove}
+                  title={!canApprove ? 'Complete both recruiter and company details before approving' : undefined}
+                  onClick={() => {
+                    if (!canApprove) return;
                     triggerConfirmation(
                       isRejected ? 'reapprove' : 'approve',
                       () => {
                         onUpdateStatus?.(recruiter.id, 'Verified', 'Not blocked');
                       },
                       'Verified'
-                    )
-                  }
-                  className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#0066FF] hover:bg-blue-600 rounded-lg transition-colors cursor-pointer"
+                    );
+                  }}
+                  className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#0066FF] hover:bg-blue-600 rounded-lg transition-colors cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200"
                 >
                   {isRejected ? 'Re-Approve' : 'Approve'}
                 </button>
@@ -1205,6 +1212,11 @@ export default function RecruiterAccountDetails({
                 Mark Pending
               </button>
             </div>
+            {!isVerified && !canApprove && (
+              <p className="mt-2.5 text-[11px] text-amber-700">
+                Complete both Recruiter Information and Company Information before approving.
+              </p>
+            )}
           </div>
 
           {/* 5. Active Plan Limits Card (Dynamic Free / Custom / Disabled) */}

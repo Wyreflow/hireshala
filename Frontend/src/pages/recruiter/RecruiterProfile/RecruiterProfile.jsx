@@ -94,6 +94,7 @@ const mapRecruiterDetails = (data = {}) => ({
   accountType: formatStatusLabel(data.accountType) || "Recruiter",
   accountStatus: data.accountStatus || "",
   rejectionReason: data.rejectionReason || "",
+  isProfileLocked: Boolean(data.isProfileLocked ?? data.isCompanyLocked),
   isCompanyVerified: Boolean(data.isCompanyVerified),
   isManagedHiring: Boolean(
     data.isManagedHiring ||
@@ -294,10 +295,12 @@ const RecruiterProfile = () => {
   const recruiter = profileData.recruiterDetails;
   const company = profileData.companyDetails;
   const isManagedRecruiter = isManagedPortal || recruiter.isManagedHiring;
-  const isCompanyLocked = Boolean(
+  const isProfileLocked = Boolean(
     !isManagedRecruiter &&
-      String(recruiter.accountStatus || "").toLowerCase() === "approved"
+      (recruiter.isProfileLocked ||
+        String(recruiter.accountStatus || "").toLowerCase() === "approved")
   );
+  const isCompanyLocked = isProfileLocked;
   const isVerified =
     recruiter.accountStatus === "approved" ||
     recruiter.isCompanyVerified ||
@@ -330,7 +333,7 @@ const RecruiterProfile = () => {
             : "View and manage your recruiter account and company information."
         }
         action={
-          isManagedRecruiter
+          isManagedRecruiter || isProfileLocked
             ? undefined
             : {
                 onClick: handleEditRecruiterDetails,
@@ -361,7 +364,7 @@ const RecruiterProfile = () => {
             verificationLabel={verificationLabel}
             isVerified={isVerified}
             showVerification={!isManagedRecruiter}
-            onEdit={isManagedRecruiter ? undefined : handleEditRecruiterDetails}
+            onEdit={isManagedRecruiter || isProfileLocked ? undefined : handleEditRecruiterDetails}
           />
 
           {/* 2-Column Grid Layout */}
@@ -388,9 +391,9 @@ const RecruiterProfile = () => {
                   accountStatusLabel={accountStatusLabel}
                   verificationLabel={verificationLabel}
                   canPostOpportunities={recruiter.canPostOpportunities}
-                  onEditRecruiter={handleEditRecruiterDetails}
+                  onEditRecruiter={isProfileLocked ? undefined : handleEditRecruiterDetails}
                   onEditCompany={isCompanyLocked ? undefined : handleEditCompanyDetails}
-                  onUpdateDetails={handleEditRecruiterDetails}
+                  onUpdateDetails={isProfileLocked ? undefined : handleEditRecruiterDetails}
                 />
               )}
             </div>

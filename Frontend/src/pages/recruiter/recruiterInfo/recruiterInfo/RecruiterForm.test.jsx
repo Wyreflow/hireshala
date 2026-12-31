@@ -361,4 +361,23 @@ describe("RecruiterForm designation and employeeId validation", () => {
     const submittedPayload = recruiterProfileInfo.mock.calls[0][0];
     expect(submittedPayload).not.toHaveProperty("whatsappNumber");
   });
+
+  it("locks all fields and prevents saving when recruiter profile is approved by admin", async () => {
+    const { onSubmitSuccess } = await renderRecruiterForm({
+      accountStatus: "approved",
+      isProfileLocked: true,
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /locked after admin approval/i
+    );
+    expect(screen.getByLabelText(/first name/i)).toBeDisabled();
+    expect(screen.getByLabelText(/designation/i)).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /back to profile/i }));
+    expect(recruiterProfileInfo).not.toHaveBeenCalled();
+    expect(onSubmitSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({ accountStatus: "approved" })
+    );
+  });
 });
