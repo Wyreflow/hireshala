@@ -7,6 +7,7 @@ import mongoose from "mongoose";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
+import { candidateStudentsQuerySchema } from "../src/modules/admin/candidate-management/validations/candidate-management.validation.js";
 import candidateManagementService from "../src/modules/admin/candidate-management/services/candidate-management.service.js";
 import candidateManagementRepository from "../src/modules/admin/candidate-management/repositories/candidate-management.repository.js";
 import candidateManagementController from "../src/modules/admin/candidate-management/controllers/candidate-management.controller.js";
@@ -30,6 +31,58 @@ import env from "../src/config/env.config.js";
 /* -------------------------------------------------------------------------- */
 /*                     REPOSITORY UNIT TESTS                                  */
 /* -------------------------------------------------------------------------- */
+
+test("student list validates creation order and sorts filtered results before pagination", async (t) => {
+  assert.equal(candidateStudentsQuerySchema.safeParse({ createdAtOrder: "invalid" }).success, false);
+  let pipeline;
+  t.mock.method(Candidate, "aggregate", async (stages) => {
+    pipeline = stages;
+    return [{ students: [], total: [{ count: 12 }] }];
+  });
+  let response;
+  const res = {
+    status() { return this; },
+    json(body) { response = body; },
+  };
+  for (const [createdAtOrder, expected] of [
+    ["desc", { createdAt: -1, candidateId: -1 }],
+    ["asc", { createdAt: 1, candidateId: 1 }],
+    [undefined, { lastActivityAt: -1, createdAt: -1 }],
+  ]) {
+    const validatedQuery = candidateStudentsQuerySchema.parse({
+      createdAtOrder, page: "2", limit: "5", recentLogin: "3d",
+      startDate: "2026-12-01", endDate: "2026-12-03",
+    });
+    await candidateManagementController.getStudents({ validatedQuery }, res, assert.ifError);
+    const { $gte, $lte } = pipeline[0].$match.createdAt;
+    assert.equal($gte.getTime(), new Date("2026-12-01").setHours(0, 0, 0, 0));
+    assert.equal($lte.getTime(), new Date("2026-12-03").setHours(23, 59, 59, 999));
+    assert.deepEqual(pipeline.at(-1).$facet.students, [
+      { $sort: expected }, { $skip: 5 }, { $limit: 5 },
+    ]);
+    assert.equal(response.pagination.total, 12);
+    assert.equal(response.pagination.totalPages, 3);
+  }
+});
+
+test("student list and export intersect creation dates with the metric period", async (t) => {
+  const ranges = [];
+  t.mock.method(Candidate, "aggregate", async (pipeline) => {
+    ranges.push(pipeline[0].$match.createdAt);
+    return [];
+  });
+  const period = "today";
+  await candidateManagementService.getStudents({ period });
+  await candidateManagementService.getStudents({
+    period, startDate: "2000-01-01", endDate: "2100-12-31",
+  });
+  assert.deepEqual(ranges[1], ranges[0]);
+  const outside = { period, startDate: "2000-01-01", endDate: "2000-01-02" };
+  await candidateManagementService.getStudents(outside);
+  await candidateManagementService.getStudentsForExport(outside);
+  assert.ok(ranges[2].$gte > ranges[2].$lte);
+  assert.deepEqual(ranges[3], ranges[2]);
+});
 
 test("candidateManagementRepository.getAccountStats returns proper lifetime and calendar metrics", async () => {
   const InternshipProgram = (await import("../src/modules/premium/models/premiumApplication.model.js")).default;

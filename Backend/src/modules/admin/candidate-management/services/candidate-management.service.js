@@ -364,7 +364,24 @@ const getStudentAnalytics = async ({
 };
 
 /* STUDENT LIST */
+const buildStudentDateFilter = ({ period, startDate, endDate }) => {
+  const filter = buildDateFilter({ period, startDate, endDate });
+  if (!period || period === "all" || period === "custom" || (!startDate && !endDate)) {
+    return filter;
+  }
+
+  // Intersect the selected metric period with the account creation dates.
+  const range = getDateRange(startDate, endDate, "custom");
+  return {
+    createdAt: {
+      $gte: new Date(Math.max(filter.createdAt.$gte, range.startDate)),
+      $lte: new Date(Math.min(filter.createdAt.$lte, range.endDate)),
+    },
+  };
+};
+
 const getStudents = async ({
+  createdAtOrder,
   period = "all",
   startDate,
   endDate,
@@ -394,7 +411,7 @@ const getStudents = async ({
 
   const pagination = getPagination(page, limit);
 
-  const dateFilter = buildDateFilter({
+  const dateFilter = buildStudentDateFilter({
     period,
     startDate,
     endDate,
@@ -423,6 +440,7 @@ const getStudents = async ({
 
   const result =
     await candidateManagementRepository.getStudents({
+      createdAtOrder,
       dateFilter,
       ...studentFilter,
       program,
@@ -478,7 +496,7 @@ const getStudentsForExport = async ({
 } = {}) => {
   await ensureMissingCandidateProfilesForVerifiedStudents();
 
-  const dateFilter = buildDateFilter({
+  const dateFilter = buildStudentDateFilter({
     period,
     startDate,
     endDate,

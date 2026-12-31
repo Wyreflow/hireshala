@@ -36,6 +36,7 @@ const getAccountStats = async (req, res, next) => {
 const getStudents = async (req, res, next) => {
   try {
     const {
+      createdAtOrder,
       period,
       startDate,
       endDate,
@@ -64,6 +65,7 @@ const getStudents = async (req, res, next) => {
 
     const result =
       await candidateManagementService.getStudents({
+        createdAtOrder,
         period,
         startDate,
         endDate,
