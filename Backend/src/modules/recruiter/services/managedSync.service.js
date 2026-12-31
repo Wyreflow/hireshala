@@ -5,6 +5,8 @@ import Recruiter from "../models/recruiter.model.js";
 import User from "../../auth/models/user.model.js";
 import logger from "../../../config/logger.config.js";
 import ROLES from "../../../constants/roles.constant.js";
+import { invalidateJobCaches } from "../../../utils/responseCache.util.js";
+import { invalidatePublicListCache } from "../../internship/utils/internship.cache.js";
 
 const DEFAULT_MANAGED_HR_SEEDS = [
   {
@@ -190,6 +192,12 @@ export const syncManagedOpportunities = async () => {
     );
 
     if (jobResult.modifiedCount > 0 || intResult.modifiedCount > 0) {
+      if (jobResult.modifiedCount > 0) {
+        await invalidateJobCaches();
+      }
+      if (intResult.modifiedCount > 0) {
+        await invalidatePublicListCache();
+      }
       logger.info(
         `Synchronized managed opportunities: ${jobResult.modifiedCount} jobs, ${intResult.modifiedCount} internships updated to MANAGED_BY_HIRESHALA.`
       );

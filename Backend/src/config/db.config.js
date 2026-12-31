@@ -11,6 +11,11 @@ const connectDB = async () => {
   try {
     const connection = await mongoose.connect(env.MONGODB_URI, {
       serverSelectionTimeoutMS: 30000,
+      maxPoolSize: 50,
+      minPoolSize: 5,
+      maxIdleTimeMS: 30000,
+      socketTimeoutMS: 45000,
+      connectTimeoutMS: 10000,
     });
 
     logger.info(`✅ MongoDB Connected: ${connection.connection.host}`);

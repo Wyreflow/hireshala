@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { getRedisClient } from "../config/redis.config.js";
 import logger from "../config/logger.config.js";
 
@@ -5,12 +6,20 @@ export const CACHE_KEYS = Object.freeze({
   PROGRAM_PRICING_PUBLIC: "cache:v1:program-pricing:public",
   COMPANY_HOMEPAGE_LOGOS: "cache:v1:company:homepage-logos",
   COMPANY_WEBSITE_LOGOS: "cache:v1:company:website-logos",
+  COMPANY_ALL_LOGOS: "cache:v1:company:all-logos",
+  JOB_PUBLIC_LIST_NAMESPACE: "cache:v1:jobs:public-list",
+  JOB_PUBLIC_DETAIL_NAMESPACE: "cache:v1:jobs:public-detail",
+  JOB_PUBLIC_FILTERS: "cache:v1:jobs:public-filters",
 });
 
 export const CACHE_TTLS = Object.freeze({
   PROGRAM_PRICING_SECONDS: 60,
   HOMEPAGE_LOGOS_SECONDS: 120,
   WEBSITE_LOGOS_SECONDS: 60,
+  ALL_LOGOS_SECONDS: 60,
+  JOB_PUBLIC_LIST_SECONDS: 60,
+  JOB_PUBLIC_DETAIL_SECONDS: 60,
+  JOB_PUBLIC_FILTERS_SECONDS: 60,
 });
 
 const DEFAULT_REDIS_OP_TIMEOUT_MS = 300;
@@ -84,33 +93,54 @@ const readRedisVersion = async (redis, key, timeoutMs) => {
   return raw !== null && raw !== undefined ? String(raw) : "0";
 };
 
-/**
- * Multi-instance safe read-through Redis cache:
- * - Resolves the shared Redis version token (`<key>:ver`) and reads `<key>:v<ver>`.
- * - Gracefully falls back to `loadFn` when Redis is disabled, throws, or times out.
- * - Single-flight coalesces concurrent misses for the same `<key>:v<ver>` inside an instance.
- * - Re-checks both local generation and Redis `<key>:ver` before caching so an older
- *   in-flight read on Instance A can never repopulate stale data after Instance B invalidates.
- * - Enforces a payload byte cap (`maxBytes`) to avoid storing unbounded cache entries.
- */
-export const getOrLoadCached = async (
-  key,
+const canonicalizeValue = (value) => {
+  if (value === undefined || typeof value === "function" || typeof value === "symbol") {
+    return undefined;
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeValue);
+  }
+  const normalized = {};
+  for (const key of Object.keys(value).sort((a, b) => a.localeCompare(b))) {
+    const entry = canonicalizeValue(value[key]);
+    if (entry !== undefined) {
+      normalized[key] = entry;
+    }
+  }
+  return normalized;
+};
+
+export const buildCanonicalCacheSuffix = (params = {}) => {
+  const serialized = JSON.stringify(canonicalizeValue(params) ?? {});
+  return crypto.createHash("sha256").update(serialized).digest("hex").slice(0, 32);
+};
+
+const loadThroughVersionedCache = async (
+  namespaceKey,
+  resolveVersionedKey,
   loadFn,
   {
     ttlSeconds = 60,
     timeoutMs = DEFAULT_REDIS_OP_TIMEOUT_MS,
     maxBytes = DEFAULT_MAX_CACHE_BYTES,
+    cacheNullish = true,
   } = {}
 ) => {
   const redis = getActiveRedisClient();
-  const startGen = getGeneration(key);
+  const startGen = getGeneration(namespaceKey);
   let activeVersion = "0";
-  let versionedKey = getVersionedCacheKey(key, activeVersion);
+  let versionedKey = resolveVersionedKey(activeVersion);
 
   if (redis) {
     try {
-      activeVersion = await readRedisVersion(redis, key, timeoutMs);
-      versionedKey = getVersionedCacheKey(key, activeVersion);
+      activeVersion = await readRedisVersion(redis, namespaceKey, timeoutMs);
+      versionedKey = resolveVersionedKey(activeVersion);
       const hit = await withTimeout(redis.get(versionedKey), timeoutMs);
       if (hit !== null && hit !== undefined) {
         metrics.hits += 1;
@@ -118,7 +148,7 @@ export const getOrLoadCached = async (
       }
     } catch (error) {
       metrics.fallbacks += 1;
-      logger.warn("Response cache read fallback", { key, message: error.message });
+      logger.warn("Response cache read fallback", { key: namespaceKey, message: error.message });
     }
   }
 
@@ -131,10 +161,11 @@ export const getOrLoadCached = async (
   metrics.misses += 1;
   const loadPromise = (async () => {
     const value = await loadFn();
+    const shouldCache = cacheNullish || (value !== null && value !== undefined);
 
-    if (redis && getGeneration(key) === startGen) {
+    if (redis && shouldCache && getGeneration(namespaceKey) === startGen) {
       try {
-        const currentRedisVersion = await readRedisVersion(redis, key, timeoutMs);
+        const currentRedisVersion = await readRedisVersion(redis, namespaceKey, timeoutMs);
         if (currentRedisVersion === activeVersion) {
           const serialized = JSON.stringify(value);
           if (Buffer.byteLength(serialized, "utf8") <= maxBytes) {
@@ -146,7 +177,7 @@ export const getOrLoadCached = async (
         }
       } catch (error) {
         metrics.fallbacks += 1;
-        logger.warn("Response cache write failed", { key, message: error.message });
+        logger.warn("Response cache write failed", { key: namespaceKey, message: error.message });
       }
     }
 
@@ -160,6 +191,43 @@ export const getOrLoadCached = async (
 
   inFlightLoads.set(versionedKey, { generation: startGen, promise: loadPromise });
   return loadPromise;
+};
+
+/**
+ * Multi-instance safe read-through Redis cache:
+ * - Resolves the shared Redis version token (`<key>:ver`) and reads `<key>:v<ver>`.
+ * - Gracefully falls back to `loadFn` when Redis is disabled, throws, or times out.
+ * - Single-flight coalesces concurrent misses for the same `<key>:v<ver>` inside an instance.
+ * - Re-checks both local generation and Redis `<key>:ver` before caching so an older
+ *   in-flight read on Instance A can never repopulate stale data after Instance B invalidates.
+ * - Enforces a payload byte cap (`maxBytes`) to avoid storing unbounded cache entries.
+ */
+export const getOrLoadCached = async (key, loadFn, options = {}) =>
+  loadThroughVersionedCache(
+    key,
+    (version) => getVersionedCacheKey(key, version),
+    loadFn,
+    options
+  );
+
+/**
+ * Namespaced versioned cache for parameterized queries (e.g. paginated/filtered lists or details).
+ * Invalidating `namespace` via `invalidateCacheKeys(namespace)` atomically invalidates every
+ * sub-key variant across all backend instances.
+ */
+export const getOrLoadNamespacedCached = async (
+  namespace,
+  subKeyParams,
+  loadFn,
+  options = {}
+) => {
+  const suffix = buildCanonicalCacheSuffix(subKeyParams);
+  return loadThroughVersionedCache(
+    namespace,
+    (version) => `${getVersionedCacheKey(namespace, version)}:${suffix}`,
+    loadFn,
+    options
+  );
 };
 
 /**
@@ -220,5 +288,13 @@ export const invalidatePricingCache = () =>
 export const invalidateCompanyLogoCaches = () =>
   invalidateCacheKeys(
     CACHE_KEYS.COMPANY_HOMEPAGE_LOGOS,
-    CACHE_KEYS.COMPANY_WEBSITE_LOGOS
+    CACHE_KEYS.COMPANY_WEBSITE_LOGOS,
+    CACHE_KEYS.COMPANY_ALL_LOGOS
+  );
+
+export const invalidateJobCaches = () =>
+  invalidateCacheKeys(
+    CACHE_KEYS.JOB_PUBLIC_LIST_NAMESPACE,
+    CACHE_KEYS.JOB_PUBLIC_DETAIL_NAMESPACE,
+    CACHE_KEYS.JOB_PUBLIC_FILTERS
   );

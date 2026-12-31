@@ -15,6 +15,7 @@ import {
   emitOpportunityStatusChanged,
 } from "../../../job/events/opportunity.events.js";
 import { invalidatePublicListCache } from "../../../internship/utils/internship.cache.js";
+import { invalidateJobCaches } from "../../../../utils/responseCache.util.js";
 import Application from "../../../application/models/application.model.js";
 import Interview from "../../../interview/models/interview.model.js";
 import Company, { COMPANY_VERIFICATION_STATUS } from "../../../company/models/company.model.js";
@@ -823,6 +824,14 @@ export const deleteManagedHrAccount = async (recruiterId) => {
         )
       : Promise.resolve(),
   ]);
+
+  if (jobIds.length > 0) {
+    try {
+      await invalidateJobCaches();
+    } catch {
+      // Non-fatal: cache TTL will expire if Redis is unavailable
+    }
+  }
 
   if (internshipIds.length > 0) {
     try {

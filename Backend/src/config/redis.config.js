@@ -9,6 +9,11 @@ export const isRedisEnabled = env.REDIS_ENABLED;
 
 export const createRedisClient = () => createClient({
   url: env.REDIS_URL,
+  socket: {
+    connectTimeout: 5000,
+    keepAlive: true,
+    keepAliveInitialDelay: 5000,
+  },
 });
 
 export const connectRedis = async ({ serviceLogger = logger } = {}) => {
