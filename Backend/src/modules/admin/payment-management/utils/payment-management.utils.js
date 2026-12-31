@@ -72,20 +72,25 @@ export const formatPaymentDateDisplay = (date, { dateOnly = false } = {}) => {
   const d = validDateOrNull(date);
   if (!d) return "—";
 
-  const day = pad2(d.getDate());
-  const month = SHORT_MONTHS[d.getMonth()];
-  const year = d.getFullYear();
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    ...(dateOnly ? {} : {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }),
+  }).formatToParts(d);
+
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
 
   if (dateOnly) {
-    return `${day} ${month} ${year}`;
+    return `${values.day} ${values.month} ${values.year}`;
   }
 
-  let hours = d.getHours();
-  const minutes = pad2(d.getMinutes());
-  const ampm = hours >= 12 ? "PM" : "AM";
-  hours = hours % 12 || 12;
-
-  return `${day} ${month} ${year} ${pad2(hours)}:${minutes} ${ampm}`;
+  return `${values.day} ${values.month} ${values.year} ${values.hour}:${values.minute} ${values.dayPeriod}`;
 };
 
 /**
