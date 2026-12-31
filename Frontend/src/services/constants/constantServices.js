@@ -36,10 +36,10 @@ function extractJwtUserRole(responseData, token) {
   return role ? String(role).toLowerCase() : "";
 }
 
-function loginWithCredentials({ email, password }) {
+function loginWithCredentials({ email, password, portal }) {
   return API.post(
     "/auth/login",
-    { email, password },
+    { email, password, ...(portal ? { portal } : {}) },
     { suppressErrorToast: true },
   );
 }

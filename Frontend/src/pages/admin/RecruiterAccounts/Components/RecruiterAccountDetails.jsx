@@ -379,7 +379,6 @@ export default function RecruiterAccountDetails({
           res?.message ||
           'Failed to update recruiter plan';
         setPlanError(message);
-        toast.error(message);
         return { success: false, message };
       }
 

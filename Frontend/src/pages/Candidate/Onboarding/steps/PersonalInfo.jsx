@@ -592,10 +592,6 @@ function PersonalInfo() {
         if (response.success) {
           // Keep data in localStorage - user might come back to this step
           // Data will only be cleared after final form submission
-
-          toast.success(
-            response.message || "Personal information updated successfully!",
-          );
           navigate("/academic-credentials");
         } else {
           const serverErrors = mapBackendFieldErrors(response.fieldErrors);

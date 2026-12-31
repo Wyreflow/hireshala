@@ -50,13 +50,13 @@ describe("CandidateLogin", () => {
     cleanup();
   });
 
-  it("displays 'Please login using Google' toast only once when email/password login fails for a Google account", async () => {
+  it("displays 'Invalid email or password' toast only once when email/password login fails", async () => {
     const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
-    const message = "Please login using Google";
+    const message = "Invalid email or password";
 
     mockPost.mockImplementationOnce(async (_url, _body, config) => {
       const err = {
-        status: 400,
+        status: 401,
         config: { responseType: "json", ...config },
         response: { data: { message } },
       };
@@ -84,7 +84,7 @@ describe("CandidateLogin", () => {
     expect(mockToastError).toHaveBeenCalledWith(message);
     expect(mockPost).toHaveBeenCalledWith(
       "/auth/login",
-      { email: "google.user@gmail.com", password: "Password@123" },
+      { email: "google.user@gmail.com", password: "Password@123", portal: "candidate" },
       { suppressErrorToast: true },
     );
   });

@@ -58,6 +58,15 @@ body {
   font-family: 'Inter', sans-serif;
 }
 
+@keyframes hireshalaToastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Prevent long unbroken strings from overflowing modal boxes */
 [role="dialog"] :is(p, h1, h2, h3, h4, h5, h6, li, dd, td, a),
 dialog :is(p, h1, h2, h3, h4, h5, h6, li, dd, td, a) {
@@ -614,6 +623,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   transition: none !important;
   animation: none !important;
   scroll-behavior: auto !important;
+}
+
+.hireshala-toast-progress {
+  animation-name: hireshalaToastProgress !important;
+  animation-duration: var(--toast-duration, 3000ms) !important;
+  animation-timing-function: linear !important;
+  animation-fill-mode: forwards !important;
+  animation-play-state: running !important;
+}
+
+.group:hover .hireshala-toast-progress {
+  animation-play-state: paused !important;
 }
 
 

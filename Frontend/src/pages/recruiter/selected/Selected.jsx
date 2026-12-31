@@ -125,14 +125,12 @@ const Selected = () => {
         } else {
           setCandidates([]);
           setLoadError(res?.message || "Failed to load selected candidates");
-          toast.error(res?.message || "Failed to load selected candidates");
         }
       } catch (err) {
         if (!isMounted) return;
         console.error("Failed to load selected candidates:", err);
         setCandidates([]);
         setLoadError("Failed to load selected candidates");
-        toast.error("Failed to load selected candidates");
       } finally {
         if (isMounted) setLoading(false);
       }

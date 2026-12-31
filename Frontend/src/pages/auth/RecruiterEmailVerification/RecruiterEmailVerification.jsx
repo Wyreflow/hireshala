@@ -117,8 +117,6 @@ export default function RecruiterEmailVerification() {
         sessionStorage.removeItem('pendingRecruiterSignup');
         tokenStorage.clearRecruiterSignupInfo?.();
 
-        toast.success("Account verified successfully! You can now login.");
-
         navigate("/recruiter-login", {
           state: {
             email,

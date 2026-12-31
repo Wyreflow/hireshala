@@ -215,8 +215,11 @@ export default function RecruiterAccountStatus() {
     const current = data.find((r) => r.id === id);
     const backendStatus = toBackendRecruiterStatus(newStatus);
 
-    if (!backendStatus || (current && newStatus === current.status)) {
-      toast.error(`"${newStatus}" is not supported yet`);
+    if (current && newStatus === current.status) {
+      return false;
+    }
+    if (!backendStatus) {
+      toast.error("Invalid recruiter status selected.");
       return false;
     }
 

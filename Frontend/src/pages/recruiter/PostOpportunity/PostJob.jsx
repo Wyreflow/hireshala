@@ -550,19 +550,20 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const validateJobForm = () => {
-    if (!formData.jobTitle.trim()) {
-      toast.error("Please enter a Job Title / Profile.");
-      return false;
-    }
-    if (!formData.location.trim()) {
-      toast.error("Please enter the Office Location.");
-      return false;
-    }
     const selectedWorkModes = Array.isArray(formData.workModes)
       ? formData.workModes
       : mapWorkModesToFrontend(formData.workMode);
-    if (selectedWorkModes.length === 0) {
-      toast.error("Please select at least one Work Mode.");
+    const hasMissingRequiredText =
+      !formData.jobTitle.trim() ||
+      !formData.location.trim() ||
+      selectedWorkModes.length === 0 ||
+      !hasRichTextContent(formData.aboutRole) ||
+      !hasRichTextContent(formData.rolesResp) ||
+      (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) ||
+      !formData.eligibility.trim();
+
+    if (hasMissingRequiredText) {
+      toast.error("Please fill in all required fields highlighted below.");
       return false;
     }
     const openingsError = getOpeningsError(formData.openings);
@@ -571,7 +572,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       return false;
     }
     const experienceError = getExperienceError(formData.experienceLevel);
-    if(experienceError){
+    if (experienceError) {
       toast.error(experienceError);
       return false;
     }
@@ -581,22 +582,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     }
     if (isCtcInvalid) {
       toast.error("Maximum CTC must be greater than Minimum CTC.");
-      return false;
-    }
-    if (!hasRichTextContent(formData.aboutRole)) {
-      toast.error("Please provide information in 'About the Role'.");
-      return false;
-    }
-    if (!hasRichTextContent(formData.rolesResp)) {
-      toast.error("Please list 'Roles & Responsibilities'.");
-      return false;
-    }
-    if (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) {
-      toast.error("Please add at least one Required Skill.");
-      return false;
-    }
-    if (!formData.eligibility.trim()) {
-      toast.error("Please specify 'Who Can Apply / Eligibility'.");
       return false;
     }
     if (!confirmAccuracy) {
