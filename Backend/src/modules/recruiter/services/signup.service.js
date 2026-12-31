@@ -143,7 +143,6 @@ export const registerRecruiter = async(data)=>{
           createdByModel: "Recruiter",
           recruiterId: recruiter._id,
           showOnWebsite: false,
-          showInDirectory: false,
         });
 
         const Recruiter = (await import("../models/recruiter.model.js")).default;
