@@ -330,6 +330,10 @@ const hasSelectedSupportedPermission = (permissions) =>
       Boolean(perm?.page || perm?.view || perm?.edit)
   );
 
+const SUBADMIN_FULLNAME_MAX = 120;
+const SUBADMIN_FULLNAME_REGEX = /^[A-Za-z][A-Za-z\s.'-]{1,119}$/;
+const SUBADMIN_EMAIL_REGEX = /^[A-Za-z0-9][A-Za-z0-9._%+-]{0,62}[A-Za-z0-9]@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+
 const validateSubAdminForm = (
   formData,
   permissions,
@@ -340,13 +344,20 @@ const validateSubAdminForm = (
   const trimmedName = formData.fullName.trim();
   if (!trimmedName) {
     errors.fullName = "Full name is required";
-  } else if (trimmedName.length < 2 || trimmedName.length > 120) {
-    errors.fullName = "Full name must be between 2 and 120 characters";
+  } else if (trimmedName.length < 2 || trimmedName.length > SUBADMIN_FULLNAME_MAX) {
+    errors.fullName = `Full name must be between 2 and ${SUBADMIN_FULLNAME_MAX} characters`;
+  } else if (!SUBADMIN_FULLNAME_REGEX.test(trimmedName)) {
+    errors.fullName = "Full name must contain letters only (no numbers)";
   }
 
-  if (!formData.email.trim()) {
+  const trimmedEmail = formData.email.trim();
+  if (!trimmedEmail) {
     errors.email = "Email ID is required";
-  } else if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(formData.email)) {
+  } else if (
+    trimmedEmail.length > 254 ||
+    trimmedEmail.includes("..") ||
+    !SUBADMIN_EMAIL_REGEX.test(trimmedEmail)
+  ) {
     errors.email = "Please enter a valid email address";
   }
 
@@ -459,9 +470,28 @@ export default function CreateSubAdminModal({
     }, [permissions]);
 
   const handleChange = useCallback((field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    const nextValue =
+      field === "fullName"
+        ? String(value ?? "").replace(/[^A-Za-z\s.'-]/g, "")
+        : value;
+    setFormData((prev) => ({ ...prev, [field]: nextValue }));
     setErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
   }, []);
+
+  const handleEmailBlur = useCallback(() => {
+    const trimmedEmail = formData.email.trim();
+    if (!trimmedEmail) return;
+    if (
+      trimmedEmail.length > 254 ||
+      trimmedEmail.includes("..") ||
+      !SUBADMIN_EMAIL_REGEX.test(trimmedEmail)
+    ) {
+      setErrors((prev) => ({
+        ...prev,
+        email: "Please enter a valid email address",
+      }));
+    }
+  }, [formData.email]);
 
   const handleToggleModulePage = useCallback((moduleId) => {
     setPermissions((prev) => {
@@ -657,8 +687,10 @@ export default function CreateSubAdminModal({
               <input
                 id="subadmin-email"
                 type="email"
+                maxLength={254}
                 value={formData.email}
                 onChange={(e) => handleChange("email", e.target.value)}
+                onBlur={handleEmailBlur}
                 placeholder="Enter email address"
                 className={getInputClass(errors.email)}
               />

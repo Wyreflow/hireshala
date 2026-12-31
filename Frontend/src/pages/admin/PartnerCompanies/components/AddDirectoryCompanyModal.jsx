@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { X, Building2, UploadCloud, Globe, Trash2 } from "lucide-react";
 
+const MAX_COMPANY_NAME_LENGTH = 40;
+
 export default function AddDirectoryCompanyModal({
   isOpen,
   onClose,
@@ -57,8 +59,13 @@ export default function AddDirectoryCompanyModal({
     e.preventDefault();
     const newErrors = {};
 
-    if (!companyName.trim()) {
+    const trimmedName = companyName.trim();
+    if (!trimmedName) {
       newErrors.companyName = "Company name is required";
+    } else if (trimmedName.length < 2) {
+      newErrors.companyName = "Company name must be at least 2 characters";
+    } else if (trimmedName.length > MAX_COMPANY_NAME_LENGTH) {
+      newErrors.companyName = `Company name must be at most ${MAX_COMPANY_NAME_LENGTH} characters`;
     }
     if (!isEdit && !companyWebsite.trim()) {
       newErrors.companyWebsite = "Company website is required";
@@ -208,18 +215,24 @@ export default function AddDirectoryCompanyModal({
           {/* ROW 1: NAME & WEBSITE */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label
-                htmlFor="dir-company-name"
-                className="block text-xs font-semibold text-slate-700 mb-1.5 select-none"
-              >
-                Company Name <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor="dir-company-name"
+                  className="block text-xs font-semibold text-slate-700 select-none"
+                >
+                  Company Name <span className="text-red-500">*</span>
+                </label>
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {companyName.length}/{MAX_COMPANY_NAME_LENGTH}
+                </span>
+              </div>
               <input
                 id="dir-company-name"
                 type="text"
+                maxLength={MAX_COMPANY_NAME_LENGTH}
                 value={companyName}
                 onChange={(e) => {
-                  setCompanyName(e.target.value);
+                  setCompanyName(e.target.value.slice(0, MAX_COMPANY_NAME_LENGTH));
                   if (errors.companyName) setErrors({ ...errors, companyName: null });
                 }}
                 placeholder="e.g. Google India"

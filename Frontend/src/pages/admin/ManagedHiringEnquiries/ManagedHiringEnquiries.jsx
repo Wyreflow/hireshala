@@ -241,16 +241,48 @@ const matchesMinimumOpenings = (item, minOpenings) => {
   return Number.isFinite(openings) && openings >= threshold;
 };
 
+const matchesExperienceFilter = (item, selected) => {
+  if (selected === "All experience") return true;
+
+  const raw = String(item.experienceRequired || "").trim();
+  if (!raw || raw === "—") return false;
+
+  const mappedLabel = EXPERIENCE_LABELS[selected];
+  if (mappedLabel && raw === mappedLabel) return true;
+
+  const normalized = raw.toLowerCase().replaceAll("–", "-");
+  if (mappedLabel && normalized === mappedLabel.toLowerCase().replaceAll("–", "-")) {
+    return true;
+  }
+
+  const nums = (normalized.match(/\d+(?:\.\d+)?/g) || [])
+    .map(Number)
+    .filter(Number.isFinite);
+  const hasRange = nums.length > 0;
+  const minExp = hasRange ? Math.min(...nums) : null;
+  const maxExp = hasRange ? Math.max(...nums) : null;
+
+  if (selected === "FRESHER") {
+    return normalized.includes("fresher") || (hasRange && minExp === 0);
+  }
+  if (!hasRange) return false;
+  if (selected === "1-2_YEARS") {
+    return minExp <= 2 && maxExp >= 1;
+  }
+  if (selected === "2-5_YEARS") {
+    return minExp <= 5 && maxExp >= 2;
+  }
+  if (selected === "5_PLUS_YEARS") {
+    return maxExp >= 5;
+  }
+  return false;
+};
+
 const matchesClientFilters = (item, filters) =>
   matchesHiringType(item, filters) &&
   matchesCountry(item, filters) &&
   matchesJobLocation(item, filters) &&
-  matchesMappedValue(
-    filters.experience,
-    "All experience",
-    EXPERIENCE_LABELS,
-    item.experienceRequired
-  ) &&
+  matchesExperienceFilter(item, filters.experience) &&
   matchesMappedValue(
     filters.timeline,
     "Any timeline",
