@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseLocationObject } from "../postingHelpers";
+import {
+  parseLocationObject,
+  resolveFreeActiveDays,
+  getMaxFreeDeadlineDate,
+  isDeadlineWithinFreeLimit,
+} from "../postingHelpers";
 import { parseLocationString } from "../../Dashboard/component/dashboardHelpers";
 
 describe("parseLocationObject", () => {
@@ -38,5 +43,22 @@ describe("parseLocationObject", () => {
       city: "Pune",
       country: "India",
     });
+  });
+});
+
+describe("Free plan deadline helpers", () => {
+  it("resolves dynamic postLiveDuration and falls back to 30 when missing", () => {
+    expect(resolveFreeActiveDays({ postLiveDuration: 15 })).toBe(15);
+    expect(resolveFreeActiveDays({ postLiveDuration: 45 })).toBe(45);
+    expect(resolveFreeActiveDays({ postLiveDuration: 0 })).toBe(30);
+    expect(resolveFreeActiveDays(null)).toBe(30);
+  });
+
+  it("computes max deadline date and validates deadlines against dynamic active days", () => {
+    const baseDate = new Date(2026, 11, 31); // 2026-12-31
+    expect(getMaxFreeDeadlineDate(15, baseDate)).toBe("2027-01-15");
+    expect(isDeadlineWithinFreeLimit("2027-01-15", 15, baseDate)).toBe(true);
+    expect(isDeadlineWithinFreeLimit("2027-01-16", 15, baseDate)).toBe(false);
+    expect(isDeadlineWithinFreeLimit("", 15, baseDate)).toBe(true);
   });
 });
