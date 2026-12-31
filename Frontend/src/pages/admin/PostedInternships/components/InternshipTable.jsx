@@ -173,7 +173,11 @@ export default function InternshipTable({
       // 3. Work Mode Filter
       if (
         workModeFilter !== 'All work modes' &&
-        item.mode?.toLowerCase() !== workModeFilter.toLowerCase()
+        !(item.mode || '')
+          .toLowerCase()
+          .split(',')
+          .map((m) => m.trim())
+          .includes(workModeFilter.toLowerCase())
       ) {
         return false;
       }

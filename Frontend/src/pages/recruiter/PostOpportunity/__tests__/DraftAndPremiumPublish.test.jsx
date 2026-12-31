@@ -740,4 +740,84 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     );
     expect(getCreateMock()).not.toHaveBeenCalled();
   });
+
+  it("allows selecting 2 or 3 work modes in PostJob and saves workMode and workModes", async () => {
+    h.createJob.mockResolvedValue({
+      success: true,
+      data: { data: { jobId: "HSPJ91", jobObjectId: "65f000000000000000000091", status: "DRAFT" } },
+    });
+
+    render(
+      <MemoryRouter>
+        <PostJob />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
+      target: { value: "Full Stack Engineer" },
+    });
+
+    const remoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    const onsiteCb = screen.getByRole("checkbox", { name: "On-site" });
+    const hybridCb = screen.getByRole("checkbox", { name: "Hybrid" });
+
+    expect(onsiteCb).toBeChecked();
+    expect(remoteCb).not.toBeChecked();
+
+    fireEvent.click(remoteCb);
+    fireEvent.click(hybridCb);
+
+    expect(remoteCb).toBeChecked();
+    expect(onsiteCb).toBeChecked();
+    expect(hybridCb).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
+
+    await waitFor(() => expect(h.createJob).toHaveBeenCalledTimes(1));
+    expect(h.createJob.mock.calls[0][0].workModes).toEqual([
+      "REMOTE",
+      "WORK_FROM_OFFICE",
+      "HYBRID",
+    ]);
+    expect(h.createJob.mock.calls[0][0].workMode).toBe(
+      "REMOTE, WORK_FROM_OFFICE, HYBRID",
+    );
+  });
+
+  it("allows selecting multiple work modes in PostInternship and does not pop up stipend toast while typing", async () => {
+    h.createInternship.mockResolvedValue({
+      success: true,
+      data: { data: { _id: "65f000000000000000000092", status: "DRAFT" } },
+    });
+
+    render(
+      <MemoryRouter>
+        <PostInternship />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
+      target: { value: "Product Intern" },
+    });
+
+    fireEvent.change(screen.getByLabelText(/Minimum Stipend/i), {
+      target: { value: "10000" },
+    });
+    fireEvent.change(screen.getByLabelText(/Maximum Stipend/i), {
+      target: { value: "2" },
+    });
+    expect(h.toastError).not.toHaveBeenCalled();
+
+    const remoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    const hybridCb = screen.getByRole("checkbox", { name: "Hybrid" });
+    expect(remoteCb).toBeChecked();
+    fireEvent.click(hybridCb);
+    expect(hybridCb).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
+
+    await waitFor(() => expect(h.createInternship).toHaveBeenCalledTimes(1));
+    expect(h.createInternship.mock.calls[0][0].workModes).toEqual(["REMOTE", "HYBRID"]);
+    expect(h.createInternship.mock.calls[0][0].workMode).toBe("REMOTE, HYBRID");
+  });
 });

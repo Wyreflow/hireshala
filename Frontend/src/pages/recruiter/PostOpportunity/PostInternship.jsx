@@ -41,6 +41,9 @@ import {
   DURATION_OPTIONS,
   safeParse,
   parseLocationString,
+  mapWorkModesToBackend,
+  mapWorkModesToFrontend,
+  toggleWorkModeSelection,
   cleanSingleText,
   hasRichTextContent,
   skillsArrayToRichText,
@@ -99,10 +102,11 @@ const getStipendVal = (editItem, key) => {
 const getInitialFormData = (editItem) => {
   if (!editItem) return null;
 
-  let wMode = 'On-site';
-  const itemMode = (editItem.workMode || editItem.mode || '').toUpperCase();
-  if (itemMode === 'REMOTE') wMode = 'Remote';
-  else if (itemMode === 'HYBRID') wMode = 'Hybrid';
+  const initialWorkModes = mapWorkModesToFrontend(
+    editItem.workMode || editItem.mode,
+    editItem.workModes,
+    ['On-site'],
+  );
 
   const mappedPerks = {};
   INTERNSHIP_PERKS.forEach((p) => {
@@ -172,19 +176,30 @@ const getInitialFormData = (editItem) => {
   return {
     editingInternshipId: editItem._id || editItem.id || null,
     formData,
-    workMode: wMode,
+    workModes: initialWorkModes,
+    workMode: initialWorkModes.join(', '),
     department: editItem.department || '',
     skills: Array.isArray(editItem.skills) ? editItem.skills : [],
     perks: mappedPerks,
   };
 };
 
-const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'free') => {
-  const { formData, workMode, department, skills, perks } = stateData;
+const buildPayload = (
+  stateData,
+  statusType = 'UNDER_REVIEW',
+  postingPlan = 'free',
+  deadlineConfig = {},
+) => {
+  const { formData, workModes, workMode, department, skills, perks } = stateData;
+  const { isFreeDeadlineLimited = false, freeActiveDays = 30 } = deadlineConfig;
   const isDraft = statusType === 'DRAFT';
-  let mode = 'REMOTE';
-  if (workMode === 'On-site' || workMode === 'ONSITE') mode = 'ONSITE';
-  else if (workMode === 'Hybrid' || workMode === 'HYBRID') mode = 'HYBRID';
+  const selectedWorkModes = Array.isArray(workModes)
+    ? workModes
+    : mapWorkModesToFrontend(workMode);
+  const { workMode: mode, workModes: backendWorkModes } = mapWorkModesToBackend(
+    selectedWorkModes,
+    { type: 'internship' },
+  );
 
   const selectedPerks = INTERNSHIP_PERKS.filter((p) => perks[p.key]).map((p) => p.label);
 
@@ -198,7 +213,11 @@ const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'fre
 
   return {
     title: formData.title.trim() || 'Internship Opportunity',
-    workMode: mode,
+    ...(backendWorkModes.length > 0
+      ? { workMode: mode, workModes: backendWorkModes }
+      : isDraft
+        ? {}
+        : { workMode: 'REMOTE', workModes: ['REMOTE'] }),
     numberOfOpenings: normalizeOpeningsPayload(formData.openings),
     internshipDuration: formData.duration || (isDraft ? '' : '3 Months'),
     department: department || (isDraft ? '' : 'Engineering'),
@@ -269,7 +288,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   const [postingPlan, setPostingPlan] = useState('free');
   const { isFreeDeadlineLimited, freeActiveDays, minDeadlineDate, maxDeadlineDate } =
     getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
-  const [workMode, setWorkMode] = useState('Remote');
+  const [workModes, setWorkModes] = useState(['Remote']);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const [isFreeConfirmModalOpen, setIsFreeConfirmModalOpen] = useState(false);
@@ -351,7 +370,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
           : ''
       );
       setFormData(initialData.formData);
-      setWorkMode(initialData.workMode);
+      setWorkModes(initialData.workModes);
       setDepartment(initialData.department);
       setSkills(initialData.skills);
       setPerks(initialData.perks);
@@ -410,13 +429,12 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   // Handlers
   const handleInputChange = (field, value) => {
     hasUserEditedRef.current = true;
-    setFormData((prev) => {
-      const nextData = { ...prev, [field]: value };
-      if (field === 'stipendMin' || field === 'stipendMax') {
-        validateStipend(nextData.stipendMin, nextData.stipendMax, nextData.internshipType);
-      }
-      return nextData;
-    });
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleWorkModeToggle = (modeId) => {
+    hasUserEditedRef.current = true;
+    setWorkModes((prev) => toggleWorkModeSelection(prev, modeId));
   };
 
   const isStipendInvalid =
@@ -480,7 +498,12 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const formatPayload = (statusType = 'UNDER_REVIEW') => {
-    return buildPayload({ formData, workMode, department, skills, perks }, statusType, postingPlan);
+    return buildPayload(
+      { formData, workModes, department, skills, perks },
+      statusType,
+      postingPlan,
+      { isFreeDeadlineLimited, freeActiveDays },
+    );
   };
 
   const handleSaveDraft = async () => {
@@ -529,6 +552,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     }
     if (!formData.location.trim()) {
       toast.error('Please enter the Location.');
+      return false;
+    }
+    if (!Array.isArray(workModes) || workModes.length === 0) {
+      toast.error('Please select at least one Work Mode.');
       return false;
     }
     const openingsError = getOpeningsError(formData.openings);
@@ -698,9 +725,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     }
 
     const payload = buildPayload(
-      { formData, workMode, department, skills, perks },
+      { formData, workModes, department, skills, perks },
       'UNDER_REVIEW',
-      'free'
+      'free',
+      { isFreeDeadlineLimited, freeActiveDays },
     );
     const res = await saveInternshipOpportunity(editingInternshipId, payload);
     if (res.success) {
@@ -723,9 +751,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       return;
     }
     const payload = buildPayload(
-      { formData, workMode, department, skills, perks },
+      { formData, workModes, department, skills, perks },
       'PENDING_PAYMENT',
-      'premium'
+      'premium',
+      { isFreeDeadlineLimited, freeActiveDays },
     );
     const res = await saveInternshipOpportunity(editingInternshipId, payload);
 
@@ -929,7 +958,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                     </legend>
                     <div className="flex items-center gap-2.5 h-10">
                       {WORK_MODE_OPTIONS.map((mode) => {
-                        const isSelected = workMode === mode.id;
+                        const isSelected = workModes.includes(mode.id);
                         return (
                           <label
                             key={mode.id}
@@ -940,18 +969,21 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                             }`}
                           >
                             <input
-                              type="radio"
+                              type="checkbox"
                               name="internshipWorkMode"
                               value={mode.id}
                               checked={isSelected}
-                              onChange={() => setWorkMode(mode.id)}
-                              className="w-3.5 h-3.5 text-blue-600 border-[#D1D5DB] focus:ring-blue-500 cursor-pointer accent-[#2563EB]"
+                              onChange={() => handleWorkModeToggle(mode.id)}
+                              className="w-3.5 h-3.5 rounded text-blue-600 border-[#D1D5DB] focus:ring-blue-500 cursor-pointer accent-[#2563EB]"
                             />
                             <span className="select-none">{mode.label}</span>
                           </label>
                         );
                       })}
                     </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Select one or more work modes (up to 3).
+                    </p>
                   </fieldset>
 
                   {/* Number of Openings * */}

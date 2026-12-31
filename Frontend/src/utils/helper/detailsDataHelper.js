@@ -51,13 +51,42 @@ export const formatLocationStr = (loc) => {
   return unique.join(", ");
 };
 
-export const formatWorkModeStr = (mode) => {
-  if (!mode) return "Remote";
-  const m = String(mode).toUpperCase();
-  if (m === "REMOTE") return "Remote";
-  if (m === "HYBRID") return "Hybrid";
-  if (m === "IN_OFFICE" || m === "OFFICE" || m === "ON_SITE") return "On-Site";
-  return mode;
+export const formatWorkModeStr = (mode, workModes) => {
+  const source = Array.isArray(workModes) && workModes.length > 0 ? workModes : mode;
+  if (!source) return "Remote";
+
+  const parts = Array.isArray(source) ? source : String(source).split(",");
+  const labels = [];
+  const seen = new Set();
+
+  for (const part of parts) {
+    for (const token of String(part || "").split(",")) {
+      const trimmed = token.trim();
+      if (!trimmed) continue;
+      const m = trimmed.toUpperCase();
+      let label = trimmed;
+      if (m === "REMOTE" || m === "WORK FROM HOME" || m === "WORK_FROM_HOME") label = "Remote";
+      else if (m === "HYBRID") label = "Hybrid";
+      else if (
+        m === "ONSITE" ||
+        m === "ON-SITE" ||
+        m === "ON_SITE" ||
+        m === "IN_OFFICE" ||
+        m === "IN OFFICE" ||
+        m === "OFFICE" ||
+        m === "WORK_FROM_OFFICE" ||
+        m === "WORK FROM OFFICE"
+      ) {
+        label = "On-Site";
+      }
+      if (!seen.has(label)) {
+        seen.add(label);
+        labels.push(label);
+      }
+    }
+  }
+
+  return labels.join(", ") || "Remote";
 };
 
 export const formatEmploymentTypeStr = (type) => {

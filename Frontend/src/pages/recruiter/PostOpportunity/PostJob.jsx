@@ -37,8 +37,9 @@ import {
   safeParse,
   parseLocationString,
   parseLocationObject,
-  mapWorkModeToBackend,
-  mapWorkModeToFrontend,
+  mapWorkModesToBackend,
+  mapWorkModesToFrontend,
+  toggleWorkModeSelection,
   cleanSingleText,
   hasRichTextContent,
   cleanArrayText,
@@ -69,6 +70,7 @@ const INITIAL_JOB_FORM_DATA = {
   openings: "",
   experienceLevel: "",
   workMode: "On-site",
+  workModes: ["On-site"],
   location: "",
   deadline: "",
   aboutRole: "",
@@ -97,7 +99,12 @@ const getInitialJobData = (editItem) => {
       : editItem.employmentType === "INTERNSHIP" || editItem.employmentType === "Internship"
       ? "Internship"
       : editItem.employmentType || "Full-time";
-  const wm = mapWorkModeToFrontend(editItem.workMode || editItem.mode);
+  const initialWorkModes = mapWorkModesToFrontend(
+    editItem.workMode || editItem.mode,
+    editItem.workModes,
+    ["On-site"],
+  );
+  const wm = initialWorkModes.join(", ");
   const rawLocStr = parseLocationString(editItem.location);
   const locStr =
     rawLocStr === "Default City, Default State" || rawLocStr === "Default City"
@@ -156,6 +163,7 @@ const getInitialJobData = (editItem) => {
           : "",
       experienceLevel: editItem.experience != null && editItem.experience < 100 ? String(editItem.experience) :  "",
       workMode: wm || "On-site",
+      workModes: initialWorkModes,
       location: locStr,
       deadline: formattedDeadline,
       aboutRole: editItem.aboutTheRole || editItem.aboutRole || editItem.description || "",
@@ -373,6 +381,21 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleWorkModeToggle = (modeId) => {
+    hasUserEditedRef.current = true;
+    setFormData((prev) => {
+      const current = Array.isArray(prev.workModes)
+        ? prev.workModes
+        : mapWorkModesToFrontend(prev.workMode);
+      const nextModes = toggleWorkModeSelection(current, modeId);
+      return {
+        ...prev,
+        workModes: nextModes,
+        workMode: nextModes.join(", "),
+      };
+    });
+  };
+
   const handleNumericInputChange = (field, value, maxLength = 8) => {
     const sanitizedValue = value.replace(/\D/g, "").slice(0, maxLength);
     handleInputChange(field, sanitizedValue);
@@ -407,7 +430,13 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         : formData.employmentType === "Internship"
         ? "INTERNSHIP"
         : "FULL_TIME";
-    const wm = mapWorkModeToBackend(formData.workMode);
+    const selectedWorkModes = Array.isArray(formData.workModes)
+      ? formData.workModes
+      : mapWorkModesToFrontend(formData.workMode);
+    const { workMode: wm, workModes: backendWorkModes } = mapWorkModesToBackend(
+      selectedWorkModes,
+      { type: "job" },
+    );
     const locationObj =
       isDraft && !formData.location.trim()
         ? undefined
@@ -434,7 +463,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       employmentType: empType,
       numberOfOpenings: normalizeOpeningsPayload(formData.openings),
       experience: formData.experienceLevel.trim() || (isDraft ? "" : "Fresher"),
-      workMode: wm,
+      ...(backendWorkModes.length > 0
+        ? { workMode: wm, workModes: backendWorkModes }
+        : isDraft
+          ? {}
+          : { workMode: "WORK_FROM_OFFICE", workModes: ["WORK_FROM_OFFICE"] }),
       ...(locationObj ? { location: locationObj } : {}),
       package: packageData,
       aboutTheRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || "Job description"),
@@ -521,8 +554,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Please enter the Office Location.");
       return false;
     }
-    if (!formData.workMode) {
-      toast.error("Please select a Work Mode.");
+    const selectedWorkModes = Array.isArray(formData.workModes)
+      ? formData.workModes
+      : mapWorkModesToFrontend(formData.workMode);
+    if (selectedWorkModes.length === 0) {
+      toast.error("Please select at least one Work Mode.");
       return false;
     }
     const openingsError = getOpeningsError(formData.openings);
@@ -889,7 +925,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                     </legend>
                     <div className="flex items-center gap-2.5 h-10">
                       {WORK_MODE_OPTIONS.map((mode) => {
-                        const isSelected = formData.workMode === mode.id;
+                        const selectedModes = Array.isArray(formData.workModes)
+                          ? formData.workModes
+                          : mapWorkModesToFrontend(formData.workMode);
+                        const isSelected = selectedModes.includes(mode.id);
                         return (
                           <label
                             key={mode.id}
@@ -900,18 +939,21 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                             }`}
                           >
                             <input
-                              type="radio"
+                              type="checkbox"
                               name="workMode"
                               value={mode.id}
                               checked={isSelected}
-                              onChange={() => handleInputChange("workMode", mode.id)}
-                              className="w-3.5 h-3.5 text-blue-600 border-[#D1D5DB] focus:ring-blue-500 cursor-pointer accent-[#2563EB]"
+                              onChange={() => handleWorkModeToggle(mode.id)}
+                              className="w-3.5 h-3.5 rounded text-blue-600 border-[#D1D5DB] focus:ring-blue-500 cursor-pointer accent-[#2563EB]"
                             />
                             <span className="select-none">{mode.label}</span>
                           </label>
                         );
                       })}
                     </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Select one or more work modes (up to 3).
+                    </p>
                   </fieldset>
 
                   {/* Number of Openings * */}

@@ -214,7 +214,10 @@ export default function JobsTable({
       // 3. Work Mode Filter
       if (
         workModeFilter !== 'All work modes' &&
-        mode !== workModeFilter.toLowerCase()
+        !mode
+          .split(',')
+          .map((m) => m.trim())
+          .includes(workModeFilter.toLowerCase())
       ) {
         return false;
       }

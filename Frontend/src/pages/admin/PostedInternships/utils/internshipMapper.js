@@ -36,6 +36,24 @@ const WORK_MODE_TO_UI = {
   REMOTE: "remote",
   HYBRID: "hybrid",
   ONSITE: "on-site",
+  WORK_FROM_OFFICE: "on-site",
+  ON_SITE: "on-site",
+  "ON-SITE": "on-site",
+};
+
+const mapWorkModeValue = (workMode, workModes) => {
+  const source = Array.isArray(workModes) && workModes.length > 0 ? workModes : workMode;
+  if (!source) return "";
+  const parts = Array.isArray(source) ? source : String(source).split(",");
+  const mapped = [];
+  for (const part of parts) {
+    const key = String(part || "").trim().toUpperCase();
+    const uiMode = lookup(WORK_MODE_TO_UI, key) ?? lookup(WORK_MODE_TO_UI, String(part || "").trim());
+    if (uiMode && !mapped.includes(uiMode)) {
+      mapped.push(uiMode);
+    }
+  }
+  return mapped.join(", ");
 };
 
 const INTERNSHIP_PERK_LABELS = {
@@ -91,7 +109,7 @@ export const mapBackendInternship = (internship) => {
     uniqueId: internship.internshipId || "",
     title: internship.title || "",
     company: company.organizationName || "",
-    mode: lookup(WORK_MODE_TO_UI, internship.workMode) || "",
+    mode: mapWorkModeValue(internship.workMode, internship.workModes),
     duration: internship.internshipDuration || "",
     stipend: formatStipendOrSalary(internship.stipend, "", internship.internshipType),
     location: internship.location || "",

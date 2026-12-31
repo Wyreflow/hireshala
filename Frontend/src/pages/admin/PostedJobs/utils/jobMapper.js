@@ -38,6 +38,24 @@ const WORK_MODE_TO_UI = {
   REMOTE: "remote",
   HYBRID: "hybrid",
   WORK_FROM_OFFICE: "on-site",
+  ONSITE: "on-site",
+  ON_SITE: "on-site",
+  "ON-SITE": "on-site",
+};
+
+const mapWorkModeValue = (workMode, workModes) => {
+  const source = Array.isArray(workModes) && workModes.length > 0 ? workModes : workMode;
+  if (!source) return "";
+  const parts = Array.isArray(source) ? source : String(source).split(",");
+  const mapped = [];
+  for (const part of parts) {
+    const key = String(part || "").trim().toUpperCase();
+    const uiMode = lookup(WORK_MODE_TO_UI, key) ?? lookup(WORK_MODE_TO_UI, String(part || "").trim());
+    if (uiMode && !mapped.includes(uiMode)) {
+      mapped.push(uiMode);
+    }
+  }
+  return mapped.join(", ");
 };
 
 const formatLocation = (location) => {
@@ -104,7 +122,7 @@ export const mapBackendJob = (job) => {
     uniqueId: job.jobId || "",
     jobTitle: job.title || "",
     company: company.organizationName || company.name || job.company || "",
-    mode: lookup(WORK_MODE_TO_UI, job.workMode) || "",
+    mode: mapWorkModeValue(job.workMode, job.workModes),
     experience: job.experience || "",
     package: formatStipendOrSalary(job.package),
     postedDate: toDateOnly(job.createdAt),
