@@ -43,6 +43,19 @@ function resolveModalQuotaState(
   const starterDisabledNote =
     paidJobPost?.disabledDescription ||
     "Starter job posting is currently unavailable.";
+  const starterVisibilityDays =
+    Number(paidJobPost?.visibilityDuration) > 0
+      ? Math.trunc(Number(paidJobPost.visibilityDuration))
+      : 30;
+  const isStarterUnlimitedApps =
+    String(paidJobPost?.applicationCapacity || "").trim().toLowerCase() === "unlimited" ||
+    String(paidJobPost?.applicationsPerJob || "").trim().toLowerCase() === "unlimited";
+  const starterAppsCount = Number(paidJobPost?.applicationsPerJob);
+  const starterAppsText = isStarterUnlimitedApps
+    ? "Unlimited applications"
+    : Number.isFinite(starterAppsCount) && starterAppsCount > 0
+      ? `Up to ${starterAppsCount.toLocaleString("en-IN")} applications`
+      : "Unlimited applications";
 
   return {
     starterPriceDisplay,
@@ -58,11 +71,15 @@ function resolveModalQuotaState(
     isFreeDisabled,
     isStarterDisabled,
     starterDisabledNote,
+    starterVisibilityDays,
+    starterAppsText,
   };
 }
 
 function FreePlanCard({
   isFreeDisabled,
+  isFreeDeadlineExceeded,
+  resolvedFreeActiveDays,
   quotaDisabled,
   resolvedDisabledNote,
   totalLimit,
@@ -73,18 +90,36 @@ function FreePlanCard({
   isSubmitting,
   onSelectPlan,
 }) {
-  const cardClass = isFreeDisabled
+  const isCardDisabled = isFreeDisabled || isFreeDeadlineExceeded;
+  const cardClass = isCardDisabled
     ? "bg-slate-50/70 border border-dashed border-slate-300 opacity-75"
     : "bg-white border border-slate-200/90 hover:border-slate-300 shadow-2xs";
 
-  const disabledMessage = quotaDisabled
-    ? resolvedDisabledNote ||
-      "Free posting is currently disabled for your account by admin."
-    : `All ${totalLimit} free postings used for this month. Free option is disabled until next month.`;
+  let disabledMessage = "";
+  if (isFreeDisabled) {
+    disabledMessage = quotaDisabled
+      ? resolvedDisabledNote ||
+        "Free posting is currently disabled for your account by admin."
+      : `All ${totalLimit} free postings used for this month. Free option is disabled until next month.`;
+  } else if (isFreeDeadlineExceeded) {
+    disabledMessage = `Selected deadline exceeds the ${resolvedFreeActiveDays}-day Free plan limit. Shorten the deadline or choose Starter Plan.`;
+  }
 
-  const disabledButtonLabel = quotaDisabled
-    ? resolvedDisabledNote || "Free Plan Disabled"
-    : `Free Limit Reached (${used}/${totalLimit})`;
+  let disabledButtonLabel = "";
+  if (isFreeDisabled) {
+    disabledButtonLabel = quotaDisabled
+      ? resolvedDisabledNote || "Free Plan Disabled"
+      : `Free Limit Reached (${used}/${totalLimit})`;
+  } else if (isFreeDeadlineExceeded) {
+    disabledButtonLabel = `Deadline Exceeds ${resolvedFreeActiveDays} Days`;
+  }
+
+  let statusBadgeText = `${remaining} left`;
+  if (isFreeDisabled) {
+    statusBadgeText = `Exhausted (${used}/${totalLimit})`;
+  } else if (isFreeDeadlineExceeded) {
+    statusBadgeText = `Max ${resolvedFreeActiveDays} days`;
+  }
 
   const appsLabel = isUnlimitedApps
     ? "Unlimited applications per post"
@@ -99,10 +134,10 @@ function FreePlanCard({
           <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
             Monthly Allowance
           </span>
-          {isFreeDisabled ? (
+          {isCardDisabled ? (
             <span className="text-[10px] font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 flex items-center gap-1">
               <Lock size={10} />
-              <span>Exhausted ({used}/{totalLimit})</span>
+              <span>{statusBadgeText}</span>
             </span>
           ) : (
             <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
@@ -113,9 +148,9 @@ function FreePlanCard({
 
         <h3 className="text-base font-bold text-slate-900 mb-1 flex items-center gap-1.5">
           <span>Free Plan</span>
-          {isFreeDisabled && (
+          {isCardDisabled && (
             <span className="text-[10px] font-medium text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/60">
-              Disabled
+              {isFreeDisabled ? "Disabled" : "Unavailable"}
             </span>
           )}
         </h3>
@@ -129,21 +164,21 @@ function FreePlanCard({
           Essential recruitment tools using your monthly allowance.
         </p>
 
-        {isFreeDisabled && (
+        {isCardDisabled && (
           <div className="bg-rose-50/80 border border-rose-200/70 rounded-lg p-2.5 my-2.5 flex items-start gap-1.5 text-[11px] text-rose-700 leading-tight">
             <AlertCircle size={13} className="text-rose-600 shrink-0 mt-0.5" />
             <p>{disabledMessage}</p>
           </div>
         )}
 
-        <ul className={`space-y-2 py-3 text-[11.5px] ${isFreeDisabled ? "text-slate-400" : "text-slate-600"}`}>
+        <ul className={`space-y-2 py-3 text-[11.5px] ${isCardDisabled ? "text-slate-400" : "text-slate-600"}`}>
           <li className="flex items-start gap-2">
             <Check size={13} strokeWidth={2.5} className="text-emerald-500 shrink-0 mt-0.5" />
             <span>{totalLimit} posts per month limit</span>
           </li>
           <li className="flex items-start gap-2">
             <Check size={13} strokeWidth={2.5} className="text-emerald-500 shrink-0 mt-0.5" />
-            <span>30-day visibility per post</span>
+            <span>{resolvedFreeActiveDays}-day visibility per post</span>
           </li>
           <li className="flex items-start gap-2">
             <Check size={13} strokeWidth={2.5} className="text-emerald-500 shrink-0 mt-0.5" />
@@ -161,7 +196,7 @@ function FreePlanCard({
       </div>
 
       <div className="pt-2 border-t border-slate-100 mt-1">
-        {isFreeDisabled ? (
+        {isCardDisabled ? (
           <div>
             <button
               type="button"
@@ -172,7 +207,7 @@ function FreePlanCard({
               <span>{disabledButtonLabel}</span>
             </button>
             <p className="text-center text-[10px] text-rose-500 font-medium mt-1">
-              Free option disabled
+              {isFreeDisabled ? "Free option disabled" : "Shorten deadline for Free plan"}
             </p>
           </div>
         ) : (
@@ -213,6 +248,8 @@ const PublishingPlanModal = ({
   disabledNote,
   appsPerPost,
   selectedPlan = "free",
+  isFreeDeadlineExceeded = false,
+  freeActiveDays,
 }) => {
   const quota = usePostingQuota();
   const { freeJobPost, paidJobPost } = useProgramPricing();
@@ -245,24 +282,37 @@ const PublishingPlanModal = ({
     isFreeDisabled,
     isStarterDisabled,
     starterDisabledNote,
+    starterVisibilityDays,
+    starterAppsText,
   } = state;
+
+  const resolvedFreeActiveDays =
+    Number(freeActiveDays) > 0
+      ? Math.trunc(Number(freeActiveDays))
+      : Number(freeJobPost?.postLiveDuration) > 0
+        ? Math.trunc(Number(freeJobPost.postLiveDuration))
+        : 30;
+  const isFreeUnavailable = isFreeDisabled || isFreeDeadlineExceeded;
 
   const getPlanCardClass = () => {
     if (isStarterDisabled) {
       return "bg-slate-50/70 border border-dashed border-slate-300 opacity-75";
     }
-    if (isFreeDisabled || selectedPlan === "premium") {
+    if (isFreeUnavailable || selectedPlan === "premium") {
       return "bg-white border-2 border-[#1D61E7] shadow-sm ring-2 ring-blue-50";
     }
     return "bg-white border border-[#1D61E7] shadow-2xs";
   };
 
-  const disabledHeaderText =
-    isFreeDisabled && isStarterDisabled
-      ? "Posting is currently unavailable. Both Free and Starter plans are disabled by admin."
-      : quotaDisabled
-      ? `${resolvedDisabledNote || "Free posting is currently disabled for your account"}. Choose Per ${typeLabel} Post to publish.`
-      : `Monthly free limit reached (${totalLimit}/${totalLimit}). Choose Per ${typeLabel} Post to publish.`;
+  let disabledHeaderText = `Monthly free limit reached (${totalLimit}/${totalLimit}). Choose Per ${typeLabel} Post to publish.`;
+  if (isFreeDisabled && isStarterDisabled) {
+    disabledHeaderText =
+      "Posting is currently unavailable. Both Free and Starter plans are disabled by admin.";
+  } else if (isFreeDisabled && quotaDisabled) {
+    disabledHeaderText = `${resolvedDisabledNote || "Free posting is currently disabled for your account"}. Choose Per ${typeLabel} Post to publish.`;
+  } else if (!isFreeDisabled && isFreeDeadlineExceeded) {
+    disabledHeaderText = `Selected deadline exceeds the ${resolvedFreeActiveDays}-day Free plan limit. Shorten the deadline or choose Per ${typeLabel} Post to publish.`;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150 font-inter">
@@ -298,7 +348,7 @@ const PublishingPlanModal = ({
             Choose how to publish your {typeLabel}
           </h2>
           <p className="text-xs text-slate-500 font-normal mt-0.5 leading-relaxed">
-            {isFreeDisabled ? (
+            {isFreeUnavailable ? (
               <span className="text-rose-600 font-medium">{disabledHeaderText}</span>
             ) : (
               <>
@@ -312,6 +362,8 @@ const PublishingPlanModal = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5 items-stretch">
           <FreePlanCard
             isFreeDisabled={state.isFreeDisabled}
+            isFreeDeadlineExceeded={isFreeDeadlineExceeded}
+            resolvedFreeActiveDays={resolvedFreeActiveDays}
             quotaDisabled={state.quotaDisabled}
             resolvedDisabledNote={state.resolvedDisabledNote}
             totalLimit={state.totalLimit}
@@ -330,7 +382,7 @@ const PublishingPlanModal = ({
             {/* Top-Right Badge */}
             <div className={`absolute -top-2.5 right-4 text-white text-[9.5px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-2xs flex items-center gap-1 ${isStarterDisabled ? "bg-rose-600" : "bg-[#1D61E7]"}`}>
               <Zap size={9} className="fill-white" />
-              <span>{isStarterDisabled ? "Unavailable" : isFreeDisabled ? "Available" : "Recommended"}</span>
+              <span>{isStarterDisabled ? "Unavailable" : isFreeUnavailable ? "Available" : "Recommended"}</span>
             </div>
 
             <div>
@@ -363,7 +415,7 @@ const PublishingPlanModal = ({
                 <li className="flex items-start gap-2">
                   <Check size={13} strokeWidth={2.5} className="text-emerald-500 shrink-0 mt-0.5" />
                   <span>
-                    <strong className="font-semibold text-slate-900">Unlimited applications</strong> per post
+                    <strong className="font-semibold text-slate-900">{starterAppsText}</strong> per post
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -382,7 +434,7 @@ const PublishingPlanModal = ({
                 </li>
                 <li className="flex items-start gap-2">
                   <Check size={13} strokeWidth={2.5} className="text-emerald-500 shrink-0 mt-0.5" />
-                  <span>30-day active visibility + Priority support</span>
+                  <span>{starterVisibilityDays}-day active visibility + Priority support</span>
                 </li>
               </ul>
             </div>
@@ -418,7 +470,7 @@ const PublishingPlanModal = ({
           <ShieldCheck size={13} className="text-[#1D61E7] shrink-0 mt-0.5" />
           <p>
             <span className="font-semibold text-slate-700">Note: </span>
-            Starter pricing is charged per {typeLabel.toLowerCase()} post with 30-day visibility. Promotional placement and candidate access are subject to HireShala platform policies.
+            Starter pricing is charged per {typeLabel.toLowerCase()} post with {starterVisibilityDays}-day visibility. Promotional placement and candidate access are subject to HireShala platform policies.
           </p>
         </div>
       </div>
