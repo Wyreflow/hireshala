@@ -371,6 +371,13 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
       ? "Roles and Responsibility is required."
       : "";
+  const selectedWorkModes = Array.isArray(formData.workModes)
+    ? formData.workModes
+    : mapWorkModesToFrontend(formData.workMode);
+  const workModeError =
+    showRequiredTextErrors && selectedWorkModes.length === 0
+      ? "Please select at least one Work Mode."
+      : "";
   const requiredSkillsError =
     showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
       ? "Required Skills is required."
@@ -917,12 +924,9 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                   {/* Work Mode * */}
                   <WorkModeField
                     inputName="workMode"
-                    selectedModes={
-                      Array.isArray(formData.workModes)
-                        ? formData.workModes
-                        : mapWorkModesToFrontend(formData.workMode)
-                    }
+                    selectedModes={selectedWorkModes}
                     onToggle={handleWorkModeToggle}
+                    error={workModeError}
                   />
 
                   {/* Number of Openings * */}
