@@ -691,6 +691,8 @@ const formatOpportunityItem = (item, defaultType, appCountsMap, routePrefix) => 
   const companyName = item.companyId?.companyName || item.companyName || "HireShala Client";
   return {
     id: String(item._id),
+    jobId: item.jobId || item.internshipId || null,
+    internshipId: item.internshipId || null,
     title: item.jobTitle || item.internshipTitle || `${defaultType} Opportunity`,
     company: companyName,
     type: item.jobType || defaultType,

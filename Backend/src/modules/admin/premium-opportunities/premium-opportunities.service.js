@@ -91,9 +91,9 @@ const activeStatus = (record, type) => {
 const PREMIUM_RECRUITER_SELECT =
   "isManagedHiringHr isAdminManaged managedHiringHrId governmentIdType idProofType idNumber recruiterUniqueId employeeId firstName lastName companyName contactNumber contactNo whatsappNumber whatsappNo companyEmail personalEmail";
 const PREMIUM_JOB_SELECT =
-  "_id isManaged badge postedByType postingPlan plan status isDeleted applicationEndDate publishedAt createdAt title location package numberOfOpenings aboutTheRole recruiterId companyId";
+  "_id jobId isManaged badge postedByType postingPlan plan status isDeleted applicationEndDate publishedAt createdAt title location package numberOfOpenings aboutTheRole recruiterId companyId";
 const PREMIUM_INTERNSHIP_SELECT =
-  "_id isManaged badge postedByType postingPlan plan status isDeleted applicationDeadline publishedAt createdAt title location stipend numberOfOpenings aboutRole recruiterId companyId";
+  "_id internshipId isManaged badge postedByType postingPlan plan status isDeleted applicationDeadline publishedAt createdAt title location stipend numberOfOpenings aboutRole recruiterId companyId";
 
 const withOptionalSelect = (query, fields) =>
   query && typeof query.select === "function" ? query.select(fields) : query;
@@ -205,9 +205,14 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
     const interview = interviewMap.get(String(record._id)) || { pending: 0, completed: 0 };
     const rawPostedDate = record.publishedAt || record.createdAt || null;
 
+    const canonicalJobId =
+      type === "Internship"
+        ? record.internshipId || record.jobId
+        : record.jobId || record.internshipId;
+
     return {
       id: String(record._id),
-      jobId: premiumOpportunityIds.get(String(record._id)),
+      jobId: canonicalJobId || premiumOpportunityIds.get(String(record._id)),
       profile: record.title,
       type,
       recruiterName: `${recruiter.firstName || ""} ${recruiter.lastName || ""}`.trim() || recruiter.companyName || "Recruiter",
