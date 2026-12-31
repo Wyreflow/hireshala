@@ -92,6 +92,24 @@ const buildLaunchpadNotificationPayload = ({
     };
   }
 
+  if (status === "CLOSED") {
+    return {
+      title: "Corporate Launchpad Enrollment Closed",
+      message: "Your Corporate Launchpad enrollment has been closed.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  if (status === "REFUND") {
+    return {
+      title: "Corporate Launchpad Enrollment Refunded",
+      message: "Your Corporate Launchpad registration refund has been processed.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
   return null;
 };
 
@@ -518,7 +536,9 @@ export const getLaunchpadEnrollments = async ({
     "ONGOING",
     "COMPLETED",
     "ONBOARDED",
+    "CLOSED",
     "REJECTED",
+    "REFUND",
   ];
 
   if (status && !allowedStatuses.includes(status)) {
@@ -657,7 +677,13 @@ const validateAndParseOfflinePayment = (
 
 export const updateLaunchpadEnrollmentStatus = async (
   enrollmentId,
-  { status, rejectionReason = "" }
+  {
+    status,
+    rejectionReason = "",
+    onboardingStartDate,
+    onboardingEndDate,
+    onboardingCompanyName,
+  }
 ) => {
   const doc = await requireLaunchpadDoc(enrollmentId);
   const updateSet = { status };
@@ -673,18 +699,67 @@ export const updateLaunchpadEnrollmentStatus = async (
     }
   } else if (status === "REJECTED") {
     updateSet.rejectionReason = rejectionReason || "";
+    updateSet.rejectedAt = doc.rejectedAt || new Date();
     if (doc.applicationId) {
       await enrollmentRepository.updateApplicationReviewStatus(
         doc.applicationId,
         "REJECTED"
       );
     }
-  } else if (status === "COMPLETED" || status === "ONBOARDED") {
+  } else if (status === "CLOSED") {
+    updateSet.closedAt = doc.closedAt || new Date();
+  } else if (status === "REFUND") {
+    updateSet.refundedAt = doc.refundedAt || new Date();
+  } else if (status === "ONBOARDED") {
+    let parsedStart = doc.onboardingStartDate || null;
+    let parsedEnd = doc.onboardingEndDate || null;
+    if (onboardingStartDate) {
+      parsedStart = new Date(onboardingStartDate);
+      if (Number.isNaN(parsedStart.getTime())) {
+        throw new ApiError(400, "Invalid onboarding start date.");
+      }
+    }
+    if (onboardingEndDate) {
+      parsedEnd = new Date(onboardingEndDate);
+      if (Number.isNaN(parsedEnd.getTime())) {
+        throw new ApiError(400, "Invalid onboarding end date.");
+      }
+    }
+    if (parsedStart && parsedEnd && parsedEnd < parsedStart) {
+      throw new ApiError(
+        400,
+        "Onboarding end date cannot be before start date."
+      );
+    }
+    updateSet.completedAt = doc.completedAt || new Date();
+    updateSet.onboardedAt = doc.onboardedAt || new Date();
+    if (parsedStart) updateSet.onboardingStartDate = parsedStart;
+    if (parsedEnd) updateSet.onboardingEndDate = parsedEnd;
+    if (typeof onboardingCompanyName === "string" && onboardingCompanyName.trim()) {
+      updateSet.onboardingCompanyName = onboardingCompanyName.trim();
+    }
+  } else if (status === "COMPLETED") {
+    const profile = await getLaunchpadEnrollmentProfile(
+      doc.enrollmentId || enrollmentId.trim()
+    );
+    if (profile.remainingDue > 0) {
+      throw new ApiError(
+        400,
+        "Payment cannot be marked completed while Remaining Due is greater than 0."
+      );
+    }
     updateSet.completedAt = doc.completedAt || new Date();
   } else if (status === "PENDING") {
     updateSet.rejectionReason = "";
     updateSet.startDate = null;
     updateSet.completedAt = null;
+    updateSet.onboardedAt = null;
+    updateSet.onboardingStartDate = null;
+    updateSet.onboardingEndDate = null;
+    updateSet.onboardingCompanyName = "";
+    updateSet.rejectedAt = null;
+    updateSet.refundedAt = null;
+    updateSet.closedAt = null;
     if (doc.applicationId) {
       await enrollmentRepository.updateApplicationReviewStatus(
         doc.applicationId,
@@ -730,7 +805,13 @@ const syncEnrollmentStatusAfterPaymentChange = (
   if (totalPaid >= totalFee) {
     if (doc.status === "ONGOING") {
       doc.status = "COMPLETED";
-      doc.completedAt = doc.completedAt || paymentDate || new Date();
+      const minDate = doc.startDate || doc.registrationStartDate || doc.createdAt;
+      const candidateDate = paymentDate || new Date();
+      doc.completedAt =
+        doc.completedAt ||
+        (minDate && new Date(candidateDate) < new Date(minDate)
+          ? new Date()
+          : candidateDate);
     }
   } else if (doc.status === "COMPLETED") {
     doc.status = "ONGOING";

@@ -73,8 +73,11 @@ const reviewApplicationSchema = z.object({
 });
 
 export const updateLaunchpadStatusSchema = z.object({
-  status: z.enum(["PENDING", "ONGOING", "COMPLETED", "ONBOARDED", "REJECTED"]),
+  status: z.enum(["PENDING", "ONGOING", "COMPLETED", "ONBOARDED", "CLOSED", "REJECTED", "REFUND"]),
   rejectionReason: z.string().trim().max(500).optional(),
+  onboardingStartDate: z.string().trim().optional(),
+  onboardingEndDate: z.string().trim().optional(),
+  onboardingCompanyName: z.string().trim().max(150).optional(),
 });
 
 export const recordLaunchpadPaymentSchema = z.object({
@@ -120,7 +123,9 @@ export const LAUNCHPAD_ENROLLMENT_STATUSES = [
   "ONGOING",
   "COMPLETED",
   "ONBOARDED",
+  "CLOSED",
   "REJECTED",
+  "REFUND",
 ];
 
 export const getLaunchpadEnrollmentsQuerySchema = z.object({
