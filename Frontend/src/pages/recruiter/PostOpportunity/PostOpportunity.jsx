@@ -61,9 +61,10 @@ const formatListingItem = (item, isInternship) => {
   const isExpired = isDeadlineExpired(item) || isDeadlineExpired(rawDeadline);
   const rawStatusUpper = String(item.status || "").toUpperCase();
   const isDraft = rawStatusUpper === "DRAFT";
+  const isPublishedOrActive = rawStatusUpper === "PUBLISHED" || rawStatusUpper === "ACTIVE";
 
   const isClosedStatus =
-    (!(isInternship && isDraft) && isExpired) ||
+    (isPublishedOrActive && isExpired) ||
     rawStatusUpper === "CLOSED" ||
     rawStatusUpper === "EXPIRED" ||
     rawStatusUpper === "ON_HOLD";
