@@ -261,13 +261,16 @@ const resolvePaymentJobRole = (payment, { opportunity } = {}) => {
   ) {
     return pickFirstNonEmpty(payment.selectedProfile) || "—";
   }
+
   if (
     payment?.moduleType === PAYMENT_MODULES.JOB ||
     payment?.moduleType === PAYMENT_MODULES.INTERNSHIP ||
-    payment?.moduleType === PAYMENT_MODULES.PREMIUM_OPPORTUNITY
+    payment?.moduleType === PAYMENT_MODULES.PREMIUM_OPPORTUNITY ||
+    payment?.moduleType === PAYMENT_MODULES.RECRUITER_POSTING
   ) {
     return pickFirstNonEmpty(payment.selectedProfile, opportunity?.title) || "—";
   }
+
   return "—";
 };
 
