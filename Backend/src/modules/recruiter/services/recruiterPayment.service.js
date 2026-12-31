@@ -276,16 +276,31 @@ export const verifyPayment = async ({
   );
 
   // Upgrade opportunity to Starter/Paid
+  const PricingModel = (
+    await import("../../admin/content-management/models/pricing-model.model.js")
+  ).default;
+  const {
+    resolvePaidVisibilityDays,
+    computePaidVisibilityExpiresAt,
+  } = await import("../../../helpers/opportunityExpiry.helper.js");
+  const paidPricing =
+    (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+    (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
+  const visibilityDays = resolvePaidVisibilityDays(paidPricing, opportunity);
+
   opportunity.plan = "PREMIUM";
   opportunity.postingPlan = "PREMIUM";
   opportunity.isPaid = true;
   opportunity.paymentId = verifiedPayment._id;
+  opportunity.paidVisibilityDays = visibilityDays;
 
   const previousStatus = opportunity.status;
 
   if (isAdminManaged) {
+    const publishedAt = new Date();
     opportunity.status = isJob ? JOB_STATUS.PUBLISHED : INTERNSHIP_STATUS.PUBLISHED;
-    opportunity.publishedAt = new Date();
+    opportunity.publishedAt = publishedAt;
+    opportunity.paidExpiresAt = computePaidVisibilityExpiresAt(publishedAt, visibilityDays);
     opportunity.isActive = true;
   } else {
     opportunity.status = isJob ? JOB_STATUS.UNDER_REVIEW : INTERNSHIP_STATUS.UNDER_REVIEW;

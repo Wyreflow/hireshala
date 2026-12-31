@@ -31,12 +31,13 @@ export const getAdminStatsController = asyncHandler( async (req,res)=>{
 export const updateJobStatusController = asyncHandler( async (req,res)=>{
     const jobId = req.validatedParams.jobId;
 
-    const { status, reason, rejectionReason, comment } = req.validatedBody;
+    const { status, reason, rejectionReason, comment, applicationEndDate, deadline } = req.validatedBody;
     const resolvedReason = reason || rejectionReason || comment || "";
 
     const updatedJob = await updateJobStatusService(jobId, status, {
         reason: resolvedReason,
         adminUserId: req.user?.id || null,
+        applicationEndDate: applicationEndDate || deadline || undefined,
     });
     
     res.json(new ApiResponse(200, updatedJob, "Job status updated successfully"));

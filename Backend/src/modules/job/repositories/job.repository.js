@@ -851,16 +851,18 @@ export const getUsersForJobNotifications = async () => {
 };
 
 export const expireJobs = async () => {
+  const now = new Date();
   return await Job.updateMany(
     {
       status: JOB_STATUS.PUBLISHED,
       applicationEndDate: {
-        $lt: new Date(),
+        $lt: now,
       },
     },
     {
       $set: {
         status: JOB_STATUS.EXPIRED,
+        closedAt: now,
       },
     },
   );
