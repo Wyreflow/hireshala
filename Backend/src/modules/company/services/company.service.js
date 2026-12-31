@@ -25,7 +25,17 @@ import {
   CACHE_TTLS,
   getOrLoadCached,
   invalidateCompanyLogoCaches,
+  invalidateJobCaches,
 } from "../../../utils/responseCache.util.js";
+import { invalidatePublicListCache } from "../../internship/utils/internship.cache.js";
+
+const invalidateCompanyOpportunityCaches = async () => {
+  await Promise.allSettled([
+    invalidateCompanyLogoCaches(),
+    invalidateJobCaches(),
+    invalidatePublicListCache(),
+  ]);
+};
 
 import {
   /* ------------------------------------------------------------------------ */
@@ -967,6 +977,7 @@ export const updateCompanyService = async (
      */
     const updated = await updateCompany(companyId, allowedUpdate);
     await resubmitRejectedRecruiterIfNeeded(recruiter);
+    await invalidateCompanyOpportunityCaches();
     return updated;
   } catch (error) {
     logger.error("Failed to update company", {
@@ -1011,7 +1022,7 @@ export const uploadCompanyLogoService = async (
     const updated = await updateCompany(companyId, {
       logo: logoUrl,
     });
-    await invalidateCompanyLogoCaches();
+    await invalidateCompanyOpportunityCaches();
     return updated;
   } catch (error) {
     logger.error("Failed to upload company logo", {
@@ -1197,6 +1208,8 @@ export const promoteCompanyService = async (companyId, promotionData = {}, admin
       });
     }
 
+    await invalidateCompanyOpportunityCaches();
+
     logger.info("Admin promoted company to directory", {
       companyId: company._id,
       adminId,
@@ -1349,7 +1362,11 @@ export const deleteCompanyService = async (companyId, userOrRole) => {
  */
 export const getAllCompanyLogosService = async () => {
   try {
-    return await getAllCompanyLogos();
+    return await getOrLoadCached(
+      CACHE_KEYS.COMPANY_ALL_LOGOS,
+      () => getAllCompanyLogos(),
+      { ttlSeconds: CACHE_TTLS.ALL_LOGOS_SECONDS }
+    );
   } catch (error) {
     logger.error("Failed to fetch company logos", {
       message: error.message,
@@ -1727,10 +1744,13 @@ export const createAdminCompanyService = async (companyData, adminId) => {
           changes.showInDirectory = true;
         }
 
-        const updated =
-          Object.keys(changes).length > 0
-            ? await updateCompany(existing._id, changes)
-            : existing;
+        const hasChanges = Object.keys(changes).length > 0;
+        const updated = hasChanges
+          ? await updateCompany(existing._id, changes)
+          : existing;
+        if (hasChanges) {
+          await invalidateCompanyOpportunityCaches();
+        }
         return formatCompanyDetails(updated || existing);
       }
     }

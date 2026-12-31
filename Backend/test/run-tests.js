@@ -58,3 +58,4 @@ import "./admin-refresh-session.test.js";
 import "./opportunity-view.test.js";
 import "./enquiry-resolution.test.js";
 import "./recruiter-company-email-binding.test.js";
+import "./job-internship-cache-regression.test.js";

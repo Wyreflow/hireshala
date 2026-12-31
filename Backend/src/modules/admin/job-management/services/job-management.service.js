@@ -39,6 +39,7 @@ import {
   normalizeExpiredOpportunity,
 } from "../../../../helpers/opportunityExpiry.helper.js";
 import { enrichOpportunityEmails } from "../../../recruiter/helper/recruiterEmail.helper.js";
+import { invalidateJobCaches } from "../../../../utils/responseCache.util.js";
 
 export const getAllJobsService = async (query) => {
   const jobQuery = buildJobQuery(query);
@@ -261,6 +262,10 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     throw new ApiError(500, "Failed to update job status");
   }
 
+  if (wasPublished || status === JOB_STATUS.PUBLISHED) {
+    await invalidateJobCaches();
+  }
+
   if ((wasPublished && status !== JOB_STATUS.PUBLISHED) || status === JOB_STATUS.REJECTED) {
     emitOpportunityRemoved({
       opportunityType: "JOB",
@@ -356,6 +361,7 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
   }
 
   const trimmedReason = String(reason || "").trim();
+  const wasPublished = job.status === JOB_STATUS.PUBLISHED;
   const updatedJob = await jobRepository.updateJob(jobId, {
     status: JOB_STATUS.DELETED,
     isDeleted: true,
@@ -368,6 +374,10 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
 
   if (!updatedJob) {
     throw new ApiError(500, "Failed to delete job post");
+  }
+
+  if (wasPublished) {
+    await invalidateJobCaches();
   }
 
   emitOpportunityRemoved({
