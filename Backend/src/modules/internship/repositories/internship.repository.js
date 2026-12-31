@@ -520,15 +520,17 @@ export const saveInternship = async (internship) => {
 };
 
 export const closeExpiredInternships = async () => {
+  const now = new Date();
   return await Internship.updateMany(
     {
       status: INTERNSHIP_STATUS.PUBLISHED,
-      applicationDeadline: { $lt: new Date() },
+      applicationDeadline: { $lt: now },
     },
     {
       $set: {
         status: INTERNSHIP_STATUS.CLOSED,
         isActive: false,
+        closedAt: now,
       },
     }
   );

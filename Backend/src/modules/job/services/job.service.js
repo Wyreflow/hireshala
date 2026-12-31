@@ -54,7 +54,10 @@ import {
 } from "../../recruiter/services/deletedOpportunities.service.js";
 
 import logger from "../../../config/logger.config.js";
-import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import {
+  isDeadlinePassed,
+  attachPaidVisibilityMeta,
+} from "../../../helpers/opportunityExpiry.helper.js";
 import {
   emitOpportunityRemoved,
   emitOpportunityStatusChanged,
@@ -418,8 +421,15 @@ async function validateJobStatusUpdate(
     );
   }
 
+  const isReopeningPaidListing =
+    !isAdminManaged &&
+    Boolean(job.isPaid) &&
+    (currentStatus === JOB_STATUS.CLOSED || isExpiredForRecruiter) &&
+    newStatus === JOB_STATUS.PUBLISHED;
+
   if (
     !isAdminManaged &&
+    !isReopeningPaidListing &&
     (newStatus === JOB_STATUS.PUBLISHED || newStatus === JOB_STATUS.REJECTED)
   ) {
     dispatchPassiveTelemetry(
@@ -564,7 +574,92 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
       safeUpdateData.status = JOB_STATUS.UNDER_REVIEW;
     }
 
-    if (isExpiredForRecruiter && safeUpdateData.status !== JOB_STATUS.CLOSED) {
+    const isReopeningClosedOrExpired =
+      (currentStatus === JOB_STATUS.CLOSED || isExpiredForRecruiter) &&
+      safeUpdateData.status !== JOB_STATUS.CLOSED &&
+      safeUpdateData.status !== JOB_STATUS.DRAFT;
+
+    if (safeUpdateData.status === JOB_STATUS.CLOSED && currentStatus !== JOB_STATUS.CLOSED) {
+      safeUpdateData.closedAt = new Date();
+    }
+
+    if (isReopeningClosedOrExpired && job.isPaid) {
+      const nextDeadline =
+        safeUpdateData.applicationEndDate !== undefined
+          ? safeUpdateData.applicationEndDate
+          : job.applicationEndDate;
+      const now = new Date();
+
+      if (!isAdminManaged) {
+        const PricingModel = (
+          await import("../../admin/content-management/models/pricing-model.model.js")
+        ).default;
+        const {
+          loadPaidPricingSafely,
+          assertPaidReopenDeadlineWithinWindow,
+          buildReopenHistoryEntry,
+        } = await import("../../recruiter/helper/recruiterPlan.helper.js");
+        const paidPricing = await loadPaidPricingSafely(PricingModel);
+        const { visibilityDays, paidExpiresAt, parsedDeadline } =
+          await assertPaidReopenDeadlineWithinWindow({
+            record: job,
+            newDeadline: nextDeadline,
+            paidPricing,
+            now,
+          });
+        safeUpdateData.paidVisibilityDays = job.paidVisibilityDays || visibilityDays;
+        if (paidExpiresAt && !job.paidExpiresAt) {
+          safeUpdateData.paidExpiresAt = paidExpiresAt;
+        }
+        safeUpdateData.reopenHistory = [
+          ...(Array.isArray(job.reopenHistory) ? job.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: job,
+            newDeadline: parsedDeadline,
+            deadlineField: "applicationEndDate",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      } else {
+        const parsedDeadline = nextDeadline ? new Date(nextDeadline) : null;
+        if (
+          !parsedDeadline ||
+          Number.isNaN(parsedDeadline.getTime()) ||
+          parsedDeadline.getTime() <= now.getTime()
+        ) {
+          throw new ApiError(
+            400,
+            "Please provide a future application deadline to reopen this expired job.",
+          );
+        }
+        const { buildReopenHistoryEntry } = await import(
+          "../../recruiter/helper/recruiterPlan.helper.js"
+        );
+        safeUpdateData.reopenHistory = [
+          ...(Array.isArray(job.reopenHistory) ? job.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: job,
+            newDeadline: parsedDeadline,
+            deadlineField: "applicationEndDate",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      }
+
+      safeUpdateData.status = JOB_STATUS.PUBLISHED;
+      safeUpdateData.publishedAt = job.publishedAt || now;
+      safeUpdateData.reopenedAt = now;
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
+    } else if (isExpiredForRecruiter && safeUpdateData.status !== JOB_STATUS.CLOSED) {
       const nextDeadline =
         safeUpdateData.applicationEndDate !== undefined
           ? safeUpdateData.applicationEndDate
@@ -762,7 +857,7 @@ export const getRecruiterPostedJobsService = async (userId, filters = {}) => {
   ]);
 
   return {
-    jobs,
+    jobs: jobs.map((j) => attachPaidVisibilityMeta(j)),
     pagination: {
       page,
       limit,
@@ -789,7 +884,7 @@ export const getRecruiterPostedJobByIdService = async (userId, jobId) => {
     throw new ApiError(404, "Job not found");
   }
 
-  return job;
+  return attachPaidVisibilityMeta(job);
 };
 
 // ========== getDashboardStats ========== //
