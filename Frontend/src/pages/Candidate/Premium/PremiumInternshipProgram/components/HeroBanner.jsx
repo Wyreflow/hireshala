@@ -5,10 +5,6 @@ import {
   CircleDot,
   Building2,
   User,
-  ShieldCheck,
-  Briefcase,
-  Headphones,
-  UserCheck,
 } from "lucide-react";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
@@ -28,12 +24,18 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
   const programName = programData?.name || "Internship Program";
   const selectionTimeline = resolveSelectionTimelineDays(programData);
   const isAvailable = programData ? programData.isActive !== false : true;
-  const heroFeatures = [
-    { label: `${selectionTimeline}-Day Selection Guarantee`, icon: ShieldCheck },
-    { label: "Direct Internship Opportunities", icon: Briefcase },
-    { label: "Personalized Support", icon: Headphones },
-    { label: "One-on-One Mentorship", icon: UserCheck },
+  const defaultHeroFeatures = [
+    `${selectionTimeline}-Day Selection Guarantee`,
+    "Direct Internship Opportunities",
+    "Personalized Support",
+    "One-on-One Mentorship",
   ];
+  const descriptionLines = String(programData?.description || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const heroFeatures =
+    descriptionLines.length > 0 ? descriptionLines : defaultHeroFeatures;
   return (
     <div className="w-full">
       {/* Breadcrumb */}
@@ -65,20 +67,24 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
               <span className="text-white/95">Start Your Career.</span>
             </h1>
 
-            {/* Feature Pills */}
+            {/* Program Details Individual Capsules (first point full-width, remaining 2 equal columns per row) */}
             <ul
               aria-label="Program key highlights"
-              className="mt-3.5 sm:mt-4 flex flex-wrap items-center gap-2 max-w-xl"
+              className="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl"
             >
-              {heroFeatures.map(({ label, icon: FeatureIcon }) => (
+              {heroFeatures.map((label, idx) => (
                 <li
-                  key={label}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3 py-1.5 text-xs sm:text-[13px] font-medium text-blue-50 backdrop-blur-md transition-colors hover:bg-white/18"
+                  key={`${idx}-${label}`}
+                  className={`flex w-full h-full items-center gap-2.5 rounded-full border border-white/25 bg-white/12 px-4 py-2 text-xs sm:text-[13px] font-medium text-blue-50 backdrop-blur-md transition-colors hover:bg-white/18 ${
+                    idx === 0 ? "sm:col-span-2" : ""
+                  }`}
                 >
-                  <FeatureIcon
+                  <span
                     aria-hidden="true"
-                    className="h-3.5 w-3.5 shrink-0 text-sky-200"
-                  />
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] bg-sky-400/25 border border-sky-300/60 text-sky-200"
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
                   <span className="leading-snug">{label}</span>
                 </li>
               ))}
