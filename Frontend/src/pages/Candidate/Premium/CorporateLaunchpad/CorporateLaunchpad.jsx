@@ -115,7 +115,7 @@ export default function CorporateLaunchpad() {
     <main
       className={
         isRegistered
-          ? "min-h-[calc(100vh-80px)] bg-[#F8FAFC] py-2 sm:py-3"
+          ? "min-h-full flex flex-col bg-[#F8FAFC]"
           : "min-h-screen bg-[#F8FAFC] pb-14 pt-3 sm:pt-5"
       }
     >
