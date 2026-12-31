@@ -103,8 +103,8 @@ const buildCandidateQueryParams = ({
   lookingFor: sanitizeFilterVal(filters.opportunities, "All Opportunities"),
   openToWork: sanitizeFilterVal(filters.openToWork, "All Options"),
   period: resolvePeriod(activeMetricFilter),
-  lastLoginStartDate: fromDate || undefined,
-  lastLoginEndDate: toDate || undefined,
+  startDate: fromDate || undefined,
+  endDate: toDate || undefined,
   profileStatus: resolveProfileStatus(activeMetricFilter, filters.status),
 });
 
@@ -153,6 +153,7 @@ const StudentAccountStatus = () => {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [createdAtOrder, setCreatedAtOrder] = useState("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [listError, setListError] = useState("");
   const [totalCount, setTotalCount] = useState(0);
@@ -236,6 +237,7 @@ const StudentAccountStatus = () => {
         toDate,
       });
 
+      params.createdAtOrder = createdAtOrder;
       const res = await getCandidatesList(params);
       if (!mountedRef.current || requestId !== usersRequestIdRef.current) {
         return;
@@ -317,7 +319,7 @@ const StudentAccountStatus = () => {
         setIsLoading(false);
       }
     }
-  }, [currentPage, pageSize, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate, mountedRef]);
+  }, [currentPage, pageSize, createdAtOrder, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate, mountedRef]);
 
   useEffect(() => {
     let active = true;
@@ -385,6 +387,11 @@ const StudentAccountStatus = () => {
 
   const handleFilterChange = useCallback((key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    setCurrentPage(1);
+  }, []);
+
+  const handleCreatedAtSort = useCallback(() => {
+    setCreatedAtOrder((order) => order === "desc" ? "asc" : "desc");
     setCurrentPage(1);
   }, []);
 
@@ -795,6 +802,8 @@ const StudentAccountStatus = () => {
             totalCount={totalCount}
             currentPage={currentPage}
             pageSize={pageSize}
+            createdAtOrder={createdAtOrder}
+            onCreatedAtSort={handleCreatedAtSort}
             onPageChange={handlePageChange}
             onPageSizeChange={handlePageSizeChange}
             isLoading={isLoading}

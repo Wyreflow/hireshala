@@ -530,9 +530,9 @@ const UserManagementFilters = React.memo(function UserManagementFilters({
 
         {/* Action Controls Group: Date + Filters Toggle + Reset + Export */}
         <div className="flex items-end gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
-          {/* Last Login Date Range Popover */}
+          {/* Account Created Date Range Popover */}
           <DateRangePickerPopover
-            label="Last Login Date"
+            label="Account Created Date"
             startDate={fromDate}
             endDate={toDate}
             onChange={({ startDate, endDate }) => {

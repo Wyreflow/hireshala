@@ -4,6 +4,7 @@ import { useRouteModalId } from "../../../../components/admin/common/useRouteMod
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import {
+  formatAccountCreated,
   formatDegreeDisplay,
   resolveProfilePercentage,
 } from "../utils/studentAccountUtils";
@@ -178,6 +179,9 @@ export const UserTableRow = memo(function UserTableRow({
         })()}
       </td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">
+        {formatAccountCreated(user.rawCreatedAt)}
+      </td>
+      <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">
         {user.lastLogin || user.lastActive || "Never"}
       </td>
       <td className="px-3 py-2.5 text-center whitespace-nowrap">
@@ -251,6 +255,8 @@ const UserManagementTable = memo(function UserManagementTable({
   totalCount = 0,
   currentPage = 1,
   pageSize = 10,
+  createdAtOrder,
+  onCreatedAtSort,
   onPageChange,
   onPageSizeChange,
   isLoading = false,
@@ -310,6 +316,14 @@ const UserManagementTable = memo(function UserManagementTable({
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Looking For Role</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Opportunities</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Open to Work</th>
+                <th
+                  className="px-3 py-3 whitespace-nowrap border-b border-slate-200"
+                  aria-sort={createdAtOrder === "desc" ? "descending" : "ascending"}
+                >
+                  <button type="button" onClick={onCreatedAtSort}>
+                    Account Created <span aria-hidden="true">{createdAtOrder === "desc" ? "↓" : "↑"}</span>
+                  </button>
+                </th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Last Login</th>
                 <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Profile %</th>
                 <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Status</th>
@@ -319,7 +333,7 @@ const UserManagementTable = memo(function UserManagementTable({
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={26} className="py-12 text-center text-slate-400">
+                  <td colSpan={27} className="py-12 text-center text-slate-400">
                     <div className="inline-flex items-center gap-2 text-sm">
                       <div className="w-4 h-4 border-2 border-[#0A58D0] border-t-transparent rounded-full animate-spin" />
                       <span>Loading registered users...</span>
@@ -328,13 +342,13 @@ const UserManagementTable = memo(function UserManagementTable({
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={26} className="py-12 text-center text-rose-600 text-sm">
+                  <td colSpan={27} className="py-12 text-center text-rose-600 text-sm">
                     <div role="alert">{error}</div>
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={26} className="py-12 text-center text-slate-400 text-sm">
+                  <td colSpan={27} className="py-12 text-center text-slate-400 text-sm">
                     No users found matching your selected filters.
                   </td>
                 </tr>
