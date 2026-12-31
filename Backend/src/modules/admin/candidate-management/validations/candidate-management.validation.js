@@ -149,6 +149,7 @@ const studentFilterShape = {
 export const candidateStudentsQuerySchema = z
   .object({
     ...studentFilterShape,
+    createdAtOrder: z.enum(["asc", "desc"]).optional(),
     page: intRangeQuery("page", { defaultValue: 1, min: 1, max: 100000 }),
     limit: intRangeQuery("limit", { defaultValue: 10, min: 1, max: 1000 }),
   })

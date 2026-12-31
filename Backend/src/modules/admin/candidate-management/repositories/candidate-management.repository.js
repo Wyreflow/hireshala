@@ -1392,6 +1392,7 @@ const buildStudentPipeline = (filters = {}) => {
 
 /* STUDENT LIST */
 const getStudents = async ({
+  createdAtOrder,
   dateFilter,
   search,
   gender,
@@ -1416,6 +1417,7 @@ const getStudents = async ({
   limit = 10,
 }) => {
   const skip = (page - 1) * limit;
+  const direction = createdAtOrder === "asc" ? 1 : -1;
 
   const pipeline = buildStudentPipeline({
     dateFilter,
@@ -1444,10 +1446,9 @@ const getStudents = async ({
     $facet: {
       students: [
         {
-          $sort: {
-            lastActivityAt: -1,
-            createdAt: -1,
-          },
+          $sort: createdAtOrder
+            ? { createdAt: direction, candidateId: direction }
+            : { lastActivityAt: -1, createdAt: -1 },
         },
         {
           $skip: skip,
