@@ -59,6 +59,67 @@ const BANK_STATUS_META = {
   },
 };
 
+const BANK_FIELD_LIMITS = {
+  holder: { min: 2, max: 60 },
+  name: { min: 2, max: 60 },
+  account: { min: 6, max: 18 },
+  ifsc: { exact: 11 },
+  branch: { min: 2, max: 24 },
+};
+
+const BANK_PATTERNS = {
+  holder: /^[A-Za-z][A-Za-z\s.'-]{1,59}$/,
+  name: /^[A-Za-z][A-Za-z\s.&-]{1,59}$/,
+  account: /^\d{6,18}$/,
+  ifsc: /^[A-Z0-9]{11}$/,
+  branch: /^[A-Za-z0-9\s,.'()-]{2,24}$/,
+};
+
+const sanitizeBankInput = (field, rawValue) => {
+  const value = String(rawValue ?? "");
+  switch (field) {
+    case "holder":
+      return value.replace(/[^A-Za-z\s.'-]/g, "").slice(0, BANK_FIELD_LIMITS.holder.max);
+    case "name":
+      return value.replace(/[^A-Za-z\s.&-]/g, "").slice(0, BANK_FIELD_LIMITS.name.max);
+    case "account":
+      return value.replace(/\D/g, "").slice(0, BANK_FIELD_LIMITS.account.max);
+    case "ifsc":
+      return value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, BANK_FIELD_LIMITS.ifsc.exact);
+    case "branch":
+      return value.replace(/[^A-Za-z0-9\s,.'()-]/g, "").slice(0, BANK_FIELD_LIMITS.branch.max);
+    default:
+      return value;
+  }
+};
+
+const validateBankForm = (form) => {
+  const errors = {};
+  const holder = form.holder.trim();
+  const name = form.name.trim();
+  const account = form.account.trim();
+  const ifsc = form.ifsc.trim().toUpperCase();
+  const branch = form.branch.trim();
+
+  if (holder.length < BANK_FIELD_LIMITS.holder.min || !BANK_PATTERNS.holder.test(holder)) {
+    errors.holder = "Account holder name must be 2–60 letters only.";
+  }
+  if (name.length < BANK_FIELD_LIMITS.name.min || !BANK_PATTERNS.name.test(name)) {
+    errors.name = "Bank name must be 2–60 letters only.";
+  }
+  if (!BANK_PATTERNS.account.test(account)) {
+    errors.account = "Account number must be 6–18 digits only.";
+  }
+  if (!BANK_PATTERNS.ifsc.test(ifsc)) {
+    errors.ifsc = "IFSC code must be 11 alphanumeric characters (e.g. HDFC0001234).";
+  }
+  if (branch && (!BANK_PATTERNS.branch.test(branch) || !/[A-Za-z]/.test(branch))) {
+    errors.branch = "Branch must be 2–24 characters and include letters.";
+  }
+
+  return errors;
+};
+
 const getInitials = (name = "") => {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "HS";
@@ -76,24 +137,26 @@ export default function StudentReferEarnModal({
   const [activeTab, setActiveTab] = useState("overview");
   const [copied, setCopied] = useState(false);
   const [savingBank, setSavingBank] = useState(false);
+  const [bankErrors, setBankErrors] = useState({});
 
   const [bankForm, setBankForm] = useState(() => ({
-    holder: account?.bank?.holder || "",
-    name: account?.bank?.name || "",
-    account: account?.bank?.account || "",
-    ifsc: account?.bank?.ifsc || "",
-    branch: account?.bank?.branch || "",
+    holder: sanitizeBankInput("holder", account?.bank?.holder || ""),
+    name: sanitizeBankInput("name", account?.bank?.name || ""),
+    account: sanitizeBankInput("account", account?.bank?.account || ""),
+    ifsc: sanitizeBankInput("ifsc", account?.bank?.ifsc || ""),
+    branch: sanitizeBankInput("branch", account?.bank?.branch || ""),
   }));
 
   if ((account?.id || null) !== prevId) {
     setPrevId(account?.id || null);
     setActiveTab("overview");
+    setBankErrors({});
     setBankForm({
-      holder: account?.bank?.holder || "",
-      name: account?.bank?.name || "",
-      account: account?.bank?.account || "",
-      ifsc: account?.bank?.ifsc || "",
-      branch: account?.bank?.branch || "",
+      holder: sanitizeBankInput("holder", account?.bank?.holder || ""),
+      name: sanitizeBankInput("name", account?.bank?.name || ""),
+      account: sanitizeBankInput("account", account?.bank?.account || ""),
+      ifsc: sanitizeBankInput("ifsc", account?.bank?.ifsc || ""),
+      branch: sanitizeBankInput("branch", account?.bank?.branch || ""),
     });
   }
 
@@ -155,16 +218,28 @@ export default function StudentReferEarnModal({
     );
   };
 
+  const handleBankFieldChange = (field, rawValue) => {
+    const sanitized = sanitizeBankInput(field, rawValue);
+    setBankForm((prev) => ({ ...prev, [field]: sanitized }));
+    setBankErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleBankSubmit = async (e) => {
     e.preventDefault();
     if (savingBank) return;
-    const cleanIfsc = bankForm.ifsc.trim().toUpperCase();
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
-      toast.error(
-        "IFSC code must be 11 characters with '0' as the 5th character (e.g. HDFC0001234)."
-      );
+    const errors = validateBankForm(bankForm);
+    if (Object.keys(errors).length > 0) {
+      setBankErrors(errors);
+      toast.error(Object.values(errors)[0]);
       return;
     }
+    setBankErrors({});
+    const cleanIfsc = bankForm.ifsc.trim().toUpperCase();
     setSavingBank(true);
     try {
       const response = await updateCandidateReferralBank({
@@ -506,105 +581,193 @@ export default function StudentReferEarnModal({
 
               <div className="rounded-md border border-slate-200 bg-slate-50/50 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label
-                    htmlFor="student-bank-holder"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    Account Holder Name <span className="text-rose-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="student-bank-holder"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Account Holder Name <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10.5px] text-slate-400 tabular-nums">
+                      {bankForm.holder.length}/{BANK_FIELD_LIMITS.holder.max}
+                    </span>
+                  </div>
                   <input
                     id="student-bank-holder"
                     type="text"
                     required
+                    minLength={BANK_FIELD_LIMITS.holder.min}
+                    maxLength={BANK_FIELD_LIMITS.holder.max}
                     value={bankForm.holder}
-                    onChange={(e) =>
-                      setBankForm((p) => ({ ...p, holder: e.target.value }))
-                    }
+                    onChange={(e) => handleBankFieldChange("holder", e.target.value)}
                     placeholder="Full name as per bank passbook"
-                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    aria-invalid={Boolean(bankErrors.holder)}
+                    className={`w-full h-9 rounded-md border bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 ${
+                      bankErrors.holder
+                        ? "border-rose-400 focus:ring-rose-500/15 focus:border-rose-500"
+                        : "border-slate-200 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    }`}
                   />
+                  {bankErrors.holder ? (
+                    <span className="mt-1 block text-[10.5px] text-rose-600">
+                      {bankErrors.holder}
+                    </span>
+                  ) : (
+                    <span className="mt-1 block text-[10.5px] text-slate-400">
+                      Letters only (2–60 characters)
+                    </span>
+                  )}
                 </div>
                 <div>
-                  <label
-                    htmlFor="student-bank-name"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    Bank Name <span className="text-rose-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="student-bank-name"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Bank Name <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10.5px] text-slate-400 tabular-nums">
+                      {bankForm.name.length}/{BANK_FIELD_LIMITS.name.max}
+                    </span>
+                  </div>
                   <input
                     id="student-bank-name"
                     type="text"
                     required
+                    minLength={BANK_FIELD_LIMITS.name.min}
+                    maxLength={BANK_FIELD_LIMITS.name.max}
                     value={bankForm.name}
-                    onChange={(e) =>
-                      setBankForm((p) => ({ ...p, name: e.target.value }))
-                    }
+                    onChange={(e) => handleBankFieldChange("name", e.target.value)}
                     placeholder="e.g. HDFC Bank"
-                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    aria-invalid={Boolean(bankErrors.name)}
+                    className={`w-full h-9 rounded-md border bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 ${
+                      bankErrors.name
+                        ? "border-rose-400 focus:ring-rose-500/15 focus:border-rose-500"
+                        : "border-slate-200 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    }`}
                   />
+                  {bankErrors.name ? (
+                    <span className="mt-1 block text-[10.5px] text-rose-600">
+                      {bankErrors.name}
+                    </span>
+                  ) : (
+                    <span className="mt-1 block text-[10.5px] text-slate-400">
+                      Letters only (2–60 characters)
+                    </span>
+                  )}
                 </div>
                 <div>
-                  <label
-                    htmlFor="student-bank-account"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    Account Number <span className="text-rose-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="student-bank-account"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Account Number <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10.5px] text-slate-400 tabular-nums">
+                      {bankForm.account.length}/{BANK_FIELD_LIMITS.account.max}
+                    </span>
+                  </div>
                   <input
                     id="student-bank-account"
                     type="text"
+                    inputMode="numeric"
                     required
+                    minLength={BANK_FIELD_LIMITS.account.min}
+                    maxLength={BANK_FIELD_LIMITS.account.max}
                     value={bankForm.account}
-                    onChange={(e) =>
-                      setBankForm((p) => ({ ...p, account: e.target.value }))
-                    }
+                    onChange={(e) => handleBankFieldChange("account", e.target.value)}
                     placeholder="Enter bank account number"
-                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    aria-invalid={Boolean(bankErrors.account)}
+                    className={`w-full h-9 rounded-md border bg-white px-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 ${
+                      bankErrors.account
+                        ? "border-rose-400 focus:ring-rose-500/15 focus:border-rose-500"
+                        : "border-slate-200 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    }`}
                   />
+                  {bankErrors.account ? (
+                    <span className="mt-1 block text-[10.5px] text-rose-600">
+                      {bankErrors.account}
+                    </span>
+                  ) : (
+                    <span className="mt-1 block text-[10.5px] text-slate-400">
+                      Digits only (6–18 numbers)
+                    </span>
+                  )}
                 </div>
                 <div>
-                  <label
-                    htmlFor="student-bank-ifsc"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    IFSC Code <span className="text-rose-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="student-bank-ifsc"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      IFSC Code <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10.5px] text-slate-400 tabular-nums">
+                      {bankForm.ifsc.length}/{BANK_FIELD_LIMITS.ifsc.exact}
+                    </span>
+                  </div>
                   <input
                     id="student-bank-ifsc"
                     type="text"
                     required
-                    maxLength={11}
+                    minLength={BANK_FIELD_LIMITS.ifsc.exact}
+                    maxLength={BANK_FIELD_LIMITS.ifsc.exact}
                     value={bankForm.ifsc}
-                    onChange={(e) =>
-                      setBankForm((p) => ({
-                        ...p,
-                        ifsc: e.target.value.toUpperCase(),
-                      }))
-                    }
+                    onChange={(e) => handleBankFieldChange("ifsc", e.target.value)}
                     placeholder="e.g. HDFC0001234"
-                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-mono uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    aria-invalid={Boolean(bankErrors.ifsc)}
+                    className={`w-full h-9 rounded-md border bg-white px-3 text-xs font-mono uppercase text-slate-800 focus:outline-none focus:ring-2 ${
+                      bankErrors.ifsc
+                        ? "border-rose-400 focus:ring-rose-500/15 focus:border-rose-500"
+                        : "border-slate-200 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    }`}
                   />
-                  <span className="mt-1 block text-[10.5px] text-slate-400">
-                    11 characters, 5th character must be 0 (e.g. HDFC0001234)
-                  </span>
+                  {bankErrors.ifsc ? (
+                    <span className="mt-1 block text-[10.5px] text-rose-600">
+                      {bankErrors.ifsc}
+                    </span>
+                  ) : (
+                    <span className="mt-1 block text-[10.5px] text-slate-400">
+                      11 alphanumeric characters (e.g. HDFC0001234)
+                    </span>
+                  )}
                 </div>
                 <div className="sm:col-span-2">
-                  <label
-                    htmlFor="student-bank-branch"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    Branch
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="student-bank-branch"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Branch
+                    </label>
+                    <span className="text-[10.5px] text-slate-400 tabular-nums">
+                      {bankForm.branch.length}/{BANK_FIELD_LIMITS.branch.max}
+                    </span>
+                  </div>
                   <input
                     id="student-bank-branch"
                     type="text"
+                    maxLength={BANK_FIELD_LIMITS.branch.max}
                     value={bankForm.branch}
-                    onChange={(e) =>
-                      setBankForm((p) => ({ ...p, branch: e.target.value }))
-                    }
+                    onChange={(e) => handleBankFieldChange("branch", e.target.value)}
                     placeholder="Branch city / name"
-                    className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    aria-invalid={Boolean(bankErrors.branch)}
+                    className={`w-full h-9 rounded-md border bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 ${
+                      bankErrors.branch
+                        ? "border-rose-400 focus:ring-rose-500/15 focus:border-rose-500"
+                        : "border-slate-200 focus:ring-[#0052CC]/15 focus:border-[#0052CC]"
+                    }`}
                   />
+                  {bankErrors.branch ? (
+                    <span className="mt-1 block text-[10.5px] text-rose-600">
+                      {bankErrors.branch}
+                    </span>
+                  ) : (
+                    <span className="mt-1 block text-[10.5px] text-slate-400">
+                      Optional (less than 25 characters)
+                    </span>
+                  )}
                 </div>
               </div>
 

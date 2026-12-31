@@ -96,13 +96,13 @@ export default function StudentReferEarnCard({
   return (
     <>
       <div
-        className={`relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0A2B72] via-[#1347B8] to-[#1D5FE0] px-5 py-4 sm:px-6 sm:py-5 text-white shadow-sm border border-white/10 flex flex-col justify-between ${className}`}
+        className={`relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0A2B72] via-[#1347B8] to-[#1D5FE0] px-5 py-3.5 sm:px-6 sm:py-4 text-white shadow-sm border border-white/10 flex flex-col justify-between ${className}`}
       >
         <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
         <div className="pointer-events-none absolute -left-10 -bottom-12 h-32 w-32 rounded-full bg-sky-300/10 blur-2xl" />
 
         {/* Top row: Header + Reward Rate + Compact Stats + Manage Button */}
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/12 border border-white/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-100">
@@ -173,53 +173,53 @@ export default function StudentReferEarnCard({
 
         {/* Middle row (expanded mode): High-contrast 3-step referral flow */}
         {expanded && (
-          <div className="relative my-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="flex items-center gap-3 rounded-xl border border-white/25 bg-white/14 px-4 py-3 backdrop-blur-xs shadow-2xs">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#1346BD] shadow-xs">
-                <Share2 className="w-4 h-4 stroke-[2.3]" />
+          <div className="relative my-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="flex items-center gap-2.5 rounded-xl border border-white/25 bg-white/14 px-3.5 py-2 backdrop-blur-xs shadow-2xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#1346BD] shadow-xs">
+                <Share2 className="w-3.5 h-3.5 stroke-[2.3]" />
               </span>
               <div className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-blue-100">
+                <span className="block text-[9.5px] font-bold uppercase tracking-wider text-blue-100 leading-tight">
                   Step 1
                 </span>
-                <span className="block text-xs sm:text-[13px] font-extrabold text-white">
+                <span className="block text-xs font-extrabold text-white leading-snug">
                   Share Code
                 </span>
-                <span className="block text-[11px] font-medium text-blue-50/90">
+                <span className="block text-[10.5px] font-medium text-blue-50/90 leading-tight">
                   Send your unique code to peers
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 rounded-xl border border-white/25 bg-white/14 px-4 py-3 backdrop-blur-xs shadow-2xs">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#1346BD] shadow-xs">
-                <UserCheck className="w-4 h-4 stroke-[2.3]" />
+            <div className="flex items-center gap-2.5 rounded-xl border border-white/25 bg-white/14 px-3.5 py-2 backdrop-blur-xs shadow-2xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#1346BD] shadow-xs">
+                <UserCheck className="w-3.5 h-3.5 stroke-[2.3]" />
               </span>
               <div className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-blue-100">
+                <span className="block text-[9.5px] font-bold uppercase tracking-wider text-blue-100 leading-tight">
                   Step 2
                 </span>
-                <span className="block text-xs sm:text-[13px] font-extrabold text-white">
+                <span className="block text-xs font-extrabold text-white leading-snug">
                   Friend Enrolls
                 </span>
-                <span className="block text-[11px] font-medium text-blue-50/90">
+                <span className="block text-[10.5px] font-medium text-blue-50/90 leading-tight">
                   They complete program enrollment
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 rounded-xl border border-emerald-300/40 bg-emerald-400/18 px-4 py-3 backdrop-blur-xs shadow-2xs">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400 text-emerald-950 shadow-xs">
-                <Wallet className="w-4 h-4 stroke-[2.3]" />
+            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-300/40 bg-emerald-400/18 px-3.5 py-2 backdrop-blur-xs shadow-2xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-400 text-emerald-950 shadow-xs">
+                <Wallet className="w-3.5 h-3.5 stroke-[2.3]" />
               </span>
               <div className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                <span className="block text-[9.5px] font-bold uppercase tracking-wider text-emerald-200 leading-tight">
                   Step 3
                 </span>
-                <span className="block text-xs sm:text-[13px] font-extrabold text-white">
+                <span className="block text-xs font-extrabold text-white leading-snug">
                   Earn {rewardHeadline}
                 </span>
-                <span className="block text-[11px] font-medium text-emerald-50/95">
+                <span className="block text-[10.5px] font-medium text-emerald-50/95 leading-tight">
                   Credited after verification
                 </span>
               </div>
@@ -228,12 +228,12 @@ export default function StudentReferEarnCard({
         )}
 
         {/* Bottom bar: Code Chip + Copy & Share Actions */}
-        <div className="relative mt-3.5 pt-3 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="inline-flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-dashed border-white/30 bg-white/10 px-3.5 py-2">
+        <div className="relative mt-2.5 pt-2.5 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="inline-flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-dashed border-white/30 bg-white/10 px-3 py-1.5">
             <span className="text-[11px] font-medium text-blue-100">
               Your Referral Code
             </span>
-            <span className="text-sm sm:text-base font-mono font-extrabold tracking-wider text-white">
+            <span className="text-sm font-mono font-extrabold tracking-wider text-white">
               {account.code}
             </span>
           </div>
@@ -242,7 +242,7 @@ export default function StudentReferEarnCard({
             <button
               type="button"
               onClick={() => void handleCopyCode()}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#1347B8] hover:bg-blue-50 transition-colors cursor-pointer shadow-xs"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1347B8] hover:bg-blue-50 transition-colors cursor-pointer shadow-xs"
             >
               {copiedCode ? (
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -255,7 +255,7 @@ export default function StudentReferEarnCard({
             <button
               type="button"
               onClick={handleShareOnWhatsApp}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#3EA955] hover:bg-[#359449] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shadow-xs"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#3EA955] hover:bg-[#359449] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer shadow-xs"
             >
               <span>Share on WhatsApp</span>
               <ArrowUpRight className="h-3.5 w-3.5" />

@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Briefcase, Calendar, Check, Hash, ShieldCheck } from "lucide-react";
+import {
+  Award,
+  Briefcase,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  GraduationCap,
+  Hash,
+  Rocket,
+  ShieldCheck,
+} from "lucide-react";
 import { getCandidateReferEarnOverview } from "../../../../../services/student/referEarn.service";
 import { useAutoSync } from "../../../../../hooks/useAutoSync";
 import InternshipReferEarnPanel from "./InternshipReferEarnPanel";
@@ -85,15 +96,34 @@ export default function SelectedEnrollmentView({ enrollment }) {
     referEligible !== false;
 
   const topBadge = isCompleted
-    ? { label: "Completed", pill: "bg-emerald-50 border-emerald-200 text-emerald-700" }
+    ? {
+        label: "Completed",
+        pill: "bg-emerald-50 border-emerald-200 text-emerald-700",
+        Icon: Award,
+        heroGradient: "from-emerald-500 to-teal-600 shadow-emerald-200/80",
+      }
     : isOngoing
-      ? { label: "Ongoing", pill: "bg-[#EEF4FF] border-blue-200 text-[#1346BD]" }
+      ? {
+          label: "Ongoing",
+          pill: "bg-[#EEF4FF] border-blue-200 text-[#1346BD]",
+          Icon: Rocket,
+          heroGradient: "from-[#1346BD] to-[#2363E6] shadow-blue-200/80",
+        }
       : isPending
         ? {
             label: enrollment?.status || "Waiting List",
             pill: "bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]",
+            Icon: Clock,
+            heroGradient: "from-amber-500 to-orange-500 shadow-amber-200/80",
           }
-        : { label: "Application Accepted", pill: "bg-emerald-50 border-emerald-200 text-emerald-700" };
+        : {
+            label: "Application Accepted",
+            pill: "bg-emerald-50 border-emerald-200 text-emerald-700",
+            Icon: CheckCircle2,
+            heroGradient: "from-emerald-500 to-emerald-600 shadow-emerald-200/80",
+          };
+
+  const TopStageIcon = topBadge.Icon;
 
   const stageSteps = [
     {
@@ -101,40 +131,44 @@ export default function SelectedEnrollmentView({ enrollment }) {
       label: "Application Accepted",
       sublabel: isPending ? "Pending review" : "Selected & confirmed",
       state: isPending ? "highlighted" : "done",
+      Icon: isPending ? Clock : CheckCircle2,
     },
     {
       id: "ongoing",
       label: "Ongoing",
       sublabel: isCompleted ? "Completed" : isOngoing ? "In progress" : "Next stage",
       state: isCompleted ? "done" : isPending ? "upcoming" : "highlighted",
+      Icon: Rocket,
     },
     {
       id: "completed",
       label: "Completed",
       sublabel: isCompleted ? "Program finished" : "Final stage",
       state: isCompleted ? "done" : "upcoming",
+      Icon: Award,
     },
   ];
 
   return (
-    <div className="w-full min-h-[calc(100vh-80px)] bg-[#F5F8FC] px-3 py-3 sm:px-5 sm:py-4 flex flex-col overflow-x-hidden font-['Inter',sans-serif]">
-      <div className="w-full flex-1 flex flex-col gap-3.5">
+    <div className="mx-auto w-full max-w-6xl lg:min-h-[calc(100vh-116px)] px-4 py-2 sm:px-6 sm:py-2.5 lg:px-8 flex flex-col overflow-x-hidden font-['Inter',sans-serif]">
+      <div className="w-full flex-1 flex flex-col gap-3">
         {/* Top: Enrollment Confirmation & Stage Progress */}
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden flex flex-col">
-          <div className="bg-gradient-to-r from-[#F8FAFF] via-white to-[#F2FBF7] px-4 sm:px-6 pt-4 sm:pt-5 pb-4 border-b border-slate-100 space-y-3.5">
+          <div className="bg-gradient-to-r from-[#F8FAFF] via-white to-[#F2FBF7] px-4 sm:px-6 pt-3 sm:pt-3.5 pb-3 border-b border-slate-100 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold shadow-2xs ${topBadge.pill}`}>
-                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                <TopStageIcon className="h-3.5 w-3.5 stroke-[2.25]" />
                 <span>{topBadge.label}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                Internship Program
+                <GraduationCap className="h-3.5 w-3.5 text-slate-500" />
+                <span>Internship Program</span>
               </span>
             </div>
 
-            <div className="flex items-start gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-sm shadow-emerald-200/80">
-                <Check className="h-5 w-5 stroke-[2.75]" />
+            <div className="flex items-start gap-3">
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${topBadge.heroGradient}`}>
+                <TopStageIcon className="h-5 w-5 stroke-[2.25]" />
               </div>
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-tight">
@@ -154,13 +188,13 @@ export default function SelectedEnrollmentView({ enrollment }) {
             </div>
           </div>
 
-          <div className="p-4 sm:px-6 sm:py-4 flex flex-col gap-3.5">
+          <div className="p-3.5 sm:px-6 sm:py-3 flex flex-col gap-2.5">
             {/* Highlighted 3-Stage Progress (hidden once Completed) */}
             {isCompleted ? (
               <div className="rounded-xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50 via-emerald-50/75 to-teal-50/60 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-2xs">
-                    <Check className="h-4 w-4 stroke-[2.5]" />
+                    <Award className="h-4 w-4 stroke-[2.25]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-bold text-emerald-950 leading-tight">
@@ -178,13 +212,14 @@ export default function SelectedEnrollmentView({ enrollment }) {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {stageSteps.map((step, index) => {
+                {stageSteps.map((step) => {
                   const isDone = step.state === "done";
                   const isHighlighted = step.state === "highlighted";
+                  const StepIcon = step.Icon;
                   return (
                     <div
                       key={step.id}
-                      className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-all ${
+                      className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all ${
                         isDone
                           ? "border-emerald-200/90 bg-emerald-50/75"
                           : isHighlighted
@@ -202,7 +237,11 @@ export default function SelectedEnrollmentView({ enrollment }) {
                                 : "bg-slate-200/90 text-slate-600"
                           }`}
                         >
-                          {isDone ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : index + 1}
+                          {isDone ? (
+                            <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                          ) : (
+                            <StepIcon className="h-3.5 w-3.5 stroke-[2.25]" />
+                          )}
                         </div>
                         <div className="min-w-0">
                           <p
@@ -240,7 +279,7 @@ export default function SelectedEnrollmentView({ enrollment }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 rounded-xl border border-slate-200/80 bg-[#F8FAFC] text-left">
               {summaryRows.map(({ label, value, valueClass, Icon }) => (
-                <div key={label} className="min-w-0 px-4 py-2.5 flex items-center gap-2.5">
+                <div key={label} className="min-w-0 px-3.5 py-2 flex items-center gap-2.5">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200/80 text-slate-500">
                     <Icon className="h-3.5 w-3.5" />
                   </div>
@@ -254,7 +293,7 @@ export default function SelectedEnrollmentView({ enrollment }) {
               ))}
             </div>
 
-            <div className="pt-2 flex items-center justify-between gap-3 text-xs border-t border-slate-100">
+            <div className="pt-1.5 flex items-center justify-between gap-3 text-xs border-t border-slate-100">
               <span className="text-slate-400">This is your enrollment history.</span>
               <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
                 <ShieldCheck className="h-3.5 w-3.5" />

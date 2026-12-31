@@ -132,12 +132,12 @@ export default function LaunchpadEnrollmentOverview({ info }) {
 
   if (isOnboarded) {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-104px)] w-full max-w-6xl flex-col space-y-4 px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col space-y-3 px-4 py-2 sm:px-6 sm:py-2.5 lg:px-8">
         <section
           aria-label="Corporate Launchpad onboarded confirmation"
           className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_18px_-8px_rgba(15,23,42,0.12)]"
         >
-          <div className="border-b border-slate-100 bg-gradient-to-r from-[#F8FAFF] via-white to-[#F0FDF7] px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
+          <div className="border-b border-slate-100 bg-gradient-to-r from-[#F8FAFF] via-white to-[#F0FDF7] px-5 pb-3.5 pt-3.5 sm:px-6 sm:pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#0052CC] ring-1 ring-inset ring-blue-200/80">
                 <ShieldCheck className="h-3.5 w-3.5" />
@@ -152,8 +152,8 @@ export default function LaunchpadEnrollmentOverview({ info }) {
               </span>
             </div>
 
-            <div className="mt-4 flex items-start gap-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-200/80">
+            <div className="mt-3 flex items-start gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-200/80">
                 <Check className="h-5 w-5 stroke-[2.75]" />
               </span>
               <div className="min-w-0">
@@ -171,7 +171,7 @@ export default function LaunchpadEnrollmentOverview({ info }) {
             </div>
           </div>
 
-          <div className="space-y-3.5 p-5 sm:px-6 sm:py-4">
+          <div className="space-y-2.5 p-4 sm:px-6 sm:py-3">
             <dl className="grid grid-cols-1 divide-y divide-slate-200/80 rounded-xl border border-slate-200/80 bg-[#F8FAFC] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               <div className="flex items-center gap-3 px-4 py-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[#0052CC]">
@@ -238,7 +238,6 @@ export default function LaunchpadEnrollmentOverview({ info }) {
         <StudentReferEarnCard
           programLabel="Corporate Launchpad"
           expanded
-          className="flex-1 min-h-[210px] sm:py-6"
         />
       </div>
     );
@@ -247,7 +246,7 @@ export default function LaunchpadEnrollmentOverview({ info }) {
   return (
     <div
       className={`mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 ${
-        isPaymentFullyDone ? "space-y-4 py-3 sm:py-4" : "space-y-5 py-6"
+        isPaymentFullyDone ? "space-y-3 py-2.5 sm:py-3" : "space-y-5 py-6"
       }`}
     >
       {/* Header */}
@@ -276,9 +275,15 @@ export default function LaunchpadEnrollmentOverview({ info }) {
       {/* Card 1: Enrollment details */}
       <section
         aria-label="Enrollment details"
-        className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.08)] sm:p-6"
+        className={`rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_12px_-6px_rgba(15,23,42,0.08)] ${
+          isPaymentFullyDone ? "p-4 sm:p-5" : "p-5 sm:p-6"
+        }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 ${
+            isPaymentFullyDone ? "pb-3" : "pb-4"
+          }`}
+        >
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-[#0052CC]">
               <FileText className="h-4 w-4" />
@@ -293,8 +298,10 @@ export default function LaunchpadEnrollmentOverview({ info }) {
         </div>
 
         <dl
-          className={`mt-5 grid grid-cols-2 gap-x-6 gap-y-5 ${
-            isPaymentFullyDone ? "lg:grid-cols-3" : "lg:grid-cols-4"
+          className={`grid grid-cols-2 gap-x-6 ${
+            isPaymentFullyDone
+              ? "mt-3.5 gap-y-3.5 lg:grid-cols-3"
+              : "mt-5 gap-y-5 lg:grid-cols-4"
           }`}
         >
           <div>
@@ -533,7 +540,6 @@ export default function LaunchpadEnrollmentOverview({ info }) {
         <StudentReferEarnCard
           programLabel="Corporate Launchpad"
           expanded
-          className="flex-1 min-h-[210px] sm:py-6"
         />
       ) : (
         <LaunchpadStatusCard initialInfo={info} compact />
