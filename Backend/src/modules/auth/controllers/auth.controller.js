@@ -221,7 +221,7 @@ export const forgotPasswordController = asyncHandler(async (req, res) => {
       new ApiResponse(
         200,
         {},
-        "If an eligible account exists for this email, a password reset OTP has been sent.",
+        "Password reset OTP sent successfully",
       ),
     );
 });

@@ -6,7 +6,7 @@ import { createWelcomeNotification } from "../../notification/services/welcome-n
 import { ROLES } from "../../../constants/roles.constant.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { sendOtp } from "../../auth/services/otp.service.js";
-import { sendWelcomeEmail } from "../../../services/email.service.js";
+import { assertDeliverableEmailDomain } from "../../../utils/emailValidation.util.js";
 import logger from "../../../config/logger.config.js";
 import {
   assertSafeExternalUrl,
@@ -15,26 +15,11 @@ import {
   verifyGoogleDriveResumeAccessible,
 } from "../../../utils/resumeUrl.util.js";
 
-const sendSignupWelcomeEmail = async (user, firstName, lastName) => {
-  try {
-    const name = [firstName, lastName]
-      .filter((part) => typeof part === "string")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ");
-    await sendWelcomeEmail(user.email, name);
-  } catch (error) {
-    logger.error("Failed to send student welcome email", {
-      userId: String(user._id),
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
-
 // Register Candidate
 const registerCandidate = async (data) => {
   const { firstName, lastName, email, password } = data;
   const normalizedEmail = String(email || "").trim().toLowerCase();
+  await assertDeliverableEmailDomain(normalizedEmail);
 
   // Reject any verified or non-candidate account so privileged/existing accounts cannot be overwritten.
   const existingUser = await User.findOne({
@@ -113,7 +98,6 @@ const registerCandidate = async (data) => {
   }
 
   await sendOtp({ email: normalizedEmail, purpose: OTP_PURPOSE.REGISTER });
-  await sendSignupWelcomeEmail(createdUser, firstName, lastName);
   await createWelcomeNotification(createdUser, {
     source: "candidate-signup",
   });

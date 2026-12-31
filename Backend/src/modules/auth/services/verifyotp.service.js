@@ -1,11 +1,14 @@
 import bcrypt from "bcrypt";
 
 import ApiError from "../../../utils/apiError.util.js";
+import logger from "../../../config/logger.config.js";
 import { OTP_PURPOSE, PURPOSES_TO_PRESERVE_AFTER_VERIFY } from "../../../constants/otp.constant.js";
 import { ROLES } from "../../../constants/roles.constant.js";
 
 import { findUserByEmailWithoutPassword } from "../repositories/auth.repository.js";
+import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import User from "../models/user.model.js";
+import { sendStudentWelcomeEmail } from "../utils/studentWelcomeEmail.util.js";
 
 import {
   getOtp,
@@ -80,18 +83,46 @@ const verifyOtpCode = async (otp, otpRecord, identifier, purpose, isPhoneOtp, re
   throw new ApiError(400, "Invalid OTP");
 };
 
+const sendVerifiedStudentWelcomeEmail = async (user, identifier) => {
+  let firstName = "";
+  let lastName = "";
+  try {
+    const candidate = await findCandidateByUserId(user._id);
+    firstName = candidate?.firstName || "";
+    lastName = candidate?.lastName || "";
+  } catch (error) {
+    logger.error("Failed to load candidate profile for welcome email", {
+      userId: String(user._id),
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  await sendStudentWelcomeEmail(
+    { _id: user._id, email: user.email || identifier },
+    firstName,
+    lastName,
+  );
+};
+
 const updateRegistrationUser = async (identifier, purpose, isPhoneOtp) => {
   if (purpose !== OTP_PURPOSE.REGISTER || isPhoneOtp) return;
 
   const user = await findUserByEmailWithoutPassword(identifier);
   if (!user) return;
 
+  const isStudentAccount = [ROLES.STUDENT, ROLES.CANDIDATE].includes(user.role);
+  const shouldSendWelcomeEmail = !user.isEmailVerified && isStudentAccount;
+
   user.isEmailVerified = true;
-  if ([ROLES.STUDENT, ROLES.CANDIDATE].includes(user.role) && !user.studentId) {
+  if (isStudentAccount && !user.studentId) {
     await User.saveStudentAccount(user);
-    return;
+  } else {
+    await user.save();
   }
-  await user.save();
+
+  if (shouldSendWelcomeEmail) {
+    await sendVerifiedStudentWelcomeEmail(user, identifier);
+  }
 };
 
 const cleanupOtp = async (identifier, purpose) => {

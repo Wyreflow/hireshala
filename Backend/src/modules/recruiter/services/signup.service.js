@@ -9,6 +9,7 @@ import ApiError from "../../../utils/apiError.util.js";
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { sendOtp } from "../../auth/services/otp.service.js";
+import { assertDeliverableEmailDomain } from "../../../utils/emailValidation.util.js";
 import { ROLES } from "../../../constants/roles.constant.js";
 
 export const isRegistrationVerified = (otpRecord) =>
@@ -26,6 +27,7 @@ export const registerRecruiter = async(data)=>{
     } = data;
 
     const normalizedEmail = String(email || "").trim().toLowerCase();
+    await assertDeliverableEmailDomain(normalizedEmail);
 
     // Check existing email
     const existingUser = await User.findOne({

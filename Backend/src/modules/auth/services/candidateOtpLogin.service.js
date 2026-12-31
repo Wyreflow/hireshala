@@ -25,7 +25,6 @@ import { findUserByEmailWithoutPassword } from "../repositories/auth.repository.
 import {
   persistRefreshToken,
   recordUserLogin,
-  throwDisabledAccountError,
 } from "./login.service.js";
 import {
   detectOtpSendEvent,
@@ -35,23 +34,60 @@ import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.
 import { detectAuthContextAnomalies } from "../../security/services/authContextAnomaly.service.js";
 
 export const GENERIC_OTP_SENT_MESSAGE =
-  "If an eligible candidate account exists for this email, an OTP has been sent.";
+  "OTP sent! Please check your email.";
 
 const CANDIDATE_ROLES = new Set([ROLES.STUDENT, ROLES.CANDIDATE]);
 const ALLOWED_PROVIDERS = new Set(["LOCAL", "GOOGLE"]);
 const CANDIDATE_LOGIN_OTP_EXPIRY_MINUTES = 5;
 
-const isEligibleCandidateAccount = (user) =>
-  Boolean(user) &&
-  CANDIDATE_ROLES.has(user.role) &&
-  user.isActive === true &&
-  user.isEmailVerified === true &&
-  ALLOWED_PROVIDERS.has(user.provider);
+const throwDisabledCandidateError = (user) => {
+  const blockReason =
+    typeof user?.blockReason === "string" ? user.blockReason.trim() : "";
+  throw new ApiError(
+    403,
+    blockReason
+      ? `Your account has been disabled. Reason: ${blockReason}`
+      : "Your account has been disabled. Please contact support.",
+    "ACCOUNT_DISABLED",
+  );
+};
+
+const assertEligibleCandidateAccount = (user) => {
+  if (!user) {
+    throw new ApiError(404, "Email is not registered", "EMAIL_NOT_REGISTERED");
+  }
+  if (!CANDIDATE_ROLES.has(user.role)) {
+    throw new ApiError(
+      403,
+      "No candidate account found for this email.",
+      "INVALID_PORTAL_ROLE",
+    );
+  }
+  if (user.isActive === false) {
+    throwDisabledCandidateError(user);
+  }
+  if (!user.isEmailVerified) {
+    throw new ApiError(
+      403,
+      "This email address is not registered with Hireshala. Please sign up to create your account.",
+      "EMAIL_NOT_VERIFIED",
+    );
+  }
+  if (!ALLOWED_PROVIDERS.has(user.provider)) {
+    throw new ApiError(
+      403,
+      "This account cannot log in using email OTP.",
+      "PROVIDER_NOT_ALLOWED",
+    );
+  }
+};
 
 export const sendCandidateLoginOtpService = async ({ email }, requestMeta = {}) => {
   const normalizedEmail = email.toLowerCase().trim();
 
-  // Apply resend cooldown uniformly before account checks to avoid email enumeration.
+  const user = await findUserByEmailWithoutPassword(normalizedEmail);
+  assertEligibleCandidateAccount(user);
+
   const cooldownAcquired = await acquireOtpResendCooldown(
     normalizedEmail,
     OTP_PURPOSE.CANDIDATE_LOGIN,
@@ -85,11 +121,6 @@ export const sendCandidateLoginOtpService = async ({ email }, requestMeta = {}) 
       }),
     "candidateOtpLogin.SENT",
   );
-
-  const user = await findUserByEmailWithoutPassword(normalizedEmail);
-  if (!isEligibleCandidateAccount(user)) {
-    return { message: GENERIC_OTP_SENT_MESSAGE };
-  }
 
   const otp = generateOTP();
   const otpHash = await bcrypt.hash(otp, 10);
@@ -202,11 +233,14 @@ export const verifyCandidateLoginOtpService = async ({ email, otp }, requestMeta
   }
 
   if (!user.isActive) {
-    await throwDisabledAccountError(user);
+    throwDisabledCandidateError(user);
   }
 
   if (!user.isEmailVerified) {
-    throw new ApiError(403, "Please verify your email first");
+    throw new ApiError(
+      403,
+      "This email address is not registered with Hireshala. Please sign up to create your account.",
+    );
   }
 
   if (!CANDIDATE_ROLES.has(user.role) || !ALLOWED_PROVIDERS.has(user.provider)) {

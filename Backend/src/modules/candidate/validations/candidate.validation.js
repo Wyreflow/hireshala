@@ -1,5 +1,6 @@
 // TODO: Implement
 import { z } from "zod";
+import { isStrictEmailSyntax } from "../../../utils/emailValidation.util.js";
 
 
 export const candidateSignupSchema = z.object({
@@ -20,9 +21,12 @@ export const candidateSignupSchema = z.object({
 
     email: z
         .string()
-        .email("Invalid email format")
         .trim()
-        .toLowerCase(),
+        .toLowerCase()
+        .max(100, "Email address cannot exceed 100 characters")
+        .refine((email) => isStrictEmailSyntax(email, { maxLength: 100 }), {
+            message: "Invalid email format",
+        }),
 
 
     password: z
