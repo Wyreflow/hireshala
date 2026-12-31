@@ -364,6 +364,21 @@ export const createInternshipService = async (
     const isStarterPlan =
       String(safeInput.postingPlan || "").toUpperCase() === "PREMIUM" ||
       String(safeInput.plan || "").toUpperCase() === "PREMIUM";
+
+    if (!isAdminManaged && !isStarterPlan && safeInput.applicationDeadline) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      const freePricing = await loadFreePricingSafely(PricingModel);
+      assertFreeDeadlineWithinLimit({
+        deadline: safeInput.applicationDeadline,
+        freePricing,
+      });
+    }
+
     const resolvedStatus = await resolveInternshipStatus(
       safeInput,
       recruiter,
@@ -544,6 +559,31 @@ export const updateInternshipService = async (
 
     const safeInput = pickAllowedInternshipFields(internshipData);
     const { status: newStatus, ...fields } = safeInput;
+
+    const effectivePlan =
+      fields.postingPlan ??
+      fields.plan ??
+      internship.postingPlan ??
+      internship.plan;
+    if (
+      !isAdminManaged &&
+      !internship.isPaid &&
+      !isPremiumPlanValue(effectivePlan) &&
+      fields.applicationDeadline !== undefined &&
+      newStatus !== INTERNSHIP_STATUS.CLOSED
+    ) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      const freePricing = await loadFreePricingSafely(PricingModel);
+      assertFreeDeadlineWithinLimit({
+        deadline: fields.applicationDeadline,
+        freePricing,
+      });
+    }
 
     // A recruiter can only keep it as a draft or send it for review.
     // PUBLISHED, REJECTED, CLOSED and ON_HOLD are admin decisions.
