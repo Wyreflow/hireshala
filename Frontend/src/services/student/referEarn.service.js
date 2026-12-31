@@ -11,8 +11,9 @@ export const validateCandidateReferralCode = async ({ code, program }) => {
   );
 };
 
-export const getCandidateReferEarnOverview = async () => {
+export const getCandidateReferEarnOverview = async (program) => {
   return PrivateApi.get("/premium/refer-and-earn/me", {
+    ...(program ? { params: { program } } : {}),
     skipToast: true,
   });
 };
