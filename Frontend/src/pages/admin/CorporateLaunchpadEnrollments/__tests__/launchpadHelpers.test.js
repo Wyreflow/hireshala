@@ -100,16 +100,21 @@ describe("the rest of the enrollment row still works alongside it", () => {
     expect(derived.studentId).toBe("HSABCDEF");
     expect(student.phone).toBe("9876543210");
     expect(student.email).toBe("asha@example.com");
-    expect(student.currentStatus).toBe("Approved/Payment Due");
+    expect(student.currentStatus).toBe("Approved / Payment Pending");
     expect(student.applicationId).toBe("app-1");
   });
 
-  it("still shows a rejected application as Rejected", () => {
+  it("still shows a rejected application as Rejected / Refund Pending", () => {
     const student = mapBackendToStudent(
       row({ status: "PENDING", application: { _id: "app-1", reviewStatus: "REJECTED" } })
     );
 
-    expect(student.currentStatus).toBe("Rejected");
+    expect(student.currentStatus).toBe("Rejected / Refund Pending");
+  });
+
+  it("maps REFUND backend status to Refunded", () => {
+    const student = mapBackendToStudent(row({ status: "REFUND" }));
+    expect(student.currentStatus).toBe("Refunded");
   });
 });
 
