@@ -71,12 +71,14 @@ export default function EnrollLaunchpadProgram() {
       paymentPending: 0,
       onboardingPending: 0,
       onboarded: 0,
+      closed: 0,
       rejected: 0,
       refunded: 0,
     };
 
     allStudents.forEach((s) => {
       if (s.currentStatus === "Refunded") counts.refunded += 1;
+      else if (s.currentStatus === "Closed") counts.closed += 1;
       else if (
         s.currentStatus === "Rejected / Refund Pending" ||
         s.currentStatus === "Rejected"
@@ -203,40 +205,55 @@ export default function EnrollLaunchpadProgram() {
       list = list.filter((s) => s.jobRole === selectedRole);
     }
 
-    // Search query filter (name, email, phone, uniqueId, receipt no)
+    // Search query filter across all visible table fields
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      list = list.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.email.toLowerCase().includes(q) ||
-          s.phone.toLowerCase().includes(q) ||
-          s.uniqueId.toLowerCase().includes(q) ||
-          (s.studentId || "").toLowerCase().includes(q) ||
-          (s.jobRole || "").toLowerCase().includes(q) ||
-          (s.candidateType || "").toLowerCase().includes(q) ||
-          (s.qualification || "").toLowerCase().includes(q) ||
-          (s.joiningAvailability || "").toLowerCase().includes(q) ||
-          (s.lastOfflinePayment?.reference || "").toLowerCase().includes(q)
+      list = list.filter((s) =>
+        [
+          s.uniqueId,
+          s.enrollmentId,
+          s.name,
+          s.studentId,
+          s.email,
+          s.phone,
+          s.jobRole,
+          s.candidateType,
+          s.qualification,
+          s.joiningAvailability,
+          s.registrationDate,
+          s.approvedDate,
+          s.paymentCompleteDate,
+          s.paidAmount,
+          s.totalAmount,
+          s.latestPaymentMode,
+          s.couponCode,
+          s.currentStatus,
+          s.lastOfflinePayment?.reference,
+          s.lastOfflinePayment?.amount,
+        ]
+          .filter((val) => val !== undefined && val !== null && val !== "")
+          .some((val) => String(val).toLowerCase().includes(q))
       );
     }
 
     // Bulletproof ISO YYYY-MM-DD converter
     const toIsoString = (dStr) => {
-      if (!dStr) return "";
+      if (!dStr || dStr === "—") return "";
       if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return dStr;
       const d = new Date(dStr);
       if (Number.isNaN(d.getTime())) return "";
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d);
     };
 
     // Date filter: From Date
     if (fromDate) {
       list = list.filter((s) => {
-        const studentIso = toIsoString(s.registrationDate);
+        const studentIso = s.registrationDateIso || toIsoString(s.registrationDate);
         return studentIso ? studentIso >= fromDate : false;
       });
     }
@@ -244,7 +261,7 @@ export default function EnrollLaunchpadProgram() {
     // Date filter: To Date
     if (toDate) {
       list = list.filter((s) => {
-        const studentIso = toIsoString(s.registrationDate);
+        const studentIso = s.registrationDateIso || toIsoString(s.registrationDate);
         return studentIso ? studentIso <= toDate : false;
       });
     }
@@ -411,7 +428,7 @@ export default function EnrollLaunchpadProgram() {
         />
 
         {/* 4. Main Table Card Container */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-visible flex flex-col">
           {/* Search & Filter Bar */}
           <div className="p-4 sm:p-5 border-b border-slate-100">
             <LaunchpadToolbar
