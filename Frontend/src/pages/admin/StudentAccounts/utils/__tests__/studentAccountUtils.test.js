@@ -11,6 +11,7 @@ import {
   isMissingLastLogin,
   parseLastLoginTimestamp,
   matchesRecentLogin,
+  formatAccountCreated,
   normalizeCandidateRecord,
   resolveBirthplaceState,
   matchesStudentStateFilters,
@@ -147,6 +148,16 @@ describe("studentAccountUtils - Recent Login helpers", () => {
     expect(parseLastLoginTimestamp(new Date("invalid"))).toBeNull();
     expect(parseLastLoginTimestamp(Number.NaN)).toBeNull();
     expect(parseLastLoginTimestamp(FIXED_NOW)).toBe(FIXED_NOW.getTime());
+  });
+
+  it("preserves creation precision and displays local time through seconds", () => {
+    const createdAt = "2026-12-31T18:05:23.123";
+    const row = normalizeCandidateRecord({ createdAt }, 0);
+    expect(row.rawCreatedAt).toBe(createdAt);
+    expect(row.createdAt).toBe("2026-12-31");
+    expect(formatAccountCreated(row.rawCreatedAt)).toBe("31 Dec 2026, 06:05:23 PM");
+    expect(formatAccountCreated(null)).toBe("N/A");
+    expect(formatAccountCreated("invalid")).toBe("N/A");
   });
 
   it("preserves rawLastLogin in normalizeCandidateRecord", () => {
