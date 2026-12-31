@@ -77,6 +77,12 @@ describe("Multi-select workMode helpers", () => {
     expect(selected).toEqual(["On-site", "Hybrid"]);
   });
 
+  it("keeps at least one work mode selected when attempting to deselect the last mode", () => {
+    expect(toggleWorkModeSelection(["On-site"], "On-site")).toEqual(["On-site"]);
+    expect(toggleWorkModeSelection(["Remote"], "Remote")).toEqual(["Remote"]);
+    expect(toggleWorkModeSelection([], "Hybrid")).toEqual(["Hybrid"]);
+  });
+
   it("maps multiple work modes to backend payloads for jobs and internships", () => {
     expect(mapWorkModesToBackend(["Remote", "Hybrid"], { type: "job" })).toEqual({
       workModes: ["REMOTE", "HYBRID"],

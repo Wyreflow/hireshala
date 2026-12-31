@@ -300,6 +300,7 @@ async function candidateLogin({
       {
         email: normalizedEmail,
         password,
+        portal: "candidate",
       },
       { suppressErrorToast: true },
     );

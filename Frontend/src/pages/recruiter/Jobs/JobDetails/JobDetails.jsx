@@ -37,6 +37,7 @@ import {
   extractCompanyName,
 } from "../../../../utils/helper/detailsDataHelper";
 import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
+import { isDeadlineExpired } from "../../../../utils/helper/opportunityFormatter";
 import usePostingQuota from "../../../../hooks/usePostingQuota";
 
 const getAllCandidatesCount = (job) => {
@@ -607,6 +608,14 @@ const JobDetails = ({ jobDetails }) => {
     job?.displayId ||
     "";
 
+  const isClosed = jobStatus === "CLOSED" || jobStatus === "EXPIRED";
+  const isExpiredListing =
+    normalizedRawStatus === "EXPIRED" || isDeadlineExpired(rawJobData);
+  const canReopen =
+    isManagedPortal &&
+    (jobStatus === "CLOSED" || jobStatus === "ON_HOLD") &&
+    !isExpiredListing;
+
   return (
     <div className="flex flex-col gap-6 w-full font-inter">
       {/* Delete Confirmation Modal */}
@@ -704,7 +713,8 @@ const JobDetails = ({ jobDetails }) => {
           mode={data.mode}
           location={data.locationStr}
           status={job.status || ""}
-          isClosed={jobStatus === "CLOSED" || jobStatus === "EXPIRED"}
+          isClosed={isClosed}
+          canReopen={canReopen}
           onToggleClose={handleToggleClose}
           isUpdatingStatus={isUpdatingStatus}
           paidMeta={

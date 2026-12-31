@@ -447,6 +447,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
       ? 'Roles & Responsibilities is required.'
       : '';
+  const workModeError =
+    showRequiredTextErrors && (!Array.isArray(workModes) || workModes.length === 0)
+      ? 'Please select at least one Work Mode.'
+      : '';
   const requiredSkillsError =
     showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
       ? 'Required Skills is required.'
@@ -539,41 +543,25 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const validateInternshipForm = () => {
-    if (!formData.title.trim()) {
-      toast.error('Please enter the Profile / Role.');
-      return false;
-    }
-    if (!formData.duration?.trim() || (isOtherDuration && !customDuration.trim())) {
-      toast.error('Please specify the Internship Duration.');
-      return false;
-    }
-    if (!formData.location.trim()) {
-      toast.error('Please enter the Location.');
-      return false;
-    }
-    if (!Array.isArray(workModes) || workModes.length === 0) {
-      toast.error('Please select at least one Work Mode.');
+    const hasMissingRequiredText =
+      !formData.title.trim() ||
+      !formData.duration?.trim() ||
+      (isOtherDuration && !customDuration.trim()) ||
+      !formData.location.trim() ||
+      !Array.isArray(workModes) ||
+      workModes.length === 0 ||
+      !hasRichTextContent(formData.aboutRole) ||
+      !hasRichTextContent(formData.rolesResp) ||
+      (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) ||
+      !formData.eligibility.trim();
+
+    if (hasMissingRequiredText) {
+      toast.error("Please fill in all required fields highlighted below.");
       return false;
     }
     const openingsError = getOpeningsError(formData.openings);
     if (openingsError) {
       toast.error(openingsError);
-      return false;
-    }
-    if (!hasRichTextContent(formData.aboutRole)) {
-      toast.error('Please provide information in "About the Internship".');
-      return false;
-    }
-    if (!hasRichTextContent(formData.rolesResp)) {
-      toast.error('Please list "Roles & Responsibilities".');
-      return false;
-    }
-    if (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) {
-      toast.error('Please add at least one Required Skill.');
-      return false;
-    }
-    if (!formData.eligibility.trim()) {
-      toast.error('Please specify "Who Can Apply?".');
       return false;
     }
     if (formData.internshipType === 'Paid') {
@@ -952,6 +940,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                     inputName="internshipWorkMode"
                     selectedModes={workModes}
                     onToggle={handleWorkModeToggle}
+                    error={workModeError}
                   />
 
                   {/* Number of Openings * */}

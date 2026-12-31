@@ -113,7 +113,7 @@ export const saveStatusChange = async ({
 }) => {
   const backendStatus = toBackendStatus(newStatus);
   if (!backendStatus) {
-    toast.error(`"${newStatus}" is not supported yet`);
+    toast.error("Invalid status selected.");
     return null;
   }
 

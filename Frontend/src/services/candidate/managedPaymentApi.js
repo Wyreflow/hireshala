@@ -15,6 +15,7 @@ async function getManagedPaymentQuote({ opportunityType, opportunityId }) {
   try {
     const response = await PrivateApi.get(`${BASE_PATH}/quote`, {
       params: { opportunityType, opportunityId },
+      skipToast: true,
     });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
@@ -25,10 +26,14 @@ async function getManagedPaymentQuote({ opportunityType, opportunityId }) {
 /** Creates the Razorpay order. The amount is decided by the backend, never sent from here. */
 async function createManagedPaymentOrder({ opportunityType, opportunityId }) {
   try {
-    const response = await PrivateApi.post(`${BASE_PATH}/order`, {
-      opportunityType,
-      opportunityId,
-    });
+    const response = await PrivateApi.post(
+      `${BASE_PATH}/order`,
+      {
+        opportunityType,
+        opportunityId,
+      },
+      { skipToast: true }
+    );
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     return ApiResponseMessage.err(err);
@@ -42,11 +47,15 @@ async function verifyManagedPayment({
   razorpay_signature,
 }) {
   try {
-    const response = await PrivateApi.post(`${BASE_PATH}/verify`, {
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-    });
+    const response = await PrivateApi.post(
+      `${BASE_PATH}/verify`,
+      {
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+      },
+      { skipToast: true }
+    );
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     return ApiResponseMessage.err(err);

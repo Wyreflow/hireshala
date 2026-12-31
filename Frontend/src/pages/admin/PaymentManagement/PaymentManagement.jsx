@@ -1,16 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import PaymentStatsCards from "./components/PaymentStatsCards";
 import PaymentTable from "./components/PaymentTable";
 import CollectionAnalytics from "./components/CollectionAnalytics";
 import { getPaymentStats } from "../../../services/admin/payment-management";
 import { EMPTY_KPI_STATS } from "./data/paymentHelpers";
+import { useAutoSync } from "../../../hooks/useAutoSync";
 
 const PaymentManagement = () => {
   const [selectedService, setSelectedService] = useState("All");
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const requestKey = `${selectedService}|${refreshTick}`;
+  const requestKey = `${selectedService}`;
   const [statsState, setStatsState] = useState({
     key: "",
     stats: EMPTY_KPI_STATS,
@@ -53,9 +54,11 @@ const PaymentManagement = () => {
   const statsLoading = statsState.key !== requestKey;
   const statsError = statsLoading ? "" : statsState.error;
 
-  const handleRefreshAll = () => {
+  const handleRefreshAll = useCallback(() => {
     setRefreshTick((t) => t + 1);
-  };
+  }, []);
+
+  useAutoSync(handleRefreshAll, { enabled: true, intervalMs: 30000 });
 
   return (
     <div className="space-y-6 pb-12 font-['Inter',sans-serif]">

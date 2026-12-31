@@ -115,7 +115,6 @@ export default function CandidateOtpVerificationPanel({
         // Ensure onboarding drafts from any prior account do not bleed into the new profile
         clearFormPersistenceStorage();
         sessionStorage.removeItem("pendingCandidateSignup");
-        toast.success("Email verified successfully! You can now login.");
         if (onVerified) {
           onVerified(normalizedEmail);
         } else {

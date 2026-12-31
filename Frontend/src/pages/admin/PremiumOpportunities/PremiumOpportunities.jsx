@@ -12,6 +12,7 @@ import OpportunityTable from "./components/OpportunityTable";
 import {
   deletePremiumOpportunity,
   getPremiumOpportunities,
+  updatePremiumOpportunityStatus,
 } from "../../../services/admin/premiumOpportunitiesService";
 
 const OpportunityDetailModal = lazy(() => import("./components/OpportunityDetailModal"));
@@ -180,6 +181,34 @@ export default function PremiumOpportunities() {
     []
   );
 
+  const handleStatusChange = useCallback(async (opportunity, nextStatus) => {
+    if (!opportunity?.id || !nextStatus) return false;
+    const res = await updatePremiumOpportunityStatus(
+      opportunity.type,
+      opportunity.id,
+      nextStatus
+    );
+    if (!res?.success) {
+      toast.error(res?.message || "Failed to update opportunity status");
+      return false;
+    }
+
+    const updatedStatus = res.data?.data?.status || nextStatus;
+    setOpportunities((prev) =>
+      prev.map((item) =>
+        item.id === opportunity.id ? { ...item, status: updatedStatus } : item
+      )
+    );
+    setSelectedOpportunity((prev) =>
+      prev && prev.id === opportunity.id ? { ...prev, status: updatedStatus } : prev
+    );
+    setRefreshKey((k) => k + 1);
+    toast.success(
+      `${opportunity.type || "Opportunity"} status updated to "${updatedStatus}"`
+    );
+    return true;
+  }, []);
+
   const routeMatchedOpportunity = useMemo(
     () =>
       routeId
@@ -269,6 +298,7 @@ export default function PremiumOpportunities() {
           onPageChange={handlePageChange}
           onRowsPerPageChange={handleRowsPerPageChange}
           onSelectOpportunity={handleSelectOpportunity}
+          onStatusChange={handleStatusChange}
         />
       </div>
 
@@ -279,6 +309,7 @@ export default function PremiumOpportunities() {
             onClose={handleCloseModal}
             opportunity={activeOpportunity}
             onDeletePost={handleDeletePost}
+            onStatusChange={handleStatusChange}
           />
         </Suspense>
       )}

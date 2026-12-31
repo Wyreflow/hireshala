@@ -282,7 +282,6 @@ export default function ManagedHiringPortalLayout() {
           : {}),
       })
     ).catch(() => {});
-    toast.success('Signed out from Job Manager Portal');
     void navigate(
       import.meta.env.VITE_SUPER_ADMIN_ROUTE || '/hs-secure-root-9874/login',
       { replace: true }

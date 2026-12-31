@@ -517,4 +517,79 @@ describe("premium hr recruiter PostOpportunity", () => {
       expect(mockFn).not.toHaveBeenCalledWith(invalidStatus);
     });
   });
+
+  it("allows toggling closed/inactive opportunities back to Active in premium HR recruiter portal", async () => {
+    const futureDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    getJobs.mockResolvedValue({
+      success: true,
+      data: {
+        jobs: [
+          {
+            _id: "job-closed",
+            title: "Closed Backend Role",
+            status: "CLOSED",
+            applicationEndDate: futureDeadline,
+            createdAt: "2026-11-20T10:00:00.000Z",
+          },
+          {
+            _id: "job-active",
+            title: "Active Frontend Role",
+            status: "PUBLISHED",
+            applicationEndDate: futureDeadline,
+            createdAt: "2026-11-19T10:00:00.000Z",
+          },
+        ],
+        pagination: { totalJobs: 2 },
+      },
+    });
+    getInternships.mockResolvedValue({
+      success: true,
+      data: {
+        internships: [
+          {
+            _id: "int-closed",
+            title: "Closed Design Intern",
+            status: "CLOSED",
+            applicationDeadline: futureDeadline,
+            createdAt: "2026-11-18T10:00:00.000Z",
+          },
+        ],
+        pagination: { totalInternships: 1 },
+      },
+    });
+
+    render(<PostOpportunity listType="all" />);
+
+    expect((await screen.findAllByText("Closed Backend Role")).length).toBeGreaterThan(0);
+
+    // Inline status selector exposes both Active and Inactive options
+    const closedJobSelect = screen.getByLabelText("Change status for Closed Backend Role");
+    expect(closedJobSelect).toHaveValue("Inactive");
+    fireEvent.change(closedJobSelect, { target: { value: "Active" } });
+    fireEvent.click(screen.getByRole("button", { name: "Yes, ReOpen" }));
+
+    await waitFor(() =>
+      expect(updateJobMock).toHaveBeenCalledWith("job-closed", { status: "PUBLISHED" })
+    );
+
+    // Active job can be switched to Inactive via status selector
+    const activeJobSelect = screen.getByLabelText("Change status for Active Frontend Role");
+    expect(activeJobSelect).toHaveValue("Active");
+    fireEvent.change(activeJobSelect, { target: { value: "Inactive" } });
+    fireEvent.click(screen.getByRole("button", { name: "Yes, Close" }));
+
+    await waitFor(() =>
+      expect(updateJobMock).toHaveBeenCalledWith("job-active", { status: "CLOSED" })
+    );
+
+    // Closed internship can also be activated via More options -> Set Active
+    const moreButtons = screen.getAllByLabelText("More options");
+    fireEvent.click(moreButtons[2]);
+    fireEvent.click(screen.getByRole("button", { name: "Set Active" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, ReOpen" }));
+
+    await waitFor(() =>
+      expect(updateInternshipMock).toHaveBeenCalledWith("int-closed", { status: "PUBLISHED" })
+    );
+  });
 });

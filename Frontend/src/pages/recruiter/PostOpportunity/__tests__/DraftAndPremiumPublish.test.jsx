@@ -453,6 +453,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Number of Openings/i), {
       target: { value: "2" },
     });
+    fireEvent.change(screen.getByLabelText(/Experience Level/i), {
+      target: { value: "1-2 Years" },
+    });
     fireEvent.change(screen.getByLabelText(/Minimum CTC/i), {
       target: { value: "800000" },
     });
@@ -819,5 +822,55 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     await waitFor(() => expect(h.createInternship).toHaveBeenCalledTimes(1));
     expect(h.createInternship.mock.calls[0][0].workModes).toEqual(["REMOTE", "HYBRID"]);
     expect(h.createInternship.mock.calls[0][0].workMode).toBe("REMOTE, HYBRID");
+  });
+
+  it("keeps at least one work mode selected in PostJob and PostInternship when trying to uncheck the last mode", () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <PostJob />
+      </MemoryRouter>
+    );
+
+    const onsiteCb = screen.getByRole("checkbox", { name: "On-site" });
+    const remoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    expect(onsiteCb).toBeChecked();
+
+    // Attempting to uncheck the only selected mode keeps it selected and shows notice
+    fireEvent.click(onsiteCb);
+    expect(onsiteCb).toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent("At least one work mode must be selected.");
+
+    // Selecting another mode clears the notice and allows unchecking the first mode
+    fireEvent.click(remoteCb);
+    expect(remoteCb).toBeChecked();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    fireEvent.click(onsiteCb);
+    expect(onsiteCb).not.toBeChecked();
+    expect(remoteCb).toBeChecked();
+
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <PostInternship />
+      </MemoryRouter>
+    );
+
+    const internRemoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    const internHybridCb = screen.getByRole("checkbox", { name: "Hybrid" });
+    expect(internRemoteCb).toBeChecked();
+
+    fireEvent.click(internRemoteCb);
+    expect(internRemoteCb).toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent("At least one work mode must be selected.");
+
+    fireEvent.click(internHybridCb);
+    expect(internHybridCb).toBeChecked();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    fireEvent.click(internRemoteCb);
+    expect(internRemoteCb).not.toBeChecked();
+    expect(internHybridCb).toBeChecked();
   });
 });

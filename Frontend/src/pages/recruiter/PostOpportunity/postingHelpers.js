@@ -256,6 +256,11 @@ export const toggleWorkModeSelection = (selectedModes, modeId) => {
     ? current.filter((item) => item !== modeId)
     : [...current, modeId];
 
+  // Keep at least one work mode selected so a recruiter cannot uncheck all options.
+  if (next.length === 0) {
+    return WORK_MODE_ORDER.filter((mode) => current.includes(mode));
+  }
+
   return WORK_MODE_ORDER.filter((mode) => next.includes(mode));
 };
 

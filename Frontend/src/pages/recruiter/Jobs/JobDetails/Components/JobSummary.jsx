@@ -69,6 +69,7 @@ const JobSummary = ({
   location = "",
   status = "Active",
   isClosed = false,
+  canReopen = false,
   onToggleClose = () => {},
   isUpdatingStatus = false,
   paidMeta = null,

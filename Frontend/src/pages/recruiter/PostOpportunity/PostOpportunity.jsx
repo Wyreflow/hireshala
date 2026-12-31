@@ -36,9 +36,11 @@ const STATUS_FILTER_MAP = {
   Recheck: "RECHECK",
   "Recheck / Need improvement": "RECHECK",
   Onhold: "ON_HOLD",
+  "On Hold": "ON_HOLD",
   Accepted: "PUBLISHED",
   Published: "PUBLISHED",
   Active: "PUBLISHED",
+  Inactive: "CLOSED",
   Draft: "DRAFT",
   Closed: "CLOSED",
   Expired: "EXPIRED",
@@ -59,11 +61,13 @@ const formatListingItem = (item, isInternship) => {
   const isExpired = isDeadlineExpired(item) || isDeadlineExpired(rawDeadline);
   const rawStatusUpper = String(item.status || "").toUpperCase();
   const isDraft = rawStatusUpper === "DRAFT";
+  const isPublishedOrActive = rawStatusUpper === "PUBLISHED" || rawStatusUpper === "ACTIVE";
 
   const isClosedStatus =
-    (!(isInternship && isDraft) && isExpired) ||
+    (isPublishedOrActive && isExpired) ||
     rawStatusUpper === "CLOSED" ||
-    rawStatusUpper === "EXPIRED";
+    rawStatusUpper === "EXPIRED" ||
+    rawStatusUpper === "ON_HOLD";
 
   const isUnderReview = rawStatusUpper === "UNDER_REVIEW" || rawStatusUpper === "UNDER REVIEW";
   const isRecheck = rawStatusUpper === "RECHECK";
@@ -86,7 +90,15 @@ const formatListingItem = (item, isInternship) => {
   else if (isDraft) displayStatus = "Draft";
   else if (isRejected) displayStatus = "Rejected";
 
-  const statusKey = isDeleted ? "DELETED" : isClosedStatus ? "EXPIRED" : (rawStatusUpper || "UNDER_REVIEW");
+  const statusKey = isDeleted
+    ? "DELETED"
+    : rawStatusUpper === "CLOSED"
+    ? "CLOSED"
+    : rawStatusUpper === "ON_HOLD"
+    ? "ON_HOLD"
+    : isExpired || rawStatusUpper === "EXPIRED"
+    ? "EXPIRED"
+    : rawStatusUpper || "UNDER_REVIEW";
 
   const openings = item.numberOfOpenings ?? null;
 
@@ -338,6 +350,8 @@ const PostOpportunity = ({ listType = "all" }) => {
         payload.applicationEndDate = `${newDeadline}T23:59:59`;
       }
     }
+    const isCurrentlyInactive = ["Closed", "Inactive", "On Hold"].includes(currentStatus);
+    const newStatus = isCurrentlyInactive ? "PUBLISHED" : "CLOSED";
 
     let res = isIntern
       ? await updateInternship(jobId, payload)
