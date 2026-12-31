@@ -173,6 +173,7 @@ describe("PostLoginHeader", () => {
     expect(profileTrigger).toHaveAttribute("aria-haspopup", "menu");
     expect(screen.queryByTestId("avatar")).not.toBeInTheDocument();
     expect(profileTrigger.querySelector("img")).toBeNull();
+    expect(profileTrigger.querySelector(".bg-emerald-400")).toBeNull();
     expect(screen.getByText("Student Account")).toBeInTheDocument();
     expect(screen.getByText("U1")).toBeInTheDocument();
 
