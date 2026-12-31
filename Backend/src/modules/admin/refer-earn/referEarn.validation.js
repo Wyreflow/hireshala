@@ -7,7 +7,7 @@ import {
 } from "./referEarn.model.js";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const IFSC_REGEX = /^[A-Z0-9]{11}$/;
 
 const commissionTypeAndValueRefinement = (schema) =>
   schema.superRefine((data, ctx) => {
@@ -45,7 +45,7 @@ export const updateReferralAccountSchema = commissionTypeAndValueRefinement(
 );
 
 const IFSC_MSG =
-  "IFSC must be 11 characters with 0 as the 5th character (e.g. HDFC0001234).";
+  "IFSC code must be 11 alphanumeric characters (e.g. HDFC0001234).";
 
 export const adminUpdateBankDetailsSchema = z.object({
   holder: z.string().trim().min(2, "Account holder name is required.").max(120),
@@ -58,7 +58,7 @@ export const adminUpdateBankDetailsSchema = z.object({
     .refine((v) => IFSC_REGEX.test(v), {
       message: IFSC_MSG,
     }),
-  branch: z.string().trim().max(120).optional().default(""),
+  branch: z.string().trim().max(24, "Branch name must be less than 25 characters.").optional().default(""),
   status: z.enum(BANK_VERIFICATION_STATUSES).default("Not Verified"),
 });
 
@@ -73,7 +73,7 @@ export const candidateUpdateBankDetailsSchema = z.object({
     .refine((v) => IFSC_REGEX.test(v), {
       message: IFSC_MSG,
     }),
-  branch: z.string().trim().max(120).optional().default(""),
+  branch: z.string().trim().max(24, "Branch name must be less than 25 characters.").optional().default(""),
   program: z.enum(Object.values(REFERRAL_PROGRAMS)).optional(),
 });
 

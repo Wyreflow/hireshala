@@ -159,11 +159,11 @@ test("loginUser handles credential errors, admin session, recruiter, and manager
       (err) => err.statusCode === 403
     );
 
-    // 4. Non-LOCAL provider -> 400
+    // 4. Non-LOCAL provider without local password -> 401 (anti-enumeration)
     User.findOne = () => ({ select: async () => makeUser({ provider: "GOOGLE" }) });
     await assert.rejects(
       () => loginUser({ email: "google@hireshala.com", password: "Password@123" }),
-      (err) => err.statusCode === 400
+      (err) => err.statusCode === 401
     );
 
     // 5. Wrong password -> 401
