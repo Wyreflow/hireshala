@@ -373,14 +373,16 @@ export default function LaunchpadEnrollmentOverview({ info }) {
           </div>
 
           {!isPaymentFullyDone && (
-            <>
-              <div>
-                <dt className="text-xs font-medium text-slate-400">Registration fee paid</dt>
-                <dd className="mt-1.5 text-sm font-bold tabular-nums text-slate-900 sm:text-[15px]">
-                  {formatRupees(registrationPaid)}
-                </dd>
-              </div>
+            <div>
+              <dt className="text-xs font-medium text-slate-400">Registration fee paid</dt>
+              <dd className="mt-1.5 text-sm font-bold tabular-nums text-slate-900 sm:text-[15px]">
+                {formatRupees(registrationPaid)}
+              </dd>
+            </div>
+          )}
 
+          {(!isPaymentFullyDone || Boolean(info.couponCode) || discountAmount > 0) && (
+            <>
               <div>
                 <dt className="text-xs font-medium text-slate-400">Coupon code used</dt>
                 <dd className="mt-1.5 text-sm font-bold text-slate-900 sm:text-[15px]">
@@ -405,6 +407,17 @@ export default function LaunchpadEnrollmentOverview({ info }) {
                 </dd>
               </div>
             </>
+          )}
+
+          {info.referralCode && (
+            <div>
+              <dt className="text-xs font-medium text-slate-400">Referral code used</dt>
+              <dd className="mt-1.5 text-sm font-bold text-slate-900 sm:text-[15px]">
+                <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
+                  {info.referralCode}
+                </span>
+              </dd>
+            </div>
           )}
         </dl>
       </section>
