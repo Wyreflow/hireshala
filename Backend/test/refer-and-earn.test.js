@@ -102,6 +102,8 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
   const amitCandId = new mongoose.Types.ObjectId();
   const nehaUserId = new mongoose.Types.ObjectId();
   const nehaCandId = new mongoose.Types.ObjectId();
+  const priyaUserId = new mongoose.Types.ObjectId();
+  const priyaCandId = new mongoose.Types.ObjectId();
 
   userStore.set(String(rahulUserId), {
     _id: rahulUserId,
@@ -140,6 +142,19 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
     firstName: "Neha",
     lastName: "Patel",
     personal: { contactNumber: "9876543212" },
+  });
+
+  userStore.set(String(priyaUserId), {
+    _id: priyaUserId,
+    email: "priya@example.com",
+    studentId: "HSC1004",
+  });
+  candidateStore.set(String(priyaCandId), {
+    _id: priyaCandId,
+    userId: priyaUserId,
+    firstName: "Priya",
+    lastName: "Nair",
+    personal: { contactNumber: "9876543213" },
   });
 
   const makeQuery = (val) => ({
@@ -188,24 +203,52 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
       { _id: new mongoose.Types.ObjectId(), candidateId: rahulCandId, status: "SELECTED" },
     ])
   );
-  t.mock.method(LaunchpadEnrollment, "findOne", () => makeQuery(null));
-  t.mock.method(LaunchpadEnrollment, "find", () => makeQuery([]));
+  t.mock.method(LaunchpadEnrollment, "findOne", (q) => {
+    const isPriya = String(q?.candidateId) === String(priyaCandId);
+    return makeQuery(
+      isPriya
+        ? {
+            _id: new mongoose.Types.ObjectId(),
+            candidateId: priyaCandId,
+            enrollmentId: "LP-2026-PRIYA",
+            totalFee: 120000,
+            status: "COMPLETED",
+          }
+        : null
+    );
+  });
+  t.mock.method(LaunchpadEnrollment, "find", () =>
+    makeQuery([
+      {
+        _id: new mongoose.Types.ObjectId(),
+        candidateId: priyaCandId,
+        enrollmentId: "LP-2026-PRIYA",
+        totalFee: 120000,
+        status: "COMPLETED",
+      },
+    ])
+  );
 
   const matchAccount = (filter = {}) => {
+    const programMatches = (a) => !filter.program || a.program === filter.program;
     if (filter.$or) {
-      return accountStore.find((a) =>
-        filter.$or.some(
-          (clause) =>
-            (clause.candidateId && String(a.candidateId) === String(clause.candidateId)) ||
-            (clause.userId && String(a.userId) === String(clause.userId))
-        )
+      return accountStore.find(
+        (a) =>
+          programMatches(a) &&
+          filter.$or.some(
+            (clause) =>
+              (clause.candidateId && String(a.candidateId) === String(clause.candidateId)) ||
+              (clause.userId && String(a.userId) === String(clause.userId))
+          )
       );
     }
     if (filter.code) {
-      return accountStore.find((a) => a.code === filter.code);
+      return accountStore.find((a) => a.code === filter.code && programMatches(a));
     }
     if (filter.candidateId) {
-      return accountStore.find((a) => String(a.candidateId) === String(filter.candidateId));
+      return accountStore.find(
+        (a) => String(a.candidateId) === String(filter.candidateId) && programMatches(a)
+      );
     }
     return null;
   };
@@ -362,6 +405,52 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
   assert.equal(checkRes.valid, true);
   assert.equal(checkRes.code, rahulView.account.code);
 
+  // 5b. Priya gets approved in Corporate Launchpad -> Launchpad code auto-generated
+  await handleLaunchpadStatusOrPaymentChange({
+    candidateId: priyaCandId,
+    status: "COMPLETED",
+    enrollmentId: "LP-2026-PRIYA",
+    totalFee: 120000,
+  });
+  const priyaView = await getCandidateReferEarnOverview(
+    priyaUserId,
+    REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD
+  );
+  assert.equal(priyaView.eligible, true);
+  assert.equal(priyaView.account.program, REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD);
+
+  // 5c. Cross-program referral codes are rejected at checkout and ignored on payment recording
+  await assert.rejects(
+    validateReferralCodeForCheckout({
+      code: rahulView.account.code,
+      currentUserId: nehaUserId,
+      program: REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD,
+    }),
+    (err) => err.code === "REFERRAL_PROGRAM_MISMATCH"
+  );
+  await assert.rejects(
+    validateReferralCodeForCheckout({
+      code: priyaView.account.code,
+      currentUserId: amitUserId,
+      program: REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM,
+    }),
+    (err) => err.code === "REFERRAL_PROGRAM_MISMATCH"
+  );
+  const crossProgramRecord = await recordReferralForVerifiedPayment({
+    payment: {
+      _id: new mongoose.Types.ObjectId(),
+      userId: nehaUserId,
+      referralCode: rahulView.account.code,
+      amount: 2500,
+      payerEmail: "neha@example.com",
+    },
+    candidate: candidateStore.get(String(nehaCandId)),
+    program: REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD,
+    fullProgramAmount: 120000,
+    isFullPaymentComplete: false,
+  });
+  assert.equal(crossProgramRecord, null);
+
   // 6. Amit pays for Internship Program -> Rahul credited immediately (Approved)
   await recordReferralForVerifiedPayment({
     payment: {
@@ -377,12 +466,20 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
     isFullPaymentComplete: true,
   });
 
-  // 7. Neha registers for Corporate Launchpad (Registration fee paid, remaining pending)
+  // 7. Neha validates & registers for Corporate Launchpad using Priya's Launchpad code
+  const launchpadCheckRes = await validateReferralCodeForCheckout({
+    code: priyaView.account.code,
+    currentUserId: nehaUserId,
+    program: REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD,
+  });
+  assert.equal(launchpadCheckRes.valid, true);
+  assert.equal(launchpadCheckRes.code, priyaView.account.code);
+
   await recordReferralForVerifiedPayment({
     payment: {
       _id: new mongoose.Types.ObjectId(),
       userId: nehaUserId,
-      referralCode: rahulView.account.code,
+      referralCode: priyaView.account.code,
       amount: 2500,
       payerEmail: "neha@example.com",
     },
@@ -394,15 +491,17 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
 
   let adminOverview = await getAdminReferEarnOverview();
   let rahulAdmin = adminOverview.accounts.find((a) => a.hireshalaId === "HSC1001");
-  assert.equal(rahulAdmin.referrals.length, 2);
+  let priyaAdmin = adminOverview.accounts.find((a) => a.hireshalaId === "HSC1004");
+  assert.equal(rahulAdmin.referrals.length, 1);
+  assert.equal(priyaAdmin.referrals.length, 1);
   const amitRec = rahulAdmin.referrals.find((r) => r.name === "Amit Verma");
-  const nehaRecBefore = rahulAdmin.referrals.find((r) => r.name === "Neha Patel");
+  const nehaRecBefore = priyaAdmin.referrals.find((r) => r.name === "Neha Patel");
   assert.equal(amitRec.status, REFERRAL_RECORD_STATUSES.APPROVED);
   assert.equal(amitRec.commission, 1500);
   assert.equal(nehaRecBefore.status, REFERRAL_RECORD_STATUSES.PENDING_FULL_PAYMENT);
   assert.equal(nehaRecBefore.commission, 0);
 
-  // 8. Neha completes Corporate Launchpad full payment -> flips to Approved and credits Rahul
+  // 8. Neha completes Corporate Launchpad full payment -> flips to Approved and credits Priya
   await handleLaunchpadStatusOrPaymentChange({
     candidateId: nehaCandId,
     status: "COMPLETED",
@@ -412,7 +511,8 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
 
   adminOverview = await getAdminReferEarnOverview();
   rahulAdmin = adminOverview.accounts.find((a) => a.hireshalaId === "HSC1001");
-  const nehaRecAfter = rahulAdmin.referrals.find((r) => r.name === "Neha Patel");
+  priyaAdmin = adminOverview.accounts.find((a) => a.hireshalaId === "HSC1004");
+  const nehaRecAfter = priyaAdmin.referrals.find((r) => r.name === "Neha Patel");
   assert.equal(nehaRecAfter.status, REFERRAL_RECORD_STATUSES.APPROVED);
   assert.equal(nehaRecAfter.commission, 1500);
 
@@ -429,25 +529,56 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
   const nehaOverview = await getCandidateReferEarnOverview(nehaUserId);
   assert.equal(
     nehaOverview.joinedReferrals?.[REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD]?.code,
-    rahulView.account.code
+    priyaView.account.code
   );
   const nehaAdmin = adminOverview.accounts.find((a) => a.hireshalaId === "HSC1003");
   assert.match(nehaAdmin?.code || "", /^[A-Z0-9]{10}$/);
   assert.match(nehaAdmin?.code || "", /[A-Z]/);
   assert.match(nehaAdmin?.code || "", /[0-9]/);
   assert.notEqual(nehaAdmin?.code, rahulView.account.code);
-  assert.equal(nehaAdmin?.joinedWithCode, rahulView.account.code);
-  assert.equal(nehaAdmin?.joinedReferrerName, "Rahul Sharma");
+  assert.notEqual(nehaAdmin?.code, priyaView.account.code);
+  assert.equal(nehaAdmin?.joinedWithCode, priyaView.account.code);
+  assert.equal(nehaAdmin?.joinedReferrerName, "Priya Nair");
 
-  // 9. Rahul submits bank details -> Admin verifies -> Admin records payout (total earned = 3000)
-  await updateCandidateReferralBankDetails(rahulUserId, {
-    holder: "Rahul Sharma",
-    name: "HDFC Bank",
-    account: "1234567890",
-    ifsc: "HDFC0001234",
-    branch: "Bhopal",
+  // 8c. A candidate enrolled in both programs gets separate program-scoped referral accounts
+  await handleLaunchpadStatusOrPaymentChange({
+    candidateId: rahulCandId,
+    status: "COMPLETED",
+    enrollmentId: "LP-2026-RAHUL",
+    totalFee: 120000,
   });
-  let afterBank = await getCandidateReferEarnOverview(rahulUserId);
+  const rahulLaunchpadView = await getCandidateReferEarnOverview(
+    rahulUserId,
+    REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD
+  );
+  assert.equal(rahulLaunchpadView.eligible, true);
+  assert.equal(rahulLaunchpadView.account.program, REFERRAL_PROGRAMS.CORPORATE_LAUNCHPAD);
+  assert.notEqual(rahulLaunchpadView.account.code, rahulView.account.code);
+  await assert.rejects(
+    validateReferralCodeForCheckout({
+      code: rahulLaunchpadView.account.code,
+      currentUserId: amitUserId,
+      program: REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM,
+    }),
+    (err) => err.code === "REFERRAL_PROGRAM_MISMATCH"
+  );
+
+  // 9. Rahul submits bank details -> Admin verifies -> Admin records payout (total earned = 1500)
+  await updateCandidateReferralBankDetails(
+    rahulUserId,
+    {
+      holder: "Rahul Sharma",
+      name: "HDFC Bank",
+      account: "1234567890",
+      ifsc: "HDFC0001234",
+      branch: "Bhopal",
+    },
+    REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM
+  );
+  let afterBank = await getCandidateReferEarnOverview(
+    rahulUserId,
+    REFERRAL_PROGRAMS.INTERNSHIP_PROGRAM
+  );
   assert.equal(afterBank.account.bank.status, "Not Verified");
 
   await updateReferralAccountBankById(rahulAdmin.id, {
@@ -465,7 +596,7 @@ test("End-to-end flow: settings, auto-account generation on approval, checkout v
   );
 
   const afterPayout = await recordReferralPayoutById(rahulAdmin.id, {
-    amount: 3000,
+    amount: 1500,
     date: "2026-12-30",
     transaction: "UTR100001",
     remark: "Settled in full",
