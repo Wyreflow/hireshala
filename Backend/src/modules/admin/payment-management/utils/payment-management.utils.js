@@ -307,6 +307,10 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
   const serviceName = resolveServiceName(payment.enrollmentType || payment.moduleType);
   const rawStatus = normalizePaymentStatus(payment.paymentStatus);
   const amount = Number(payment.amount) || 0;
+  const discountAmount = Number(payment.discountAmount) || 0;
+  const discountVoucherName = pickFirstNonEmpty(payment.couponCode) || "NA";
+  const formattedDiscountAmount =
+    discountAmount > 0 ? formatInrCurrency(discountAmount) : "NA";
   const hsUniqueId = resolveHsUniqueId({
     explicitUniqueId: payment.uniqueId || user?.uniqueId || candidate?.uniqueId,
     enrollmentId: launchpadEnrollment?.enrollmentId,
@@ -352,6 +356,9 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
     moduleType: payment.moduleType,
     amount,
     formattedAmount: formatInrCurrency(amount),
+    discountAmount,
+    formattedDiscountAmount,
+    discountVoucherName,
     currency: payment.currency || "INR",
     paymentMethod,
     transactionMode: paymentMethod,
@@ -415,6 +422,9 @@ export const normalizeOfflineLaunchpadEntry = (enrollment, entry, lookups = {}) 
     moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
     amount,
     formattedAmount: formatInrCurrency(amount),
+    discountAmount: 0,
+    formattedDiscountAmount: "NA",
+    discountVoucherName: "NA",
     currency: "INR",
     paymentMethod: pickFirstNonEmpty(entry.mode) || "Offline",
     transactionMode: pickFirstNonEmpty(entry.mode) || "Offline",
@@ -472,6 +482,8 @@ export const matchesPaymentFilters = (record, { search, status, service, moduleT
       record.serviceName,
       record.amount,
       record.formattedAmount,
+      record.formattedDiscountAmount,
+      record.discountVoucherName,
       record.paymentMethod,
       record.utrNo,
       record.paymentDate,
