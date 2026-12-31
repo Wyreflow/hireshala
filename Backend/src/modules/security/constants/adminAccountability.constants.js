@@ -367,6 +367,17 @@ export const ADMIN_ACCOUNTABILITY_RULES = Object.freeze([
     pathPattern: /^\/api\/v1\/admin\/(?:internship-list|internships)\/([^/]+)\/(?:status|delete)\/?$/,
   },
   {
+    actionId: "ADMIN_PREMIUM_OPPORTUNITY_STATUS",
+    category: SECURITY_CATEGORIES.RBAC,
+    subcategory: "ADMIN_CONTENT_MODERATION",
+    eventType: "ADMIN_SENSITIVE_ACTION",
+    targetType: "PREMIUM_OPPORTUNITY",
+    severity: SECURITY_SEVERITIES.MEDIUM,
+    riskScore: 48,
+    methods: ["PATCH"],
+    pathPattern: /^\/api\/v1\/admin\/premium-opportunities\/[^/]+\/([^/]+)\/status\/?$/,
+  },
+  {
     actionId: "ADMIN_PREMIUM_OPPORTUNITY_DELETE",
     category: SECURITY_CATEGORIES.RBAC,
     subcategory: "ADMIN_CONTENT_MODERATION",
