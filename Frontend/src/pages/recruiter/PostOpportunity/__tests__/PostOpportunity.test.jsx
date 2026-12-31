@@ -147,6 +147,14 @@ describe("PostOpportunity (recruiter listings)", () => {
       expect(tableProps.listings[0].status).toBe("Closed");
     });
 
+    it("keeps UNDER_REVIEW listings as Under Review even if their deadline has passed", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({ data: { jobs: [job({ status: "UNDER_REVIEW", applicationDeadline: "2020-01-01" })] } })
+      );
+      await renderPage({ listType: "jobs" });
+      expect(tableProps.listings[0].status).toBe("Under Review");
+    });
+
     it("maps the Rejected status", async () => {
       getRecruiterPostedJobs.mockResolvedValue(
         ok({ data: { jobs: [job({ status: "REJECTED" })] } })
