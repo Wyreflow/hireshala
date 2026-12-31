@@ -751,7 +751,6 @@ export const createCompanyService = async (
     const created = await createCompany({
       ...safePayload,
       verificationStatus: COMPANY_VERIFICATION_STATUS.PENDING,
-      showInDirectory: false,
       createdBy: recruiter._id,
       createdByModel: "Recruiter",
       recruiterId: recruiter._id,
