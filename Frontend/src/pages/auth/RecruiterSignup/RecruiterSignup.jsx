@@ -92,10 +92,14 @@ export default function RecruiterSignup() {
     const selectedName = comp.companyName;
     setCompany(selectedName);
     setCompanyId(comp.id || null);
-    localStorage.setItem("recruiterSelectedCompany", selectedName);
-    localStorage.setItem("recruiter-company", selectedName);
-    if (comp.companyWebsite) {
-      localStorage.setItem("recruiterSelectedCompanyWebsite", comp.companyWebsite);
+    try {
+      localStorage.setItem("recruiterSelectedCompany", selectedName);
+      localStorage.setItem("recruiter-company", selectedName);
+      if (comp.companyWebsite) {
+        localStorage.setItem("recruiterSelectedCompanyWebsite", comp.companyWebsite);
+      }
+    } catch {
+      // Ignore web storage errors in restricted browsing modes
     }
     setIsCompanyDropdownOpen(false);
     setErrors((prev) => ({ ...prev, company: "" }));
@@ -202,15 +206,17 @@ export default function RecruiterSignup() {
     }
 
     setIsSubmitting(true);
+    const trimmedFirstName = firstName.trim();
+    const trimmedLastName = lastName.trim();
+    const trimmedCompany = company.trim();
     const normalizedEmail = email.trim().toLowerCase();
 
     try {
       // Step 1: Create unverified recruiter account on the server (server hashes password and sends OTP)
-      console.log("🚀 [RECRUITER SIGNUP] Creating unverified account and sending OTP...");
       const signupResult = await recruiterSignup({
-        firstName,
-        lastName,
-        companyName: company,
+        firstName: trimmedFirstName,
+        lastName: trimmedLastName,
+        companyName: trimmedCompany,
         companyId,
         email: normalizedEmail,
         password,
@@ -218,8 +224,28 @@ export default function RecruiterSignup() {
       });
 
       if (!signupResult.success) {
+        const fieldErrors = Array.isArray(signupResult.fieldErrors)
+          ? signupResult.fieldErrors
+          : [];
+        const firstFieldMsg = fieldErrors.find(
+          (item) => typeof item?.message === "string" && item.message.trim(),
+        )?.message;
+        const rawMessage = signupResult.message || "Failed to create account";
         const errorMessage =
-          signupResult.message || "Failed to create account";
+          rawMessage === "Validation Error" && firstFieldMsg
+            ? firstFieldMsg
+            : rawMessage;
+
+        const mappedFieldErrors = {};
+        for (const item of fieldErrors) {
+          const uiKey =
+            item?.field === "companyName" || item?.field === "companyId"
+              ? "company"
+              : item?.field;
+          if (uiKey && typeof item?.message === "string" && item.message.trim()) {
+            mappedFieldErrors[uiKey] = item.message;
+          }
+        }
 
         // Show email-specific error if it's about duplicate/existing email
         if (
@@ -227,25 +253,31 @@ export default function RecruiterSignup() {
           errorMessage.toLowerCase().includes("verified") ||
           errorMessage.toLowerCase().includes("exist")
         ) {
-          setErrors((prev) => ({ ...prev, email: errorMessage }));
+          mappedFieldErrors.email = errorMessage;
+        }
+
+        if (Object.keys(mappedFieldErrors).length > 0) {
+          setErrors((prev) => ({ ...prev, ...mappedFieldErrors }));
         }
 
         toast.error(errorMessage);
         return;
       }
 
-      console.log("✅ [RECRUITER SIGNUP] Unverified account created and OTP sent");
-
       // Store only non-secret signup info for UI purposes (never store passwords in web storage)
       tokenStorage.setRecruiterSignupInfo?.(
-        firstName,
-        lastName,
+        trimmedFirstName,
+        trimmedLastName,
         normalizedEmail,
-        company,
+        trimmedCompany,
       );
-      if (company) {
-        localStorage.setItem("recruiterSelectedCompany", company);
-        localStorage.setItem("recruiter-company", company);
+      if (trimmedCompany) {
+        try {
+          localStorage.setItem("recruiterSelectedCompany", trimmedCompany);
+          localStorage.setItem("recruiter-company", trimmedCompany);
+        } catch {
+          // Ignore web storage errors in restricted browsing modes
+        }
       }
 
       toast.success("Verification code sent! Please check your email.");

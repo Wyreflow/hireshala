@@ -261,4 +261,24 @@ describe("RecruiterSignup company name and email validation", () => {
     expect(h.navigate).not.toHaveBeenCalled();
     expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
   });
+
+  it("displays exact backend field validation messages instead of generic Validation Error", async () => {
+    h.recruiterSignup.mockResolvedValue({
+      success: false,
+      message: "Validation Error",
+      fieldErrors: [
+        { field: "companyName", message: "Please enter a valid company name." },
+      ],
+    });
+
+    render(<RecruiterSignup />);
+    fillBaseFields({ company: "Acme", email: "asha@acme.com" });
+    fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
+
+    expect(
+      await screen.findByText("Please enter a valid company name.")
+    ).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith("Please enter a valid company name.");
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
 });

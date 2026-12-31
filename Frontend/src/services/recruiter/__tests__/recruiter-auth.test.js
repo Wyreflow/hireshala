@@ -40,15 +40,19 @@ describe("recruiter auth services", () => {
       confirmPassword: "Strong@123",
     });
 
-    expect(API.post).toHaveBeenCalledWith("/recruiter/signup", {
-      firstName: "Asha",
-      lastName: "Rao",
-      companyName: "Acme Inc",
-      companyId: "65b2a1f8c1234567890abcde",
-      email: "asha@acme.com",
-      password: "Strong@123",
-      confirmPassword: "Strong@123",
-    });
+    expect(API.post).toHaveBeenCalledWith(
+      "/recruiter/signup",
+      {
+        firstName: "Asha",
+        lastName: "Rao",
+        companyName: "Acme Inc",
+        companyId: "65b2a1f8c1234567890abcde",
+        email: "asha@acme.com",
+        password: "Strong@123",
+        confirmPassword: "Strong@123",
+      },
+      { suppressErrorToast: true },
+    );
   });
 
   it("omits companyId for a custom/unlisted company", async () => {

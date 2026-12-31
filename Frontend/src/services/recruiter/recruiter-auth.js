@@ -22,15 +22,22 @@ async function recruiterSignup({
   confirmPassword,
 }) {
   try {
-    const response = await API.post("/recruiter/signup", {
-      firstName,
-      lastName,
-      companyName,
-      ...(companyId ? { companyId } : {}),
-      email,
-      password,
-      confirmPassword,
-    });
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : email;
+    const response = await API.post(
+      "/recruiter/signup",
+      {
+        firstName: typeof firstName === "string" ? firstName.trim() : firstName,
+        lastName: typeof lastName === "string" ? lastName.trim() : lastName,
+        companyName:
+          typeof companyName === "string" ? companyName.trim() : companyName,
+        ...(companyId ? { companyId } : {}),
+        email: normalizedEmail,
+        password,
+        confirmPassword,
+      },
+      { suppressErrorToast: true },
+    );
 
     return ApiResponseMessage.success(response.data);
   } catch (err) {

@@ -25,10 +25,9 @@ export default function RecruiterEmailVerification() {
   const [isResending, setIsResending] = useState(false);
 
   // Get email from location state or tokenStorage
-  const email =
-    location.state?.email ||
-    tokenStorage.getRecruiterSignupInfo?.()?.email ||
-    "recruiter@company.com";
+  const storedSignupEmail = tokenStorage.getRecruiterSignupInfo?.()?.email;
+  const resolvedEmail = location.state?.email || storedSignupEmail || "";
+  const email = resolvedEmail || "recruiter@company.com";
 
   const {
     otp,
@@ -84,10 +83,10 @@ export default function RecruiterEmailVerification() {
     // unless this page is accessed directly (e.g., via resend flow)
     const fromSignup = location.state?.fromSignup;
     
-    if (!fromSignup) {
+    if (!fromSignup && resolvedEmail) {
       // Only send OTP if not coming from signup (e.g., user refreshed page or came directly)
       const sendInitialOtp = async () => {
-        const result = await sendOtpHandler(email, "REGISTER");
+        const result = await sendOtpHandler(resolvedEmail, "REGISTER");
         if (result.success) {
           toast.success("Verification code sent to your email");
         } else {
@@ -101,7 +100,7 @@ export default function RecruiterEmailVerification() {
 
       void sendInitialOtp();
     }
-  }, [email, location.state?.fromSignup]);
+  }, [resolvedEmail, location.state?.fromSignup]);
 
   const handleVerifySubmit = async (e) => {
     e.preventDefault();
