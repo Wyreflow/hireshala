@@ -22,7 +22,7 @@ export default function StudentReferEarnCard({
 
   const refreshOverview = useCallback(async () => {
     try {
-      const res = await getCandidateReferEarnOverview();
+      const res = await getCandidateReferEarnOverview(programLabel);
       const data = res?.data?.data || res?.data;
       if (data?.eligible && data?.account) {
         setEligible(true);
@@ -34,11 +34,11 @@ export default function StudentReferEarnCard({
     } catch {
       // Keep current state safely if offline
     }
-  }, []);
+  }, [programLabel]);
 
   useEffect(() => {
     let mounted = true;
-    getCandidateReferEarnOverview()
+    getCandidateReferEarnOverview(programLabel)
       .then((res) => {
         if (!mounted) return;
         const data = res?.data?.data || res?.data;
@@ -53,7 +53,7 @@ export default function StudentReferEarnCard({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [programLabel]);
 
   useAutoSync(refreshOverview, { enabled: true, intervalMs: 8000 });
 

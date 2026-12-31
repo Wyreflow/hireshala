@@ -228,7 +228,7 @@ export default function InternshipEnrollmentDashboard() {
 
   const refreshReferEarn = useCallback(async () => {
     try {
-      const res = await getCandidateReferEarnOverview();
+      const res = await getCandidateReferEarnOverview("Internship Program");
       applyReferEarnData(res);
     } catch {
       // Referral summary is optional
@@ -238,7 +238,7 @@ export default function InternshipEnrollmentDashboard() {
   useEffect(() => {
     let mounted = true;
     if (!isEnrolled) return undefined;
-    getCandidateReferEarnOverview()
+    getCandidateReferEarnOverview("Internship Program")
       .then((res) => {
         if (!mounted) return;
         applyReferEarnData(res);
@@ -271,7 +271,7 @@ export default function InternshipEnrollmentDashboard() {
         .catch(() => {
           // Ignore silent poll errors
         });
-      getCandidateReferEarnOverview()
+      getCandidateReferEarnOverview("Internship Program")
         .then((res) => {
           applyReferEarnData(res);
         })

@@ -174,6 +174,7 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     expect(screen.getByText("Waiting List")).toBeInTheDocument();
     expect(screen.getByText("1 Dec 2026")).toBeInTheDocument();
     expect(screen.getByText("Application Accepted")).toBeInTheDocument();
+    expect(screen.queryByText("Refer & Earn")).not.toBeInTheDocument();
     expect(screen.queryByText("Enrollment Confirmed!")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Download Confirmation/i })).not.toBeInTheDocument();
     expect(localStorage.getItem("internshipProgramEnrolled")).toBe("true");
