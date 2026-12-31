@@ -506,7 +506,13 @@ const closedAccountStubs = (recruiterFound) => [
 ];
 
 test("a blocked recruiter who tries to sign in is told why", async () => {
-  const user = { _id: oid(), isActive: false, role: "recruiter" };
+  const user = {
+    _id: oid(),
+    isActive: false,
+    role: "recruiter",
+    provider: "LOCAL",
+    comparePassword: async () => true,
+  };
 
   await withStubs(
     [[User, "findOne", () => ({ select: async () => user })], ...closedAccountStubs(true)],
@@ -521,7 +527,13 @@ test("a blocked recruiter who tries to sign in is told why", async () => {
 });
 
 test("any other disabled account still gets the plain message at sign in", async () => {
-  const user = { _id: oid(), isActive: false, role: "student" };
+  const user = {
+    _id: oid(),
+    isActive: false,
+    role: "student",
+    provider: "LOCAL",
+    comparePassword: async () => true,
+  };
 
   await withStubs(
     [[User, "findOne", () => ({ select: async () => user })], ...closedAccountStubs(false)],

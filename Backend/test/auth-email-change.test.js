@@ -157,19 +157,15 @@ const responseStub = () => ({
 
 test.beforeEach(() => resetState());
 
-test("forgot password rejects disabled accounts before creating or sending an OTP", async () => {
+test("forgot password silently skips disabled accounts without creating or sending an OTP", async () => {
   state.usersByEmail.set("blocked@example.com", {
     email: "blocked@example.com",
     isActive: false,
+    isEmailVerified: true,
   });
 
-  await assert.rejects(
-    forgotPasswordService("blocked@example.com"),
-    {
-      statusCode: 403,
-      message: "Your account has been disabled. Please contact support.",
-    },
-  );
+  const result = await forgotPasswordService("blocked@example.com");
+  assert.equal(result, true);
 
   assert.equal(state.deletedOtps.length, 0);
   assert.equal(state.storedOtps.length, 0);
@@ -183,6 +179,7 @@ test("forgot password sends the personalized reset template for an active candid
     role: "candidate",
     provider: "LOCAL",
     isActive: true,
+    isEmailVerified: true,
   });
   state.candidateProfile = {
     firstName: "Asha",
