@@ -218,10 +218,14 @@ test("Google-authenticated candidate password creation, reset, dual login, and s
     usersByGoogleId.set(user.googleId, user);
     googlePayload = { sub: user.googleId, email: user.email, email_verified: true };
 
-    // Google account without password cannot use email/password login yet
+    // Google account without password cannot use email/password login yet (and must not leak Google provider)
     await assert.rejects(
       () => loginUser({ email: user.email, password: "FirstPass@123" }),
-      { statusCode: 400, message: "Please login using Google" },
+      { statusCode: 401, message: "Invalid email or password" },
+    );
+    await assert.rejects(
+      () => loginUser({ email: user.email, password: "FirstPass@123", portal: "recruiter" }),
+      { statusCode: 401, message: "Invalid email or password" },
     );
 
     // Step 1: Request reset OTP
@@ -290,7 +294,7 @@ test("Google-authenticated candidate password creation, reset, dual login, and s
     );
   });
 
-  await t.test("inactive, unverified, and non-candidate Google accounts are rejected", async () => {
+  await t.test("inactive, unverified, wrong-portal, and non-candidate Google accounts do not receive OTPs or leak account state", async () => {
     resetState();
     const inactive = makeUser({ email: "inactive.google@example.com", isActive: false });
     const unverified = makeUser({ email: "unverified.google@example.com", isEmailVerified: false });
@@ -299,18 +303,24 @@ test("Google-authenticated candidate password creation, reset, dual login, and s
 
     [inactive, unverified, recruiter, admin].forEach((u) => usersByEmail.set(u.email, u));
 
-    await assert.rejects(() => forgotPasswordService(inactive.email), { statusCode: 403 });
-    await assert.rejects(() => forgotPasswordService(unverified.email), { statusCode: 403 });
-    await assert.rejects(() => forgotPasswordService(recruiter.email), { statusCode: 400 });
-    await assert.rejects(() => forgotPasswordService(admin.email), { statusCode: 400 });
+    assert.equal(await forgotPasswordService(inactive.email), true);
+    assert.equal(await forgotPasswordService(unverified.email), true);
+    assert.equal(await forgotPasswordService(recruiter.email), true);
+    assert.equal(await forgotPasswordService(admin.email), true);
+    assert.equal(await forgotPasswordService("unknown@example.com"), true);
+    assert.equal(sentEmails.length, 0);
 
     await assert.rejects(
       () => resetPasswordService({ email: recruiter.email, newPassword: "ValidPass@123" }),
-      { statusCode: 400 },
+      { statusCode: 400, message: /not found or expired/i },
     );
     await assert.rejects(
       () => resetPasswordService({ email: inactive.email, newPassword: "ValidPass@123" }),
-      { statusCode: 403 },
+      { statusCode: 400, message: /not found or expired/i },
+    );
+    await assert.rejects(
+      () => resetPasswordService({ email: "unknown@example.com", newPassword: "ValidPass@123" }),
+      { statusCode: 400, message: /not found or expired/i },
     );
   });
 
@@ -335,7 +345,40 @@ test("Google-authenticated candidate password creation, reset, dual login, and s
     );
 
     await resetPasswordService({ email: localUser.email, newPassword: "NewLocal@456" });
-    const res = await loginUser({ email: localUser.email, password: "NewLocal@456" });
+    const res = await loginUser({ email: localUser.email, password: "NewLocal@456", portal: "candidate" });
     assert.ok(res.accessToken);
+
+    // Local student account attempting recruiter or admin portal receives generic 401
+    await assert.rejects(
+      () => loginUser({ email: localUser.email, password: "NewLocal@456", portal: "recruiter" }),
+      { statusCode: 401, message: "Invalid email or password" },
+    );
+
+    // Disabled / unverified accounts with wrong password return generic 401 instead of 403
+    const disabledLocal = makeUser({
+      email: "disabled.local@example.com",
+      provider: "LOCAL",
+      googleId: null,
+      isActive: false,
+      password: existingHash,
+    });
+    const unverifiedLocal = makeUser({
+      email: "unverified.local@example.com",
+      provider: "LOCAL",
+      googleId: null,
+      isEmailVerified: false,
+      password: existingHash,
+    });
+    usersByEmail.set(disabledLocal.email, disabledLocal);
+    usersByEmail.set(unverifiedLocal.email, unverifiedLocal);
+
+    await assert.rejects(
+      () => loginUser({ email: disabledLocal.email, password: "WrongPassword@999" }),
+      { statusCode: 401, message: "Invalid email or password" },
+    );
+    await assert.rejects(
+      () => loginUser({ email: unverifiedLocal.email, password: "WrongPassword@999" }),
+      { statusCode: 401, message: "Invalid email or password" },
+    );
   });
 });

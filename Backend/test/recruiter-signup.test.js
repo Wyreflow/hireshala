@@ -187,7 +187,7 @@ test("validate middleware returns 400 validation errors for bypassed API request
   assert.equal(validPersonalRes.sanitizedBody.email, "name@gmail.com");
 });
 
-test("registerRecruiter returns role-specific 409 messages when email belongs to another account type or verified recruiter", async (t) => {
+test("registerRecruiter returns generic 409 message without leaking existing account role", async (t) => {
   const { registerRecruiter } = await import(
     "../src/modules/recruiter/services/signup.service.js"
   );
@@ -199,27 +199,11 @@ test("registerRecruiter returns role-specific 409 messages when email belongs to
   let mockUser = null;
   t.mock.method(User, "findOne", async () => mockUser);
 
-  mockUser = { role: ROLES.STUDENT, isEmailVerified: true };
-  await assert.rejects(
-    () => registerRecruiter(buildValidPayload()),
-    (err) =>
-      err.statusCode === 409 &&
-      err.message ===
-        "This email is already registered as a student account. Please use a different email for recruiter registration."
-  );
-
-  mockUser = { role: ROLES.ADMIN, isEmailVerified: true };
-  await assert.rejects(
-    () => registerRecruiter(buildValidPayload()),
-    (err) =>
-      err.statusCode === 409 &&
-      err.message ===
-        "This email is already registered under another account type. Please use a different email."
-  );
-
-  mockUser = { role: ROLES.RECRUITER, isEmailVerified: true };
-  await assert.rejects(
-    () => registerRecruiter(buildValidPayload()),
-    (err) => err.statusCode === 409 && err.message === "Email already exists"
-  );
+  for (const role of [ROLES.STUDENT, ROLES.ADMIN, ROLES.RECRUITER]) {
+    mockUser = { role, isEmailVerified: true };
+    await assert.rejects(
+      () => registerRecruiter(buildValidPayload()),
+      (err) => err.statusCode === 409 && err.message === "Email already exists"
+    );
+  }
 });
