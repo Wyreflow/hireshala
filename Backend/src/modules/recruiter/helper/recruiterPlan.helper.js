@@ -240,3 +240,59 @@ export async function assertStarterServiceAvailable(PricingModel) {
   }
   return pricing;
 }
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function resolveFreePostLiveDurationDays(freePricing) {
+  const raw = Number(freePricing?.postLiveDuration);
+  if (Number.isFinite(raw) && raw > 0) {
+    return Math.trunc(raw);
+  }
+  return 30;
+}
+
+export async function loadFreePricingSafely(PricingModel) {
+  if (
+    mongoose.connection?.readyState !== 1 &&
+    PricingModel?.findOne === mongoose.Model.findOne
+  ) {
+    return null;
+  }
+  return PricingModel.findOne({ key: "FREE_JOB_POST" }).lean();
+}
+
+/**
+ * Enforces that a free-plan opportunity's application deadline does not exceed
+ * the admin-configured `postLiveDuration` (in days) from today.
+ */
+export function assertFreeDeadlineWithinLimit({
+  deadline,
+  freePricing,
+  now = new Date(),
+}) {
+  if (!deadline) return;
+  const parsed = new Date(deadline);
+  if (Number.isNaN(parsed.getTime())) return;
+
+  const maxDays = resolveFreePostLiveDurationDays(freePricing);
+  const istToday = new Date(now.getTime() + IST_OFFSET_MS);
+  const maxDate = new Date(
+    Date.UTC(
+      istToday.getUTCFullYear(),
+      istToday.getUTCMonth(),
+      istToday.getUTCDate() + maxDays,
+      23,
+      59,
+      59,
+      999
+    )
+  );
+
+  if (parsed.getTime() > maxDate.getTime()) {
+    throw new ApiError(
+      400,
+      `Free plan application deadline cannot exceed ${maxDays} days from today.`
+    );
+  }
+}
