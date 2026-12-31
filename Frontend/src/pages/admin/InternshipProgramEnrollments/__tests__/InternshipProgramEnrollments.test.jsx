@@ -962,4 +962,112 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
       ])
     );
   });
+
+  it("16. displays, sorts, and exports Amount Paid, Coupon Code Used, and Discount Applied columns", async () => {
+    const paymentStudents = [
+      {
+        id: "pay_1",
+        enrollmentId: "INT-2026-000101",
+        name: "Coupon Student",
+        uniqueId: "HS100101",
+        email: "coupon@example.com",
+        mobile: "9876500101",
+        enrollmentDate: "20 Dec 2026",
+        amountPaid: 8000,
+        couponCode: "COUPZO2",
+        discountAmount: 2000,
+        timeCycle: "90 Days",
+        status: "Pending",
+      },
+      {
+        id: "pay_2",
+        enrollmentId: "INT-2026-000102",
+        name: "No Coupon Student",
+        uniqueId: "HS100102",
+        email: "nocoupon@example.com",
+        mobile: "9876500102",
+        enrollmentDate: "21 Dec 2026",
+        amountPaid: 10000,
+        couponCode: null,
+        discountAmount: 0,
+        timeCycle: "95 Days",
+        status: "Pending",
+      },
+      {
+        id: "pay_3",
+        enrollmentId: "INT-2026-000103",
+        name: "Unpaid Student",
+        uniqueId: "HS100103",
+        email: "unpaid@example.com",
+        mobile: "9876500103",
+        enrollmentDate: "22 Dec 2026",
+        amountPaid: null,
+        couponCode: null,
+        discountAmount: null,
+        timeCycle: "Not recorded",
+        status: "Pending",
+      },
+    ];
+
+    enrollService.getInternshipEnrollments.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          students: paymentStudents,
+          pagination: { currentPage: 1, limit: 10, totalRecords: 3, totalPages: 1 },
+        },
+      },
+    });
+
+    render(<EnrollInternshipProgram />);
+
+    expect(await screen.findByText("Coupon Student")).toBeInTheDocument();
+    expect(screen.getByText("Amount Paid")).toBeInTheDocument();
+    expect(screen.getByText("Coupon Code Used")).toBeInTheDocument();
+    expect(screen.getByText("Discount Applied")).toBeInTheDocument();
+
+    const rows = screen.getAllByRole("row").slice(1);
+    // Default Newest order: Unpaid (22 Dec), No Coupon (21 Dec), Coupon (20 Dec)
+    expect(within(rows[2]).getByText("₹8,000")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("COUPZO2")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("₹2,000")).toBeInTheDocument();
+
+    expect(within(rows[1]).getByText("₹10,000")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("₹0")).toBeInTheDocument();
+
+    expect(within(rows[0]).queryByText(/₹/)).not.toBeInTheDocument();
+
+    // Sort by Amount Paid ascending: null (-1) -> 8000 -> 10000
+    fireEvent.click(screen.getByRole("columnheader", { name: /Amount Paid/i }));
+    let sortedRows = screen.getAllByRole("row").slice(1);
+    expect(within(sortedRows[0]).getByText("Unpaid Student")).toBeInTheDocument();
+    expect(within(sortedRows[1]).getByText("Coupon Student")).toBeInTheDocument();
+    expect(within(sortedRows[2]).getByText("No Coupon Student")).toBeInTheDocument();
+
+    // Sort by Discount Applied descending: 2000 -> 0 -> null (-1)
+    fireEvent.click(screen.getByRole("columnheader", { name: /Discount Applied/i }));
+    fireEvent.click(screen.getByRole("columnheader", { name: /Discount Applied/i }));
+    sortedRows = screen.getAllByRole("row").slice(1);
+    expect(within(sortedRows[0]).getByText("Coupon Student")).toBeInTheDocument();
+    expect(within(sortedRows[1]).getByText("No Coupon Student")).toBeInTheDocument();
+    expect(within(sortedRows[2]).getByText("Unpaid Student")).toBeInTheDocument();
+
+    // Sort by Coupon Code Used descending: "coupzo2" -> ""
+    fireEvent.click(screen.getByRole("columnheader", { name: /Coupon Code Used/i }));
+    fireEvent.click(screen.getByRole("columnheader", { name: /Coupon Code Used/i }));
+    sortedRows = screen.getAllByRole("row").slice(1);
+    expect(within(sortedRows[0]).getByText("Coupon Student")).toBeInTheDocument();
+
+    // CSV export includes Amount Paid, Coupon Code Used, and Discount Applied headers & values
+    fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+    expect(exportToCsv).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.arrayContaining(["Amount Paid", "Coupon Code Used", "Discount Applied"]),
+      expect.arrayContaining([
+        expect.arrayContaining(["Coupon Student", "₹8,000", "COUPZO2", "₹2,000"]),
+        expect.arrayContaining(["No Coupon Student", "₹10,000", "—", "₹0"]),
+        expect.arrayContaining(["Unpaid Student", "—", "—", "—"]),
+      ])
+    );
+  });
 });
