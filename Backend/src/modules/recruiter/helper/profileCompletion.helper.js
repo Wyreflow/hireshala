@@ -9,7 +9,52 @@ import { isManagedHiringRecruiter } from "../services/managedHiringLimits.servic
 const hasValue = (value) =>
   typeof value === "string" ? value.trim().length > 0 : Boolean(value);
 
-const firstValue = (...values) => values.find(hasValue);
+/** Whether a recruiter's profile and company details are locked after admin approval. */
+export const isRecruiterProfileLocked = (recruiter) => {
+  if (!recruiter) return false;
+  const isManagedHr = Boolean(
+    recruiter.isManagedHiringHr ||
+      recruiter.isAdminManaged ||
+      recruiter.managedHiringHrId
+  );
+  return Boolean(
+    !isManagedHr &&
+      String(recruiter.accountStatus || "").toLowerCase() === "approved"
+  );
+};
+
+/** Resolve the company document that actually belongs to or applies to this recruiter. */
+export const resolveVisibleCompanyForRecruiter = (recruiter, company) => {
+  if (!company) return null;
+  const isManagedHr = Boolean(
+    recruiter?.isManagedHiringHr ||
+      recruiter?.isAdminManaged ||
+      recruiter?.managedHiringHrId
+  );
+  const isLocked = isRecruiterProfileLocked(recruiter);
+  const isCompanyCreator = Boolean(
+    company.createdByModel === "Recruiter" &&
+      company.createdBy &&
+      recruiter?._id &&
+      String(company.createdBy) === String(recruiter._id)
+  );
+  const isOwnedByAnotherRecruiter = Boolean(
+    company.createdByModel === "Recruiter" &&
+      company.createdBy &&
+      recruiter?._id &&
+      String(company.createdBy) !== String(recruiter._id)
+  );
+  const isSharedVerifiedDirectoryCompany = Boolean(
+    String(company.verificationStatus || "").toLowerCase() === "verified" &&
+      !isCompanyCreator
+  );
+
+  return isLocked ||
+    isManagedHr ||
+    (!isOwnedByAnotherRecruiter && !isSharedVerifiedDirectoryCompany)
+    ? company
+    : null;
+};
 
 const calculateCompletion = (source, fields) => {
   const data = source && typeof source === "object" ? source : {};
