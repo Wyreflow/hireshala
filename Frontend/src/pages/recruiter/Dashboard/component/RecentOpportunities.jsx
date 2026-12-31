@@ -14,6 +14,7 @@ const RecentOpportunities = ({
   onApplications,
 
   onClose,
+  onReopen,
 
   onDelete,
 }) => {
@@ -106,6 +107,7 @@ const RecentOpportunities = ({
         item={item}
         onApplications={onApplications}
         onClose={onClose}
+        onReopen={onReopen}
         onDelete={onDelete}
       />
     ));
