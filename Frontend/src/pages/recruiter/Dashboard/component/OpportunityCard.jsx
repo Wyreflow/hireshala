@@ -15,7 +15,13 @@ const OpportunityCard = ({
   if (!item) return null;
   const displayTitle = parseFieldString(item.title, "Untitled Opportunity");
   const displayLocation = parseLocationString(item.location);
-  const displayWorkMode = parseFieldString(item.workMode, "Remote");
+  const rawWorkMode = parseFieldString(item.workMode, "Remote");
+
+        const displayWorkMode =
+        rawWorkMode.toUpperCase().replace(/[\s-]+/g, "_") === "WORK_FROM_OFFICE"
+        ? "On-Site"
+        : rawWorkMode;
+
   const statusStr = String(item.status || item.rawStatus || "").toLowerCase();
   const isItemDeleted = statusStr === "deleted" || statusStr.includes("deleted");
   const isItemRecheck = statusStr.includes("recheck");
@@ -35,8 +41,8 @@ const OpportunityCard = ({
 
   const displayType =
     item.type?.toLowerCase() === "internship" || item.isInternship
-      ? "Internship"
-      : "Job";
+        ? "Internship"
+        : "Job";
 
   const applicationsCount =
     item.applicationsCount ??
