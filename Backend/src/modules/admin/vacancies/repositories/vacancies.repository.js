@@ -6,6 +6,7 @@ import Internship, {
 import Application from "../../../application/models/application.model.js";
 import { sanitizeIdNumberForDisplay } from "../../../recruiter/helper/governmentId.helper.js";
 import { resolveCanonicalRecruiterId } from "../../../recruiter/helper/recruiterId.helper.js";
+import { formatWorkModeDisplay } from "../../../../helpers/workMode.helper.js";
 
 const buildJobVacancyMatch = (now = new Date()) => ({
   status: JOB_STATUS.PUBLISHED,
@@ -112,12 +113,8 @@ const toRawDateOnly = (value) => {
   return dt.toISOString().slice(0, 10);
 };
 
-const formatWorkMode = (mode) => {
-  const upper = String(mode || "").toUpperCase();
-  if (upper === "REMOTE") return "Remote";
-  if (upper === "HYBRID") return "Hybrid";
-  return "On-site";
-};
+const formatWorkMode = (mode, workModes) =>
+  formatWorkModeDisplay(mode, workModes) || "On-site";
 
 const formatLocationText = (location, fallback = "—") => {
   if (!location) return fallback;
@@ -297,7 +294,7 @@ const mapOpportunityToVacancy = (doc, isInternship, applicationCountMap) => {
     rawPostedDate: toRawDateOnly(postedTimestamp),
     closingDate: closingTimestamp ? formatDisplayDate(closingTimestamp) : "Open",
     location,
-    workMode: formatWorkMode(doc.workMode),
+    workMode: formatWorkMode(doc.workMode, doc.workModes),
     jobUrl: publicJobPath,
     description: doc.aboutTheRole || doc.aboutRole || "—",
     qualification: isInternship
@@ -337,9 +334,9 @@ const VACANCY_COMPANY_SELECT =
 const VACANCY_RECRUITER_SELECT =
   "isManagedHiringHr isAdminManaged managedHiringHrId +recruiterUniqueId companyName firstName lastName governmentIdType idProofType idNumber employeeId personalEmail companyEmail contactNumber contactNo whatsappNumber whatsappNo designation workLocation location website linkedinUrl";
 const VACANCY_JOB_SELECT =
-  "_id slug jobId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode eligibility requirements skills contactEmail package applicationEndDate aboutTheRole preferredQualifications companyId recruiterId";
+  "_id slug jobId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode workModes eligibility requirements skills contactEmail package applicationEndDate aboutTheRole preferredQualifications companyId recruiterId";
 const VACANCY_INTERNSHIP_SELECT =
-  "_id slug internshipId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode eligibility requirements skills contactEmail stipend internshipType applicationDeadline aboutRole preferredQualification companyId recruiterId";
+  "_id slug internshipId isManaged badge postedByType isPaid plan postingPlan title experience location publishedAt createdAt applicationCount numberOfOpenings workMode workModes eligibility requirements skills contactEmail stipend internshipType applicationDeadline aboutRole preferredQualification companyId recruiterId";
 
 const withOptionalSelect = (query, fields) =>
   query && typeof query.select === "function" ? query.select(fields) : query;

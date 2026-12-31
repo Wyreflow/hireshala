@@ -298,6 +298,17 @@ export const normalizeWorkModeLabel = (mode) => {
   return "On-site";
 };
 
+const extractDashboardWorkModeLabels = (post) => {
+  const rawList = Array.isArray(post?.workModes) && post.workModes.length > 0
+    ? post.workModes
+    : String(post?.workMode || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+  if (rawList.length === 0) return ["On-site"];
+  return [...new Set(rawList.map(normalizeWorkModeLabel))];
+};
+
 export const isFresherRole = (doc, isInternship = false) => {
   if (isInternship || !doc?.experience) return true;
   if (typeof doc.experience === "object") {
@@ -1335,8 +1346,10 @@ const buildLiveVacanciesSection = (ctx) => {
 
   const seatsByMode = { "On-site": 0, Remote: 0, Hybrid: 0 };
   for (const post of [...liveJobs, ...liveInternships]) {
-    const mode = normalizeWorkModeLabel(post.workMode);
-    seatsByMode[mode] += getPostOpenings(post);
+    const openings = getPostOpenings(post);
+    for (const mode of extractDashboardWorkModeLabels(post)) {
+      seatsByMode[mode] = (seatsByMode[mode] || 0) + openings;
+    }
   }
   const modePercents = computePercentages(
     [seatsByMode["On-site"], seatsByMode.Remote, seatsByMode.Hybrid],

@@ -95,9 +95,10 @@ test("jobs: applies the active status, deadline, work mode and default paging fi
 
   const [filter] = find.mock.calls[0].arguments;
   assert.deepEqual(filter.status, { $in: ["PUBLISHED", "ACCEPTED", "ACTIVE"] });
-  assert.equal(filter.$or[0].applicationEndDate, null);
-  assert.ok(filter.$or[1].applicationEndDate.$gte instanceof Date);
-  assert.equal(filter.workMode, "REMOTE");
+  assert.equal(filter.$and[0].$or[0].applicationEndDate, null);
+  assert.ok(filter.$and[0].$or[1].applicationEndDate.$gte instanceof Date);
+  assert.equal(filter.$and[1].$or[0].workModes, "REMOTE");
+  assert.equal(filter.$and[1].$or[1].workMode.test("REMOTE, HYBRID"), true);
   assert.equal(calls.skip, 0);
   assert.equal(calls.limit, 10);
 });
@@ -171,9 +172,10 @@ test("internships: applies closed status or past applicationDeadline and preserv
   await getRecruiterInternships(recruiterId, { status: "CLOSED", workMode: "HYBRID" });
 
   const [filter] = find.mock.calls[0].arguments;
-  assert.deepEqual(filter.$or[0], { status: { $in: ["CLOSED", "EXPIRED"] } });
-  assert.ok(filter.$or[1].applicationDeadline.$lt instanceof Date);
-  assert.equal(filter.workMode, "HYBRID");
+  assert.deepEqual(filter.$and[0].$or[0], { status: { $in: ["CLOSED", "EXPIRED"] } });
+  assert.ok(filter.$and[0].$or[1].applicationDeadline.$lt instanceof Date);
+  assert.equal(filter.$and[1].$or[0].workModes, "HYBRID");
+  assert.equal(filter.$and[1].$or[1].workMode.test("REMOTE, HYBRID"), true);
   assert.equal(filter.recruiterId, recruiterId);
 
   await getRecruiterInternships(recruiterId, { status: "ACTIVE", search: "node" });
