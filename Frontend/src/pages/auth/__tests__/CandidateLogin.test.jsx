@@ -285,4 +285,73 @@ describe("CandidateLogin", () => {
       expect(mockToastError).toHaveBeenCalledWith(disabledMsg);
     });
   });
+
+  it("blocks invalid/typo emails and surfaces unregistered-email rejection on Login with OTP", async () => {
+    mockPost.mockRejectedValueOnce({
+      response: {
+        status: 404,
+        data: { message: "Email is not registered" },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Login with OTP" }));
+
+    fireEvent.change(screen.getByPlaceholderText("Enter Your Email"), {
+      target: { value: "student@gmial.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send OTP" }));
+
+    expect(await screen.findByText("Please enter a valid email address")).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByPlaceholderText("Enter Your Email"), {
+      target: { value: "missing@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send OTP" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Email is not registered")).toBeInTheDocument();
+    });
+    expect(screen.queryByLabelText("OTP digit 1")).not.toBeInTheDocument();
+  });
+
+  it("shows the unregistered signup prompt alert when password login rejects an unverified email", async () => {
+    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
+    const expectedMsg =
+      "This email address is not registered with Hireshala. Please sign up to create your account.";
+
+    mockPost.mockImplementationOnce(async (_url, _body, config) => {
+      const err = {
+        status: 403,
+        config: { responseType: "json", ...config },
+        response: { data: { message: "Please verify your email first" } },
+      };
+      await rejectedInterceptor(err);
+    });
+
+    render(
+      <MemoryRouter>
+        <CandidateLogin />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("Enter Your Email"), {
+      target: { value: "wyreflowgroup@gmail.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter Your Password"), {
+      target: { value: "Password@123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Log In" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(expectedMsg)).toBeInTheDocument();
+      expect(mockToastError).toHaveBeenCalledWith(expectedMsg);
+    });
+  });
 });

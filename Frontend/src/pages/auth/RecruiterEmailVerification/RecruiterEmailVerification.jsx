@@ -6,6 +6,7 @@ import OtpInputGroup from "../components/OtpInputGroup";
 import RecruiterLeftHero from "../components/RecruiterLeftHero";
 import { useOtp } from "../hooks/useOtp";
 import { setAuthMeta } from "../utils/authValidators";
+import { isValidEmailSyntax } from "../../../utils/helper/validation";
 import {
   sendOtpHandler,
   verifyOtpHandler,
@@ -25,10 +26,13 @@ export default function RecruiterEmailVerification() {
   const [isResending, setIsResending] = useState(false);
 
   // Get email from location state or tokenStorage
-  const email =
+  const email = (
     location.state?.email ||
     tokenStorage.getRecruiterSignupInfo?.()?.email ||
-    "recruiter@company.com";
+    ""
+  )
+    .trim()
+    .toLowerCase();
 
   const {
     otp,
@@ -51,6 +55,10 @@ export default function RecruiterEmailVerification() {
   // Custom resend handler that calls the API
   const handleResend = async () => {
     if (resendCountdown > 0 || isResending) return;
+    if (!isValidEmailSyntax(email, { maxLength: 100 })) {
+      toast.error("Please provide a valid email address.");
+      return;
+    }
 
     setIsResending(true);
     try {
@@ -84,7 +92,7 @@ export default function RecruiterEmailVerification() {
     // unless this page is accessed directly (e.g., via resend flow)
     const fromSignup = location.state?.fromSignup;
     
-    if (!fromSignup) {
+    if (!fromSignup && isValidEmailSyntax(email, { maxLength: 100 })) {
       // Only send OTP if not coming from signup (e.g., user refreshed page or came directly)
       const sendInitialOtp = async () => {
         const result = await sendOtpHandler(email, "REGISTER");

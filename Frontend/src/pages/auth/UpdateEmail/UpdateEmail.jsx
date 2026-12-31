@@ -2,16 +2,12 @@ import { useState, useEffect } from "react";
 import { ShieldCheck, X, Loader2 } from "lucide-react";
 import OtpInputGroup from "../components/OtpInputGroup";
 import { useOtp } from "../hooks/useOtp";
+import { isValidEmailSyntax } from "../../../utils/helper/validation";
 
 // Only these domain endings are accepted. Any provider is fine
 // (gmail, yahoo, a company domain) as long as it ends in one of these.
 // A Set rather than an array — .has() is a direct lookup instead of a scan.
 const ALLOWED_TLDS = new Set(["com", "in"]);
-
-// Split into labels that can't contain dots, so the engine has only one way
-// to match any given input. The old [^\s@]+\.[^\s@]+ let both halves absorb
-// dots, which made failing inputs backtrack heavily.
-const EMAIL_RE = /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 const inputClass =
   "w-full h-[46px] rounded-xl border border-slate-200 bg-slate-50 px-[31px] text-[15px] font-semibold leading-6 text-slate-700 placeholder-slate-400 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400";
@@ -79,7 +75,7 @@ const getEmailSubmitValidationError = ({
   if (!normalizedNewEmail) {
     return "Please enter your new e-mail id.";
   }
-  if (!EMAIL_RE.test(normalizedNewEmail)) {
+  if (!isValidEmailSyntax(normalizedNewEmail, { maxLength: 100 })) {
     return "Please enter a valid e-mail id.";
   }
   if (!ALLOWED_TLDS.has(newEmailTld)) {
@@ -159,7 +155,8 @@ const UpdateEmailModal = ({
   const normalizedNewEmail = newEmail.trim();
   const newEmailTld = normalizedNewEmail.split("@")[1]?.toLowerCase().split(".").pop();
   const isNewEmailValid =
-    EMAIL_RE.test(normalizedNewEmail) && ALLOWED_TLDS.has(newEmailTld);
+    isValidEmailSyntax(normalizedNewEmail, { maxLength: 100 }) &&
+    ALLOWED_TLDS.has(newEmailTld);
   let sendOtpButtonText = otpSent ? "Resend OTP" : "Send OTP";
   if (cooldown > 0) {
     sendOtpButtonText = `Resend OTP in ${formatTime(cooldown)}`;
