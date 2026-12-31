@@ -145,7 +145,7 @@ const formatProfile = (profile) => ({
 export const getAccessModules = () => ACCESS_MODULES;
 export const assertSubAdminAccessState = (profile) => {
   if (!profile?.isActive) {
-    throw new ApiError(403, "Sub-admin account is disabled");
+    throw new ApiError(403, "Sub-admin account is inactive");
   }
 
   if (profile.expiryDate && new Date(profile.expiryDate) <= new Date()) {
