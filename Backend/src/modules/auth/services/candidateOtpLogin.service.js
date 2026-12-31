@@ -86,7 +86,22 @@ export const sendCandidateLoginOtpService = async ({ email }, requestMeta = {}) 
   const normalizedEmail = email.toLowerCase().trim();
 
   const user = await findUserByEmailWithoutPassword(normalizedEmail);
-  assertEligibleCandidateAccount(user);
+  try {
+    assertEligibleCandidateAccount(user);
+  } catch (err) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOtpSendEvent({
+          identifier: normalizedEmail,
+          purpose: OTP_PURPOSE.CANDIDATE_LOGIN,
+          user: user || null,
+          outcome: "REJECTED",
+          requestMeta,
+        }),
+      "candidateOtpLogin.REJECTED",
+    );
+    throw err;
+  }
 
   const cooldownAcquired = await acquireOtpResendCooldown(
     normalizedEmail,
