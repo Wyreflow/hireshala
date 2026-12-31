@@ -1,4 +1,15 @@
-import { ArrowRight, Users, Check, CircleDot, Building2, User } from "lucide-react";
+import {
+  ArrowRight,
+  Users,
+  Check,
+  CircleDot,
+  Building2,
+  User,
+  ShieldCheck,
+  Briefcase,
+  Headphones,
+  UserCheck,
+} from "lucide-react";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
 import {
@@ -17,6 +28,12 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
   const programName = programData?.name || "Internship Program";
   const selectionTimeline = resolveSelectionTimelineDays(programData);
   const isAvailable = programData ? programData.isActive !== false : true;
+  const heroFeatures = [
+    { label: `${selectionTimeline}-Day Selection Guarantee`, icon: ShieldCheck },
+    { label: "Direct Internship Opportunities", icon: Briefcase },
+    { label: "Personalized Support", icon: Headphones },
+    { label: "One-on-One Mentorship", icon: UserCheck },
+  ];
   return (
     <div className="w-full">
       {/* Breadcrumb */}
@@ -48,11 +65,24 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
               <span className="text-white/95">Start Your Career.</span>
             </h1>
 
-            {/* Description */}
-            <p className="mt-3.5 sm:mt-4 text-sm sm:text-base text-blue-50/90 leading-relaxed font-normal max-w-xl">
-              {programData?.description ||
-                "Get practical industry exposure, work with partner companies and receive dedicated support throughout your internship selection journey."}
-            </p>
+            {/* Feature Pills */}
+            <ul
+              aria-label="Program key highlights"
+              className="mt-3.5 sm:mt-4 flex flex-wrap items-center gap-2 max-w-xl"
+            >
+              {heroFeatures.map(({ label, icon: FeatureIcon }) => (
+                <li
+                  key={label}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3 py-1.5 text-xs sm:text-[13px] font-medium text-blue-50 backdrop-blur-md transition-colors hover:bg-white/18"
+                >
+                  <FeatureIcon
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-sky-200"
+                  />
+                  <span className="leading-snug">{label}</span>
+                </li>
+              ))}
+            </ul>
 
             {/* Action Buttons */}
             <div className="mt-6 sm:mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
