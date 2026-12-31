@@ -98,14 +98,12 @@ const referralAccountSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      unique: true,
       index: true,
     },
     candidateId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Candidate",
       required: true,
-      unique: true,
       index: true,
     },
     hireshalaId: {
@@ -187,6 +185,8 @@ const referralAccountSchema = new mongoose.Schema(
   }
 );
 
+referralAccountSchema.index({ userId: 1, program: 1 }, { unique: true });
+referralAccountSchema.index({ candidateId: 1, program: 1 }, { unique: true });
 referralAccountSchema.index({ createdAt: -1 });
 
 export const ReferralAccount =
