@@ -96,6 +96,22 @@ const resolveSortValue = (candidate, key) => {
   if (key === "enrollmentId") {
     return String(candidate.enrollmentId || "").toLowerCase();
   }
+  if (key === "amountPaid" || key === "discountAmount") {
+    const rawVal = candidate[key];
+    if (
+      rawVal === null ||
+      rawVal === undefined ||
+      rawVal === "" ||
+      typeof rawVal === "boolean" ||
+      !Number.isFinite(Number(rawVal))
+    ) {
+      return -1;
+    }
+    return Number(rawVal);
+  }
+  if (key === "couponCode") {
+    return String(candidate.couponCode || "").toLowerCase();
+  }
   const raw = candidate[key] ?? "";
   if (typeof raw === "string") {
     return raw.toLowerCase();
@@ -185,6 +201,14 @@ const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
     ? "Close"
     : candidate.timeCycle || "—";
   const enrolledPayment = resolveEnrolledPaymentInfo(candidate).timestamp;
+  const formatCsvInr = (val) =>
+    val !== null &&
+    val !== undefined &&
+    val !== "" &&
+    typeof val !== "boolean" &&
+    Number.isFinite(Number(val))
+      ? `₹${Number(val).toLocaleString("en-IN")}`
+      : "—";
 
   return [
     (currentPage - 1) * rowsPerPage + index + 1,
@@ -194,6 +218,9 @@ const formatExportRow = (candidate, index, currentPage, rowsPerPage) => {
     candidate.email || "",
     candidate.mobile || candidate.phone || "",
     enrolledPayment === "—" ? "" : enrolledPayment,
+    formatCsvInr(candidate.amountPaid),
+    candidate.couponCode ? String(candidate.couponCode).trim() : "—",
+    formatCsvInr(candidate.discountAmount),
     cycleValue,
     candidate.selectedProfile || "",
     candidate.qualification || candidate.course || "",
@@ -473,6 +500,9 @@ export default function EnrollInternshipProgram() {
       "Email ID",
       "Mobile No.",
       "Enrolled / Payment",
+      "Amount Paid",
+      "Coupon Code Used",
+      "Discount Applied",
       "Time Cycle",
       "Role",
       "Qualification",
