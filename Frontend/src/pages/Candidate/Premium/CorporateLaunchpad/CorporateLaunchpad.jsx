@@ -64,7 +64,7 @@ export default function CorporateLaunchpad() {
     document.addEventListener("visibilitychange", onVisible);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void run();
-    }, 8000);
+    }, 30000);
 
     return () => {
       active = false;
