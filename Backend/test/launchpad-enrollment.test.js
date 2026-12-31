@@ -931,8 +931,14 @@ test("enrollment-management Launchpad service & validation error paths", async (
     assert.strictEqual(doc.status, "REJECTED");
     await assert.rejects(() => recordLaunchpadOfflinePayment("LPE-2026-0099", { amount: 1000, date: "2026-11-30", mode: "Cash", account: "Cash Counter" }), /rejected enrollment/i);
 
+    await assert.rejects(() => updateLaunchpadEnrollmentStatus("LPE-2026-0099", { status: "COMPLETED" }), /Remaining Due is greater than 0/i);
+
+    const extraPaymentId = new mongoose.Types.ObjectId();
+    doc.payments.push({ _id: extraPaymentId, amount: 99000, mode: "Cash", account: "Cash Counter", verification: "Verified — Receipt confirmed", isOffline: true });
     await updateLaunchpadEnrollmentStatus("LPE-2026-0099", { status: "COMPLETED" });
     assert.ok(doc.completedAt instanceof Date);
+    doc.payments.pop();
+
     await updateLaunchpadEnrollmentStatus("LPE-2026-0099", { status: "PENDING" });
     assert.strictEqual(doc.completedAt, null);
     await assert.rejects(() => recordLaunchpadOfflinePayment("LPE-2026-0099", { amount: 1000, date: "2026-11-30", mode: "Cash", account: "Cash Counter" }), /approved before recording/i);
