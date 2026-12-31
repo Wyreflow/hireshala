@@ -753,6 +753,23 @@ export const updateInternshipService = async (
     ) {
       await invalidatePublicListCache();
     }
+    if (savedInternship?.status && savedInternship.status !== previousStatus) {
+      if (
+        previousStatus === INTERNSHIP_STATUS.PUBLISHED &&
+        savedInternship.status !== INTERNSHIP_STATUS.PUBLISHED
+      ) {
+        emitOpportunityRemoved({
+          opportunityType: "INTERNSHIP",
+          id: String(savedInternship._id),
+          status: savedInternship.status,
+        });
+      }
+      emitOpportunityStatusChanged({
+        opportunityType: "INTERNSHIP",
+        id: String(savedInternship._id),
+        status: savedInternship.status,
+      });
+    }
     if (shouldNotifyManagerOnOpportunitySubmit(previousStatus, savedInternship.status)) {
       await notifyManagerOpportunityPosted({
         recruiter,

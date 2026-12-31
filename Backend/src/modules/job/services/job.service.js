@@ -602,6 +602,9 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
       safeUpdateData.status === JOB_STATUS.UNDER_REVIEW ||
       safeUpdateData.status === JOB_STATUS.PUBLISHED
     ) {
+      if (safeUpdateData.status === JOB_STATUS.PUBLISHED) {
+        safeUpdateData.publishedAt = job.publishedAt || new Date();
+      }
       safeUpdateData.rejectionReason = "";
       safeUpdateData.rejectedAt = null;
       safeUpdateData.rejectedBy = null;
@@ -622,6 +625,20 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
       updatedJob?.status === JOB_STATUS.PUBLISHED
     ) {
       await invalidateJobCaches();
+    }
+    if (updatedJob?.status && updatedJob.status !== currentStatus) {
+      if (currentStatus === JOB_STATUS.PUBLISHED && updatedJob.status !== JOB_STATUS.PUBLISHED) {
+        emitOpportunityRemoved({
+          opportunityType: "JOB",
+          id: String(updatedJob._id),
+          status: updatedJob.status,
+        });
+      }
+      emitOpportunityStatusChanged({
+        opportunityType: "JOB",
+        id: String(updatedJob._id),
+        status: updatedJob.status,
+      });
     }
     if (shouldNotifyManagerOnOpportunitySubmit(currentStatus, updatedJob?.status)) {
       await notifyManagerOpportunityPosted({
