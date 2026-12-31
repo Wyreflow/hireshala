@@ -13,6 +13,9 @@ const SORTABLE_COLUMNS = [
   { key: "email", label: "Email ID" },
   { key: "mobile", label: "Mobile No." },
   { key: "enrollmentDate", label: "Enrolled / Payment" },
+  { key: "amountPaid", label: "Amount Paid" },
+  { key: "couponCode", label: "Coupon Code Used" },
+  { key: "discountAmount", label: "Discount Applied" },
   { key: "timeCycle", label: "Time Cycle" },
   { key: "selectedProfile", label: "Profile Name" },
   { key: "qualification", label: "Qualification" },
@@ -114,6 +117,19 @@ const getInternshipDurationDisplay = (row) => {
   }
 
   return "—";
+};
+
+const formatInrAmount = (value) => {
+  if (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    typeof value === "boolean" ||
+    !Number.isFinite(Number(value))
+  ) {
+    return "—";
+  }
+  return `₹${Number(value).toLocaleString("en-IN")}`;
 };
 
 const getTimeCycleBadgeClass = (rawTimeCycle) => {
@@ -241,6 +257,21 @@ export default function EnrollInternshipTable({
           {/* ENROLLED / PAYMENT */}
           <td className="px-3 py-2.5 text-slate-500 font-normal whitespace-nowrap">
             {resolveEnrolledPaymentInfo(row).timestamp}
+          </td>
+
+          {/* AMOUNT PAID */}
+          <td className="px-3 py-2.5 text-slate-700 font-medium whitespace-nowrap">
+            {formatInrAmount(row.amountPaid)}
+          </td>
+
+          {/* COUPON CODE USED */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {row.couponCode ? String(row.couponCode).trim() : "—"}
+          </td>
+
+          {/* DISCOUNT APPLIED */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {formatInrAmount(row.discountAmount)}
           </td>
 
           {/* TIME CYCLE */}
