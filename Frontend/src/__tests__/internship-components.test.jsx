@@ -16,6 +16,7 @@ import {
   fireEvent,
   waitFor,
   act,
+  within,
 } from "@testing-library/react";
 
 import { MemoryRouter } from "react-router-dom";
@@ -247,6 +248,33 @@ describe("Internship presentational components", () => {
     expect(screen.getByRole("heading", { name: /Your 45-Day Internship Assurance/i })).toBeInTheDocument();
     expect(screen.getByText(/What is the 45-day guarantee\?/i)).toBeInTheDocument();
     expect(screen.queryByText(/100-Day/i)).not.toBeInTheDocument();
+  });
+
+  it("renders the four glass-effect hero feature pills instead of the descriptive paragraph", () => {
+    render(
+      <HeroBanner
+        onEnroll={vi.fn()}
+        onHowItWorks={vi.fn()}
+        programData={{ ...data, selectionTimeline: 34, description: "Legacy paragraph description" }}
+      />
+    );
+
+    expect(screen.queryByText("Legacy paragraph description")).not.toBeInTheDocument();
+
+    const highlightsList = screen.getByRole("list", { name: /program key highlights/i });
+    const items = within(highlightsList).getAllByRole("listitem");
+    expect(items).toHaveLength(4);
+    expect(items.map((el) => el.textContent)).toEqual([
+      "34-Day Selection Guarantee",
+      "Direct Internship Opportunities",
+      "Personalized Support",
+      "One-on-One Mentorship",
+    ]);
+
+    items.forEach((item) => {
+      const svg = item.querySelector("svg");
+      expect(svg).toHaveAttribute("aria-hidden", "true");
+    });
   });
 });
 
