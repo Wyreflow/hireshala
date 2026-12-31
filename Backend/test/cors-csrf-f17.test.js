@@ -171,6 +171,8 @@ test("F-17: only exact public unauthenticated auth routes skip cookie CSRF check
     { method: "POST", originalUrl: "/api/v1/auth/forgot-password" },
     { method: "POST", originalUrl: "/api/v1/auth/verify-reset-otp" },
     { method: "POST", originalUrl: "/api/v1/auth/reset-password" },
+    { method: "POST", originalUrl: "/api/v1/recruiter/signup" },
+    { method: "POST", originalUrl: "/api/v1/candidate/signup" },
     { method: "POST", originalUrl: "/api/v1/auth/send-otp", body: { purpose: "REGISTER" } },
     { method: "POST", originalUrl: "/api/v1/auth/verify-otp", body: { purpose: "LOGIN" } },
   ];

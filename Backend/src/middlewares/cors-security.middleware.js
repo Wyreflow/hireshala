@@ -93,6 +93,8 @@ const PUBLIC_UNAUTHENTICATED_AUTH_PATHS = new Set([
   "/api/v1/auth/forgot-password",
   "/api/v1/auth/verify-reset-otp",
   "/api/v1/auth/reset-password",
+  "/api/v1/recruiter/signup",
+  "/api/v1/candidate/signup",
 ]);
 
 const CONDITIONAL_PUBLIC_OTP_PATHS = new Set([

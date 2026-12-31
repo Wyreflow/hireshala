@@ -222,4 +222,115 @@ test("registerRecruiter returns role-specific 409 messages when email belongs to
     () => registerRecruiter(buildValidPayload()),
     (err) => err.statusCode === 409 && err.message === "Email already exists"
   );
+
+  mockUser = { role: ROLES.CANDIDATE, isEmailVerified: true };
+  await assert.rejects(
+    () => registerRecruiter(buildValidPayload()),
+    (err) =>
+      err.statusCode === 409 &&
+      err.message ===
+        "This email is already registered as a student account. Please use a different email for recruiter registration."
+  );
+});
+
+test("registerRecruiter rolls back newly created User and Recruiter when OTP delivery fails and maps E11000 to 409", async (t) => {
+  const { registerRecruiter } = await import(
+    "../src/modules/recruiter/services/signup.service.js"
+  );
+  const { default: User } = await import(
+    "../src/modules/auth/models/user.model.js"
+  );
+  const { default: Recruiter } = await import(
+    "../src/modules/recruiter/models/recruiter.model.js"
+  );
+  const { default: Company } = await import(
+    "../src/modules/company/models/company.model.js"
+  );
+  const { getRedisClient } = await import("../src/config/redis.config.js");
+
+  t.mock.method(User, "findOne", async () => null);
+  t.mock.method(User, "create", async () => {
+    const dupErr = new Error("E11000 duplicate key error collection: users index: email_1");
+    dupErr.code = 11000;
+    throw dupErr;
+  });
+
+  await assert.rejects(
+    () => registerRecruiter(buildValidPayload()),
+    (err) => err.statusCode === 409 && err.message === "Email already exists"
+  );
+
+  const deletedUsers = [];
+  const deletedRecruiters = [];
+  const deletedCompanies = [];
+  t.mock.method(User, "create", async (doc) => ({ _id: "u-new-1", isActive: true, ...doc }));
+  t.mock.method(User, "deleteOne", async (q) => (deletedUsers.push(q), { deletedCount: 1 }));
+  t.mock.method(Recruiter, "createWithRecruiterUniqueId", async (doc) => ({ _id: "r-new-1", ...doc }));
+  t.mock.method(Recruiter, "findByIdAndUpdate", async (_id, u) => ({ _id: "r-new-1", ...u.$set }));
+  t.mock.method(Recruiter, "deleteOne", async (q) => (deletedRecruiters.push(q), { deletedCount: 1 }));
+  t.mock.method(Company, "create", async (doc) => ({ _id: "c-new-1", ...doc }));
+  t.mock.method(Company, "deleteOne", async (q) => (deletedCompanies.push(q), { deletedCount: 1 }));
+
+  // Ensure Redis client is unavailable so sendOtp fails and triggers rollback
+  assert.equal(getRedisClient(), null);
+  await assert.rejects(
+    () => registerRecruiter(buildValidPayload()),
+    (err) => err.statusCode === 503
+  );
+  assert.deepEqual(deletedCompanies, [{ _id: "c-new-1" }]);
+  assert.deepEqual(deletedRecruiters, [{ _id: "r-new-1" }]);
+  assert.deepEqual(deletedUsers, [{ _id: "u-new-1" }]);
+});
+
+test("registerRecruiter recovers missing recruiter profile on unverified recruiter retry", async (t) => {
+  const { registerRecruiter } = await import(
+    "../src/modules/recruiter/services/signup.service.js"
+  );
+  const { default: User } = await import(
+    "../src/modules/auth/models/user.model.js"
+  );
+  const { default: Recruiter } = await import(
+    "../src/modules/recruiter/models/recruiter.model.js"
+  );
+  const { default: Company } = await import(
+    "../src/modules/company/models/company.model.js"
+  );
+  const { ROLES } = await import("../src/constants/roles.constant.js");
+
+  let savedPassword = false;
+  const mockExistingUser = {
+    _id: "u-unverified-1",
+    email: "asha@amazon.com",
+    role: ROLES.RECRUITER,
+    isEmailVerified: false,
+    isActive: true,
+    save: async () => {
+      savedPassword = true;
+    },
+  };
+
+  let storedRecruiter = null;
+  let createdRecruiterPayload = null;
+  t.mock.method(User, "findOne", async () => mockExistingUser);
+  t.mock.method(Recruiter, "findOne", async () => storedRecruiter);
+  t.mock.method(Recruiter, "createWithRecruiterUniqueId", async (doc) => {
+    createdRecruiterPayload = doc;
+    storedRecruiter = { _id: "r-recovered-1", ...doc };
+    return storedRecruiter;
+  });
+  t.mock.method(Recruiter, "findByIdAndUpdate", async (_id, update) => {
+    storedRecruiter = { ...storedRecruiter, ...update.$set };
+    return storedRecruiter;
+  });
+  t.mock.method(Company, "create", async (doc) => ({ _id: "c-rec-1", ...doc }));
+
+  // Repaired profile is visible to sendOtp, which only stops at Redis unavailability (503) in this unit test
+  await assert.rejects(
+    () => registerRecruiter(buildValidPayload()),
+    (err) => err.statusCode === 503
+  );
+  assert.equal(savedPassword, true);
+  assert.equal(createdRecruiterPayload.companyName, "Amazon");
+  assert.equal(createdRecruiterPayload.firstName, "Asha");
+  assert.equal(storedRecruiter.companyId, "c-rec-1");
 });
