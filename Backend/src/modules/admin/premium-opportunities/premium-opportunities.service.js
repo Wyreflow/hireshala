@@ -2,8 +2,14 @@ import mongoose from "mongoose";
 import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../job/models/job.model.js";
 import Internship, { INTERNSHIP_STATUS, INTERNSHIP_POSTED_BY_TYPES } from "../../internship/models/internship.model.js";
 import ApiError from "../../../utils/apiError.util.js";
-import { deleteAdminJobService } from "../job-management/services/job-management.service.js";
-import { deleteAdminInternshipService } from "../internship-list/services/internship-list.service.js";
+import {
+  deleteAdminJobService,
+  updateJobStatusService,
+} from "../job-management/services/job-management.service.js";
+import {
+  deleteAdminInternshipService,
+  updateAdminInternshipStatusService,
+} from "../internship-list/services/internship-list.service.js";
 import Application from "../../application/models/application.model.js";
 import Interview from "../../interview/models/interview.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
@@ -298,6 +304,60 @@ export const getPremiumOpportunitiesService = async (query = {}) => {
       total: opportunities.length,
       totalPages: Math.max(Math.ceil(opportunities.length / limit), 1),
     },
+  };
+};
+
+export const updatePremiumOpportunityStatusService = async ({
+  type,
+  id,
+  status,
+  reason = "",
+  adminUserId = null,
+}) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError(400, "Invalid opportunity ID");
+  }
+
+  const normalizedType = String(type || "").trim().toLowerCase();
+  const isJob = normalizedType === "job" || normalizedType === "jobs";
+  const isInternship =
+    normalizedType === "internship" || normalizedType === "internships";
+  if (!isJob && !isInternship) {
+    throw new ApiError(
+      400,
+      "Invalid opportunity type. Expected 'job' or 'internship'."
+    );
+  }
+
+  const normalizedStatus = String(status || "").trim().toUpperCase();
+  let targetBackendStatus = null;
+  if (normalizedStatus === "ACTIVE" || normalizedStatus === "PUBLISHED") {
+    targetBackendStatus = isJob
+      ? JOB_STATUS.PUBLISHED
+      : INTERNSHIP_STATUS.PUBLISHED;
+  } else if (normalizedStatus === "INACTIVE" || normalizedStatus === "CLOSED") {
+    targetBackendStatus = isJob ? JOB_STATUS.CLOSED : INTERNSHIP_STATUS.CLOSED;
+  }
+
+  if (!targetBackendStatus) {
+    throw new ApiError(400, "Invalid status. Expected 'Active' or 'Inactive'.");
+  }
+
+  const updated = isJob
+    ? await updateJobStatusService(id, targetBackendStatus, {
+        reason,
+        adminUserId,
+      })
+    : await updateAdminInternshipStatusService(id, targetBackendStatus, {
+        reason,
+        adminUserId,
+      });
+
+  return {
+    id: String(updated?._id || id),
+    type: isJob ? "Job" : "Internship",
+    status: activeStatus(updated || { status: targetBackendStatus }, isJob ? "Job" : "Internship"),
+    rawStatus: updated?.status || targetBackendStatus,
   };
 };
 
