@@ -219,7 +219,7 @@ const buildPayload = (
       : isDraft
       ? null
       : new Date(
-          Date.now() + (!isManagedHiring && postingPlan === 'free' ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+          Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
         ).toISOString(),
     aboutRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || 'Join our team as an intern to build scalable products.'),
     rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || 'Design, develop, and maintain components.'),
@@ -277,7 +277,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
-  const { freeActiveDays, minDeadlineDate } =
+  const { isFreeDeadlineLimited, freeActiveDays, minDeadlineDate } =
     getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
   const [workModes, setWorkModes] = useState(['Remote']);
   const [isModalOpen, setIsModalOpen] = useState(false);
