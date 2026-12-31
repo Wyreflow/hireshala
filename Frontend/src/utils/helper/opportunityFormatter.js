@@ -43,11 +43,108 @@ export const formatLocation = (location) => {
   return uniqueParts.join(", ");
 };
 
-export const formatWorkMode = (mode) => {
-  if (mode === "REMOTE") return "Remote";
-  if (mode === "HYBRID") return "Hybrid";
-  if (mode === "ONSITE" || mode === "WORK_FROM_OFFICE") return "On-site";
-  return mode || "";
+const WORK_MODE_LABELS = Object.assign(Object.create(null), {
+  REMOTE: "Remote",
+  HYBRID: "Hybrid",
+  ONSITE: "On-site",
+  ON_SITE: "On-site",
+  "ON-SITE": "On-site",
+  WORK_FROM_OFFICE: "On-site",
+  "WORK FROM OFFICE": "On-site",
+  IN_OFFICE: "On-site",
+  "IN OFFICE": "On-site",
+  OFFICE: "On-site",
+  WORK_FROM_HOME: "Remote",
+  "WORK FROM HOME": "Remote",
+  WFH: "Remote",
+});
+
+const WORK_MODE_ORDER = ["Remote", "On-site", "Hybrid"];
+
+const resolveSingleWorkModeLabel = (
+  trimmed,
+  { onsiteLabel = "On-site", preserveOpenToAll = false, strict = false } = {},
+) => {
+  const upper = trimmed.toUpperCase();
+  if (preserveOpenToAll && (upper === "OPEN_TO_ALL" || upper === "OPEN TO ALL")) {
+    return "Open to all";
+  }
+  if (Object.hasOwn(WORK_MODE_LABELS, upper)) {
+    return WORK_MODE_LABELS[upper] === "On-site"
+      ? onsiteLabel
+      : WORK_MODE_LABELS[upper];
+  }
+  if (strict) return null;
+  return upper.includes("OFFICE") ? onsiteLabel : trimmed;
+};
+
+export const formatWorkMode = (
+  mode,
+  workModes,
+  {
+    onsiteLabel = "On-site",
+    defaultValue = "",
+    preserveOpenToAll = false,
+    expandOpenToAll = false,
+    strict = false,
+  } = {},
+) => {
+  const source = Array.isArray(workModes) && workModes.length > 0 ? workModes : mode;
+  if (!source) return defaultValue;
+
+  const parts = Array.isArray(source) ? source : String(source).split(",");
+  const labels = [];
+  const seen = new Set();
+
+  const addLabel = (label) => {
+    if (label && !seen.has(label)) {
+      seen.add(label);
+      labels.push(label);
+    }
+  };
+
+  for (const part of parts) {
+    for (const token of String(part || "").split(",")) {
+      const trimmed = token.trim();
+      if (!trimmed) continue;
+      const upper = trimmed.toUpperCase();
+      if (expandOpenToAll && (upper === "OPEN_TO_ALL" || upper === "OPEN TO ALL")) {
+        WORK_MODE_ORDER.forEach(addLabel);
+        continue;
+      }
+      addLabel(
+        resolveSingleWorkModeLabel(trimmed, {
+          onsiteLabel,
+          preserveOpenToAll,
+          strict,
+        }),
+      );
+    }
+  }
+
+  return labels.join(", ") || defaultValue;
+};
+
+const normalizeComparableWorkMode = (value) => {
+  const upper = String(value || "").trim().toUpperCase();
+  if (!upper) return "";
+  if (Object.hasOwn(WORK_MODE_LABELS, upper)) {
+    return WORK_MODE_LABELS[upper].toLowerCase();
+  }
+  return upper.toLowerCase();
+};
+
+export const matchesWorkModeFilter = (itemMode, filterMode, workModes) => {
+  const target = normalizeComparableWorkMode(filterMode);
+  if (!target || target === "all") return true;
+
+  const formatted = formatWorkMode(itemMode, workModes);
+  if (!formatted) return false;
+
+  return formatted
+    .split(",")
+    .map((part) => normalizeComparableWorkMode(part))
+    .includes(target);
 };
 
 export const isManagedOpportunity = (item) => {
@@ -331,7 +428,7 @@ export const buildOpportunityObject = (item, slug, type = "job") => {
   const logo = resolveCompanyLogo(item);
 
   const location = formatLocation(item.location || item.companyId?.location);
-  const workMode = formatWorkMode(item.workMode);
+  const workMode = formatWorkMode(item.workMode, item.workModes);
   const isJob = type === "job" || item.opportunityType === "JOB";
   const compValue = isJob
     ? formatStipendOrSalary(item.package, "", item.internshipType)

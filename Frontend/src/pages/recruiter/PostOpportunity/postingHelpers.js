@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { sanitizeHtml as sanitizeDomHtml, stripHtmlTags } from "../../../utils/helper/sanitizeHtml";
+import { formatWorkMode } from "../../../utils/helper/opportunityFormatter";
 
 // --- STATIC DROPDOWN & SELECTION CONSTANTS ---
 export { INDIAN_CITIES } from "../../Candidate/Onboarding/constants/onboarding";
@@ -215,17 +216,81 @@ export const parseLocationObject = (locationStr) => {
   };
 };
 
+export const WORK_MODE_ORDER = ["Remote", "On-site", "Hybrid"];
+
+export const mapWorkModesToFrontend = (
+  workMode,
+  workModes,
+  defaultModes = [],
+) => {
+  const formatted = formatWorkMode(workMode, workModes, {
+    strict: true,
+    expandOpenToAll: true,
+  });
+  if (!formatted) return [...defaultModes];
+  return formatted
+    .split(",")
+    .map((mode) => mode.trim())
+    .filter(Boolean);
+};
+
+export const mapWorkModesToBackend = (workModes, { type = "job" } = {}) => {
+  const onsiteCode = type === "internship" ? "ONSITE" : "WORK_FROM_OFFICE";
+  const uiModes = mapWorkModesToFrontend(workModes);
+  const backendModes = uiModes.map((mode) => {
+    if (mode === "Remote") return "REMOTE";
+    if (mode === "Hybrid") return "HYBRID";
+    return onsiteCode;
+  });
+
+  return {
+    workModes: backendModes,
+    workMode: backendModes.join(", "),
+  };
+};
+
+export const toggleWorkModeSelection = (selectedModes, modeId) => {
+  const current = Array.isArray(selectedModes) ? selectedModes : [];
+  const exists = current.includes(modeId);
+  const next = exists
+    ? current.filter((item) => item !== modeId)
+    : [...current, modeId];
+
+  return WORK_MODE_ORDER.filter((mode) => next.includes(mode));
+};
+
+export const buildWorkModeSubmitFields = (
+  workModes,
+  { type = "job", isDraft = false } = {},
+) => {
+  const { workMode, workModes: backendWorkModes } = mapWorkModesToBackend(
+    workModes,
+    { type },
+  );
+  if (backendWorkModes.length > 0) {
+    return { workMode, workModes: backendWorkModes };
+  }
+  if (isDraft) {
+    return {};
+  }
+  const fallback = type === "internship" ? "REMOTE" : "WORK_FROM_OFFICE";
+  return { workMode: fallback, workModes: [fallback] };
+};
+
 export const mapWorkModeToBackend = (workMode) => {
-  if (workMode === "Remote" || workMode === "Open to all" || workMode === "REMOTE") return "REMOTE";
+  if (workMode === "Open to all") return "REMOTE";
+  if (Array.isArray(workMode) || String(workMode || "").includes(",")) {
+    const { workMode: joined } = mapWorkModesToBackend(workMode, { type: "job" });
+    return joined || "WORK_FROM_OFFICE";
+  }
+  if (workMode === "Remote" || workMode === "REMOTE") return "REMOTE";
   if (workMode === "Hybrid" || workMode === "HYBRID") return "HYBRID";
   return "WORK_FROM_OFFICE";
 };
 
-export const mapWorkModeToFrontend = (workMode) => {
-  const normalized = String(workMode || "").toUpperCase();
-  if (normalized === "REMOTE") return "Remote";
-  if (normalized === "HYBRID") return "Hybrid";
-  return "On-site";
+export const mapWorkModeToFrontend = (workMode, workModes) => {
+  const modes = mapWorkModesToFrontend(workMode, workModes, ["On-site"]);
+  return modes.join(", ");
 };
 
 export const sanitizeHtml = (htmlStr) => {

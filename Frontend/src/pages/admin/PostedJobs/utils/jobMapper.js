@@ -1,5 +1,10 @@
 import { formatStipendOrSalary } from "../../../../utils/helper/opportunityFormatter";
-import { lookup, resolveOpportunityRecruiterEmail, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import {
+  lookup,
+  mapAdminWorkMode,
+  resolveOpportunityRecruiterEmail,
+  toDateOnly,
+} from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend job status -> label used by the Posted Jobs UI.
@@ -34,11 +39,7 @@ const UI_TO_BACKEND_STATUS = {
   closed: "CLOSED",
 };
 
-const WORK_MODE_TO_UI = {
-  REMOTE: "remote",
-  HYBRID: "hybrid",
-  WORK_FROM_OFFICE: "on-site",
-};
+// Supported workMode tokens are normalized via shared mapAdminWorkMode in adminMapperUtils.
 
 const formatLocation = (location) => {
   if (!location) return "";
@@ -104,7 +105,7 @@ export const mapBackendJob = (job) => {
     uniqueId: job.jobId || "",
     jobTitle: job.title || "",
     company: company.organizationName || company.name || job.company || "",
-    mode: lookup(WORK_MODE_TO_UI, job.workMode) || "",
+    mode: mapAdminWorkMode(job.workMode, job.workModes),
     experience: job.experience || "",
     package: formatStipendOrSalary(job.package),
     postedDate: toDateOnly(job.createdAt),

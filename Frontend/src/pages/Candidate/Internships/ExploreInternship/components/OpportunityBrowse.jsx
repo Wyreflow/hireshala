@@ -14,6 +14,7 @@ import {
   isDeadlineExpired,
   isManagedOpportunity,
   isJobOpportunity,
+  matchesWorkModeFilter,
 } from "../../../../../utils/helper/opportunityFormatter";
 
 // --- HELPER UTILITIES ---
@@ -32,6 +33,7 @@ const matchesSearchFilter = (entry, filter, search, searchFields = []) => {
       const bucket = workModeBucket(entry?.workMode);
       const modeStr = String(entry?.workMode || "").toLowerCase();
       matchesFilter =
+        matchesWorkModeFilter(entry?.workMode, fLower, entry?.rawJob?.workModes) ||
         bucket.toLowerCase() === fLower ||
         modeStr === fLower ||
         modeStr.includes(fLower);

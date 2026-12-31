@@ -103,7 +103,14 @@ export const useVacancyFilterOptions = (vacancies = []) => {
       categories: extractDynamicOptions(list, "category"),
       eligibilities: extractDynamicOptions(list, "freshersOrExperienced"),
       locations: extractDynamicOptions(list, "location"),
-      workModes: extractDynamicOptions(list, "workMode"),
+      workModes: Array.from(
+        new Set(
+          extractDynamicOptions(list, "workMode")
+            .flatMap((val) => String(val).split(","))
+            .map((part) => part.trim())
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
     };
   }, [vacancies]);
 };

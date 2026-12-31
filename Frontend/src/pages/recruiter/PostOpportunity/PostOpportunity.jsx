@@ -21,7 +21,7 @@ import {
   deleteInternship,
 } from "../../../services/recruiter/recruiter-internship";
 
-import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
+import { formatWorkMode, isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
@@ -106,7 +106,12 @@ const formatListingItem = (item, isInternship) => {
   else if (rawLocation) location = parseLocationString(rawLocation);
 
   const locStrLower = typeof location === "string" ? location.toLowerCase() : "";
+  const formattedWorkMode = formatWorkMode(
+    item.workMode || item.mode,
+    item.workModes,
+  );
   const mode = formatFieldSafe(
+    formattedWorkMode ||
     item.workMode ||
     item.mode ||
     item.jobType ||
