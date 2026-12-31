@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { sanitizeHtml as sanitizeDomHtml, stripHtmlTags } from "../../../utils/helper/sanitizeHtml";
+import { formatWorkMode } from "../../../utils/helper/opportunityFormatter";
 
 // --- STATIC DROPDOWN & SELECTION CONSTANTS ---
 export { INDIAN_CITIES } from "../../Candidate/Onboarding/constants/onboarding";
@@ -217,62 +218,20 @@ export const parseLocationObject = (locationStr) => {
 
 export const WORK_MODE_ORDER = ["Remote", "On-site", "Hybrid"];
 
-const WORK_MODE_TOKEN_TO_UI = Object.assign(Object.create(null), {
-  REMOTE: "Remote",
-  "WORK FROM HOME": "Remote",
-  WORK_FROM_HOME: "Remote",
-  WFH: "Remote",
-  HYBRID: "Hybrid",
-  ONSITE: "On-site",
-  "ON-SITE": "On-site",
-  ON_SITE: "On-site",
-  "IN OFFICE": "On-site",
-  IN_OFFICE: "On-site",
-  OFFICE: "On-site",
-  "WORK FROM OFFICE": "On-site",
-  WORK_FROM_OFFICE: "On-site",
-});
-
 export const mapWorkModesToFrontend = (
   workMode,
   workModes,
   defaultModes = [],
 ) => {
-  const source =
-    Array.isArray(workModes) && workModes.length > 0 ? workModes : workMode;
-  const rawItems = Array.isArray(source)
-    ? source
-    : typeof source === "string"
-      ? source.split(",")
-      : [];
-
-  const collected = [];
-  const seen = new Set();
-
-  for (const rawItem of rawItems) {
-    for (const part of String(rawItem || "").split(",")) {
-      const upper = part.trim().toUpperCase();
-      if (!upper) continue;
-      if (upper === "OPEN TO ALL" || upper === "OPEN_TO_ALL") {
-        for (const mode of WORK_MODE_ORDER) {
-          if (!seen.has(mode)) {
-            seen.add(mode);
-            collected.push(mode);
-          }
-        }
-        continue;
-      }
-      const mapped = Object.hasOwn(WORK_MODE_TOKEN_TO_UI, upper)
-        ? WORK_MODE_TOKEN_TO_UI[upper]
-        : null;
-      if (mapped && !seen.has(mapped)) {
-        seen.add(mapped);
-        collected.push(mapped);
-      }
-    }
-  }
-
-  return collected.length > 0 ? collected : [...defaultModes];
+  const formatted = formatWorkMode(workMode, workModes, {
+    strict: true,
+    expandOpenToAll: true,
+  });
+  if (!formatted) return [...defaultModes];
+  return formatted
+    .split(",")
+    .map((mode) => mode.trim())
+    .filter(Boolean);
 };
 
 export const mapWorkModesToBackend = (workModes, { type = "job" } = {}) => {
@@ -298,6 +257,24 @@ export const toggleWorkModeSelection = (selectedModes, modeId) => {
     : [...current, modeId];
 
   return WORK_MODE_ORDER.filter((mode) => next.includes(mode));
+};
+
+export const buildWorkModeSubmitFields = (
+  workModes,
+  { type = "job", isDraft = false } = {},
+) => {
+  const { workMode, workModes: backendWorkModes } = mapWorkModesToBackend(
+    workModes,
+    { type },
+  );
+  if (backendWorkModes.length > 0) {
+    return { workMode, workModes: backendWorkModes };
+  }
+  if (isDraft) {
+    return {};
+  }
+  const fallback = type === "internship" ? "REMOTE" : "WORK_FROM_OFFICE";
+  return { workMode: fallback, workModes: [fallback] };
 };
 
 export const mapWorkModeToBackend = (workMode) => {

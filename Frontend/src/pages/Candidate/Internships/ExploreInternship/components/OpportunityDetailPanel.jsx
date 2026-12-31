@@ -38,6 +38,7 @@ import { getCandidateApplications } from "../../../../../services/candidate/appl
 import {
   isDeadlineExpired,
   formatLocation,
+  formatWorkMode,
   isManagedOpportunity,
   isJobOpportunity,
   formatStipendOrSalary,
@@ -52,35 +53,8 @@ import {
   getCooldownUnlockTimestampMs,
 } from "../../../../../utils/helper/reapplyCooldown";
 
-const formatSingleWorkModeDisplay = (mode) => {
-  if (!mode) return "";
-  const trimmed = String(mode).trim();
-  const m = trimmed.toUpperCase();
-  if (m === "REMOTE") return "Remote";
-  if (m === "HYBRID") return "Hybrid";
-  if (m === "OPEN_TO_ALL" || trimmed === "Open to all") return "Open to all";
-  if (
-    m === "ONSITE" ||
-    m === "ON-SITE" ||
-    m === "ON_SITE" ||
-    m === "WORK_FROM_OFFICE" ||
-    m.includes("OFFICE") ||
-    trimmed === "Work From Office" ||
-    trimmed === "Work from office"
-  ) {
-    return "On-site";
-  }
-  return trimmed;
-};
-
-const formatWorkModeDisplay = (mode) => {
-  if (!mode) return "";
-  const parts = (Array.isArray(mode) ? mode : String(mode).split(","))
-    .flatMap((part) => String(part || "").split(","))
-    .map(formatSingleWorkModeDisplay)
-    .filter(Boolean);
-  return [...new Set(parts)].join(", ");
-};
+const formatWorkModeDisplay = (mode) =>
+  formatWorkMode(mode, null, { preserveOpenToAll: true });
 
 const formatDisplayDate = (val, fallback = "-") => {
   if (!val) return fallback;

@@ -1,5 +1,10 @@
 import { formatStipendOrSalary } from "../../../../utils/helper/opportunityFormatter";
-import { lookup, resolveOpportunityRecruiterEmail, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import {
+  lookup,
+  mapAdminWorkMode,
+  resolveOpportunityRecruiterEmail,
+  toDateOnly,
+} from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend job status -> label used by the Posted Jobs UI.
@@ -34,29 +39,7 @@ const UI_TO_BACKEND_STATUS = {
   closed: "CLOSED",
 };
 
-const WORK_MODE_TO_UI = {
-  REMOTE: "remote",
-  HYBRID: "hybrid",
-  WORK_FROM_OFFICE: "on-site",
-  ONSITE: "on-site",
-  ON_SITE: "on-site",
-  "ON-SITE": "on-site",
-};
-
-const mapWorkModeValue = (workMode, workModes) => {
-  const source = Array.isArray(workModes) && workModes.length > 0 ? workModes : workMode;
-  if (!source) return "";
-  const parts = Array.isArray(source) ? source : String(source).split(",");
-  const mapped = [];
-  for (const part of parts) {
-    const key = String(part || "").trim().toUpperCase();
-    const uiMode = lookup(WORK_MODE_TO_UI, key) ?? lookup(WORK_MODE_TO_UI, String(part || "").trim());
-    if (uiMode && !mapped.includes(uiMode)) {
-      mapped.push(uiMode);
-    }
-  }
-  return mapped.join(", ");
-};
+// Supported workMode tokens are normalized via shared mapAdminWorkMode in adminMapperUtils.
 
 const formatLocation = (location) => {
   if (!location) return "";
@@ -122,7 +105,7 @@ export const mapBackendJob = (job) => {
     uniqueId: job.jobId || "",
     jobTitle: job.title || "",
     company: company.organizationName || company.name || job.company || "",
-    mode: mapWorkModeValue(job.workMode, job.workModes),
+    mode: mapAdminWorkMode(job.workMode, job.workModes),
     experience: job.experience || "",
     package: formatStipendOrSalary(job.package),
     postedDate: toDateOnly(job.createdAt),

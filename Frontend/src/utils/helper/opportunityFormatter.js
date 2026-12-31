@@ -59,30 +59,70 @@ const WORK_MODE_LABELS = Object.assign(Object.create(null), {
   WFH: "Remote",
 });
 
-export const formatWorkMode = (mode, workModes) => {
+const WORK_MODE_ORDER = ["Remote", "On-site", "Hybrid"];
+
+const resolveSingleWorkModeLabel = (
+  trimmed,
+  { onsiteLabel = "On-site", preserveOpenToAll = false, strict = false } = {},
+) => {
+  const upper = trimmed.toUpperCase();
+  if (preserveOpenToAll && (upper === "OPEN_TO_ALL" || upper === "OPEN TO ALL")) {
+    return "Open to all";
+  }
+  if (Object.hasOwn(WORK_MODE_LABELS, upper)) {
+    return WORK_MODE_LABELS[upper] === "On-site"
+      ? onsiteLabel
+      : WORK_MODE_LABELS[upper];
+  }
+  if (strict) return null;
+  return upper.includes("OFFICE") ? onsiteLabel : trimmed;
+};
+
+export const formatWorkMode = (
+  mode,
+  workModes,
+  {
+    onsiteLabel = "On-site",
+    defaultValue = "",
+    preserveOpenToAll = false,
+    expandOpenToAll = false,
+    strict = false,
+  } = {},
+) => {
   const source = Array.isArray(workModes) && workModes.length > 0 ? workModes : mode;
-  if (!source) return "";
+  if (!source) return defaultValue;
 
   const parts = Array.isArray(source) ? source : String(source).split(",");
   const labels = [];
   const seen = new Set();
+
+  const addLabel = (label) => {
+    if (label && !seen.has(label)) {
+      seen.add(label);
+      labels.push(label);
+    }
+  };
 
   for (const part of parts) {
     for (const token of String(part || "").split(",")) {
       const trimmed = token.trim();
       if (!trimmed) continue;
       const upper = trimmed.toUpperCase();
-      const label = Object.hasOwn(WORK_MODE_LABELS, upper)
-        ? WORK_MODE_LABELS[upper]
-        : trimmed;
-      if (!seen.has(label)) {
-        seen.add(label);
-        labels.push(label);
+      if (expandOpenToAll && (upper === "OPEN_TO_ALL" || upper === "OPEN TO ALL")) {
+        WORK_MODE_ORDER.forEach(addLabel);
+        continue;
       }
+      addLabel(
+        resolveSingleWorkModeLabel(trimmed, {
+          onsiteLabel,
+          preserveOpenToAll,
+          strict,
+        }),
+      );
     }
   }
 
-  return labels.join(", ");
+  return labels.join(", ") || defaultValue;
 };
 
 const normalizeComparableWorkMode = (value) => {

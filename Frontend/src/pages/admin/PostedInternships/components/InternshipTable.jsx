@@ -23,6 +23,7 @@ import {
   resolveRecruiterDisplay,
   formatLocation
 } from '../../../../utils/helper/adminMapperUtils';
+import { matchesWorkModeFilter } from '../../../../utils/helper/opportunityFormatter';
 import EmptyTableRow from '../../../../components/admin/common/EmptyTableRow';
 import OpportunityTableHead from '../../../../components/admin/common/OpportunityTableHead';
 import { OpportunityPostTypeBadge } from '../../../../components/admin/common/OpportunityStatusPill';
@@ -173,11 +174,7 @@ export default function InternshipTable({
       // 3. Work Mode Filter
       if (
         workModeFilter !== 'All work modes' &&
-        !(item.mode || '')
-          .toLowerCase()
-          .split(',')
-          .map((m) => m.trim())
-          .includes(workModeFilter.toLowerCase())
+        !matchesWorkModeFilter(item.mode, workModeFilter)
       ) {
         return false;
       }
