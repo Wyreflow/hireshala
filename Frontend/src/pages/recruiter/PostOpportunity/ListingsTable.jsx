@@ -12,6 +12,7 @@ import {
 import Loader from "../../../components/Common_ui/Loader/Loader";
 import CommonPagination from "../../../components/admin/common/CommonPagination";
 import ConfirmationModal from "../Dashboard/component/ConfirmationModal";
+import ReopenOpportunityModal from "../../../components/common/ReopenOpportunityModal";
 import {
   Search,
   Filter,
@@ -217,6 +218,7 @@ const ListingsTable = ({
   const navigate = useNavigate();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedHiring = basePath !== "/recruiter";
   const isManagedPortal = isManagedHiringPortalPath(location.pathname);
 
   // Local states
@@ -393,6 +395,7 @@ const ListingsTable = ({
   };
 
   const [activeConfirmModal, setActiveConfirmModal] = useState(null);
+  const [reopenTargetItem, setReopenTargetItem] = useState(null);
 
   const handleViewListing = (item) => {
     const targetPath = item.isInternship
@@ -660,6 +663,9 @@ const ListingsTable = ({
                 <th className="py-2 px-4 text-center whitespace-nowrap">VIEWS</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">POSTED ON</th>
                 <th className="py-2 px-4 text-left whitespace-nowrap">DEADLINE</th>
+                {!isManagedHiring && (
+                  <th className="py-2 px-4 text-left whitespace-nowrap">REMAINING DAYS</th>
+                )}
                 <th className="py-2 px-4 text-left whitespace-nowrap">STATUS</th>
                 <th className="py-2 px-4 text-center whitespace-nowrap">ACTIONS</th>
               </tr>
@@ -886,13 +892,45 @@ const ListingsTable = ({
 
                       {/* DEADLINE */}
                       <td className="py-2.5 px-4 text-xs text-slate-600 font-normal whitespace-nowrap text-left">
-                        {formatDateStr(
-                          item.applicationDeadline ||
-                          item.rawJob?.applicationDeadline ||
-                          item.rawJob?.applicationEndDate ||
-                          item.rawJob?.deadline
-                        ) || "—"}
+                        <div>
+                          {formatDateStr(
+                            item.applicationDeadline ||
+                            item.rawJob?.applicationDeadline ||
+                            item.rawJob?.applicationEndDate ||
+                            item.rawJob?.deadline
+                          ) || "—"}
+                        </div>
+                        {!isManagedHiring && (item.closedAt || item.reopenedAt) && (
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            {item.reopenedAt
+                              ? `Reopened ${formatDateStr(item.reopenedAt)}`
+                              : `Closed ${formatDateStr(item.closedAt)}`}
+                          </div>
+                        )}
                       </td>
+
+                      {/* REMAINING DAYS (Normal HR Paid Only) */}
+                      {!isManagedHiring && (
+                        <td className="py-2.5 px-4 text-xs whitespace-nowrap text-left">
+                          {(item.isPaid || item.rawJob?.isPaid) &&
+                          (item.remainingPaidDays ?? item.rawJob?.remainingPaidDays) !== null ? (
+                            <span
+                              className={`font-semibold ${
+                                (item.remainingPaidDays ?? item.rawJob?.remainingPaidDays) > 0
+                                  ? "text-emerald-700"
+                                  : "text-rose-600"
+                              }`}
+                            >
+                              {item.remainingPaidDays ?? item.rawJob?.remainingPaidDays}{" "}
+                              {(item.remainingPaidDays ?? item.rawJob?.remainingPaidDays) === 1
+                                ? "day"
+                                : "days"}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                      )}
 
                       {/* STATUS */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-left">
@@ -1028,6 +1066,23 @@ const ListingsTable = ({
                                   </button>
                                 )}
 
+                                {!isManagedHiring &&
+                                  (item.isPaid || item.rawJob?.isPaid) &&
+                                  (item.status === "Closed" || rawStatus === "CLOSED" || rawStatus === "EXPIRED") && (
+                                    <button
+                                      type="button"
+                                      onMouseDown={(e) => e.stopPropagation()}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setActiveActionMenuId(null);
+                                        setReopenTargetItem(item);
+                                      }}
+                                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 transition-colors text-left cursor-pointer"
+                                    >
+                                      <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                                      <span>Reopen</span>
+                                    </button>
+                                  )}
                                 {canReopenInManaged && (
                                   <button
                                     type="button"
@@ -1091,6 +1146,26 @@ const ListingsTable = ({
         onClose={() => setActiveConfirmModal(null)}
         onConfirm={handleModalConfirm}
       />
+
+      {reopenTargetItem && (
+        <ReopenOpportunityModal
+          isOpen
+          onClose={() => setReopenTargetItem(null)}
+          title={reopenTargetItem.jobTitle || reopenTargetItem.title || "Opportunity"}
+          isPaid={Boolean(reopenTargetItem.isPaid || reopenTargetItem.rawJob?.isPaid)}
+          isManaged={Boolean(reopenTargetItem.isManaged || reopenTargetItem.rawJob?.isManaged)}
+          remainingPaidDays={reopenTargetItem.remainingPaidDays ?? reopenTargetItem.rawJob?.remainingPaidDays ?? null}
+          paidExpiresAt={reopenTargetItem.paidExpiresAt || reopenTargetItem.rawJob?.paidExpiresAt || null}
+          onConfirm={async (newDeadline) => {
+            const rowId = reopenTargetItem._id || reopenTargetItem.id || reopenTargetItem.jobId || reopenTargetItem.internshipId;
+            const isInternItem = Boolean(reopenTargetItem.isInternship || reopenTargetItem.opportunityType === "internship");
+            if (onToggleCloseJob) {
+              await onToggleCloseJob(rowId, isInternItem, reopenTargetItem.status, newDeadline);
+            }
+            setReopenTargetItem(null);
+          }}
+        />
+      )}
     </div>
   );
 };

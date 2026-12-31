@@ -97,6 +97,16 @@ export default function ViewInternshipModal({
       postedDate={postedDate}
       status={status}
       postType={postType}
+      paidMeta={{
+        title,
+        isPaid: Boolean(internship.isPaid || postType?.toLowerCase() === 'paid'),
+        isManaged: Boolean(internship.isManaged),
+        remainingPaidDays: internship.remainingPaidDays ?? null,
+        paidExpiresAt: internship.paidExpiresAt || null,
+        closedAt: internship.closedAt || null,
+        reopenedAt: internship.reopenedAt || null,
+        reopenHistory: internship.reopenHistory || [],
+      }}
       reasonProps={{
         rejectionReason: internship.rejectionReason,
         recheckReason: internship.recheckReason,
