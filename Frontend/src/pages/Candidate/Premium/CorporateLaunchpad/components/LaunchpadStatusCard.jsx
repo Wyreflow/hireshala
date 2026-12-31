@@ -59,6 +59,22 @@ const STATUS_THEME = {
     soft: "bg-rose-50 text-rose-700",
     Icon: X,
   },
+  REFUND: {
+    edge: "from-purple-500 to-purple-300",
+    badge: "bg-purple-50 text-purple-700 ring-purple-200",
+    tile: "bg-purple-50 text-purple-600 ring-purple-100",
+    dot: "bg-purple-500",
+    soft: "bg-purple-50 text-purple-700",
+    Icon: Check,
+  },
+  CLOSED: {
+    edge: "from-slate-500 to-slate-300",
+    badge: "bg-slate-100 text-slate-700 ring-slate-200",
+    tile: "bg-slate-100 text-slate-600 ring-slate-200",
+    dot: "bg-slate-500",
+    soft: "bg-slate-100 text-slate-700",
+    Icon: BadgeCheck,
+  },
 };
 
 // What the headline says for each status. Plain facts only: nothing here promises
@@ -84,6 +100,14 @@ const HEADLINES = {
     title: "Your registration was not approved",
     text: "The team reviewed it and did not approve it this time. You can reach out through Help & Enquiry.",
   },
+  REFUND: {
+    title: "Your registration has been refunded",
+    text: "The refund for your Corporate Launchpad registration has been processed.",
+  },
+  CLOSED: {
+    title: "Your enrollment is closed",
+    text: "Your Corporate Launchpad enrollment has been marked as closed.",
+  },
 };
 
 const STEP_ICONS = {
@@ -105,7 +129,12 @@ const formatDate = (value) => {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
 };
 
 // The colour the green line fades into, by what the next step is.

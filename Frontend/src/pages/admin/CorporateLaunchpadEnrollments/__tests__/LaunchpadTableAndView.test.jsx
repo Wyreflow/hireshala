@@ -473,8 +473,24 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record Payment" }));
     await waitFor(() => expect(recordLaunchpadOfflinePayment).toHaveBeenCalled());
 
-    // Reject box with empty & valid reason (API returns failure)
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    // Reject option is not available once approved
+    expect(screen.queryByRole("button", { name: /^Reject/i })).not.toBeInTheDocument();
+
+    // Reject box with empty & valid reason on Registration Completed (API returns failure)
+    cleanup();
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={{
+          ...sampleStudentDue,
+          currentStatus: "Registration Completed",
+        }}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reject Enrollment" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm Rejection" }));
     fireEvent.change(screen.getByLabelText(/Rejection Reason/i), { target: { value: "Deferred" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm Rejection" }));
@@ -501,10 +517,24 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
         onRefresh={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Mark as Onboarded" }));
-    const onboardBtns = await screen.findAllByRole("button", { name: "Mark as Onboarded" });
-    fireEvent.click(onboardBtns[onboardBtns.length - 1]);
-    await waitFor(() => expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith("LPE-2026-0005", { status: "ONBOARDED" }));
+    fireEvent.change(screen.getByLabelText("Company name"), {
+      target: { value: "Acme Corp" },
+    });
+    fireEvent.change(screen.getByLabelText("Start date"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.change(screen.getByLabelText("End date"), {
+      target: { value: "2027-11-30" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save & update onboarding" }));
+    await waitFor(() =>
+      expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith("LPE-2026-0005", {
+        status: "ONBOARDED",
+        onboardingCompanyName: "Acme Corp",
+        onboardingStartDate: "2026-12-01",
+        onboardingEndDate: "2027-11-30",
+      })
+    );
 
     cleanup();
     render(
@@ -516,7 +546,7 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
         onRefresh={vi.fn()}
       />
     );
-    expect(screen.getByText(/No longer interested/)).toBeInTheDocument();
+    expect(screen.getAllByText(/No longer interested/).length).toBeGreaterThanOrEqual(1);
   });
 
   it("approves Not Approved enrollment via backend service", async () => {
