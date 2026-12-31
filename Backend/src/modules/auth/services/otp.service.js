@@ -7,6 +7,7 @@ import { generateOTP } from "../../../utils/generateOtp.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 import { ROLES } from "../../../constants/roles.constant.js";
 import { sendOtpEmail } from "../../../services/email.service.js";
+import { assertDeliverableEmailDomain } from "../../../utils/emailValidation.util.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import { findRecruiterByUserId } from "../../recruiter/repositories/recruiter.repository.js";
 
@@ -46,9 +47,25 @@ const isEmailChangePurpose = (purpose) =>
     OTP_PURPOSE.CHANGE_EMAIL,
   ].includes(purpose);
 
-const validateOtpRequest = (purpose, user) => {
-  if (purpose === OTP_PURPOSE.CHANGE_EMAIL_CURRENT && !user) {
-    throw new ApiError(404, "User not found.");
+const validateOtpRequest = (purpose, user, isPhoneOtp = false) => {
+  if (isUserRequiredPurpose(purpose) && !isPhoneOtp) {
+    if (!user) {
+      throw new ApiError(404, "Email is not registered.");
+    }
+    if ([OTP_PURPOSE.LOGIN, OTP_PURPOSE.FORGOT_PASSWORD].includes(purpose)) {
+      if (user.isActive === false) {
+        throw new ApiError(
+          403,
+          "Your account has been disabled. Please contact support.",
+        );
+      }
+      if (!user.isEmailVerified) {
+        throw new ApiError(
+          403,
+          "This email address is not registered with Hireshala. Please sign up to create your account.",
+        );
+      }
+    }
   }
 
   throwIfEmailAlreadyRegistered(purpose, user);
@@ -158,9 +175,9 @@ export const sendOtp = async ({ email, phone, purpose }, requestMeta = {}) => {
     const user = isPhoneOtp
       ? null
       : await findUserByEmailWithoutPassword(identifier);
-    validateOtpRequest(purpose, user);
-    if (isUserRequiredPurpose(purpose) && !isPhoneOtp && !user) {
-      return true;
+    validateOtpRequest(purpose, user, isPhoneOtp);
+    if (!isPhoneOtp && !isUserRequiredPurpose(purpose)) {
+      await assertDeliverableEmailDomain(identifier);
     }
     const registrationDetails = await getRegistrationEmailDetails(user, purpose);
 

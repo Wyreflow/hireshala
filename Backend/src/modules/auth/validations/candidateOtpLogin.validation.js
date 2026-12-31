@@ -1,19 +1,20 @@
 import { z } from "zod";
+import { isStrictEmailSyntax } from "../../../utils/emailValidation.util.js";
+
+const otpLoginEmailSchema = z
+  .string({ error: "Please provide a valid email address." })
+  .trim()
+  .toLowerCase()
+  .refine((email) => isStrictEmailSyntax(email, { maxLength: 100 }), {
+    message: "Please provide a valid email address.",
+  });
 
 export const sendCandidateLoginOtpSchema = z.object({
-  email: z
-    .string({ error: "Please provide a valid email address." })
-    .trim()
-    .toLowerCase()
-    .pipe(z.email({ error: "Please provide a valid email address." })),
+  email: otpLoginEmailSchema,
 });
 
 export const verifyCandidateLoginOtpSchema = z.object({
-  email: z
-    .string({ error: "Please provide a valid email address." })
-    .trim()
-    .toLowerCase()
-    .pipe(z.email({ error: "Please provide a valid email address." })),
+  email: otpLoginEmailSchema,
   otp: z
     .string({ error: "OTP must be 6 digits" })
     .trim()

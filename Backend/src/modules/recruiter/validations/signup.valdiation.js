@@ -1,6 +1,7 @@
 // TODO: Implement
 import mongoose from "mongoose";
 import { z } from "zod";
+import { isStrictEmailSyntax } from "../../../utils/emailValidation.util.js";
 
 const emptyStringToUndefined = (value) => {
   if (typeof value === "string" && value.trim() === "") {
@@ -10,9 +11,6 @@ const emptyStringToUndefined = (value) => {
 };
 
 const COMPANY_NAME_REGEX = /^(?=.*[a-zA-Z])[a-zA-Z0-9\s.,&'’"()\-/+:!#]+$/;
-
-const EMAIL_REGEX =
-  /^[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 
 export const recruiterSignupSchema = z
   .object({
@@ -59,7 +57,7 @@ export const recruiterSignupSchema = z
       .toLowerCase()
       .min(1, "Email address is required")
       .max(100, "Email address cannot exceed 100 characters")
-      .refine((email) => EMAIL_REGEX.test(email), {
+      .refine((email) => isStrictEmailSyntax(email, { maxLength: 100 }), {
         message: "Please enter a valid email address.",
       }),
 
