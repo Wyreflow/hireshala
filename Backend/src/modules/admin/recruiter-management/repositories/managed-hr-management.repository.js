@@ -203,10 +203,10 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
   // 1. Batch fetch all jobs and internships across all recruiters
   const [allJobs, allInternships] = await Promise.all([
     Job.find({ recruiterId: { $in: recruiterIds } })
-      .select("title companyName category department workMode openings status createdAt stipend salary duration location skills roleResponsibilities requirements recruiterId")
+      .select("jobId title companyName category department workMode openings status createdAt stipend salary duration location skills roleResponsibilities requirements recruiterId")
       .lean(),
     Internship.find({ recruiterId: { $in: recruiterIds } })
-      .select("title companyName category department workMode openings status createdAt stipend duration location skills roleResponsibilities requirements recruiterId")
+      .select("internshipId title companyName category department workMode openings status createdAt stipend duration location skills roleResponsibilities requirements recruiterId")
       .lean(),
   ]);
 
@@ -339,7 +339,12 @@ export const findManagedHrAccounts = async ({ search = "", status = "All statuse
 
       return {
         id: itemIdStr,
-        jobId: premiumOpportunityIds.get(itemIdStr) || itemIdStr,
+        jobId:
+          (isJob
+            ? item.jobId || item.internshipId
+            : item.internshipId || item.jobId) ||
+          premiumOpportunityIds.get(itemIdStr) ||
+          itemIdStr,
         jobTitle: item.title,
         createdAt: item.createdAt || null,
         companyName: item.companyName || "Managed Hiring",
