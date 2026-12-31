@@ -447,6 +447,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
       ? 'Roles & Responsibilities is required.'
       : '';
+  const workModeError =
+    showRequiredTextErrors && (!Array.isArray(workModes) || workModes.length === 0)
+      ? 'Please select at least one Work Mode.'
+      : '';
   const requiredSkillsError =
     showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
       ? 'Required Skills is required.'
@@ -952,6 +956,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                     inputName="internshipWorkMode"
                     selectedModes={workModes}
                     onToggle={handleWorkModeToggle}
+                    error={workModeError}
                   />
 
                   {/* Number of Openings * */}
