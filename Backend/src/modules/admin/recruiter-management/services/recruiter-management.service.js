@@ -1,15 +1,40 @@
+import ApiError from "../../../../utils/apiError.util.js";
 import {
   updateRecruiterStatus,
   findRecruiterById,
   getRecruiterManagementStats,
   exportRecruiters,
 } from "../repositories/recruiter-management.repository.js";
+import { findRecruiterCompany } from "../repositories/recruiter-overview.repository.js";
+import {
+  getPostingEligibility,
+  resolveVisibleCompanyForRecruiter,
+} from "../../../recruiter/helper/profileCompletion.helper.js";
 
 export const updateRecruiterStatusService = async (
   recruiterId,
   status,
   reason = ""
 ) => {
+  if (status === "approved") {
+    const recruiter = await findRecruiterById(recruiterId);
+    if (!recruiter) {
+      return null;
+    }
+    const company = await findRecruiterCompany(recruiter);
+    const eligibility = getPostingEligibility(
+      recruiter,
+      resolveVisibleCompanyForRecruiter(recruiter, company)
+    );
+    if (!eligibility.recruiterCompletion.completed || !eligibility.companyCompletion.completed) {
+      throw new ApiError(
+        400,
+        "Cannot approve recruiter before both recruiter and company profiles are complete.",
+        "RECRUITER_INCOMPLETE_PROFILE"
+      );
+    }
+  }
+
   return await updateRecruiterStatus(
     recruiterId,
     status,

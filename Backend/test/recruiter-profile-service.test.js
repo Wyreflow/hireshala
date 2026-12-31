@@ -232,3 +232,44 @@ test("updateRecruiterProfile resets rejected recruiter back to under_review and 
     Recruiter.findOneAndUpdate = originalUpdate;
   }
 });
+
+test("updateRecruiterProfile rejects approved non-managed recruiters with 403 PROFILE_LOCKED and getRecruiterProfile exposes isProfileLocked", async () => {
+  const originalFindOne = Recruiter.findOne;
+  const originalUpdate = Recruiter.findOneAndUpdate;
+  const originalCompanyFindById = Company.findById;
+  let updateCalled = false;
+
+  const approvedDoc = {
+    ...recruiterData,
+    _id: "507f1f77bcf86cd799010299",
+    accountStatus: "approved",
+    companyId: "company-id",
+  };
+
+  Recruiter.findOne = () => {
+    const query = Promise.resolve(approvedDoc);
+    query.select = async () => approvedDoc;
+    return query;
+  };
+  Recruiter.findOneAndUpdate = async () => {
+    updateCalled = true;
+    return approvedDoc;
+  };
+  Company.findById = () => ({ lean: async () => companyData });
+
+  try {
+    const profile = await getRecruiterProfile("user-id");
+    assert.equal(profile.isProfileLocked, true);
+    assert.equal(profile.isCompanyLocked, true);
+
+    await assert.rejects(
+      () => updateRecruiterProfile("user-id", { designation: "Director" }),
+      (error) => error.statusCode === 403 && error.code === "PROFILE_LOCKED"
+    );
+    assert.equal(updateCalled, false);
+  } finally {
+    Recruiter.findOne = originalFindOne;
+    Recruiter.findOneAndUpdate = originalUpdate;
+    Company.findById = originalCompanyFindById;
+  }
+});

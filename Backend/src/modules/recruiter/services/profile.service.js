@@ -14,6 +14,8 @@ import Company, {
 import {
   calculateRecruiterCompletion,
   getPostingEligibility,
+  isRecruiterProfileLocked,
+  resolveVisibleCompanyForRecruiter,
 } from "../helper/profileCompletion.helper.js";
 import {
   resolveGovernmentIdUpdate,
@@ -73,39 +75,8 @@ export const getRecruiterProfile = async (userId, authenticatedEmail = null) => 
   const uniqueId =
     recruiter.recruiterUniqueId ||
     buildPrefixedId(recruiter._id, "HSR");
-  const isManagedHr = Boolean(
-    recruiter.isManagedHiringHr ||
-      recruiter.isAdminManaged ||
-      recruiter.managedHiringHrId
-  );
-  const isCompanyLocked = Boolean(
-    !isManagedHr &&
-      String(recruiter.accountStatus || "").toLowerCase() === "approved"
-  );
-  const isCompanyCreator = Boolean(
-    company &&
-      company.createdByModel === "Recruiter" &&
-      company.createdBy &&
-      String(company.createdBy) === String(recruiter._id)
-  );
-  const isOwnedByAnotherRecruiter = Boolean(
-    company &&
-      company.createdByModel === "Recruiter" &&
-      company.createdBy &&
-      String(company.createdBy) !== String(recruiter._id)
-  );
-  const isSharedVerifiedDirectoryCompany = Boolean(
-    company &&
-      String(company.verificationStatus || "").toLowerCase() === "verified" &&
-      !isCompanyCreator
-  );
-  const visibleCompany =
-    company &&
-    (isCompanyLocked ||
-      isManagedHr ||
-      (!isOwnedByAnotherRecruiter && !isSharedVerifiedDirectoryCompany))
-      ? company
-      : null;
+  const isCompanyLocked = isRecruiterProfileLocked(recruiter);
+  const visibleCompany = resolveVisibleCompanyForRecruiter(recruiter, company);
   const eligibility = getPostingEligibility(recruiter, visibleCompany);
 
   return {
@@ -126,6 +97,7 @@ export const getRecruiterProfile = async (userId, authenticatedEmail = null) => 
       : {}),
     recruiterId: recruiter.managedHiringHrId || uniqueId,
     uniqueId,
+    isProfileLocked: isCompanyLocked,
     isCompanyLocked,
     profileCompletion: eligibility.recruiterCompletion,
     companyCompletion: eligibility.companyCompletion,
@@ -159,6 +131,14 @@ export const updateRecruiterProfile = async (
       recruiter.isAdminManaged ||
       recruiter.managedHiringHrId
   );
+
+  if (isRecruiterProfileLocked(recruiter)) {
+    throw new ApiError(
+      403,
+      "Your recruiter profile is locked after admin approval. Please contact the HireShala admin to change it.",
+      "PROFILE_LOCKED"
+    );
+  }
 
   const loginEmail = await resolveUserLoginEmail(recruiter, authenticatedEmail);
 
