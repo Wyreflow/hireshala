@@ -324,4 +324,19 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("blocks invalid, typo, or reserved-domain emails before calling forgot-password API", async () => {
+    render(<ForgotPassword portal="recruiter" onClose={vi.fn()} />);
+
+    for (const invalidEmail of ["user@gmial.com", "user@bad..com", "user@test.invalid"]) {
+      fireEvent.change(
+        screen.getByPlaceholderText("Enter your registered email address"),
+        { target: { value: invalidEmail } },
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Send Otp" }));
+
+      expect(await screen.findByText("Please enter a valid email address")).toBeInTheDocument();
+    }
+    expect(mockPost).not.toHaveBeenCalled();
+  });
 });

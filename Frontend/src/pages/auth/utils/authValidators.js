@@ -3,11 +3,10 @@
  * Enforces email format, domain TLD verification, password strength, and sanitization.
  */
 
+import { isValidEmailSyntax } from "../../../utils/helper/validation";
+
 // Only these domain endings are accepted when strict TLD validation is enabled.
 const ALLOWED_TLDS = new Set(["com", "in"]);
-
-const EMAIL_REGEX =
-  /^[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 
 const COMPANY_NAME_REGEX = /^(?=.*[a-zA-Z])[a-zA-Z0-9\s.,&'’"()\-/+:!#]+$/;
 
@@ -31,7 +30,7 @@ export function validateEmail(
     return `Email address cannot exceed ${maxLength} characters`;
   }
 
-  if (!EMAIL_REGEX.test(trimmed)) {
+  if (!isValidEmailSyntax(trimmed, { maxLength })) {
     return "Please enter a valid email address (e.g. name@domain.com)";
   }
 

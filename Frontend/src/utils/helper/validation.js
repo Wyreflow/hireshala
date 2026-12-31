@@ -2,13 +2,15 @@
 // (gmail, yahoo, a company domain) as long as it ends in one of these.
 // A Set rather than an array — .has() is a direct lookup instead of a scan.
 const ALLOWED_TLDS = new Set(["com", "in"]);
+const RESERVED_INVALID_TLDS = new Set([
+  "invalid",
+  "localhost",
+  "local",
+  "internal",
+  "example",
+]);
 
-// Split into labels that can't contain dots, so the engine has only one way
-// to match any given input. The old [^\s@]+\.[^\s@]+ let both halves absorb
-// dots, which made failing inputs backtrack heavily.
-const EMAIL_RE = /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/;
-
-// Strict syntactic email validation shared across Managed HR forms:
+// Strict syntactic email validation shared across forms:
 // requires valid local-part, single @, valid domain labels, and 2-63 letter TLD.
 const STRICT_EMAIL_REGEX =
   /^[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
@@ -60,12 +62,25 @@ export const normalizeEmail = (email) =>
  * @param {string} email - Email to check
  * @returns {boolean} True when syntactically valid
  */
-export const isValidEmailSyntax = (email) => {
+export const isValidEmailSyntax = (email, { maxLength = 254 } = {}) => {
   const normalized = normalizeEmail(email);
-  if (!normalized || normalized.length > 254) return false;
+  if (!normalized || normalized.length > maxLength) return false;
   const atIndex = normalized.indexOf("@");
   if (atIndex <= 0 || atIndex > 64) return false;
-  return STRICT_EMAIL_REGEX.test(normalized);
+  if (!STRICT_EMAIL_REGEX.test(normalized)) return false;
+
+  const domain = normalized.slice(atIndex + 1);
+  if (domain.length > 253) return false;
+  const labels = domain.split(".");
+  const tld = labels[labels.length - 1];
+  if (RESERVED_INVALID_TLDS.has(tld)) return false;
+  if (labels.some((label) => label === "gmail") && domain !== "gmail.com") {
+    return false;
+  }
+  if (labels.some((label) => isMisspelledGmailLabel(label))) {
+    return false;
+  }
+  return true;
 };
 
 /**
@@ -112,17 +127,29 @@ export const isValidManagedHrEmail = (email) => {
  * @param {string} email - Email to validate
  * @returns {string} Error message or empty string if valid
  */
-export const validateEmail = (email) => {
-  if (!email) {
+export const validateEmail = (
+  email,
+  { maxLength = 100, allowAllTlds = false } = {}
+) => {
+  const trimmed = typeof email === "string" ? email.trim() : "";
+  if (!trimmed) {
     return "Email is required";
   }
 
-  if (!EMAIL_RE.test(email.trim())) {
+  if (trimmed.length > maxLength) {
+    return `Email address cannot exceed ${maxLength} characters`;
+  }
+
+  if (!isValidEmailSyntax(trimmed, { maxLength })) {
     return "Please enter a valid email address";
   }
 
+  if (allowAllTlds) {
+    return "";
+  }
+
   // Everything after the last dot — "com" in mail.yahoo.com, "in" in company.in
-  const tld = email.trim().split("@")[1]?.toLowerCase().split(".").pop();
+  const tld = trimmed.split("@")[1]?.toLowerCase().split(".").pop();
   if (!ALLOWED_TLDS.has(tld)) {
     return "Email must end in .com or .in";
   }

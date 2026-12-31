@@ -6,6 +6,7 @@ import {
   resetPasswordHandler,
 } from "../../../services/constants/constantServices";
 import { validateStrictPassword as validatePassword } from "../utils/passwordValidation";
+import { isValidEmailSyntax } from "../../../utils/helper/validation";
 
 export const OTP_LENGTH = 6;
 export const RESEND_SECONDS = 60;
@@ -24,16 +25,17 @@ export const formatTime = (totalSeconds) => {
 };
 
 export const isValidEmail = (value) =>
-  /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value);
+  isValidEmailSyntax(value, { maxLength: 100 });
 
 export const getSendOtpResult = (email, showPopupOnSend) => {
-  if (!email) {
+  const trimmedEmail = typeof email === "string" ? email.trim() : "";
+  if (!trimmedEmail) {
     return {
       error: "Please enter your registered email address",
     };
   }
 
-  if (!isValidEmail(email)) {
+  if (!isValidEmail(trimmedEmail)) {
     return {
       error: "Please enter a valid email address",
     };
