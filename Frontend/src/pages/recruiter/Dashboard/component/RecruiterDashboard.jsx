@@ -33,6 +33,7 @@ import { useMountedRef } from "../../../../hooks/useMountedRef";
 import { useVisibilityOpportunitySync } from "../../../../hooks/useVisibilityOpportunitySync";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
+import { isDeadlineExpired } from "../../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
@@ -48,6 +49,14 @@ const getOpportunityStatus = (item) => {
   if (raw.includes("REVIEW")) return "Under Review";
   if (raw === "DRAFT") return "Draft";
   if (raw.includes("REJECT")) return "Rejected";
+  const rawDeadline =
+    item.applicationDeadline || item.applicationEndDate || item.deadline;
+  if (
+    (raw === "PUBLISHED" || raw === "ACTIVE") &&
+    (isDeadlineExpired(item) || isDeadlineExpired(rawDeadline))
+  ) {
+    return "Closed";
+  }
   return "Active";
 };
 
