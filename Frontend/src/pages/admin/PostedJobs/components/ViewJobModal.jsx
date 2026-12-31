@@ -109,16 +109,6 @@ export default function ViewJobModal({
       postedDate={postedDate}
       status={status}
       postType={postType}
-      paidMeta={{
-        title,
-        isPaid: Boolean(job.isPaid || postType?.toLowerCase() === 'paid'),
-        isManaged: Boolean(job.isManaged),
-        remainingPaidDays: job.remainingPaidDays ?? null,
-        paidExpiresAt: job.paidExpiresAt || null,
-        closedAt: job.closedAt || null,
-        reopenedAt: job.reopenedAt || null,
-        reopenHistory: job.reopenHistory || [],
-      }}
       reasonProps={{
         rejectionReason: job.rejectionReason,
         recheckReason: job.recheckReason,

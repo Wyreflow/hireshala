@@ -125,11 +125,10 @@ describe("ListingsTable", () => {
       renderTable();
       expect(inTable().getByText("POSTED ON")).toBeDefined();
       expect(inTable().getByText("DEADLINE")).toBeDefined();
-      expect(inTable().getByText("REMAINING DAYS")).toBeDefined();
       expect(inTable().getByText("01/05/2026")).toBeDefined();
       expect(inTable().getByText("15/06/2026")).toBeDefined();
       expect(inTable().getByText("01/04/2026")).toBeDefined();
-      expect(inTable().getAllByText("—").length).toBeGreaterThanOrEqual(1);
+      expect(inTable().getByText("—")).toBeDefined();
     });
   });
 
