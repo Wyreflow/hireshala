@@ -1,7 +1,7 @@
  import bcrypt from "bcrypt";
 
 import ApiError from "../../../utils/apiError.util.js";
-import ROLES from "../../../constants/roles.constant.js";
+import ROLES, { isRoleAllowedForPortal } from "../../../constants/roles.constant.js";
 
 import {
   findUserForPasswordReset,
@@ -41,37 +41,22 @@ const getPasswordResetName = async (user) => {
 };
 const CANDIDATE_ROLES = new Set([ROLES.STUDENT, ROLES.CANDIDATE]);
 
-export const forgotPasswordService = async (email, requestMeta = {}) => {
+export const forgotPasswordService = async (email, requestMeta = {}, portal = null) => {
   email = email.toLowerCase().trim();
 
   // Find user
   const user = await findUserForPasswordReset(email);
 
-  if (!user) {
-    throw new ApiError(404, "Email is not registered");
-  }
-
-  if (user.isActive === false) {
-    throw new ApiError(
-      403,
-      "Your account has been disabled. Please contact support.",
-    );
-  }
-
-  // Prevent Google users from resetting password
-  if (user.provider === "GOOGLE") {
-    if (!CANDIDATE_ROLES.has(user.role)) {
-      throw new ApiError(
-        400,
-        "Google account cannot reset password. Please login using Google.",
-      );
-    }
-    if (!user.isActive) {
-      throw new ApiError(403, "Account is disabled");
-    }
-    if (!user.isEmailVerified) {
-      throw new ApiError(403, "Please verify your email first");
-    }
+  // Return silently for non-existent, disabled, unverified, wrong-portal,
+  // or non-candidate Google accounts to prevent email/provider/role enumeration.
+  if (
+    !user ||
+    user.isActive === false ||
+    !user.isEmailVerified ||
+    (portal && !isRoleAllowedForPortal(user.role, portal)) ||
+    (user.provider === "GOOGLE" && !CANDIDATE_ROLES.has(user.role))
+  ) {
+    return true;
   }
 
   const name = await getPasswordResetName(user);

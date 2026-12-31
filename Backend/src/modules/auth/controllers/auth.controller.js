@@ -211,13 +211,19 @@ export const logoutController = asyncHandler(async (req, res) => {
 // ===============================
 
 export const forgotPasswordController = asyncHandler(async (req, res) => {
-  const { email } = req.body;
+  const { email, portal } = req.body;
 
-  await forgotPasswordService(email, buildAuthRequestMeta(req));
+  await forgotPasswordService(email, buildAuthRequestMeta(req), portal);
 
   return res
     .status(200)
-    .json(new ApiResponse(200, {}, "Password reset OTP sent successfully"));
+    .json(
+      new ApiResponse(
+        200,
+        {},
+        "If an eligible account exists for this email, a password reset OTP has been sent.",
+      ),
+    );
 });
 
 // ===============================

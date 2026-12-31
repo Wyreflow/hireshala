@@ -12,7 +12,10 @@ import geoip from "geoip-lite";
 import { UAParser } from "ua-parser-js";
 import Session from "../../admin/settings/models/session.model.js";
 import crypto from "node:crypto";
-import ROLES, { STUDENT_ROLES } from "../../../constants/roles.constant.js";
+import ROLES, {
+  isRoleAllowedForPortal,
+  STUDENT_ROLES,
+} from "../../../constants/roles.constant.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import SubAdminProfile from "../../admin/access-management/models/adminProfile.model.js";
 import { isManagedHiringRecruiter } from "../../recruiter/services/managedHiringLimits.service.js";
@@ -56,6 +59,7 @@ const validateLocalCredentials = async (
   password,
   requestMeta = {},
   normalizedEmail = "",
+  portal = null,
 ) => {
   if (!user) {
     dispatchPassiveTelemetry(
@@ -71,16 +75,32 @@ const validateLocalCredentials = async (
     throw new ApiError(401, "Invalid email or password");
   }
 
-  if (!user.isActive) {
-    await throwDisabledAccountError(user);
-  }
-
-  if (!user.isEmailVerified) {
-    throw new ApiError(403, "Please verify your email first");
+  if (portal && !isRoleAllowedForPortal(user.role, portal)) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectFailedLoginAttempt({
+          email: normalizedEmail,
+          user,
+          reason: "PORTAL_ROLE_MISMATCH",
+          requestMeta,
+        }),
+      "loginUser.PORTAL_ROLE_MISMATCH",
+    );
+    throw new ApiError(401, "Invalid email or password");
   }
 
   if (user.provider !== "LOCAL" && !user.password) {
-    throw new ApiError(400, "Please login using Google");
+    dispatchPassiveTelemetry(
+      () =>
+        detectFailedLoginAttempt({
+          email: normalizedEmail,
+          user,
+          reason: "NO_LOCAL_PASSWORD",
+          requestMeta,
+        }),
+      "loginUser.NO_LOCAL_PASSWORD",
+    );
+    throw new ApiError(401, "Invalid email or password");
   }
 
   const isPasswordMatch = await user.comparePassword(password);
@@ -96,6 +116,14 @@ const validateLocalCredentials = async (
       "loginUser.INVALID_PASSWORD",
     );
     throw new ApiError(401, "Invalid email or password");
+  }
+
+  if (!user.isActive) {
+    await throwDisabledAccountError(user);
+  }
+
+  if (!user.isEmailVerified) {
+    throw new ApiError(403, "Please verify your email first");
   }
 };
 
@@ -245,11 +273,11 @@ export const recordUserLogin = async (user, loggedInAt = new Date()) => {
 };
 
 export const loginUser = async (data, requestMeta = {}) => {
-  const { email, password } = data;
+  const { email, password, portal } = data;
   const normalizedEmail = email.toLowerCase().trim();
 
   const user = await findUserByEmail(normalizedEmail);
-  await validateLocalCredentials(user, password, requestMeta, normalizedEmail);
+  await validateLocalCredentials(user, password, requestMeta, normalizedEmail, portal);
 
   // A sub-admin whose profile was disabled or has expired must not receive
   // tokens at all, even if the underlying user document is still active.
