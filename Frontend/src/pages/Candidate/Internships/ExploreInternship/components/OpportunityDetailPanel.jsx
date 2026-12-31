@@ -38,6 +38,7 @@ import { getCandidateApplications } from "../../../../../services/candidate/appl
 import {
   isDeadlineExpired,
   formatLocation,
+  formatWorkMode,
   isManagedOpportunity,
   isJobOpportunity,
   formatStipendOrSalary,
@@ -52,23 +53,8 @@ import {
   getCooldownUnlockTimestampMs,
 } from "../../../../../utils/helper/reapplyCooldown";
 
-const formatWorkModeDisplay = (mode) => {
-  if (!mode) return "";
-  const m = String(mode).toUpperCase();
-  if (m === "REMOTE") return "Remote";
-  if (m === "HYBRID") return "Hybrid";
-  if (m === "OPEN_TO_ALL" || mode === "Open to all") return "Open to all";
-  if (
-    m === "ONSITE" ||
-    m === "WORK_FROM_OFFICE" ||
-    m.includes("OFFICE") ||
-    mode === "Work From Office" ||
-    mode === "Work from office"
-  ) {
-    return "On-site";
-  }
-  return mode;
-};
+const formatWorkModeDisplay = (mode) =>
+  formatWorkMode(mode, null, { preserveOpenToAll: true });
 
 const formatDisplayDate = (val, fallback = "-") => {
   if (!val) return fallback;

@@ -1,5 +1,6 @@
 import { tokenStorage } from "./tokenStorage";
 import { sanitizeHtml } from "./sanitizeHtml";
+import { formatWorkMode } from "./opportunityFormatter";
 
 export const cleanText = (htmlOrText) => {
   if (!htmlOrText) return "";
@@ -51,14 +52,8 @@ export const formatLocationStr = (loc) => {
   return unique.join(", ");
 };
 
-export const formatWorkModeStr = (mode) => {
-  if (!mode) return "Remote";
-  const m = String(mode).toUpperCase();
-  if (m === "REMOTE") return "Remote";
-  if (m === "HYBRID") return "Hybrid";
-  if (m === "IN_OFFICE" || m === "OFFICE" || m === "ON_SITE") return "On-Site";
-  return mode;
-};
+export const formatWorkModeStr = (mode, workModes) =>
+  formatWorkMode(mode, workModes, { onsiteLabel: "On-Site", defaultValue: "Remote" });
 
 export const formatEmploymentTypeStr = (type) => {
   if (!type) return "Full Time";

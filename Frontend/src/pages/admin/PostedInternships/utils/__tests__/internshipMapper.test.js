@@ -208,4 +208,15 @@ describe('mapBackendInternships', () => {
   it('returns an empty list for non-array input', () => {
     expect(mapBackendInternships(undefined)).toEqual([]);
   });
+
+  it('maps multiple work modes cleanly', () => {
+    expect(
+      mapBackendInternship(
+        backendInternship({
+          workMode: 'ONSITE, REMOTE',
+          workModes: ['ONSITE', 'REMOTE'],
+        }),
+      ).mode,
+    ).toBe('on-site, remote');
+  });
 });

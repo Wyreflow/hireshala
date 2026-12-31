@@ -27,6 +27,7 @@ import {
   resolveRecruiterDisplay,
   formatLocation,
 } from '../../../../utils/helper/adminMapperUtils';
+import { matchesWorkModeFilter } from '../../../../utils/helper/opportunityFormatter';
 
 
 const getJobActivity = (item) =>
@@ -214,7 +215,7 @@ export default function JobsTable({
       // 3. Work Mode Filter
       if (
         workModeFilter !== 'All work modes' &&
-        mode !== workModeFilter.toLowerCase()
+        !matchesWorkModeFilter(mode, workModeFilter)
       ) {
         return false;
       }

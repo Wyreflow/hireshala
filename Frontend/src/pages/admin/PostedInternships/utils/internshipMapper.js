@@ -1,5 +1,10 @@
 import { formatStipendOrSalary } from "../../../../utils/helper/opportunityFormatter";
-import { lookup, resolveOpportunityRecruiterEmail, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import {
+  lookup,
+  mapAdminWorkMode,
+  resolveOpportunityRecruiterEmail,
+  toDateOnly,
+} from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend internship status -> label used by the Posted Internships UI.
@@ -32,11 +37,7 @@ const UI_TO_BACKEND_STATUS = {
   "on hold": "ON_HOLD",
 };
 
-const WORK_MODE_TO_UI = {
-  REMOTE: "remote",
-  HYBRID: "hybrid",
-  ONSITE: "on-site",
-};
+// Supported workMode tokens are normalized via shared mapAdminWorkMode in adminMapperUtils.
 
 const INTERNSHIP_PERK_LABELS = {
   certificate: "Internship Certificate",
@@ -91,7 +92,7 @@ export const mapBackendInternship = (internship) => {
     uniqueId: internship.internshipId || "",
     title: internship.title || "",
     company: company.organizationName || "",
-    mode: lookup(WORK_MODE_TO_UI, internship.workMode) || "",
+    mode: mapAdminWorkMode(internship.workMode, internship.workModes),
     duration: internship.internshipDuration || "",
     stipend: formatStipendOrSalary(internship.stipend, "", internship.internshipType),
     location: internship.location || "",

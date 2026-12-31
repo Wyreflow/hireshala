@@ -1,3 +1,5 @@
+import { formatWorkMode } from "./opportunityFormatter";
+
 /**
  * Small helpers shared by the admin pages that map backend records to what the UI reads
  * (Posted Jobs, Posted Internships and Recruiter Accounts).
@@ -305,3 +307,6 @@ export const formatLocation = (location) => {
     ? city
     : [city, state].filter(Boolean).join(', ');
 };
+
+export const mapAdminWorkMode = (workMode, workModes) =>
+  formatWorkMode(workMode, workModes, { strict: true }).toLowerCase();

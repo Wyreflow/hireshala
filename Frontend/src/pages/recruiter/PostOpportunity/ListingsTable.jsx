@@ -2,6 +2,7 @@ import { useMemo, useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
 import { formatDateStr } from "../../../utils/helper/detailsDataHelper";
+import { formatWorkMode } from "../../../utils/helper/opportunityFormatter";
 import Loader from "../../../components/Common_ui/Loader/Loader";
 import CommonPagination from "../../../components/admin/common/CommonPagination";
 import ConfirmationModal from "../Dashboard/component/ConfirmationModal";
@@ -812,9 +813,7 @@ const ListingsTable = ({
                       {/* MODE */}
                       <td className="py-2.5 px-4 whitespace-nowrap text-left">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200/60 uppercase">
-                          {item.mode === "WORK_FROM_OFFICE"
-                           ? "On-Site"
-                            : item.mode || "Hybrid"}
+                          {formatWorkMode(item.mode, item.rawJob?.workModes) || "Hybrid"}
                         </span>
                       </td>
 

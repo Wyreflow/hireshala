@@ -91,6 +91,17 @@ describe('mapBackendJob', () => {
     expect(mapBackendJob(backendJob({ isPaid: true, plan: 'PREMIUM' })).postType).toBe('Paid');
   });
 
+  it('maps multiple work modes to a comma-separated label', () => {
+    expect(
+      mapBackendJob(
+        backendJob({
+          workMode: 'REMOTE, HYBRID',
+          workModes: ['REMOTE', 'HYBRID'],
+        }),
+      ).mode,
+    ).toBe('remote, hybrid');
+  });
+
   it('preserves rejectionReason and deletionReason from backend payload', () => {
     const mapped = mapBackendJob(
       backendJob({

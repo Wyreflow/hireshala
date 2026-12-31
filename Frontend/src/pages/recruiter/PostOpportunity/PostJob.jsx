@@ -37,8 +37,9 @@ import {
   safeParse,
   parseLocationString,
   parseLocationObject,
-  mapWorkModeToBackend,
-  mapWorkModeToFrontend,
+  mapWorkModesToFrontend,
+  toggleWorkModeSelection,
+  buildWorkModeSubmitFields,
   cleanSingleText,
   hasRichTextContent,
   cleanArrayText,
@@ -56,12 +57,7 @@ import {
   getFreeDeadlineError,
 } from "./postingHelpers";
 import ApplicationDeadlineField from "./components/ApplicationDeadlineField";
-
-const WORK_MODE_OPTIONS = [
-  { id: "Remote", label: "Remote", symbol: "⌘" },
-  { id: "On-site", label: "On-site", symbol: "⌖" },
-  { id: "Hybrid", label: "Hybrid", symbol: "⇄" },
-];
+import WorkModeField from "./components/WorkModeField";
 
 const INITIAL_JOB_FORM_DATA = {
   jobTitle: "",
@@ -69,6 +65,7 @@ const INITIAL_JOB_FORM_DATA = {
   openings: "",
   experienceLevel: "",
   workMode: "On-site",
+  workModes: ["On-site"],
   location: "",
   deadline: "",
   aboutRole: "",
@@ -97,7 +94,12 @@ const getInitialJobData = (editItem) => {
       : editItem.employmentType === "INTERNSHIP" || editItem.employmentType === "Internship"
       ? "Internship"
       : editItem.employmentType || "Full-time";
-  const wm = mapWorkModeToFrontend(editItem.workMode || editItem.mode);
+  const initialWorkModes = mapWorkModesToFrontend(
+    editItem.workMode || editItem.mode,
+    editItem.workModes,
+    ["On-site"],
+  );
+  const wm = initialWorkModes.join(", ");
   const rawLocStr = parseLocationString(editItem.location);
   const locStr =
     rawLocStr === "Default City, Default State" || rawLocStr === "Default City"
@@ -156,6 +158,7 @@ const getInitialJobData = (editItem) => {
           : "",
       experienceLevel: editItem.experience != null && editItem.experience < 100 ? String(editItem.experience) :  "",
       workMode: wm || "On-site",
+      workModes: initialWorkModes,
       location: locStr,
       deadline: formattedDeadline,
       aboutRole: editItem.aboutTheRole || editItem.aboutRole || editItem.description || "",
@@ -373,6 +376,21 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleWorkModeToggle = (modeId) => {
+    hasUserEditedRef.current = true;
+    setFormData((prev) => {
+      const current = Array.isArray(prev.workModes)
+        ? prev.workModes
+        : mapWorkModesToFrontend(prev.workMode);
+      const nextModes = toggleWorkModeSelection(current, modeId);
+      return {
+        ...prev,
+        workModes: nextModes,
+        workMode: nextModes.join(", "),
+      };
+    });
+  };
+
   const handleNumericInputChange = (field, value, maxLength = 8) => {
     const sanitizedValue = value.replace(/\D/g, "").slice(0, maxLength);
     handleInputChange(field, sanitizedValue);
@@ -407,7 +425,13 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         : formData.employmentType === "Internship"
         ? "INTERNSHIP"
         : "FULL_TIME";
-    const wm = mapWorkModeToBackend(formData.workMode);
+    const selectedWorkModes = Array.isArray(formData.workModes)
+      ? formData.workModes
+      : mapWorkModesToFrontend(formData.workMode);
+    const workModeFields = buildWorkModeSubmitFields(selectedWorkModes, {
+      type: "job",
+      isDraft,
+    });
     const locationObj =
       isDraft && !formData.location.trim()
         ? undefined
@@ -434,7 +458,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       employmentType: empType,
       numberOfOpenings: normalizeOpeningsPayload(formData.openings),
       experience: formData.experienceLevel.trim() || (isDraft ? "" : "Fresher"),
-      workMode: wm,
+      ...workModeFields,
       ...(locationObj ? { location: locationObj } : {}),
       package: packageData,
       aboutTheRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || "Job description"),
@@ -521,8 +545,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       toast.error("Please enter the Office Location.");
       return false;
     }
-    if (!formData.workMode) {
-      toast.error("Please select a Work Mode.");
+    const selectedWorkModes = Array.isArray(formData.workModes)
+      ? formData.workModes
+      : mapWorkModesToFrontend(formData.workMode);
+    if (selectedWorkModes.length === 0) {
+      toast.error("Please select at least one Work Mode.");
       return false;
     }
     const openingsError = getOpeningsError(formData.openings);
@@ -883,36 +910,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                   </div>
 
                   {/* Work Mode * */}
-                  <fieldset className="border-none p-0 m-0">
-                    <legend className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Work Mode <span className="text-red-500">*</span>
-                    </legend>
-                    <div className="flex items-center gap-2.5 h-10">
-                      {WORK_MODE_OPTIONS.map((mode) => {
-                        const isSelected = formData.workMode === mode.id;
-                        return (
-                          <label
-                            key={mode.id}
-                            className={`flex-1 flex items-center justify-center gap-2 h-full px-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${
-                              isSelected
-                                ? "border-[#2563EB] bg-blue-50/30 text-gray-900 shadow-2xs"
-                                : "border-[#D1D5DB] bg-white text-gray-700 hover:border-[#9CA3AF] hover:bg-slate-50"
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="workMode"
-                              value={mode.id}
-                              checked={isSelected}
-                              onChange={() => handleInputChange("workMode", mode.id)}
-                              className="w-3.5 h-3.5 text-blue-600 border-[#D1D5DB] focus:ring-blue-500 cursor-pointer accent-[#2563EB]"
-                            />
-                            <span className="select-none">{mode.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
+                  <WorkModeField
+                    inputName="workMode"
+                    selectedModes={
+                      Array.isArray(formData.workModes)
+                        ? formData.workModes
+                        : mapWorkModesToFrontend(formData.workMode)
+                    }
+                    onToggle={handleWorkModeToggle}
+                  />
 
                   {/* Number of Openings * */}
                   <OpeningsInput

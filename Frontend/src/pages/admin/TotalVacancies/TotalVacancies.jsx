@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { matchesWorkModeFilter } from "../../../utils/helper/opportunityFormatter";
 import { isPremiumOpportunityRecord, resolveRecruiterDisplay } from "../../../utils/helper/adminMapperUtils";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import { getAdminVacancies, getAdminVacanciesSummary } from "../../../services/admin/admin-vacancies";
@@ -269,7 +270,7 @@ export default function TotalVacancies() {
       }
 
       // 11. Work Mode
-      if (workModeFilter !== "All" && item.workMode !== workModeFilter) {
+      if (workModeFilter !== "All" && !matchesWorkModeFilter(item.workMode, workModeFilter)) {
         return false;
       }
 

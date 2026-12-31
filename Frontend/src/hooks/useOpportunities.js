@@ -1,6 +1,13 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { getPublicJobs } from "../services/jobs/publicJobService";
-import { formatStipendOrSalary, isDeadlineExpired, getOpportunityDeadline, isManagedOpportunity } from "../utils/helper/opportunityFormatter";
+import {
+  formatStipendOrSalary,
+  formatWorkMode,
+  isDeadlineExpired,
+  getOpportunityDeadline,
+  isManagedOpportunity,
+  matchesWorkModeFilter,
+} from "../utils/helper/opportunityFormatter";
 import { subscribeLiveSync } from "../utils/opportunityEvents";
 export { isManagedOpportunity };
 
@@ -37,10 +44,8 @@ const DEFAULT_BENEFITS = [
 ];
 const DEFAULT_GAINS = [];
 
-function formatOpportunityWorkMode(workMode) {
-  if (workMode === "REMOTE") return "Remote";
-  if (workMode === "HYBRID") return "Hybrid";
-  return "On-site";
+function formatOpportunityWorkMode(workMode, workModes) {
+  return formatWorkMode(workMode, workModes) || "On-site";
 }
 
 function formatOpportunitySalary(j, isInternship) {
@@ -223,7 +228,7 @@ function resolveDatesAndTerms(j, isInternship) {
 
 function formatRawOpportunity(j, fetchFn, opportunityType) {
   const isInternship = checkIsInternship(j, fetchFn, opportunityType);
-  const wm = formatOpportunityWorkMode(j.workMode);
+  const wm = formatOpportunityWorkMode(j.workMode, j.workModes);
   const sal = formatOpportunitySalary(j, isInternship);
   const loc = formatLocationString(j.location);
   const { company, isManaged, badge } = resolveCompanyDetails(j);
@@ -289,21 +294,12 @@ function formatRawOpportunity(j, fetchFn, opportunityType) {
 
 
 
-function isWorkModeOnsite(itemMode) {
-  return itemMode === "onsite" || itemMode === "work from office" || itemMode === "on-site";
-}
-
 function matchesWorkMode(item, workMode) {
   if (workMode === "All") return true;
   if (workMode === "Premium Opportunities" || workMode === "MANAGED") {
     return isManagedOpportunity(item);
   }
-  const itemMode = (item.workMode || "").toLowerCase();
-  const filterMode = workMode.toLowerCase();
-  if (filterMode === "onsite") {
-    return isWorkModeOnsite(itemMode);
-  }
-  return itemMode === filterMode;
+  return matchesWorkModeFilter(item.workMode, workMode, item.rawJob?.workModes);
 }
 
 function isNormalizedOnsite(mode) {

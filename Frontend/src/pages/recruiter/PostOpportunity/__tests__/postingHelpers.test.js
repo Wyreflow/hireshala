@@ -4,6 +4,9 @@ import {
   resolveFreeActiveDays,
   getMaxFreeDeadlineDate,
   isDeadlineWithinFreeLimit,
+  mapWorkModesToFrontend,
+  mapWorkModesToBackend,
+  toggleWorkModeSelection,
 } from "../postingHelpers";
 import { parseLocationString } from "../../Dashboard/component/dashboardHelpers";
 
@@ -60,5 +63,40 @@ describe("Free plan deadline helpers", () => {
     expect(isDeadlineWithinFreeLimit("2027-01-15", 15, baseDate)).toBe(true);
     expect(isDeadlineWithinFreeLimit("2027-01-16", 15, baseDate)).toBe(false);
     expect(isDeadlineWithinFreeLimit("", 15, baseDate)).toBe(true);
+  });
+});
+
+describe("Multi-select workMode helpers", () => {
+  it("toggles 1, 2, or all 3 work modes in canonical order", () => {
+    let selected = ["Remote"];
+    selected = toggleWorkModeSelection(selected, "Hybrid");
+    expect(selected).toEqual(["Remote", "Hybrid"]);
+    selected = toggleWorkModeSelection(selected, "On-site");
+    expect(selected).toEqual(["Remote", "On-site", "Hybrid"]);
+    selected = toggleWorkModeSelection(selected, "Remote");
+    expect(selected).toEqual(["On-site", "Hybrid"]);
+  });
+
+  it("maps multiple work modes to backend payloads for jobs and internships", () => {
+    expect(mapWorkModesToBackend(["Remote", "Hybrid"], { type: "job" })).toEqual({
+      workModes: ["REMOTE", "HYBRID"],
+      workMode: "REMOTE, HYBRID",
+    });
+    expect(
+      mapWorkModesToBackend(["Remote", "On-site", "Hybrid"], { type: "internship" }),
+    ).toEqual({
+      workModes: ["REMOTE", "ONSITE", "HYBRID"],
+      workMode: "REMOTE, ONSITE, HYBRID",
+    });
+  });
+
+  it("parses comma-separated or array backend work modes to frontend labels", () => {
+    expect(
+      mapWorkModesToFrontend("REMOTE, WORK_FROM_OFFICE, HYBRID"),
+    ).toEqual(["Remote", "On-site", "Hybrid"]);
+    expect(mapWorkModesToFrontend(null, ["ONSITE", "HYBRID"])).toEqual([
+      "On-site",
+      "Hybrid",
+    ]);
   });
 });
