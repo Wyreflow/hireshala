@@ -179,6 +179,14 @@ const formatListingItem = (item, isInternship) => {
     isDeletedByAdmin,
     deletedAt: item.deletedAt || null,
     deletionReason: item.deletionReason || "",
+    isPaid: Boolean(item.isPaid),
+    isManaged: Boolean(item.isManaged),
+    paidVisibilityDays: item.paidVisibilityDays ?? null,
+    paidExpiresAt: item.paidExpiresAt || null,
+    remainingPaidDays: item.remainingPaidDays ?? null,
+    closedAt: item.closedAt || null,
+    reopenedAt: item.reopenedAt || null,
+    reopenHistory: Array.isArray(item.reopenHistory) ? item.reopenHistory : [],
   };
 };
 
@@ -331,19 +339,36 @@ const PostOpportunity = ({ listType = "all" }) => {
 
   useVisibilityOpportunitySync(fetchJobs);
 
-  const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus) => {
+  const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus, newDeadline) => {
     const isIntern = isInternshipItem || listType === "internships";
+    const newStatus = currentStatus === "Closed" || currentStatus === "Expired" ? "PUBLISHED" : "CLOSED";
+    const payload = { status: newStatus };
+    if (newStatus === "PUBLISHED" && newDeadline) {
+      if (isIntern) {
+        payload.applicationDeadline = `${newDeadline}T23:59:59`;
+      } else {
+        payload.applicationEndDate = `${newDeadline}T23:59:59`;
+      }
+    }
     const isCurrentlyInactive = ["Closed", "Inactive", "On Hold"].includes(currentStatus);
     const newStatus = isCurrentlyInactive ? "PUBLISHED" : "CLOSED";
 
     let res = isIntern
-      ? await updateInternship(jobId, { status: newStatus })
-      : await updateJob(jobId, { status: newStatus });
+      ? await updateInternship(jobId, payload)
+      : await updateJob(jobId, payload);
 
     if (!res?.success) {
+      const altPayload = { status: newStatus };
+      if (newStatus === "PUBLISHED" && newDeadline) {
+        if (isIntern) {
+          altPayload.applicationEndDate = `${newDeadline}T23:59:59`;
+        } else {
+          altPayload.applicationDeadline = `${newDeadline}T23:59:59`;
+        }
+      }
       res = isIntern
-        ? await updateJob(jobId, { status: newStatus })
-        : await updateInternship(jobId, { status: newStatus });
+        ? await updateJob(jobId, altPayload)
+        : await updateInternship(jobId, altPayload);
     }
 
     if (res?.success) {
