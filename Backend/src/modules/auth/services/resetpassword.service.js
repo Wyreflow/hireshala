@@ -20,33 +20,8 @@ export const resetPasswordService = async ({
 }) => {
   email = email.toLowerCase().trim();
 
-  // Find user
-  const user = await findUserForPasswordReset(email);
-
-  if (!user) {
-    throw new ApiError(
-      404,
-      "User not found",
-    );
-  }
-
-  // Allow eligible Google-authenticated candidate accounts; block non-candidate Google accounts.
-  if (user.provider === "GOOGLE") {
-    if (!CANDIDATE_ROLES.has(user.role)) {
-      throw new ApiError(
-        400,
-        "Google account cannot reset password.",
-      );
-    }
-    if (!user.isActive) {
-      throw new ApiError(403, "Account is disabled");
-    }
-    if (!user.isEmailVerified) {
-      throw new ApiError(403, "Please verify your email first");
-    }
-  }
-
-  // Get reset OTP from Redis
+  // Validate OTP before inspecting user account so unauthenticated requests
+  // cannot probe email existence, provider, or verification status.
   const otpRecord = await getOtp(
     email,
     OTP_PURPOSE.FORGOT_PASSWORD,
@@ -64,6 +39,21 @@ export const resetPasswordService = async ({
     throw new ApiError(
       400,
       "Please verify OTP first",
+    );
+  }
+
+  // Find user
+  const user = await findUserForPasswordReset(email);
+
+  if (
+    !user ||
+    !user.isActive ||
+    !user.isEmailVerified ||
+    (user.provider === "GOOGLE" && !CANDIDATE_ROLES.has(user.role))
+  ) {
+    throw new ApiError(
+      400,
+      "Reset OTP not found or expired",
     );
   }
 

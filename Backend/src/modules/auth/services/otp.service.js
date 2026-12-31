@@ -47,7 +47,7 @@ const isEmailChangePurpose = (purpose) =>
   ].includes(purpose);
 
 const validateOtpRequest = (purpose, user) => {
-  if (isUserRequiredPurpose(purpose) && !user) {
+  if (purpose === OTP_PURPOSE.CHANGE_EMAIL_CURRENT && !user) {
     throw new ApiError(404, "User not found.");
   }
 
@@ -62,10 +62,7 @@ const getRegistrationEmailDetails = async (user, purpose) => {
   if (user.role === ROLES.RECRUITER) {
     const recruiter = await findRecruiterByUserId(user._id);
     if (!recruiter?.firstName?.trim() || !recruiter?.companyName?.trim()) {
-      throw new ApiError(
-        409,
-        "Recruiter profile details are required before requesting a registration OTP.",
-      );
+      return null;
     }
 
     return {
@@ -83,10 +80,7 @@ const getRegistrationEmailDetails = async (user, purpose) => {
       .join(" ");
 
     if (!studentName) {
-      throw new ApiError(
-        409,
-        "Student profile details are required before requesting a registration OTP.",
-      );
+      return null;
     }
 
     return {
@@ -165,6 +159,9 @@ export const sendOtp = async ({ email, phone, purpose }, requestMeta = {}) => {
       ? null
       : await findUserByEmailWithoutPassword(identifier);
     validateOtpRequest(purpose, user);
+    if (isUserRequiredPurpose(purpose) && !isPhoneOtp && !user) {
+      return true;
+    }
     const registrationDetails = await getRegistrationEmailDetails(user, purpose);
 
     const otp = generateOTP();
