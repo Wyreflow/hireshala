@@ -3,6 +3,7 @@ import applicationRepsitory from "../../application/repositories/application.rep
 import applicationService from "../../application/services/application.service.js";
 import * as interviewRepository from "../repositories/interview.repository.js";
 import { Status } from "../../application/models/application.model.js";
+import { STUDENT_ROLES } from "../../../constants/roles.constant.js";
 
 const toObjectId = (reference) => {
   if (!reference) return null;
@@ -102,20 +103,33 @@ export const updateInterview = async ({
     );
   }
 
-  // Optional: if cancelling, you can set additional fields here
-  if (payload.status === "CANCELLED") {
-    payload.cancelledAt = new Date();
+  // Whitelist updatable fields to prevent mass assignment even on direct service calls
+  const ALLOWED_UPDATE_FIELDS = [
+    "scheduledAt",
+    "interviewType",
+    "durationMinutes",
+    "meetingLink",
+    "location",
+    "notes",
+    "timezone",
+    "status",
+  ];
+  const updateData = {};
+  for (const field of ALLOWED_UPDATE_FIELDS) {
+    if (payload[field] !== undefined) {
+      updateData[field] = payload[field];
+    }
   }
 
-  if (payload.status === "COMPLETED") {
-    payload.completedAt = new Date();
+  if (updateData.status === "CANCELLED") {
+    updateData.cancelledAt = new Date();
+  } else if (updateData.status === "COMPLETED") {
+    updateData.completedAt = new Date();
+  } else if (updateData.status === "RESCHEDULED") {
+    updateData.rescheduledAt = new Date();
   }
 
-  if (payload.status === "RESCHEDULED") {
-    payload.rescheduledAt = new Date();
-  }
-
-  return interviewRepository.update(interviewId, payload);
+  return interviewRepository.update(interviewId, updateData);
 };
 
 export const getInterviewById = async (interviewId, user) => {
@@ -129,7 +143,7 @@ export const getInterviewById = async (interviewId, user) => {
     return interview;
   }
 
-  if (user.role === "candidate") {
+  if (STUDENT_ROLES.includes(user.role)) {
     const application = await applicationRepsitory.getApplicationById(
       interview.applicationId,
     );

@@ -33,10 +33,18 @@ import { detectAuthContextAnomalies } from "../../security/services/authContextA
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const verifyGoogleToken = async (token) => {
+  const googleClientId =
+    typeof process.env.GOOGLE_CLIENT_ID === "string"
+      ? process.env.GOOGLE_CLIENT_ID.trim()
+      : "";
+  if (!googleClientId) {
+    throw new ApiError(503, "Google OAuth is not configured.");
+  }
+
   try {
     return await client.verifyIdToken({
       idToken: token,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: googleClientId,
     });
   } catch (error) {
     throw new ApiError(400, "Invalid Google token");
@@ -45,6 +53,7 @@ const verifyGoogleToken = async (token) => {
 
 const saveGoogleLink = async (user, googleId) => {
   user.googleId = googleId;
+  user.isEmailVerified = true;
   if ([ROLES.STUDENT, ROLES.CANDIDATE].includes(user.role) && !user.studentId) {
     await User.saveStudentAccount(user);
     return;

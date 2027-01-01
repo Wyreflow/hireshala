@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import { z } from "zod";
-import ApiError from "../../../utils/apiError.util.js";
 import { Status } from "../models/interview.model.js";
 
 const objectIdSchema = z
@@ -69,50 +68,36 @@ export const interviewListSchema = z.object({
   }),
 });
 
-export const scheuleInterviewValidation = (req, res, next) => {
-  const result = scheduleInterviewSchema.safeParse(req);
+const formatZodIssues = (issues = []) =>
+  issues.map((issue) => ({
+    field: issue.path.join("."),
+    message: issue.message,
+  }));
+
+const createValidator = (schema) => (req, res, next) => {
+  const result = schema.safeParse(req);
 
   if (!result.success) {
-    return res
-      .status(400)
-      .json(new ApiError(400, null, "Validation failed.", result.error.errors));
+    return res.status(400).json({
+      success: false,
+      statusCode: 400,
+      message: "Validation failed.",
+      code: "VALIDATION_ERROR",
+      errors: formatZodIssues(result.error.issues),
+    });
   }
+
+  if (result.data.body) req.body = result.data.body;
+  if (result.data.params) req.params = result.data.params;
+  if (result.data.query) req.validatedQuery = result.data.query;
 
   next();
 };
 
-export const updateInterviewValidation = (req, res, next) => {
-  const result = updateInterviewSchema.safeParse(req);
+export const scheuleInterviewValidation = createValidator(scheduleInterviewSchema);
 
-  if (!result.success) {
-    return res
-      .status(400)
-      .json(new ApiError(400, null, "Validation failed.", result.error.errors));
-  }
+export const updateInterviewValidation = createValidator(updateInterviewSchema);
 
-  next();
-};
+export const interviewIdValidation = createValidator(interviewIdSchema);
 
-export const interviewIdValidation = (req, res, next) => {
-  const result = interviewIdSchema.safeParse(req);
-
-  if (!result.success) {
-    return res
-      .status(400)
-      .json(new ApiError(400, "Validation failed.", result.error.errors));
-  }
-
-  next();
-};
-
-export const interviewListValidation = (req, res, next) => {
-  const result = interviewListSchema.safeParse(req);
-
-  if (!result.success) {
-    return res
-      .status(400)
-      .json(new ApiError(400, null, "Validation failed.", result.error.errors));
-  }
-
-  next();
-};
+export const interviewListValidation = createValidator(interviewListSchema);

@@ -6,6 +6,7 @@ import ROLES from "../constants/roles.constant.js";
 import Session from "../modules/admin/settings/models/session.model.js";
 import * as refreshTokenRedisUtil from "../utils/refreshTokenRedis.util.js";
 import { verifyRecruiterPortalExpiry } from "../modules/admin/recruiter-management/services/recruiter-access.service.js";
+import { verifyManagerPortalExpiry } from "../modules/admin/hrmanager-management/services/manager-access.service.js";
 
 export const optionalAuthMiddleware = asyncHandler(async (req, res, next) => {
   let token = null;
@@ -69,6 +70,9 @@ export const optionalAuthMiddleware = asyncHandler(async (req, res, next) => {
 
     if (user.role === ROLES.RECRUITER) {
       await verifyRecruiterPortalExpiry(user._id);
+    }
+    if (user.role === ROLES.MANAGER) {
+      await verifyManagerPortalExpiry(user._id);
     }
 
     req.user = {

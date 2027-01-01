@@ -1,5 +1,5 @@
 import { Interview } from "../models/interview.model.js";
-// import {Status} from "../models/interview.model.js";
+import Candidate from "../../candidate/models/candidate.model.js";
 
 export const create = ({
   applicationId,
@@ -65,7 +65,7 @@ export const findRecruiterInterviews = async (
         select: "candidateId",
         populate: {
           path: "candidateId",
-          select: "firstName lastName",
+          select: "_id email",
         },
       })
       .sort({ scheduledAt: 1 })
@@ -74,6 +74,38 @@ export const findRecruiterInterviews = async (
       .lean(),
     Interview.countDocuments(filter),
   ]);
+
+  const userIds = [
+    ...new Set(
+      interviews
+        .map((item) => item?.applicationId?.candidateId?._id || item?.applicationId?.candidateId)
+        .filter(Boolean)
+        .map(String)
+    ),
+  ];
+
+  if (userIds.length > 0) {
+    const candidates = await Candidate.find({ userId: { $in: userIds } })
+      .select("userId firstName lastName")
+      .lean();
+    const nameByUserId = new Map(
+      candidates.map((c) => [
+        String(c.userId),
+        { firstName: c.firstName || "", lastName: c.lastName || "" },
+      ])
+    );
+
+    for (const item of interviews) {
+      const candidateRef = item?.applicationId?.candidateId;
+      const uid = candidateRef?._id || candidateRef;
+      if (!uid) continue;
+      const profile = nameByUserId.get(String(uid));
+      if (profile && candidateRef && typeof candidateRef === "object") {
+        candidateRef.firstName = profile.firstName;
+        candidateRef.lastName = profile.lastName;
+      }
+    }
+  }
 
   return {
     interviews,
