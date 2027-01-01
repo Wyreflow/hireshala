@@ -11,6 +11,7 @@ export const ACCESS_MODULES = [
   ["content-management", "Content Management"],
   ["career-guidance", "Career Guidance"],
   ["recruiter-account-status", "Recruiter Account Status"],
+  ["admin-created-recruiters", "Admin Created Recruiters"],
   ["internship-posted-list", "Internship Posted List"],
   ["job-posted-list", "Job Posted List"],
   ["under-review", "Under Review"],
@@ -55,8 +56,8 @@ const rolePermission = (module) => ({
 // Reusable access templates used when the administrator creates a sub-admin.
 // The account may still be narrowed by supplying an explicit permissions list.
 const DEFAULT_ROLE_TEMPLATES = {
-  "Operations Admin": ["dashboard", "industry-partners", "content-management", "recruiter-account-status", "internship-posted-list", "job-posted-list", "enroll-internship-program", "student-account-status", "recruiter-account-management"],
-  "Recruiter Admin": ["dashboard", "industry-partners", "recruiter-account-status", "internship-posted-list", "job-posted-list", "recruiter-account-management"],
+  "Operations Admin": ["dashboard", "industry-partners", "content-management", "recruiter-account-status", "admin-created-recruiters", "internship-posted-list", "job-posted-list", "enroll-internship-program", "student-account-status", "recruiter-account-management"],
+  "Recruiter Admin": ["dashboard", "industry-partners", "recruiter-account-status", "admin-created-recruiters", "internship-posted-list", "job-posted-list", "recruiter-account-management"],
   "Candidate Support Admin": ["dashboard", "career-guidance", "enroll-internship-program", "enroll-launchpad-program", "student-account-status"],
   "Finance Admin": ["dashboard", "payment-management"],
   "Program Admin": ["dashboard", "career-guidance", "internship-posted-list", "premium-internship-program", "enroll-internship-program", "corporate-launchpad-program", "enroll-launchpad-program"],

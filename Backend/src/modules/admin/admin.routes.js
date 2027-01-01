@@ -5,6 +5,7 @@ import accessManagementRoutes from "./access-management/index.js";
 import settingsRouter from "./settings/routes/settings.routes.js";
 import profileRouter from "./settings/routes/profile.routes.js";
 import recruiterManagementRoutes from "./recruiter-management/index.js";
+import adminCreatedRecruitersRoutes from "./recruiter-management/routes/admin-created-recruiter.routes.js";
 import enrollmentManagementRoutes from "./enrollment-management/index.js";
 
 import { signupAdminController } from "./controllers/signup.controller.js";
@@ -108,6 +109,12 @@ router.use("/recruiters",
   authMiddleware,
   requireAdminModulePermission("recruiter-account-status"),
   recruiterRoutes
+);
+
+router.use(
+  "/admin-created-recruiters",
+  authMiddleware,
+  adminCreatedRecruitersRoutes
 );
 
 router.use(

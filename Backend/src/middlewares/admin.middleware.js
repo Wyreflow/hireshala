@@ -15,6 +15,7 @@ const MODULE_ALIASES = {
   "access-management": "roles-and-permissions",
   payments: "payment-management",
   recruiters: "recruiter-account-status",
+  "admin-created-recruiters": "admin-created-recruiters",
   "recruiter-management": "recruiter-account-management",
   "content-management": "content-management",
   content: "content-management",
