@@ -36,6 +36,7 @@ export const FRONTEND_TO_BACKEND_MODULE_MAP = {
   manager_control: "manager-management",
   premium_opportunity: "premium-opportunities",
   recruiter_accounts_status: "recruiter-account-status",
+  admin_created_recruiters: "admin-created-recruiters",
   recruiter_plan_management: "recruiter-plan-management",
   recruiter_enquiry: "support-management",
   total_vacancies: "total-vacancies",
