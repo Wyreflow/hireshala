@@ -111,6 +111,7 @@ export default function RecruiterAccountDetails({
   onUpdateCompany,
   onUpdatePlan,
   onDelete,
+  breadcrumbLabel = 'Recruiter Account Status',
 }) {
   const [localConfirmation, setLocalConfirmation] = useState({
     isOpen: false,
@@ -542,7 +543,7 @@ export default function RecruiterAccountDetails({
           onClick={onBack}
           className="hover:text-blue-600 transition-colors font-normal text-slate-500 cursor-pointer"
         >
-          Recruiter Account Status
+          {breadcrumbLabel}
         </button>
         <ChevronRight size={13} className="text-slate-300" />
       </div>
