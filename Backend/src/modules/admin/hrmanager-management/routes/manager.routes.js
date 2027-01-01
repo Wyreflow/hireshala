@@ -5,6 +5,7 @@ import { requireAccessPermission } from "../../../../middlewares/sub-admin-acces
 import { ROLES } from "../../../../constants/roles.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import { detectRbacViolation } from "../../../security/services/accessControlThreatDetection.service.js";
+import { verifyManagerPortalExpiry } from "../services/manager-access.service.js";
 
 import {
   validateCreateManager,
@@ -47,10 +48,15 @@ export const allowAdminOrManager = (req, res, next) => {
 
   if (
     normalizedRole === "admin" ||
-    normalizedRole === "superadmin" ||
-    normalizedRole === ROLES.MANAGER
+    normalizedRole === "superadmin"
   ) {
     return next();
+  }
+
+  if (normalizedRole === ROLES.MANAGER) {
+    return verifyManagerPortalExpiry(req.user.id)
+      .then(() => next())
+      .catch(next);
   }
 
   if (normalizedRole === "subadmin") {

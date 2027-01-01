@@ -144,7 +144,7 @@ generalRouter.get("/",
  *                 platformName: HireShala
  *                 platformTagline: Recruit. Connect. Grow.
  *                 supportEmail: support@hireshala.com
- *                 contactNumber: "+91 98765 43210"
+ *                 contactNumber: "9876543210"
  *                 officialWebsite: www.hireshala.com
  *                 defaultPaginationLimit: 25
  *     responses:

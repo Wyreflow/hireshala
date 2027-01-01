@@ -46,7 +46,14 @@ export const getEmailSettings = async () => {
     let settings = await PlatformSettings.findOne({ key: SETTINGS_KEY });
 
     if (!settings) {
-        settings = await PlatformSettings.create({ key: SETTINGS_KEY });
+        settings = await PlatformSettings.create({
+            key: SETTINGS_KEY,
+            general: {
+                platformName: "HireShala",
+                officialWebsite: "www.hireshala.com",
+                supportEmail: "support@hireshala.com",
+            },
+        });
     }
 
     return {

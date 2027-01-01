@@ -262,7 +262,8 @@ export const addRole = async (payload, actorId) => {
 };
 
 export const editRole = async (id, payload, actorId) => {
-  await ensureRole(id);
+  const targetRole = await ensureRole(id);
+  await assertCanGrantAccess(actorId, targetRole.permissions || []);
   const existing = payload.name && await repository.findRoleByName(payload.name);
   if (existing && existing._id.toString() !== id)
     throw new ApiError(409, "A role with this name already exists");
