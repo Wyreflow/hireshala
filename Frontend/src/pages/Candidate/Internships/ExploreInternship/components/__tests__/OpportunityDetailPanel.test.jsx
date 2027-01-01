@@ -297,7 +297,6 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     [
       `Resp_${longUnbroken}`,
       `Pref_${longUnbroken}`,
-      `Elig_${longUnbroken}`,
       `Benefit_${longUnbroken}`,
       `Bonus_${longUnbroken}`,
       `Extra_${longUnbroken}`,

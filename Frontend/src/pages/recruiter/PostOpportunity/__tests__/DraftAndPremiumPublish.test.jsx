@@ -148,18 +148,23 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
       </MemoryRouter>
     );
 
-    await screen.findByLabelText("About the Role");
+    await screen.findByLabelText("About the Role & Roles and Responsibilities");
     fireEvent.click(screen.getByRole("button", { name: /Publish Job/i }));
 
-    expect(await screen.findByText("About the Role is required.")).toBeInTheDocument();
-    expect(screen.getByText("Roles and Responsibility is required.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("About the Role & Roles and Responsibilities is required.")
+    ).toBeInTheDocument();
     expect(h.createJob).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("About the Role"), {
-      target: { value: "<p>Build product features</p>" },
-    });
-    expect(screen.queryByText("About the Role is required.")).not.toBeInTheDocument();
-    expect(screen.getByText("Roles and Responsibility is required.")).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByLabelText("About the Role & Roles and Responsibilities"),
+      {
+        target: { value: "<p>Build product features</p>" },
+      }
+    );
+    expect(
+      screen.queryByText("About the Role & Roles and Responsibilities is required.")
+    ).not.toBeInTheDocument();
   });
 
   it("shows required errors for empty internship description fields when publishing is attempted", async () => {
@@ -169,18 +174,23 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
       </MemoryRouter>
     );
 
-    await screen.findByLabelText("About the Internship");
+    await screen.findByLabelText("About the Internship & Roles and Responsibilities");
     fireEvent.click(screen.getByRole("button", { name: /Publish Internship/i }));
 
-    expect(await screen.findByText("About the Internship is required.")).toBeInTheDocument();
-    expect(screen.getByText("Roles & Responsibilities is required.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("About the Internship & Roles and Responsibilities is required.")
+    ).toBeInTheDocument();
     expect(h.createInternship).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("About the Internship"), {
-      target: { value: "<p>Learn product development</p>" },
-    });
-    expect(screen.queryByText("About the Internship is required.")).not.toBeInTheDocument();
-    expect(screen.getByText("Roles & Responsibilities is required.")).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByLabelText("About the Internship & Roles and Responsibilities"),
+      {
+        target: { value: "<p>Learn product development</p>" },
+      }
+    );
+    expect(
+      screen.queryByText("About the Internship & Roles and Responsibilities is required.")
+    ).not.toBeInTheDocument();
   });
 
   it("saves a Job draft with all 7 required fields without initiating payment, and restores + updates on Edit", async () => {
@@ -198,18 +208,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
       target: { value: "Senior React Developer" },
     });
-    fireEvent.change(screen.getByLabelText("About the Role"), {
-      target: { value: "<p>Lead frontend architecture</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles and Responsibility"), {
-      target: { value: "<ul><li>Build React apps</li></ul>" },
-    });
-    fireEvent.change(screen.getByLabelText("Required Skills"), {
-      target: { value: "<p>TypeScript</p>" },
-    });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "3+ years React experience" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Role & Roles and Responsibilities"),
+      { target: { value: "<p>Lead frontend architecture</p>" } }
+    );
     fireEvent.click(screen.getByLabelText("Health Insurance"));
     fireEvent.change(screen.getByLabelText("Additional Employee Benefits"), {
       target: { value: "Home office setup stipend" },
@@ -224,9 +226,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     const savedPayload = h.createJob.mock.calls[0][0];
     expect(savedPayload.status).toBe("DRAFT");
     expect(savedPayload.aboutTheRole).toBe("<p>Lead frontend architecture</p>");
-    expect(savedPayload.roleResponsibilities).toEqual(["<ul><li>Build React apps</li></ul>"]);
-    expect(savedPayload.skills).toEqual(["TypeScript"]);
-    expect(savedPayload.eligibility).toEqual(["3+ years React experience"]);
+    expect(savedPayload.roleResponsibilities).toEqual([]);
+    expect(savedPayload.skills).toEqual([]);
+    expect(savedPayload.eligibility).toEqual([]);
     expect(savedPayload.employeeBenefits).toEqual(["healthInsurance"]);
     expect(savedPayload.additionalEmployeeBenefits).toBe("Home office setup stipend");
     expect(savedPayload.additionalInfo).toBe("Remote first team");
@@ -265,13 +267,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByLabelText("About the Role").value).toBe("<p>Lead frontend architecture</p>");
+      expect(
+        screen.getByLabelText("About the Role & Roles and Responsibilities").value
+      ).toBe("<p>Lead frontend architecture</p>");
     });
-    expect(screen.getByLabelText("Roles and Responsibility").value).toBe("<ul><li>Build React apps</li></ul>");
-    expect(screen.getByLabelText("Required Skills").value).toBe(
-      "<ul><li>TypeScript</li></ul>",
-    );
-    expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("3+ years React experience");
     expect(screen.getByLabelText("Health Insurance").checked).toBe(true);
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe("Home office setup stipend");
     expect(screen.getByLabelText("Additional Information").value).toBe("Remote first team");
@@ -303,18 +302,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
       target: { value: "Product Design Intern" },
     });
-    fireEvent.change(screen.getByLabelText("About the Internship"), {
-      target: { value: "<p>Design user flows</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles & Responsibilities"), {
-      target: { value: "<ul><li>Create Figma prototypes</li></ul>" },
-    });
-    fireEvent.change(screen.getByLabelText("Required Skills"), {
-      target: { value: "<p>Figma</p>" },
-    });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "Design students" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Internship & Roles and Responsibilities"),
+      { target: { value: "<p>Design user flows</p>" } }
+    );
     fireEvent.click(screen.getByLabelText("Mentorship"));
     fireEvent.change(screen.getByLabelText("Additional Employee Benefits"), {
       target: { value: "Design software license" },
@@ -329,9 +320,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     const savedPayload = h.createInternship.mock.calls[0][0];
     expect(savedPayload.status).toBe("DRAFT");
     expect(savedPayload.aboutRole).toBe("<p>Design user flows</p>");
-    expect(savedPayload.rolesAndResponsibilities).toBe("<ul><li>Create Figma prototypes</li></ul>");
-    expect(savedPayload.skills).toEqual(["Figma"]);
-    expect(savedPayload.eligibility).toBe("Design students");
+    expect(savedPayload.rolesAndResponsibilities).toBe("");
+    expect(savedPayload.skills).toEqual([]);
+    expect(savedPayload.eligibility).toBe("");
     expect(savedPayload.perks).toEqual(["Mentorship"]);
     expect(savedPayload.additionalPerks).toBe("Design software license");
     expect(savedPayload.additionalInfo).toBe("Portfolio link required");
@@ -369,15 +360,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByLabelText("About the Internship").value).toBe("<p>Design user flows</p>");
+      expect(
+        screen.getByLabelText("About the Internship & Roles and Responsibilities").value
+      ).toBe("<p>Design user flows</p>");
     });
-    expect(screen.getByLabelText("Roles & Responsibilities").value).toBe(
-      "<ul><li>Create Figma prototypes</li></ul>"
-    );
-    expect(screen.getByLabelText("Required Skills").value).toBe(
-      "<ul><li>Figma</li></ul>",
-    );
-    expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("Design students");
     expect(screen.getByLabelText("Mentorship").checked).toBe(true);
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe(
       "Design software license"
@@ -459,18 +445,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Minimum CTC/i), {
       target: { value: "800000" },
     });
-    fireEvent.change(screen.getByLabelText("About the Role"), {
-      target: { value: "<p>Core backend APIs</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles and Responsibility"), {
-      target: { value: "<p>Scale services</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Required Skills"), {
-      target: { value: "<p>Node.js</p>" },
-    });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "B.Tech CS" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Role & Roles and Responsibilities"),
+      { target: { value: "<p>Core backend APIs, Scale services, Node.js</p>" } }
+    );
     fireEvent.click(screen.getByLabelText(/I confirm that the information is accurate/i));
 
     fireEvent.click(screen.getByRole("button", { name: /Publish Job/i }));
@@ -605,18 +583,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Minimum Stipend/i), {
       target: { value: "15000" },
     });
-    fireEvent.change(screen.getByLabelText("About the Internship"), {
-      target: { value: "<p>Build React features</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles & Responsibilities"), {
-      target: { value: "<p>Ship UI components</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Required Skills"), {
-      target: { value: "<p>React</p>" },
-    });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "B.Tech students" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Internship & Roles and Responsibilities"),
+      { target: { value: "<p>Build React features, Ship UI components, React</p>" } }
+    );
     fireEvent.click(screen.getByLabelText(/I confirm that the information is accurate/i));
 
     fireEvent.click(screen.getByRole("button", { name: /Publish Internship/i }));

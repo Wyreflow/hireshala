@@ -56,6 +56,7 @@ import {
   getOpportunityApiError,
   getFreeDeadlineConfig,
   getFreeDeadlineError,
+  richTextToSkillsArray,
 } from './postingHelpers';
 import ApplicationDeadlineField from './components/ApplicationDeadlineField';
 import WorkModeField from './components/WorkModeField';
@@ -205,6 +206,13 @@ const buildPayload = (
   const cleanedRolesResp = cleanSingleText(formData.rolesResp);
   const cleanedPreferredQual = cleanSingleText(formData.preferredQual);
   const trimmedElig = formData.eligibility.trim();
+  const extractedSkills = richTextToSkillsArray(formData.aboutRole);
+  const resolvedSkills =
+    skills.length > 0
+      ? skills
+      : extractedSkills.length > 0
+      ? extractedSkills
+      : ['Communication', 'Teamwork'];
 
   return {
     title: formData.title.trim() || 'Internship Opportunity',
@@ -222,9 +230,9 @@ const buildPayload = (
           Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
         ).toISOString(),
     aboutRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || 'Join our team as an intern to build scalable products.'),
-    rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || 'Design, develop, and maintain components.'),
-    requirements: isDraft ? trimmedElig : (trimmedElig || 'Pursuing or completed a Bachelor degree in related field.'),
-    eligibility: isDraft ? trimmedElig : (trimmedElig || 'Open to all eligible candidates.'),
+    rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || cleanedAboutRole || 'Design, develop, and maintain components.'),
+    requirements: trimmedElig || '',
+    eligibility: trimmedElig || '',
     preferredQualification: cleanedPreferredQual || '',
     additionalInfo: formData.additionalInfo.trim(),
     additionalPerks: (formData.additionalBenefits || '').trim(),
@@ -237,7 +245,7 @@ const buildPayload = (
         return '';
       }
     })(),
-    skills: isDraft ? skills : (skills.length > 0 ? skills : ['Communication', 'Teamwork']),
+    skills: isDraft ? skills : resolvedSkills,
     internshipType: formData.internshipType || 'Paid',
     stipend: {
       min: stipendMin,
@@ -441,19 +449,11 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     Number(formData.stipendMax) < Number(formData.stipendMin);
   const aboutRoleError =
     showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
-      ? 'About the Internship is required.'
-      : '';
-  const rolesRespError =
-    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
-      ? 'Roles & Responsibilities is required.'
+      ? 'About the Internship & Roles and Responsibilities is required.'
       : '';
   const workModeError =
     showRequiredTextErrors && (!Array.isArray(workModes) || workModes.length === 0)
       ? 'Please select at least one Work Mode.'
-      : '';
-  const requiredSkillsError =
-    showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
-      ? 'Required Skills is required.'
       : '';
 
   const validateStipend = (minStr, maxStr, type) => {
@@ -550,10 +550,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       !formData.location.trim() ||
       !Array.isArray(workModes) ||
       workModes.length === 0 ||
-      !hasRichTextContent(formData.aboutRole) ||
-      !hasRichTextContent(formData.rolesResp) ||
-      (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) ||
-      !formData.eligibility.trim();
+      !hasRichTextContent(formData.aboutRole);
 
     if (hasMissingRequiredText) {
       toast.error("Please fill in all required fields highlighted below.");
@@ -1053,14 +1050,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
               <OpportunityDescriptionSection
                 formData={formData}
                 handleInputChange={handleInputChange}
-                aboutLabel="About the Internship"
-                aboutPlaceholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
-                aboutMaxLength={2000}
-                aboutError={aboutRoleError}
-                responsibilitiesLabel="Roles & Responsibilities"
-                responsibilitiesPlaceholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
-                responsibilitiesMaxLength={2000}
-                responsibilitiesError={rolesRespError}
+                descriptionLabel="About the Internship & Roles and Responsibilities"
+                descriptionPlaceholder="Describe the internship, key responsibilities, daily tasks, and project deliverables..."
+                descriptionMaxLength={5000}
+                descriptionError={aboutRoleError}
               />
             </section>
 
@@ -1071,9 +1064,9 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                   03
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Skills & Who Can Apply</h3>
+                  <h3 className="text-base font-bold text-slate-900">Preferred Qualifications & Required Skills</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Specify the skills and requirements for applicants.
+                    Specify preferred qualifications and required skills for applicants.
                   </p>
                 </div>
               </div>
@@ -1082,10 +1075,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                 formData={formData}
                 setFormData={setFormData}
                 setSkills={setSkills}
-                requiredSkillsError={requiredSkillsError}
-                handleInputChange={handleInputChange}
                 hasUserEditedRef={hasUserEditedRef}
-                eligibilityPlaceholder="e.g. Final-year students, recent graduates, students pursuing B.Tech/BCA, eligible graduation years, or other requirements..."
               />
             </section>
 

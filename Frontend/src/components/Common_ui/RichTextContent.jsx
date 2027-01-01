@@ -33,18 +33,26 @@ export function OpportunityDetailSections({ details, ...rest }) {
     responsibilities,
     skills,
     preferredQualifications,
-    whoCanApply,
     perks,
     additionalInfo,
   } = details || rest;
+  const hasDistinctResponsibilities =
+    Boolean(responsibilities) &&
+    (!Array.isArray(responsibilities) || responsibilities.length > 0) &&
+    String(Array.isArray(responsibilities) ? responsibilities.join('') : responsibilities).trim() !==
+      String(about || '').trim();
   const sections = [
     { title: aboutTitle, content: about, wrapperClass: 'space-y-1 pt-1' },
-    {
-      title: responsibilitiesTitle,
-      content: responsibilities,
-      asList: true,
-      wrapperClass: 'space-y-1.5',
-    },
+    ...(hasDistinctResponsibilities
+      ? [
+          {
+            title: responsibilitiesTitle,
+            content: responsibilities,
+            asList: true,
+            wrapperClass: 'space-y-1.5',
+          },
+        ]
+      : []),
     {
       title: 'Required Skills',
       content: skills,
@@ -52,11 +60,14 @@ export function OpportunityDetailSections({ details, ...rest }) {
       wrapperClass: 'space-y-1',
     },
     {
-      title: 'Preferred Qualifications',
-      content: preferredQualifications,
+      title: 'Preferred Qualifications & Required Skills',
+      content:
+        preferredQualifications &&
+        (!Array.isArray(preferredQualifications) || preferredQualifications.length > 0)
+          ? preferredQualifications
+          : skills,
       wrapperClass: 'space-y-1',
     },
-    { title: 'Who Can Apply?', content: whoCanApply, wrapperClass: 'space-y-1' },
     { title: 'Perks and Benefits', content: perks, wrapperClass: 'space-y-1' },
     { title: 'Additional Information', content: additionalInfo, wrapperClass: 'space-y-1' },
   ];

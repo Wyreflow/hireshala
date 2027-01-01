@@ -55,6 +55,7 @@ import {
   getOpportunityApiError,
   getFreeDeadlineConfig,
   getFreeDeadlineError,
+  richTextToSkillsArray,
 } from "./postingHelpers";
 import ApplicationDeadlineField from "./components/ApplicationDeadlineField";
 import WorkModeField from "./components/WorkModeField";
@@ -365,11 +366,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     Number(formData.ctcMax) <= Number(formData.ctcMin);
   const aboutRoleError =
     showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
-      ? "About the Role is required."
-      : "";
-  const rolesRespError =
-    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
-      ? "Roles and Responsibility is required."
+      ? "About the Role & Roles and Responsibilities is required."
       : "";
   const selectedWorkModes = Array.isArray(formData.workModes)
     ? formData.workModes
@@ -377,10 +374,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const workModeError =
     showRequiredTextErrors && selectedWorkModes.length === 0
       ? "Please select at least one Work Mode."
-      : "";
-  const requiredSkillsError =
-    showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
-      ? "Required Skills is required."
       : "";
 
   // Input Handlers
@@ -465,6 +458,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const cleanedReq = cleanSingleText(formData.requirements || formData.eligibility);
     const cleanedPref = cleanSingleText(formData.preferredQual);
     const cleanedElig = cleanSingleText(formData.eligibility);
+    const extractedSkills = richTextToSkillsArray(formData.aboutRole);
+    const resolvedSkills = skills.length
+      ? skills
+      : (extractedSkills.length ? extractedSkills : ["React.js", "Node.js"]);
 
     const payload = {
       title: formData.jobTitle.trim(),
@@ -477,16 +474,12 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       aboutTheRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || "Job description"),
       roleResponsibilities: isDraft
         ? (cleanedRolesResp ? [cleanedRolesResp] : [])
-        : cleanArrayText(formData.rolesResp, "Role responsibilities"),
-      requirements: isDraft
-        ? (cleanedReq ? [cleanedReq] : [])
-        : cleanArrayText(formData.requirements || formData.eligibility, "Role requirements"),
+        : cleanArrayText(formData.rolesResp || formData.aboutRole, "Role responsibilities"),
+      requirements: cleanedReq ? [cleanedReq] : [],
       preferredQualifications: cleanedPref ? [cleanedPref] : [],
       preferredQualification: cleanedPref ? [cleanedPref] : [],
-      eligibility: isDraft
-        ? (cleanedElig ? [cleanedElig] : [])
-        : cleanArrayText(formData.eligibility, "Eligibility criteria"),
-      skills: isDraft ? skills : (skills.length ? skills : ["React.js", "Node.js"]),
+      eligibility: cleanedElig ? [cleanedElig] : [],
+      skills: isDraft ? skills : resolvedSkills,
       employeeBenefits: activeBenefits,
       additionalEmployeeBenefits: cleanSingleText(formData.additionalBenefits),
       hiringHighlights: hiringHighlights,
@@ -557,10 +550,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       !formData.jobTitle.trim() ||
       !formData.location.trim() ||
       selectedWorkModes.length === 0 ||
-      !hasRichTextContent(formData.aboutRole) ||
-      !hasRichTextContent(formData.rolesResp) ||
-      (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) ||
-      !formData.eligibility.trim();
+      !hasRichTextContent(formData.aboutRole);
 
     if (hasMissingRequiredText) {
       toast.error("Please fill in all required fields highlighted below.");
@@ -1082,14 +1072,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               <OpportunityDescriptionSection
                 formData={formData}
                 handleInputChange={handleInputChange}
-                aboutLabel="About the Role"
-                aboutPlaceholder="Describe the job role, the team, project scope, and company vision..."
-                aboutMaxLength={4000}
-                aboutError={aboutRoleError}
-                responsibilitiesLabel="Roles and Responsibility"
-                responsibilitiesPlaceholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
-                responsibilitiesMaxLength={4000}
-                responsibilitiesError={rolesRespError}
+                descriptionLabel="About the Role & Roles and Responsibilities"
+                descriptionPlaceholder="Describe the job role, key responsibilities, daily tasks, and core deliverables..."
+                descriptionMaxLength={8000}
+                descriptionError={aboutRoleError}
               />
             </section>
 
@@ -1100,9 +1086,9 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                   03
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Skills & Who Can Apply</h3>
+                  <h3 className="text-base font-bold text-slate-900">Preferred Qualifications & Required Skills</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Specify the skills and requirements for applicants.
+                    Specify preferred qualifications and required skills for applicants.
                   </p>
                 </div>
               </div>
@@ -1111,10 +1097,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                 formData={formData}
                 setFormData={setFormData}
                 setSkills={setSkills}
-                requiredSkillsError={requiredSkillsError}
-                handleInputChange={handleInputChange}
                 hasUserEditedRef={hasUserEditedRef}
-                eligibilityPlaceholder="Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."
               />
             </section>
 

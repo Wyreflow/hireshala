@@ -44,8 +44,13 @@ export default function DescriptionSection({
   description,
   responsibilities,
   qualifications,
-  eligibility,
 }) {
+  const hasDistinctResponsibilities =
+    Boolean(responsibilities) &&
+    (Array.isArray(responsibilities) ? responsibilities.length > 0 : true) &&
+    String(Array.isArray(responsibilities) ? responsibilities.join("") : responsibilities).trim() !==
+      String(description || "").trim();
+
   return (
     <div className="mt-10 space-y-8 text-slate-700 leading-relaxed text-[15px] min-w-0 wrap-anywhere">
 
@@ -59,26 +64,18 @@ export default function DescriptionSection({
       )}
 
       {/* Responsibilities */}
-      {responsibilities && (Array.isArray(responsibilities) ? responsibilities.length > 0 : Boolean(responsibilities)) && (
+      {hasDistinctResponsibilities && (
         <div className="flex flex-col gap-3 min-w-0">
           <h2 className="text-lg font-bold text-[#0D1B3E]">Role Responsibilities</h2>
           {renderHtmlOrList(responsibilities)}
         </div>
       )}
 
-      {/* Qualifications */}
+      {/* Qualifications & Required Skills */}
       {qualifications && (Array.isArray(qualifications) ? qualifications.length > 0 : Boolean(qualifications)) && (
         <div className="flex flex-col gap-3 min-w-0">
-          <h2 className="text-lg font-bold text-[#0D1B3E]">Preferred Qualifications</h2>
+          <h2 className="text-lg font-bold text-[#0D1B3E]">Preferred Qualifications &amp; Required Skills</h2>
           {renderHtmlOrList(qualifications)}
-        </div>
-      )}
-
-      {/* Who Can Apply */}
-      {eligibility && (Array.isArray(eligibility) ? eligibility.length > 0 : Boolean(eligibility)) && (
-        <div className="flex flex-col gap-3 min-w-0">
-          <h2 className="text-lg font-bold text-[#0D1B3E]">Who Can Apply</h2>
-          {renderHtmlOrList(eligibility)}
         </div>
       )}
     </div>

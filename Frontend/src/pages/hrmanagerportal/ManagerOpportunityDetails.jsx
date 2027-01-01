@@ -143,11 +143,9 @@ export default function ManagerOpportunityDetails() {
   const responsibilities = formatArrayText(
     opportunity.roleResponsibilities || opportunity.rolesAndResponsibilities
   );
-  const requirements = formatArrayText(opportunity.requirements);
   const qualifications = formatArrayText(
     opportunity.preferredQualifications || opportunity.preferredQualification
   );
-  const eligibility = formatArrayText(opportunity.eligibility);
   const benefits = formatArrayText(opportunity.employeeBenefits || opportunity.perks);
   const skills = Array.isArray(opportunity.skills) ? opportunity.skills.filter(Boolean) : [];
   const compensation = formatPackageStr(
@@ -275,9 +273,7 @@ export default function ManagerOpportunityDetails() {
         )}
 
         {renderBulletSection('Responsibilities', responsibilities)}
-        {renderBulletSection('Requirements', requirements)}
-        {renderBulletSection('Preferred Qualifications', qualifications)}
-        {renderBulletSection('Eligibility', eligibility)}
+        {renderBulletSection('Preferred Qualifications & Required Skills', qualifications.length > 0 ? qualifications : skills)}
         {renderBulletSection(isInternship ? 'Perks & Benefits' : 'Employee Benefits', benefits)}
       </article>
     </div>

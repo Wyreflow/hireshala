@@ -57,9 +57,7 @@ const JobSummary = ({
   estimatedPay = "",
   employmentType = "",
   keyResponsibilities = [],
-  requirements = [],
   preferredQualifications = [],
-  eligibility = [],
   additionalInfo = "",
   employeeBenefits = [],
   additionalEmployeeBenefits = "",
@@ -130,23 +128,6 @@ const JobSummary = ({
   const displaySkills =
     requiredSkills && requiredSkills.length > 0 ? requiredSkills : [];
 
-  // Requirements & Eligibility list/text
-  const hasRequirements = requirements && requirements.length > 0;
-  const hasEligibility = eligibility && eligibility.length > 0;
-  const seenRequirements = new Set();
-  const combinedReqEligibility = [
-    ...(hasRequirements ? requirements : []),
-    ...(hasEligibility ? eligibility : []),
-  ].filter((item) => {
-    const key =
-      typeof item === "string"
-        ? item.trim().replace(/\s+/g, " ").toLowerCase()
-        : item;
-    if (seenRequirements.has(key)) return false;
-    seenRequirements.add(key);
-    return true;
-  });
-
   const emptyFieldText = "Not specified by company.";
 
   return (
@@ -172,26 +153,35 @@ const JobSummary = ({
           </div>
         </div>
 
-        {/* 2. Roles and Responsibilities */}
-        <div className="space-y-2 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">
-            {isIntern ? "Roles & Responsibilities" : "Roles and Responsibility"}
-          </h3>
-          {responsibilitiesAreRichText ? (
-            <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {renderFormattedText(responsibilitiesContent)}
-            </div>
-          ) : (
-            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-              {displayResponsibilities.map((resp, idx) => (
-                <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                  <span className="text-slate-800 select-none shrink-0">•</span>
-                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {/* 2. Roles and Responsibilities (only when distinct from About) */}
+        {String(Array.isArray(responsibilitiesContent) ? responsibilitiesContent.join(" ") : responsibilitiesContent || "")
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim() !==
+          String(aboutRole || "")
+            .replace(/<[^>]*>/g, " ")
+            .replace(/\s+/g, " ")
+            .trim() && (
+          <div className="space-y-2 min-w-0">
+            <h3 className="text-sm font-bold text-slate-900">
+              {isIntern ? "Roles & Responsibilities" : "Roles and Responsibility"}
+            </h3>
+            {responsibilitiesAreRichText ? (
+              <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+                {renderFormattedText(responsibilitiesContent)}
+              </div>
+            ) : (
+              <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
+                {displayResponsibilities.map((resp, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                    <span className="text-slate-800 select-none shrink-0">•</span>
+                    <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {/* 3. Required Skills */}
         <div className="space-y-2 min-w-0">
@@ -212,35 +202,14 @@ const JobSummary = ({
           )}
         </div>
 
-        {/* 4. Requirements & Eligibility */}
+        {/* 5. Preferred Qualifications & Required Skills */}
         <div className="space-y-2 min-w-0">
           <h3 className="text-sm font-bold text-slate-900">
-            Requirements &amp; Who Can Apply
+            Preferred Qualifications &amp; Required Skills
           </h3>
-          {combinedReqEligibility.length > 0 ? (
+          {(preferredQualifications && preferredQualifications.length > 0 ? preferredQualifications : displaySkills).length > 0 ? (
             <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-              {combinedReqEligibility.map((req, idx) => (
-                <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                  <span className="text-slate-800 select-none shrink-0">•</span>
-                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(req)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-              {emptyFieldText}
-            </p>
-          )}
-        </div>
-
-        {/* 5. Preferred Qualifications */}
-        <div className="space-y-2 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">
-            Preferred Qualifications
-          </h3>
-          {preferredQualifications && preferredQualifications.length > 0 ? (
-            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-              {preferredQualifications.map((pref, idx) => (
+              {(preferredQualifications && preferredQualifications.length > 0 ? preferredQualifications : displaySkills).map((pref, idx) => (
                 <li key={idx} className="flex items-start gap-2.5 min-w-0">
                   <span className="text-slate-800 select-none shrink-0">•</span>
                   <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(pref)}</span>
