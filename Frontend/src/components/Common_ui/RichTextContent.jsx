@@ -1,5 +1,10 @@
 import { sanitizeHtml } from '../../utils/helper/sanitizeHtml';
-import { HTML_TAG_RE, splitPlainList } from './richTextUtils';
+import {
+  HTML_TAG_RE,
+  hasDistinctResponsibilitiesContent,
+  resolvePreferredOrSkills,
+  splitPlainList,
+} from './richTextUtils';
 
 const RICH_HTML_CLASSES =
   'text-xs text-slate-600 leading-relaxed font-normal min-w-0 max-w-full wrap-anywhere ' +
@@ -36,11 +41,13 @@ export function OpportunityDetailSections({ details, ...rest }) {
     perks,
     additionalInfo,
   } = details || rest;
-  const hasDistinctResponsibilities =
-    Boolean(responsibilities) &&
-    (!Array.isArray(responsibilities) || responsibilities.length > 0) &&
-    String(Array.isArray(responsibilities) ? responsibilities.join('') : responsibilities).trim() !==
-      String(about || '').trim();
+  const hasDistinctResponsibilities = hasDistinctResponsibilitiesContent(
+    responsibilities,
+    about,
+  );
+  const hasPreferred =
+    Boolean(preferredQualifications) &&
+    (!Array.isArray(preferredQualifications) || preferredQualifications.length > 0);
   const sections = [
     { title: aboutTitle, content: about, wrapperClass: 'space-y-1 pt-1' },
     ...(hasDistinctResponsibilities
@@ -53,19 +60,19 @@ export function OpportunityDetailSections({ details, ...rest }) {
           },
         ]
       : []),
-    {
-      title: 'Required Skills',
-      content: skills,
-      plainOnly: true,
-      wrapperClass: 'space-y-1',
-    },
+    ...(hasPreferred && skills
+      ? [
+          {
+            title: 'Required Skills',
+            content: skills,
+            plainOnly: true,
+            wrapperClass: 'space-y-1',
+          },
+        ]
+      : []),
     {
       title: 'Preferred Qualifications & Required Skills',
-      content:
-        preferredQualifications &&
-        (!Array.isArray(preferredQualifications) || preferredQualifications.length > 0)
-          ? preferredQualifications
-          : skills,
+      content: resolvePreferredOrSkills(preferredQualifications, skills),
       wrapperClass: 'space-y-1',
     },
     { title: 'Perks and Benefits', content: perks, wrapperClass: 'space-y-1' },

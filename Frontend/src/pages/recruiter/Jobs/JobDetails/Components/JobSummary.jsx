@@ -1,5 +1,6 @@
 import { formatPrettyDate } from "../../../../../utils/helper/detailsDataHelper";
 import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
+import { hasDistinctResponsibilitiesContent } from "../../../../../components/Common_ui/richTextUtils";
 
 const renderFormattedText = (content) => {
   if (!content) return null;
@@ -154,14 +155,7 @@ const JobSummary = ({
         </div>
 
         {/* 2. Roles and Responsibilities (only when distinct from About) */}
-        {String(Array.isArray(responsibilitiesContent) ? responsibilitiesContent.join(" ") : responsibilitiesContent || "")
-          .replace(/<[^>]*>/g, " ")
-          .replace(/\s+/g, " ")
-          .trim() !==
-          String(aboutRole || "")
-            .replace(/<[^>]*>/g, " ")
-            .replace(/\s+/g, " ")
-            .trim() && (
+        {hasDistinctResponsibilitiesContent(responsibilitiesContent, aboutRole) && (
           <div className="space-y-2 min-w-0">
             <h3 className="text-sm font-bold text-slate-900">
               {isIntern ? "Roles & Responsibilities" : "Roles and Responsibility"}

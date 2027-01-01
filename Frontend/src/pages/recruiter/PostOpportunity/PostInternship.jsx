@@ -56,7 +56,7 @@ import {
   getOpportunityApiError,
   getFreeDeadlineConfig,
   getFreeDeadlineError,
-  richTextToSkillsArray,
+  resolvePostingSkills,
 } from './postingHelpers';
 import ApplicationDeadlineField from './components/ApplicationDeadlineField';
 import WorkModeField from './components/WorkModeField';
@@ -206,13 +206,7 @@ const buildPayload = (
   const cleanedRolesResp = cleanSingleText(formData.rolesResp);
   const cleanedPreferredQual = cleanSingleText(formData.preferredQual);
   const trimmedElig = formData.eligibility.trim();
-  const extractedSkills = richTextToSkillsArray(formData.aboutRole);
-  const resolvedSkills =
-    skills.length > 0
-      ? skills
-      : extractedSkills.length > 0
-      ? extractedSkills
-      : ['Communication', 'Teamwork'];
+  const resolvedSkills = resolvePostingSkills(skills, formData, ['Communication', 'Teamwork']);
 
   return {
     title: formData.title.trim() || 'Internship Opportunity',
@@ -230,7 +224,7 @@ const buildPayload = (
           Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
         ).toISOString(),
     aboutRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || 'Join our team as an intern to build scalable products.'),
-    rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || cleanedAboutRole || 'Design, develop, and maintain components.'),
+    rolesAndResponsibilities: cleanedRolesResp || '',
     requirements: trimmedElig || '',
     eligibility: trimmedElig || '',
     preferredQualification: cleanedPreferredQual || '',
@@ -1058,26 +1052,12 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
             </section>
 
             {/* ================= SECTION 03: SKILLS & ELIGIBILITY ================= */}
-            <section>
-              <div className="flex items-start gap-3 pb-4 mb-6 border-b border-slate-100">
-                <span className="w-8 h-8 rounded-lg bg-[#EFF4FF] text-[#155EEF] font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs">
-                  03
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Preferred Qualifications & Required Skills</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Specify preferred qualifications and required skills for applicants.
-                  </p>
-                </div>
-              </div>
-
-              <SkillsEligibilitySection
-                formData={formData}
-                setFormData={setFormData}
-                setSkills={setSkills}
-                hasUserEditedRef={hasUserEditedRef}
-              />
-            </section>
+            <SkillsEligibilitySection
+              formData={formData}
+              setFormData={setFormData}
+              setSkills={setSkills}
+              hasUserEditedRef={hasUserEditedRef}
+            />
 
             {/* ================= SECTION 04: PERKS & BENEFITS ================= */}
             <section>

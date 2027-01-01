@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
+import { hasDistinctResponsibilitiesContent } from "../../../../../components/Common_ui/richTextUtils";
 import {
   BadgeCheck,
   MapPin,
@@ -727,9 +728,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
         {/* ================= ROLE RESPONSIBILITIES ================= */}
         {
-          responsibilities.length > 0 &&
-          responsibilities.join(" ").replace(/\s+/g, " ").trim() !==
-            String(aboutText || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() && (
+          hasDistinctResponsibilitiesContent(responsibilities, aboutText) && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
                 <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">

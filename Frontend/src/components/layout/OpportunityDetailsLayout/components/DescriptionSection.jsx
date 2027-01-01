@@ -3,6 +3,7 @@
 
 
 import { sanitizeHtml } from "../../../../utils/helper/sanitizeHtml";
+import { hasDistinctResponsibilitiesContent } from "../../../Common_ui/richTextUtils";
 
 const renderHtmlOrList = (content) => {
   if (!content) return null;
@@ -45,11 +46,10 @@ export default function DescriptionSection({
   responsibilities,
   qualifications,
 }) {
-  const hasDistinctResponsibilities =
-    Boolean(responsibilities) &&
-    (Array.isArray(responsibilities) ? responsibilities.length > 0 : true) &&
-    String(Array.isArray(responsibilities) ? responsibilities.join("") : responsibilities).trim() !==
-      String(description || "").trim();
+  const hasDistinctResponsibilities = hasDistinctResponsibilitiesContent(
+    responsibilities,
+    description
+  );
 
   return (
     <div className="mt-10 space-y-8 text-slate-700 leading-relaxed text-[15px] min-w-0 wrap-anywhere">

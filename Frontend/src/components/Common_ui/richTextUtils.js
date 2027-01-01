@@ -26,3 +26,31 @@ export function normalizeResponsibilities(responsibilities, fallbackItems = []) 
     .flatMap((item) => (typeof item === 'string' ? splitPlainList(item) : [item]))
     .filter(Boolean);
 }
+
+const stripTagsAndWhitespace = (value) =>
+  String(value || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Returns true when responsibilities contain non-empty content that differs
+ * from the main about/description text, avoiding duplicate section rendering.
+ */
+export function hasDistinctResponsibilitiesContent(responsibilities, aboutText) {
+  const rawResp = Array.isArray(responsibilities)
+    ? responsibilities.join(' ')
+    : responsibilities;
+  const plainResp = stripTagsAndWhitespace(rawResp);
+  if (!plainResp) return false;
+  return plainResp !== stripTagsAndWhitespace(aboutText);
+}
+
+/**
+ * Returns preferred items when non-empty, otherwise falls back to skills.
+ */
+export function resolvePreferredOrSkills(preferred, skills = []) {
+  const hasPreferred =
+    Boolean(preferred) && (!Array.isArray(preferred) || preferred.length > 0);
+  return hasPreferred ? preferred : skills;
+}

@@ -28,18 +28,32 @@ export default function SkillsEligibilitySection({
   };
 
   return (
-    <div className="space-y-5">
-      <div>
-        <Suspense fallback={richTextFallback}>
-          <RichTextArea
-            label="Preferred Qualifications & Required Skills"
-            value={formData.preferredQual || formData.requiredSkills}
-            onChange={updatePreferredAndSkills}
-            placeholder="List preferred degrees, certifications, experience, and required technical or soft skills..."
-            maxLength={4000}
-          />
-        </Suspense>
+    <section>
+      <div className="flex items-start gap-3 pb-4 mb-6 border-b border-slate-100">
+        <span className="w-8 h-8 rounded-lg bg-[#EFF4FF] text-[#155EEF] font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs">
+          03
+        </span>
+        <div>
+          <h3 className="text-base font-bold text-slate-900">Preferred Qualifications &amp; Required Skills</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Specify preferred qualifications and required skills for applicants.
+          </p>
+        </div>
       </div>
-    </div>
+
+      <div className="space-y-5">
+        <div>
+          <Suspense fallback={richTextFallback}>
+            <RichTextArea
+              label="Preferred Qualifications & Required Skills"
+              value={formData.preferredQual || formData.requiredSkills}
+              onChange={updatePreferredAndSkills}
+              placeholder="List preferred degrees, certifications, experience, and required technical or soft skills..."
+              maxLength={4000}
+            />
+          </Suspense>
+        </div>
+      </div>
+    </section>
   );
 }

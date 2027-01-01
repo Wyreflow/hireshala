@@ -2,6 +2,7 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CompanyLogo from '../../../../features/internships/components/CompanyLogo';
 import { formatPackageStr, cleanText, formatArrayText } from '../../../../utils/helper/detailsDataHelper';
+import { hasDistinctResponsibilitiesContent } from '../../../../components/Common_ui/richTextUtils';
 
 const ConfirmManagedHiringModal = lazy(() =>
   import('../../../../components/Common_ui/Modal/ConfirmManagedHiringModal'),
@@ -962,9 +963,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
             </div>}
 
             {/* Responsibilities (only when distinct from About) */}
-            {responsibilities.length > 0 &&
-              responsibilities.join(" ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() !==
-                String(aboutRole || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() && (
+            {hasDistinctResponsibilitiesContent(responsibilities, aboutRole) && (
             <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
