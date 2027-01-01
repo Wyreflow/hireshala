@@ -85,10 +85,25 @@ export async function exportContactUsEnquiries() {
   }
 }
 
+/**
+ * Permanently delete a resolved Contact Us enquiry
+ * @param {string} ticketId
+ */
+export async function deleteContactUsEnquiry(ticketId) {
+  try {
+    const response = await API.delete(`${BASE_URL}/${encodeURIComponent(ticketId)}`);
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error(`Failed to delete contact us enquiry ${ticketId}:`, err);
+    return ApiResponseMessage.err(err);
+  }
+}
+
 export default {
   getContactUsEnquiryStats,
   getContactUsEnquiries,
   getContactUsEnquiryById,
   updateContactUsEnquiryStatus,
+  deleteContactUsEnquiry,
   exportContactUsEnquiries,
 };

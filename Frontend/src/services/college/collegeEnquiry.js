@@ -93,3 +93,13 @@ export const updateCollegeEnquiry = async (id, payload) => {
   }
 };
 
+export const deleteCollegeEnquiry = async (id) => {
+  try {
+    const response = await API.delete(`/college-enquiries/${encodeURIComponent(id)}`);
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting college enquiry:", error);
+    throw error;
+  }
+};
+

@@ -25,11 +25,14 @@ export default function EnquiryModule({
   exportFilename = 'enquiries',
   searchPlaceholder = 'Search by name, ID, email or mobile...',
   onStatusChange,
+  onDeleteEnquiry,
 }) {
   const [enquiries, setEnquiries] = useState(initialData);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusValue, setStatusValue] = useState('All');
   const [pendingStatusChange, setPendingStatusChange] = useState(null);
+  const [pendingDeleteEnquiry, setPendingDeleteEnquiry] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -224,6 +227,24 @@ export default function EnquiryModule({
     setPendingStatusChange(null);
   };
 
+  const handleConfirmDelete = async () => {
+    if (!pendingDeleteEnquiry || !onDeleteEnquiry) return;
+    setIsDeleting(true);
+    try {
+      await onDeleteEnquiry(pendingDeleteEnquiry);
+      setEnquiries((prev) => prev.filter((item) => item.id !== pendingDeleteEnquiry.id));
+      if (selectedEnquiry?.id === pendingDeleteEnquiry.id) {
+        setSelectedEnquiry(null);
+        closeRouteId();
+      }
+      setPendingDeleteEnquiry(null);
+    } catch {
+      // Caller handles error toast
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {/* Header (Title & Subtitle) */}
@@ -273,6 +294,9 @@ export default function EnquiryModule({
             setSelectedEnquiry(item);
             openRouteId(item?.id || item?.uniqueId);
           }}
+          onDeleteEnquiry={
+            onDeleteEnquiry ? (item) => setPendingDeleteEnquiry(item) : undefined
+          }
           sortConfig={sortConfig}
           onSort={handleSort}
         />
@@ -318,6 +342,20 @@ export default function EnquiryModule({
             : ''
         }
         confirmLabel="Update Status"
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteEnquiry)}
+        onClose={() => !isDeleting && setPendingDeleteEnquiry(null)}
+        onConfirm={handleConfirmDelete}
+        variant="danger"
+        title="Delete Resolved Enquiry"
+        message={
+          pendingDeleteEnquiry
+            ? `Are you sure you want to permanently delete "${pendingDeleteEnquiry.name || pendingDeleteEnquiry.uniqueId}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel={isDeleting ? 'Deleting...' : 'Delete Permanently'}
       />
     </div>
   );

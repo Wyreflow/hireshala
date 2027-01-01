@@ -86,3 +86,20 @@ export async function replyToRecruiterTicket(ticketId, message) {
     return ApiResponseMessage.err(err);
   }
 }
+
+/**
+ * Permanently delete a resolved recruiter ticket
+ * @param {string} ticketId
+ */
+export async function deleteRecruiterTicket(ticketId) {
+  try {
+    const response = await PrivateApi.delete(
+      `${BASE_URL}/tickets/${encodeURIComponent(ticketId)}`,
+      { skipToast: true }
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error(`Failed to delete ticket ${ticketId}:`, err);
+    return ApiResponseMessage.err(err);
+  }
+}

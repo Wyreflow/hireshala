@@ -98,9 +98,20 @@ export async function updateManagedHiringEnquiryStatus(id, status) {
   }
 }
 
+export async function deleteManagedHiringEnquiry(id) {
+  try {
+    const response = await API.delete(`/managed-hiring/${encodeURIComponent(id)}`);
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error("Failed to delete managed hiring enquiry:", err);
+    return ApiResponseMessage.err(err);
+  }
+}
+
 export default {
   getManagedHiringEnquiries,
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
   updateManagedHiringEnquiryStatus,
+  deleteManagedHiringEnquiry,
 };
