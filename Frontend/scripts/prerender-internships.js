@@ -14,7 +14,7 @@ const projectRoot = path.resolve(__dirname, "..");
 const distDir = path.join(projectRoot, "dist");
 const indexPath = path.join(distDir, "index.html");
 
-const SITE_ORIGIN = "https://hs-203.vercel.app";
+const SITE_ORIGIN = (process.env.VITE_SITE_URL || "https://hireshala.com").replace(/\/+$/, "");
 
 const BASE_API_URL =
   process.env.VITE_BASE_URL ||
@@ -34,9 +34,9 @@ const INTERNSHIPS_API_URL =
   `${trimTrailingSlashes(BASE_API_URL)}/internship`;
 
 // Change this if your actual frontend internship/share route is different.
-const INTERNSHIP_ROUTE = "/internship-share";
+const INTERNSHIP_ROUTE = "/internships";
 
-const OG_IMAGE_PATH = "/og-image.png";
+const OG_IMAGE_PATH = "/favicon.png";
 
 
 

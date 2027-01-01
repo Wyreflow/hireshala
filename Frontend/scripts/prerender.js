@@ -13,8 +13,8 @@ const projectRoot = path.resolve(__dirname, "..");
 const distDir = path.join(projectRoot, "dist");
 const indexPath = path.join(distDir, "index.html");
 // Trusted fixed website origin
-const SITE_ORIGIN = "https://hs-203.vercel.app";
-const OG_IMAGE_PATH = "/og-image.png";
+const SITE_ORIGIN = (process.env.VITE_SITE_URL || "https://hireshala.com").replace(/\/+$/, "");
+const OG_IMAGE_PATH = "/favicon.png";
 
 // Jobs API
 const BASE_API_URL =
