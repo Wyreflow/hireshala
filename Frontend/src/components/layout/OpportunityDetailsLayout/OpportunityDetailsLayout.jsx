@@ -192,10 +192,15 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
     numberOfOpenings
   } = opportunity;
 
-  const resolvedQualifications = resolvePreferredOrSkills(
+  const primaryPreferred =
     (Array.isArray(qualifications) && qualifications.length > 0 && qualifications) ||
-      (Array.isArray(preferredQualifications) && preferredQualifications.length > 0 && preferredQualifications) ||
-      preferred,
+    (Array.isArray(preferredQualifications) && preferredQualifications.length > 0 && preferredQualifications) ||
+    (Array.isArray(preferred) && preferred.length > 0 && preferred) ||
+    [];
+  const resolvedQualifications = resolvePreferredOrSkills(
+    primaryPreferred.length > 0 && Array.isArray(skills) && skills.length > 0
+      ? [...primaryPreferred, ...skills.filter((s) => !primaryPreferred.includes(s))]
+      : primaryPreferred,
     skills
   );
 

@@ -149,7 +149,7 @@ describe("ApplicationDetail", () => {
     render(<ApplicationDetail />);
 
     expect(await screen.findByText("Internship about text")).toBeDefined();
-    expect(screen.getByText("Role Responsibilities")).toBeDefined();
+    expect(screen.queryByText("Role Responsibilities")).toBeNull();
     expect(screen.getByText("Internship duty text")).toBeDefined();
   });
 
@@ -173,7 +173,8 @@ describe("ApplicationDetail", () => {
 
     expect(await screen.findByText("About the Role")).toBeDefined();
     expect(container.querySelector("ul li")?.textContent).toBe("Line two");
-    expect(screen.getByText("Role Responsibilities")).toBeDefined();
+    expect(screen.queryByText("Role Responsibilities")).toBeNull();
+    expect(screen.getByText("Own the UI")).toBeDefined();
     expect(screen.getByText("Preferred Qualifications & Required Skills")).toBeDefined();
     expect(screen.queryByText("Eligibility")).toBeNull();
   });

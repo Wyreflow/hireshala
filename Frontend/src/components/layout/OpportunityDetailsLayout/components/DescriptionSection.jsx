@@ -56,18 +56,11 @@ export default function DescriptionSection({
 
 
       {/* About the Role */}
-      {description && (
+      {(description || hasDistinctResponsibilities) && (
         <div className="flex flex-col gap-2 min-w-0">
           <h2 className="text-lg font-bold text-[#0D1B3E]">About the Role</h2>
-          {renderHtmlOrList(description)}
-        </div>
-      )}
-
-      {/* Responsibilities */}
-      {hasDistinctResponsibilities && (
-        <div className="flex flex-col gap-3 min-w-0">
-          <h2 className="text-lg font-bold text-[#0D1B3E]">Role Responsibilities</h2>
-          {renderHtmlOrList(responsibilities)}
+          {description && renderHtmlOrList(description)}
+          {hasDistinctResponsibilities && renderHtmlOrList(responsibilities)}
         </div>
       )}
 

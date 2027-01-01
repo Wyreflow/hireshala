@@ -431,17 +431,23 @@ const ApplicationDetail = () => {
               ) : (
                 details.aboutText
               )
-            ) : (
+            ) : details.responsibilityItems.length === 0 ? (
               <p className="font-hanken text-slate-400">
                 No description provided for this role.
               </p>
+            ) : null}
+            {details.responsibilityItems.length > 0 && (
+              <ul className="mt-3 list-disc space-y-1 pl-5">
+                {details.responsibilityItems.map((item) => (
+                  <li key={item.key} className="min-w-0 wrap-anywhere">
+                    {item.text}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </section>
 
-        {details.responsibilityItems.length > 0 && (
-          <DetailList title="Role Responsibilities" items={details.responsibilityItems} />
-        )}
         {details.preferredItems.length > 0 && (
           <DetailList title="Preferred Qualifications & Required Skills" items={details.preferredItems} />
         )}

@@ -960,98 +960,28 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 </p>
               )}
 
-            </div>}
-
-            {/* Responsibilities (only when distinct from About) */}
-            {hasDistinctResponsibilitiesContent(responsibilities, aboutRole) && (
-            <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
-
-              <div className="flex items-center gap-2.5">
-
-                <svg
-                  className="w-5 h-5 text-[#2563EB] shrink-0"
-                  aria-hidden="true"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  />
-                </svg>
-
-                <h3 className="font-inter font-bold text-lg text-[#0F172A]">
-                  Role Responsibilities
-                </h3>
-
-              </div>
-
-              <ul className="flex flex-col gap-2.5 min-w-0">
-
-                {responsibilities.map((resp, idx) => (
-                  <li
-                    key={typeof resp === 'string' ? `${resp.slice(0, 30)}-${idx}` : `resp-${idx}`}
-                    className="
-                      flex
-                      items-start
-                      gap-3
-                      min-w-0
-                      text-sm
-                      sm:text-base
-                      text-[#334155]
-                      leading-normal
-                    "
-                  >
-
-                    <div
-                      className="
-                        w-4
-                        h-4
-                        rounded-full
-                        bg-[#2563EB]
-                        text-white
-                        flex
-                        items-center
-                        justify-center
-                        shrink-0
-                        mt-1
-                      "
+              {hasDistinctResponsibilitiesContent(responsibilities, aboutRole) && (
+                <ul className="flex flex-col gap-2 pt-2 min-w-0">
+                  {responsibilities.map((resp, idx) => (
+                    <li
+                      key={typeof resp === 'string' ? `${resp.slice(0, 30)}-${idx}` : `resp-${idx}`}
+                      className="flex items-start gap-3 min-w-0 text-sm sm:text-base text-[#334155] leading-normal"
                     >
+                      <span className="text-[#2563EB] shrink-0">•</span>
+                      {typeof resp === 'string' && resp.includes('<') ? (
+                        <span
+                          className="min-w-0 flex-1 wrap-anywhere [&_p]:inline [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
+                          dangerouslySetInnerHTML={{ __html: cleanText(resp) }}
+                        />
+                      ) : (
+                        <span className="min-w-0 flex-1 wrap-anywhere">{resp}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-                      <svg
-                        className="w-2.5 h-2.5"
-                        aria-hidden="true"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="3"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-
-                    </div>
-
-                    {typeof resp === 'string' && resp.includes('<') ? (
-                      <span
-                        className="min-w-0 flex-1 wrap-anywhere [&_p]:inline [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
-                        dangerouslySetInnerHTML={{ __html: cleanText(resp) }}
-                      />
-                    ) : (
-                      <span className="min-w-0 flex-1 wrap-anywhere">
-                        {resp}
-                      </span>
-                    )}
-
-                  </li>
-                ))}
-
-              </ul>
-
-            </div>
-            )}
+            </div>}
 
             {/* Preferred Qualifications */}
             <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
