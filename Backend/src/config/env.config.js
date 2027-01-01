@@ -114,7 +114,9 @@ if (!trimmedGoogleClientId) {
     logger.error("Fatal: GOOGLE_CLIENT_ID is required in production.");
     throw new Error("GOOGLE_CLIENT_ID must be defined and non-empty in production.");
   }
-  logger.warn("GOOGLE_CLIENT_ID is not defined. Google OAuth will reject login requests until it is set.");
+  if (!env.SKIP_DB_CONNECTION) {
+    logger.warn("GOOGLE_CLIENT_ID is not defined. Google OAuth will reject login requests until it is set.");
+  }
 }
 
 const trimmedDeviceSecret =
