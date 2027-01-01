@@ -197,11 +197,20 @@ const findEnquiries = async (
   };
 };
 
+const buildEnquiryIdentifierFilter = (program, ticketId) => {
+  const orFilters = [{ ticketId }, { enquiryId: ticketId }];
+  if (/^[a-f\d]{24}$/i.test(String(ticketId))) {
+    orFilters.push({ _id: ticketId });
+  }
+  return { program, $or: orFilters };
+};
+
 const findEnquiryByTicketId = async (program, ticketId) => {
-  return PremiumEnquiry.findOne({
-    program,
-    $or: [{ ticketId }, { enquiryId: ticketId }],
-  }).lean();
+  return PremiumEnquiry.findOne(buildEnquiryIdentifierFilter(program, ticketId)).lean();
+};
+
+const deleteEnquiryByTicketId = async (program, ticketId) => {
+  return PremiumEnquiry.findOneAndDelete(buildEnquiryIdentifierFilter(program, ticketId)).lean();
 };
 
 const updateEnquiryStatus = async (
@@ -336,6 +345,9 @@ const updateLaunchpadHelpEnquiryStatus = async (id, status) => {
     .lean();
 };
 
+const deleteLaunchpadHelpEnquiryById = async (id) =>
+  LaunchpadHelpEnquiry.findByIdAndDelete(id).lean();
+
 export default {
   findStudentIdsByEmails,
   findStudentIdsByUserIds,
@@ -345,11 +357,13 @@ export default {
   getEnquiryStats,
   findEnquiries,
   findEnquiryByTicketId,
+  deleteEnquiryByTicketId,
   updateEnquiryStatus,
   findAllEnquiriesForExport,
   findLaunchpadHelpEnquiries,
   countLaunchpadHelpEnquiries,
   getLaunchpadHelpEnquiryStats,
   findLaunchpadHelpEnquiryById,
+  deleteLaunchpadHelpEnquiryById,
   updateLaunchpadHelpEnquiryStatus,
 };

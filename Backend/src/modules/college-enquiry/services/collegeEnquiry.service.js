@@ -1,12 +1,15 @@
 import { 
    createCollegeEnquiry ,
    findAllCollegeEnquiries, 
-   updateCollegeEnquiry
+   findCollegeEnquiryById,
+   updateCollegeEnquiry,
+   deleteCollegeEnquiryById,
  } from "../repositories/collegeEnquiry.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
 import {
   ENQUIRY_TERMINAL_STATUSES,
   attachEnquiryResolution,
+  isTerminalEnquiryStatus,
 } from "../../../helpers/enquiryResolution.helper.js";
 
 export const createCollegeEnquiryService = async (data) => {
@@ -28,4 +31,15 @@ export const updateCollegeEnquiryService = async (id, data) => {
   }
 
   return attachEnquiryResolution(enquiry, ENQUIRY_TERMINAL_STATUSES.COLLEGE_ENQUIRY);
+};
+
+export const deleteCollegeEnquiryService = async (id) => {
+  const existing = await findCollegeEnquiryById(id);
+  if (!existing) {
+    throw new ApiError(404, "College enquiry not found");
+  }
+  if (!isTerminalEnquiryStatus(existing.status, ENQUIRY_TERMINAL_STATUSES.COLLEGE_ENQUIRY)) {
+    throw new ApiError(400, "Only resolved enquiries can be deleted.");
+  }
+  return await deleteCollegeEnquiryById(id);
 };

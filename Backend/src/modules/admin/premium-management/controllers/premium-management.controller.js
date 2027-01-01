@@ -125,6 +125,13 @@ const getEnquiryById = (serviceMethod, message) =>
     );
   });
 
+const deleteEnquiry = (serviceMethod, message) =>
+  asyncHandler(async (req, res) => {
+    const { ticketId } = req.params;
+    const deleted = await serviceMethod(ticketId);
+    return res.status(200).json(new ApiResponse(200, deleted, message));
+  });
+
 const updateEnquiryStatus = (serviceMethod, message) =>
   asyncHandler(async (req, res) => {
     const { ticketId } = req.params;
@@ -223,6 +230,13 @@ const updatePremiumInternshipEnquiryStatus =
     "Premium internship enquiry status updated successfully"
   );
 
+const deletePremiumInternshipEnquiry =
+  deleteEnquiry(
+    (ticketId) =>
+      premiumManagementService.deletePremiumInternshipEnquiry(ticketId),
+    "Premium Internship enquiry deleted permanently"
+  );
+
 const exportPremiumInternshipEnquiries =
   exportEnquiries(
     () =>
@@ -298,6 +312,13 @@ const updateCorporateLaunchpadEnquiryStatus =
     "Corporate Launchpad enquiry status updated successfully"
   );
 
+const deleteCorporateLaunchpadEnquiry =
+  deleteEnquiry(
+    (ticketId) =>
+      premiumManagementService.deleteCorporateLaunchpadEnquiry(ticketId),
+    "Corporate Launchpad enquiry deleted permanently"
+  );
+
 const exportCorporateLaunchpadEnquiries =
   exportEnquiries(
     () =>
@@ -368,6 +389,13 @@ const updateContactUsEnquiryStatus =
     "Contact Us enquiry status updated successfully"
   );
 
+const deleteContactUsEnquiry =
+  deleteEnquiry(
+    (ticketId) =>
+      premiumManagementService.deleteContactUsEnquiry(ticketId),
+    "Contact Us enquiry deleted permanently"
+  );
+
 const exportContactUsEnquiries =
   exportEnquiries(
     () =>
@@ -383,17 +411,20 @@ export default {
   getPremiumInternshipEnquiries,
   getPremiumInternshipEnquiryById,
   updatePremiumInternshipEnquiryStatus,
+  deletePremiumInternshipEnquiry,
   exportPremiumInternshipEnquiries,
 
   getCorporateLaunchpadEnquiryStats,
   getCorporateLaunchpadEnquiries,
   getCorporateLaunchpadEnquiryById,
   updateCorporateLaunchpadEnquiryStatus,
+  deleteCorporateLaunchpadEnquiry,
   exportCorporateLaunchpadEnquiries,
 
   getContactUsEnquiryStats,
   getContactUsEnquiries,
   getContactUsEnquiryById,
   updateContactUsEnquiryStatus,
+  deleteContactUsEnquiry,
   exportContactUsEnquiries,
 };

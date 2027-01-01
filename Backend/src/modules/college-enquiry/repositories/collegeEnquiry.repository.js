@@ -63,3 +63,11 @@ export const updateCollegeEnquiry = async (id, data) => {
     }
   ).lean();
 };
+
+export const findCollegeEnquiryById = async (id) => {
+  return await CollegeEnquiry.findById(id).lean();
+};
+
+export const deleteCollegeEnquiryById = async (id) => {
+  return await CollegeEnquiry.findByIdAndDelete(id).lean();
+};

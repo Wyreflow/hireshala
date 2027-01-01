@@ -5,6 +5,7 @@ import {
   replyToTicketController,
   updateTicketStatusController,
   getSupportStatsController,
+  deleteTicketController,
 } from "../controllers/support-management.controller.js";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
@@ -21,11 +22,13 @@ router.get("/tickets/:id", getTicketByIdController);
 router.post("/tickets/:id/reply", replyToTicketController);
 router.patch("/tickets/:id/status", updateTicketStatusController);
 router.put("/tickets/:id/status", updateTicketStatusController);
+router.delete("/tickets/:id", deleteTicketController);
 
 router.get("/", validateSupportTicketsQuery, getTicketsController);
 router.get("/:id", getTicketByIdController);
 router.post("/:id/reply", replyToTicketController);
 router.patch("/:id/status", updateTicketStatusController);
 router.put("/:id/status", updateTicketStatusController);
+router.delete("/:id", deleteTicketController);
 
 export default router;
