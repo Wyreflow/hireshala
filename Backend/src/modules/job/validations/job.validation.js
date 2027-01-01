@@ -436,6 +436,10 @@ export const createJobSchema = z.preprocess(
 /* -------------------------------------------------------------------------- */
 const partialUpdateJobSchema = baseJobObject.partial().extend({
   preferredQualifications: z.array(z.string().trim()).optional(),
+  roleResponsibilities: z.array(z.string().trim()).optional(),
+  eligibility: z.array(z.string().trim()).optional(),
+  requirements: z.array(z.string().trim()).optional(),
+  skills: z.array(z.string().trim()).optional(),
   employeeBenefits: z.array(z.string().trim()).optional(),
   hiringHighlights: z.array(z.string().trim()).optional(),
   numberOfOpenings: z.coerce
