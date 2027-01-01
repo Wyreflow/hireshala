@@ -43,7 +43,7 @@ export const toBackendStatus = (status) => {
     pending_interview: "PENDING_INTERVIEW",
     pending_internview: "PENDING_INTERVIEW",
     interview: "PENDING_INTERVIEW",
-    interview_scheduled: "PENDING_INTERVIEW",
+    interview_scheduled: "INTERVIEW_SCHEDULED",
     shortlisted: "SHORTLISTED",
     not_shortlisted: "NOT_SHORTLISTED",
     selected: "ACCEPTED",

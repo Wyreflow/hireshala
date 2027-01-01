@@ -104,6 +104,7 @@ const RecruiterFilters = ({
                   <>
                     <option value="Applied">Applied</option>
                     <option value="Pending Interview">Pending Interview</option>
+                    <option value="Interview Scheduled">Interview Scheduled</option>
                     <option value="Shortlisted">Shortlisted</option>
                     <option value="Selected">Selected</option>
                     <option value="Joining Pending">Joining Pending</option>
