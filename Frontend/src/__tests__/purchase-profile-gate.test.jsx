@@ -136,24 +136,18 @@ const renderAndSubmitConsultationForm = (selectedPlan = ONE_MONTH_PLAN) => {
   fireEvent.change(screen.getByLabelText(/tell us about your career goals/i), {
     target: { name: "goals", value: "Need structured guidance for placements." },
   });
-  fireEvent.change(document.getElementById("candidateType"), {
-    target: { name: "candidateType", value: "College Student" },
-  });
-  fireEvent.change(document.getElementById("qualification"), {
-    target: { name: "qualification", value: "Other" },
-  });
-  fireEvent.change(document.getElementById("preferredDomain"), {
-    target: { name: "preferredDomain", value: "Software Development" },
-  });
-  fireEvent.change(document.getElementById("careerStatus"), {
-    target: { name: "careerStatus", value: "Exploring Career Options" },
-  });
-  fireEvent.change(document.getElementById("supportNeeded"), {
-    target: { name: "supportNeeded", value: "Career Guidance" },
-  });
-  fireEvent.change(document.getElementById("preferredContactMethod"), {
-    target: { name: "preferredContactMethod", value: "Phone Call" },
-  });
+  for (const [field, value] of [
+    ["candidateType", "College Student"],
+    ["qualification", "Other"],
+    ["preferredDomain", "Software Development"],
+    ["careerStatus", "Exploring Career Options"],
+    ["supportNeeded", "Career Guidance"],
+    ["preferredContactMethod", "Phone Call"],
+  ]) {
+    fireEvent.change(document.getElementById(field), {
+      target: { name: field, value },
+    });
+  }
   fireEvent.click(screen.getByRole("checkbox"));
 
   fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
