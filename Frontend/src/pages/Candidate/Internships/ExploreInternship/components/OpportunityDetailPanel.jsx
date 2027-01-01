@@ -687,10 +687,25 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   {aboutText}
                 </div>
               )
-            ) : (
+            ) : !hasDistinctResponsibilitiesContent(responsibilities, aboutText) ? (
               <p className="text-xs sm:text-sm text-slate-400 italic">Not specified by company.</p>
-            )
+            ) : null
           }
+
+          {hasDistinctResponsibilitiesContent(responsibilities, aboutText) && (
+            <div className="space-y-1 mt-3 min-w-0">
+              {responsibilities.map((resp, idx) => (
+                <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50/80 transition-colors min-w-0">
+                  <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </div>
+                  <span className="text-xs sm:text-sm text-slate-700 leading-snug font-normal min-w-0 flex-1 wrap-anywhere">
+                    {resp}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {missingDetailLabels.length > 0 && (
@@ -718,34 +733,6 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   <div key={idx} className="flex items-start gap-2.5 bg-white border border-blue-100/70 rounded-xl p-3 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs min-w-0">
                     <CheckCircle2 className="w-4 h-4 text-[#0046BD] shrink-0 mt-0.5" />
                     <span className="font-medium min-w-0 flex-1 wrap-anywhere">{h}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
-
-        {/* ================= ROLE RESPONSIBILITIES ================= */}
-        {
-          hasDistinctResponsibilitiesContent(responsibilities, aboutText) && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-                  <Briefcase className="w-4 h-4 stroke-[2]" />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">
-                  {isJob ? "Roles and Responsibility" : "Roles & Responsibilities"}
-                </h3>
-              </div>
-              <div className="space-y-1 min-w-0">
-                {responsibilities.map((resp, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50/80 transition-colors min-w-0">
-                    <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                    <span className="text-xs sm:text-sm text-slate-700 leading-snug font-normal min-w-0 flex-1 wrap-anywhere">
-                      {resp}
-                    </span>
                   </div>
                 ))}
               </div>

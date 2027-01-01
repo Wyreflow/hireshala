@@ -145,37 +145,30 @@ const JobSummary = ({
           <h3 className="text-sm font-bold text-slate-900">
             {isIntern ? "About the Internship" : "About the Role"}
           </h3>
-          <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+          <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere space-y-3">
             {aboutRole ? (
               renderFormattedText(aboutRole)
-            ) : (
+            ) : !hasDistinctResponsibilitiesContent(responsibilitiesContent, aboutRole) ? (
               <p className="text-sm text-slate-400 italic">Not specified by company.</p>
+            ) : null}
+            {hasDistinctResponsibilitiesContent(responsibilitiesContent, aboutRole) && (
+              responsibilitiesAreRichText ? (
+                <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
+                  {renderFormattedText(responsibilitiesContent)}
+                </div>
+              ) : (
+                <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
+                  {displayResponsibilities.map((resp, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5 min-w-0">
+                      <span className="text-slate-800 select-none shrink-0">•</span>
+                      <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )
             )}
           </div>
         </div>
-
-        {/* 2. Roles and Responsibilities (only when distinct from About) */}
-        {hasDistinctResponsibilitiesContent(responsibilitiesContent, aboutRole) && (
-          <div className="space-y-2 min-w-0">
-            <h3 className="text-sm font-bold text-slate-900">
-              {isIntern ? "Roles & Responsibilities" : "Roles and Responsibility"}
-            </h3>
-            {responsibilitiesAreRichText ? (
-              <div className="text-sm text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
-                {renderFormattedText(responsibilitiesContent)}
-              </div>
-            ) : (
-              <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-                {displayResponsibilities.map((resp, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                    <span className="text-slate-800 select-none shrink-0">•</span>
-                    <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(resp)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
 
         {/* 3. Preferred Qualifications & Required Skills */}
         <div className="space-y-2 min-w-0">
@@ -199,14 +192,14 @@ const JobSummary = ({
         </div>
 
         {/* 6. Benefits & Perks */}
-        <div className="space-y-2 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">
-            Benefits &amp; Perks
-          </h3>
-          {employeeBenefits && employeeBenefits.length > 0 ? (
+        {(employeeBenefits?.length > 0 || additionalCompensation || additionalEmployeeBenefits) && (
+          <div className="space-y-2 min-w-0">
+            <h3 className="text-sm font-bold text-slate-900">
+              Benefits &amp; Perks
+            </h3>
             <div className="space-y-2 min-w-0">
               <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-                {employeeBenefits.map((b, idx) => (
+                {(employeeBenefits || []).map((b, idx) => (
                   <li key={idx} className="flex items-start gap-2.5 min-w-0">
                     <span className="text-slate-800 select-none shrink-0">•</span>
                     <span className="flex-1 min-w-0 wrap-anywhere capitalize">{b.replace(/([A-Z])/g, " $1")}</span>
@@ -226,8 +219,8 @@ const JobSummary = ({
                 )}
               </ul>
             </div>
-          ) : null}
-        </div>
+          </div>
+        )}
 
         {additionalInfo && (
           <div className="space-y-2 min-w-0">
