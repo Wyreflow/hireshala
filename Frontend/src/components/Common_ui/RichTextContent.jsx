@@ -1,5 +1,10 @@
 import { sanitizeHtml } from '../../utils/helper/sanitizeHtml';
-import { HTML_TAG_RE, splitPlainList } from './richTextUtils';
+import {
+  HTML_TAG_RE,
+  hasDistinctResponsibilitiesContent,
+  resolvePreferredOrSkills,
+  splitPlainList,
+} from './richTextUtils';
 
 const RICH_HTML_CLASSES =
   'text-xs text-slate-600 leading-relaxed font-normal min-w-0 max-w-full wrap-anywhere ' +
@@ -33,30 +38,30 @@ export function OpportunityDetailSections({ details, ...rest }) {
     responsibilities,
     skills,
     preferredQualifications,
-    whoCanApply,
     perks,
     additionalInfo,
   } = details || rest;
+  const hasDistinctResponsibilities = hasDistinctResponsibilitiesContent(
+    responsibilities,
+    about,
+  );
   const sections = [
     { title: aboutTitle, content: about, wrapperClass: 'space-y-1 pt-1' },
+    ...(hasDistinctResponsibilities
+      ? [
+          {
+            title: responsibilitiesTitle,
+            content: responsibilities,
+            asList: true,
+            wrapperClass: 'space-y-1.5',
+          },
+        ]
+      : []),
     {
-      title: responsibilitiesTitle,
-      content: responsibilities,
-      asList: true,
-      wrapperClass: 'space-y-1.5',
-    },
-    {
-      title: 'Required Skills',
-      content: skills,
-      plainOnly: true,
+      title: 'Preferred Qualifications & Required Skills',
+      content: resolvePreferredOrSkills(preferredQualifications, skills),
       wrapperClass: 'space-y-1',
     },
-    {
-      title: 'Preferred Qualifications',
-      content: preferredQualifications,
-      wrapperClass: 'space-y-1',
-    },
-    { title: 'Who Can Apply?', content: whoCanApply, wrapperClass: 'space-y-1' },
     { title: 'Perks and Benefits', content: perks, wrapperClass: 'space-y-1' },
     { title: 'Additional Information', content: additionalInfo, wrapperClass: 'space-y-1' },
   ];

@@ -23,7 +23,6 @@ const JobHeader = ({
   planLabel = "",
   isPaidPlan = false,
   applicationLimitLabel = "",
-  opportunityId = "",
 }) => {
   const displayTitle = title || "AI Full Stack Developer";
   const displayMode = mode || "Remote";
@@ -136,11 +135,6 @@ const JobHeader = ({
               </span>
             )}
 
-            {opportunityId && (
-              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-indigo-50 text-indigo-700 border-indigo-200">
-                ID: {opportunityId}
-              </span>
-            )}
           </div>
         </div>
 

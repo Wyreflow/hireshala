@@ -442,14 +442,8 @@ const ApplicationDetail = () => {
         {details.responsibilityItems.length > 0 && (
           <DetailList title="Role Responsibilities" items={details.responsibilityItems} />
         )}
-        {details.requirementItems.length > 0 && (
-          <DetailList title="Requirements & Qualifications" items={details.requirementItems} />
-        )}
         {details.preferredItems.length > 0 && (
-          <DetailList title="Preferred Qualifications" items={details.preferredItems} />
-        )}
-        {details.eligibilityItems.length > 0 && (
-          <DetailList title="Eligibility" items={details.eligibilityItems} />
+          <DetailList title="Preferred Qualifications & Required Skills" items={details.preferredItems} />
         )}
 
         {/* Status timeline */}

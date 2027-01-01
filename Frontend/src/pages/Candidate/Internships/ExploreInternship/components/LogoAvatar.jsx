@@ -23,7 +23,7 @@ export default function LogoAvatar({
         <Building2
           role="img"
           aria-label={`${item?.company || "Company"} logo placeholder`}
-          className="h-full w-full text-slate-300"
+          className="h-full w-full text-[#0046BD]"
           strokeWidth={2.2}
         />
       ) : (
