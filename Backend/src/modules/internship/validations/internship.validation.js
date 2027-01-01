@@ -164,27 +164,30 @@ const internshipBaseSchema = z
       .string()
       .trim()
       .min(3, "About role must be at least 3 characters")
-      .max(4000),
+      .max(5000),
 
     rolesAndResponsibilities: z
       .string()
       .trim()
-      .min(3, "Roles and responsibilities must be at least 3 characters")
-      .max(4000),
+      .max(5000)
+      .optional()
+      .default(""),
 
     requirements: z
       .string()
       .trim()
-      .min(3, "Requirements must be at least 3 characters")
-      .max(4000),
+      .max(4000)
+      .optional()
+      .default(""),
 
     preferredQualification: preferredQualificationSchema.default(""),
 
     eligibility: z
       .string()
       .trim()
-      .min(3, "Eligibility must be at least 3 characters")
-      .max(4000),
+      .max(4000)
+      .optional()
+      .default(""),
 
     additionalInfo: z.string().trim().max(4000).optional(),
 
@@ -192,8 +195,9 @@ const internshipBaseSchema = z
       .array(
         z.string().trim().min(1, "Skill cannot be empty").max(50, "Skill is too long"),
       )
-      .min(1, "At least one skill is required")
-      .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`),
+      .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`)
+      .optional()
+      .default([]),
 
     internshipType: z
       .string()
@@ -242,8 +246,8 @@ const draftInternshipObject = internshipBaseSchema.partial().extend({
       .nullable()
       .optional(),
   ),
-  aboutRole: z.string().trim().max(4000).optional(),
-  rolesAndResponsibilities: z.string().trim().max(4000).optional(),
+  aboutRole: z.string().trim().max(5000).optional(),
+  rolesAndResponsibilities: z.string().trim().max(5000).optional(),
   requirements: z.string().trim().max(4000).optional(),
   eligibility: z.string().trim().max(4000).optional(),
   skills: z

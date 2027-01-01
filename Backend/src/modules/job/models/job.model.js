@@ -126,7 +126,7 @@ const jobSchema = new mongoose.Schema(
       type: String,
       required: requiredUnlessDraft("About the role is required"),
       trim: true,
-      maxlength: 5000,
+      maxlength: 8000,
       index: true,
       default: "",
     },
