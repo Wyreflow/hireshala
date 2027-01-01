@@ -310,6 +310,25 @@ export async function loadPaidPricingSafely(PricingModel) {
   );
 }
 
+export async function loadDefaultPaidVisibilityDays(PricingModel) {
+  const { resolvePaidVisibilityDays } = await import(
+    "../../../helpers/opportunityExpiry.helper.js"
+  );
+  const paidPricing = await loadPaidPricingSafely(PricingModel);
+  return resolvePaidVisibilityDays(paidPricing, null);
+}
+
+const parseDeadlineInIst = (newDeadline) => {
+  if (!newDeadline) return { parsed: null, isDateOnly: false };
+  if (typeof newDeadline === "string" && /^\d{4}-\d{2}-\d{2}$/.test(newDeadline.trim())) {
+    const [y, m, d] = newDeadline.trim().split("-").map(Number);
+    const endOfIstDayMs = Date.UTC(y, m - 1, d, 23, 59, 59, 999) - IST_OFFSET_MS;
+    return { parsed: new Date(endOfIstDayMs), isDateOnly: true };
+  }
+  const parsed = new Date(newDeadline);
+  return { parsed: Number.isNaN(parsed.getTime()) ? null : parsed, isDateOnly: false };
+};
+
 /**
  * Validates that a paid job/internship being reopened still has remaining
  * paid visibility days and that the new deadline falls within that window.
@@ -326,11 +345,7 @@ export async function assertPaidReopenDeadlineWithinWindow({
     getRemainingPaidDays,
   } = await import("../../../helpers/opportunityExpiry.helper.js");
 
-  const visibilityDays = record?.paidVisibilityDays
-    ? resolvePaidVisibilityDays(null, record)
-    : record?.paidExpiresAt
-      ? 30
-      : 30;
+  const visibilityDays = resolvePaidVisibilityDays(paidPricing, record);
   const paidExpiresAt = resolvePaidExpiresAt(record, visibilityDays);
   const remainingDays = getRemainingPaidDays(record, visibilityDays, now);
 
@@ -341,36 +356,49 @@ export async function assertPaidReopenDeadlineWithinWindow({
     );
   }
 
-  const parsedDeadline = newDeadline ? new Date(newDeadline) : null;
-  if (
-    !parsedDeadline ||
-    Number.isNaN(parsedDeadline.getTime()) ||
-    parsedDeadline.getTime() <= now.getTime()
-  ) {
+  const { parsed: rawParsedDeadline, isDateOnly } = parseDeadlineInIst(newDeadline);
+  if (!rawParsedDeadline) {
     throw new ApiError(
       400,
       "Please provide a future application deadline to reopen this opportunity."
     );
   }
 
+  let parsedDeadline = rawParsedDeadline;
+
   if (paidExpiresAt) {
-    const expiresEndOfDay = new Date(
+    const expiresIst = new Date(paidExpiresAt.getTime() + IST_OFFSET_MS);
+    const expiresEndOfIstDayMs =
       Date.UTC(
-        paidExpiresAt.getUTCFullYear(),
-        paidExpiresAt.getUTCMonth(),
-        paidExpiresAt.getUTCDate(),
+        expiresIst.getUTCFullYear(),
+        expiresIst.getUTCMonth(),
+        expiresIst.getUTCDate(),
         23,
         59,
         59,
         999
-      )
-    );
-    if (parsedDeadline.getTime() > expiresEndOfDay.getTime()) {
+      ) - IST_OFFSET_MS;
+
+    if (parsedDeadline.getTime() > expiresEndOfIstDayMs) {
       throw new ApiError(
         400,
-        `Application deadline cannot exceed the remaining ${remainingDays} days of your paid visibility window.`
+        `Application deadline cannot exceed the remaining ${remainingDays} ${
+          remainingDays === 1 ? "day" : "days"
+        } of your paid visibility window.`
       );
     }
+
+    // Cap date-only deadlines on the expiry day to the exact paidExpiresAt timestamp.
+    if (isDateOnly && parsedDeadline.getTime() > paidExpiresAt.getTime()) {
+      parsedDeadline = new Date(paidExpiresAt.getTime());
+    }
+  }
+
+  if (parsedDeadline.getTime() <= now.getTime()) {
+    throw new ApiError(
+      400,
+      "Please provide a future application deadline to reopen this opportunity."
+    );
   }
 
   return { visibilityDays, paidExpiresAt, remainingDays, parsedDeadline };

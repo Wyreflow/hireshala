@@ -458,13 +458,20 @@ export const getRecruiterInternshipsService = async (userId, filters = {}) => {
   try {
     const recruiter = await findRecruiterByUserId(userId);
 
-    const [internships, total] = await Promise.all([
+    const PricingModel = (
+      await import("../../admin/content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const [internships, total, defaultVisibilityDays] = await Promise.all([
       getRecruiterInternships(recruiter._id, { ...filters, page, limit }),
       countRecruiterInternships(recruiter._id, filters),
+      loadDefaultPaidVisibilityDays(PricingModel),
     ]);
 
     return {
-      internships: internships.map((i) => attachPaidVisibilityMeta(i)),
+      internships: internships.map((i) => attachPaidVisibilityMeta(i, defaultVisibilityDays)),
       pagination: buildPagination(page, limit, total),
     };
   } catch (error) {
@@ -494,7 +501,15 @@ export const getRecruiterInternshipByIdService = async (
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    return attachPaidVisibilityMeta(internship);
+    const PricingModel = (
+      await import("../../admin/content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
+    return attachPaidVisibilityMeta(internship, defaultVisibilityDays);
   } catch (error) {
     logUnexpected("Failed to fetch recruiter internship details", error);
 
@@ -686,6 +701,7 @@ export const updateInternshipService = async (
         if (paidExpiresAt && !internship.paidExpiresAt) {
           internship.paidExpiresAt = paidExpiresAt;
         }
+        internship.applicationDeadline = parsedDeadline;
         internship.reopenHistory = [
           ...(Array.isArray(internship.reopenHistory) ? internship.reopenHistory : []),
           buildReopenHistoryEntry({
