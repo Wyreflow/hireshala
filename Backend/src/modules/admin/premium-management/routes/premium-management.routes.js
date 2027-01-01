@@ -455,6 +455,11 @@ router.patch(
   premiumManagementController.updatePremiumInternshipEnquiryStatus
 );
 
+router.delete(
+  "/enquiries/premium-internship/:ticketId",
+  premiumManagementController.deletePremiumInternshipEnquiry
+);
+
  // lunchpad 
 
 
@@ -754,6 +759,11 @@ router.patch(
   premiumManagementController.updateCorporateLaunchpadEnquiryStatus
 );
 
+router.delete(
+  "/enquiries/corporate-launchpad/:ticketId",
+  premiumManagementController.deleteCorporateLaunchpadEnquiry
+);
+
 /* =========================================================================
    CONTACT US (STUDENT ENQUIRIES - GENERAL PROGRAM)
    ========================================================================= */
@@ -907,6 +917,11 @@ router.patch(
   "/enquiries/contact-us/:ticketId/status",
   validate(updateEnquiryStatusSchema),
   premiumManagementController.updateContactUsEnquiryStatus
+);
+
+router.delete(
+  "/enquiries/contact-us/:ticketId",
+  premiumManagementController.deleteContactUsEnquiry
 );
 
 export default router;

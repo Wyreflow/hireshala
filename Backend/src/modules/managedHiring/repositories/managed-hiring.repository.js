@@ -105,3 +105,7 @@ export const updateManagedHiringRequestStatusById = async (id, status) => {
     { returnDocument: "after", runValidators: true },
   ).lean();
 };
+
+export const deleteManagedHiringRequestById = async (id) => {
+  return ManagedHiringRequest.findByIdAndDelete(id).lean();
+};

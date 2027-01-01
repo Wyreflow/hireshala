@@ -3,11 +3,13 @@ import {
   findManagedHiringRequests,
   findManagedHiringRequestById,
   updateManagedHiringRequestStatusById,
+  deleteManagedHiringRequestById,
 } from "../repositories/managed-hiring.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
 import {
   ENQUIRY_TERMINAL_STATUSES,
   attachEnquiryResolution,
+  isTerminalEnquiryStatus,
 } from "../../../helpers/enquiryResolution.helper.js";
 
 export const submitManagedHiringRequestService = async (data) => {
@@ -70,4 +72,15 @@ export const updateManagedHiringStatusService = async (id, status) => {
   }
 
   return attachEnquiryResolution(updated, ENQUIRY_TERMINAL_STATUSES.MANAGED_HIRING);
+};
+
+export const deleteManagedHiringRequestService = async (id) => {
+  const existing = await findManagedHiringRequestById(id);
+  if (!existing) {
+    throw new ApiError(404, "Managed hiring enquiry not found.");
+  }
+  if (!isTerminalEnquiryStatus(existing.status, ENQUIRY_TERMINAL_STATUSES.MANAGED_HIRING)) {
+    throw new ApiError(400, "Only resolved enquiries can be deleted.");
+  }
+  return deleteManagedHiringRequestById(id);
 };
