@@ -452,6 +452,15 @@ export const updateInternshipSchema = z
     internshipBaseSchema
       .partial()
       .extend({
+        rolesAndResponsibilities: z.string().trim().max(5000).optional(),
+        requirements: z.string().trim().max(4000).optional(),
+        eligibility: z.string().trim().max(4000).optional(),
+        skills: z
+          .array(
+            z.string().trim().min(1, "Skill cannot be empty").max(50, "Skill is too long"),
+          )
+          .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`)
+          .optional(),
         preferredQualification: preferredQualificationSchema,
       }),
   ]))
