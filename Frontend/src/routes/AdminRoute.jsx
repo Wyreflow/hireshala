@@ -24,6 +24,7 @@ const PremiumJobManagerManagement = lazy(() => import("../pages/admin/PremiumJob
 const PremiumOpportunities = lazy(() => import("../pages/admin/PremiumOpportunities/PremiumOpportunities"));
 const TotalVacancies = lazy(() => import("../pages/admin/TotalVacancies/TotalVacancies"));
 const RecruiterAccounts = lazy(() => import("../pages/admin/RecruiterAccounts/RecruiterAccounts"));
+const AdminCreatedRecruiters = lazy(() => import("../pages/admin/AdminCreatedRecruiters/AdminCreatedRecruiters"));
 const RecruiterPlanManagement = lazy(() => import("../pages/admin/RecruiterPlanManagement/RecruiterPlanManagement"));
 const PostedJobs = lazy(() => import("../pages/admin/PostedJobs/PostedJobs"));
 const PostedInternships = lazy(() => import("../pages/admin/PostedInternships/PostedInternships"));
@@ -79,6 +80,7 @@ const ADMIN_ROUTES = [
   // Recruiter Management
   { path: "total-vacancies", Component: TotalVacancies },
   { path: "recruiter-accounts", Component: RecruiterAccounts },
+  { path: "admin-created-recruiters", Component: AdminCreatedRecruiters },
   { path: "recruiter-plan-management", Component: RecruiterPlanManagement },
   { path: "posted-jobs", Component: PostedJobs },
   { path: "posted-internships", Component: PostedInternships },
