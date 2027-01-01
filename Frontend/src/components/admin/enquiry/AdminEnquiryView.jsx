@@ -85,6 +85,20 @@ export default function AdminEnquiryView({
     }
   };
 
+  const deleteEnquiry = async (enquiry) => {
+    const statusId = enquiry.statusId || enquiry.id;
+    try {
+      await PrivateApi.delete(`${endpoint}/${encodeURIComponent(statusId)}`);
+      setEnquiries((prev) => prev.filter((item) => item.id !== enquiry.id));
+      toast.success('Enquiry deleted permanently.');
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message || 'Unable to delete enquiry. Please try again.'
+      );
+      throw error;
+    }
+  };
+
   if (isLoading) {
     return <p className="p-6 text-sm text-slate-500">{loadingMessage}</p>;
   }
@@ -106,6 +120,7 @@ export default function AdminEnquiryView({
         const enquiry = enquiries.find((item) => item.id === id);
         return enquiry ? updateEnquiryStatus(enquiry, status) : null;
       }}
+      onDeleteEnquiry={deleteEnquiry}
     />
   );
 }

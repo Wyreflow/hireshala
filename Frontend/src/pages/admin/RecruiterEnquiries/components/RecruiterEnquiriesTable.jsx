@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Trash2 } from "lucide-react";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ExportButton from "../../../../components/admin/common/ExportButton";
 import PendingDaysCell from "../../../../components/admin/enquiry/PendingDaysCell";
@@ -19,7 +20,7 @@ const TABLE_HEADERS = [
   { label: "Subject" },
   { label: "Pending Days", className: "py-3 px-3.5 text-center" },
   { label: "Status" },
-  { label: "Action", className: "py-3 px-3.5 text-right pr-5" },
+  { label: "Action", className: "py-3 px-3.5 text-right pr-5 min-w-[136px]" },
 ];
 
 const getLeadCells = (item, displayIndex) => [
@@ -41,6 +42,7 @@ const RecruiterEnquiriesTable = ({
   pendingDaysSort = PENDING_DAYS_SORT_VALUES.DEFAULT,
   onPendingDaysSortChange,
   onViewDetails,
+  onDeleteEnquiry,
   onExport,
 }) => {
   const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
@@ -161,13 +163,38 @@ const RecruiterEnquiriesTable = ({
 
               {/* Action */}
               <td className="py-3 px-3.5 text-right pr-5 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => onViewDetails(item)}
-                  className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition cursor-pointer"
-                >
-                  View Details
-                </button>
+                <div className="inline-flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onViewDetails(item)}
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition cursor-pointer"
+                  >
+                    View Details
+                  </button>
+                  {onDeleteEnquiry && (() => {
+                    const canDelete = item.status === "Resolved";
+                    return (
+                      <button
+                        type="button"
+                        disabled={!canDelete}
+                        onClick={() => canDelete && onDeleteEnquiry(item)}
+                        title={
+                          canDelete
+                            ? "Delete resolved enquiry"
+                            : "Only resolved enquiries can be deleted"
+                        }
+                        aria-label={`Delete enquiry ${item.ticketId || item.recruiterName || ""}`}
+                        className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors ${
+                          canDelete
+                            ? "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 cursor-pointer"
+                            : "border-slate-200 bg-slate-100 text-slate-400 opacity-50 cursor-not-allowed"
+                        }`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    );
+                  })()}
+                </div>
               </td>
             </tr>
           );

@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   Loader2,
+  Trash2,
 } from "lucide-react";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import { CommonPagination } from "../../../../components/admin/common";
@@ -27,6 +28,7 @@ export default function CompanyEnquiriesTable({
   totalCount = 0,
   onViewDetails,
   onStatusChange,
+  onDeleteEnquiry,
   updatingStatusId,
   onExportCSV,
   isExporting = false,
@@ -188,7 +190,7 @@ export default function CompanyEnquiriesTable({
               <th className="py-3 px-3 whitespace-nowrap text-center">
                 Status
               </th>
-              <th className="py-3 px-3 text-center whitespace-nowrap sticky right-0 bg-slate-50 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10">
+              <th className="py-3 px-3 text-center whitespace-nowrap sticky right-0 bg-slate-50 border-l border-slate-200/70 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-20 min-w-[132px]">
                 Action
               </th>
             </tr>
@@ -385,11 +387,38 @@ export default function CompanyEnquiriesTable({
                   </td>
 
                   {/* ACTION - VIEW BUTTON */}
-                  <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-                    <ViewButton
-                      onClick={() => void onViewDetails(row)}
-                      label="View"
-                    />
+                  <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors min-w-[132px]">
+                    <div className="inline-flex items-center justify-center gap-1.5">
+                      <ViewButton
+                        onClick={() => void onViewDetails(row)}
+                        label="View"
+                      />
+                      {onDeleteEnquiry && (() => {
+                        const canDelete = ["COMPLETED", "CANCELLED"].includes(
+                          String(row.status || "").toUpperCase()
+                        );
+                        return (
+                          <button
+                            type="button"
+                            disabled={!canDelete}
+                            onClick={() => canDelete && onDeleteEnquiry(row)}
+                            title={
+                              canDelete
+                                ? "Delete resolved enquiry"
+                                : "Only resolved enquiries can be deleted"
+                            }
+                            aria-label={`Delete enquiry ${row.companyName || row.id || ""}`}
+                            className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors ${
+                              canDelete
+                                ? "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 cursor-pointer"
+                                : "border-slate-200 bg-slate-100 text-slate-400 opacity-50 cursor-not-allowed"
+                            }`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        );
+                      })()}
+                    </div>
                   </td>
                 </tr>
               ))

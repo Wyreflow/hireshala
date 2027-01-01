@@ -16,6 +16,7 @@ import {
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
   updateManagedHiringEnquiryStatus,
+  deleteManagedHiringEnquiry,
 } from "../../../services/admin/managed-hiring";
 import {
   CANDIDATE_TYPE_LABELS,
@@ -313,6 +314,8 @@ export default function CompanyEnquiries() {
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [statsError, setStatsError] = useState("");
+  const [pendingDeleteEnquiry, setPendingDeleteEnquiry] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const usingClientFilters = useMemo(
     () => hasActiveClientFilters(filters),
@@ -800,6 +803,7 @@ export default function CompanyEnquiries() {
         totalCount={displayedTotal}
         onViewDetails={handleViewDetails}
         onStatusChange={handleStatusChange}
+        onDeleteEnquiry={(row) => setPendingDeleteEnquiry(row)}
         updatingStatusId={updatingStatusId}
         onExportCSV={() => void handleExportCSV()}
         isExporting={isExporting}
@@ -848,6 +852,43 @@ export default function CompanyEnquiries() {
             : ""
         }
         confirmLabel="Update Status"
+      />
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteEnquiry)}
+        onClose={() => !isDeleting && setPendingDeleteEnquiry(null)}
+        onConfirm={async () => {
+          if (!pendingDeleteEnquiry) return;
+          setIsDeleting(true);
+          try {
+            const res = await deleteManagedHiringEnquiry(pendingDeleteEnquiry.id);
+            if (!res?.success) {
+              toast.error(
+                res?.error?.response?.data?.message || "Failed to delete enquiry."
+              );
+              return;
+            }
+            setEnquiries((prev) =>
+              prev.filter((item) => item.id !== pendingDeleteEnquiry.id)
+            );
+            if (selectedEnquiry?.id === pendingDeleteEnquiry.id) {
+              setIsDetailModalOpen(false);
+              closeRouteId();
+            }
+            toast.success("Enquiry deleted permanently.");
+            setPendingDeleteEnquiry(null);
+          } finally {
+            setIsDeleting(false);
+          }
+        }}
+        isLoading={isDeleting}
+        variant="danger"
+        title="Delete Resolved Enquiry"
+        message={
+          pendingDeleteEnquiry
+            ? `Are you sure you want to permanently delete "${pendingDeleteEnquiry.companyName || "this enquiry"}"? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel={isDeleting ? "Deleting..." : "Delete Permanently"}
       />
     </div>
   );
