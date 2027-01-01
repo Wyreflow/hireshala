@@ -4,6 +4,7 @@ import { convertToCsv } from "../../reports/exporters/csv.exporter.js";
 import {
   ENQUIRY_TERMINAL_STATUSES,
   attachEnquiryResolution,
+  isTerminalEnquiryStatus,
   sortEnquiries,
 } from "../../../../helpers/enquiryResolution.helper.js";
 
