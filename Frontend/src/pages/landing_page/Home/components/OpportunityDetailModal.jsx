@@ -2,6 +2,7 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CompanyLogo from '../../../../features/internships/components/CompanyLogo';
 import { formatPackageStr, cleanText, formatArrayText } from '../../../../utils/helper/detailsDataHelper';
+import { hasDistinctResponsibilitiesContent } from '../../../../components/Common_ui/richTextUtils';
 
 const ConfirmManagedHiringModal = lazy(() =>
   import('../../../../components/Common_ui/Modal/ConfirmManagedHiringModal'),
@@ -250,18 +251,8 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
     []
   );
 
-  const requirements = toList(
-    opp.requirements || opp.qualifications || opp.skills,
-    []
-  );
-
   const preferredQualifications = toList(
     opp.preferredQualifications || opp.preferredQualification || opp.preferred,
-    []
-  );
-
-  const eligibility = toList(
-    opp.eligibility,
     []
   );
 
@@ -971,7 +962,8 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
 
             </div>}
 
-            {/* Responsibilities */}
+            {/* Responsibilities (only when distinct from About) */}
+            {hasDistinctResponsibilitiesContent(responsibilities, aboutRole) && (
             <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
 
               <div className="flex items-center gap-2.5">
@@ -1059,89 +1051,7 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
               </ul>
 
             </div>
-
-            {/* Requirements */}
-            <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
-
-              <div className="flex items-center gap-2.5">
-
-                <svg
-                  className="w-5 h-5 text-[#2563EB] shrink-0"
-                  aria-hidden="true"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
-                </svg>
-
-                <h3 className="font-inter font-bold text-lg text-[#0F172A]">
-                  Requirements
-                </h3>
-
-              </div>
-
-              <ul className="flex flex-col gap-2.5 min-w-0">
-                {requirements.map((req, idx) => (
-                  <li
-                    key={typeof req === 'string' ? `${req.slice(0, 30)}-${idx}` : `req-${idx}`}
-                    className="
-                      flex
-                      items-start
-                      gap-3
-                      min-w-0
-                      text-sm
-                      sm:text-base
-                      text-[#334155]
-                      leading-normal
-                    "
-                  >
-                    <div
-                      className="
-                        w-4
-                        h-4
-                        rounded-full
-                        bg-[#2563EB]
-                        text-white
-                        flex
-                        items-center
-                        justify-center
-                        shrink-0
-                        mt-1
-                      "
-                    >
-                      <svg
-                        className="w-2.5 h-2.5"
-                        aria-hidden="true"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="3"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    </div>
-
-                    {typeof req === 'string' && req.includes('<') ? (
-                      <span
-                        className="min-w-0 flex-1 wrap-anywhere [&_p]:inline [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline"
-                        dangerouslySetInnerHTML={{ __html: cleanText(req) }}
-                      />
-                    ) : (
-                      <span className="min-w-0 flex-1 wrap-anywhere">
-                        {req}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-
-            </div>
+            )}
 
             {/* Preferred Qualifications */}
             <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
@@ -1160,14 +1070,14 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 </svg>
 
                 <h3 className="font-inter font-bold text-lg text-[#0F172A]">
-                  Preferred Qualifications
+                  Preferred Qualifications &amp; Required Skills
                 </h3>
 
               </div>
 
               <ul className="flex flex-col gap-2.5 min-w-0">
 
-                {preferredQualifications.map((item) => (
+                {(preferredQualifications.length > 0 ? preferredQualifications : toList(opp.skills || opp.requiredSkills, [])).map((item) => (
                   <li
                     key={item}
                     className="
@@ -1200,92 +1110,6 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                       <svg
                         className="w-2.5 h-2.5"
                         aria-hidden="true"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="3"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-
-                    </div>
-
-                    <span className="min-w-0 flex-1 wrap-anywhere">
-                      {item}
-                    </span>
-
-                  </li>
-                ))}
-
-              </ul>
-
-            </div>
-
-            {/* Eligibility */}
-            <div className="space-y-3 pt-1 sm:pt-2 min-w-0">
-
-              <div className="flex items-center gap-2.5">
-
-                <svg
-                  className="w-5 h-5 text-[#2563EB] shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 14l9-5-9-5-9 5 9 5z"
-                  />
-
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0112 20.055a11.952 11.952 0 01-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"
-                  />
-                </svg>
-
-                <h3 className="font-inter font-bold text-lg text-[#0F172A]">
-                  Who Can Apply
-                </h3>
-
-              </div>
-
-              <ul className="flex flex-col gap-2.5 min-w-0">
-
-                {eligibility.map((item) => (
-                  <li
-                    key={item}
-                    className="
-                      flex
-                      items-start
-                      gap-3
-                      min-w-0
-                      text-sm
-                      sm:text-base
-                      text-[#334155]
-                      leading-normal
-                    "
-                  >
-
-                    <div
-                      className="
-                        w-4
-                        h-4
-                        rounded-full
-                        bg-[#2563EB]
-                        text-white
-                        flex
-                        items-center
-                        justify-center
-                        shrink-0
-                        mt-1
-                      "
-                    >
-
-                      <svg
-                        className="w-2.5 h-2.5"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"

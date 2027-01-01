@@ -1,7 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
+import { hasDistinctResponsibilitiesContent } from "../../../../../components/Common_ui/richTextUtils";
 import {
-  BadgeCheck,
   MapPin,
   Calendar,
   Clock,
@@ -370,14 +370,12 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     item.rolesAndResponsibilities ||
     item.keyResponsibilities
   );
-  const requirements = parseListItems(item.requirements);
   const preferred = parseListItems(
     item.preferredQualification ??
     item.preferredQualifications ??
     item.preferred ??
     [],
   );
-  const eligibility = parseListItems(item.eligibility);
   const benefits = getBenefitsList(item);
   const skills = parseListItems(item.skills || item.tags || item.requiredSkills || item.keySkills);
   const highlights = parseListItems(item.hiringHighlights);
@@ -385,10 +383,8 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const companyWebsite = safeExternalUrl(item.companyWebsite || item.companyId?.website);
   const companyLocation = item.companyLocation || item.companyId?.location || "";
   const missingDetailLabels = [
-    !responsibilities.length && "Responsibilities",
-    !skills.length && "Skills required",
-    !requirements.length && "Requirements & qualifications",
-    !eligibility.length && "Eligibility",
+    !aboutText && !responsibilities.length && "Description",
+    !skills.length && !preferred.length && "Preferred Qualifications & Required Skills",
   ].filter(Boolean);
 
   return (
@@ -731,7 +727,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
         {/* ================= ROLE RESPONSIBILITIES ================= */}
         {
-          responsibilities.length > 0 && (
+          hasDistinctResponsibilitiesContent(responsibilities, aboutText) && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
                 <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
@@ -757,68 +753,23 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           )
         }
 
-        {/* ================= REQUIREMENTS ================= */}
-        {/* ================= REQUIRED SKILLS ================= */}
-        {skills.length > 0 && (
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-            <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-                <BadgeCheck className="w-4 h-4 stroke-[2]" />
-              </div>
-              <h3 className="font-bold text-base sm:text-lg text-slate-900">Required Skills</h3>
-            </div>
-            <div className="space-y-1 min-w-0">
-              {skills.map((skill, idx) => (
-                <div key={idx} className="flex items-start gap-2.5 px-2 py-0.5 text-xs sm:text-sm text-slate-700 leading-snug min-w-0">
-                  <span className="text-slate-400 leading-tight shrink-0">•</span>
-                  <span className="min-w-0 flex-1 wrap-anywhere">{skill}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ================= PREFERRED QUALIFICATIONS ================= */}
+        {/* ================= PREFERRED QUALIFICATIONS & REQUIRED SKILLS ================= */}
         {
-          preferred.length > 0 && (
+          (preferred.length > 0 || skills.length > 0) && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
               <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
                 <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
                   <Sparkles className="w-4 h-4 stroke-[2]" />
                 </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications</h3>
+                <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications &amp; Required Skills</h3>
               </div>
               <div className="space-y-1 min-w-0">
-                {preferred.map((pref, idx) => (
+                {(preferred.length > 0 ? preferred : skills).map((pref, idx) => (
                   <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-snug min-w-0">
                     <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
                     <span className="min-w-0 flex-1 wrap-anywhere">{pref}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
-
-        {/* ================= ELIGIBILITY ================= */}
-        {
-          eligibility.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-                  <CheckCircle2 className="w-4 h-4 stroke-[2]" />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Who Can Apply?</h3>
-              </div>
-              <div className="space-y-1 min-w-0">
-                {eligibility.map((el, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-snug min-w-0">
-                    <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                    <span className="min-w-0 flex-1 wrap-anywhere">{el}</span>
                   </div>
                 ))}
               </div>

@@ -174,9 +174,8 @@ describe("ApplicationDetail", () => {
     expect(await screen.findByText("About the Role")).toBeDefined();
     expect(container.querySelector("ul li")?.textContent).toBe("Line two");
     expect(screen.getByText("Role Responsibilities")).toBeDefined();
-    expect(screen.getByText("Requirements & Qualifications")).toBeDefined();
-    expect(screen.getByText("Preferred Qualifications")).toBeDefined();
-    expect(screen.getByText("Eligibility")).toBeDefined();
+    expect(screen.getByText("Preferred Qualifications & Required Skills")).toBeDefined();
+    expect(screen.queryByText("Eligibility")).toBeNull();
   });
 
   it("shows Job Deleted and deleted banner when underlying post is DELETED or REJECTED, and reverts to Applied when PUBLISHED", async () => {
@@ -395,9 +394,7 @@ describe("ApplicationDetail", () => {
       screen.getByText(`AppCompany_${longText}`, { selector: "span" }),
       screen.getByText(`AppAbout_${longText}`),
       screen.getByText(`AppResp_${longText}`),
-      screen.getByText(`AppReq_${longText}`),
       screen.getByText(`AppPref_${longText}`),
-      screen.getByText(`AppElig_${longText}`),
       screen.getByText(`AppNote_${longText}`),
     ].forEach((el) => {
       expect(el).toBeDefined();

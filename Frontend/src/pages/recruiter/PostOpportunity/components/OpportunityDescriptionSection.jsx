@@ -9,41 +9,23 @@ const richTextFallback = (
 export default function OpportunityDescriptionSection({
   formData,
   handleInputChange,
-  aboutLabel,
-  aboutPlaceholder,
-  aboutMaxLength,
-  aboutError,
-  responsibilitiesLabel,
-  responsibilitiesPlaceholder,
-  responsibilitiesMaxLength,
-  responsibilitiesError,
+  descriptionLabel,
+  descriptionPlaceholder,
+  descriptionMaxLength,
+  descriptionError,
 }) {
   return (
     <div className="space-y-6">
       <div>
         <Suspense fallback={richTextFallback}>
           <RichTextArea
-            label={aboutLabel}
+            label={descriptionLabel}
             value={formData.aboutRole}
             onChange={(value) => handleInputChange("aboutRole", value)}
-            placeholder={aboutPlaceholder}
-            maxLength={aboutMaxLength}
+            placeholder={descriptionPlaceholder}
+            maxLength={descriptionMaxLength}
             required
-            error={aboutError}
-          />
-        </Suspense>
-      </div>
-
-      <div>
-        <Suspense fallback={richTextFallback}>
-          <RichTextArea
-            label={responsibilitiesLabel}
-            value={formData.rolesResp}
-            onChange={(value) => handleInputChange("rolesResp", value)}
-            placeholder={responsibilitiesPlaceholder}
-            maxLength={responsibilitiesMaxLength}
-            required
-            error={responsibilitiesError}
+            error={descriptionError}
           />
         </Suspense>
       </div>

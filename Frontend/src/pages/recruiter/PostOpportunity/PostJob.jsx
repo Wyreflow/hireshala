@@ -55,6 +55,7 @@ import {
   getOpportunityApiError,
   getFreeDeadlineConfig,
   getFreeDeadlineError,
+  resolvePostingSkills,
 } from "./postingHelpers";
 import ApplicationDeadlineField from "./components/ApplicationDeadlineField";
 import WorkModeField from "./components/WorkModeField";
@@ -365,11 +366,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     Number(formData.ctcMax) <= Number(formData.ctcMin);
   const aboutRoleError =
     showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
-      ? "About the Role is required."
-      : "";
-  const rolesRespError =
-    showRequiredTextErrors && !hasRichTextContent(formData.rolesResp)
-      ? "Roles and Responsibility is required."
+      ? "About the Role & Roles and Responsibilities is required."
       : "";
   const selectedWorkModes = Array.isArray(formData.workModes)
     ? formData.workModes
@@ -377,10 +374,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const workModeError =
     showRequiredTextErrors && selectedWorkModes.length === 0
       ? "Please select at least one Work Mode."
-      : "";
-  const requiredSkillsError =
-    showRequiredTextErrors && !hasRichTextContent(formData.requiredSkills)
-      ? "Required Skills is required."
       : "";
 
   // Input Handlers
@@ -465,6 +458,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const cleanedReq = cleanSingleText(formData.requirements || formData.eligibility);
     const cleanedPref = cleanSingleText(formData.preferredQual);
     const cleanedElig = cleanSingleText(formData.eligibility);
+    const resolvedSkills = resolvePostingSkills(skills, formData, ["React.js", "Node.js"]);
 
     const payload = {
       title: formData.jobTitle.trim(),
@@ -475,18 +469,12 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       ...(locationObj ? { location: locationObj } : {}),
       package: packageData,
       aboutTheRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || "Job description"),
-      roleResponsibilities: isDraft
-        ? (cleanedRolesResp ? [cleanedRolesResp] : [])
-        : cleanArrayText(formData.rolesResp, "Role responsibilities"),
-      requirements: isDraft
-        ? (cleanedReq ? [cleanedReq] : [])
-        : cleanArrayText(formData.requirements || formData.eligibility, "Role requirements"),
+      roleResponsibilities: cleanedRolesResp ? [cleanedRolesResp] : [],
+      requirements: cleanedReq ? [cleanedReq] : [],
       preferredQualifications: cleanedPref ? [cleanedPref] : [],
       preferredQualification: cleanedPref ? [cleanedPref] : [],
-      eligibility: isDraft
-        ? (cleanedElig ? [cleanedElig] : [])
-        : cleanArrayText(formData.eligibility, "Eligibility criteria"),
-      skills: isDraft ? skills : (skills.length ? skills : ["React.js", "Node.js"]),
+      eligibility: cleanedElig ? [cleanedElig] : [],
+      skills: isDraft ? skills : resolvedSkills,
       employeeBenefits: activeBenefits,
       additionalEmployeeBenefits: cleanSingleText(formData.additionalBenefits),
       hiringHighlights: hiringHighlights,
@@ -553,17 +541,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const selectedWorkModes = Array.isArray(formData.workModes)
       ? formData.workModes
       : mapWorkModesToFrontend(formData.workMode);
-    const hasMissingRequiredText =
-      !formData.jobTitle.trim() ||
-      !formData.location.trim() ||
-      selectedWorkModes.length === 0 ||
-      !hasRichTextContent(formData.aboutRole) ||
-      !hasRichTextContent(formData.rolesResp) ||
-      (!hasRichTextContent(formData.requiredSkills) && skills.length === 0) ||
-      !formData.eligibility.trim();
+    const missingFields = [
+      !formData.jobTitle.trim() && "Profile / Role",
+      !formData.location.trim() && "Location",
+      selectedWorkModes.length === 0 && "Work Mode",
+      !hasRichTextContent(formData.aboutRole) && "About the Role & Roles and Responsibilities",
+    ].filter(Boolean);
 
-    if (hasMissingRequiredText) {
-      toast.error("Please fill in all required fields highlighted below.");
+    if (missingFields.length > 0) {
+      toast.error(`Please fill in: ${missingFields.join(", ")}.`);
       return false;
     }
     const openingsError = getOpeningsError(formData.openings);
@@ -1082,41 +1068,20 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               <OpportunityDescriptionSection
                 formData={formData}
                 handleInputChange={handleInputChange}
-                aboutLabel="About the Role"
-                aboutPlaceholder="Describe the job role, the team, project scope, and company vision..."
-                aboutMaxLength={4000}
-                aboutError={aboutRoleError}
-                responsibilitiesLabel="Roles and Responsibility"
-                responsibilitiesPlaceholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
-                responsibilitiesMaxLength={4000}
-                responsibilitiesError={rolesRespError}
+                descriptionLabel="About the Role & Roles and Responsibilities"
+                descriptionPlaceholder="Describe the job role, key responsibilities, daily tasks, and core deliverables..."
+                descriptionMaxLength={8000}
+                descriptionError={aboutRoleError}
               />
             </section>
 
             {/* ================= SECTION 03: SKILLS & ELIGIBILITY ================= */}
-            <section>
-              <div className="flex items-start gap-3 pb-4 mb-6 border-b border-slate-100">
-                <span className="w-8 h-8 rounded-lg bg-[#EFF4FF] text-[#155EEF] font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs">
-                  03
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Skills & Who Can Apply</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Specify the skills and requirements for applicants.
-                  </p>
-                </div>
-              </div>
-
-              <SkillsEligibilitySection
-                formData={formData}
-                setFormData={setFormData}
-                setSkills={setSkills}
-                requiredSkillsError={requiredSkillsError}
-                handleInputChange={handleInputChange}
-                hasUserEditedRef={hasUserEditedRef}
-                eligibilityPlaceholder="Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."
-              />
-            </section>
+            <SkillsEligibilitySection
+              formData={formData}
+              setFormData={setFormData}
+              setSkills={setSkills}
+              hasUserEditedRef={hasUserEditedRef}
+            />
 
             {/* ================= SECTION 04: PERKS & BENEFITS ================= */}
             <section>

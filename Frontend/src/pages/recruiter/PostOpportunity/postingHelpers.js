@@ -524,3 +524,13 @@ export const getFreeDeadlineError = (deadline, { isFreeDeadlineLimited, freeActi
   }
   return "";
 };
+
+export const resolvePostingSkills = (skills, formData, fallbackSkills) => {
+  if (Array.isArray(skills) && skills.length > 0) {
+    return skills;
+  }
+  const extracted = richTextToSkillsArray(
+    formData?.preferredQual || formData?.requiredSkills || formData?.aboutRole
+  );
+  return extracted.length > 0 ? extracted : fallbackSkills;
+};

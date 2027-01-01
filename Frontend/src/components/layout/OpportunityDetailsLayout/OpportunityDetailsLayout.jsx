@@ -11,6 +11,7 @@ import BenefitsSection from "./components/BenefitsSection";
 import ApplyModal from "./components/ApplyModal";
 import Button from "../../Common_ui/Button/Button";
 import { formatPackageStr } from "../../../utils/helper/detailsDataHelper";
+import { resolvePreferredOrSkills } from "../../Common_ui/richTextUtils";
 import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import { isTokenValid, getUserRole } from "../../../routes/authUtils";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
@@ -182,12 +183,21 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
     description,
     responsibilities,
     qualifications,
-    eligibility,
+    preferredQualifications,
+    preferred,
+    skills,
     benefits,
     datePosted,
     applicationDeadline,
     numberOfOpenings
   } = opportunity;
+
+  const resolvedQualifications = resolvePreferredOrSkills(
+    (Array.isArray(qualifications) && qualifications.length > 0 && qualifications) ||
+      (Array.isArray(preferredQualifications) && preferredQualifications.length > 0 && preferredQualifications) ||
+      preferred,
+    skills
+  );
 
   const isManaged = badge?.toLowerCase().includes("managed");
   const durationOrExperience = isJob ? opportunity.experience : opportunity.duration;
@@ -337,8 +347,7 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
             <DescriptionSection
               description={description}
               responsibilities={responsibilities}
-              qualifications={qualifications}
-              eligibility={eligibility}
+              qualifications={resolvedQualifications}
             />
             <BenefitsSection
               isJob={isJob}
@@ -373,8 +382,7 @@ if (!opportunity || isDeadlineExpired(opportunity)) {
           <DescriptionSection
             description={description}
             responsibilities={responsibilities}
-            qualifications={qualifications}
-            eligibility={eligibility}
+            qualifications={resolvedQualifications}
           />
           <BenefitsSection
             isJob={isJob}

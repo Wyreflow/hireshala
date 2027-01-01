@@ -18,7 +18,7 @@ const CompanyLogo = memo(function CompanyLogo({ company, logo, item, className =
         <Building2
           role="img"
           aria-label={`${altText} logo placeholder`}
-          className="h-full w-full text-slate-300"
+          className="h-full w-full text-[#0046BD]"
           strokeWidth={2.2}
         />
       ) : (
