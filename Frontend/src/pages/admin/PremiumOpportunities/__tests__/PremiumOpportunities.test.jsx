@@ -191,8 +191,9 @@ describe("PremiumOpportunities", () => {
 
   it("opens and closes the detail modal", async () => {
     render(<PremiumOpportunities />);
-    const row = await screen.findByText("Frontend Engineer");
-    fireEvent.click(row);
+    await screen.findByText("Frontend Engineer");
+    const viewDetailsButtons = await screen.findAllByRole("button", { name: /View Details/i });
+    fireEvent.click(viewDetailsButtons[0]);
     const closeButtons = await screen.findAllByRole("button", { name: /close/i });
     expect(screen.getAllByText("JOB-1").length).toBeGreaterThan(1);
     fireEvent.click(closeButtons[0]);
@@ -221,8 +222,9 @@ describe("PremiumOpportunities", () => {
   it("deletes a post with a mandatory reason from the detail modal", async () => {
     h.deletePremiumOpportunity.mockResolvedValue({ success: true, data: {} });
     render(<PremiumOpportunities />);
-    const row = await screen.findByText("Frontend Engineer");
-    fireEvent.click(row);
+    await screen.findByText("Frontend Engineer");
+    const viewDetailsButtons = await screen.findAllByRole("button", { name: /View Details/i });
+    fireEvent.click(viewDetailsButtons[0]);
 
     const deleteBtn = await screen.findByRole("button", { name: /delete post/i });
     fireEvent.click(deleteBtn);

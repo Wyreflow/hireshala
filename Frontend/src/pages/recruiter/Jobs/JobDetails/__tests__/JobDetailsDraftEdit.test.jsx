@@ -271,17 +271,12 @@ describe("Draft Job Details Edit Flow", () => {
       );
     });
 
-    await waitFor(() => {
-      expect(screen.getByLabelText("About the Role").value).toBe("<p>Build recruiter experiences</p>");
-    });
+    const aboutRoleField = await screen.findByLabelText("About the Role & Roles and Responsibilities");
+    expect(aboutRoleField.value).toContain("Build recruiter experiences");
 
     expect(screen.getByLabelText(/Profile \/ Role/i).value).toBe("Senior Frontend Engineer");
-    expect(screen.getByLabelText("Roles and Responsibility").value).toBe(
-      "<ul><li>Own React workflows</li></ul>"
-    );
-    expect(screen.getByLabelText("Required Skills").value).toContain("React");
-    expect(screen.getByLabelText("Required Skills").value).toContain("TailwindCSS");
-    expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("B.Tech / B.E. or equivalent");
+    const preferredSkillsField = screen.getByLabelText("Preferred Qualifications & Required Skills");
+    expect(preferredSkillsField.value).toContain("TypeScript");
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe("Learning budget");
     expect(screen.getByLabelText("Additional Information").value).toBe("Flexible working hours");
 

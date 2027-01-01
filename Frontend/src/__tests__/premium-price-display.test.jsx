@@ -120,7 +120,7 @@ describe("Premium Opportunities page banner", () => {
     render(<ManagedHiringBanner />);
 
     expect(screen.queryByText(/₹/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Exclusive Opportunities/)).toBeInTheDocument();
+    expect(screen.getByText(/Exclusive Jobs/i)).toBeInTheDocument();
   });
 });
 

@@ -10,6 +10,11 @@ const { mockToken, mockVerifiedUser } = vi.hoisted(() => ({
 vi.mock("../../utils/helper/tokenStorage", () => ({
   tokenStorage: {
     getToken: () => mockToken.current,
+    getPayload: () => ({
+      valid: true,
+      expired: false,
+      payload: { role: mockVerifiedUser.current?.role || "recruiter" },
+    }),
     getVerifiedUser: () => mockVerifiedUser.current,
     setVerifiedUser: (u) => {
       mockVerifiedUser.current = u;

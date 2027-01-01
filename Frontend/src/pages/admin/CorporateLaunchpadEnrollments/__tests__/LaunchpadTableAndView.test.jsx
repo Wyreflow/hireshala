@@ -432,9 +432,10 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
   });
 
   it("handles validation errors, reject box, onboard action, and API error states in ViewProfileModal", async () => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const recentIso = new Date(Date.now() - 55 * 86400000).toISOString().slice(0, 10);
-    const expiredIso = new Date(Date.now() - 65 * 86400000).toISOString().slice(0, 10);
+    const toLocalIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayIso = toLocalIso(new Date());
+    const recentIso = toLocalIso(new Date(Date.now() - 55 * 86400000));
+    const expiredIso = toLocalIso(new Date(Date.now() - 65 * 86400000));
 
     expect(computeTimeCycleDisplay(todayIso, "Approved/Payment Due").label).toBe("60 days left");
     expect(computeTimeCycleDisplay(recentIso, "Approved/Payment Due").label).toBe("5 days left");

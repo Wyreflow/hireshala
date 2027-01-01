@@ -369,6 +369,7 @@ describe("Student Portal Application Tracker - Premium Opportunities", () => {
       "Not Joined",
       "Offer Declined",
       "Under Review",
+      "Not Shortlisted",
       "Rejected",
     ]);
     expect(screen.queryByLabelText("Position")).not.toBeInTheDocument();

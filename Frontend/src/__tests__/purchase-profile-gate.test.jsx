@@ -133,11 +133,30 @@ const renderAndSubmitConsultationForm = (selectedPlan = ONE_MONTH_PLAN) => {
   fireEvent.change(screen.getByLabelText(/email address/i), {
     target: { name: "email", value: "asha@example.com" },
   });
-  fireEvent.change(screen.getByLabelText(/tell us about your goals/i), {
+  fireEvent.change(screen.getByLabelText(/tell us about your career goals/i), {
     target: { name: "goals", value: "Need structured guidance for placements." },
   });
+  fireEvent.change(document.getElementById("candidateType"), {
+    target: { name: "candidateType", value: "College Student" },
+  });
+  fireEvent.change(document.getElementById("qualification"), {
+    target: { name: "qualification", value: "Other" },
+  });
+  fireEvent.change(document.getElementById("preferredDomain"), {
+    target: { name: "preferredDomain", value: "Software Development" },
+  });
+  fireEvent.change(document.getElementById("careerStatus"), {
+    target: { name: "careerStatus", value: "Exploring Career Options" },
+  });
+  fireEvent.change(document.getElementById("supportNeeded"), {
+    target: { name: "supportNeeded", value: "Career Guidance" },
+  });
+  fireEvent.change(document.getElementById("preferredContactMethod"), {
+    target: { name: "preferredContactMethod", value: "Phone Call" },
+  });
+  fireEvent.click(screen.getByRole("checkbox"));
 
-  fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+  fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 };
 
 const createValidTestJwt = () => {
@@ -216,7 +235,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     });
 
     fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
     await waitFor(() => expect(mocks.createPaymentOrder).toHaveBeenCalledTimes(1));
   });

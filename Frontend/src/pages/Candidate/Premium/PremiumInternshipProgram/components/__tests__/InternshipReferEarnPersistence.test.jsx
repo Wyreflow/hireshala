@@ -110,8 +110,8 @@ describe("InternshipEnrollmentDashboard Refer & Earn persistence", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Enrollment Confirmed!")).toBeInTheDocument();
-    expect(screen.getByText("Ongoing")).toBeInTheDocument();
+    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
+    expect(screen.getAllByText("Ongoing").length).toBeGreaterThan(0);
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
     expect(await screen.findByText("₹1,003")).toBeInTheDocument();
     expect(screen.getByText("HSHARLEE675 (Harleen Keswani)")).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe("InternshipEnrollmentDashboard Refer & Earn persistence", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Enrollment Confirmed!")).toBeInTheDocument();
+    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
     expect(screen.getByText("Completed")).toBeInTheDocument();
     expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
     expect(await screen.findByText("HSAYUSH678")).toBeInTheDocument();

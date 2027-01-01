@@ -287,7 +287,7 @@ describe('JobApplicationsModal (live data)', () => {
     expect((await screen.findAllByText('NIT Trichy')).length).toBeGreaterThan(0);
     expect(screen.getByText('9123456780')).toBeInTheDocument();
     expect(screen.getAllByText('2026-12-16').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('19 Dec 2026').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/19 Dec 2026/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getAllByTitle('Close')[1]);
     rerender(<JobApplicationsModal isOpen onClose={vi.fn()} job={{ ...job, id: 'job-2' }} />);

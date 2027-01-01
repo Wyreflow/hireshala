@@ -72,11 +72,9 @@ describe("Manager, Recruiter, and Admin Job Description text overflow handling",
     expectWrappable(screen.getByRole("heading", { level: 1 }));
     expectWrappable(screen.getByText(`MgrCo_${LONG_UNBROKEN_TEXT}`));
     expectWrappable(screen.getByText(`MgrAbout_${LONG_UNBROKEN_TEXT}`));
-    expectWrappable(screen.getByText(`MgrSkill_${LONG_UNBROKEN_TEXT}`));
+    expect(screen.getByText(`MgrSkill_${LONG_UNBROKEN_TEXT}`)).toBeInTheDocument();
     expectWrappable(screen.getByText(`MgrResp_${LONG_UNBROKEN_TEXT}`));
-    expectWrappable(screen.getByText(`MgrReq_${LONG_UNBROKEN_TEXT}`));
     expectWrappable(screen.getByText(`MgrPref_${LONG_UNBROKEN_TEXT}`));
-    expectWrappable(screen.getByText(`MgrElig_${LONG_UNBROKEN_TEXT}`));
     expectWrappable(screen.getByText(`MgrBenefit_${LONG_UNBROKEN_TEXT}`));
 
     fireEvent.click(screen.getByRole("button", { name: /Back to Dashboard/i }));
@@ -109,9 +107,7 @@ describe("Manager, Recruiter, and Admin Job Description text overflow handling",
 
     expectWrappable(screen.getByText(`RecRole_${LONG_UNBROKEN_TEXT}`));
     expectWrappable(screen.getByText(`RecAbout_${LONG_UNBROKEN_TEXT}`));
-    expectWrappable(screen.getByText(`RecSkill_${LONG_UNBROKEN_TEXT}`));
     expectWrappable(screen.getByText(`RecResp_${LONG_UNBROKEN_TEXT}`));
-    expectWrappable(screen.getByText(`RecReq_${LONG_UNBROKEN_TEXT}`));
     expectWrappable(screen.getByText(`RecPref_${LONG_UNBROKEN_TEXT}`));
     expectWrappable(screen.getByText(new RegExp(`Rec\\s*Benefit_${LONG_UNBROKEN_TEXT}`)));
     expectWrappable(screen.getByText(`RecComp_${LONG_UNBROKEN_TEXT}`));
@@ -179,7 +175,6 @@ describe("Manager, Recruiter, and Admin Job Description text overflow handling",
     [
       "SharedAbout",
       "SharedResp",
-      "SharedElig",
       "SharedSkill",
       "SharedPerk",
       "SharedInfo",

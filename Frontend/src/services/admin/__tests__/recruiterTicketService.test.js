@@ -30,6 +30,7 @@ describe("recruiterTicketService", () => {
       expect(res.data).toEqual(mockTickets);
       expect(PrivateApi.get).toHaveBeenCalledWith("/admin/support/tickets", {
         params: { page: 1, limit: 10 },
+        skipToast: true,
       });
     });
 
@@ -50,7 +51,9 @@ describe("recruiterTicketService", () => {
       const res = await fetchRecruiterTicketStats();
       expect(res.success).toBe(true);
       expect(res.data).toEqual(mockStats);
-      expect(PrivateApi.get).toHaveBeenCalledWith("/admin/support/stats");
+      expect(PrivateApi.get).toHaveBeenCalledWith("/admin/support/stats", {
+        skipToast: true,
+      });
     });
 
     it("handles failure when fetching stats", async () => {
@@ -69,7 +72,9 @@ describe("recruiterTicketService", () => {
       const res = await getRecruiterTicketById("t123");
       expect(res.success).toBe(true);
       expect(res.data).toEqual(mockTicket);
-      expect(PrivateApi.get).toHaveBeenCalledWith("/admin/support/tickets/t123");
+      expect(PrivateApi.get).toHaveBeenCalledWith("/admin/support/tickets/t123", {
+        skipToast: true,
+      });
     });
 
     it("handles failure for ticket fetch", async () => {
@@ -89,7 +94,8 @@ describe("recruiterTicketService", () => {
       expect(res.success).toBe(true);
       expect(PrivateApi.patch).toHaveBeenCalledWith(
         "/admin/support/tickets/t123/status",
-        { status: "RESOLVED" }
+        { status: "RESOLVED" },
+        { skipToast: true }
       );
     });
 
