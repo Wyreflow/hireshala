@@ -7,6 +7,7 @@ import {
   getManagedHiringRequestsController,
   getManagedHiringRequestByIdController,
   updateManagedHiringStatusController,
+  deleteManagedHiringRequestController,
 } from "../controllers/managed-hiring.controller.js";
 
 // ======================= validations ======================= //
@@ -254,6 +255,14 @@ router.patch(
   validateManagedHiringParams,
   validateManagedHiringStatus,
   updateManagedHiringStatusController,
+);
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  adminMiddleware,
+  validateManagedHiringParams,
+  deleteManagedHiringRequestController,
 );
 
 export default router;

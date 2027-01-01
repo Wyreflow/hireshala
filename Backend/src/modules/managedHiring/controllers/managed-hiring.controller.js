@@ -5,6 +5,7 @@ import {
   getManagedHiringRequestsService,
   getManagedHiringRequestByIdService,
   updateManagedHiringStatusService,
+  deleteManagedHiringRequestService,
 } from "../services/managed-hiring.service.js";
 
 export const submitManagedHiringRequestController = asyncHandler(async (req, res) => {
@@ -53,5 +54,14 @@ export const updateManagedHiringStatusController = asyncHandler(async (req, res)
 
   return res.status(200).json(
     new ApiResponse(200, enquiry, "Managed hiring enquiry status updated successfully."),
+  );
+});
+
+export const deleteManagedHiringRequestController = asyncHandler(async (req, res) => {
+  const { id } = req.validatedParams || req.params;
+  const deleted = await deleteManagedHiringRequestService(id);
+
+  return res.status(200).json(
+    new ApiResponse(200, deleted, "Managed hiring enquiry deleted permanently."),
   );
 });

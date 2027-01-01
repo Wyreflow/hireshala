@@ -273,6 +273,23 @@ const updatePremiumInternshipEnquiryStatus = async (
   );
 };
 
+const deletePremiumInternshipEnquiry = async (ticketId) => {
+  const existing = await premiumManagementRepository.findEnquiryByTicketId(
+    PROGRAMS.PREMIUM_INTERNSHIP,
+    ticketId
+  );
+  if (!existing) {
+    throw new ApiError(404, "Premium Internship enquiry not found");
+  }
+  if (!isTerminalEnquiryStatus(existing.status, ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY)) {
+    throw new ApiError(400, "Only resolved enquiries can be deleted.");
+  }
+  return premiumManagementRepository.deleteEnquiryByTicketId(
+    PROGRAMS.PREMIUM_INTERNSHIP,
+    ticketId
+  );
+};
+
 const exportPremiumInternshipEnquiries = async () => {
   return exportEnquiries(PROGRAMS.PREMIUM_INTERNSHIP);
 };
@@ -388,6 +405,32 @@ const updateCorporateLaunchpadEnquiryStatus = async (ticketId, status) => {
   return fromLegacyEnquiry(legacy);
 };
 
+const deleteCorporateLaunchpadEnquiry = async (ticketId) => {
+  if (isObjectId(ticketId)) {
+    const helpExisting = await premiumManagementRepository.findLaunchpadHelpEnquiryById(ticketId);
+    if (helpExisting) {
+      if (!isTerminalEnquiryStatus(helpExisting.status, ENQUIRY_TERMINAL_STATUSES.LAUNCHPAD_HELP)) {
+        throw new ApiError(400, "Only resolved enquiries can be deleted.");
+      }
+      return premiumManagementRepository.deleteLaunchpadHelpEnquiryById(ticketId);
+    }
+  }
+  const legacyExisting = await premiumManagementRepository.findEnquiryByTicketId(
+    PROGRAMS.CORPORATE_LAUNCHPAD,
+    ticketId
+  );
+  if (!legacyExisting) {
+    throw new ApiError(404, "Corporate Launchpad enquiry not found");
+  }
+  if (!isTerminalEnquiryStatus(legacyExisting.status, ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY)) {
+    throw new ApiError(400, "Only resolved enquiries can be deleted.");
+  }
+  return premiumManagementRepository.deleteEnquiryByTicketId(
+    PROGRAMS.CORPORATE_LAUNCHPAD,
+    ticketId
+  );
+};
+
 const exportCorporateLaunchpadEnquiries = async () => {
   const [legacy, helpRecords] = await Promise.all([
     premiumManagementRepository.findAllEnquiriesForExport(PROGRAMS.CORPORATE_LAUNCHPAD),
@@ -478,6 +521,23 @@ const updateContactUsEnquiryStatus = async (
   );
 };
 
+const deleteContactUsEnquiry = async (ticketId) => {
+  const existing = await premiumManagementRepository.findEnquiryByTicketId(
+    PROGRAMS.GENERAL,
+    ticketId
+  );
+  if (!existing) {
+    throw new ApiError(404, "Contact Us enquiry not found");
+  }
+  if (!isTerminalEnquiryStatus(existing.status, ENQUIRY_TERMINAL_STATUSES.PREMIUM_ENQUIRY)) {
+    throw new ApiError(400, "Only resolved enquiries can be deleted.");
+  }
+  return premiumManagementRepository.deleteEnquiryByTicketId(
+    PROGRAMS.GENERAL,
+    ticketId
+  );
+};
+
 const exportContactUsEnquiries = async () => {
   return exportEnquiries(PROGRAMS.GENERAL);
 };
@@ -490,17 +550,20 @@ export default {
   getPremiumInternshipEnquiries,
   getPremiumInternshipEnquiryById,
   updatePremiumInternshipEnquiryStatus,
+  deletePremiumInternshipEnquiry,
   exportPremiumInternshipEnquiries,
 
   getCorporateLaunchpadEnquiryStats,
   getCorporateLaunchpadEnquiries,
   getCorporateLaunchpadEnquiryById,
   updateCorporateLaunchpadEnquiryStatus,
+  deleteCorporateLaunchpadEnquiry,
   exportCorporateLaunchpadEnquiries,
 
   getContactUsEnquiryStats,
   getContactUsEnquiries,
   getContactUsEnquiryById,
   updateContactUsEnquiryStatus,
+  deleteContactUsEnquiry,
   exportContactUsEnquiries,
 };
