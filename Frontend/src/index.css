@@ -619,10 +619,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   animation: none !important;
 } */
 
-*, *::before, *::after {
-  transition: none !important;
-  animation: none !important;
-  scroll-behavior: auto !important;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .hireshala-toast-progress {
