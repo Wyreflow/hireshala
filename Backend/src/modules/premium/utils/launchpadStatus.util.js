@@ -179,6 +179,7 @@ export const buildLaunchpadStatus = ({
       application?.selectedCandidateType || payment?.selectedCandidateType || null,
     registrationDate,
     couponCode: payment?.couponCode || null,
+    referralCode: payment?.referralCode || null,
     discountAmount: amountOf(payment?.discountAmount),
     publishedProgramFee:
       amountOf(publishedProgramFee) ||
