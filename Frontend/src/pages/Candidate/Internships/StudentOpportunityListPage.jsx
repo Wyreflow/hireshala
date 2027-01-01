@@ -45,12 +45,12 @@ export default function StudentOpportunityListPage({
   const { gridCols, gridGap, cardFix } = getOpportunityGridConfig(isSidebarOpen);
 
   return (
-    <div className="flex items-start min-h-screen bg-[#F5F9FD] relative">
+    <div className="flex items-start min-h-screen bg-[#F4F7FB] relative">
       {/* min-w-0 stops a wide grid from pushing the layout sideways */}
       <div className="flex flex-col grow min-w-0 self-stretch">
         <main className="grow px-3 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-6 2xl:px-6">
           {/* THE BOX — capped on very wide screens so it doesn't sprawl */}
-          <div className="w-full 2xl:max-w-[1600px] 2xl:mx-auto bg-white border border-[#E3EAF5] rounded-xl lg:rounded-2xl overflow-hidden shadow-sm">
+          <div className="w-full 2xl:max-w-[1600px] 2xl:mx-auto bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-[0_4px_24px_-6px_rgba(15,23,42,0.06)]">
 
             {/* 1. Hero */}
             {heroComponent ? (

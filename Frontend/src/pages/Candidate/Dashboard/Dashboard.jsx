@@ -11,6 +11,142 @@ import { useInternships } from "../../../features/internships/hooks/useInternshi
 import { isDeadlineExpired, isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
 import { Briefcase, ChevronRight } from "lucide-react";
 
+const WELCOME_PREFIX = "Welcome back, ";
+// Deterministic human-like keystroke rhythm (ms)
+const TYPING_RHYTHM_MS = [62, 78, 56, 86, 68, 92, 58, 74];
+
+function getNaturalTypingDelay(stepIndex, prefixLength, nameEnd, allChars) {
+  if (stepIndex === prefixLength) return 200; // brief pause after "Welcome back, "
+  if (stepIndex === nameEnd) return 150; // brief pause before waving emoji
+  const nextChar = allChars[stepIndex] || "";
+  if (nextChar === " ") return 95;
+  return TYPING_RHYTHM_MS[stepIndex % TYPING_RHYTHM_MS.length];
+}
+
+/**
+ * Renders the candidate dashboard greeting with a smooth, natural typewriter
+ * reveal and a highlighted gradient first name.
+ */
+function TypingGreeting({ firstName, isLoading }) {
+  const prefixChars = useMemo(() => Array.from(WELCOME_PREFIX), []);
+  const nameChars = useMemo(
+    () => (isLoading ? [] : Array.from(String(firstName || ""))),
+    [firstName, isLoading]
+  );
+  const allChars = useMemo(
+    () => [...prefixChars, ...nameChars],
+    [prefixChars, nameChars]
+  );
+  const totalSteps = prefixChars.length + (isLoading ? 0 : nameChars.length + 2);
+
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [cursorHidden, setCursorHidden] = useState(false);
+
+  const isTyping = visibleCount < totalSteps;
+  const nameEnd = prefixChars.length + nameChars.length;
+
+  useEffect(() => {
+    if (isTyping) {
+      const delay = getNaturalTypingDelay(
+        visibleCount,
+        prefixChars.length,
+        nameEnd,
+        allChars
+      );
+      const timer = setTimeout(() => {
+        setCursorHidden(false);
+        setVisibleCount((prev) => Math.min(prev + 1, totalSteps));
+      }, delay);
+      return () => clearTimeout(timer);
+    }
+
+    if (!isLoading) {
+      const hideTimer = setTimeout(() => setCursorHidden(true), 1200);
+      return () => clearTimeout(hideTimer);
+    }
+  }, [isTyping, visibleCount, prefixChars.length, nameEnd, allChars, totalSteps, isLoading]);
+
+  const prefixShownCount = Math.min(visibleCount, prefixChars.length);
+  const typedPrefixHead = prefixChars.slice(0, Math.max(0, prefixShownCount - 1)).join("");
+  const typedPrefixTail =
+    prefixShownCount > 0 && visibleCount <= prefixChars.length
+      ? prefixChars[prefixShownCount - 1]
+      : "";
+  const typedPrefixFull =
+    visibleCount > prefixChars.length ? prefixChars.join("") : "";
+
+  const nameShownCount = isLoading
+    ? 0
+    : Math.max(0, Math.min(visibleCount, nameEnd) - prefixChars.length);
+  const typedNameHead = nameChars.slice(0, Math.max(0, nameShownCount - 1)).join("");
+  const typedNameTail =
+    nameShownCount > 0 && visibleCount <= nameEnd
+      ? nameChars[nameShownCount - 1]
+      : "";
+  const typedNameFull =
+    !isLoading && visibleCount > nameEnd ? nameChars.join("") : "";
+
+  const showSpace = !isLoading && visibleCount >= nameEnd + 1;
+  const showEmoji = !isLoading && visibleCount >= nameEnd + 2;
+  const hasTypedFullName = !isLoading && visibleCount >= nameEnd;
+
+  return (
+    <h1 className="w-full text-left text-[24px] sm:text-[36px] font-bold leading-[1.2] tracking-[-0.015em] text-[#0F172A] min-h-[1.2em]">
+      {!hasTypedFullName && (
+        <span className="sr-only">Welcome back, {firstName} 👋</span>
+      )}
+      <span aria-hidden={!hasTypedFullName ? "true" : undefined}>
+        <span>
+          {typedPrefixFull || (
+            <>
+              {typedPrefixHead}
+              {typedPrefixTail && (
+                <span
+                  key={`p-${visibleCount}`}
+                  className="animate-[hireshalaCharIn_0.14s_ease-out]"
+                >
+                  {typedPrefixTail}
+                </span>
+              )}
+            </>
+          )}
+        </span>
+        {(typedNameFull || typedNameHead || typedNameTail) && (
+          <span className="bg-gradient-to-r from-[#0046BD] via-[#1D4ED8] to-[#2563EB] bg-clip-text text-transparent">
+            {typedNameFull || (
+              <>
+                {typedNameHead}
+                {typedNameTail && (
+                  <span
+                    key={`n-${visibleCount}`}
+                    className="animate-[hireshalaCharIn_0.14s_ease-out]"
+                  >
+                    {typedNameTail}
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+        )}
+        {showSpace && " "}
+        {showEmoji && (
+          <span className="inline-block origin-[70%_70%] animate-[hireshalaWave_0.65s_ease-out]">
+            👋
+          </span>
+        )}
+        <span
+          aria-hidden="true"
+          className={`inline-block w-[2.5px] sm:w-[3px] h-[0.86em] ml-1 align-[-0.08em] rounded-full bg-[#0046BD] transition-opacity duration-500 ${
+            !isTyping && cursorHidden
+              ? "opacity-0"
+              : "animate-[hireshalaCursorBlink_0.95s_ease-in-out_infinite]"
+          }`}
+        />
+      </span>
+    </h1>
+  );
+}
+
 
 function CardWrapper({ item, type, isMobile, cardFix }) {
   // cardFix targets the card's <a> as a DIRECT child — no extra div in between
@@ -215,9 +351,7 @@ export default function StudentPostLoginDashboard() {
       {/* Separate Full-Width Stretched Container for Welcome Heading */}
       <div className="w-full mb-4 sm:mb-6">
         <div className="w-full flex flex-col gap-1.5 shrink-0">
-          <h1 className="w-full text-left text-[24px] sm:text-[36px] font-bold leading-[1.2] tracking-[-0.01em] text-[#0F172A]">
-            Welcome back, {firstName} 👋
-          </h1>
+          <TypingGreeting firstName={firstName} isLoading={isProfileLoading} />
           <p className="w-full text-left text-[14px] sm:text-[17px] font-normal leading-[1.5] text-[#64748B]">
             We're excited to have you here. Let's take the next step toward
             building your career.
