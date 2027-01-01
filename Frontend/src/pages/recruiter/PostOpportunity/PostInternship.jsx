@@ -206,13 +206,13 @@ const buildPayload = (
   const cleanedRolesResp = cleanSingleText(formData.rolesResp);
   const cleanedPreferredQual = cleanSingleText(formData.preferredQual);
   const trimmedElig = formData.eligibility.trim();
-  const resolvedSkills = resolvePostingSkills(skills, formData, ['Communication', 'Teamwork']);
+  const resolvedSkills = resolvePostingSkills(skills, formData, []);
 
   return {
     title: formData.title.trim() || 'Internship Opportunity',
     ...workModeFields,
     numberOfOpenings: normalizeOpeningsPayload(formData.openings),
-    internshipDuration: formData.duration || (isDraft ? '' : '3 Months'),
+    internshipDuration: formData.duration || (isDraft ? '' : '-'),
     department: department || (isDraft ? '' : 'Engineering'),
     category: department || (isDraft ? '' : 'Engineering'),
     location: formData.location.trim() || (isDraft ? '' : 'India'),
@@ -223,7 +223,7 @@ const buildPayload = (
       : new Date(
           Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
         ).toISOString(),
-    aboutRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || 'Join our team as an intern to build scalable products.'),
+    aboutRole: cleanedAboutRole,
     rolesAndResponsibilities: cleanedRolesResp || '',
     requirements: trimmedElig || '',
     eligibility: trimmedElig || '',

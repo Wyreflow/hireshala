@@ -42,7 +42,6 @@ import {
   buildWorkModeSubmitFields,
   cleanSingleText,
   hasRichTextContent,
-  cleanArrayText,
   skillsArrayToRichText,
   formatDeadlineDate,
   INDIAN_CITIES,
@@ -458,7 +457,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const cleanedReq = cleanSingleText(formData.requirements || formData.eligibility);
     const cleanedPref = cleanSingleText(formData.preferredQual);
     const cleanedElig = cleanSingleText(formData.eligibility);
-    const resolvedSkills = resolvePostingSkills(skills, formData, ["React.js", "Node.js"]);
+    const resolvedSkills = resolvePostingSkills(skills, formData, []);
 
     const payload = {
       title: formData.jobTitle.trim(),
