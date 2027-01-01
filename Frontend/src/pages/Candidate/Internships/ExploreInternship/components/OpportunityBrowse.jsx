@@ -800,7 +800,7 @@ export default function OpportunityBrowse({
       : (selected || detailedItem);
 
   return (
-    <main className="flex-1 bg-[#F8FAFC] w-full min-h-screen lg:min-h-0 lg:h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] lg:overflow-hidden px-3 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex flex-col gap-3 sm:gap-4 font-sans">
+    <main className="flex-1 bg-[#F4F7FB] w-full min-h-screen lg:min-h-0 lg:h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] lg:overflow-hidden px-3 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col gap-3.5 sm:gap-4 font-sans">
       <div className={`shrink-0 w-full ${mobileTab === "detail" ? "hidden lg:block" : "block"}`}>
         <SearchFilter
           type={type}
