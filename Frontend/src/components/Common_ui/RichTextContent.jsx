@@ -45,9 +45,6 @@ export function OpportunityDetailSections({ details, ...rest }) {
     responsibilities,
     about,
   );
-  const hasPreferred =
-    Boolean(preferredQualifications) &&
-    (!Array.isArray(preferredQualifications) || preferredQualifications.length > 0);
   const sections = [
     { title: aboutTitle, content: about, wrapperClass: 'space-y-1 pt-1' },
     ...(hasDistinctResponsibilities
@@ -57,16 +54,6 @@ export function OpportunityDetailSections({ details, ...rest }) {
             content: responsibilities,
             asList: true,
             wrapperClass: 'space-y-1.5',
-          },
-        ]
-      : []),
-    ...(hasPreferred && skills
-      ? [
-          {
-            title: 'Required Skills',
-            content: skills,
-            plainOnly: true,
-            wrapperClass: 'space-y-1',
           },
         ]
       : []),

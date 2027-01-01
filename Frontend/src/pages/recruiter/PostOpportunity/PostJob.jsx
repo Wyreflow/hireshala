@@ -541,14 +541,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const selectedWorkModes = Array.isArray(formData.workModes)
       ? formData.workModes
       : mapWorkModesToFrontend(formData.workMode);
-    const hasMissingRequiredText =
-      !formData.jobTitle.trim() ||
-      !formData.location.trim() ||
-      selectedWorkModes.length === 0 ||
-      !hasRichTextContent(formData.aboutRole);
+    const missingFields = [
+      !formData.jobTitle.trim() && "Profile / Role",
+      !formData.location.trim() && "Location",
+      selectedWorkModes.length === 0 && "Work Mode",
+      !hasRichTextContent(formData.aboutRole) && "About the Role & Roles and Responsibilities",
+    ].filter(Boolean);
 
-    if (hasMissingRequiredText) {
-      toast.error("Please fill in all required fields highlighted below.");
+    if (missingFields.length > 0) {
+      toast.error(`Please fill in: ${missingFields.join(", ")}.`);
       return false;
     }
     const openingsError = getOpeningsError(formData.openings);

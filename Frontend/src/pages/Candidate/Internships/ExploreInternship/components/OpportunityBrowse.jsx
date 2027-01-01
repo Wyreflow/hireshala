@@ -162,15 +162,15 @@ const buildDetailedJobItem = (j, selected) => {
   const isManaged = isManagedOpportunity(j) || isManagedOpportunity(selected);
   const badgeText = isManaged ? "Managed by Hireshala" : "Posted Directly by Company";
 
-  const resp = resolveArrayField(j.roleResponsibilities, selected?.roleResponsibilities, DEFAULT_JOB_DEFAULTS.responsibilities);
-  const reqs = resolveArrayField(j.requirements, selected?.requirements, DEFAULT_JOB_DEFAULTS.requirements);
+  const resp = resolveArrayField(j.roleResponsibilities, selected?.roleResponsibilities, []);
+  const reqs = resolveArrayField(j.requirements, selected?.requirements, []);
   const pref = resolveArrayField(
     j.preferredQualification || j.preferredQualifications,
     selected?.preferredQualification || selected?.preferredQualifications,
     [],
   );
-  const elig = resolveArrayField(j.eligibility, selected?.eligibility, DEFAULT_JOB_DEFAULTS.eligibility);
-  const skls = resolveArrayField(j.skills, selected?.skills, DEFAULT_JOB_DEFAULTS.skills);
+  const elig = resolveArrayField(j.eligibility, selected?.eligibility, []);
+  const skls = resolveArrayField(j.skills, selected?.skills, []);
   const bnft = resolveArrayField(j.employeeBenefits, selected?.employeeBenefits, DEFAULT_JOB_DEFAULTS.benefits);
   const gns = resolveArrayField(j.gains, selected?.gains, DEFAULT_JOB_DEFAULTS.gains);
 

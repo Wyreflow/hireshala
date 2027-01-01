@@ -1,6 +1,9 @@
 import { formatPrettyDate } from "../../../../../utils/helper/detailsDataHelper";
 import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
-import { hasDistinctResponsibilitiesContent } from "../../../../../components/Common_ui/richTextUtils";
+import {
+  hasDistinctResponsibilitiesContent,
+  resolvePreferredOrSkills,
+} from "../../../../../components/Common_ui/richTextUtils";
 
 const renderFormattedText = (content) => {
   if (!content) return null;
@@ -109,17 +112,10 @@ const JobSummary = ({
           ? "Closed"
           : "Live";
 
-  const defaultResponsibilities = [
-    "Develop and maintain frontend and backend features.",
-    "Integrate APIs, databases, and AI capabilities.",
-    "Write readable, maintainable code and resolve issues.",
-    "Collaborate with the team on product improvements.",
-  ];
-
   const displayResponsibilities =
-    keyResponsibilities && keyResponsibilities.length > 0
+    Array.isArray(keyResponsibilities) && keyResponsibilities.length > 0
       ? keyResponsibilities
-      : defaultResponsibilities;
+      : [];
   const responsibilitiesContent = Array.isArray(displayResponsibilities)
     ? displayResponsibilities.join("")
     : String(displayResponsibilities || "");
@@ -128,6 +124,10 @@ const JobSummary = ({
 
   const displaySkills =
     requiredSkills && requiredSkills.length > 0 ? requiredSkills : [];
+  const preferredAndSkills = resolvePreferredOrSkills(
+    preferredQualifications,
+    displaySkills
+  );
 
   const emptyFieldText = "Not specified by company.";
 
@@ -177,15 +177,17 @@ const JobSummary = ({
           </div>
         )}
 
-        {/* 3. Required Skills */}
+        {/* 3. Preferred Qualifications & Required Skills */}
         <div className="space-y-2 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">Required Skills</h3>
-          {displaySkills.length > 0 ? (
+          <h3 className="text-sm font-bold text-slate-900">
+            Preferred Qualifications &amp; Required Skills
+          </h3>
+          {preferredAndSkills.length > 0 ? (
             <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-              {displaySkills.map((skill, idx) => (
+              {preferredAndSkills.map((pref, idx) => (
                 <li key={idx} className="flex items-start gap-2.5 min-w-0">
                   <span className="text-slate-800 select-none shrink-0">•</span>
-                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(skill)}</span>
+                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(pref)}</span>
                 </li>
               ))}
             </ul>
@@ -194,23 +196,6 @@ const JobSummary = ({
               {emptyFieldText}
             </p>
           )}
-        </div>
-
-        {/* 5. Preferred Qualifications & Required Skills */}
-        <div className="space-y-2 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">
-            Preferred Qualifications &amp; Required Skills
-          </h3>
-          {(preferredQualifications && preferredQualifications.length > 0 ? preferredQualifications : displaySkills).length > 0 ? (
-            <ul className="space-y-1.5 text-sm text-slate-600 leading-relaxed font-normal min-w-0">
-              {(preferredQualifications && preferredQualifications.length > 0 ? preferredQualifications : displaySkills).map((pref, idx) => (
-                <li key={idx} className="flex items-start gap-2.5 min-w-0">
-                  <span className="text-slate-800 select-none shrink-0">•</span>
-                  <span className="flex-1 min-w-0 wrap-anywhere">{renderListItem(pref)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
 
         {/* 6. Benefits & Perks */}

@@ -46,11 +46,18 @@ export function hasDistinctResponsibilitiesContent(responsibilities, aboutText) 
   return plainResp !== stripTagsAndWhitespace(aboutText);
 }
 
+const isMissingDisplayValue = (value) => {
+  if (!value) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  const trimmed = String(value).trim().toLowerCase();
+  return !trimmed || trimmed === 'not specified';
+};
+
 /**
  * Returns preferred items when non-empty, otherwise falls back to skills.
  */
 export function resolvePreferredOrSkills(preferred, skills = []) {
-  const hasPreferred =
-    Boolean(preferred) && (!Array.isArray(preferred) || preferred.length > 0);
-  return hasPreferred ? preferred : skills;
+  if (!isMissingDisplayValue(preferred)) return preferred;
+  if (!isMissingDisplayValue(skills)) return skills;
+  return preferred || skills;
 }
