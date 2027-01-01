@@ -11,23 +11,23 @@ export default function PremiumOpportunityBanner({ className = "", variant = "de
   if (variant === "mini") {
     return (
       <div
-        className={`w-full rounded-xl bg-gradient-to-r from-[#021845] via-[#042466] to-[#021845] border border-[#163B7C] p-2.5 sm:p-3 shadow-sm relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3 ${className}`}
+        className={`w-full rounded-xl bg-gradient-to-r from-[#021845] via-[#042466] to-[#021845] border border-[#163B7C] p-4 sm:py-5 sm:px-5 shadow-sm relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 ${className}`}
       >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#092257] border border-[#1C3E84] flex items-center justify-center shrink-0 shadow-inner">
-            <Crown size={15} className="text-[#FACC15] fill-[#FACC15]" />
+        <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#092257] border border-[#1C3E84] flex items-center justify-center shrink-0 shadow-inner">
+            <Crown size={18} className="text-[#FACC15] fill-[#FACC15]" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[9.5px] font-bold text-[#FACC15] uppercase tracking-wider">
+              <span className="text-[10px] sm:text-[11px] font-bold text-[#FACC15] uppercase tracking-wider">
                 HireShala Premium
               </span>
-              <span className="text-white/30 text-[9.5px] hidden sm:inline">•</span>
-              <span className="text-[10.5px] sm:text-[11px] font-semibold text-white">
+              <span className="text-white/30 text-[10px] hidden sm:inline">•</span>
+              <span className="text-xs sm:text-[13px] font-semibold text-white">
                 More Opportunities. <span className="text-[#3B82F6]">More Support.</span>
               </span>
             </div>
-            <p className="text-[9.5px] sm:text-[10px] text-blue-200/80 font-light mt-0.5 line-clamp-1">
+            <p className="text-[10.5px] sm:text-xs text-blue-200/80 font-light mt-1 line-clamp-1">
               Interview Guarantee • Selection Updates • Onboarding Support
             </p>
           </div>
@@ -36,10 +36,10 @@ export default function PremiumOpportunityBanner({ className = "", variant = "de
         <button
           type="button"
           onClick={handleExplore}
-          className="w-full sm:w-auto shrink-0 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#EAB308] hover:from-[#FEF08A] hover:to-[#FACC15] text-[#0F172A] font-semibold text-[10px] sm:text-[10.5px] flex items-center justify-center gap-1.5 shadow-2xs transition-all hover:scale-[1.01] active:scale-[0.98] cursor-pointer whitespace-nowrap"
+          className="w-full sm:w-auto shrink-0 px-4 py-2 sm:py-2.5 rounded-full bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#EAB308] hover:from-[#FEF08A] hover:to-[#FACC15] text-[#0F172A] font-semibold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all hover:scale-[1.01] active:scale-[0.98] cursor-pointer whitespace-nowrap"
         >
           <span>Explore Premium</span>
-          <ArrowRight size={11} strokeWidth={2.2} />
+          <ArrowRight size={13} strokeWidth={2.2} />
         </button>
       </div>
     );

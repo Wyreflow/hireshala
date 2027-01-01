@@ -286,13 +286,7 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expectWrappable(screen.getByRole("heading", { level: 1, name: richJob.title }));
     expectWrappable(screen.getByText(longUnbroken));
     expectWrappable(screen.getByText("Normal spaced overview paragraph."));
-    expectWrappable(screen.getByText(`CompanyBio_${longUnbroken}`));
-    expectWrappable(screen.getByText(`HQ_${longUnbroken}`));
-
-    const websiteLink = screen.getByRole("link", { name: longUrl });
-    expect(websiteLink).toHaveAttribute("href", longUrl);
-    expect(websiteLink).toHaveAttribute("target", "_blank");
-    expectWrappable(websiteLink);
+    expect(screen.queryByText("About the Company")).not.toBeInTheDocument();
 
     [
       `Resp_${longUnbroken}`,
@@ -308,10 +302,8 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     expect(screen.getByText("Flexible Work Hours")).toBeInTheDocument();
 
     const aboutRoleHeading = screen.getByRole("heading", { name: "About the Role" });
-    const aboutCompanyHeading = screen.getByRole("heading", { name: "About the Company" });
     const additionalInfoHeading = screen.getByRole("heading", { name: "Additional Information" });
-    expect(aboutRoleHeading.compareDocumentPosition(aboutCompanyHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(additionalInfoHeading.compareDocumentPosition(aboutCompanyHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aboutRoleHeading.compareDocumentPosition(additionalInfoHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("handles missing optional JD fields gracefully in OpportunityDetailPanel", async () => {
@@ -330,13 +322,32 @@ describe("OpportunityDetailPanel Duration vs Experience", () => {
     );
 
     await waitFor(() => expect(h.getCandidateApplications).toHaveBeenCalled());
-    expect(screen.getAllByText("Not specified by company.").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Not specified by company.").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("About the Company")).not.toBeInTheDocument();
     expect(screen.queryByText("Additional Information")).not.toBeInTheDocument();
     expect(screen.queryByText("Additional Employee Benefits")).not.toBeInTheDocument();
   });
 
-  it("hides About the Company section on Premium Opportunities", async () => {
-    render(
+  it("hides About the Company section on normal Internships and Premium Opportunities", async () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={["/student/opportunities/internship/intern-1"]}>
+        <OpportunityDetailPanel
+          type="internship"
+          item={{
+            _id: "intern-1",
+            title: "Frontend Intern",
+            company: "Acme Corp",
+            aboutTheRole: "Build React UI.",
+            deadline: futureDeadline,
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText("About the Internship")).toBeInTheDocument());
+    expect(screen.queryByText("About the Company")).not.toBeInTheDocument();
+
+    rerender(
       <MemoryRouter initialEntries={["/student/premium-opportunities/job/job-premium-1"]}>
         <OpportunityDetailPanel
           type="job"
