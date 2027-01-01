@@ -12,6 +12,7 @@ import CollegeStatsCards from "./components/CollegeStatsCards";
 import CollegeEnquiriesTable from "./components/CollegeEnquiriesTable";
 import CollegeDetailModal from "./components/CollegeDetailModal";
 import CollegeEnquiryModal from "./components/CollegeEnquiryModal";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import {
   applyEnquiryStatusChange,
   calculatePendingDays,
@@ -23,6 +24,7 @@ import {
 import {
   getAllCollegeEnquiries,
   updateCollegeEnquiry,
+  deleteCollegeEnquiry,
 } from "../../../services/college/collegeEnquiry";
 
 const ENQUIRY_STATUS_LABELS = {
@@ -97,6 +99,8 @@ export default function CollegeEnquiries() {
   const [totalCount, setTotalCount] = useState(0);
   const [enquiries, setEnquiries] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [pendingDeleteEnquiry, setPendingDeleteEnquiry] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
     const fetchEnquiries = useCallback(async () => {
       try {
@@ -385,6 +389,25 @@ const handleRowsPerPageChange = useCallback((newSize) => {
 //   }
 // };
 
+  const handleConfirmDelete = async () => {
+    if (!pendingDeleteEnquiry) return;
+    setIsDeleting(true);
+    try {
+      await deleteCollegeEnquiry(pendingDeleteEnquiry.id);
+      setEnquiries((prev) => prev.filter((item) => item.id !== pendingDeleteEnquiry.id));
+      setTotalCount((prev) => Math.max(0, prev - 1));
+      if (selectedEnquiry?.id === pendingDeleteEnquiry.id) {
+        handleCloseDetailModal();
+      }
+      toast.success("Enquiry deleted permanently.");
+      setPendingDeleteEnquiry(null);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to delete enquiry.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   return (
     <div className="w-full space-y-6 max-w-7xl mx-auto pb-10">
       {/* <div style={{display: 'flex', justifyContent: 'flex-end', marginBottom: '10px'}}>
@@ -422,6 +445,7 @@ const handleRowsPerPageChange = useCallback((newSize) => {
         states={statesList}
         requirements={requirementsList}
         onViewDetails={handleOpenDetailModal}
+        onDeleteEnquiry={(row) => setPendingDeleteEnquiry(row)}
         onExportCSV={handleExportCSV}
       />
 
@@ -440,6 +464,20 @@ const handleRowsPerPageChange = useCallback((newSize) => {
           void fetchEnquiries();
         }}
         />
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteEnquiry)}
+        onClose={() => !isDeleting && setPendingDeleteEnquiry(null)}
+        onConfirm={handleConfirmDelete}
+        isLoading={isDeleting}
+        variant="danger"
+        title="Delete Resolved Enquiry"
+        message={
+          pendingDeleteEnquiry
+            ? `Are you sure you want to permanently delete "${pendingDeleteEnquiry.collegeName || "this enquiry"}"? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel={isDeleting ? "Deleting..." : "Delete Permanently"}
+      />
     </div>
   );
 }

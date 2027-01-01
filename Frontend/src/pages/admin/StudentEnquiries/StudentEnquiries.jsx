@@ -8,6 +8,7 @@ import {
 import {
   getContactUsEnquiries,
   updateContactUsEnquiryStatus,
+  deleteContactUsEnquiry,
 } from '../../../services/admin/contactUsEnquiryService';
 
 const formatEnquiryDate = (dateString) => {
@@ -118,6 +119,20 @@ export default function ContactUsEnquiries() {
     return null;
   };
 
+  const handleDeleteEnquiry = async (enquiry) => {
+    const targetId = enquiry?.statusId || enquiry?.id;
+    if (!targetId) return;
+    const res = await deleteContactUsEnquiry(targetId);
+    if (res?.success) {
+      setData((prev) => prev.filter((item) => item.id !== enquiry.id));
+      toast.success('Enquiry deleted permanently.');
+      return;
+    }
+    const msg = res?.error?.response?.data?.message || 'Unable to delete enquiry.';
+    toast.error(msg);
+    throw new Error(msg);
+  };
+
   const moduleKey = useMemo(
     () => data.map((item) => item.id).join(',') || 'empty',
     [data]
@@ -132,6 +147,7 @@ export default function ContactUsEnquiries() {
       exportFilename="contact_us_enquiries"
       searchPlaceholder="Search by name, ID, email or mobile..."
       onStatusChange={handleStatusChange}
+      onDeleteEnquiry={handleDeleteEnquiry}
     />
   );
 }

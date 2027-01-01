@@ -19,6 +19,7 @@ import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 import {
   fetchRecruiterEnquiryTickets,
   updateTicketStatus,
+  deleteRecruiterTicket,
 } from "../../../services/admin/recruiterTicketService";
 
 const CATEGORY_MAP = {
@@ -153,6 +154,9 @@ export default function RecruiterEnquiries() {
   }, [loadLiveEnquiries]);
 
   // Live Stats
+  const [pendingDeleteEnquiry, setPendingDeleteEnquiry] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const stats = useMemo(() => {
     const total = enquiries.length;
     const pending = enquiries.filter((e) => e.status === "Pending").length;
@@ -415,6 +419,7 @@ export default function RecruiterEnquiries() {
           setCurrentPage(1);
         }}
         onViewDetails={handleViewDetails}
+        onDeleteEnquiry={(item) => setPendingDeleteEnquiry(item)}
         onExport={handleExportCsv}
       />
 
@@ -448,6 +453,47 @@ export default function RecruiterEnquiries() {
         confirmLabel={
           pendingToggleEnquiry?.status === "Pending" ? "Mark as Resolved" : "Reopen Enquiry"
         }
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteEnquiry)}
+        onClose={() => !isDeleting && setPendingDeleteEnquiry(null)}
+        onConfirm={async () => {
+          if (!pendingDeleteEnquiry) return;
+          setIsDeleting(true);
+          try {
+            const res = await deleteRecruiterTicket(pendingDeleteEnquiry.id);
+            if (!res?.success) {
+              toast.error(
+                res?.error?.response?.data?.message || "Failed to delete enquiry."
+              );
+              return;
+            }
+            setEnquiries((prev) =>
+              prev.filter((item) => item.id !== pendingDeleteEnquiry.id)
+            );
+            if (selectedEnquiry?.id === pendingDeleteEnquiry.id) {
+              handleCloseModal();
+            }
+            toast.success("Enquiry deleted permanently.");
+            setPendingDeleteEnquiry(null);
+          } finally {
+            setIsDeleting(false);
+          }
+        }}
+        isLoading={isDeleting}
+        variant="danger"
+        title="Delete Resolved Enquiry"
+        message={
+          pendingDeleteEnquiry
+            ? `Are you sure you want to permanently delete enquiry ${
+                pendingDeleteEnquiry.ticketId ||
+                pendingDeleteEnquiry.recruiterId ||
+                pendingDeleteEnquiry.uniqueId
+              }? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel={isDeleting ? "Deleting..." : "Delete Permanently"}
       />
     </div>
   );
