@@ -813,7 +813,7 @@ export default function OpportunityBrowse({
       </div>
 
       <div className="flex-1 min-h-0 w-full lg:h-full">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,400px)_minmax(0,1fr)] gap-4 sm:gap-5 items-stretch lg:h-full lg:min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] xl:grid-cols-[minmax(340px,400px)_minmax(0,1fr)] gap-4 sm:gap-5 items-stretch lg:h-full lg:min-h-0">
           <div className={`lg:h-full lg:min-h-0 ${mobileTab === "detail" ? "hidden lg:block" : "block"}`}>
             <InternshipListPanel
               type={type}

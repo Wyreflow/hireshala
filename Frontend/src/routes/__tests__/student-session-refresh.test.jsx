@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const sessionState = vi.hoisted(() => ({
   token: "expired-student-token",
+  role: "student",
   verifiedUser: { role: "student" },
   hydrate: vi.fn(),
 }));
@@ -13,8 +14,8 @@ vi.mock("../../utils/helper/tokenStorage", () => ({
     getToken: () => sessionState.token,
     getPayload: (token) => ({
       valid: true,
-      expired: token === "expired-student-token",
-      payload: { role: "student" },
+      expired: String(token).startsWith("expired-"),
+      payload: { role: sessionState.role },
     }),
     getVerifiedUser: () => sessionState.verifiedUser,
   },
@@ -30,9 +31,9 @@ vi.mock("../../utils/sessionEvents", () => ({
 }));
 
 vi.mock("../authUtils", () => ({
-  isTokenValid: (token) => token === "fresh-student-token",
-  getUserRole: () => "student",
-  getRoleDashboard: () => "/student/dashboard",
+  isTokenValid: (token) => String(token).startsWith("fresh-"),
+  getUserRole: () => sessionState.role,
+  getRoleDashboard: () => `/${sessionState.role}/dashboard`,
   hasRequiredRole: () => true,
 }));
 
@@ -83,5 +84,44 @@ describe("ProtectedRoute student session recovery", () => {
     );
     expect(sessionState.hydrate).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Student login")).not.toBeInTheDocument();
+  });
+
+  it("refreshes an expired recruiter or admin access token before redirecting", async () => {
+    sessionState.hydrate.mockClear();
+    sessionState.token = "expired-recruiter-token";
+    sessionState.role = "recruiter";
+    sessionState.verifiedUser = { role: "recruiter", profileCompleted: true, companyProfileCompleted: true };
+    sessionState.hydrate.mockImplementation(async () => {
+      sessionState.token = "fresh-recruiter-token";
+      window.dispatchEvent(new Event("hireshala:auth-set"));
+      return { success: true, data: { token: sessionState.token } };
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/recruiter/dashboard"]}>
+        <Routes>
+          <Route
+            element={
+              <ProtectedRoute
+                redirectTo="/recruiter-login"
+                allowedRoles={["recruiter"]}
+              />
+            }
+          >
+            <Route
+              path="/recruiter/dashboard"
+              element={<div>Recruiter dashboard</div>}
+            />
+          </Route>
+          <Route path="/recruiter-login" element={<div>Recruiter login</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Recruiter dashboard")).toBeInTheDocument(),
+    );
+    expect(sessionState.hydrate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Recruiter login")).not.toBeInTheDocument();
   });
 });

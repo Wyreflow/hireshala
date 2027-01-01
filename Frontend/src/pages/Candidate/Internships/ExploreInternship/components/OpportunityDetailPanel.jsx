@@ -3,7 +3,6 @@ import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
 import { hasDistinctResponsibilitiesContent } from "../../../../../components/Common_ui/richTextUtils";
 import {
   MapPin,
-  Calendar,
   Clock,
   ArrowRight,
   ArrowLeft,
@@ -18,13 +17,11 @@ import {
   Banknote,
   Timer,
   Users,
-  Compass,
   CheckCircle2,
   Crown,
   Loader2,
 } from "lucide-react";
 import LogoAvatar from "./LogoAvatar";
-import { safeExternalUrl } from "../../../../../utils/security/safeExternalUrl";
 import PremiumOpportunityBanner from "../../../../../components/cards/OpportunityCard/PremiumOpportunityBanner";
 
 const ShareApplyModal = lazy(() =>
@@ -379,16 +376,13 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
   const benefits = getBenefitsList(item);
   const skills = parseListItems(item.skills || item.tags || item.requiredSkills || item.keySkills);
   const highlights = parseListItems(item.hiringHighlights);
-  const companyDescription = item.companyDescription || item.companyId?.companyDescription || "";
-  const companyWebsite = safeExternalUrl(item.companyWebsite || item.companyId?.website);
-  const companyLocation = item.companyLocation || item.companyId?.location || "";
   const missingDetailLabels = [
     !aboutText && !responsibilities.length && "Description",
     !skills.length && !preferred.length && "Preferred Qualifications & Required Skills",
   ].filter(Boolean);
 
   return (
-    <div className={`h-auto lg:h-full lg:overflow-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
+    <div className={`h-auto lg:h-full lg:overflow-y-auto overflow-x-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
       ? "border-blue-200/80 shadow-[0_10px_32px_-8px_rgba(0,70,189,0.12)] ring-1 ring-blue-500/10"
       : "border-slate-200/80 shadow-[0_6px_28px_-8px_rgba(15,23,42,0.08)]"
       }`}>
@@ -410,7 +404,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           </button>
         )}
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start sm:items-center lg:items-start xl:items-center justify-between gap-4 min-w-0">
           <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1 w-full">
             <div className="relative shrink-0">
               <LogoAvatar item={item} size={54} className={`md:!w-[58px] md:!h-[58px] rounded-2xl shadow-xs ${isManagedRole ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200/90 ring-1 ring-slate-100"}`} />
@@ -424,9 +418,15 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
             </div>
 
             <div className="min-w-0 flex-1">
-                <h1 className="font-bold text-xl sm:text-[22px] text-slate-900 mt-0.5 leading-snug tracking-tight wrap-anywhere">
+              <div className="flex items-center gap-2 flex-wrap mt-0.5 min-w-0">
+                <h1 className="font-bold text-xl sm:text-[22px] text-slate-900 leading-snug tracking-tight wrap-anywhere">
                   {positionTitle}
                 </h1>
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-[#0046BD] bg-blue-50/90 border border-blue-200/80 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
+                  <Briefcase className="w-3 h-3 shrink-0" strokeWidth={2.2} />
+                  <span>{isJob ? "Job" : "Internship"}</span>
+                </span>
+              </div>
               <div className="flex items-center gap-2 flex-wrap min-w-0 mt-0.5">
                 <h2 className="font-semibold text-sm sm:text-base text-slate-600 leading-snug wrap-anywhere min-w-0 capitalize">
                   {item.company || item.companyId?.organizationName || item.companyId?.companyName || item.recruiterId?.companyName || "HireShala"}
@@ -437,60 +437,32 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                     <span>HireShala Verified</span>
                   </span>
                 )}
-                <span className="sm:ml-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
-  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-  <span>Actively Hiring</span>
-</span>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2 mt-2.5 text-xs text-slate-600 min-w-0">
+                {/* Actively Hiring */}
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Actively Hiring</span>
+                </span>
 
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 mt-3 text-xs text-slate-600 min-w-0">
-                {/* Work Mode */}
-                {workModeDisplay && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-600 min-w-0 max-w-full">
-                    <Compass className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span className="min-w-0 wrap-anywhere">{workModeDisplay}</span>
-                  </span>
-                )}
-
-                {/* Location */}
-                {locationDisplay && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-600 min-w-0 max-w-full">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span className="min-w-0 wrap-anywhere">{locationDisplay}</span>
-                  </span>
-                )}
-
-                {/* Duration / Experience */}
-                {durationOrExperienceDisplay && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-600 min-w-0 max-w-full">
-                    {isJob ? (
-                      <Briefcase className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    ) : (
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    )}
-                    <span className="min-w-0 wrap-anywhere">{durationOrExperienceDisplay}</span>
-                  </span>
-                )}
-
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50/80 border border-emerald-200/70 min-w-0 max-w-full">
+                {/* Compensation / Stipend */}
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 whitespace-nowrap max-w-full min-w-0">
                   <Banknote
                     className="h-3.5 w-3.5 shrink-0 text-emerald-600"
                     strokeWidth={1.9}
                   />
+                  <span
+                    className="text-xs font-bold text-emerald-700 truncate"
+                    title={stipendDisplay}
+                  >
+                    {stipendDisplay || "Not specified"}
+                  </span>
+                </span>
 
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <span
-                      className="text-xs font-bold text-emerald-700 break-words"
-                      title={stipendDisplay}
-                    >
-                      {stipendDisplay || "Not specified"}
-                    </span>
-                  </div>
-                </div>
-
+                {/* Posted Time */}
                 {postedTime && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-500">
+                  <span className="inline-flex items-center gap-1 font-medium text-slate-500 whitespace-nowrap">
                     <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     <span>{postedTime}</span>
                   </span>
@@ -500,7 +472,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-row sm:flex-col items-center sm:items-stretch gap-2 w-full sm:w-44 shrink-0 mt-2 sm:mt-0">
+          <div className="flex flex-row sm:flex-col lg:flex-row xl:flex-col items-center sm:items-stretch lg:items-center xl:items-stretch gap-2 w-full sm:w-44 lg:w-full xl:w-44 shrink-0 mt-2 sm:mt-0 lg:mt-1 xl:mt-0">
             {isExpired ? (
               <button
                 disabled
@@ -577,7 +549,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       </div>
 
       {/* ================= SCROLLABLE BODY ================= */}
-      <div className="min-w-0 lg:flex-1 lg:overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-7 space-y-6">
+      <div className="min-w-0 p-4 sm:p-6 md:p-7 space-y-6">
 
         {/* HireShala Managed Highlights Card (Clean, High-Trust, Professional) */}
 
@@ -651,7 +623,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Work Mode
                 </p>
-                <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate" title={`${workModeDisplay} • ${locationDisplay}`}>
+                <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 break-words sm:truncate" title={`${workModeDisplay} • ${locationDisplay}`}>
                   {workModeDisplay}{locationDisplay ? ` • ${locationDisplay}` : ""}
                 </p>
               </div>
@@ -664,213 +636,191 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           <PremiumOpportunityBanner variant="mini" />
         )}
 
-        {/* ================= ABOUT THE ROLE ================= */}
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] min-w-0">
-          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-              <FileText className="w-4 h-4 stroke-[2]" />
+        {/* ================= UNIFIED JOB DESCRIPTION SECTIONS ================= */}
+        <div className="divide-y divide-slate-100 min-w-0">
+
+          {/* ================= ABOUT THE ROLE ================= */}
+          <section className="pb-6 min-w-0">
+            <div className="flex items-center gap-2.5 mb-3">
+              <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+                <FileText className="w-3.5 h-3.5 stroke-[2]" />
+              </div>
+              <h3 className="font-bold text-base sm:text-lg text-slate-900">
+                {isJob ? "About the Role" : "About the Internship"}
+              </h3>
             </div>
-            <h3 className="font-bold text-base sm:text-lg text-slate-900">
-              {isJob ? "About the Role" : "About the Internship"}
-            </h3>
-          </div>
 
-          {
-            aboutText ? (
-              /<[a-z][^>]*>/i.test(String(aboutText)) ? (
-                <div
-                  className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal min-w-0 wrap-anywhere [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(String(aboutText)) }}
-                />
-              ) : (
-                <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal whitespace-pre-line min-w-0 wrap-anywhere">
-                  {aboutText}
-                </div>
-              )
-            ) : !hasDistinctResponsibilitiesContent(responsibilities, aboutText) ? (
-              <p className="text-xs sm:text-sm text-slate-400 italic">Not specified by company.</p>
-            ) : null
-          }
-
-          {hasDistinctResponsibilitiesContent(responsibilities, aboutText) && (
-            <div className="space-y-1 mt-3 min-w-0">
-              {responsibilities.map((resp, idx) => (
-                <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50/80 transition-colors min-w-0">
-                  <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check className="w-3 h-3 stroke-[3]" />
+            {
+              aboutText ? (
+                /<[a-z][^>]*>/i.test(String(aboutText)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal min-w-0 wrap-anywhere [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(String(aboutText)) }}
+                  />
+                ) : (
+                  <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal whitespace-pre-line min-w-0 wrap-anywhere">
+                    {aboutText}
                   </div>
-                  <span className="text-xs sm:text-sm text-slate-700 leading-snug font-normal min-w-0 flex-1 wrap-anywhere">
-                    {resp}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                )
+              ) : !hasDistinctResponsibilitiesContent(responsibilities, aboutText) ? (
+                <p className="text-xs sm:text-sm text-slate-400 italic">Not specified by company.</p>
+              ) : null
+            }
 
-        {missingDetailLabels.length > 0 && (
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-600">
-            <span className="font-semibold text-slate-800">Not specified by company: </span>
-            {missingDetailLabels.join(", ")}
-          </div>
-        )}
-
-        {/* ================= HIRING HIGHLIGHTS ================= */}
-        {
-          highlights.length > 0 && (
-            <div className="bg-[#F8FAFD] border border-blue-150 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[#0046BD] text-white flex items-center justify-center shadow-xs">
-                  <Sparkles className="w-4 h-4 stroke-[2]" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Hiring Highlights</h3>
-                  <p className="text-[11px] text-slate-500">Key reasons to apply for this opportunity</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
-                {highlights.map((h, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 bg-white border border-blue-100/70 rounded-xl p-3 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs min-w-0">
-                    <CheckCircle2 className="w-4 h-4 text-[#0046BD] shrink-0 mt-0.5" />
-                    <span className="font-medium min-w-0 flex-1 wrap-anywhere">{h}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
-
-        {/* ================= PREFERRED QUALIFICATIONS & REQUIRED SKILLS ================= */}
-        {
-          (preferred.length > 0 || skills.length > 0) && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-                  <Sparkles className="w-4 h-4 stroke-[2]" />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications &amp; Required Skills</h3>
-              </div>
-              <div className="space-y-1 min-w-0">
-                {(preferred.length > 0 ? preferred : skills).map((pref, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 px-2 py-1 rounded-lg hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-snug min-w-0">
-                    <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
+            {hasDistinctResponsibilitiesContent(responsibilities, aboutText) && (
+              <div className="space-y-1.5 mt-3 min-w-0">
+                {responsibilities.map((resp, idx) => (
+                  <div key={idx} className="flex items-start gap-2.5 py-0.5 min-w-0">
+                    <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span className="min-w-0 flex-1 wrap-anywhere">{pref}</span>
+                    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal min-w-0 flex-1 wrap-anywhere">
+                      {resp}
+                    </span>
                   </div>
                 ))}
               </div>
-            </div>
-          )
-        }
+            )}
 
-        {/* ================= BENEFITS & PERKS ================= */}
-        {
-          benefits.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-                  <Gift className="w-4 h-4 stroke-[2]" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Perks and Benefits</h3>
-                  <p className="text-[11px] text-slate-500">Perks offered along with this opportunity</p>
-                </div>
+            {missingDetailLabels.length > 0 && (
+              <div className="mt-4 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs text-slate-600">
+                <span className="font-semibold text-slate-800">Not specified by company: </span>
+                {missingDetailLabels.join(", ")}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-                {benefits.map((b, idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 hover:border-blue-200 hover:bg-[#F0F5FF]/40 transition-all min-w-0">
-                    <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-150 text-[#0046BD] flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+            )}
+          </section>
+
+          {/* ================= HIRING HIGHLIGHTS ================= */}
+          {
+            highlights.length > 0 && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2.5 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#0046BD] text-white flex items-center justify-center shadow-xs shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 stroke-[2]" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Hiring Highlights</h3>
+                    <p className="text-[11px] text-slate-500">Key reasons to apply for this opportunity</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                  {highlights.map((h, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-[#0046BD] shrink-0 mt-0.5" />
+                      <span className="font-medium min-w-0 flex-1 wrap-anywhere">{h}</span>
                     </div>
-                    <span className="font-semibold text-xs sm:text-sm text-slate-800 min-w-0 flex-1 wrap-anywhere">{formatPerkLabel(b)}</span>
+                  ))}
+                </div>
+              </section>
+            )
+          }
+
+          {/* ================= PREFERRED QUALIFICATIONS & REQUIRED SKILLS ================= */}
+          {
+            (preferred.length > 0 || skills.length > 0) && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2.5 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 stroke-[2]" />
                   </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
+                  <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications &amp; Required Skills</h3>
+                </div>
+                <div className="space-y-1.5 min-w-0">
+                  {(preferred.length > 0 ? preferred : skills).map((pref, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5 py-0.5 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+                      <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </div>
+                      <span className="min-w-0 flex-1 wrap-anywhere">{pref}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
+          }
 
-        {/* ================= ADDITIONAL COMPENSATION ================= */}
-        {
-          item.additionalCompensation && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-              <h3 className="font-bold text-base text-slate-900 mb-2">Additional Compensation</h3>
-              {/<[a-z][^>]*>/i.test(String(item.additionalCompensation)) ? (
-                <div
-                  className="text-xs sm:text-sm text-slate-700 min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalCompensation) }}
-                />
-              ) : (
-                <p className="text-xs sm:text-sm text-slate-700 min-w-0 wrap-anywhere">{item.additionalCompensation}</p>
-              )}
-            </div>
-          )
-        }
+          {/* ================= BENEFITS & PERKS ================= */}
+          {
+            benefits.length > 0 && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2.5 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+                    <Gift className="w-3.5 h-3.5 stroke-[2]" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Perks and Benefits</h3>
+                    <p className="text-[11px] text-slate-500">Perks offered along with this opportunity</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                  {benefits.map((b, idx) => (
+                    <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/75 hover:border-blue-200 hover:bg-[#F0F5FF]/40 transition-all min-w-0">
+                      <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-150 text-[#0046BD] flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </div>
+                      <span className="font-semibold text-xs sm:text-sm text-slate-800 min-w-0 flex-1 wrap-anywhere">{formatPerkLabel(b)}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
+          }
 
-        {/* ================= ADDITIONAL EMPLOYEE BENEFITS ================= */}
-        {
-          item.additionalEmployeeBenefits && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-              <h3 className="font-bold text-base text-slate-900 mb-2">Additional Employee Benefits</h3>
-              {/<[a-z][^>]*>/i.test(String(item.additionalEmployeeBenefits)) ? (
-                <div
-                  className="text-xs sm:text-sm text-slate-700 min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalEmployeeBenefits) }}
-                />
-              ) : (
-                <p className="text-xs sm:text-sm text-slate-700 min-w-0 wrap-anywhere">{item.additionalEmployeeBenefits}</p>
-              )}
-            </div>
-          )
-        }
+          {/* ================= ADDITIONAL COMPENSATION ================= */}
+          {
+            item.additionalCompensation && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <h3 className="font-bold text-base text-slate-900 mb-2">Additional Compensation</h3>
+                {/<[a-z][^>]*>/i.test(String(item.additionalCompensation)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalCompensation) }}
+                  />
+                ) : (
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere">{item.additionalCompensation}</p>
+                )}
+              </section>
+            )
+          }
 
-        {/* ================= ADDITIONAL INFORMATION ================= */}
-        {
-          item.additionalInfo && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-              <div className="flex items-center gap-2 mb-2">
-                <Info className="w-4 h-4 text-[#0046BD] shrink-0" />
-                <h3 className="font-bold text-base text-slate-900">Additional Information</h3>
-              </div>
-              {/<[a-z][^>]*>/i.test(String(item.additionalInfo)) ? (
-                <div
-                  className="text-xs sm:text-sm text-slate-700 min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalInfo) }}
-                />
-              ) : (
-                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line min-w-0 wrap-anywhere">{item.additionalInfo}</p>
-              )}
-            </div>
-          )
-        }
+          {/* ================= ADDITIONAL EMPLOYEE BENEFITS ================= */}
+          {
+            item.additionalEmployeeBenefits && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <h3 className="font-bold text-base text-slate-900 mb-2">Additional Employee Benefits</h3>
+                {/<[a-z][^>]*>/i.test(String(item.additionalEmployeeBenefits)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalEmployeeBenefits) }}
+                  />
+                ) : (
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere">{item.additionalEmployeeBenefits}</p>
+                )}
+              </section>
+            )
+          }
 
-        {/* ================= ABOUT THE COMPANY (Last section for regular opportunities) ================= */}
-        {!isManagedRole && (
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
-            <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
-                <Info className="w-4 h-4 stroke-[2]" />
-              </div>
-              <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
-            </div>
-            <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
-              <p className="min-w-0 wrap-anywhere">{companyDescription || "Not specified by company."}</p>
-              <p className="min-w-0 wrap-anywhere"><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
-              <p className="min-w-0 wrap-anywhere">
-                <span className="font-semibold">Website: </span>
-                {(() => {
-                  const safeWebsite = safeExternalUrl(companyWebsite);
-                  return safeWebsite ? (
-                    <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline wrap-anywhere break-all">{companyWebsite}</a>
-                  ) : (
-                    companyWebsite || "Not specified by company"
-                  );
-                })()}
-              </p>
-            </div>
-          </div>
-        )}
+          {/* ================= ADDITIONAL INFORMATION ================= */}
+          {
+            item.additionalInfo && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2 mb-2">
+                  <Info className="w-4 h-4 text-[#0046BD] shrink-0" />
+                  <h3 className="font-bold text-base text-slate-900">Additional Information</h3>
+                </div>
+                {/<[a-z][^>]*>/i.test(String(item.additionalInfo)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalInfo) }}
+                  />
+                ) : (
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line min-w-0 wrap-anywhere">{item.additionalInfo}</p>
+                )}
+              </section>
+            )
+          }
+
+        </div>
 
       </div >
 
