@@ -36,7 +36,7 @@ export const getInterviewById = asyncHandler(async (req, res) => {
 export const getRecruiterInterviews = asyncHandler(async (req, res) => {
   const interviews = await interviewService.getRecruiterInterviews(
     req.user.id,
-    req.query,
+    req.validatedQuery || req.query,
   );
 
   res.json(

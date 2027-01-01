@@ -28,7 +28,7 @@ import {
   ACCOUNT_DELETED_CODE,
   RECRUITER_DELETED_MESSAGE,
 } from "../../../constants/access.constant.js";
-import Manager from "../../admin/hrmanager-management/models/manager.model.js";
+import { verifyManagerPortalExpiry } from "../../admin/hrmanager-management/services/manager-access.service.js";
 import {
   detectFailedLoginAttempt,
   detectSuccessfulLoginAfterFailures,
@@ -232,16 +232,7 @@ export const attachManagerLoginMeta = async (user, userResponse = {}) => {
     return;
   }
 
-  const manager = await Manager.findOne({ userId: user._id }).lean();
-  if (manager?.expiryDate) {
-    const expiryDate = new Date(manager.expiryDate);
-    if (!Number.isNaN(expiryDate.getTime()) && expiryDate <= new Date()) {
-      throw new ApiError(
-        403,
-        "Manager account access has expired. Please contact the administrator.",
-      );
-    }
-  }
+  const manager = await verifyManagerPortalExpiry(user._id);
 
   if (manager) {
     userResponse.managerID = manager.managerID;
