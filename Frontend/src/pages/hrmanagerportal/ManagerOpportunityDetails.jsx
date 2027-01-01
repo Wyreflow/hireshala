@@ -247,12 +247,21 @@ export default function ManagerOpportunityDetails() {
           </div>
         </div>
 
-        {description && (
+        {(description || responsibilities.length > 0) && (
           <section className="space-y-2 min-w-0">
             <h2 className="text-sm font-bold text-slate-900">About the Role</h2>
-            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line min-w-0 wrap-anywhere">
-              {description}
-            </p>
+            {description && (
+              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line min-w-0 wrap-anywhere">
+                {description}
+              </p>
+            )}
+            {responsibilities.length > 0 && (
+              <ul className="list-disc pl-5 space-y-1 text-sm text-slate-700 min-w-0">
+                {responsibilities.map((item, idx) => (
+                  <li key={`${item}-${idx}`} className="min-w-0 wrap-anywhere">{item}</li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
 
@@ -272,7 +281,6 @@ export default function ManagerOpportunityDetails() {
           </section>
         )}
 
-        {renderBulletSection('Responsibilities', responsibilities)}
         {renderBulletSection('Preferred Qualifications & Required Skills', qualifications.length > 0 ? qualifications : skills)}
         {renderBulletSection(isInternship ? 'Perks & Benefits' : 'Employee Benefits', benefits)}
       </article>

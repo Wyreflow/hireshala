@@ -33,7 +33,6 @@ function toStableKeyedItems(items) {
 export function OpportunityDetailSections({ details, ...rest }) {
   const {
     aboutTitle = 'About the Role',
-    responsibilitiesTitle = 'Roles and Responsibility',
     about,
     responsibilities,
     skills,
@@ -45,36 +44,40 @@ export function OpportunityDetailSections({ details, ...rest }) {
     responsibilities,
     about,
   );
+  const isEmptyOrNotSpecified = (val) => {
+    if (!val) return true;
+    if (Array.isArray(val)) return val.length === 0;
+    const s = String(val).trim().toLowerCase();
+    return !s || s === 'not specified';
+  };
   const sections = [
-    { title: aboutTitle, content: about, wrapperClass: 'space-y-1 pt-1' },
-    ...(hasDistinctResponsibilities
-      ? [
-          {
-            title: responsibilitiesTitle,
-            content: responsibilities,
-            asList: true,
-            wrapperClass: 'space-y-1.5',
-          },
-        ]
-      : []),
+    {
+      title: aboutTitle,
+      content: about,
+      extraResponsibilities: hasDistinctResponsibilities ? responsibilities : null,
+      wrapperClass: 'space-y-1 pt-1',
+    },
     {
       title: 'Preferred Qualifications & Required Skills',
       content: resolvePreferredOrSkills(preferredQualifications, skills),
       wrapperClass: 'space-y-1',
     },
-    { title: 'Perks and Benefits', content: perks, wrapperClass: 'space-y-1' },
-    { title: 'Additional Information', content: additionalInfo, wrapperClass: 'space-y-1' },
+    ...(!isEmptyOrNotSpecified(perks)
+      ? [{ title: 'Perks and Benefits', content: perks, wrapperClass: 'space-y-1' }]
+      : []),
+    ...(!isEmptyOrNotSpecified(additionalInfo)
+      ? [{ title: 'Additional Information', content: additionalInfo, wrapperClass: 'space-y-1' }]
+      : []),
   ];
 
   return (
     <>
-      {sections.map(({ title, content, asList, plainOnly, wrapperClass }) => (
+      {sections.map(({ title, content, extraResponsibilities, wrapperClass }) => (
         <div key={title} className={`${wrapperClass} min-w-0`}>
           <h4 className="text-sm font-bold text-slate-900 tracking-tight">{title}</h4>
-          {plainOnly ? (
-            <p className="text-xs text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">{content}</p>
-          ) : (
-            <RichTextContent content={content} asList={asList} />
+          <RichTextContent content={content} />
+          {extraResponsibilities && (
+            <RichTextContent content={extraResponsibilities} asList />
           )}
         </div>
       ))}
