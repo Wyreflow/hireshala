@@ -103,6 +103,7 @@ describe("PricingControls", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "edit internshipProgram" })
   );
+  fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
 
   const programNameInput = screen.getByDisplayValue("Premium Internship");
 
@@ -131,6 +132,7 @@ describe("PricingControls", () => {
   it("retains a saved timeline when reopened and after loading pricing again", async () => {
     const openEditor = async () => {
       fireEvent.click(await screen.findByRole("button", { name: "edit internshipProgram" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
     };
     updateAdminPricingModel.mockImplementationOnce(async (_, payload) => {
       getAdminPricingModels.mockResolvedValueOnce([{ ...models[0], ...payload }, models[1]]);
@@ -177,6 +179,7 @@ describe("PricingControls", () => {
     render(<PricingControls />);
     await waitFor(() => screen.getByTestId("card-paidJobPost"));
     fireEvent.click(screen.getByRole("button", { name: "edit paidJobPost" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
 
     expect(screen.getByDisplayValue("299")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -199,6 +202,7 @@ describe("PricingControls", () => {
     render(<PricingControls />);
     await waitFor(() => screen.getByTestId("card-internshipProgram"));
     fireEvent.click(screen.getByRole("button", { name: "edit internshipProgram" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
     expect(screen.queryByDisplayValue("Cyber Security")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -211,6 +215,7 @@ describe("PricingControls", () => {
     await waitFor(() => screen.getByTestId("card-corporateLaunchpad"));
     updateAdminPricingModel.mockResolvedValueOnce({});
     fireEvent.click(screen.getByRole("button", { name: "toggle corporateLaunchpad" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
     await waitFor(() => expect(updateAdminPricingModel).toHaveBeenCalledWith("corp-1", { isActive: true }));
 
     first.unmount();

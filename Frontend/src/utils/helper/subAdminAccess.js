@@ -54,6 +54,7 @@ export const FRONTEND_TO_BACKEND_MODULE_MAP = {
   sub_admin_control: "roles-and-permissions",
   security_logs: "audit-logs",
   security_logs_cleared: "audit-logs",
+  bulk_emails: "bulk-emails",
   settings: "settings",
 };
 

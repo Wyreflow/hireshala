@@ -102,6 +102,9 @@ const fillRequiredPaymentFields = (candidateType = "Student") => {
   fireEvent.change(screen.getByLabelText(/candidate type/i), {
     target: { value: candidateType },
   });
+  fireEvent.change(document.getElementById("joiningAvailability"), {
+    target: { value: "Immediately" },
+  });
 };
 
 // --------------------------------------------------
@@ -255,7 +258,7 @@ describe("Internship presentational components", () => {
       <HeroBanner
         onEnroll={vi.fn()}
         onHowItWorks={vi.fn()}
-        programData={{ ...data, selectionTimeline: 34, description: "Legacy paragraph description" }}
+        programData={{ ...data, selectionTimeline: 34, description: "" }}
       />
     );
 
@@ -462,6 +465,7 @@ describe("EnrollmentModal", () => {
           mobile: "9876543210",
           email: "aarav@example.com",
           profile: "Cloud Engineering",
+          joiningAvailability: "Immediately",
           candidateType: "Fresher",
           agreed: true,
         });

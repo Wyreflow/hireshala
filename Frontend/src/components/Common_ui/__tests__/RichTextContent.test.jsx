@@ -83,7 +83,7 @@ describe('RichTextContent', () => {
       />
     );
 
-    expect(screen.getByText('About the role')).toBeTruthy();
+    expect(screen.getByText('About the Role')).toBeTruthy();
     expect(screen.getByText('Role overview').tagName).toBe('P');
     expect(screen.getByText('Lead team').tagName).toBe('LI');
     expect(screen.getByText('React, Node.js')).toBeTruthy();

@@ -171,7 +171,7 @@ describe('PostedJobs page', () => {
     fireEvent.click(screen.getByText('unsupported'));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('"Archived" is not supported yet')
+      expect(toast.error).toHaveBeenCalledWith('Invalid status selected.')
     );
     expect(updateAdminJobStatus).not.toHaveBeenCalled();
   });
