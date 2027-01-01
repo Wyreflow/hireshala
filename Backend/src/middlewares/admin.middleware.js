@@ -8,6 +8,23 @@ import {
 import { detectRbacViolation } from "../modules/security/services/accessControlThreatDetection.service.js";
 import { dispatchPassiveTelemetry } from "../modules/security/utils/passiveTelemetry.util.js";
 
+export const MULTI_MODULE_ALIASES = Object.freeze({
+  jobs: ["job-posted-list", "under-review"],
+  "job-management": ["job-posted-list", "under-review"],
+  "recruiter-management": [
+    "recruiter-account-management",
+    "managed-hiring-enquiry",
+    "recruiter-plan-management",
+  ],
+  "premium-management": [
+    "premium-internship-program",
+    "corporate-launchpad-enquiry",
+    "student-contact-us-enquiry",
+    "tpo-college-list",
+  ],
+  "college-enquiries": ["tpo-college-list", "premium-internship-program"],
+});
+
 const MODULE_ALIASES = {
   // access-management is mounted through admin.routes.js which already applies
   // requireAdminModulePermission; map it as well so the inner adminMiddleware
@@ -16,15 +33,15 @@ const MODULE_ALIASES = {
   payments: "payment-management",
   recruiters: "recruiter-account-status",
   "admin-created-recruiters": "admin-created-recruiters",
-  "recruiter-management": "recruiter-account-management",
+  "recruiter-management": MULTI_MODULE_ALIASES["recruiter-management"],
   "content-management": "content-management",
   content: "content-management",
   "career-guidance": "career-guidance",
   "internship-list": "internship-posted-list",
-  "job-management": "job-posted-list",
-  jobs: "job-posted-list",
+  "job-management": MULTI_MODULE_ALIASES["job-management"],
+  jobs: MULTI_MODULE_ALIASES.jobs,
   "selected-students": "selected-students",
-  "premium-management": "premium-internship-program",
+  "premium-management": MULTI_MODULE_ALIASES["premium-management"],
   "enrollment-management": "enroll-internship-program",
   "candidate-management": "student-account-status",
   "user-management": "student-account-status",
@@ -50,7 +67,7 @@ const MODULE_ALIASES = {
   "premium-opportunities": "premium-opportunities",
   "managed-hiring": "recruiter-account-management",
   "managed-hr": "recruiter-account-management",
-  "college-enquiries": "premium-internship-program",
+  "college-enquiries": MULTI_MODULE_ALIASES["college-enquiries"],
   "internship-profiles": "internship-profiles",
   "launchpad-profiles": "launchpad-profiles",
   coupons: "coupon-management",
@@ -66,19 +83,30 @@ export const actionForMethod = (method) => ({
   DELETE: "delete",
 }[String(method || "").toUpperCase()] || "view");
 
+export const viewOrEditForMethod = (method) =>
+  String(method || "").toUpperCase() === "GET" ? "view" : "edit";
+
 // Use this when a module is mounted directly from app.js and therefore does
 // not already have adminMiddleware inside its router.
-export const requireAdminModulePermission = (module) => asyncHandler(
-  async (req, res, next) => {
-    await requireAccessPermission(module, actionForMethod(req.method))(req, res, next);
-  },
-);
+export const requireAdminModulePermission = (
+  module,
+  getAction = actionForMethod,
+) =>
+  asyncHandler(async (req, res, next) => {
+    await requireAccessPermission(module, getAction(req.method))(req, res, next);
+  });
 
-export const requireAnyAdminModulePermission = (modules) => asyncHandler(
-  async (req, res, next) => {
-    await requireAnyAccessPermission(modules, actionForMethod(req.method))(req, res, next);
-  },
-);
+export const requireAnyAdminModulePermission = (
+  modules,
+  getAction = actionForMethod,
+) =>
+  asyncHandler(async (req, res, next) => {
+    await requireAnyAccessPermission(modules, getAction(req.method))(
+      req,
+      res,
+      next,
+    );
+  });
 
 export const adminMiddleware = asyncHandler(
   async (req, res, next) => {
@@ -94,7 +122,11 @@ export const adminMiddleware = asyncHandler(
     if (normalizedRole === "subadmin") {
       const segment = req.baseUrl.split("/").findLast(Boolean);
       const module = MODULE_ALIASES[segment];
-      if (module) return requireAccessPermission(module, actionForMethod(req.method))(req, res, next);
+      const action = actionForMethod(req.method);
+      if (Array.isArray(module)) {
+        return requireAnyAccessPermission(module, action)(req, res, next);
+      }
+      if (module) return requireAccessPermission(module, action)(req, res, next);
     }
 
     if (normalizedRole !== "admin" && normalizedRole !== "superadmin") {
