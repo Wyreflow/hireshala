@@ -227,40 +227,40 @@ export default function CareerSupportDashboard() {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#F8FAFD] px-4 py-6 sm:px-8 sm:py-8 lg:px-12">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <div className="w-full min-h-screen bg-[#F4F7FB] px-3.5 py-5 sm:px-8 sm:py-8 lg:px-12">
+      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6">
         {/* Top Subtitle */}
-        <p className="text-xs sm:text-sm text-slate-500 font-normal -mt-2">
+        <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
           Keep track of your plan, sessions and support requests.
         </p>
 
         {/* ========================================================
             ROW 1: PLAN DETAILS & SESSION USAGE
         ======================================================== */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
           {/* CARD 1: PLAN DETAILS */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">
                 Plan Details
               </h2>
-              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#005DF6]">
+              <span className="rounded-full bg-blue-50 border border-blue-100 px-3 py-1 text-xs font-semibold text-[#005DF6]">
                 {plan.type}
               </span>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-y-5 gap-x-4">
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+            <div className="mt-4 sm:mt-6 grid grid-cols-2 gap-2.5 sm:gap-y-5 sm:gap-x-4">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Enrollment ID
                 </span>
-                <p className="mt-1 text-sm font-bold text-[#005DF6]">
+                <p className="mt-1 text-sm font-bold text-[#005DF6] break-all">
                   {plan.enrollmentId || "—"}
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Plan Type
                 </span>
                 <p className="mt-1 text-sm font-bold text-slate-800">
@@ -268,17 +268,17 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Amount Paid
                 </span>
-                <p className="mt-1 text-xl font-bold text-slate-900 tracking-tight">
+                <p className="mt-1 text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                   {plan.amount}
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Enrollment Date
                 </span>
                 <p className="mt-1 text-sm font-bold text-slate-800">
@@ -286,8 +286,8 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="col-span-2 sm:col-span-1 rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Expiry Date
                 </span>
                 <p className="mt-1 text-sm font-bold text-slate-800">
@@ -298,8 +298,8 @@ export default function CareerSupportDashboard() {
           </div>
 
           {/* CARD 2: SESSION USAGE */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">
                 Session Usage
               </h2>
@@ -308,16 +308,16 @@ export default function CareerSupportDashboard() {
               </span>
             </div>
 
-            <div className="mt-4 flex items-baseline justify-between">
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <div className="flex items-baseline gap-1.5">
                 <span className="text-2xl font-bold text-slate-900">
                   {sessionsUsed}
                 </span>
-                <span className="text-sm font-medium text-slate-500">
+                <span className="text-xs sm:text-sm font-medium text-slate-500">
                   / {plan.totalSessions} sessions used
                 </span>
               </div>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-semibold text-[#005DF6] bg-blue-50 px-2 py-0.5 rounded-full sm:bg-transparent sm:px-0 sm:py-0 sm:text-slate-500 sm:font-medium">
                 {usedPercentage}% used
               </span>
             </div>
@@ -331,9 +331,9 @@ export default function CareerSupportDashboard() {
             </div>
 
             {/* 3 Columns Stat */}
-            <div className="mt-6 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+            <div className="mt-5 sm:mt-6 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 text-center sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:text-left">
+                <span className="block text-[11px] sm:text-xs font-medium text-slate-400 leading-tight">
                   Total sessions
                 </span>
                 <p className="mt-1 text-base font-bold text-slate-900">
@@ -341,8 +341,8 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 text-center sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:text-left">
+                <span className="block text-[11px] sm:text-xs font-medium text-slate-400 leading-tight">
                   Sessions used
                 </span>
                 <p className="mt-1 text-base font-bold text-slate-900">
@@ -350,8 +350,8 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 text-center sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:text-left">
+                <span className="block text-[11px] sm:text-xs font-medium text-slate-400 leading-tight">
                   Remaining
                 </span>
                 <p className="mt-1 text-base font-bold text-slate-900">
@@ -365,7 +365,7 @@ export default function CareerSupportDashboard() {
         {/* ========================================================
             ROW 2: RAISE A TICKET SECTION
         ======================================================== */}
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900">
               Raise a Ticket
@@ -438,8 +438,8 @@ export default function CareerSupportDashboard() {
         {/* ========================================================
             ROW 3: SESSION HISTORY
         ======================================================== */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-          <div className="flex items-center justify-between">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900">
               Session History
             </h2>
@@ -456,7 +456,7 @@ export default function CareerSupportDashboard() {
                   className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                 >
                   {/* Left: Date & Time */}
-                  <div className="flex items-center gap-6 sm:w-48 shrink-0">
+                  <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:flex sm:items-center sm:gap-6 sm:w-48 shrink-0">
                     <div>
                       <span className="text-[11px] font-medium text-slate-400">
                         Session date
@@ -503,7 +503,7 @@ export default function CareerSupportDashboard() {
           </div>
 
           {totalHistoryItems > 0 && (
-            <div className="mt-4 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6">
+            <div className="mt-4 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6">
               <CommonPagination
                 currentPage={safeHistoryPage}
                 totalPages={totalHistoryPages}

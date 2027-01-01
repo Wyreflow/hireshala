@@ -671,3 +671,36 @@ div.ProseMirror p.is-empty:first-child::before {
   font-size: 0.75rem;
   line-height: 1.5;
 }
+
+@keyframes hireshalaCursorBlink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.12;
+  }
+}
+
+@keyframes hireshalaCharIn {
+  0% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes hireshalaWave {
+  0% {
+    transform: scale(0.75) rotate(0deg);
+  }
+  35% {
+    transform: scale(1.12) rotate(14deg);
+  }
+  65% {
+    transform: scale(1.04) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}

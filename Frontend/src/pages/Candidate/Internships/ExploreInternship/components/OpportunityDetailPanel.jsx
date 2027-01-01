@@ -393,8 +393,8 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
   return (
     <div className={`h-auto lg:h-full lg:overflow-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
-      ? "border-blue-200/90 shadow-[0_8px_30px_rgba(0,70,189,0.08)] ring-1 ring-blue-500/10"
-      : "border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.04)]"
+      ? "border-blue-200/80 shadow-[0_10px_32px_-8px_rgba(0,70,189,0.12)] ring-1 ring-blue-500/10"
+      : "border-slate-200/80 shadow-[0_6px_28px_-8px_rgba(15,23,42,0.08)]"
       }`}>
       {/* Subtle Top Accent Line for Premium Role */}
       {isManagedRole && (
@@ -402,12 +402,12 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       )}
 
       {/* ================= FIXED HEADER SECTION (UNIFIED BRAND BLUE + CLEAN NEUTRALS) ================= */}
-      <div className="shrink-0 p-4 sm:p-6 pb-4 sm:pb-5 border-b border-slate-200/80 bg-white z-10 flex flex-col gap-3.5">
+      <div className="shrink-0 p-4 sm:p-6 pb-4 sm:pb-5 border-b border-slate-100 bg-gradient-to-b from-slate-50/75 via-white to-white z-10 flex flex-col gap-3.5">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-[#0046BD] py-1.5 px-3 rounded-lg bg-blue-50/80 hover:bg-blue-100 transition-colors w-fit cursor-pointer border border-blue-100"
+            className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-[#0046BD] py-1.5 px-3 rounded-xl bg-blue-50/90 hover:bg-blue-100 transition-colors w-fit cursor-pointer border border-blue-100"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to list</span>
@@ -415,9 +415,9 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         )}
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
-          <div className="flex items-start gap-3.5 sm:gap-4.5 min-w-0 flex-1 w-full">
+          <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1 w-full">
             <div className="relative shrink-0">
-              <LogoAvatar item={item} size={54} className={`md:!w-[58px] md:!h-[58px] shadow-xs ${isManagedRole ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200"}`} />
+              <LogoAvatar item={item} size={54} className={`md:!w-[58px] md:!h-[58px] rounded-2xl shadow-xs ${isManagedRole ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200/90 ring-1 ring-slate-100"}`} />
               {isManagedRole && (
                 <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5" title="Premium Opportunity by Hireshala">
                   <span className="relative inline-flex rounded-full h-4.5 w-4.5 bg-gradient-to-br from-amber-400 to-amber-500 items-center justify-center text-[10px] text-white font-black shadow-xs">
@@ -428,11 +428,11 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
             </div>
 
             <div className="min-w-0 flex-1">
-                <h1 className="font-bold text-xl sm:text-2xl text-slate-950 mt-1 leading-snug tracking-tight wrap-anywhere">
+                <h1 className="font-bold text-xl sm:text-[22px] text-slate-900 mt-0.5 leading-snug tracking-tight wrap-anywhere">
                   {positionTitle}
                 </h1>
-              <div className="flex items-center gap-2 flex-wrap min-w-0">
-                <h2 className="font-bold text-base sm:text-lg text-slate-800 leading-snug wrap-anywhere min-w-0 capitalize">
+              <div className="flex items-center gap-2 flex-wrap min-w-0 mt-0.5">
+                <h2 className="font-semibold text-sm sm:text-base text-slate-600 leading-snug wrap-anywhere min-w-0 capitalize">
                   {item.company || item.companyId?.organizationName || item.companyId?.companyName || item.recruiterId?.companyName || "HireShala"}
                 </h2>
                 {isManagedRole && (
@@ -441,17 +441,17 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                     <span>HireShala Verified</span>
                   </span>
                 )}
-                <span className="sm:ml-6 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+                <span className="sm:ml-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
   <span>Actively Hiring</span>
 </span>
               </div>
 
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-2.5 text-xs text-slate-600 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 mt-3 text-xs text-slate-600 min-w-0">
                 {/* Work Mode */}
                 {workModeDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 min-w-0 max-w-full">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-600 min-w-0 max-w-full">
                     <Compass className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     <span className="min-w-0 wrap-anywhere">{workModeDisplay}</span>
                   </span>
@@ -459,7 +459,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
                 {/* Location */}
                 {locationDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 min-w-0 max-w-full">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-600 min-w-0 max-w-full">
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     <span className="min-w-0 wrap-anywhere">{locationDisplay}</span>
                   </span>
@@ -467,7 +467,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
                 {/* Duration / Experience */}
                 {durationOrExperienceDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 min-w-0 max-w-full">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-600 min-w-0 max-w-full">
                     {isJob ? (
                       <Briefcase className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     ) : (
@@ -477,15 +477,15 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                   </span>
                 )}
 
-                <div className="inline-flex items-center gap-2 min-w-0 max-w-full">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50/80 border border-emerald-200/70 min-w-0 max-w-full">
                   <Banknote
-                    className="h-4 w-4 shrink-0 text-emerald-600"
-                    strokeWidth={1.8}
+                    className="h-3.5 w-3.5 shrink-0 text-emerald-600"
+                    strokeWidth={1.9}
                   />
 
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <span
-                      className="text-xs sm:text-sm font-bold text-emerald-700 break-words"
+                      className="text-xs font-bold text-emerald-700 break-words"
                       title={stipendDisplay}
                     >
                       {stipendDisplay || "Not specified"}
@@ -494,7 +494,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 </div>
 
                 {postedTime && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 font-medium text-slate-500">
                     <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     <span>{postedTime}</span>
                   </span>
@@ -560,7 +560,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               <Link
                 to={applyPath}
                 state={{ selectedSlug: item.slug || item._id || item.id, jobData: item }}
-                className="flex-1 sm:w-full bg-[#0046BD] hover:bg-[#003796] active:scale-[0.99] text-white font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-[0_2px_8px_rgba(0,70,189,0.22)] hover:shadow-[0_4px_12px_rgba(0,70,189,0.32)] transition-all"
+                className="flex-1 sm:w-full bg-gradient-to-r from-[#0046BD] to-[#1D5ED6] hover:from-[#003AA0] hover:to-[#0046BD] active:scale-[0.99] text-white font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-[0_6px_16px_-4px_rgba(0,70,189,0.36)] hover:shadow-[0_8px_20px_-4px_rgba(0,70,189,0.44)] transition-all"
               >
                 <span>Apply Now</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -589,7 +589,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
 
         {/* ================= KEY SPECIFICATIONS STRIP ================= */}
-        <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-2xs">
+        <div className="bg-gradient-to-br from-slate-50/80 via-white to-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.04)]">
           <div className="grid grid-cols-2 gap-y-4 gap-x-4 sm:grid-cols-3 sm:gap-y-5 sm:gap-x-6">
 
             {/* 1. Duration / Experience */}
@@ -669,7 +669,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
         )}
 
         {/* ================= ABOUT THE ROLE ================= */}
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs min-w-0">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] min-w-0">
           <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
             <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
               <FileText className="w-4 h-4 stroke-[2]" />
