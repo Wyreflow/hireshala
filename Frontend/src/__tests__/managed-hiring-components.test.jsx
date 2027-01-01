@@ -10,6 +10,12 @@ vi.mock("react-router-dom", async (importOriginal) => {
     ...actual,
     useNavigate: () => mockNavigate,
     useLocation: () => ({ pathname: mockPathname }),
+    useSearchParams: () => [new URLSearchParams(), vi.fn()],
+    Link: ({ children, to, ...rest }) => (
+      <a href={typeof to === "string" ? to : "#"} {...rest}>
+        {children}
+      </a>
+    ),
   };
 });
 
@@ -318,6 +324,7 @@ describe("managed hiring enquiries page", () => {
     fireEvent.change(screen.getByLabelText("Update status for Acme Corp"), {
       target: { value: "CONTACTED" },
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Update Status" }));
     await waitFor(() =>
       expect(updateStatus).toHaveBeenCalledWith("enq-1", "CONTACTED")
     );
@@ -433,9 +440,9 @@ describe("premium hr recruiter PostOpportunity", () => {
     expect(screen.getAllByText("Rejected Intern").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getAllByRole("button", { name: "Applications" })[0]);
-    expect(mockNavigate).toHaveBeenCalledWith(
-      expect.stringContaining("/premium-hr-recruiter/applications?jobId=")
-    );
+    expect(await screen.findByText(/Candidate Applications/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /All Applications|Back/i }));
+    await screen.findAllByText("Senior Frontend Engineer");
 
     fireEvent.click(screen.getAllByRole("button", { name: "View" })[0]);
     expect(mockNavigate).toHaveBeenCalledWith(

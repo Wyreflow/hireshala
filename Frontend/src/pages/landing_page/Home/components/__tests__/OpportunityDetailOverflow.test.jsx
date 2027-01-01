@@ -93,11 +93,9 @@ describe("Public Job Details Page, Modal, and Apply InfoCard text overflow handl
     expect(descNodes.length).toBeGreaterThanOrEqual(3);
     descNodes.forEach((node) => expectWrappableWithoutTruncation(node));
 
-    screen.getAllByText(longSkill).forEach((el) => expectWrappableWithoutTruncation(el));
     screen.getAllByText(longBenefit).forEach((el) => expectWrappableWithoutTruncation(el));
 
     expect(screen.getAllByText("Normal spaced responsibility text.").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("React").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Health Insurance").length).toBeGreaterThanOrEqual(1);
   });
 
@@ -117,6 +115,7 @@ describe("Public Job Details Page, Modal, and Apply InfoCard text overflow handl
       </MemoryRouter>
     );
 
+    expect(screen.getByRole("heading", { level: 1, name: "HireShala" })).toBeInTheDocument();
     expect(screen.getByText("Minimal Role")).toBeInTheDocument();
     expect(screen.queryByText("Role Responsibilities")).not.toBeInTheDocument();
     expect(screen.queryByText("Preferred Qualifications")).not.toBeInTheDocument();

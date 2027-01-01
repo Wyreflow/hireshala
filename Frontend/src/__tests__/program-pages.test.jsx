@@ -47,13 +47,13 @@ const intern = { name: "Internship", isActive: true, disabledDescription: "Close
 describe("CorporateLaunchpad page", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("opens registration/help and scrolls to benefits", () => {
+  it("opens registration/help and scrolls to benefits", async () => {
     hookMock.mockReturnValue({ corporateLaunchpad: corp });
     const scrollIntoView = vi.fn();
     document.body.innerHTML = '<div id="program-benefits"></div>';
     document.getElementById("program-benefits").scrollIntoView = scrollIntoView;
     render(<CorporateLaunchpad />);
-    fireEvent.click(screen.getByRole("button", { name: "hero apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "hero apply" }));
     expect(screen.getByText("Registration Modal")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "close registration" }));
     fireEvent.click(screen.getByRole("button", { name: "hero question" }));
@@ -65,19 +65,19 @@ describe("CorporateLaunchpad page", () => {
     expect(screen.getByText("Twelve Month Journey")).toBeInTheDocument();
   });
 
-  it("shows disabled program notice when inactive", () => {
+  it("shows disabled program notice when inactive", async () => {
     hookMock.mockReturnValue({ corporateLaunchpad: { ...corp, isActive: false } });
     render(<CorporateLaunchpad />);
-    fireEvent.click(screen.getByRole("button", { name: "hero apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "hero apply" }));
     expect(screen.getByTestId("disabled-modal")).toHaveTextContent("Paused");
   });
 
-  it("shows a notice instead of registration when pricing is missing", () => {
+  it("shows a notice instead of registration when pricing is missing", async () => {
     hookMock.mockReturnValue({
       corporateLaunchpad: { ...corp, price: 0, registrationCharge: 0 },
     });
     render(<CorporateLaunchpad />);
-    fireEvent.click(screen.getByRole("button", { name: "hero apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "hero apply" }));
     expect(screen.getByTestId("disabled-modal")).toHaveTextContent(
       /pricing is not available/i
     );

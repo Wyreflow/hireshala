@@ -133,11 +133,24 @@ const renderAndSubmitConsultationForm = (selectedPlan = ONE_MONTH_PLAN) => {
   fireEvent.change(screen.getByLabelText(/email address/i), {
     target: { name: "email", value: "asha@example.com" },
   });
-  fireEvent.change(screen.getByLabelText(/tell us about your goals/i), {
+  fireEvent.change(screen.getByLabelText(/tell us about your career goals/i), {
     target: { name: "goals", value: "Need structured guidance for placements." },
   });
+  for (const [field, value] of [
+    ["candidateType", "College Student"],
+    ["qualification", "Other"],
+    ["preferredDomain", "Software Development"],
+    ["careerStatus", "Exploring Career Options"],
+    ["supportNeeded", "Career Guidance"],
+    ["preferredContactMethod", "Phone Call"],
+  ]) {
+    fireEvent.change(document.getElementById(field), {
+      target: { name: field, value },
+    });
+  }
+  fireEvent.click(screen.getByRole("checkbox"));
 
-  fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+  fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 };
 
 const createValidTestJwt = () => {
@@ -216,7 +229,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     });
 
     fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
     await waitFor(() => expect(mocks.createPaymentOrder).toHaveBeenCalledTimes(1));
   });

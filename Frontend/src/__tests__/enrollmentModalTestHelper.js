@@ -9,6 +9,7 @@ export function fillAndProceedEnrollmentModal() {
     ["mobile", "9876543210"],
     ["email", "aarav@example.com"],
     ["candidateType", "Student"],
+    ["joiningAvailability", "Immediately"],
   ];
   for (const [id, value] of fields) {
     fireEvent.change(document.getElementById(id), { target: { value } });

@@ -209,7 +209,7 @@ describe('saveStatusChange', () => {
 
     expect(await saveStatusChange({ ...base, newStatus: 'Recheck', update })).toBeNull();
     expect(update).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith('"Recheck" is not supported yet');
+    expect(toast.error).toHaveBeenCalledWith('Invalid status selected.');
   });
 
   it('shows the backend message when saving fails', async () => {

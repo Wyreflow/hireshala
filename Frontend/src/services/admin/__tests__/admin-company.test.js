@@ -27,6 +27,7 @@ describe("admin-company directory visibility service", () => {
     expect(PrivateApi.patch).toHaveBeenCalledWith(
       "/companies/comp-1/directory-visibility",
       { showInDirectory: false },
+      { skipToast: true },
     );
     expect(res.success).toBe(true);
     expect(res.data).toEqual(payload);
@@ -41,6 +42,7 @@ describe("admin-company directory visibility service", () => {
     expect(PrivateApi.patch).toHaveBeenCalledWith(
       "/companies/comp-1/directory-visibility",
       { showInDirectory: true },
+      { skipToast: true },
     );
     expect(showRes.success).toBe(true);
 

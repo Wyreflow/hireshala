@@ -199,14 +199,18 @@ describe("HR Manager Portal Components", () => {
 
     const submitBtn = screen.getByRole("button", { name: /save target/i });
     fireEvent.click(submitBtn);
+    const confirmBtn = await screen.findByRole("button", { name: /Yes, Update/i });
+    fireEvent.click(confirmBtn);
 
-    expect(onSave).toHaveBeenCalledWith({
-      hrId: "hr-1",
-      newTarget: 150,
-      reportMonth: expect.any(String),
-      changedBy: expect.any(String),
-      note: expect.any(String),
-    });
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        hrId: "hr-1",
+        newTarget: 150,
+        reportMonth: expect.any(String),
+        changedBy: expect.any(String),
+        note: expect.any(String),
+      })
+    );
   });
 
   it("JobPostsModal displays HR job posts or empty state", async () => {
