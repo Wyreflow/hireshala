@@ -21,6 +21,14 @@ describe("company logo fallbacks", () => {
     );
   });
 
+  it("shows a building icon for unlisted external brand names like Google without a supplied logo", () => {
+    render(<CompanyLogo company="Google" />);
+
+    expect(
+      screen.getByRole("img", { name: "Google logo placeholder" }),
+    ).toBeInTheDocument();
+  });
+
   it("uses the HireShala logo for HireShala-branded opportunities", () => {
     render(<CompanyLogo company="HireShala" />);
 
@@ -32,6 +40,14 @@ describe("company logo fallbacks", () => {
 
     expect(
       screen.getByRole("img", { name: "Acme Labs logo placeholder" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a building icon in the explorer for Google when no logo URL is provided", () => {
+    render(<LogoAvatar item={{ company: "Google" }} />);
+
+    expect(
+      screen.getByRole("img", { name: "Google logo placeholder" }),
     ).toBeInTheDocument();
   });
 
