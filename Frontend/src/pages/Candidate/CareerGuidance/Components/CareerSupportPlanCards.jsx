@@ -2,7 +2,7 @@ const CareerSupportPlanCards = ({ plans, selectedPlan, onSelectPlan }) => {
   const activePlans = Array.isArray(plans) ? plans : [];
 
   return (
-    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
       {activePlans.map((plan) => {
         const isSelected = selectedPlan?.id === plan.id;
 
@@ -60,7 +60,7 @@ const CareerSupportPlanCards = ({ plans, selectedPlan, onSelectPlan }) => {
             </div>
 
             {/* Price Line */}
-            <div className="mt-2.5 flex items-baseline gap-1">
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-1 min-w-0">
               <span className="text-lg sm:text-xl font-bold tracking-tight text-[#172033]">
                 {plan.price}
               </span>

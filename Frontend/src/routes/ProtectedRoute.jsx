@@ -62,21 +62,15 @@ export default function ProtectedRoute({
   const [, forceAuthCheck] = useReducer((count) => count + 1, 0);
   const token = tokenStorage.getToken();
   const tokenState = token ? tokenStorage.getPayload(token) : null;
-  const isStudentTokenRole = ["student", "candidate"].includes(
-    String(tokenState?.payload?.role || "").toLowerCase(),
-  );
-  const expiredStudentToken = Boolean(
-    tokenState?.valid &&
-      tokenState.expired &&
-      isStudentTokenRole,
+  const expiredValidToken = Boolean(
+    tokenState?.valid && tokenState.expired,
   );
   const validToken =
-    token && !expiredStudentToken && isTokenValid(token) ? token : null;
+    token && !expiredValidToken && isTokenValid(token) ? token : null;
   const verifiedUser = getStoredAuthUser();
   const [authVerificationFailed, setAuthVerificationFailed] = useState(false);
-  const [studentSessionRefreshStatus, setStudentSessionRefreshStatus] =
-    useState("idle");
-  const [studentSessionRetry, setStudentSessionRetry] = useState(0);
+  const [sessionRefreshStatus, setSessionRefreshStatus] = useState("idle");
+  const [sessionRetry, setSessionRetry] = useState(0);
   const isWaitingForVerification = Boolean(
     validToken && !verifiedUser && !authVerificationFailed
   );
@@ -96,7 +90,7 @@ export default function ProtectedRoute({
   }, []);
 
   useEffect(() => {
-    if (!expiredStudentToken) {
+    if (!expiredValidToken) {
       return undefined;
     }
 
@@ -105,12 +99,12 @@ export default function ProtectedRoute({
       if (!active) return;
       if (result?.success) {
         setAuthVerificationFailed(false);
-        setStudentSessionRefreshStatus("idle");
+        setSessionRefreshStatus("idle");
       } else if (result?.error?.code === "REFRESH_FAILED") {
-        setStudentSessionRefreshStatus("transient");
+        setSessionRefreshStatus("transient");
       } else {
         setAuthVerificationFailed(true);
-        setStudentSessionRefreshStatus("idle");
+        setSessionRefreshStatus("idle");
       }
       forceAuthCheck();
     });
@@ -118,7 +112,7 @@ export default function ProtectedRoute({
     return () => {
       active = false;
     };
-  }, [expiredStudentToken, studentSessionRetry]);
+  }, [expiredValidToken, sessionRetry]);
 
   useEffect(() => {
     if (!validToken || getStoredAuthUser()) {
@@ -134,8 +128,8 @@ export default function ProtectedRoute({
     }).then((user) => {
       if (!active) return;
       if (!user) {
-        if (isStudentTokenRole && isTransient) {
-          setStudentSessionRefreshStatus("transient");
+        if (isTransient) {
+          setSessionRefreshStatus("transient");
         } else {
           setAuthVerificationFailed(true);
         }
@@ -145,7 +139,7 @@ export default function ProtectedRoute({
     return () => {
       active = false;
     };
-  }, [validToken, isStudentTokenRole, studentSessionRetry]);
+  }, [validToken, sessionRetry]);
 
   useEffect(() => {
     if (!validToken) return undefined;
@@ -157,7 +151,7 @@ export default function ProtectedRoute({
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
-  if (isStudentTokenRole && studentSessionRefreshStatus === "transient") {
+  if (sessionRefreshStatus === "transient") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFD] px-4">
         <div
@@ -173,8 +167,8 @@ export default function ProtectedRoute({
           <button
             type="button"
             onClick={() => {
-              setStudentSessionRefreshStatus("idle");
-              setStudentSessionRetry((retry) => retry + 1);
+              setSessionRefreshStatus("idle");
+              setSessionRetry((retry) => retry + 1);
             }}
             className="inline-flex items-center justify-center rounded-xl bg-[#0052CC] hover:bg-[#0041a8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors"
           >
@@ -185,7 +179,7 @@ export default function ProtectedRoute({
     );
   }
 
-  if (expiredStudentToken) {
+  if (expiredValidToken) {
     return <Loader fullscreen />;
   }
 

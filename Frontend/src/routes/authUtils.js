@@ -19,10 +19,6 @@ export const isTokenValid = (token) => {
       return false;
     }
     if (expired) {
-      const role = String(payload.role || "").toLowerCase();
-      if (!["student", "candidate"].includes(role)) {
-        tokenStorage.removeToken();
-      }
       return false;
     }
     return true;
