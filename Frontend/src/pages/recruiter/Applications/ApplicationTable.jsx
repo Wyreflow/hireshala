@@ -250,6 +250,7 @@ const ApplicationTable = ({
                                 : normalizedStatus === "under_review" ||
                                   normalizedStatus === "pending_interview" ||
                                   normalizedStatus === "pending_internview" ||
+                                  normalizedStatus === "interview_scheduled" ||
                                   currentStatus === "Under Review"
                                   ? "bg-purple-50 text-purple-700 border-purple-200/60"
                                   : "bg-blue-50 text-blue-700 border-blue-200/60"
@@ -271,6 +272,7 @@ const ApplicationTable = ({
                                   : normalizedStatus === "under_review" ||
                                     normalizedStatus === "pending_interview" ||
                                     normalizedStatus === "pending_internview" ||
+                                    normalizedStatus === "interview_scheduled" ||
                                     currentStatus === "Under Review"
                                     ? "bg-purple-500"
                                     : "bg-blue-600"
@@ -286,11 +288,13 @@ const ApplicationTable = ({
                     {/* ACTION (SHORTLIST / SELECT / REJECT / REVIEW / VIEW) */}
                     <td className="px-4 py-2.5 text-center whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
-                        {/* 1. When status is Under Review -> Shortlist, Select, Reject */}
+                        {/* 1. When status is Under Review / Pending Interview / Interview Scheduled -> Shortlist, Select, Reject */}
                         {(currentStatus === "Under Review" ||
                           currentStatus === "Pending Internview" ||
                           currentStatus === "Pending Interview" ||
-                          normalizedStatus === "under_review") && (
+                          currentStatus === "Interview Scheduled" ||
+                          normalizedStatus === "under_review" ||
+                          normalizedStatus === "interview_scheduled") && (
                           <>
                             <button
                               type="button"
