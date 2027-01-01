@@ -45,10 +45,10 @@ export const resolvePaidExpiresAt = (record, defaultVisibilityDays = 30) => {
     const parsed = new Date(record.paidExpiresAt);
     if (!Number.isNaN(parsed.getTime())) return parsed;
   }
-  const anchorDate = record.publishedAt || record.createdAt;
-  if (anchorDate) {
+  // Paid visibility starts only once the opportunity is published, never from createdAt while UNDER_REVIEW.
+  if (record.publishedAt) {
     return computePaidVisibilityExpiresAt(
-      anchorDate,
+      record.publishedAt,
       record.paidVisibilityDays || defaultVisibilityDays
     );
   }
@@ -58,7 +58,9 @@ export const resolvePaidExpiresAt = (record, defaultVisibilityDays = 30) => {
 export const getRemainingPaidDays = (record, defaultVisibilityDays = 30, now = new Date()) => {
   if (!record?.isPaid) return null;
   const expiresAt = resolvePaidExpiresAt(record, defaultVisibilityDays);
-  if (!expiresAt) return null;
+  if (!expiresAt) {
+    return resolvePaidVisibilityDays({ visibilityDuration: defaultVisibilityDays }, record);
+  }
   const diffMs = expiresAt.getTime() - now.getTime();
   if (diffMs <= 0) return 0;
   return Math.ceil(diffMs / DAY_MS);
@@ -121,6 +123,7 @@ export const normalizeExpiredOpportunity = (
     status,
     isExpired,
     closedAt,
+    paidVisibilityDays: obj.paidVisibilityDays || (obj.isPaid ? defaultVisibilityDays : null),
     remainingPaidDays: getRemainingPaidDays(obj, defaultVisibilityDays, now),
     paidExpiresAt: resolvePaidExpiresAt(obj, defaultVisibilityDays),
   };
