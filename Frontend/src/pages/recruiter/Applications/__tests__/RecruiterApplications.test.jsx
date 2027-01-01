@@ -851,5 +851,60 @@ describe("Recruiter Applications mapping & rendering", () => {
         );
       });
     });
+
+    it("renders Shortlist, Select, and Reject actions for INTERVIEW_SCHEDULED candidates and updates status", async () => {
+      getRecruiterApplicationStats.mockResolvedValue({
+        success: true,
+        data: { total: 1, pendingInterview: 1, shortlisted: 0, selected: 0 },
+      });
+
+      getRecruiterApplications.mockResolvedValue({
+        success: true,
+        data: {
+          applications: [
+            {
+              _id: "app-int-1",
+              applicationType: "JOB",
+              status: "INTERVIEW_SCHEDULED",
+              candidateId: {
+                _id: "u-int-1",
+                firstName: "Sneha",
+                lastName: "Iyer",
+                email: "sneha@example.com",
+              },
+              jobId: { _id: "j-int-1", title: "Data Analyst" },
+            },
+          ],
+          pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+        },
+      });
+      updateRecruiterApplicationStatus.mockResolvedValue({
+        success: true,
+        data: { applicationId: "app-int-1", status: "SELECTED" },
+      });
+
+      render(
+        <MemoryRouter>
+          <Applications />
+        </MemoryRouter>
+      );
+
+      const row = (await screen.findByText("Sneha Iyer")).closest("tr");
+      expect(within(row).getByText("Interview Scheduled")).toBeInTheDocument();
+      expect(within(row).getByRole("button", { name: /^Shortlist$/i })).toBeInTheDocument();
+      expect(within(row).getByRole("button", { name: /^Select$/i })).toBeInTheDocument();
+      expect(within(row).getByRole("button", { name: /^Reject$/i })).toBeInTheDocument();
+
+      fireEvent.click(within(row).getByRole("button", { name: /^Select$/i }));
+      const confirmBtn = await screen.findByRole("button", { name: /Yes, Select Candidate/i });
+      fireEvent.click(confirmBtn);
+
+      await waitFor(() => {
+        expect(updateRecruiterApplicationStatus).toHaveBeenCalledWith(
+          "app-int-1",
+          "SELECTED"
+        );
+      });
+    });
   });
 });
