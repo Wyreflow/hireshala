@@ -10,13 +10,6 @@ const toLocalIsoDate = (val = new Date()) => {
   return `${year}-${month}-${day}`;
 };
 
-const toUtcIsoDate = (val) => {
-  if (!val) return "";
-  const d = val instanceof Date ? val : new Date(val);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString().slice(0, 10);
-};
-
 const formatReadableDate = (val) => {
   if (!val) return "N/A";
   const d = new Date(val);
@@ -43,11 +36,22 @@ export default function ReopenOpportunityModal({
   paidExpiresAt = null,
   isSubmitting = false,
 }) {
-  const minDate = toLocalIsoDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const [{ todayDate, tomorrowDate }] = useState(() => {
+    const now = new Date();
+    return {
+      todayDate: toLocalIsoDate(now),
+      tomorrowDate: toLocalIsoDate(new Date(now.getTime() + 24 * 60 * 60 * 1000)),
+    };
+  });
   const maxDate =
-    isPaid && !isManaged && paidExpiresAt ? toUtcIsoDate(paidExpiresAt) : undefined;
+    isPaid && !isManaged && paidExpiresAt ? toLocalIsoDate(paidExpiresAt) : undefined;
   const hasPaidLimit = isPaid && !isManaged && remainingPaidDays !== null;
   const noDaysLeft = hasPaidLimit && remainingPaidDays <= 0;
+  // Allow today when the paid visibility window ends later today (e.g. 1-day visibility or <24h remaining).
+  const minDate =
+    hasPaidLimit && !noDaysLeft && maxDate && maxDate <= todayDate
+      ? todayDate
+      : tomorrowDate;
 
   const [deadline, setDeadline] = useState("");
   const [error, setError] = useState("");
