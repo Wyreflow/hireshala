@@ -342,6 +342,18 @@ export const isDeadlineExpired = (deadlineVal) => {
     if (status === "CLOSED" || status === "EXPIRED") {
       return true;
     }
+    const isPremiumOrManaged = Boolean(
+      deadlineVal.isManaged ||
+      deadlineVal.rawJob?.isManaged ||
+      deadlineVal.postedByType === "MANAGED_BY_HIRESHALA" ||
+      deadlineVal.rawJob?.postedByType === "MANAGED_BY_HIRESHALA" ||
+      deadlineVal.isPaid ||
+      deadlineVal.rawJob?.isPaid ||
+      String(deadlineVal.postingPlan || deadlineVal.plan || deadlineVal.rawJob?.postingPlan || deadlineVal.rawJob?.plan || "").toUpperCase() === "PREMIUM"
+    );
+    if (isPremiumOrManaged) {
+      return false;
+    }
     val = getOpportunityDeadline(deadlineVal);
     if (!val) return false;
   }

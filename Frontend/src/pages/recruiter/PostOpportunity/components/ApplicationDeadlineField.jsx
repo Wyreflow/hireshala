@@ -25,6 +25,9 @@ const ApplicationDeadlineField = ({
         className="block text-xs font-semibold text-slate-700 mb-1 select-none"
       >
         {label}
+        {isManagedHiring && (
+          <span className="text-slate-400 font-normal ml-1">(Optional)</span>
+        )}
       </label>
       <div className="relative">
         <input

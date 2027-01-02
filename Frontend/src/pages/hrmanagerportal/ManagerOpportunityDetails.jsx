@@ -239,12 +239,14 @@ export default function ManagerOpportunityDetails() {
               <strong>Openings:</strong> {opportunity.numberOfOpenings ?? '—'}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-slate-700 min-w-0">
-            <Calendar size={15} className="text-blue-600 shrink-0" />
-            <span className="min-w-0 wrap-anywhere">
-              <strong>Deadline:</strong> {formatDisplayDate(deadline)}
-            </span>
-          </div>
+          {deadline && (
+            <div className="flex items-center gap-2 text-slate-700 min-w-0">
+              <Calendar size={15} className="text-blue-600 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">
+                <strong>Deadline:</strong> {formatDisplayDate(deadline)}
+              </span>
+            </div>
+          )}
         </div>
 
         {(description || responsibilities.length > 0) && (

@@ -23,29 +23,29 @@ export default function ViewInternshipModal({
 
   const title = internship.title || 'Internship Details';
   const uniqueId = internship.uniqueId || '-';
-  const company = internship.company || 'Company';
-  const postedDate = internship.postedDate || '28 Oct 2026';
-  const recruiterName = internship.recruiterName || 'Recruiter';
+  const company = internship.company || '—';
+  const postedDate = internship.postedDate || '—';
+  const recruiterName = internship.recruiterName || '—';
   const recruiterID = resolveRecruiterDisplay(internship, undefined, { checkRole: true });
-  const duration = internship.duration || '3 months';
+  const duration = internship.duration || '—';
   const formatLoc = (loc) => {
-    if (!loc) return 'Remote';
+    if (!loc) return '—';
     if (typeof loc === 'string') return loc;
     if (typeof loc === 'object') {
       const parts = [loc.city, loc.state, loc.country].filter(Boolean);
-      return parts.join(', ') || loc.address || 'Remote';
+      return parts.join(', ') || loc.address || '—';
     }
     return String(loc);
   };
   const location = formatLoc(internship.location);
-  const mode = internship.mode || 'Remote';
-  const stipend = internship.stipend || '₹8,000 / month';
-  const openings = internship.openings ?? 3;
-  const applicationEndDate = internship.applicationEndDate || '15 Nov 2026';
+  const mode = internship.mode || '—';
+  const stipend = internship.stipend || '—';
+  const openings = internship.openings ?? '—';
+  const applicationEndDate = internship.applicationEndDate || '';
   const postType = internship.postType || 'Free';
   const status = internship.status || 'Under Review';
-  const mobile = internship.mobile || '9876543210';
-  const email = internship.recruiter?.email || internship.email || 'contact@example.com';
+  const mobile = internship.mobile || '—';
+  const email = internship.recruiter?.email || internship.email || '—';
 
   // Only the total is known here; the status breakdown lives in the Applications popup.
   const activity = internship.activity || {
@@ -86,7 +86,9 @@ export default function ViewInternshipModal({
     { label: 'Stipend', value: stipend },
     { label: 'Number of Openings', value: openings },
     { label: 'Date Posted', value: postedDate },
-    { label: 'Application End Date', value: applicationEndDate },
+    ...(applicationEndDate
+      ? [{ label: 'Application End Date', value: applicationEndDate }]
+      : []),
   ];
 
   return (

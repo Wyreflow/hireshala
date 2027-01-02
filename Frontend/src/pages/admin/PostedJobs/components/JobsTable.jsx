@@ -595,13 +595,13 @@ export default function JobsTable({
                 const recruiterName = item.recruiter?.name || item.recruiterName || 'HR Lead';
                 const serialNum = (currentPage - 1) * rowsPerPage + idx + 1;
                 const recruiterID = resolveRecruiterDisplay(item, serialNum, { checkRole: true });
-                const company = item.company || 'Company';
-                const mobile = item.recruiter?.phone || item.mobile || '+91 98765 43210';
-                const email = item.recruiter?.email || item.email || 'careers@example.com';
-                const packageVal = item.package || item.salary || '12 LPA';
-                const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : 'Remote';
+                const company = item.company || '—';
+                const mobile = item.recruiter?.phone || item.mobile || '—';
+                const email = item.recruiter?.email || item.email || '—';
+                const packageVal = item.package || item.salary || '—';
+                const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : '—';
                 const location = formatLocation(item.location);
-                const postedDate = item.postedDate || '28 Oct 2026';
+                const postedDate = item.postedDate || '—';
                 const rawStatus = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
 
                 return (

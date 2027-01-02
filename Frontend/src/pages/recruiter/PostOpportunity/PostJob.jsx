@@ -42,7 +42,6 @@ import {
   buildWorkModeSubmitFields,
   cleanSingleText,
   hasRichTextContent,
-  cleanArrayText,
   skillsArrayToRichText,
   formatDeadlineDate,
   INDIAN_CITIES,
@@ -55,7 +54,6 @@ import {
   getOpportunityApiError,
   getFreeDeadlineConfig,
   getFreeDeadlineError,
-  resolvePostingSkills,
 } from "./postingHelpers";
 import ApplicationDeadlineField from "./components/ApplicationDeadlineField";
 import WorkModeField from "./components/WorkModeField";
@@ -458,7 +456,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const cleanedReq = cleanSingleText(formData.requirements || formData.eligibility);
     const cleanedPref = cleanSingleText(formData.preferredQual);
     const cleanedElig = cleanSingleText(formData.eligibility);
-    const resolvedSkills = resolvePostingSkills(skills, formData, ["React.js", "Node.js"]);
+    const resolvedSkills = Array.isArray(skills) ? skills : [];
 
     const payload = {
       title: formData.jobTitle.trim(),
@@ -499,7 +497,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
             ? `${formData.deadline}T23:59:59`
             : formData.deadline
         ).toISOString()
-      : isDraft
+      : isDraft || isManagedHiring || planOverride === "premium"
       ? null
       : new Date(
           Date.now() + (!isManagedHiring && postingPlan === "free" ? freeActiveDays : 30) * 24 * 60 * 60 * 1000

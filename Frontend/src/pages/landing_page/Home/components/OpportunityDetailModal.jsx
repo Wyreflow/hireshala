@@ -901,12 +901,14 @@ const OpportunityDetailModal = ({ isOpen, onClose, opportunity, type = "job" }) 
                 </span>
               </div>
 
-              <div className="sm:text-right">
-                Application End:{" "}
-                <span className="font-bold text-[#0F172A]">
-                  {formatDate(applicationEnd)}
-                </span>
-              </div>
+              {applicationEnd && applicationEnd !== "N/A" && formatDate(applicationEnd, "") && (
+                <div className="sm:text-right">
+                  Application End:{" "}
+                  <span className="font-bold text-[#0F172A]">
+                    {formatDate(applicationEnd)}
+                  </span>
+                </div>
+              )}
 
             </div>
 
