@@ -1,3 +1,4 @@
+import { sendRecruiterUnderReviewEmail } from "../../../services/recruiter-email.service.js";
 import mongoose from "mongoose";
 import ApiError from "../../../utils/apiError.util.js";
 import logger from "../../../config/logger.config.js";
@@ -666,8 +667,13 @@ const resubmitRejectedRecruiterIfNeeded = async (recruiter) => {
   if (String(recruiter?.accountStatus || "").toLowerCase() !== "rejected") return;
   const Recruiter = (await import("../../recruiter/models/recruiter.model.js")).default;
   await Recruiter.findByIdAndUpdate(recruiter._id, {
-    $set: { accountStatus: "under_review", rejectionReason: "" },
+    $set: { accountStatus: "under_review", rejectionReason: "", reviewEmailSentAt: null },
   });
+};
+
+const afterRecruiterCompanySaved = async (recruiter) => {
+  await resubmitRejectedRecruiterIfNeeded(recruiter);
+  if (recruiter?._id) void sendRecruiterUnderReviewEmail({ recruiterId: recruiter._id });
 };
 
 export const createCompanyService = async (
@@ -717,7 +723,7 @@ export const createCompanyService = async (
     if (payload.companyId && !hasCompanyFormDetails) {
       const selectedCompany = await getVerifiedSelectedCompany(payload);
       await linkRecruiterToCompany(Recruiter, recruiter._id, selectedCompany);
-      await resubmitRejectedRecruiterIfNeeded(recruiter);
+      await afterRecruiterCompanySaved(recruiter);
       return formatCompanyDetails(selectedCompany);
     }
 
@@ -741,7 +747,7 @@ export const createCompanyService = async (
     ) {
       const updated = await applyRecruiterCompanyDetails(existingCompany, payload, recruiter);
       await linkRecruiterToCompany(Recruiter, recruiter._id, updated);
-      await resubmitRejectedRecruiterIfNeeded(recruiter);
+      await afterRecruiterCompanySaved(recruiter);
       return formatCompanyDetails(updated);
     }
 
@@ -786,7 +792,7 @@ export const createCompanyService = async (
       throw new ApiError(500, `Failed to link recruiter to newly created company: Recruiter record not found${suffix}`);
     }
 
-    await resubmitRejectedRecruiterIfNeeded(recruiter);
+    await afterRecruiterCompanySaved(recruiter);
     return formatCompanyDetails(created);
   } catch (error) {
     logger.error("Failed to create company", {
@@ -975,7 +981,7 @@ export const updateCompanyService = async (
      * Ownership verify hone ke baad allowlisted profile update.
      */
     const updated = await updateCompany(companyId, allowedUpdate);
-    await resubmitRejectedRecruiterIfNeeded(recruiter);
+    await afterRecruiterCompanySaved(recruiter);
     await invalidateCompanyOpportunityCaches();
     return updated;
   } catch (error) {

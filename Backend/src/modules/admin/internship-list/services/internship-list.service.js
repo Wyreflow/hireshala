@@ -354,6 +354,7 @@ emitOpportunityStatusChanged({
 
 if (status === INTERNSHIP_STATUS.REJECTED) {
   await notifyRecruiterPostRejected({
+    previousStatus: existingInternship.status,
     recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
     opportunityType: "INTERNSHIP",
     opportunityId: updatedInternship._id,
@@ -362,6 +363,7 @@ if (status === INTERNSHIP_STATUS.REJECTED) {
   });
 } else if (status === INTERNSHIP_STATUS.RECHECK) {
   await notifyRecruiterPostRecheck({
+    previousStatus: existingInternship.status,
     recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
     opportunityType: "INTERNSHIP",
     opportunityId: updatedInternship._id,
@@ -397,6 +399,7 @@ try {
 
     if (isFirstPublish) {
       await notifyRecruiterPostApproved({
+        previousStatus: existingInternship.status,
         recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
         opportunityType: "INTERNSHIP",
         opportunityId: updatedInternship._id,
@@ -516,6 +519,7 @@ export const deleteAdminInternshipService = async (
   });
 
   await notifyRecruiterPostDeleted({
+    previousStatus: existingInternship.status,
     recruiterId: existingInternship.recruiterId?._id || existingInternship.recruiterId,
     opportunityType: "INTERNSHIP",
     opportunityId: deletedInternship._id,

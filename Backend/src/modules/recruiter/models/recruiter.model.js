@@ -320,6 +320,28 @@ const recruiterSchema = new mongoose.Schema(
     },
 
     // ==========================================
+    // AUTOMATIC EMAILS
+    // ==========================================
+    // The last automatic email about this record, so a double click cannot send it twice.
+    lastEmailEvent: {
+      type: new mongoose.Schema({ event: String, at: Date }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
+    // When the "profile under review" email was sent for the current review.
+    reviewEmailSentAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    // Applications up to this time were already included in a daily summary.
+    applicationDigestSentAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+
+    // ==========================================
     // PROFILE COMPLETION
     // ==========================================
     profileCompleted: {

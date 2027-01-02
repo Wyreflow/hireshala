@@ -12,6 +12,8 @@ import {
   consumeVerifiedOtps,
 } from "../../../utils/otpRedis.util.js";
 
+import { sendRecruiterPasswordChangedEmail } from "../../../services/recruiter-email.service.js";
+
 const CANDIDATE_ROLES = new Set([ROLES.STUDENT, ROLES.CANDIDATE]);
 
 export const resetPasswordService = async ({
@@ -85,6 +87,10 @@ export const resetPasswordService = async ({
     user,
     newPassword,
   );
+
+  if (user.role === ROLES.RECRUITER) {
+    void sendRecruiterPasswordChangedEmail({ userId: user._id });
+  }
 
   return true;
 };

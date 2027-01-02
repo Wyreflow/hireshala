@@ -6,6 +6,7 @@ import {
   updateRecruiterByUserId,
 } from "../repositories/recruiter.repository.js";
 
+import { sendRecruiterUnderReviewEmail } from "../../../services/recruiter-email.service.js";
 import ApiError from "../../../utils/apiError.util.js";
 import { buildPrefixedId } from "../../auth/utils/student-id.util.js";
 import Company, {
@@ -167,6 +168,8 @@ export const updateRecruiterProfile = async (
   if (String(recruiter.accountStatus || "").toLowerCase() === "rejected") {
     normalizedData.accountStatus = "under_review";
     normalizedData.rejectionReason = "";
+    // A new review starts, so the "under review" email may be sent once more.
+    normalizedData.reviewEmailSentAt = null;
   }
 
   if (isManagedHr) {
@@ -289,6 +292,8 @@ normalizedData.profileCompleted =
       "Failed to update recruiter profile"
     );
   }
+
+  void sendRecruiterUnderReviewEmail({ recruiterId: updatedRecruiter._id });
 
 
   const sanitizedUpdated = sanitizeRecruiterGovernmentId(updatedRecruiter);

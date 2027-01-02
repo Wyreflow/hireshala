@@ -18,6 +18,7 @@ import {
 } from "../../../utils/otpRedis.util.js";
 import { detectOtpVerificationOutcome } from "../../security/services/authThreatDetection.service.js";
 import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
+import { sendRecruiterWelcomeEmail } from "../../../services/recruiter-email.service.js";
 
 const resolveIdentifier = ({ email, phone }) => {
   const isPhoneOtp = !email && Boolean(phone);
@@ -110,8 +111,9 @@ const updateRegistrationUser = async (identifier, purpose, isPhoneOtp) => {
   const user = await findUserByEmailWithoutPassword(identifier);
   if (!user) return;
 
+  const isFirstVerification = !user.isEmailVerified;
   const isStudentAccount = [ROLES.STUDENT, ROLES.CANDIDATE].includes(user.role);
-  const shouldSendWelcomeEmail = !user.isEmailVerified && isStudentAccount;
+  const shouldSendWelcomeEmail = isFirstVerification && isStudentAccount;
 
   user.isEmailVerified = true;
   if (isStudentAccount && !user.studentId) {
@@ -122,6 +124,10 @@ const updateRegistrationUser = async (identifier, purpose, isPhoneOtp) => {
 
   if (shouldSendWelcomeEmail) {
     await sendVerifiedStudentWelcomeEmail(user, identifier);
+  }
+
+  if (isFirstVerification && user.role === ROLES.RECRUITER) {
+    void sendRecruiterWelcomeEmail({ userId: user._id });
   }
 };
 

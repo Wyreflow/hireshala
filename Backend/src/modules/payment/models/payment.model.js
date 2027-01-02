@@ -70,6 +70,12 @@ const paymentSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // When the recruiter payment receipt was emailed.
+    receiptEmailSentAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
     transactionMode: {
       type: String,
       default: null,

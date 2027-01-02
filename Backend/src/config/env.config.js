@@ -57,6 +57,7 @@ const env = {
   MAIL_FROM_ADDRESS: process.env.MAIL_FROM_ADDRESS || process.env.SMTP_USER,
   HTML_EMAIL_TEMPLATES_ENABLED: process.env.HTML_EMAIL_TEMPLATES_ENABLED !== "false",
   ADMIN_EMAIL: process.env.ADMIN_EMAIL,
+  RECRUITER_CRON_EMAILS_ENABLED: process.env.RECRUITER_CRON_EMAILS_ENABLED === "true",
 
   SWAGGER_ENABLED: isProduction
     ? process.env.SWAGGER_ENABLED === "true"

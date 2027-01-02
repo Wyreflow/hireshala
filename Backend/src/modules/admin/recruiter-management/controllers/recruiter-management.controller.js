@@ -10,6 +10,7 @@ import {
   provisionManagedRecruiterService,
 } from "../services/recruiter-management.service.js";
 import { recordRecruiterRejection } from "../services/recruiter-access.service.js";
+import { sendRecruiterAccountStatusEmail } from "../../../../services/recruiter-email.service.js";
 import { findFreeJobPricing } from "../repositories/recruiter-overview.repository.js";
 import { mapRecruiterToPlanDto } from "../repositories/recruiter-plan.repository.js";
 import { sanitizeCsvCell } from "../../reports/exporters/csv.exporter.js";
@@ -47,6 +48,9 @@ export const updateRecruiterStatusController = asyncHandler(
       );
     }
 
+    // Only used to avoid emailing twice for the same status, so a failed read must not stop the update.
+    const previous = await getRecruiterDetailsService(recruiterId).catch(() => null);
+
     const recruiter =
       await updateRecruiterStatusService(
         recruiterId,
@@ -69,6 +73,13 @@ export const updateRecruiterStatusController = asyncHandler(
         adminId: req.user?.id,
       });
     }
+
+    void sendRecruiterAccountStatusEmail({
+      recruiterId: recruiter._id,
+      previousStatus: previous?.accountStatus,
+      status,
+      reason,
+    });
 
     return res.status(200).json(
       new ApiResponse(

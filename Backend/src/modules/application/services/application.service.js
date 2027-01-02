@@ -22,6 +22,8 @@ import User from "../../auth/models/user.model.js";
 import managedPaymentService from "../../managed-payment/services/managed-payment.service.js";
 import logger from "../../../config/logger.config.js";
 import emailService from "../../../services/email.service.js";
+import Job from "../../job/models/job.model.js";
+import Internship from "../../internship/models/internship.model.js";
 import applicationSubmittedTemplate from "../../../templates/emails/application-submitted.template.js";
 import paymentRepository from "../../payment/repositories/payment.repository.js";
 import { PAYMENT_MODULES } from "../../payment/models/payment.model.js";
@@ -273,6 +275,46 @@ const sendApplicationConfirmationEmail = async ({
   }
 };
 
+/** Tells the recruiter in their portal that someone applied. Never fails the application. */
+const notifyRecruiterOfApplication = async ({ application, targetOpportunity, data }) => {
+  try {
+    const isInternship = data.applicationType === "INTERNSHIP";
+    const opportunityId =
+      targetOpportunity?._id || (isInternship ? data.internshipId : data.jobId);
+
+    // Public internships leave the recruiter out, so read the owner from the post itself.
+    const post = targetOpportunity?.recruiterId
+      ? targetOpportunity
+      : await (isInternship ? Internship : Job)
+          .findById(opportunityId)
+          .select("recruiterId title")
+          .lean();
+    const recruiterId = post?.recruiterId?._id || post?.recruiterId;
+    if (!recruiterId) return;
+
+    const recruiter = await Recruiter.findById(recruiterId).select("userId").lean();
+    if (!recruiter?.userId) return;
+
+    const label = isInternship ? "internship" : "job";
+    const title = String(post.title || `Untitled ${label}`).trim();
+    await createNotification({
+      recipient: recruiter.userId,
+      title: "New candidate applied",
+      message: `A new candidate applied to ${title}`.slice(0, 500),
+      type: NOTIFICATION_TYPES.NEW_CANDIDATE_APPLIED,
+      metadata: {
+        applicationId: application._id,
+        applicationType: data.applicationType,
+        opportunityId: String(opportunityId),
+      },
+    });
+  } catch (error) {
+    logger.warn("Failed to notify recruiter about a new application", {
+      message: error.message,
+    });
+  }
+};
+
 // Create Application
 const applyForOpportunity = async (
   candidateId,
@@ -419,6 +461,8 @@ const applyForOpportunity = async (
     targetOpportunity,
     afterDate: reapplyState?.isRejected ? reapplyState.rejectedAt : null,
   });
+
+  void notifyRecruiterOfApplication({ application, targetOpportunity, data });
 
   return application;
 

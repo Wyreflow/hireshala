@@ -7,6 +7,8 @@ import {
 } from "../repositories/auth.repository.js";
 import { createNotification } from "../../notification/services/notification.service.js";
 import { NOTIFICATION_TYPES } from "../../notification/models/notification.model.js";
+import { ROLES } from "../../../constants/roles.constant.js";
+import { sendRecruiterPasswordChangedEmail } from "../../../services/recruiter-email.service.js";
 import { comparePassword } from "../../../utils/password.util.js";
 
 
@@ -97,6 +99,10 @@ if(user.provider === "GOOGLE"){
         user,
         newPassword
     );
+
+    if(user.role === ROLES.RECRUITER){
+        void sendRecruiterPasswordChangedEmail({ userId: user._id });
+    }
 
     await createNotification({
         recipient: user._id,
