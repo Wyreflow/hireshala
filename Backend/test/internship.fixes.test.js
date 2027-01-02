@@ -74,7 +74,10 @@ test("H1: service forces server-side values on create and test auto-publish is n
   Internship.find = () => chain([]);
   Internship.countDocuments = async () => 0;
   Job.countDocuments = async () => 0;
-  PricingModel.findOne = () => ({ select: () => ({ lean: async () => ({ isActive: true }) }) });
+  PricingModel.findOne = () => ({
+    select: () => ({ lean: async () => ({ isActive: true }) }),
+    lean: async () => ({ isActive: true }),
+  });
   const counterModel = mongoose.models.InternshipCounter;
   const origCounterUpdate = counterModel?.updateOne;
   const origCounterFau = counterModel?.findOneAndUpdate;
@@ -187,7 +190,10 @@ const patchUpdateEnv = (doc, rid) => {
   Internship.findById = async () => doc;
   Internship.countDocuments = async () => 0;
   Job.countDocuments = async () => 0;
-  PricingModel.findOne = () => ({ select: () => ({ lean: async () => ({ isActive: true }) }) });
+  PricingModel.findOne = () => ({
+    select: () => ({ lean: async () => ({ isActive: true }) }),
+    lean: async () => ({ isActive: true }),
+  });
   const counterModel = mongoose.models.InternshipCounter;
   const origCounterUpdate = counterModel?.updateOne;
   const origCounterFau = counterModel?.findOneAndUpdate;
