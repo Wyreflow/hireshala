@@ -702,7 +702,10 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 h-11 px-6 rounded-xl bg-[#083D9B] hover:bg-[#062f7a] active:scale-[0.99] text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  // className="flex-1 h-11 px-6 rounded-xl bg-[#083D9B] hover:bg-[#062f7a] active:scale-[0.99] text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+
+                  className="flex-1 min-h-[46px] h-11 px-6 py-3 rounded-xl bg-[#083D9B] hover:bg-[#062f7a] active:scale-[0.99] text-white font-bold text-xs sm:text-sm leading-normal inline-flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                
                 >
                   {loading ? (
                     <>
