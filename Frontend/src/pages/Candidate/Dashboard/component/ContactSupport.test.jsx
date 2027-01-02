@@ -110,11 +110,54 @@ describe("ContactSupport", () => {
 
   /* ── Prefill ── */
 
-  it("prefills name, email and phone from the profile", async () => {
+  it("prefills name, locked email and 10-digit phone from the profile", async () => {
     renderOpen();
     await waitForPrefill();
     expect(emailInput()).toHaveValue("asha@example.com");
-    expect(phoneInput()).toHaveValue("+91 98765 43210");
+    expect(emailInput()).toBeDisabled();
+    expect(screen.getByText("Linked to your account")).toBeInTheDocument();
+    expect(phoneInput()).toHaveValue("9876543210");
+  });
+
+  it("prevents editing the locked account email and still submits the locked email", async () => {
+    const user = userEvent.setup();
+    renderOpen();
+    await waitForPrefill();
+
+    expect(emailInput()).toBeDisabled();
+    fireEvent.change(emailInput(), {
+      target: { name: "email", value: "other@example.com" },
+    });
+    expect(emailInput()).toHaveValue("asha@example.com");
+
+    await fillRest(user);
+    await user.click(submitBtn());
+
+    await waitFor(() =>
+      expect(api.submitNeedHelp).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "asha@example.com" }),
+        true
+      )
+    );
+  });
+
+  it("accepts only numeric digits and caps contact number at 10 digits", async () => {
+    api.candidateProfile.mockResolvedValue(EMPTY_PROFILE);
+    const user = userEvent.setup();
+    renderOpen();
+    await waitFor(() => expect(api.candidateProfile).toHaveBeenCalled());
+
+    const input = phoneInput();
+    expect(input).toHaveAttribute("maxLength", "10");
+    expect(input).toHaveAttribute("inputMode", "numeric");
+
+    await user.type(input, "98abc765!@#43210999");
+    expect(input).toHaveValue("9876543210");
+
+    fireEvent.change(input, {
+      target: { name: "contactNumber", value: "98765432101234" },
+    });
+    expect(input).toHaveValue("9876543210");
   });
 
   it("falls back to profile email and mobile", async () => {
