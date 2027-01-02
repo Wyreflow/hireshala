@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Building2, MapPin, CircleDot, Eye } from "lucide-react";
+import { MapPin, CircleDot, Eye } from "lucide-react";
 import { isDeadlineExpired } from "../../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
