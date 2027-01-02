@@ -148,7 +148,7 @@ const internshipSchema = new mongoose.Schema(
 
     applicationDeadline: {
       type: Date,
-      required: requiredUnlessDraft("Application deadline is required"),
+      default: null,
     },
 
     aboutRole: {

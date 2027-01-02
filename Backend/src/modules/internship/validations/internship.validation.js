@@ -34,13 +34,18 @@ const MAX_SKILLS = 20;
 const MAX_PERKS = 20;
 const MAX_PAGE = 10000;
 
-const deadlineSchema = z.coerce
-  .date()
-  .transform(normalizeInternshipDeadline)
-  .refine(
-    (value) => value.getTime() > Date.now(),
-    "Application deadline must be in the future",
-  );
+const deadlineSchema = z.preprocess(
+  (val) => (val === null || val === undefined || val === "" ? null : val),
+  z.coerce
+    .date()
+    .transform(normalizeInternshipDeadline)
+    .refine(
+      (value) => value.getTime() > Date.now(),
+      "Application deadline must be in the future",
+    )
+    .nullable()
+    .optional(),
+);
 
 /* -------------------------------------------------------------------------- */
 /*                               Common Schemas                               */
