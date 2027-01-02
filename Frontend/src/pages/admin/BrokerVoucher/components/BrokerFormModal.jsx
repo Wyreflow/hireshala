@@ -130,9 +130,13 @@ function BrokerFormModalContent({
     if (!/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/.test(String(form.email || "").trim())) {
       next.email = "Enter a valid email address.";
     }
-    if (String(form.mobile || "").trim().length < 8) {
-      next.mobile = "Enter a valid mobile number.";
-    }
+ if (!/^[6-9]\d{9}$/.test(String(form.mobile || "").trim())) {
+  next.mobile = "Enter a valid 10-digit mobile number.";
+}
+
+if (form.whatsapp && !/^[6-9]\d{9}$/.test(form.whatsapp.trim())) {
+  next.whatsapp = "Enter a valid 10-digit WhatsApp number.";
+}
 
     const normalizedCode = String(form.code || "").trim().toUpperCase();
     if (!/^[A-Z0-9_-]{3,40}$/.test(normalizedCode)) {
@@ -266,23 +270,32 @@ function BrokerFormModalContent({
               error={errors.email}
             />
             <BrokerFormField
-              id={`${idPrefix}-mobile`}
-              label="Mobile Number"
-              required
-              type="tel"
-              value={form.mobile}
-              onChange={(e) => setField("mobile", e.target.value)}
-              placeholder="Enter mobile number"
-              error={errors.mobile}
-            />
-            <BrokerFormField
-              id={`${idPrefix}-whatsapp`}
-              label="WhatsApp Number"
-              type="tel"
-              value={form.whatsapp}
-              onChange={(e) => setField("whatsapp", e.target.value)}
-              placeholder="WhatsApp number"
-            />
+             id={`${idPrefix}-mobile`}
+             label="Mobile Number"
+             required
+             type="tel"
+             inputMode="numeric"
+             maxLength={10}
+             value={form.mobile}
+             onChange={(e) =>
+            setField("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))
+  }
+  placeholder="Enter 10-digit mobile number"
+  error={errors.mobile}
+/>
+          <BrokerFormField
+            id={`${idPrefix}-whatsapp`}
+            label="WhatsApp Number"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={form.whatsapp}
+            onChange={(e) =>
+            setField("whatsapp", e.target.value.replace(/\D/g, "").slice(0, 10))
+  }
+  placeholder="Enter 10-digit WhatsApp number"
+  error={errors.whatsapp}
+/>
             <BrokerFormField
               id={`${idPrefix}-instagram`}
               label="Instagram URL"

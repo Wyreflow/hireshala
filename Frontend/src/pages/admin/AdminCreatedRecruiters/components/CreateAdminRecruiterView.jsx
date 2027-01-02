@@ -3,7 +3,8 @@ import toast from "react-hot-toast";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import {
   EMPLOYEE_ID_MAX_LENGTH,
-  isValidEmailSyntax,
+  validateEmail,
+  isValidIndianMobileNumber,
   normalizeEmail,
   validateRecruiterEmployeeId,
 } from "../../../../utils/helper/validation";
@@ -47,6 +48,7 @@ const CreateAdminRecruiterView = memo(function CreateAdminRecruiterView({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
 
@@ -67,20 +69,34 @@ const CreateAdminRecruiterView = memo(function CreateAdminRecruiterView({
     const workLocation = formData.workLocation.trim();
     const companyName = formData.companyName.trim();
 
-    if (firstName.length < 2 || lastName.length < 2) {
-      setError("First name and last name must each be at least 2 characters.");
-      return;
-    }
+    if (firstName.length < 2 || firstName.length > 50 || !/^[A-Za-z ]+$/.test(firstName)) {
+  setError("First name must be 2–50 characters and contain only letters and spaces.");
+  return;
+}
+    if (lastName.length < 2 || lastName.length > 50 || !/^[A-Za-z ]+$/.test(lastName)) {
+  setError("Last name must be 2–50 characters and contain only letters and spaces.");
+  return;
+}
 
-    if (!isValidEmailSyntax(normalizedEmail)) {
-      setError("Please enter a valid recruiter email address.");
-      return;
-    }
+const emailError = validateEmail(normalizedEmail, { maxLength: 254 });
 
-    if (!contactNumber || contactNumber.replace(/\D/g, "").length < 7) {
-      setError("Please enter a valid contact number (at least 7 digits).");
-      return;
-    }
+if (emailError) {
+  setError(emailError);
+  return;
+}
+
+   if (!isValidIndianMobileNumber(contactNumber)) {
+  setError("Please enter a valid 10-digit Indian contact number.");
+  return;
+}
+
+if (
+  formData.whatsappNumber.trim() &&
+  !isValidIndianMobileNumber(formData.whatsappNumber)
+) {
+  setError("Please enter a valid 10-digit Indian WhatsApp number.");
+  return;
+}
 
     if (designation.length < 2) {
       setError("Designation must be at least 2 characters.");
@@ -246,14 +262,34 @@ const CreateAdminRecruiterView = memo(function CreateAdminRecruiterView({
                 First Name <span className="text-rose-500">*</span>
               </label>
               <input
-                id="acr-first-name"
-                type="text"
-                required
-                value={formData.firstName}
-                onChange={(e) => updateField("firstName", e.target.value)}
-                placeholder="Enter first name"
-                className={INPUT_CLASS}
-              />
+  id="acr-first-name"
+  type="text"
+  required
+  minLength={2}
+  maxLength={50}
+  value={formData.firstName}
+  onChange={(e) => {
+    const value = e.target.value;
+    updateField("firstName", value);
+
+    if (!value.trim()) {
+      setFieldErrors(prev => ({ ...prev, firstName: "First name is required." }));
+    } else if (value.trim().length < 2) {
+      setFieldErrors(prev => ({ ...prev, firstName: "Minimum 2 characters required." }));
+    } else if (value.length > 50) {
+      setFieldErrors(prev => ({ ...prev, firstName: "Maximum 50 characters allowed." }));
+    } else if (!/^[A-Za-z ]+$/.test(value)) {
+      setFieldErrors(prev => ({ ...prev, firstName: "Only letters and spaces allowed." }));
+    } else {
+      setFieldErrors(prev => ({ ...prev, firstName: "" }));
+    }
+  }}
+  placeholder="Enter first name"
+  className={INPUT_CLASS}
+/>
+{fieldErrors.firstName && (
+  <p className="mt-1 text-sm text-red-500">{fieldErrors.firstName}</p>
+)}
             </div>
 
             <div>
@@ -264,14 +300,34 @@ const CreateAdminRecruiterView = memo(function CreateAdminRecruiterView({
                 Last Name <span className="text-rose-500">*</span>
               </label>
               <input
-                id="acr-last-name"
-                type="text"
-                required
-                value={formData.lastName}
-                onChange={(e) => updateField("lastName", e.target.value)}
-                placeholder="Enter last name"
-                className={INPUT_CLASS}
-              />
+  id="acr-last-name"
+  type="text"
+  required
+  minLength={2}
+  maxLength={50}
+  value={formData.lastName}
+  onChange={(e) => {
+    const value = e.target.value;
+    updateField("lastName", value);
+
+    if (!value.trim()) {
+      setFieldErrors(prev => ({ ...prev, lastName: "Last name is required." }));
+    } else if (value.trim().length < 2) {
+      setFieldErrors(prev => ({ ...prev, lastName: "Minimum 2 characters required." }));
+    } else if (value.length > 50) {
+      setFieldErrors(prev => ({ ...prev, lastName: "Maximum 50 characters allowed." }));
+    } else if (!/^[A-Za-z ]+$/.test(value)) {
+      setFieldErrors(prev => ({ ...prev, lastName: "Only letters and spaces allowed." }));
+    } else {
+      setFieldErrors(prev => ({ ...prev, lastName: "" }));
+    }
+  }}
+  placeholder="Enter last name"
+  className={INPUT_CLASS}
+/>
+{fieldErrors.lastName && (
+  <p className="mt-1 text-sm text-red-500">{fieldErrors.lastName}</p>
+)}
             </div>
 
             <div>
@@ -282,14 +338,33 @@ const CreateAdminRecruiterView = memo(function CreateAdminRecruiterView({
                 Login / Work Email <span className="text-rose-500">*</span>
               </label>
               <input
-                id="acr-email"
-                type="email"
-                required
-                value={formData.email}
-                onChange={(e) => updateField("email", e.target.value)}
-                placeholder="recruiter@company.com"
-                className={INPUT_CLASS}
-              />
+  id="acr-email"
+  type="email"
+  required
+  maxLength={254}
+  value={formData.email}
+  onChange={(e) => {
+    const value = e.target.value;
+    updateField("email", value);
+
+    const email = value.trim().toLowerCase();
+
+    if (!email) {
+      setFieldErrors(prev => ({ ...prev, email: "Recruiter email is required." }));
+    } else if (email.length > 254) {
+      setFieldErrors(prev => ({ ...prev, email: "Maximum 254 characters allowed." }));
+    } else if (!/^[^\s@]+@[^\s@]+\.(com|in)$/i.test(email)) {
+      setFieldErrors(prev => ({ ...prev, email: "Enter a valid .com or .in email address." }));
+    } else {
+      setFieldErrors(prev => ({ ...prev, email: "" }));
+    }
+  }}
+  placeholder="recruiter@company.com"
+  className={INPUT_CLASS}
+/>
+{fieldErrors.email && (
+  <p className="mt-1 text-sm text-red-500">{fieldErrors.email}</p>
+)}
             </div>
 
             <div>
@@ -353,13 +428,17 @@ const CreateAdminRecruiterView = memo(function CreateAdminRecruiterView({
                 Contact Number <span className="text-rose-500">*</span>
               </label>
               <input
-                id="acr-contact-number"
-                type="tel"
-                required
-                value={formData.contactNumber}
-                onChange={(e) => updateField("contactNumber", e.target.value)}
-                placeholder="Enter contact number"
-                className={INPUT_CLASS}
+               id="acr-contact-number"
+               type="tel"
+               inputMode="numeric"
+               required
+               maxLength={10}
+               value={formData.contactNumber}
+               onChange={(e) =>
+               updateField("contactNumber", e.target.value.replace(/\D/g, "").slice(0, 10))
+               }
+              placeholder="Enter 10-digit contact number"
+              className={INPUT_CLASS}
               />
             </div>
 
@@ -371,12 +450,16 @@ const CreateAdminRecruiterView = memo(function CreateAdminRecruiterView({
                 WhatsApp Number
               </label>
               <input
-                id="acr-whatsapp-number"
-                type="tel"
-                value={formData.whatsappNumber}
-                onChange={(e) => updateField("whatsappNumber", e.target.value)}
-                placeholder="Defaults to contact number if blank"
-                className={INPUT_CLASS}
+               id="acr-whatsapp-number"
+               type="tel"
+               inputMode="numeric"
+               maxLength={10}
+               value={formData.whatsappNumber}
+               onChange={(e) =>
+               updateField("whatsappNumber", e.target.value.replace(/\D/g, "").slice(0, 10))
+              }
+              placeholder="Enter 10-digit WhatsApp number"
+              className={INPUT_CLASS}
               />
             </div>
 
