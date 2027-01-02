@@ -108,7 +108,12 @@ export const getPublicJobByIdService = async (jobId, viewerReq = null) => {
     { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_DETAIL_SECONDS, cacheNullish: false },
   );
 
-  if (!job || (job.applicationEndDate && isDeadlinePassed(job.applicationEndDate))) {
+  const isPremiumOrManagedJob =
+    Boolean(job?.isManaged) ||
+    job?.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+    Boolean(job?.isPaid) ||
+    String(job?.postingPlan || job?.plan || "").toUpperCase() === "PREMIUM";
+  if (!job || (!isPremiumOrManagedJob && job.applicationEndDate && isDeadlinePassed(job.applicationEndDate))) {
     throw new ApiError(404, "Job opportunity not found.");
   }
 
@@ -509,14 +514,20 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
       throw new ApiError(400, "Deleted jobs cannot be modified.");
     }
 
+    const isPremiumOrManagedJob =
+      Boolean(job.isManaged) ||
+      job.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+      Boolean(job.isPaid) ||
+      String(job.postingPlan || job.plan || "").toUpperCase() === "PREMIUM";
     const isExpiredForRecruiter =
       currentStatus === JOB_STATUS.EXPIRED ||
-      (![
-        JOB_STATUS.DELETED,
-        JOB_STATUS.REJECTED,
-        JOB_STATUS.DRAFT,
-        JOB_STATUS.PENDING_PAYMENT,
-      ].includes(currentStatus) &&
+      (!isPremiumOrManagedJob &&
+        ![
+          JOB_STATUS.DELETED,
+          JOB_STATUS.REJECTED,
+          JOB_STATUS.DRAFT,
+          JOB_STATUS.PENDING_PAYMENT,
+        ].includes(currentStatus) &&
         isDeadlinePassed(job.applicationEndDate));
 
     if (
