@@ -383,7 +383,11 @@ test("L4: public queries hide listings past their deadline", async () => {
   Internship.find = (x) => ((f = x), chain([])); Internship.countDocuments = async () => 0;
   const { getPublicInternships } = await import("../src/modules/internship/services/internship.service.js");
   try { await getPublicInternships({ page: 1, limit: 10 }); } finally { [Internship.find, Internship.countDocuments] = o; }
-  assert.ok(f.applicationDeadline.$gte instanceof Date);
+  const deadlineOr = f.$and?.find((c) => Array.isArray(c.$or))?.$or || f.$or || [];
+  const hasNullOption = deadlineOr.some((c) => c.applicationDeadline === null);
+  const gteClause = deadlineOr.find((c) => c.applicationDeadline?.$gte instanceof Date);
+  assert.ok(hasNullOption);
+  assert.ok(gteClause?.applicationDeadline?.$gte instanceof Date);
   assert.equal(f.status, INTERNSHIP_STATUS.PUBLISHED);
 });
 
