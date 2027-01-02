@@ -301,6 +301,7 @@ export const validateRecruiterEmployeeId = (value) => {
   return "";
 };
 
+
 /**
  * Checks whether non-empty input consists strictly of digits (ignoring whitespace).
  * @param {string|null|undefined} value
@@ -348,3 +349,5 @@ export const resolvePastedInputValue = (event, currentValue) => {
   const end = input?.selectionEnd ?? base.length;
   return `${base.slice(0, start)}${pasted}${base.slice(end)}`;
 };
+export const isValidIndianMobileNumber = (value) =>
+  /^[6-9]\d{9}$/.test(String(value ?? "").trim());
