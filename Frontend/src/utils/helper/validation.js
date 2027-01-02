@@ -351,3 +351,126 @@ export const resolvePastedInputValue = (event, currentValue) => {
 };
 export const isValidIndianMobileNumber = (value) =>
   /^[6-9]\d{9}$/.test(String(value ?? "").trim());
+
+export const ADMIN_ACCOUNT_NAME_MIN_LENGTH = 2;
+export const ADMIN_ACCOUNT_NAME_MAX_LENGTH = 100;
+export const ADMIN_ACCOUNT_NAME_REGEX = /^[A-Za-z][A-Za-z\s'-]{1,99}$/;
+export const ADMIN_ACCOUNT_EMAIL_MAX_LENGTH = 254;
+export const STRONG_PASSWORD_MIN_LENGTH = 8;
+export const STRONG_PASSWORD_MAX_LENGTH = 128;
+
+/**
+ * Validates an admin-created account full name (2-100 chars, alphabetic with spaces, hyphens, apostrophes).
+ * Trims leading/trailing whitespace before validating.
+ * @param {string|null|undefined} name
+ * @returns {string} Error message or empty string if valid
+ */
+export const validateAdminAccountFullName = (name) => {
+  const trimmed = typeof name === "string" ? name.trim() : "";
+  if (!trimmed) {
+    return "Full name is required";
+  }
+  if (
+    trimmed.length < ADMIN_ACCOUNT_NAME_MIN_LENGTH ||
+    trimmed.length > ADMIN_ACCOUNT_NAME_MAX_LENGTH
+  ) {
+    return `Full name must be between ${ADMIN_ACCOUNT_NAME_MIN_LENGTH} and ${ADMIN_ACCOUNT_NAME_MAX_LENGTH} characters`;
+  }
+  if (!ADMIN_ACCOUNT_NAME_REGEX.test(trimmed)) {
+    return "Full name must contain only letters, spaces, hyphens, and apostrophes";
+  }
+  return "";
+};
+
+/**
+ * Validates an admin-created account email using strict shared syntax checks (max 254 chars, all valid TLDs).
+ * @param {string|null|undefined} email
+ * @returns {string} Error message or empty string if valid
+ */
+export const validateAdminAccountEmail = (email) => {
+  const normalized = normalizeEmail(email);
+  if (!normalized) {
+    return "Email ID is required";
+  }
+  if (normalized.length > ADMIN_ACCOUNT_EMAIL_MAX_LENGTH) {
+    return `Email address cannot exceed ${ADMIN_ACCOUNT_EMAIL_MAX_LENGTH} characters`;
+  }
+  if (!isValidEmailSyntax(normalized, { maxLength: ADMIN_ACCOUNT_EMAIL_MAX_LENGTH })) {
+    return "Please enter a valid email address";
+  }
+  return "";
+};
+
+/**
+ * Evaluates strong password rules without trimming or mutating the raw password.
+ * @param {string|null|undefined} password
+ * @returns {{ minLength: boolean, maxLength: boolean, uppercase: boolean, lowercase: boolean, digit: boolean, special: boolean, isValid: boolean }}
+ */
+export const getStrongPasswordChecklist = (password) => {
+  const raw = typeof password === "string" ? password : "";
+  const minLength = raw.length >= STRONG_PASSWORD_MIN_LENGTH;
+  const maxLength = raw.length <= STRONG_PASSWORD_MAX_LENGTH;
+  const uppercase = /[A-Z]/.test(raw);
+  const lowercase = /[a-z]/.test(raw);
+  const digit = /\d/.test(raw);
+  const special = /[^A-Za-z0-9\s]/.test(raw);
+
+  return {
+    minLength,
+    maxLength,
+    uppercase,
+    lowercase,
+    digit,
+    special,
+    isValid: minLength && maxLength && uppercase && lowercase && digit && special,
+  };
+};
+
+/**
+ * Validates strong password policy (8-128 chars, uppercase, lowercase, digit, non-whitespace special char).
+ * @param {string|null|undefined} password
+ * @returns {string} Error message or empty string if valid
+ */
+export const validateStrongPassword = (password) => {
+  const raw = typeof password === "string" ? password : "";
+  if (!raw) {
+    return "Password is required";
+  }
+  const checks = getStrongPasswordChecklist(raw);
+  if (!checks.minLength) {
+    return `Password must be at least ${STRONG_PASSWORD_MIN_LENGTH} characters long`;
+  }
+  if (!checks.maxLength) {
+    return `Password cannot exceed ${STRONG_PASSWORD_MAX_LENGTH} characters`;
+  }
+  if (!checks.uppercase) {
+    return "Password must contain at least one uppercase letter";
+  }
+  if (!checks.lowercase) {
+    return "Password must contain at least one lowercase letter";
+  }
+  if (!checks.digit) {
+    return "Password must contain at least one number";
+  }
+  if (!checks.special) {
+    return "Password must contain at least one special character";
+  }
+  return "";
+};
+
+/**
+ * Validates confirm password against password without trimming.
+ * @param {string|null|undefined} password
+ * @param {string|null|undefined} confirmPassword
+ * @returns {string} Error message or empty string if valid
+ */
+export const validateConfirmPassword = (password, confirmPassword) => {
+  const rawConfirm = typeof confirmPassword === "string" ? confirmPassword : "";
+  if (!rawConfirm) {
+    return "Confirm password is required";
+  }
+  if ((typeof password === "string" ? password : "") !== rawConfirm) {
+    return "Passwords do not match";
+  }
+  return "";
+};
