@@ -1,5 +1,6 @@
 import CustomSelect from "./CustomSelect";
 import { ADDRESS_LINE_MAX_LENGTH, INDIAN_STATES } from "../constants/onboarding";
+import { getCitiesForState } from "../../../../constants/indianCities";
 
 // Matches the CustomSelect trigger height/text so State, City and Pin Code
 // line up. mt-1 mirrors the spacing CustomSelect puts under its label.
@@ -8,6 +9,8 @@ const inputStyle =
   "text-[#31373F] outline-none focus:border-[#012C95]";
 
 function PermanentAddress({ formData, errors, onChange }) {
+  const cityOptions = getCitiesForState(formData.permanentState);
+
   return (
     // Tighter top padding than bottom, so the heading sits higher in the card
     <div className="bg-white rounded-2xl md:rounded-[28px] border border-[#C3C6D5] px-4 pt-3 pb-5 md:px-8 md:pt-3 md:pb-6 mt-4 md:mt-6">
@@ -50,21 +53,21 @@ function PermanentAddress({ formData, errors, onChange }) {
         </div>
 
         <div className="md:col-span-1">
-          <label htmlFor="permanentCity" className="text-sm font-medium text-[#64748B]">
-            <b>City</b><span className="text-red-500">*</span>
-          </label>
-          <input
-            id="permanentCity"
-            type="text"
+          <CustomSelect
+            label="City"
+            required
             name="permanentCity"
             value={formData.permanentCity || ""}
             onChange={onChange}
-            maxLength={30}
-            placeholder="Enter City"
-            className={inputStyle}
-            disabled={formData.sameAsCurrent}
+            options={cityOptions}
+            placeholder={formData.permanentState ? "Select City" : "Select State first"}
+            searchPlaceholder="Search or type your city..."
+            error={errors.permanentCity}
+            disabled={formData.sameAsCurrent || !formData.permanentState}
+            searchable
+            creatable
+            creatableText="Use"
           />
-          {errors.permanentCity && <p className="text-red-500 text-sm mt-1">{errors.permanentCity}</p>}
         </div>
 
         <div className="md:col-span-1">
