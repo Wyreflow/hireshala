@@ -326,13 +326,13 @@ export default function InternshipEnrollmentDashboard() {
   }
 
   const normalizedStatus = String(enrollment.statusCode || "").toUpperCase();
-  if (!["REFUND", "REJECTED"].includes(normalizedStatus)) {
+  if (["SELECTED", "ONGOING", "RUNNING", "COMPLETED", "ONBOARDED"].includes(normalizedStatus)) {
     return <SelectedEnrollmentView enrollment={enrollment} />;
   }
 
   const statusTone = getStatusTone(enrollment.statusCode, enrollment.isExpired);
   const showReferEarnPanel =
-    !["REJECTED", "REFUND"].includes(normalizedStatus) &&
+    ["SELECTED", "ONGOING", "RUNNING", "COMPLETED", "ONBOARDED"].includes(normalizedStatus) &&
     referEligible === true;
 
   return (

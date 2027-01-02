@@ -92,7 +92,7 @@ export default function SelectedEnrollmentView({ enrollment }) {
   const isCompleted = normalizedStatus === "COMPLETED";
   const isOngoing = normalizedStatus === "ONGOING" || normalizedStatus === "RUNNING";
   const showReferEarnPanel =
-    ["SELECTED", "ONGOING", "RUNNING", "COMPLETED"].includes(normalizedStatus) &&
+    ["SELECTED", "ONGOING", "RUNNING", "COMPLETED", "ONBOARDED"].includes(normalizedStatus) &&
     referEligible !== false;
 
   const topBadge = isCompleted

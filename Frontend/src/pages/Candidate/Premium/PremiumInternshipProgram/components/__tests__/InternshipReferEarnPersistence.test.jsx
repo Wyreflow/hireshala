@@ -160,13 +160,11 @@ describe("InternshipEnrollmentDashboard Refer & Earn persistence", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
+    expect(await screen.findByText("Enrollment Confirmed!")).toBeInTheDocument();
     expect(screen.getByText("Waiting List")).toBeInTheDocument();
-    expect(screen.getByText("Pending review")).toBeInTheDocument();
     await waitFor(() => {
       expect(h.getCandidateReferEarnOverview).toHaveBeenCalled();
     });
-    expect(screen.getByText("HSHARLEE675 (Harleen Keswani)")).toBeInTheDocument();
     expect(screen.queryByText("Refer & Earn")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Copy Code/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Share on WhatsApp/i })).not.toBeInTheDocument();
@@ -179,8 +177,8 @@ describe("InternshipEnrollmentDashboard Refer & Earn persistence", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
-    expect(screen.getByText("Pending review")).toBeInTheDocument();
+    expect(await screen.findByText("Enrollment Confirmed!")).toBeInTheDocument();
+    expect(screen.getByText("Waiting List")).toBeInTheDocument();
     await waitFor(() => {
       expect(h.getCandidateReferEarnOverview).toHaveBeenCalled();
     });
