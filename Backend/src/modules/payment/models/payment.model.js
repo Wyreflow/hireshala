@@ -80,6 +80,11 @@ const paymentSchema = new mongoose.Schema(
     transactionId: {
       type: String,
     },
+    utrNo: {
+      type: String,
+      default: null,
+      index: true,
+    },
     payerName: {
       type: String,
       default: null,
