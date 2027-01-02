@@ -247,22 +247,22 @@ const PaymentTable = ({
         key={item.id || `${item.hsUniqueId}-${index}`}
         className="hover:bg-blue-50/30 transition-colors group"
       >
-        <td className="py-2.5 px-3 text-slate-400 font-normal text-center">
+        <td className="py-2.5 px-3 text-slate-600 font-medium text-center">
           {item.sNo || (currentPage - 1) * rowsPerPage + index + 1}
         </td>
-        <td className="py-2.5 px-3 font-normal text-blue-600 whitespace-nowrap">
+        <td className="py-2.5 px-3 font-medium text-blue-600 whitespace-nowrap">
           {item.hsUniqueId || item.uniqueId || "—"}
         </td>
-        <td className="py-2.5 px-3 font-normal text-slate-700 whitespace-nowrap">
+        <td className="py-2.5 px-3 font-medium text-slate-800 whitespace-nowrap">
           {item.name || "—"}
         </td>
-        <td className="py-2.5 px-3 text-slate-400 whitespace-nowrap font-normal">
+        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-normal">
           {item.email || "—"}
         </td>
-        <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-normal">
+        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap font-medium">
           {item.mobile || "—"}
         </td>
-        <td className="py-2.5 px-3 font-mono text-slate-500 text-[10px] whitespace-nowrap">
+        <td className="py-2.5 px-3 font-mono text-slate-800 text-xs font-medium whitespace-nowrap">
           {item.transactionId || "—"}
         </td>
         <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-normal">
@@ -301,16 +301,22 @@ const PaymentTable = ({
             <span className="text-slate-400">NA</span>
           )}
         </td>
-        <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-normal">
+        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap font-medium">
           {item.paymentMethod || item.transactionMode || "—"}
         </td>
-        <td className="py-2.5 px-3 font-mono text-slate-400 text-[10px] whitespace-nowrap">
+        <td
+          className={`py-2.5 px-3 font-mono text-xs whitespace-nowrap ${
+            item.utrNo && item.utrNo !== "—"
+              ? "text-slate-900 font-semibold"
+              : "text-slate-400 font-normal"
+          }`}
+        >
           {item.utrNo || "—"}
         </td>
-        <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-normal">
+        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap font-normal">
           {item.paymentDate || "—"}
         </td>
-        <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-normal">
+        <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap font-normal">
           {item.serviceExpiryDate || "—"}
         </td>
         <td className="py-2.5 px-3 text-center whitespace-nowrap">

@@ -17,7 +17,9 @@ Payment Date/Time   : ${transaction.date || "—"} ${transaction.time || ""}
 Service Enrolled    : ${transaction.enrollment || "—"}
 Service Expiry Date : ${transaction.expiryDate || "—"}
 Payment Status      : ${transaction.status || "—"}
-Amount Collected    : ${transaction.amount || "₹0"}
+Amount Collected    : ${transaction.amount || "₹0"}${
+  transaction.failureReason ? `\nFailure Reason      : ${transaction.failureReason}` : ""
+}
 ==================================================
 Thank you for choosing HireShala!
 ==================================================
@@ -92,6 +94,18 @@ const PaymentDetailModal = ({ isOpen, onClose, transaction }) => {
       label: "Payment Status",
       customRender: getStatusBadge(transaction.status),
     },
+    ...(transaction.failureReason ||
+    String(transaction.status || "").toLowerCase() === "failed"
+      ? [
+          {
+            label: "Failure Reason",
+            value:
+              transaction.failureReason ||
+              "Payment failed or was not completed at gateway.",
+            isFailure: true,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -112,7 +126,7 @@ const PaymentDetailModal = ({ isOpen, onClose, transaction }) => {
             <h3 className="font-['Inter'] font-medium text-sm sm:text-base text-white">
               Transaction Details
             </h3>
-            <p className="text-[10px] text-blue-200 font-normal">
+            <p className="text-xs text-blue-100 font-normal">
               Reference #{transaction.transactionId}
             </p>
           </div>
@@ -131,24 +145,26 @@ const PaymentDetailModal = ({ isOpen, onClose, transaction }) => {
           {detailsList.map((item, index) => (
             <div
               key={index}
-              className="grid grid-cols-[130px_16px_1fr] items-center pt-2 first:pt-0 text-[11px] font-['Inter']"
+              className="grid grid-cols-[130px_16px_1fr] items-center pt-2.5 first:pt-0 text-xs font-['Inter']"
             >
-              <span className="font-normal text-slate-400">
+              <span className="font-medium text-slate-500">
                 {item.label}
               </span>
-              <span className="text-slate-300 font-normal">:</span>
+              <span className="text-slate-400 font-normal">:</span>
               <div className="break-all">
                 {item.customRender ? (
                   item.customRender
                 ) : (
                   <span
                     className={`${item.highlight
-                      ? "text-blue-600 font-medium text-xs"
-                      : item.isBold
-                        ? "font-medium text-slate-700"
-                        : item.isMono
-                          ? "font-mono text-slate-600 text-[10px]"
-                          : "text-slate-600 font-normal"
+                      ? "text-blue-600 font-semibold text-sm"
+                      : item.isFailure
+                        ? "inline-block text-rose-700 bg-rose-50 border border-rose-200/80 px-2.5 py-1 rounded-md font-medium text-xs"
+                        : item.isBold
+                          ? "font-semibold text-slate-800"
+                          : item.isMono
+                            ? "font-mono text-slate-900 font-semibold text-xs"
+                            : "text-slate-700 font-normal"
                       }`}
                   >
                     {item.value}
