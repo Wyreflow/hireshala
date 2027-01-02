@@ -25,6 +25,7 @@ export const validate = (schema) => {
                 });
             }
 
+            return next(error);
         };
     }
 };
