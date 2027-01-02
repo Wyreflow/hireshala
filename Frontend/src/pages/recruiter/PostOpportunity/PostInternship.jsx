@@ -899,7 +899,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                           type="text"
                           placeholder="e.g. 45 Days, 4 Months, 6 Weeks"
                           value={customDuration}
-                          maxLength={50}
+                          maxLength={100}
                           onChange={(e) => {
                             const val = e.target.value;
                             setCustomDuration(val);
