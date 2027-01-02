@@ -145,6 +145,8 @@ export default function useProgramPricing() {
   const premiumOpportunity = programs["PREMIUM_OPPORTUNITY"] || null;
   const freeJobPost = programs["FREE_JOB_POST"] || null;
   const paidJobPost = programs["JOB_POSTING"] || programs["PAID_JOB_POST"] || null;
+  const adminNoticeBoard = programs["ADMIN_NOTICE_BOARD"] || null;
+  const topAnnouncementStrip = programs["TOP_ANNOUNCEMENT_STRIP"] || null;
 
   return {
     programs,
@@ -154,6 +156,8 @@ export default function useProgramPricing() {
     premiumOpportunity,
     freeJobPost,
     paidJobPost,
+    adminNoticeBoard,
+    topAnnouncementStrip,
     loading,
     refresh: () => fetchProgramPricingData(true),
   };
