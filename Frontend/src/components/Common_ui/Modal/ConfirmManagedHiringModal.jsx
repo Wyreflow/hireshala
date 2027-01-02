@@ -487,7 +487,7 @@ export default function ConfirmManagedHiringModal({
       return;
     }
     setIsSubmitting(true);
-    const proceedStartedAt = startOverlayTimer();
+    startOverlayTimer();
     try {
       let order = activeOrder;
       if (!order?.id) {
