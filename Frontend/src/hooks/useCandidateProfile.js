@@ -47,7 +47,7 @@ export function normalizeProfile(response) {
     ...candidate,
     firstName,
     lastName,
-    email: candidate.email || "",
+    email: candidate.email || linkedUser.email || "",
         studentId: candidate.studentId || "",
     completionPercentage,
     hasCompletionStatus,
