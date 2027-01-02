@@ -1,4 +1,4 @@
-import API from "../../utils/api";
+import PrivateApi from "../../utils/privateApi";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 import { isRequestCanceled } from "../../utils/error/errorHandler";
 
@@ -14,7 +14,7 @@ const unwrapEnquiryPayload = (result) => {
 
 export async function getManagedHiringEnquiries(params = {}, config = {}) {
   try {
-    const response = await API.get("/managed-hiring", {
+    const response = await PrivateApi.get("/managed-hiring", {
       params,
       ...(config?.signal ? { signal: config.signal } : {}),
     });
@@ -80,7 +80,7 @@ export async function getAllManagedHiringEnquiries(params = {}, config = {}) {
 
 export async function getManagedHiringEnquiryById(id) {
   try {
-    const response = await API.get(`/managed-hiring/${id}`);
+    const response = await PrivateApi.get(`/managed-hiring/${id}`);
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error("Failed to fetch managed hiring enquiry:", err);
@@ -90,7 +90,7 @@ export async function getManagedHiringEnquiryById(id) {
 
 export async function updateManagedHiringEnquiryStatus(id, status) {
   try {
-    const response = await API.patch(`/managed-hiring/${id}/status`, { status });
+    const response = await PrivateApi.patch(`/managed-hiring/${id}/status`, { status });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error("Failed to update managed hiring enquiry status:", err);
@@ -100,7 +100,7 @@ export async function updateManagedHiringEnquiryStatus(id, status) {
 
 export async function deleteManagedHiringEnquiry(id) {
   try {
-    const response = await API.delete(`/managed-hiring/${encodeURIComponent(id)}`);
+    const response = await PrivateApi.delete(`/managed-hiring/${encodeURIComponent(id)}`);
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error("Failed to delete managed hiring enquiry:", err);
