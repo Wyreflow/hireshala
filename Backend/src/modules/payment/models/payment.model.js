@@ -85,6 +85,10 @@ const paymentSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    failureReason: {
+      type: String,
+      default: null,
+    },
     payerName: {
       type: String,
       default: null,
