@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { extractRazorpayUtr } from "../src/modules/payment/services/payment.service.js";
+import {
+  extractRazorpayUtr,
+  extractRazorpayFailureReason,
+} from "../src/modules/payment/services/payment.service.js";
 import { normalizeOnlinePayment } from "../src/modules/admin/payment-management/utils/payment-management.utils.js";
 import { PAYMENT_MODULES, PAYMENT_STATUSES } from "../src/modules/payment/models/payment.model.js";
 
@@ -80,4 +83,36 @@ test("normalizeOnlinePayment keeps Transaction ID and UTR No separate and never 
 
   assert.equal(withoutUtr.transactionId, "pay_LegacyNoUtr123");
   assert.equal(withoutUtr.utrNo, "—");
+  assert.equal(withoutUtr.failureReason, null);
+});
+
+test("extractRazorpayFailureReason and normalizeOnlinePayment surface gateway failure reasons clearly", () => {
+  assert.equal(
+    extractRazorpayFailureReason({
+      error_description: "Your payment has been declined due to insufficient funds.",
+      error_code: "BAD_REQUEST_ERROR",
+    }),
+    "Your payment has been declined due to insufficient funds. (BAD_REQUEST_ERROR)"
+  );
+
+  assert.equal(
+    extractRazorpayFailureReason({
+      error_reason: "payment_cancelled",
+    }),
+    "payment_cancelled"
+  );
+
+  assert.equal(extractRazorpayFailureReason(null), null);
+
+  const failedRow = normalizeOnlinePayment({
+    _id: new mongoose.Types.ObjectId(),
+    moduleType: PAYMENT_MODULES.CAREER_GUIDANCE,
+    amount: 199,
+    paymentStatus: PAYMENT_STATUSES.FAILED,
+    razorpayOrderId: "order_fail_999",
+    failureReason: "Invalid payment signature.",
+  });
+
+  assert.equal(failedRow.paymentStatus, "Failed");
+  assert.equal(failedRow.failureReason, "Invalid payment signature.");
 });

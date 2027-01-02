@@ -57,17 +57,32 @@ export const extractRazorpayUtr = (rzPayment) => {
 };
 
 /**
+ * Extracts a readable failure reason from a Razorpay payment entity.
+ */
+export const extractRazorpayFailureReason = (rzPayment) => {
+  if (!rzPayment || typeof rzPayment !== "object") return null;
+  const description = String(rzPayment.error_description || "").trim();
+  const reason = String(rzPayment.error_reason || "").trim();
+  const code = String(rzPayment.error_code || "").trim();
+
+  if (description && code) return `${description} (${code})`;
+  if (description) return description;
+  if (reason && code) return `${reason} (${code})`;
+  return reason || code || null;
+};
+
+/**
  * Server-side fetch of Razorpay payment details using secret credentials.
  * Never exposes gateway credentials or trusts client-submitted UTR values.
  */
 export const fetchRazorpayPaymentDetails = async (paymentId) => {
   if (!paymentId || String(paymentId).startsWith("pay_sim_")) {
-    return { method: null, utrNo: null };
+    return { method: null, utrNo: null, failureReason: null };
   }
 
   const razorpay = getRazorpayClient();
   if (!razorpay?.payments?.fetch) {
-    return { method: null, utrNo: null };
+    return { method: null, utrNo: null, failureReason: null };
   }
 
   let fetchTimerId = null;
@@ -85,10 +100,62 @@ export const fetchRazorpayPaymentDetails = async (paymentId) => {
     return {
       method: formatRazorpayMethod(rzPayment?.method),
       utrNo: extractRazorpayUtr(rzPayment),
+      failureReason:
+        rzPayment?.status === "failed"
+          ? extractRazorpayFailureReason(rzPayment)
+          : null,
     };
   } catch (err) {
     console.warn("Unable to fetch Razorpay payment details:", err?.message);
-    return { method: null, utrNo: null };
+    return { method: null, utrNo: null, failureReason: null };
+  } finally {
+    if (fetchTimerId) clearTimeout(fetchTimerId);
+  }
+};
+
+/**
+ * Server-side diagnostic lookup for a Razorpay order when no payment_id was recorded
+ * (e.g. customer failed/abandoned inside checkout before verifyPayment was invoked).
+ */
+export const fetchRazorpayOrderDiagnostics = async (orderId) => {
+  if (!orderId || String(orderId).startsWith("order_sim_")) {
+    return { method: null, failureReason: null };
+  }
+
+  const razorpay = getRazorpayClient();
+  if (!razorpay?.orders?.fetchPayments) {
+    return { method: null, failureReason: null };
+  }
+
+  let fetchTimerId = null;
+  try {
+    const result = await Promise.race([
+      razorpay.orders.fetchPayments(orderId),
+      new Promise((_, reject) => {
+        fetchTimerId = setTimeout(
+          () => reject(new Error("Razorpay order payments fetch timed out")),
+          2000,
+        );
+      }),
+    ]);
+
+    const items = Array.isArray(result?.items) ? result.items : [];
+    const failedAttempt = [...items]
+      .reverse()
+      .find((item) => item?.status === "failed");
+
+    if (!failedAttempt) {
+      return { method: null, failureReason: null };
+    }
+
+    return {
+      method: formatRazorpayMethod(failedAttempt.method),
+      failureReason:
+        extractRazorpayFailureReason(failedAttempt) || "Payment failed at gateway.",
+    };
+  } catch (err) {
+    console.warn("Unable to fetch Razorpay order diagnostics:", err?.message);
+    return { method: null, failureReason: null };
   } finally {
     if (fetchTimerId) clearTimeout(fetchTimerId);
   }
@@ -244,6 +311,7 @@ const verifyPayment = async (payload) => {
     ) {
       await paymentRepository.updatePaymentStatus(razorpay_order_id, {
         paymentStatus: PAYMENT_STATUSES.FAILED,
+        failureReason: "Invalid payment signature.",
       });
       throw new Error("Invalid payment signature.");
     }
