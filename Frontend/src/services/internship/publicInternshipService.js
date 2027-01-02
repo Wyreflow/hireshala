@@ -1,4 +1,5 @@
 import API from "../../utils/api";
+import PrivateApi from "../../utils/privateApi";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 
 /**
@@ -33,7 +34,7 @@ export async function getPublicInternshipById(id, config = {}) {
  */
 export async function getRecruiterInterviews(params = {}) {
   try {
-    const response = await API.get("/interviews/recruiter/list", {
+    const response = await PrivateApi.get("/interviews/recruiter/list", {
       params,
     });
 
@@ -45,7 +46,7 @@ export async function getRecruiterInterviews(params = {}) {
 
 export async function updateInterview(interviewId, payload) {
   try {
-    const response = await API.patch(
+    const response = await PrivateApi.patch(
       `/interviews/${interviewId}`,
       payload
     );
