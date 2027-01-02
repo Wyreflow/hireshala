@@ -2,6 +2,7 @@ import Banner from "../models/banner.model.js";
 import PlatformCommunication, { COMMUNICATION_TYPES } from "../models/platform-communication.model.js";
 import PricingModel, { PRICING_KEYS } from "../models/pricing-model.model.js";
 import { DAY_MS } from "../helpers/program-pricing.util.js";
+import { seedPricingModels } from "../helpers/seed-pricing.helper.js";
 import ApiResponse from "../../../../utils/apiResponse.util.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import asyncHandler from "../../../../utils/asyncHandler.util.js";
@@ -211,7 +212,15 @@ export const deleteCommunicationController = asyncHandler(async (req, res) => {
    ========================================================================= */
 
 export const getAllPricingModelsController = asyncHandler(async (req, res) => {
-  const pricingModels = await PricingModel.find().sort({ createdAt: 1 }).lean();
+  let pricingModels = await PricingModel.find().sort({ createdAt: 1 }).lean();
+
+  if (
+    !pricingModels.some((model) => model.key === PRICING_KEYS.ADMIN_NOTICE_BOARD) ||
+    !pricingModels.some((model) => model.key === PRICING_KEYS.TOP_ANNOUNCEMENT_STRIP)
+  ) {
+    await seedPricingModels();
+    pricingModels = await PricingModel.find().sort({ createdAt: 1 }).lean();
+  }
 
   return res.status(200).json(
     new ApiResponse(200, pricingModels, "Pricing models fetched successfully.")
