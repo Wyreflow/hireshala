@@ -98,8 +98,15 @@ export const buildPublicInternshipQuery = async ({
   const query = {
     isActive: true,
     status: INTERNSHIP_STATUS.PUBLISHED,
-    // Hide a listing as soon as its deadline passes (the cron closes it later).
-    applicationDeadline: { $gte: new Date() },
+    // Hide a listing as soon as its deadline passes (null = no deadline).
+    $and: [
+      {
+        $or: [
+          { applicationDeadline: null },
+          { applicationDeadline: { $gte: new Date() } },
+        ],
+      },
+    ],
   };
 
   await applySearch(query, search);
@@ -304,7 +311,10 @@ export const getPublicInternshipById = async (id) => {
       _id: id,
       status: INTERNSHIP_STATUS.PUBLISHED,
       isActive: true,
-      applicationDeadline: { $gte: new Date() },
+      $or: [
+        { applicationDeadline: null },
+        { applicationDeadline: { $gte: new Date() } },
+      ],
     }).select(publicInternshipDetailSelect),
   ).lean();
 };
