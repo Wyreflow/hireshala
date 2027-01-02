@@ -3,11 +3,7 @@ import cron from "node-cron";
 import env from "../config/env.config.js";
 import logger from "../config/logger.config.js";
 import { getRedisClient } from "../config/redis.config.js";
-import {
-  sendApplicationDigests,
-  sendClosedPostEmails,
-  sendExpiryReminders,
-} from "../services/recruiter-scheduled-emails.service.js";
+import { sendApplicationDigests } from "../services/recruiter-scheduled-emails.service.js";
 
 let scheduledTasks = null;
 const LOCK_TTL_SECONDS = 600;
@@ -43,12 +39,6 @@ const runWithLock = async (name, jobs) => {
 export const runDailyRecruiterEmails = () =>
   runWithLock("daily", { applicationSummary: () => sendApplicationDigests() });
 
-export const runHourlyRecruiterEmails = () =>
-  runWithLock("hourly", {
-    closingSoon: () => sendExpiryReminders(),
-    closed: () => sendClosedPostEmails(),
-  });
-
 /**
  * Schedules the recruiter emails, only when RECRUITER_CRON_EMAILS_ENABLED=true and
  * outside test/no-DB environments.
@@ -69,10 +59,10 @@ export const startRecruiterEmailsCron = () => {
   }
 
   if (!scheduledTasks) {
+    // The "closing soon" and "closed" emails are not scheduled, because paid posts no longer
+    // close on their last date. Their functions stay in recruiter-scheduled-emails.service.js.
     scheduledTasks = [
       cron.schedule("0 18 * * *", runDailyRecruiterEmails, { timezone: TIMEZONE }),
-      // Ten minutes past, so the listing expiry cron has already closed overdue posts.
-      cron.schedule("10 * * * *", runHourlyRecruiterEmails, { timezone: TIMEZONE }),
     ];
   }
 

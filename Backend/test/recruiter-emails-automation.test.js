@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock, beforeEach } from "node:test";
+import cron from "node-cron";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET ||= "test-only-secret-not-real";
@@ -757,6 +758,7 @@ test("the cron starts only when switched on, and only once", () => {
     Object.assign(process.env, { NODE_ENV: "production", SKIP_DB_CONNECTION: "false" }, values);
     return cronModule.startRecruiterEmailsCron();
   };
+  const schedule = mock.method(cron, "schedule");
   try {
     delete process.env.RECRUITER_CRON_EMAILS_ENABLED;
     assert.equal(start({}), null, "off by default");
@@ -765,9 +767,16 @@ test("the cron starts only when switched on, and only once", () => {
     assert.equal(start({ RECRUITER_CRON_EMAILS_ENABLED: "true", SKIP_DB_CONNECTION: "true" }), null);
 
     const tasks = start({ RECRUITER_CRON_EMAILS_ENABLED: "true" });
-    assert.equal(tasks.length, 2);
+    assert.equal(tasks.length, 1);
     assert.equal(start({ RECRUITER_CRON_EMAILS_ENABLED: "true" }), tasks);
+
+    // Only the daily summary: paid posts no longer close on their last date.
+    assert.deepEqual(
+      schedule.mock.calls.map(({ arguments: [time, run, options] }) => [time, run, options]),
+      [["0 18 * * *", cronModule.runDailyRecruiterEmails, { timezone: "Asia/Kolkata" }]],
+    );
   } finally {
+    schedule.mock.restore();
     cronModule.stopRecruiterEmailsCron();
     for (const key of ["NODE_ENV", "SKIP_DB_CONNECTION", "RECRUITER_CRON_EMAILS_ENABLED"]) {
       if (saved[key] === undefined) delete process.env[key];
