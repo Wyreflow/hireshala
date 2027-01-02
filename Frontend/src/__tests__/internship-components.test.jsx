@@ -367,8 +367,14 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    const emailInput = screen.getByPlaceholderText("you@example.com");
     expect(screen.getByPlaceholderText("Enter your full name")).toHaveValue("Shrot Sagar");
-    expect(screen.getByPlaceholderText("you@example.com")).toHaveValue("shrot@example.com");
+    expect(emailInput).toHaveValue("shrot@example.com");
+    expect(emailInput).toHaveAttribute("readonly");
+
+    fireEvent.change(emailInput, { target: { value: "tampered@example.com" } });
+    fireEvent.paste(emailInput, { clipboardData: { getData: () => "paste@example.com" } });
+    expect(emailInput).toHaveValue("shrot@example.com");
   });
 
   it("leaves name and email empty when nobody is logged in", () => {
@@ -378,8 +384,29 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    const emailInput = screen.getByPlaceholderText("you@example.com");
     expect(screen.getByPlaceholderText("Enter your full name")).toHaveValue("");
-    expect(screen.getByPlaceholderText("you@example.com")).toHaveValue("");
+    expect(emailInput).toHaveValue("");
+    expect(emailInput).not.toHaveAttribute("readonly");
+  });
+
+  it("retains the logged-in email in payment submission even when an email change is attempted", async () => {
+    localStorage.setItem("user", JSON.stringify({ name: "Shrot Sagar", email: "shrot@example.com" }));
+    loadRazorpay.mockResolvedValueOnce(false);
+    createInternshipProgramPaymentOrder.mockResolvedValueOnce({
+      data: { success: true, data: { id: "order_locked_email", amount: 1000, keyId: "rzp_test_123" } },
+    });
+
+    renderEnrollmentModal({ isOpen: true, onClose: vi.fn(), programData: paymentProgram });
+    fillRequiredPaymentFields();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+
+    await waitFor(() => {
+      expect(createInternshipProgramPaymentOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "shrot@example.com" })
+      );
+    });
   });
 
   describe("admin-managed profiles", () => {

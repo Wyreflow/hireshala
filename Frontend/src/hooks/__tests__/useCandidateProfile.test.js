@@ -105,4 +105,16 @@ describe("useCandidateProfile", () => {
       studentId: "STUDENT-B",
     });
   });
+
+  it("falls back to linked userId email when candidate profile email is empty", async () => {
+    servicesMock.getCandidateProfile.mockResolvedValue({
+      success: true,
+      data: { data: { firstName: "Ravi", email: "", userId: { email: "ravi@example.com" } } },
+    });
+
+    const { result } = renderHook(() => useCandidateProfile());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.profile.email).toBe("ravi@example.com");
+  });
 });

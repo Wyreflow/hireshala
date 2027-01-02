@@ -60,12 +60,15 @@ describe("InternshipEnquiryModal Component", () => {
 
       expect(nameInput).toHaveValue("Rahul Sharma");
       expect(emailInput).toHaveValue("rahul@example.com");
-      expect(emailInput).toBeDisabled();
+      expect(emailInput).toHaveAttribute("readonly");
       expect(screen.getByText("Linked to your account")).toBeInTheDocument();
 
-      // Attempting to edit email should keep the locked account email
+      // Attempting to edit or paste email should keep the locked account email
       fireEvent.change(emailInput, {
         target: { name: "email", value: "other@example.com" },
+      });
+      fireEvent.paste(emailInput, {
+        clipboardData: { getData: () => "pasted@example.com" },
       });
       expect(emailInput).toHaveValue("rahul@example.com");
     });
@@ -83,7 +86,27 @@ describe("InternshipEnquiryModal Component", () => {
       const emailInput = screen.getByLabelText(/Email Address/i);
       expect(screen.getByLabelText(/Full Name/i)).toHaveValue("");
       expect(emailInput).toHaveValue("");
-      expect(emailInput).not.toBeDisabled();
+      expect(emailInput).not.toHaveAttribute("readonly");
+    });
+
+    it("populates and locks email asynchronously when profile email resolves after opening", () => {
+      candidateProfileHookMock.useCandidateProfile.mockReturnValue({
+        profile: { email: "" },
+        isLoading: true,
+      });
+
+      const { rerender } = render(<InternshipEnquiryModal isOpen={true} onClose={vi.fn()} />);
+      expect(screen.getByLabelText(/Email Address/i)).toHaveValue("");
+
+      candidateProfileHookMock.useCandidateProfile.mockReturnValue({
+        profile: { email: "async.student@example.com" },
+        isLoading: false,
+      });
+      rerender(<InternshipEnquiryModal isOpen={true} onClose={vi.fn()} />);
+
+      const updatedEmail = screen.getByLabelText(/Email Address/i);
+      expect(updatedEmail).toHaveValue("async.student@example.com");
+      expect(updatedEmail).toHaveAttribute("readonly");
     });
   });
 

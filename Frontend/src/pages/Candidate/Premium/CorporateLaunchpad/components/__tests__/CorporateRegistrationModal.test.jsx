@@ -52,6 +52,7 @@ vi.mock("../../../../../../components/Common_ui/Modal/PaymentApprovalModal", () 
 }));
 
 import CorporateRegistrationModal from "../CorporateRegistrationModal";
+import { tokenStorage } from "../../../../../../utils/helper/tokenStorage";
 
 const programData = {
   name: "Corporate Launchpad",
@@ -136,6 +137,8 @@ describe("CorporateRegistrationModal", () => {
 
   afterEach(() => {
     cleanup();
+    localStorage.clear();
+    tokenStorage.clearVerifiedUser();
     delete window.Razorpay;
   });
 
@@ -204,15 +207,38 @@ describe("CorporateRegistrationModal", () => {
     expect(screen.queryByText("approval-open")).not.toBeInTheDocument();
   });
 
-  it("prefills name and email from the logged-in user", () => {
+  it("prefills name and email from the logged-in user and keeps email read-only", () => {
     mocks.profile = {
       firstName: "Prefilled",
       lastName: "Name",
       email: "prefilled@example.com",
     };
     renderModal();
+    const emailInput = screen.getByLabelText(/email address/i);
     expect(screen.getByLabelText(/full name/i)).toHaveValue("Prefilled Name");
-    expect(screen.getByLabelText(/email address/i)).toHaveValue("prefilled@example.com");
+    expect(emailInput).toHaveValue("prefilled@example.com");
+    expect(emailInput).toHaveAttribute("readonly");
+
+    fireEvent.change(emailInput, { target: { value: "tampered@example.com" } });
+    fireEvent.paste(emailInput, { clipboardData: { getData: () => "pasted@example.com" } });
+    expect(emailInput).toHaveValue("prefilled@example.com");
+  });
+
+  it("populates and locks Corporate Registration email from session user or async profile load", () => {
+    tokenStorage.setVerifiedUser({ email: "session.corp@example.com" });
+    mocks.profileLoading = true;
+    const { rerender } = renderModal();
+
+    const emailInput = screen.getByLabelText(/email address/i);
+    expect(emailInput).toHaveValue("session.corp@example.com");
+    expect(emailInput).toHaveAttribute("readonly");
+
+    mocks.profile = { firstName: "Aditi", lastName: "Rao", email: "profile.corp@example.com" };
+    mocks.profileLoading = false;
+    rerender(<CorporateRegistrationModal isOpen onClose={vi.fn()} programData={programData} />);
+
+    expect(emailInput).toHaveValue("profile.corp@example.com");
+    expect(emailInput).toHaveAttribute("readonly");
   });
 
   it("locks page scroll while open and restores it on unmount", () => {

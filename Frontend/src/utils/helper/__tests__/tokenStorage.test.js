@@ -237,4 +237,17 @@ describe("role-specific unique ID storage", () => {
     expect(localStorage.getItem("token")).toBe("candidate-token");
     expect(localStorage.getItem("candidate-unique-id")).toBeNull();
   });
+
+  it("resolves authenticated email from profile, verified user, user storage, or JWT without using signup cache", () => {
+    tokenStorage.clearVerifiedUser();
+    localStorage.setItem("candidate-signup-info", JSON.stringify({ email: "stale@example.com" }));
+    expect(tokenStorage.resolveAuthenticatedEmail({})).toBe("");
+
+    localStorage.setItem("user", JSON.stringify({ email: "stored@example.com" }));
+    expect(tokenStorage.resolveAuthenticatedEmail({})).toBe("stored@example.com");
+
+    tokenStorage.setVerifiedUser({ email: "session@example.com" });
+    expect(tokenStorage.resolveAuthenticatedEmail({})).toBe("session@example.com");
+    expect(tokenStorage.resolveAuthenticatedEmail({ email: " profile@example.com " })).toBe("profile@example.com");
+  });
 });

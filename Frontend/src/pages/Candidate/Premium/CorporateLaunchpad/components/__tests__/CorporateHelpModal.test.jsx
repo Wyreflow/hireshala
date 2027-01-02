@@ -4,6 +4,7 @@ import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/re
 import CorporateHelpModal from "../CorporateHelpModal";
 import PrivateApi from "../../../../../../utils/privateApi";
 import toast from "react-hot-toast";
+import { tokenStorage } from "../../../../../../utils/helper/tokenStorage";
 
 vi.mock("../../../../../../utils/privateApi", () => ({
   default: {
@@ -69,6 +70,8 @@ describe("CorporateHelpModal Component", () => {
 
   afterEach(() => {
     cleanup();
+    localStorage.clear();
+    tokenStorage.clearVerifiedUser();
   });
 
   describe("A. Modal Visibility & Removed Fee Blocks", () => {
@@ -108,7 +111,7 @@ describe("CorporateHelpModal Component", () => {
   });
 
   describe("B. Auto-fill from candidate profile", () => {
-    it("pre-fills name and email from the profile API", () => {
+    it("pre-fills name and read-only email from the profile API and prevents edits or pasting", () => {
       candidateProfileHookMock.useCandidateProfile.mockReturnValue({
         profile: {
           firstName: "Jane",
@@ -119,8 +122,47 @@ describe("CorporateHelpModal Component", () => {
       });
 
       render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      const emailInput = screen.getByLabelText(/email address/i);
       expect(screen.getByLabelText(/full name/i)).toHaveValue("Jane Doe");
-      expect(screen.getByLabelText(/email address/i)).toHaveValue("jane@example.com");
+      expect(emailInput).toHaveValue("jane@example.com");
+      expect(emailInput).toHaveAttribute("readonly");
+
+      fireEvent.change(emailInput, { target: { value: "tampered@example.com" } });
+      fireEvent.paste(emailInput, { clipboardData: { getData: () => "pasted@example.com" } });
+      expect(emailInput).toHaveValue("jane@example.com");
+    });
+
+    it("populates read-only email from authenticated session before async profile completes and submits it", async () => {
+      tokenStorage.setVerifiedUser({ email: "student.launchpad@example.com" });
+      candidateProfileHookMock.useCandidateProfile.mockReturnValue({
+        profile: {},
+        isLoading: true,
+      });
+      PrivateApi.post.mockResolvedValueOnce({
+        data: { success: true, data: { id: "6735a1b2c3d4e5f67890ef09" } },
+      });
+
+      const { rerender } = render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      const emailInput = screen.getByLabelText(/email address/i);
+      expect(emailInput).toHaveValue("student.launchpad@example.com");
+      expect(emailInput).toHaveAttribute("readonly");
+
+      candidateProfileHookMock.useCandidateProfile.mockReturnValue({
+        profile: { firstName: "Jane", lastName: "Doe", email: "jane.updated@example.com" },
+        isLoading: false,
+      });
+      rerender(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      expect(emailInput).toHaveValue("jane.updated@example.com");
+
+      fillValidForm();
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      await waitFor(() => {
+        expect(PrivateApi.post).toHaveBeenCalledWith(
+          "/premium/corporate-launchpad/help-enquiries",
+          expect.objectContaining({ email: "jane.updated@example.com" })
+        );
+      });
     });
   });
 
