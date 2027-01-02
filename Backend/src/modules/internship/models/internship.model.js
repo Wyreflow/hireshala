@@ -99,7 +99,7 @@ const internshipSchema = new mongoose.Schema(
       type: String,
       required: requiredUnlessDraft("Internship duration is required"),
       trim: true,
-      maxlength: 50,
+      maxlength: 100,
     },
 
     department: {

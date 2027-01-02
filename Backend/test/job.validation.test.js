@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import mongoose from "mongoose";
 
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
@@ -7,6 +8,8 @@ process.env.JWT_SECRET = "test-secret";
 const {
   publicJobQuerySchema,
   recruiterJobQuerySchema,
+  createJobSchema,
+  updateJobSchema,
   validatePublicJobQuery,
   validateRecruiterJobQuery,
 } = await import("../src/modules/job/validations/job.validation.js");
@@ -26,6 +29,65 @@ test("public job query validation applies defaults", () => {
     page: 1,
     limit: 10,
   });
+});
+
+test("job experience accepts 100 characters and rejects 101 for create/update drafts and publishes", async () => {
+  const publishedJob = {
+    title: "Platform Engineer",
+    department: "Engineering",
+    category: "Software",
+    workMode: "REMOTE",
+    location: { city: "Noida", state: "Uttar Pradesh", country: "India" },
+    package: { minCTC: 500000, maxCTC: 900000 },
+    aboutTheRole: "Build reliable services.",
+    roleResponsibilities: ["Build services."],
+    eligibility: ["Relevant experience."],
+    requirements: ["JavaScript."],
+    skills: ["JavaScript"],
+    employmentType: "FULL_TIME",
+  };
+  const cases = [
+    ["draft create", (experience) => createJobSchema.safeParse({
+      title: "Platform Engineer",
+      status: "DRAFT",
+      experience,
+    })],
+    ["publish create", (experience) => createJobSchema.safeParse({
+      ...publishedJob,
+      status: "PUBLISHED",
+      experience,
+    })],
+    ["draft update", (experience) => updateJobSchema.safeParse({
+      status: "DRAFT",
+      experience,
+    })],
+    ["publish update", (experience) => updateJobSchema.safeParse({
+      status: "PUBLISHED",
+      experience,
+    })],
+  ];
+  const issueMessages = (issues) => issues.flatMap((issue) => [
+    issue.message,
+    ...(issue.errors ? issue.errors.flatMap(issueMessages) : []),
+  ]);
+
+  for (const [label, parse] of cases) {
+    assert.equal(parse("x".repeat(100)).success, true, `${label} should accept 100 characters`);
+    const result = parse("x".repeat(101));
+    assert.equal(result.success, false, `${label} should reject 101 characters`);
+    assert.ok(issueMessages(result.error.issues).includes("Experience cannot exceed 100 characters"));
+  }
+
+  for (const [experience, shouldPass] of [["x".repeat(100), true], ["x".repeat(101), false]]) {
+    const job = new Job({
+      companyId: new mongoose.Types.ObjectId(),
+      recruiterId: new mongoose.Types.ObjectId(),
+      status: "DRAFT",
+      experience,
+    });
+    const validationError = await job.validate().then(() => undefined, (error) => error);
+    assert.equal(Boolean(validationError?.errors?.experience), !shouldPass);
+  }
 });
 
 test("public job query validation treats blank optional query values as omitted", () => {

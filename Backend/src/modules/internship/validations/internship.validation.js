@@ -113,7 +113,7 @@ const internshipBaseSchema = z
       .string()
       .trim()
       .min(1, "Internship duration is required")
-      .max(50),
+      .max(100),
 
     department: z.string().trim().min(2, "Department is required").max(100),
 
@@ -197,7 +197,7 @@ const draftInternshipObject = internshipBaseSchema.partial().extend({
   department: z.string().trim().max(100).optional(),
   category: z.string().trim().max(100).optional(),
   location: z.string().trim().max(250).optional(),
-  internshipDuration: z.string().trim().max(50).optional(),
+  internshipDuration: z.string().trim().max(100).optional(),
   internshipType: z.string().trim().max(50).optional(),
   applicationDeadline: z.preprocess(
     (val) => (val === null || val === undefined || val === "" ? null : val),

@@ -79,7 +79,7 @@ const jobSchema = new mongoose.Schema(
       type: String,
       required: requiredUnlessDraft("Experience is required"),
       trim: true,
-      maxlength: 60,
+      maxlength: 100,
     },
 
     category: {

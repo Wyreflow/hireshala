@@ -241,7 +241,7 @@ const baseJobObject = z.object({
       .string()
       .trim()
       .min(1, "Experience is required")
-      .max(60, "Experience cannot exceed 60 characters"),
+      .max(100, "Experience cannot exceed 100 characters"),
   ),
   location: z.object({
     city: z.preprocess(
