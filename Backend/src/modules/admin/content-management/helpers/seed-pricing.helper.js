@@ -135,6 +135,27 @@ const defaultPricingModels = [
     isActive: true,
     disabledDescription: "Premium Opportunity applications are temporarily disabled. Please check regular listings.",
   },
+  {
+    key: PRICING_KEYS.ADMIN_NOTICE_BOARD,
+    name: "Admin Notice Board",
+    description:
+      "Public landing page Offers, Coupons & Platform Updates section.",
+    price: 0,
+    currency: "INR",
+    isActive: true,
+    disabledDescription: "Admin Notice Board is currently hidden from the public homepage.",
+  },
+  {
+    key: PRICING_KEYS.TOP_ANNOUNCEMENT_STRIP,
+    name: "Homepage Notice Strip",
+    candidateType: "Hireshala is Currently Under Testing",
+    description:
+      "This website is currently available for testing purposes only. Some features may not function as expected. Thank you for your understanding.",
+    price: 0,
+    currency: "INR",
+    isActive: true,
+    disabledDescription: "Top notice strip is currently hidden from the public homepage.",
+  },
 ];
 
 // The profiles candidates could pick before they became editable. Used to fill an

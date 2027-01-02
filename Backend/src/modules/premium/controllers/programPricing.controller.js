@@ -27,6 +27,8 @@ const loadPublicProgramPricing = async () => {
     [PRICING_KEYS.FREE_JOB_POST]: 5,
     [PRICING_KEYS.PAID_JOB_POST]: 6,
     [PRICING_KEYS.JOB_POSTING]: 7,
+    [PRICING_KEYS.ADMIN_NOTICE_BOARD]: 8,
+    [PRICING_KEYS.TOP_ANNOUNCEMENT_STRIP]: 9,
   };
 
   // Students only see profiles the admin has left active.
