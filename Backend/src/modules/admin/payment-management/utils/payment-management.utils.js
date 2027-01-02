@@ -363,6 +363,7 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
     paymentMethod,
     transactionMode: paymentMethod,
     utrNo: pickFirstNonEmpty(payment.utrNo) || "—",
+    failureReason: pickFirstNonEmpty(payment.failureReason) || null,
     paymentDate: formatPaymentDateDisplay(paidAt),
     dateRaw: toIsoDateKey(paidAt),
     paidAtIso: paidAt ? paidAt.toISOString() : null,
@@ -486,6 +487,7 @@ export const matchesPaymentFilters = (record, { search, status, service, moduleT
       record.discountVoucherName,
       record.paymentMethod,
       record.utrNo,
+      record.failureReason,
       record.paymentDate,
       record.serviceExpiryDate,
       record.paymentStatus,
@@ -710,7 +712,9 @@ Mobile Number       : ${record.mobile || "—"}
 Service Name        : ${record.serviceName || "—"}
 Service Expiry Date : ${record.serviceExpiryDate || "—"}
 Amount Paid         : ${record.formattedAmount || formatInrCurrency(record.amount)}
-Payment Status      : ${record.paymentStatus || "—"}
+Payment Status      : ${record.paymentStatus || "—"}${
+  record.failureReason ? `\nFailure Reason      : ${record.failureReason}` : ""
+}
 ==================================================
 Thank you for choosing HireShala!
 ==================================================

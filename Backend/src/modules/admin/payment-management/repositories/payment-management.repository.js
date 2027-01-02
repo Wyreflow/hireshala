@@ -1,6 +1,9 @@
 import mongoose from "mongoose";
 import Payment, { PAYMENT_MODULES, PAYMENT_STATUSES } from "../../../payment/models/payment.model.js";
-import { fetchRazorpayPaymentDetails } from "../../../payment/services/payment.service.js";
+import {
+  fetchRazorpayPaymentDetails,
+  fetchRazorpayOrderDiagnostics,
+} from "../../../payment/services/payment.service.js";
 import User from "../../../auth/models/user.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
@@ -833,7 +836,7 @@ export const loadPaginatedEnrichedPayments = async ({
   ]);
 
   if (canUseLiveAggregation() && pagedOnlinePayments.length > 0) {
-    await backfillMissingUtrNumbers(pagedOnlinePayments);
+    await backfillGatewayPaymentDetails(pagedOnlinePayments);
   }
 
   const allowedEntryIdsByEnroll = new Map();
@@ -920,7 +923,7 @@ export const findEnrichedPaymentById = async (id) => {
   if (!payment) return null;
 
   if (canUseLiveAggregation()) {
-    await backfillMissingUtrNumbers([payment]);
+    await backfillGatewayPaymentDetails([payment]);
   }
 
   const enriched = await enrichPaymentCollections([payment], []);
@@ -928,35 +931,79 @@ export const findEnrichedPaymentById = async (id) => {
 };
 
 /**
- * Safely backfills missing bank UTR/RRN from Razorpay server-side for
- * successful live payments so historical rows also show real UTR numbers.
+ * Safely enriches missing UTR/RRN or failure reason from Razorpay server-side
+ * for live payments without changing payment state.
  */
-async function backfillMissingUtrNumbers(payments) {
-  const candidates = (payments || []).filter(
-    (p) =>
-      p &&
-      normalizePaymentStatus(p.paymentStatus) === PAYMENT_STATUSES.SUCCESS &&
+async function backfillGatewayPaymentDetails(payments) {
+  const candidates = (payments || []).filter((p) => {
+    if (!p) return false;
+    const status = normalizePaymentStatus(p.paymentStatus);
+    const needsUtr =
+      status === PAYMENT_STATUSES.SUCCESS &&
       !p.utrNo &&
       typeof p.razorpayPaymentId === "string" &&
       p.razorpayPaymentId.startsWith("pay_") &&
-      !p.razorpayPaymentId.startsWith("pay_sim_"),
-  );
+      !p.razorpayPaymentId.startsWith("pay_sim_");
+    const needsFailureReason =
+      status !== PAYMENT_STATUSES.SUCCESS &&
+      !p.failureReason &&
+      ((typeof p.razorpayPaymentId === "string" &&
+        p.razorpayPaymentId.startsWith("pay_") &&
+        !p.razorpayPaymentId.startsWith("pay_sim_")) ||
+        (typeof p.razorpayOrderId === "string" &&
+          p.razorpayOrderId.startsWith("order_") &&
+          !p.razorpayOrderId.startsWith("order_sim_")));
+    return needsUtr || needsFailureReason;
+  });
 
   if (candidates.length === 0) return;
 
   await Promise.all(
     candidates.map(async (p) => {
       try {
-        const { method, utrNo } = await fetchRazorpayPaymentDetails(p.razorpayPaymentId);
+        const status = normalizePaymentStatus(p.paymentStatus);
         const updates = {};
-        if (utrNo) {
-          p.utrNo = utrNo;
-          updates.utrNo = utrNo;
+
+        if (
+          typeof p.razorpayPaymentId === "string" &&
+          p.razorpayPaymentId.startsWith("pay_") &&
+          !p.razorpayPaymentId.startsWith("pay_sim_")
+        ) {
+          const { method, utrNo, failureReason } = await fetchRazorpayPaymentDetails(
+            p.razorpayPaymentId,
+          );
+          if (status === PAYMENT_STATUSES.SUCCESS && utrNo && !p.utrNo) {
+            p.utrNo = utrNo;
+            updates.utrNo = utrNo;
+          }
+          if (status !== PAYMENT_STATUSES.SUCCESS && failureReason && !p.failureReason) {
+            p.failureReason = failureReason;
+            updates.failureReason = failureReason;
+          }
+          if (method && !p.transactionMode) {
+            p.transactionMode = method;
+            updates.transactionMode = method;
+          }
+        } else if (
+          status !== PAYMENT_STATUSES.SUCCESS &&
+          !p.failureReason &&
+          typeof p.razorpayOrderId === "string" &&
+          p.razorpayOrderId.startsWith("order_") &&
+          !p.razorpayOrderId.startsWith("order_sim_")
+        ) {
+          const { method, failureReason } = await fetchRazorpayOrderDiagnostics(
+            p.razorpayOrderId,
+          );
+          if (failureReason) {
+            p.failureReason = failureReason;
+            updates.failureReason = failureReason;
+          }
+          if (method && !p.transactionMode) {
+            p.transactionMode = method;
+            updates.transactionMode = method;
+          }
         }
-        if (method && !p.transactionMode) {
-          p.transactionMode = method;
-          updates.transactionMode = method;
-        }
+
         if (Object.keys(updates).length > 0 && p._id) {
           await Payment.updateOne({ _id: p._id }, { $set: updates });
         }
