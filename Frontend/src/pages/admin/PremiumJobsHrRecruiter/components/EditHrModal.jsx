@@ -1,6 +1,6 @@
 import { memo, useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { X, Trash2 } from "lucide-react";
+import { X, Trash2, Eye, EyeOff } from "lucide-react";
 import ExpiryDatePicker from "./ExpiryDatePicker";
 import {
   isValidManagedHrEmail,
@@ -22,7 +22,9 @@ const EditHrModal = memo(function EditHrModal({
     role: "",
     jobPostingLimit: 25,
     portalExpiry: "",
+    password: "",
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [emailError, setEmailError] = useState("");
   const emailInputRef = useRef(null);
@@ -46,8 +48,10 @@ const EditHrModal = memo(function EditHrModal({
         role: hr.role || "",
         jobPostingLimit: limitDigits || "25",
         portalExpiry: hr.portalExpiry || "",
+        password: "",
       });
     }
+    setShowPassword(false);
     setError("");
     setEmailError("");
   }, [hr, isOpen]);
@@ -86,6 +90,12 @@ const EditHrModal = memo(function EditHrModal({
       return;
     }
 
+    const trimmedPassword = (formData.password || "").trim();
+    if (trimmedPassword && trimmedPassword.length < 6) {
+      setError("New password must be at least 6 characters.");
+      return;
+    }
+
     const updatedRecord = {
       ...hr,
       name: formData.name.trim(),
@@ -95,6 +105,7 @@ const EditHrModal = memo(function EditHrModal({
       role: formData.role.trim(),
       jobPostingLimit: Number(formData.jobPostingLimit),
       portalExpiry: formData.portalExpiry,
+      ...(trimmedPassword ? { password: trimmedPassword } : {}),
     };
 
     const result = onSave(updatedRecord);
@@ -311,21 +322,58 @@ const EditHrModal = memo(function EditHrModal({
             </div>
 
             {/* Portal Expiry Date - Selectable */}
-            
-          <div>
-<label htmlFor="portal-expiry" className="text-xs font-normal text-slate-600 block mb-1.5">
-    Portal Expiry Date
-  </label>
-  <ExpiryDatePicker
-    id="portal-expiry"
-    placement="top"
-    value={formData.portalExpiry}
-    onChange={(date) =>
-      setFormData((p) => ({ ...p, portalExpiry: date }))
-    }
-  />
-</div>
-</div>
+            <div>
+              <label htmlFor="portal-expiry" className="text-xs font-normal text-slate-600 block mb-1.5">
+                Portal Expiry Date
+              </label>
+              <ExpiryDatePicker
+                id="portal-expiry"
+                placement="top"
+                value={formData.portalExpiry}
+                onChange={(date) =>
+                  setFormData((p) => ({ ...p, portalExpiry: date }))
+                }
+              />
+            </div>
+
+            {/* New Password (Optional) */}
+            <div>
+              <label
+                htmlFor="edit-hr-password"
+                className="text-xs font-normal text-slate-600 block mb-1.5"
+              >
+                New Password <span className="text-slate-400">(Optional)</span>
+              </label>
+              <div className="relative">
+                <input
+                  id="edit-hr-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={formData.password}
+                  onChange={(e) =>
+                    setFormData((p) => ({ ...p, password: e.target.value }))
+                  }
+                  placeholder="Leave blank to keep current password"
+                  className="w-full h-11 pl-3.5 pr-10 rounded-lg border border-slate-200 text-xs text-slate-700 font-normal outline-none hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15 transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Min 6 characters. Updating signs out active HR sessions.
+              </p>
+            </div>
+          </div>
 
           {/* Footer Actions */}
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2.5">
