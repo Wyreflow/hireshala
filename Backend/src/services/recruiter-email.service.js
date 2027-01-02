@@ -151,6 +151,12 @@ const WORK_MODE_TEXT = {
   ONSITE: "On-site",
 };
 
+const JOB_TYPE_TEXT = {
+  FULL_TIME: "Full time",
+  PART_TIME: "Part time",
+  CONTRACT: "Contract",
+};
+
 const cleanText = (value) => {
   const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
   return /^(undefined|null|nan)$/i.test(text) ? "" : text;
@@ -185,29 +191,59 @@ const locationText = ({ location }) =>
     ? cleanText(location)
     : [location?.city, location?.state].map(cleanText).filter(Boolean).join(", ");
 
-const roleRow = (label, title) => ({ label: `${capitalize(label)} role`, value: title });
+const openingsText = ({ numberOfOpenings }) =>
+  Number(numberOfOpenings) > 0 ? String(numberOfOpenings) : "";
 
-/** Location, work mode and pay of a saved post. Returns no rows when the post cannot be read. */
+/**
+ * Reads a saved post, including a soft-deleted one, and returns the rows that describe it.
+ * Returns no rows when the post cannot be read, so the email is still sent.
+ */
 const loadPostRows = async (label, opportunityId) => {
   try {
     const post = await postModel(label)
       .findById(opportunityId)
-      .select("location workMode workModes package internshipType stipend")
+      .select(
+        "location workMode workModes package internshipType stipend employmentType internshipDuration experience numberOfOpenings",
+      )
       .lean();
     if (!post) return [];
 
-    return [
-      { label: "Location", value: locationText(post) },
-      { label: "Work mode", value: workModeText(post) },
+    const location = { label: "Location", value: locationText(post) };
+    const workMode = { label: "Work mode", value: workModeText(post) };
+    const openings = { label: "Openings", value: openingsText(post) };
+    const rows =
       label === "internship"
-        ? { label: "Stipend", value: stipendText(post) }
-        : { label: "Salary", value: salaryText(post) },
-    ].filter(({ value }) => value);
+        ? [
+            location,
+            workMode,
+            { label: "Stipend", value: stipendText(post) },
+            { label: "Duration", value: cleanText(post.internshipDuration) },
+            openings,
+          ]
+        : [
+            location,
+            workMode,
+            { label: "Salary", value: salaryText(post) },
+            {
+              label: "Job type",
+              value: JOB_TYPE_TEXT[post.employmentType] || cleanText(post.employmentType),
+            },
+            openings,
+            { label: "Experience", value: cleanText(post.experience) },
+          ];
+    return rows.filter(({ value }) => value);
   } catch (error) {
     logger.warn("Recruiter email sent without post details", { message: error.message });
     return [];
   }
 };
+
+/** The titled group of post rows, starting with the post's own title. */
+const postDetails = async (label, title, opportunityId) => ({
+  title: `${capitalize(label)} Information`,
+  icon: "\u{1F4BC}",
+  rows: [{ label: "Designation", value: title }, ...(await loadPostRows(label, opportunityId))],
+});
 
 /** After the sign-up OTP is verified. */
 export const sendRecruiterWelcomeEmail = ({ userId }) =>
@@ -389,7 +425,8 @@ export const sendRecruiterPostSubmittedEmail = async ({
       : {
           ...approvedPostContent(POST_RECEIVED_COPY, label),
           heading: `Your ${label} post is under review`,
-          details: [roleRow(label, safeTitle), ...(await loadPostRows(label, opportunityId))],
+          details: [await postDetails(label, safeTitle, opportunityId)],
+          buttonAfterDetails: true,
         }),
     buttonText: "View your posts",
     buttonUrl: portalUrl(recruiter, `${label}s`),
@@ -400,48 +437,65 @@ export const sendRecruiterPostSubmittedEmail = async ({
 
 const POST_DECISION_COPY = {
   approved: {
+    ...APPROVED_LAYOUT,
     headingEnd: "is live",
-    approvedCopy: {
-      ...APPROVED_LAYOUT,
-      subject: "Your Job Post Is Approved and Live on Hireshala!",
-      paragraphs: [
-        "Great news!",
-        "Your job post has been successfully reviewed, approved, and is now live on Hireshala!",
-        "Your opportunity is now visible to candidates, and you can start receiving applications through your recruiter dashboard.",
-        "You can explore candidate profiles, review applications, and manage your hiring process directly from your dashboard.",
-        "Wishing you a successful hiring experience with Hireshala!",
-        "Thank you for choosing Hireshala!",
-      ],
-      detailsAfter: 2,
-    },
+    subject: "Your Job Post Is Approved and Live on Hireshala!",
+    paragraphs: [
+      "Great news!",
+      "Your job post has been successfully reviewed, approved, and is now live on Hireshala!",
+      "Your opportunity is now visible to candidates, and you can start receiving applications through your recruiter dashboard.",
+      "You can explore candidate profiles, review applications, and manage your hiring process directly from your dashboard.",
+      "Wishing you a successful hiring experience with Hireshala!",
+      "Thank you for choosing Hireshala!",
+    ],
+    detailsAfter: 2,
     reasonLabel: "Note from our team",
   },
   recheck: {
+    ...APPROVED_LAYOUT,
     headingEnd: "needs changes",
-    approvedCopy: {
-      ...APPROVED_LAYOUT,
-      subject: "Action Required: Please Review and Resubmit Your Job Post",
-      paragraphs: [
-        "Thank you for posting an opportunity on Hireshala.",
-        "After reviewing your job post, our team found that some details need improvement or clarification before it can be approved.",
-        "We request you to revisit your job post, make the necessary changes, and resubmit it for review.",
-        "Once resubmitted, our team will review it again and notify you about the approval status.",
-        "Thank you for your cooperation.",
-        "Keep choosing Hireshala!",
-      ],
-      detailsAfter: 2,
-      reasonAfter: 3,
-    },
+    subject: "Action Required: Please Review and Resubmit Your Job Post",
+    paragraphs: [
+      "Thank you for posting an opportunity on Hireshala.",
+      "After reviewing your job post, our team found that some details need improvement or clarification before it can be approved.",
+      "We request you to revisit your job post, make the necessary changes, and resubmit it for review.",
+      "Once resubmitted, our team will review it again and notify you about the approval status.",
+      "Thank you for your cooperation.",
+      "Keep choosing Hireshala!",
+    ],
+    reasonAfter: 3,
+    detailsAfter: 3,
     reasonLabel: "What to change",
   },
   rejected: {
+    ...APPROVED_LAYOUT,
     headingEnd: "was not approved",
-    message: "was not approved by our team.",
+    subject: "Update: Your Job Post Has Been Rejected",
+    paragraphs: [
+      "Thank you for submitting your job post on Hireshala.",
+      "After reviewing the submitted details, we regret to inform you that your job post has not been approved by the Hireshala team.",
+      "Please note that this job post has been rejected and cannot be resubmitted.",
+      "If you wish to publish the opportunity, you may create and submit a new job post with the updated details for review.",
+      "Thank you for your understanding.",
+      "Keep choosing Hireshala!",
+    ],
+    reasonAfter: 2,
+    detailsAfter: 2,
     reasonLabel: "Reason",
   },
   deleted: {
-    headingEnd: "was removed",
-    message: "was removed by our team and is no longer visible.",
+    ...APPROVED_LAYOUT,
+    headingEnd: "was deleted",
+    subject: "Update: Your Job Post Has Been Deleted",
+    paragraphs: [
+      "This is to inform you that your job post on Hireshala has been deleted by the admin team.",
+      "The job post is no longer available on the platform, and candidates will not be able to view or apply for this opportunity.",
+      "If you have any questions or need further clarification, please feel free to contact our support team.",
+      "Thank you for your understanding.",
+      "Keep choosing Hireshala!",
+    ],
+    reasonAfter: 1,
+    detailsAfter: 1,
     reasonLabel: "Reason",
   },
 };
@@ -475,18 +529,12 @@ export const sendRecruiterPostDecisionEmail = async ({
       ? { "lastEmailEvent.event": { $nin: [APPROVED_EVENT, LIVE_ON_SUBMIT_EVENT] } }
       : {};
 
-  return deliver(event, { recruiterId }, (recruiter) => ({
-    ...(copy.approvedCopy
-      ? {
-          ...approvedPostContent(copy.approvedCopy, label),
-          details: [roleRow(label, safeTitle)],
-        }
-      : {
-          subject: `Your ${label} post ${copy.headingEnd}: ${safeTitle}`,
-          paragraphs: [`Your ${label} post "${safeTitle}" ${copy.message}`],
-        }),
-    heading: `${capitalize(label)} post ${copy.headingEnd}`,
-    reasonLabel: copy.reasonLabel,
+  const { headingEnd, ...content } = copy;
+  return deliver(event, { recruiterId }, async (recruiter) => ({
+    ...approvedPostContent(content, label),
+    heading: `${capitalize(label)} post ${headingEnd}`,
+    details: [await postDetails(label, safeTitle, opportunityId)],
+    buttonAfterDetails: true,
     reason: String(reason || "").trim(),
     buttonText: "View your posts",
     buttonUrl: portalUrl(recruiter, `${label}s`),
@@ -600,13 +648,19 @@ export const sendRecruiterPaymentReceiptEmail = async ({
         : "Your post is now under review. We will email you when there is a decision.",
     ],
     details: [
-      { label: "Amount paid", value: formatAmount(payment.amount, payment.currency) },
-      { label: "Razorpay payment ID", value: payment.razorpayPaymentId || "Not available" },
-      { label: "Payment date", value: formatIstDateTime(payment.paymentDate || new Date()) },
-      { label: `${capitalize(label)} post`, value: safeTitle },
-      ...(await loadPostRows(label, opportunityId)),
-      { label: "Post status", value: live ? "Live" : "Under review" },
+      {
+        title: "Payment Information",
+        icon: "\u{1F4B3}",
+        rows: [
+          { label: "Amount paid", value: formatAmount(payment.amount, payment.currency) },
+          { label: "Razorpay payment ID", value: payment.razorpayPaymentId || "Not available" },
+          { label: "Payment date", value: formatIstDateTime(payment.paymentDate || new Date()) },
+          { label: "Post status", value: live ? "Live" : "Under review" },
+        ],
+      },
+      await postDetails(label, safeTitle, opportunityId),
     ],
+    buttonAfterDetails: true,
     buttonText: "View your posts",
     buttonUrl: portalUrl(recruiter, `${label}s`),
   }), {
@@ -644,7 +698,14 @@ export const sendRecruiterApplicationDigestEmail = ({
     subject: `You received ${total} new ${noun} today`,
     heading: `${total} new ${noun}`,
     paragraphs: ["Here are the new applications for each of your posts."],
-    details: posts.map((post) => ({ label: postTitle(post.title, "post"), value: String(post.count) })),
+    details: [
+      {
+        rows: posts.map((post) => ({
+          label: postTitle(post.title, "post"),
+          value: String(post.count),
+        })),
+      },
+    ],
     buttonText: "View applications",
     buttonUrl: portalUrl(recruiter, "applications"),
   }), {
@@ -728,7 +789,7 @@ export const sendRecruiterPostClosedEmail = ({
         ? ["Still hiring? You can reopen it with a new last date from your posts page."]
         : []),
     ],
-    details: [{ label: "Total applications", value: String(totalApplications) }],
+    details: [{ rows: [{ label: "Total applications", value: String(totalApplications) }] }],
     buttonText: "View your posts",
     buttonUrl: portalUrl(recruiter, `${label}s`),
   }), claimForLastDate({ label, post, dateField, sentField: "closedEmailSentFor", status: post.status }));

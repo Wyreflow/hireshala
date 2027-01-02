@@ -352,6 +352,7 @@ test("digest: lists each post, and two servers at the same moment send one", asy
   assert.equal(runs[0].skipped + runs[1].skipped, 1);
   assertSafeMail(sent[0]);
   assert.equal(sent[0].subject, "You received 13 new applications today");
+  assert.doesNotMatch(sent[0].html, / Information<|aria-hidden/, "no title or icon");
   assert.match(sent[0].text, /Web Developer: 12/);
   assert.match(sent[0].html, /&lt;script&gt;/);
   assert.match(sent[0].html, /\/recruiter\/applications/);
@@ -472,9 +473,23 @@ const setupPayment = (isJob) => {
     status: "PENDING_PAYMENT",
     isPaid: false,
     workModes: ["REMOTE"],
+    companyId: { _id: COMPANY_ID, organizationName: "Acme" },
+    numberOfOpenings: 3,
     ...(isJob
-      ? { location: { city: "Pune", state: "Maharashtra" }, package: { minCTC: 600000, maxCTC: 800000 } }
-      : { location: "Indore", internshipType: "Paid", stipend: { min: 10000, max: 10000 } }),
+      ? {
+          location: { city: "Pune", state: "Maharashtra" },
+          package: { minCTC: 600000, maxCTC: 800000 },
+          employmentType: "FULL_TIME",
+          experience: "Fresher",
+          applicationEndDate: new Date("2037-01-15T18:29:59.000Z"),
+        }
+      : {
+          location: "Indore",
+          internshipType: "Paid",
+          stipend: { min: 10000, max: 10000 },
+          internshipDuration: "6 Months",
+          applicationDeadline: new Date("2037-01-15T18:29:59.999Z"),
+        }),
     save: async () => post,
   };
   payment.referenceId = post._id;
@@ -518,13 +533,77 @@ test("receipt: one email with the amount in rupees, and repeat verification send
     assert.match(
       sent[0].text,
       isJob
-        ? /\nLocation: Pune, Maharashtra\nWork mode: Remote\nSalary: ₹6,00,000 - ₹8,00,000 per year\n/
-        : /\nLocation: Indore\nWork mode: Remote\nStipend: ₹10,000 per month\n/,
+        ? /\n\nJob Information\nDesignation: Dev[^\n]*\nLocation: Pune, Maharashtra\nWork mode: Remote\nSalary: ₹6,00,000 - ₹8,00,000 per year\nJob type: Full time\nOpenings: 3\nExperience: Fresher\n\nView your posts: /
+        : /\n\nInternship Information\nDesignation: Dev[^\n]*\nLocation: Indore\nWork mode: Remote\nStipend: ₹10,000 per month\nDuration: 6 Months\nOpenings: 3\n\nView your posts: /,
     );
-    assert.doesNotMatch(sent[0].text, / role: /, "the title row is not repeated");
+    assert.match(
+      sent[0].text,
+      /\n\nPayment Information\nAmount paid: [^\n]+\nRazorpay payment ID: [^\n]+\nPayment date: [^\n]+\nPost status: Under review\n\n/,
+    );
+    assert.doesNotMatch(sent[0].text + sent[0].html, / role:|(Job|Internship) post:|Company:|Last date/, "no dropped or repeated rows");
+    const inOrder = [
+      "Payment Information</td>", ">Amount paid:</td>", ">Razorpay payment ID:</td>", ">Payment date:</td>", ">Post status:</td>",
+      `${isJob ? "Job" : "Internship"} Information</td>`, ">Designation:</td>", ">Location:</td>", ">Work mode:</td>",
+      ...(isJob
+        ? [">Salary:</td>", ">Job type:</td>", ">Openings:</td>", ">Experience:</td>"]
+        : [">Stipend:</td>", ">Duration:</td>", ">Openings:</td>"]),
+      "<a ", ">Best regards,<br>",
+    ].map((part) => {
+      assert.equal(sent[0].html.split(part).length, 2, `once: ${part}`);
+      return sent[0].html.indexOf(part);
+    });
+    assert.deepEqual(inOrder, [...inOrder].sort((a, b) => a - b));
     assert.match(sent[0].text, /^Hi Asha Rao,[\s\S]*Best regards,\nTeam HireShala$/);
     assert.match(sent[0].html, new RegExp(`/recruiter/${label}s"`));
     assert.doesNotMatch(sent[0].html + sent[0].text, /secret-signature|tax invoice/i);
+  }
+});
+
+test("post deleted: emailed when an admin deletes a post, never when recruiters delete their own", async () => {
+  const { deleteJobService } = await load("modules/job/services/job.service.js");
+  const { deleteInternshipService } = await load("modules/internship/services/internship.service.js");
+  const { deleteAdminJobService } = await load("modules/admin/job-management/services/job-management.service.js");
+  const { deleteAdminInternshipService } = await load("modules/admin/internship-list/services/internship-list.service.js");
+  for (const path of ["saved-internship", "internship-report", "internship-event"]) {
+    (await load(`modules/internship/models/${path}.model.js`)).default.deleteMany = async () => ({});
+  }
+
+  for (const [Model, docs, label, byRecruiter, byAdmin] of [
+    [Job, () => jobDocs, "Job", (id) => deleteJobService(id, USER_ID), deleteAdminJobService],
+    [Internship, () => internshipDocs, "Internship",
+      (id) => deleteInternshipService(id, { id: USER_ID, role: "recruiter" }), deleteAdminInternshipService],
+  ]) {
+    const post = () => ({
+      _id: "64b00000000000000000000a", recruiterId: RECRUITER_ID, title: "Dev", status: "UNDER_REVIEW",
+      companyId: { organizationName: "Acme" },
+    });
+    const reset = () => docs().splice(0, docs().length, post());
+    const update = (_id, change) => query(applySet(docs()[0], change.$set || change));
+    Model.findById = Model.findOne = () => query({ ...docs()[0] });
+    Model.findByIdAndUpdate = Model.findOneAndUpdate = update;
+
+    sent.length = 0;
+    reset();
+    await byRecruiter(post()._id);
+    await settle();
+    assert.equal(docs()[0].status, "DELETED");
+    assert.equal(sent.length, 0, `${label}: the recruiter deleted it`);
+
+    reset();
+    await byAdmin(post()._id, "Duplicate post", USER_ID);
+    await settle();
+    assert.equal(docs()[0].isDeleted, true);
+    assert.equal(sent.length, 1, `${label}: an admin deleted it`);
+    assertSafeMail(sent[0]);
+    assert.equal(sent[0].subject, `Update: Your ${label} Post Has Been Deleted`);
+    assert.ok(sent[0].text.includes(`Reason: Duplicate post\n\n${label} Information\nDesignation: Dev\n`));
+
+    mailError = new Error("SMTP down");
+    reset();
+    await byAdmin(post()._id, "Duplicate post", USER_ID);
+    await settle();
+    assert.equal(docs()[0].status, "DELETED", "a mail failure does not stop the delete");
+    mailError = null;
   }
 });
 
@@ -647,6 +726,8 @@ test("closed: one email with the application total for jobs and internships", as
   );
   sent.forEach(assertSafeMail);
   assert.match(sent[0].text, /Total applications: 17/);
+  assert.match(sent[0].html, />Total applications:<\/td>\s*<td [^>]*>17<\/td>/);
+  assert.doesNotMatch(sent[0].html, / Information<|aria-hidden/, "no title or icon");
   assert.match(sent[0].text, /reopen it with a new last date/);
 });
 

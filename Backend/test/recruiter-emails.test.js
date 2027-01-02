@@ -201,7 +201,7 @@ test("removing a post emails the recruiter the reason, for jobs and internships"
     await settle();
     assert.equal(sent.length, 1);
     assert.equal(sent[0].to, "asha@acme.test");
-    assert.equal(sent[0].subject, `Your ${label} post was removed: Dev`);
+    assert.equal(sent[0].subject, `Update: Your ${label === "job" ? "Job" : "Internship"} Post Has Been Deleted`);
     assert.match(sent[0].text, /Reason: Duplicate/);
     assert.match(sent[0].html, /Duplicate &lt;script&gt;/);
     assert.doesNotMatch(sent[0].html, /<script>/);
@@ -295,21 +295,30 @@ const assertMail = (mail, { subject, body, button }) => {
     assert.equal(mail.html.split(html).length, 2, `HTML repeats: ${html}`);
     position = found;
   };
+  const buttonLink = `href="https://portal.test/recruiter/${page}"`;
+  const hasPostDetails = /^(Job|Internship) Information$/m.test(mail.text);
   for (const part of parts) {
-    const rows = part.split("\n").map((line) => line.match(/^([A-Z][\w ]{2,24}): (.+)$/));
-    if (rows.every(Boolean)) {
-      rows.forEach(([, label, value]) => {
-        expectNext(`>${escape(label)}</`);
-        position = mail.html.indexOf(`>${escape(value)}</`, position);
-        assert.ok(position >= 0, `HTML is missing: ${value}`);
-      });
+    const [title, ...rows] = part.split("\n");
+    if (/ Information$/.test(title)) {
+      expectNext(`&nbsp; ${title}</td>`);
+      for (const row of rows) {
+        const [, label, value] = row.match(/^([^:]+): (.+)$/);
+        expectNext(`>${escape(label)}:</td>`);
+        expectNext(`>${escape(value)}</td>`);
+      }
+      if (title !== "Payment Information") expectNext(buttonLink);
+    } else if (/^(Reason|What to change|Note from our team): /.test(part)) {
+      const [, label, value] = part.match(/^([^:]+): (.+)$/);
+      expectNext(`>${label}</p>`);
+      expectNext(`>${escape(value)}</p>`);
     } else {
       expectNext(`>${escape(part)}</p>`);
     }
   }
-  expectNext(`href="https://portal.test/recruiter/${page}"`);
+  if (!hasPostDetails) expectNext(buttonLink);
+  assert.equal(mail.html.split("<a ").length, 2, "one button");
   const [closing, team] = signOff.split("\n");
-  expectNext(`>${closing}<br><strong style="color:#1769e0;">${team}</strong></p>`);
+  expectNext(`>${closing}<br><strong style="color:#0b2a6f;">${team}</strong></p>`);
   assert.doesNotMatch(mail.html, /Best regards|Hi Asha/);
 };
 
@@ -398,16 +407,16 @@ Keep choosing Hireshala!
 Warm regards,
 Team Hireshala`;
 
-const recheckBody = (post, role, comment) => `Dear Recruiter,
+const recheckBody = (post, details, comment) => `Dear Recruiter,
 
 Thank you for posting an opportunity on Hireshala.
 
 After reviewing your ${post} post, our team found that some details need improvement or clarification before it can be approved.
 
-${role}
-
 We request you to revisit your ${post} post, make the necessary changes, and resubmit it for review.
 ${comment ? `\nWhat to change: ${comment}\n` : ""}
+${details}
+
 Once resubmitted, our team will review it again and notify you about the approval status.
 
 Thank you for your cooperation.
@@ -417,13 +426,13 @@ Keep choosing Hireshala!
 Warm regards,
 Team Hireshala`;
 
-const liveBody = (post, role, note) => `Dear Recruiter,
+const liveBody = (post, details, note) => `Dear Recruiter,
 
 Great news!
 
 Your ${post} post has been successfully reviewed, approved, and is now live on Hireshala!
 
-${role}
+${details}
 
 Your opportunity is now visible to candidates, and you can start receiving applications through your recruiter dashboard.
 
@@ -436,27 +445,79 @@ ${note ? `\nNote from our team: ${note}\n` : ""}
 Warm regards,
 Team Hireshala`;
 
+const postRejectedBody = (post, details, reason) => `Dear Recruiter,
+
+Thank you for submitting your ${post} post on Hireshala.
+
+After reviewing the submitted details, we regret to inform you that your ${post} post has not been approved by the Hireshala team.
+${reason ? `\nReason: ${reason}\n` : ""}
+${details}
+
+Please note that this ${post} post has been rejected and cannot be resubmitted.
+
+If you wish to publish the opportunity, you may create and submit a new ${post} post with the updated details for review.
+
+Thank you for your understanding.
+
+Keep choosing Hireshala!
+
+Warm regards,
+Team Hireshala`;
+
+const postDeletedBody = (post, details, reason) => `Dear Recruiter,
+
+This is to inform you that your ${post} post on Hireshala has been deleted by the admin team.
+${reason ? `\nReason: ${reason}\n` : ""}
+${details}
+
+The ${post} post is no longer available on the platform, and candidates will not be able to view or apply for this opportunity.
+
+If you have any questions or need further clarification, please feel free to contact our support team.
+
+Thank you for your understanding.
+
+Keep choosing Hireshala!
+
+Warm regards,
+Team Hireshala`;
+
 const SAMPLE_JOB = {
   title: "Web Developer",
+  companyId: { organizationName: "Acme Technologies" },
   location: { city: "Pune", state: "Maharashtra", country: "India" },
   workModes: ["HYBRID", "WORK_FROM_OFFICE"],
   package: { isNotDisclosed: false, minCTC: 600000, maxCTC: 800000 },
+  employmentType: "FULL_TIME",
+  experience: "1-3 years",
+  numberOfOpenings: 4,
+  applicationEndDate: new Date("2027-01-15T18:29:59.000Z"),
 };
 const SAMPLE_INTERNSHIP = {
   title: "Design Intern",
+  companyId: { organizationName: "Acme Technologies" },
   location: "Indore, Madhya Pradesh",
   workModes: ["ONSITE", "REMOTE"],
   internshipType: "Paid",
   stipend: { min: 10000, max: 15000 },
+  internshipDuration: "3 Months",
+  numberOfOpenings: 2,
+  applicationDeadline: new Date("2027-01-15T18:29:59.999Z"),
 };
-const JOB_ROWS = `Job role: Web Developer
+const JOB_ROWS = `Job Information
+Designation: Web Developer
 Location: Pune, Maharashtra
 Work mode: Hybrid, Work from office
-Salary: ₹6,00,000 - ₹8,00,000 per year`;
-const INTERNSHIP_ROWS = `Internship role: Design Intern
+Salary: ₹6,00,000 - ₹8,00,000 per year
+Job type: Full time
+Openings: 4
+Experience: 1-3 years`;
+const INTERNSHIP_ROWS = `Internship Information
+Designation: Design Intern
 Location: Indore, Madhya Pradesh
 Work mode: On-site, Remote
-Stipend: ₹10,000 - ₹15,000 per month`;
+Stipend: ₹10,000 - ₹15,000 per month
+Duration: 3 Months
+Openings: 2`;
 
 const submit = async (opportunityType, post, title = post?.title) => {
   sent.length = 0;
@@ -468,8 +529,10 @@ const submit = async (opportunityType, post, title = post?.title) => {
   assert.equal(sent.length, 1);
   return sent[0];
 };
-const decide = async (decision, opportunityType, title, reason) => {
+const decide = async (decision, opportunityType, title, reason, post = null) => {
   sent.length = 0;
+  const Model = opportunityType === "JOB" ? Job : Internship;
+  Model.findById = () => query(post);
   await emails.sendRecruiterPostDecisionEmail({
     recruiterId: RECRUITER_ID, opportunityType, opportunityId: "p1", title, decision, reason, previousStatus: "UNDER_REVIEW",
   });
@@ -496,7 +559,7 @@ test("approved wording: welcome, under review and account approved", async () =>
 });
 
 const withButton = (body, button) => ({ body, button });
-const BOX = 'background:#f3f7ff';
+const BOX = 'background-color:#f5f8fe; border-left:4px solid #1769e0; border-radius:12px;';
 
 test("approved wording: account rejected, with and without a reason", async () => {
   for (const reason of ["GST number is wrong", "", "   "]) {
@@ -523,55 +586,69 @@ test("approved wording: post submitted, for a job and an internship", async () =
   });
 });
 
-test("approved wording: post needs changes and post approved, with and without a comment", async () => {
-  for (const [type, post, Post] of [["JOB", "job", "Job"], ["INTERNSHIP", "internship", "Internship"]]) {
-    const role = `${Post} role: Dev`;
-    const button = ["View your posts", `${post}s`];
-    for (const comment of ["Please add the salary", ""]) {
-      const recheck = await decide("recheck", type, "Dev", comment);
-      assertMail(recheck, {
-        subject: `Action Required: Please Review and Resubmit Your ${Post} Post`,
-        ...withButton(recheckBody(post, role, comment), button),
-      });
-      assert.equal(recheck.html.includes(BOX), Boolean(comment));
-
-      const live = await decide("approved", type, "Dev", comment);
-      assertMail(live, {
-        subject: `Your ${Post} Post Is Approved and Live on Hireshala!`,
-        ...withButton(liveBody(post, role, comment), button),
-      });
-      assert.equal(live.html.includes(BOX), Boolean(comment));
+test("approved wording: every admin decision, with and without a message", async () => {
+  const decisions = [
+    ["recheck", recheckBody, (Post) => `Action Required: Please Review and Resubmit Your ${Post} Post`],
+    ["approved", liveBody, (Post) => `Your ${Post} Post Is Approved and Live on Hireshala!`],
+    ["rejected", postRejectedBody, (Post) => `Update: Your ${Post} Post Has Been Rejected`],
+    ["deleted", postDeletedBody, (Post) => `Update: Your ${Post} Post Has Been Deleted`],
+  ];
+  for (const [type, label, Post, sample, rows] of [
+    ["JOB", "job", "Job", SAMPLE_JOB, JOB_ROWS],
+    ["INTERNSHIP", "internship", "Internship", SAMPLE_INTERNSHIP, INTERNSHIP_ROWS],
+  ]) {
+    for (const [decision, body, subject] of decisions) {
+      for (const message of ["Please add the salary", "", "  "]) {
+        const shown = message.trim();
+        const mail = await decide(decision, type, sample.title, message, sample);
+        assertMail(mail, {
+          subject: subject(Post),
+          ...withButton(body(label, rows, shown), ["View your posts", `${label}s`]),
+        });
+        assert.equal(mail.html.includes(BOX), Boolean(shown), `${decision} box`);
+      }
     }
   }
 });
 
-test("the admin's message sits right after its paragraph, and stays last in other emails", async () => {
-  const assertOrder = (mail, parts) => {
-    for (const body of [mail.text, mail.html.slice(mail.html.indexOf("</h1>"))]) {
-      const positions = parts.map((part) => body.indexOf(part));
-      assert.ok(positions.every((at) => at >= 0), `missing part: ${positions}`);
-      assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
-    }
+test("a soft-deleted post is still read for the deleted email, by its id only", async () => {
+  sent.length = 0;
+  const lookups = [];
+  Job.findById = (...args) => {
+    lookups.push(args);
+    return query({ ...SAMPLE_JOB, status: "DELETED", isDeleted: true });
   };
+  await emails.sendRecruiterPostDecisionEmail({
+    recruiterId: RECRUITER_ID, opportunityType: "JOB", opportunityId: "p1", title: "Web Developer",
+    decision: "deleted", previousStatus: "PUBLISHED",
+  });
+  assert.deepEqual(lookups, [["p1"]]);
+  assert.ok(sent[0].text.includes(JOB_ROWS));
+});
 
-  await emails.sendRecruiterAccountStatusEmail({ recruiterId: RECRUITER_ID, status: "rejected", reason: "ADMIN-MESSAGE" });
-  assertOrder(sent[0], ["provided during registration.", "ADMIN-MESSAGE", "We request you to review"]);
-
-  for (const type of ["JOB", "INTERNSHIP"]) {
-    assertOrder(await decide("recheck", type, "Dev", "ADMIN-MESSAGE"), [
-      "our team found", " role", "resubmit it for review.", "ADMIN-MESSAGE", "Once resubmitted",
-    ]);
-    assertOrder(await decide("approved", type, "Dev", "ADMIN-MESSAGE"), [
-      "Thank you for choosing Hireshala!", "ADMIN-MESSAGE", "View your posts",
-    ]);
-    assertOrder(await decide("rejected", type, "Dev", "ADMIN-MESSAGE"), [
-      "was not approved by our team.", "ADMIN-MESSAGE", "View your posts",
-    ]);
+test("the post lookup loads every field the table shows and nothing it dropped", async () => {
+  for (const [type, Model] of [["JOB", Job], ["INTERNSHIP", Internship]]) {
+    const calls = {};
+    const chain = {
+      select: (fields) => { calls.fields = fields.split(" "); return chain; },
+      lean: async () => null,
+    };
+    Model.findById = () => chain;
+    await emails.sendRecruiterPostSubmittedEmail({
+      recruiterId: RECRUITER_ID, opportunityType: type, opportunityId: "p1", title: "Dev", status: "UNDER_REVIEW",
+    });
+    const sample = type === "JOB" ? SAMPLE_JOB : SAMPLE_INTERNSHIP;
+    const notShown = ["title", "companyId", "applicationEndDate", "applicationDeadline"];
+    for (const field of [...Object.keys(sample).filter((key) => !notShown.includes(key)), "workMode"]) {
+      assert.ok(calls.fields.includes(field), `${type} loads ${field}`);
+      assert.ok(Model.schema.path(field) || Model.schema.nested[field], `${type} has ${field}`);
+    }
+    for (const field of notShown) assert.ok(!calls.fields.includes(field), `${type} does not load ${field}`);
   }
 });
 
 const rowOf = (mail, label) => mail.text.match(new RegExp(`^${label}: (.*)$`, "m"))?.[1];
-const assertNoJunk = (mail) => assert.doesNotMatch(mail.html + mail.text, /undefined|null|NaN/);
+const assertNoJunk = (mail) => assert.doesNotMatch(mail.html + mail.text, /undefined|null|NaN|Job role|Internship role|Company:|Last date/);
 
 test("post details: every salary case", async () => {
   const cases = [
@@ -624,6 +701,28 @@ test("post details: every work mode case", async () => {
   }
 });
 
+test("post details: job type and openings", async () => {
+  const cases = [
+    ["Job type", { employmentType: "PART_TIME" }, "Part time"],
+    ["Job type", { employmentType: "CONTRACT" }, "Contract"],
+    ["Openings", { numberOfOpenings: 1 }, "1"],
+    ["Openings", { numberOfOpenings: 0 }, undefined],
+  ];
+  for (const [label, fields, expected] of cases) {
+    const mail = await submit("JOB", { ...SAMPLE_JOB, ...fields });
+    assert.equal(rowOf(mail, label), expected);
+    assertNoJunk(mail);
+  }
+});
+
+test("post details: a post with nothing filled in shows no empty rows", async () => {
+  const job = await submit("JOB", { title: "Dev", companyId: null, experience: " ", employmentType: undefined });
+  assert.match(job.text, /\n\nJob Information\nDesignation: Dev\nSalary: Not disclosed\n\n/);
+  const internship = await submit("INTERNSHIP", { title: "Dev", internshipDuration: "null", experience: "2 years" });
+  assert.match(internship.text, /\n\nInternship Information\nDesignation: Dev\n\n/);
+  for (const mail of [job, internship]) assertNoJunk(mail);
+});
+
 test("post details: an empty or partly filled location", async () => {
   for (const [location, expected] of [
     [{ city: "Pune" }, "Pune"],
@@ -643,14 +742,17 @@ test("post details: an empty or partly filled location", async () => {
 test("post details: a failed or empty post lookup still sends the email with the title", async () => {
   const titleOnly = {
     subject: "Your Job Post Has Been Submitted Successfully!",
-    ...withButton(submittedBody("job", "Job role: Dev"), ["View your posts", "jobs"]),
+    ...withButton(submittedBody("job", "Job Information\nDesignation: Dev"), ["View your posts", "jobs"]),
   };
   assertMail(await submit("JOB", null, "Dev"), titleOnly);
 
   sent.length = 0;
   for (const findById of [
     () => { throw new Error("db down"); },
-    () => ({ select: () => ({ lean: async () => { throw new Error("db down"); } }) }),
+    () => {
+      const chain = { select: () => chain, populate: () => chain, lean: async () => { throw new Error("db down"); } };
+      return chain;
+    },
   ]) {
     sent.length = 0;
     Job.findById = findById;
@@ -658,38 +760,71 @@ test("post details: a failed or empty post lookup still sends the email with the
       recruiterId: RECRUITER_ID, opportunityType: "JOB", opportunityId: "p1", title: "Dev", status: "UNDER_REVIEW",
     }), true);
     assertMail(sent[0], titleOnly);
+
+    for (const decision of ["recheck", "approved", "rejected", "deleted"]) {
+      sent.length = 0;
+      assert.equal(await emails.sendRecruiterPostDecisionEmail({
+        recruiterId: RECRUITER_ID, opportunityType: "JOB", opportunityId: "p1", title: "Dev", decision,
+      }), true);
+      assert.match(sent[0].text, /\n\nJob Information\nDesignation: Dev\n\n/);
+    }
   }
 });
 
-test("special characters in a title or location are escaped in the approved emails", async () => {
+test("special characters in a title, location, experience or reason are escaped", async () => {
   const title = `Dev <script>alert("x")</script> & 'Ops'`;
-  const mails = [
-    await submit("JOB", { ...SAMPLE_JOB, title, location: { city: "<img src=x>" } }),
-    await decide("recheck", "JOB", title, "<script>y</script>"),
-    await decide("approved", "INTERNSHIP", title),
-  ];
+  const post = { ...SAMPLE_JOB, title, experience: "A&B <b>years</b>", location: { city: "<img src=x>" } };
+  const mails = [await submit("JOB", post)];
+  for (const decision of ["recheck", "approved", "rejected", "deleted"]) {
+    mails.push(await decide(decision, "JOB", title, "<script>y</script>", post));
+    assert.ok(mails.at(-1).html.includes("&lt;script&gt;y&lt;/script&gt;"));
+  }
   for (const mail of mails) {
     assert.ok(mail.html.includes("Dev &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;Ops&#39;"));
-    assert.doesNotMatch(mail.html, /<script|<img/);
+    assert.ok(mail.html.includes("A&amp;B &lt;b&gt;years&lt;/b&gt;"));
+    assert.doesNotMatch(mail.html, /<script|<img src=x|<b>/);
   }
 });
 
-test("emails outside the approved seven keep their greeting and sign-off", async () => {
-  const mails = [await decide("rejected", "JOB", "Dev", "Spam"), await decide("deleted", "JOB", "Dev")];
-  sent.length = 0;
+test("emails outside the approved nine keep their greeting and sign-off", async () => {
   await emails.sendRecruiterAccountStatusEmail({ recruiterId: RECRUITER_ID, status: "on_hold" });
   await emails.sendRecruiterPasswordChangedEmail({ userId: USER_ID });
   await emails.sendRecruiterPostSubmittedEmail({
     recruiterId: RECRUITER_ID, opportunityType: "JOB", opportunityId: "p1", title: "Dev", status: "PUBLISHED",
   });
-  mails.push(...sent);
-  assert.equal(mails.length, 5);
-  for (const mail of mails) {
+  assert.equal(sent.length, 3);
+  for (const mail of sent) {
     assert.match(mail.text, /^Hi Asha Rao,\n\n/);
     assert.match(mail.text, /\n\nBest regards,\nTeam HireShala$/);
     assert.match(mail.html, />Hi Asha Rao,</);
     assert.match(mail.html, /Best regards,<br><strong[^>]*>Team HireShala<\/strong>/);
     assert.doesNotMatch(mail.html + mail.text, /Dear Recruiter|Warm regards/);
   }
-  assert.equal(mails[0].subject, "Your job post was not approved: Dev");
+  assert.equal(sent[2].subject, "Your job post is live: Dev");
+});
+
+test("layout: one shared look, safe for email apps, with the public logo and its name as text", async () => {
+  await emails.sendRecruiterWelcomeEmail({ userId: USER_ID });
+  const mails = [sent[0], await submit("JOB", SAMPLE_JOB), await decide("rejected", "INTERNSHIP", "Dev", "Spam")];
+  for (const { html } of mails) {
+    assert.ok(html.includes('<img src="https://hireshala.com/favicon.png" width="40" height="40" alt=""'));
+    assert.ok(html.includes('>Hire<span style="color:#1769e0;">shala</span></td>'));
+    assert.match(html, /max-width:600px; background-color:#ffffff; border-radius:16px;/);
+    assert.doesNotMatch(html, /Connecting Talent|<style|<link|<script|<svg|flex|grid|background-image|@import|class=/i);
+  }
+});
+
+test("a mail without post data has no post details title, and its button comes after the last paragraph", async () => {
+  await emails.sendRecruiterWelcomeEmail({ userId: USER_ID });
+  await emails.sendRecruiterAccountStatusEmail({ recruiterId: RECRUITER_ID, status: "rejected", reason: "GST" });
+  await emails.sendRecruiterPasswordChangedEmail({ userId: USER_ID });
+  await emails.sendRecruiterPostSubmittedEmail({
+    recruiterId: RECRUITER_ID, opportunityType: "JOB", opportunityId: "p1", title: "Dev", status: "PUBLISHED",
+  });
+  assert.equal(sent.length, 4);
+  for (const { html, text } of sent) {
+    assert.doesNotMatch(html + text, /Information<|Information\n|Designation|\u{1F4BC}/u);
+    assert.equal(html.split("<a ").length, 2);
+    assert.match(html.slice(html.indexOf("<a ")), /^[^]*?<\/table>\s*<p style="margin:24px 0 0;/);
+  }
 });

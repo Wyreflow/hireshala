@@ -1,22 +1,47 @@
 import { escapeHtml, safeEmailUrl } from "../../utils/html.util.js";
 
+// A fixed public address: an image on localhost cannot load in an inbox.
+const LOGO_URL = "https://hireshala.com/favicon.png";
+
+// Email apps support little CSS, so this layout uses only tables and inline styles.
+const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
+
 const paragraph = (value) =>
-  `<p style="margin:0 0 14px; color:#475569; font-size:14px; line-height:1.8;">${escapeHtml(value)}</p>`;
+  `<p style="margin:0 0 16px; color:#475569; font-size:15px; line-height:24px;">${escapeHtml(value)}</p>`;
 
 const reasonBox = (label, value) => `
-              <div style="margin:0 0 20px; padding:14px 16px; background:#f3f7ff; border:1px solid #dce8ff; border-radius:10px;">
-                <p style="margin:0 0 4px; color:#475569; font-size:12px; font-weight:600;">${escapeHtml(label)}</p>
-                <p style="margin:0; color:#172554; font-size:14px; line-height:1.7; white-space:pre-line;">${escapeHtml(value)}</p>
-              </div>`;
+              <table ${TABLE} width="100%" style="margin:0 0 16px; background-color:#f5f8fe; border-left:4px solid #1769e0; border-radius:12px;">
+                <tr>
+                  <td style="padding:16px;">
+                    <p style="margin:0 0 4px; color:#64748b; font-size:13px; line-height:20px; font-weight:600;">${escapeHtml(label)}</p>
+                    <p style="margin:0; color:#0f172a; font-size:15px; line-height:24px; white-space:pre-line; word-break:break-word;">${escapeHtml(value)}</p>
+                  </td>
+                </tr>
+              </table>`;
 
-const detailsTable = (details) => `
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin:0 0 20px; border:1px solid #dce8ff; border-radius:10px;">
-                ${details
-                  .map(
-                    ({ label, value }) =>
-                      `<tr><td style="padding:10px 16px; color:#475569; font-size:13px;">${escapeHtml(label)}</td><td align="right" style="padding:10px 16px; color:#172554; font-size:14px; font-weight:600;">${escapeHtml(value)}</td></tr>`,
-                  )
-                  .join("\n                ")}
+const detailsTitle = ({ title, icon }) => `
+                <tr>
+                  <td colspan="2" style="padding:0 0 10px; color:#0f172a; font-size:18px; line-height:26px; font-weight:700;"><span aria-hidden="true" style="font-size:20px;">${escapeHtml(icon)}</span>&nbsp; ${escapeHtml(title)}</td>
+                </tr>`;
+
+const detailsRow = ({ label, value }) => `
+                <tr>
+                  <td width="38%" valign="top" style="padding:7px 12px 7px 0; color:#64748b; font-size:15px; line-height:22px; word-break:break-word;">${escapeHtml(label)}:</td>
+                  <td valign="top" style="padding:7px 0; color:#0f172a; font-size:15px; line-height:22px; font-weight:600; word-break:break-word;">${escapeHtml(value)}</td>
+                </tr>`;
+
+const detailsTable = (group, index) => `
+              <table ${TABLE} width="100%" style="margin:${index ? 20 : 8}px 0 0;">${group.title ? detailsTitle(group) : ""}${group.rows.map(detailsRow).join("")}
+              </table>`;
+
+const detailsText = ({ title, rows }) =>
+  [...(title ? [title] : []), ...rows.map(({ label, value }) => `${label}: ${value}`)].join("\n");
+
+const buttonHtml = (text, url) => `
+              <table ${TABLE} style="margin:20px 0 28px;">
+                <tr>
+                  <td align="center" bgcolor="#1769e0" style="border-radius:26px;"><a href="${escapeHtml(url)}" style="display:inline-block; padding:14px 36px; color:#ffffff; font-size:15px; line-height:22px; font-weight:700; text-decoration:none; border-radius:26px;">${escapeHtml(text)}</a></td>
+                </tr>
               </table>`;
 
 /**
@@ -31,8 +56,9 @@ export const recruiterUpdateTemplate = ({
   // The last line is the team name, shown in bold.
   signOff = ["Best regards,", "Team HireShala"],
   paragraphs = [],
+  // Groups of rows: [{ title, icon, rows: [{ label, value }] }]. Title and icon are optional.
   details = [],
-  // How many paragraphs come before the details table. All of them by default.
+  // How many paragraphs come before the details. All of them by default.
   detailsAfter = paragraphs.length,
   reasonLabel = "Reason",
   reason = "",
@@ -40,24 +66,23 @@ export const recruiterUpdateTemplate = ({
   reasonAfter = paragraphs.length,
   buttonText = "",
   buttonUrl = "",
+  // In HTML, puts the button right after the details instead of before the sign-off.
+  buttonAfterDetails = false,
 }) => {
-  // Paragraphs with the details table and reason box placed between them.
+  // Paragraphs with the reason box and details placed between them, box first.
   const arrange = (texts, detailsBlock, reasonBlock) =>
     [...texts, null].flatMap((text, index) => [
-      ...(details.length && index === detailsAfter ? [detailsBlock()] : []),
       ...(reason && index === reasonAfter ? [reasonBlock()] : []),
+      ...(details.length && index === detailsAfter ? [detailsBlock()] : []),
       ...(text === null ? [] : [text]),
     ]);
   const signOffHtml = [
     ...signOff.slice(0, -1).map(escapeHtml),
-    `<strong style="color:#1769e0;">${escapeHtml(signOff.at(-1))}</strong>`,
+    `<strong style="color:#0b2a6f;">${escapeHtml(signOff.at(-1))}</strong>`,
   ].join("<br>");
   const url = buttonText ? safeEmailUrl(buttonUrl, "") : "";
-
-  const button = url
-    ? `
-              <p style="margin:24px 0 0;"><a href="${escapeHtml(url)}" style="display:inline-block; padding:12px 24px; background:#1769e0; color:#ffffff; border-radius:8px; font-size:14px; font-weight:700; text-decoration:none;">${escapeHtml(buttonText)}</a></p>`
-    : "";
+  const button = url ? buttonHtml(buttonText, url) : "";
+  const isButtonInside = buttonAfterDetails && details.length > 0;
 
   return {
     subject,
@@ -68,33 +93,41 @@ export const recruiterUpdateTemplate = ({
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(subject)}</title>
 </head>
-<body style="margin:0; padding:0; background-color:#f3f6fb; font-family:Arial, Helvetica, sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background:#f3f6fb; padding:40px 15px;">
+<body style="margin:0; padding:0; background-color:#eef3fb; font-family:Arial, Helvetica, sans-serif;">
+  <table ${TABLE} width="100%" style="background-color:#eef3fb;">
     <tr>
-      <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="max-width:560px; background:#ffffff; border-radius:12px; overflow:hidden;">
+      <td align="center" style="padding:28px 12px;">
+        <table ${TABLE} width="100%" style="max-width:600px; background-color:#ffffff; border-radius:16px;">
           <tr>
-            <td align="center" style="padding:30px 25px 24px; border-bottom:3px solid #1769e0;">
-              <p style="margin:0; color:#1769e0; font-size:28px; font-weight:700;">HireShala</p>
-              <p style="margin:7px 0 0; color:#64748b; font-size:12px;">Connecting Talent with Opportunities</p>
+            <td style="padding:20px 20px 0;">
+              <table ${TABLE} width="100%" style="background-color:#f5f8fe; border-radius:12px;">
+                <tr>
+                  <td align="center" style="padding:12px;">
+                    <table ${TABLE}>
+                      <tr>
+                        <td style="padding-right:10px;"><img src="${LOGO_URL}" width="40" height="40" alt="" style="display:block; border:0;"></td>
+                        <td style="color:#0b2a6f; font-size:22px; line-height:28px; font-weight:700;">Hire<span style="color:#1769e0;">shala</span></td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:32px 36px 30px;">
-              <h1 style="margin:0 0 20px; color:#172554; font-size:22px; line-height:1.4;">${escapeHtml(heading)}</h1>
+            <td style="padding:28px 28px 32px;">
+              <h1 style="margin:0 0 20px; color:#0f172a; font-size:22px; line-height:30px;">${escapeHtml(heading)}</h1>
               ${paragraph(greeting)}
               ${arrange(
                 paragraphs.map(paragraph),
-                () => detailsTable(details),
+                () => details.map(detailsTable).join("") + (isButtonInside ? button : ""),
                 () => reasonBox(reasonLabel, reason),
-              ).join("\n              ")}${button}
-              <p style="margin:25px 0 0; color:#475569; font-size:14px; line-height:1.7;">${signOffHtml}</p>
+              ).join("\n              ")}${isButtonInside ? "" : button}
+              <p style="margin:24px 0 0; color:#475569; font-size:15px; line-height:24px;">${signOffHtml}</p>
             </td>
           </tr>
           <tr>
-            <td align="center" style="padding:22px 25px; background:#f8fafc; border-top:1px solid #edf0f5;">
-              <p style="margin:0; color:#64748b; font-size:11px;">This is an automated email about your HireShala recruiter account.</p>
-            </td>
+            <td align="center" style="padding:18px 28px; border-top:1px solid #e6edf8; color:#64748b; font-size:12px; line-height:18px;">This is an automated email about your HireShala recruiter account.</td>
           </tr>
         </table>
       </td>
@@ -106,7 +139,7 @@ export const recruiterUpdateTemplate = ({
       greeting,
       ...arrange(
         paragraphs,
-        () => details.map(({ label, value }) => `${label}: ${value}`).join("\n"),
+        () => details.map(detailsText).join("\n\n"),
         () => `${reasonLabel}: ${reason}`,
       ),
       ...(url ? [`${buttonText}: ${url}`] : []),
