@@ -205,7 +205,7 @@ describe("PersonalInfo address pincode matching", () => {
 
     await waitFor(() => {
       expect(mockLookupPincode).toHaveBeenCalledWith("201301");
-      expect(screen.getByDisplayValue("Noida")).toBeInTheDocument();
+      expect(screen.getByText("Noida")).toBeInTheDocument();
       expect(screen.getByText("Uttar Pradesh")).toBeInTheDocument();
     });
   });
@@ -260,20 +260,32 @@ describe("PersonalInfo address pincode matching", () => {
   });
 
   it("re-validates Pin Code when City or State changes, blocks Permanent Pin mismatch on submit, and handles API 400 error rejections", async () => {
-    render(
+    const { container } = render(
       <MemoryRouter>
         <PersonalInfo />
       </MemoryRouter>
     );
 
-    const currentCity = await screen.findByDisplayValue("Mumbai");
+    await screen.findByText("Mumbai");
+    const currentCityTrigger = container.querySelector('button[name="currentCity"]');
     const permanentPin = screen.getByDisplayValue("560001");
-    const permanentStateTrigger = screen.getByText("Karnataka").closest("button");
+    const permanentStateTrigger = container.querySelector('button[name="permanentState"]');
 
-    // Editing City triggers immediate re-verification against currentPin (400001 -> Mumbai)
-    fireEvent.change(currentCity, { target: { name: "currentCity", value: "Pune" } });
+    // Selecting a different City triggers immediate re-verification against currentPin (400001 -> Mumbai)
+    fireEvent.click(currentCityTrigger);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent.includes("Pune")
+      )
+    );
     expect(await screen.findByText("Pin Code does not match the entered City")).toBeInTheDocument();
-    fireEvent.change(currentCity, { target: { name: "currentCity", value: "Mumbai" } });
+
+    fireEvent.click(currentCityTrigger);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent.includes("Mumbai")
+      )
+    );
     await waitFor(() => {
       expect(screen.queryByText("Pin Code does not match the entered City")).toBeNull();
     });
@@ -286,7 +298,7 @@ describe("PersonalInfo address pincode matching", () => {
       expect(mockUpdatePersonal).not.toHaveBeenCalled();
     });
 
-    // Editing permanentState re-triggers verification when PIN is 6 digits
+    // Editing permanentState clears permanentCity and re-triggers verification when PIN is 6 digits
     fireEvent.click(permanentStateTrigger);
     fireEvent.click(
       Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
@@ -294,10 +306,18 @@ describe("PersonalInfo address pincode matching", () => {
       )
     );
     expect(await screen.findByText("Pin Code does not match the selected State")).toBeInTheDocument();
+
     fireEvent.click(permanentStateTrigger);
     fireEvent.click(
       Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
         el.textContent.includes("Karnataka")
+      )
+    );
+    const permanentCityTrigger = container.querySelector('button[name="permanentCity"]');
+    fireEvent.click(permanentCityTrigger);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent.includes("Bengaluru")
       )
     );
     fireEvent.change(permanentPin, { target: { name: "permanentPin", value: "560001" } });
@@ -348,7 +368,7 @@ describe("PersonalInfo address pincode matching", () => {
     fireEvent.change(currentPin, { target: { name: "currentPin", value: "201301" } });
 
     await waitFor(() => {
-      expect(screen.getAllByDisplayValue("Noida")).toHaveLength(2);
+      expect(screen.getAllByText("Noida")).toHaveLength(2);
     });
   });
 
@@ -486,5 +506,115 @@ describe("PersonalInfo address pincode matching", () => {
     expect(submitted.permanentAddress.pincode).toBe("462021");
     expect(typeof submitted.permanentAddress.pincode).toBe("string");
     expect(screen.queryByText("Enter a valid Indian Pin Code")).toBeNull();
+  });
+
+  it("disables City before State selection, filters City by State, clears City on State change, retains PIN without repopulating old City, and submits valid payload", async () => {
+    mockGetProfile.mockResolvedValue({
+      success: true,
+      data: {
+        firstName: "Asha",
+        lastName: "Rao",
+        email: "asha@example.com",
+        personal: {
+          ...basePersonal,
+          currentAddress: { state: "", city: "", pincode: "", addressLine1: "12 MG Road" },
+          permanentAddress: { state: "", city: "", pincode: "", addressLine1: "45 Brigade Road", sameAsCurrent: false },
+        },
+      },
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <PersonalInfo />
+      </MemoryRouter>
+    );
+
+    const currentStateTrigger = await waitFor(() => {
+      const btn = container.querySelector('button[name="currentState"]');
+      expect(btn).toBeInTheDocument();
+      return btn;
+    });
+    const currentCityTrigger = container.querySelector('button[name="currentCity"]');
+    const currentPinInput = container.querySelector('input[name="currentPin"]');
+
+    // City is disabled before State is selected
+    expect(currentCityTrigger).toBeDisabled();
+
+    // Select Maharashtra -> City enables and lists Maharashtra cities (Mumbai, Pune), not Bengaluru
+    fireEvent.click(currentStateTrigger);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent.trim() === "Maharashtra"
+      )
+    );
+    expect(currentCityTrigger).toBeEnabled();
+    fireEvent.click(currentCityTrigger);
+    const mhOptions = Array.from(document.querySelectorAll('[role="option"]')).map((el) => el.textContent);
+    expect(mhOptions).toContain("Mumbai");
+    expect(mhOptions).toContain("Pune");
+    expect(mhOptions).not.toContain("Bengaluru");
+
+    fireEvent.click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent.trim() === "Mumbai"
+      )
+    );
+    expect(currentCityTrigger).toHaveTextContent("Mumbai");
+
+    // Enter matching PIN 400001
+    fireEvent.change(currentPinInput, { target: { name: "currentPin", value: "400001" } });
+    await waitFor(() => expect(mockLookupPincode).toHaveBeenCalledWith("400001"));
+
+    // Enable Same as Current Address -> mirrors Maharashtra, Mumbai, 400001
+    const sameCheckbox = screen.getByLabelText("Same as Current Address");
+    fireEvent.click(sameCheckbox);
+    const permanentCityTrigger = container.querySelector('button[name="permanentCity"]');
+    expect(permanentCityTrigger).toBeDisabled();
+    expect(permanentCityTrigger).toHaveTextContent("Mumbai");
+
+    // Change Current State to Karnataka while 400001 is still in PIN:
+    // 1. Both currentCity and mirrored permanentCity are cleared
+    // 2. PIN 400001 is retained (not cleared), and old PIN lookup does NOT repopulate Mumbai
+    fireEvent.click(currentStateTrigger);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent.trim() === "Karnataka"
+      )
+    );
+    expect(currentPinInput).toHaveValue("400001");
+    expect(currentCityTrigger).toHaveTextContent("Select City");
+    expect(permanentCityTrigger).toHaveTextContent("Select City");
+    expect(await screen.findAllByText("Pin Code does not match the selected State")).toHaveLength(2);
+
+    // User can still freely select a Karnataka City without deleting PIN first
+    fireEvent.click(currentCityTrigger);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('[role="option"]')).find((el) =>
+        el.textContent.trim() === "Bengaluru"
+      )
+    );
+    expect(currentCityTrigger).toHaveTextContent("Bengaluru");
+
+    // Update PIN to 560001 and submit -> succeeds with clean string values
+    fireEvent.change(currentPinInput, { target: { name: "currentPin", value: "560001" } });
+    await waitFor(() => {
+      expect(screen.queryByText("Pin Code does not match the selected State")).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Save & Continue/i }));
+    await waitFor(() => {
+      expect(mockUpdatePersonal).toHaveBeenCalledTimes(1);
+    });
+    expect(mockUpdatePersonal.mock.calls[0][0].currentAddress).toMatchObject({
+      state: "Karnataka",
+      city: "Bengaluru",
+      pincode: "560001",
+    });
+    expect(mockUpdatePersonal.mock.calls[0][0].permanentAddress).toMatchObject({
+      state: "Karnataka",
+      city: "Bengaluru",
+      pincode: "560001",
+      sameAsCurrent: true,
+    });
   });
 });
