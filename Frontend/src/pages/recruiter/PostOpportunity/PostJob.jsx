@@ -816,7 +816,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                       type="text"
                       placeholder="e.g. 1-2 Years, Fresher, 3+ Years"
                       value={formData.experienceLevel}
-                      maxLength={50}
+                      maxLength={100}
                       onChange={(e) => handleInputChange("experienceLevel", e.target.value)}
                       className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
                     />

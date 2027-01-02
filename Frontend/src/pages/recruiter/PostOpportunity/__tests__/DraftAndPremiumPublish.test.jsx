@@ -200,7 +200,7 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
       location: { city: "Pune", state: "MH", country: "India" },
       workMode: "REMOTE",
       numberOfOpenings: 3,
-      experience: "2-4 Years",
+      experience: "Senior-level experience across product teams and complex technical projects",
       department: "Engineering",
     };
 
@@ -217,6 +217,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("About the Role").value).toBe("<p>Lead frontend architecture</p>");
     });
+    expect(screen.getByLabelText("Experience Level")).toHaveAttribute("maxLength", "100");
+    expect(screen.getByLabelText("Experience Level")).toHaveValue(
+      "Senior-level experience across product teams and complex technical projects"
+    );
     expect(screen.getByLabelText("Roles and Responsibility").value).toBe("<ul><li>Build React apps</li></ul>");
     expect(screen.getByText("TypeScript")).toBeInTheDocument();
     expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("3+ years React experience");
@@ -228,11 +232,17 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText("Additional Information"), {
       target: { value: "Updated interview guidance" },
     });
+    fireEvent.change(screen.getByLabelText("Experience Level"), {
+      target: { value: "Advanced experience across multiple products and large cross-functional engineering teams" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
 
     await waitFor(() => expect(h.updateJob).toHaveBeenCalledTimes(1));
     expect(h.updateJob.mock.calls[0][0]).toBe("65f000000000000000000070");
     expect(h.updateJob.mock.calls[0][1].additionalInfo).toBe("Updated interview guidance");
+    expect(h.updateJob.mock.calls[0][1].experience).toBe(
+      "Advanced experience across multiple products and large cross-functional engineering teams"
+    );
     expect(h.updateJob.mock.calls[0][1].status).toBe("DRAFT");
   });
 
@@ -300,7 +310,7 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
       additionalPerks: "Design software license",
       additionalInfo: "Portfolio link required",
       workMode: "REMOTE",
-      internshipDuration: "3 Months",
+      internshipDuration: "A customized duration covering an extended academic year and seasonal project schedule",
       internshipType: "Paid",
       stipend: { min: 15000, max: 20000 },
     };
@@ -320,6 +330,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("About the Internship").value).toBe("<p>Design user flows</p>");
     });
+    expect(screen.getByLabelText(/Specify Duration/)).toHaveAttribute("maxLength", "100");
+    expect(screen.getByLabelText(/Specify Duration/)).toHaveValue(
+      "A customized duration covering an extended academic year and seasonal project schedule"
+    );
     expect(screen.getByLabelText("Roles & Responsibilities").value).toBe(
       "<ul><li>Create Figma prototypes</li></ul>"
     );
@@ -339,12 +353,18 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText("Additional Information"), {
       target: { value: "Updated portfolio instructions" },
     });
+    fireEvent.change(screen.getByLabelText(/Specify Duration/), {
+      target: { value: "Custom duration spanning a full academic year and multiple seasonal project rotations" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
 
     await waitFor(() => expect(h.updateInternship).toHaveBeenCalledTimes(1));
     expect(h.createInternship).toHaveBeenCalledTimes(1);
     expect(h.updateInternship.mock.calls[0][0]).toBe("65f000000000000000000088");
     expect(h.updateInternship.mock.calls[0][1].additionalInfo).toBe("Updated portfolio instructions");
+    expect(h.updateInternship.mock.calls[0][1].internshipDuration).toBe(
+      "Custom duration spanning a full academic year and multiple seasonal project rotations"
+    );
     expect(h.updateInternship.mock.calls[0][1].status).toBe("DRAFT");
   });
 
