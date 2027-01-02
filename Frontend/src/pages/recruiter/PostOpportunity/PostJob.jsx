@@ -498,10 +498,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
             ? `${formData.deadline}T23:59:59`
             : formData.deadline
         ).toISOString()
-      : isDraft
+      : isDraft || isManagedHiring
       ? null
       : new Date(
-          Date.now() + (!isManagedHiring && postingPlan === "free" ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+          Date.now() + (postingPlan === "free" ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
         ).toISOString();
 
     return payload;

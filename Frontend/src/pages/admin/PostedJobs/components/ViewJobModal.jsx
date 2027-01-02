@@ -56,7 +56,7 @@ export default function ViewJobModal({
   const mode = job.mode ? (job.mode.charAt(0).toUpperCase() + job.mode.slice(1)) : 'Remote';
   const packageVal = job.package || job.salary || '12 LPA';
   const openings = job.openings ?? job.numberOfOpenings ?? 0;
-  const applicationEndDate = job.deadline || job.applicationEndDate || '15 Nov 2026';
+  const applicationEndDate = job.deadline || job.applicationEndDate || '';
   const postType = job.postType || 'Paid';
   const mobile = job.recruiter?.phone || job.mobile || '+91 98765 43210';
   const email = job.recruiter?.email || job.email || 'recruiter@company.example';
@@ -98,7 +98,7 @@ export default function ViewJobModal({
     { label: 'Package', value: packageVal },
     { label: 'Number of Openings', value: openings },
     { label: 'Date Posted', value: postedDate },
-    { label: 'Application End Date', value: applicationEndDate },
+    ...(applicationEndDate ? [{ label: 'Application End Date', value: applicationEndDate }] : []),
   ];
 
   return (

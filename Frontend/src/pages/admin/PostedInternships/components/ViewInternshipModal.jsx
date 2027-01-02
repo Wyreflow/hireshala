@@ -41,7 +41,7 @@ export default function ViewInternshipModal({
   const mode = internship.mode || 'Remote';
   const stipend = internship.stipend || '₹8,000 / month';
   const openings = internship.openings ?? 3;
-  const applicationEndDate = internship.applicationEndDate || '15 Nov 2026';
+  const applicationEndDate = internship.applicationEndDate || '';
   const postType = internship.postType || 'Free';
   const status = internship.status || 'Under Review';
   const mobile = internship.mobile || '9876543210';
@@ -86,7 +86,7 @@ export default function ViewInternshipModal({
     { label: 'Stipend', value: stipend },
     { label: 'Number of Openings', value: openings },
     { label: 'Date Posted', value: postedDate },
-    { label: 'Application End Date', value: applicationEndDate },
+    ...(applicationEndDate ? [{ label: 'Application End Date', value: applicationEndDate }] : []),
   ];
 
   return (

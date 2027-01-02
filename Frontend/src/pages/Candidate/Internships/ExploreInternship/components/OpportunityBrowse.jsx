@@ -176,7 +176,7 @@ const buildDetailedJobItem = (j, selected) => {
 
   const postedDate = formatFormattedDate(j.createdAt || j.publishedAt, selected?.postedDate || "Recently");
   const postDate = formatFormattedDate(j.publishedAt || j.createdAt, selected?.postDate || "Recently");
-  const deadline = formatFormattedDate(j.applicationEndDate, selected?.deadline || "Not specified by company");
+  const deadline = formatFormattedDate(j.applicationEndDate, selected?.deadline || "");
   const displayType = formatEmploymentTypeDisplay(j.employmentType, selected?.type);
   const aboutText = j.aboutTheRole || j.aboutRole || selected?.aboutTheRole || selected?.aboutRole || selected?.about || selected?.description || "";
 
@@ -267,7 +267,7 @@ const buildDetailedInternshipItem = (item, selected) => {
   const bnft = item.perks || selected?.employeeBenefits || selected?.perks || [];
   const postedDate = formatFormattedDate(item.createdAt, selected?.postedDate || "Recently");
   const postDate = formatFormattedDate(item.createdAt, selected?.postDate || "Recently");
-  const deadline = formatFormattedDate(item.applicationDeadline, selected?.deadline || "Not specified by company");
+  const deadline = formatFormattedDate(item.applicationDeadline, selected?.deadline || "");
   const workMode = mapJobWorkMode(item.workMode);
   const aboutText = item.aboutRole || selected?.aboutTheRole || selected?.about || selected?.description || "";
 

@@ -95,7 +95,7 @@ const JobSummary = ({
   const displayPay = estimatedPay || (isIntern ? "₹20,000/month" : "₹3–5 LPA");
 
   const postedOnFormatted = formatPrettyDate(datePosted) || "25 Oct 2026";
-  const deadlineFormatted = formatPrettyDate(applicationEndDate) || "05 Nov 2026";
+  const deadlineFormatted = formatPrettyDate(applicationEndDate);
 
   const rawStatus = String(status || "").toUpperCase();
   const isDeleted = rawStatus === "DELETED";
@@ -289,12 +289,14 @@ const JobSummary = ({
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">Deadline</span>
-              <span className="text-slate-900 font-semibold text-right">
-                {deadlineFormatted}
-              </span>
-            </div>
+            {deadlineFormatted && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-500 font-normal">Deadline</span>
+                <span className="text-slate-900 font-semibold text-right">
+                  {deadlineFormatted}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

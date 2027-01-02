@@ -187,7 +187,7 @@ const buildPayload = (
   deadlineConfig = {},
 ) => {
   const { formData, workModes, workMode, department, skills, perks } = stateData;
-  const { isFreeDeadlineLimited = false, freeActiveDays = 30 } = deadlineConfig;
+  const { isFreeDeadlineLimited = false, freeActiveDays = 30, isManagedHiring = false } = deadlineConfig;
   const isDraft = statusType === 'DRAFT';
   const selectedWorkModes = Array.isArray(workModes)
     ? workModes
@@ -218,7 +218,7 @@ const buildPayload = (
     location: formData.location.trim() || (isDraft ? '' : 'India'),
     applicationDeadline: formData.deadline
       ? new Date(formData.deadline).toISOString()
-      : isDraft
+      : isDraft || isManagedHiring
       ? null
       : new Date(
           Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
@@ -497,7 +497,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       { formData, workModes, department, skills, perks },
       statusType,
       postingPlan,
-      { isFreeDeadlineLimited, freeActiveDays },
+      { isFreeDeadlineLimited, freeActiveDays, isManagedHiring },
     );
   };
 
@@ -696,7 +696,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       { formData, workModes, department, skills, perks },
       'UNDER_REVIEW',
       'free',
-      { isFreeDeadlineLimited, freeActiveDays },
+      { isFreeDeadlineLimited, freeActiveDays, isManagedHiring },
     );
     const res = await saveInternshipOpportunity(editingInternshipId, payload);
     if (res.success) {
@@ -722,7 +722,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       { formData, workModes, department, skills, perks },
       'PENDING_PAYMENT',
       'premium',
-      { isFreeDeadlineLimited, freeActiveDays },
+      { isFreeDeadlineLimited, freeActiveDays, isManagedHiring },
     );
     const res = await saveInternshipOpportunity(editingInternshipId, payload);
 

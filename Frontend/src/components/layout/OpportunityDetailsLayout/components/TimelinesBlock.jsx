@@ -26,16 +26,20 @@ function formatDate(dateStr) {
 }
 
 export default function TimelinesBlock({ datePosted, applicationDeadline }) {
+  const formattedDeadline = formatDate(applicationDeadline);
+
   return (
     <div className="flex justify-between items-center text-[11px] sm:text-[13px] px-1 font-semibold">
       <span className="text-[#434654]">
         Date Posted: <span className="font-bold text-[#0D1B3E]">{formatDate(datePosted)}</span>
       </span>
-      <span className="text-[#434654]">
-        <span className="sm:hidden">Ends: </span>
-        <span className="hidden sm:inline">Application ends: </span>
-        <span className="font-bold text-[#0D1B3E]">{formatDate(applicationDeadline)}</span>
-      </span>
+      {formattedDeadline && (
+        <span className="text-[#434654]">
+          <span className="sm:hidden">Ends: </span>
+          <span className="hidden sm:inline">Application ends: </span>
+          <span className="font-bold text-[#0D1B3E]">{formattedDeadline}</span>
+        </span>
+      )}
     </div>
   );
 }
