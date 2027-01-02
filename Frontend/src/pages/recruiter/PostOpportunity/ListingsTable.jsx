@@ -1084,7 +1084,7 @@ const ListingsTable = ({
 
                                 {!isManagedHiring &&
                                   (item.isPaid || item.rawJob?.isPaid) &&
-                                  (item.status === "Closed" || rawStatus === "CLOSED" || rawStatus === "EXPIRED") && (
+                                  (item.status === "Closed" || rawStatusNormalized === "CLOSED" || rawStatusNormalized === "EXPIRED") && (
                                     <button
                                       type="button"
                                       onMouseDown={(e) => e.stopPropagation()}
