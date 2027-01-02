@@ -30,6 +30,70 @@ export const formatRazorpayMethod = (method) => {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 };
 
+/**
+ * Extracts the bank/NPCI UTR (or RRN / bank reference) from Razorpay's acquirer_data.
+ */
+export const extractRazorpayUtr = (rzPayment) => {
+  const acquirer = rzPayment?.acquirer_data;
+  if (!acquirer || typeof acquirer !== "object") return null;
+
+  const candidates = [
+    acquirer.rrn,
+    acquirer.utr,
+    acquirer.upi_transaction_id,
+    acquirer.bank_transaction_id,
+    acquirer.arn,
+    acquirer.auth_code,
+    acquirer.transaction_id,
+  ];
+
+  for (const value of candidates) {
+    if (value !== undefined && value !== null) {
+      const trimmed = String(value).trim();
+      if (trimmed) return trimmed;
+    }
+  }
+  return null;
+};
+
+/**
+ * Server-side fetch of Razorpay payment details using secret credentials.
+ * Never exposes gateway credentials or trusts client-submitted UTR values.
+ */
+export const fetchRazorpayPaymentDetails = async (paymentId) => {
+  if (!paymentId || String(paymentId).startsWith("pay_sim_")) {
+    return { method: null, utrNo: null };
+  }
+
+  const razorpay = getRazorpayClient();
+  if (!razorpay?.payments?.fetch) {
+    return { method: null, utrNo: null };
+  }
+
+  let fetchTimerId = null;
+  try {
+    const rzPayment = await Promise.race([
+      razorpay.payments.fetch(paymentId),
+      new Promise((_, reject) => {
+        fetchTimerId = setTimeout(
+          () => reject(new Error("Razorpay payment fetch timed out")),
+          2000,
+        );
+      }),
+    ]);
+
+    return {
+      method: formatRazorpayMethod(rzPayment?.method),
+      utrNo: extractRazorpayUtr(rzPayment),
+    };
+  } catch (err) {
+    console.warn("Unable to fetch Razorpay payment details:", err?.message);
+    return { method: null, utrNo: null };
+  } finally {
+    if (fetchTimerId) clearTimeout(fetchTimerId);
+  }
+};
+
 const getRazorpayClient = () => {
   const keyId = getRazorpayKeyId();
   const keySecret = getRazorpaySecret();
@@ -189,31 +253,17 @@ const verifyPayment = async (payload) => {
   const resolvedSignature = razorpay_signature || "simulated_signature";
 
   let resolvedTransactionMode = existing.transactionMode || null;
+  let resolvedUtrNo = existing.utrNo || null;
   if (isSimulated) {
     resolvedTransactionMode = resolvedTransactionMode || "Simulated Online";
+    resolvedUtrNo = resolvedUtrNo || `SIMUTR${Date.now()}`;
   } else if (razorpay_payment_id) {
-    const razorpay = getRazorpayClient();
-    if (razorpay?.payments?.fetch) {
-      let fetchTimerId = null;
-      try {
-        const rzPayment = await Promise.race([
-          razorpay.payments.fetch(razorpay_payment_id),
-          new Promise((_, reject) => {
-            fetchTimerId = setTimeout(
-              () => reject(new Error("Razorpay payment fetch timed out")),
-              2000,
-            );
-          }),
-        ]);
-        const mapped = formatRazorpayMethod(rzPayment?.method);
-        if (mapped) {
-          resolvedTransactionMode = mapped;
-        }
-      } catch (err) {
-        console.warn("Unable to fetch Razorpay payment method:", err?.message);
-      } finally {
-        if (fetchTimerId) clearTimeout(fetchTimerId);
-      }
+    const { method, utrNo } = await fetchRazorpayPaymentDetails(razorpay_payment_id);
+    if (method) {
+      resolvedTransactionMode = method;
+    }
+    if (utrNo) {
+      resolvedUtrNo = utrNo;
     }
   }
 
@@ -221,9 +271,11 @@ const verifyPayment = async (payload) => {
   const updatedPayment = await paymentRepository.updatePaymentStatus(razorpay_order_id, {
     paymentStatus: PAYMENT_STATUSES.SUCCESS,
     razorpayPaymentId: resolvedPaymentId,
+    transactionId: resolvedPaymentId,
     razorpaySignature: resolvedSignature,
     paymentDate: new Date(),
     ...(resolvedTransactionMode ? { transactionMode: resolvedTransactionMode } : {}),
+    ...(resolvedUtrNo ? { utrNo: resolvedUtrNo } : {}),
   });
 
   if (!updatedPayment) {

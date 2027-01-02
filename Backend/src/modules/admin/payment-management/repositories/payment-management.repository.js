@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Payment, { PAYMENT_MODULES, PAYMENT_STATUSES } from "../../../payment/models/payment.model.js";
+import { fetchRazorpayPaymentDetails } from "../../../payment/services/payment.service.js";
 import User from "../../../auth/models/user.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
@@ -831,6 +832,10 @@ export const loadPaginatedEnrichedPayments = async ({
       : [],
   ]);
 
+  if (canUseLiveAggregation() && pagedOnlinePayments.length > 0) {
+    await backfillMissingUtrNumbers(pagedOnlinePayments);
+  }
+
   const allowedEntryIdsByEnroll = new Map();
   for (const ref of pageOfflineRefs) {
     const k = String(ref.enrollmentId);
@@ -914,8 +919,52 @@ export const findEnrichedPaymentById = async (id) => {
   const payment = await Payment.findById(idStr).lean();
   if (!payment) return null;
 
+  if (canUseLiveAggregation()) {
+    await backfillMissingUtrNumbers([payment]);
+  }
+
   const enriched = await enrichPaymentCollections([payment], []);
   return enriched[0] || null;
 };
+
+/**
+ * Safely backfills missing bank UTR/RRN from Razorpay server-side for
+ * successful live payments so historical rows also show real UTR numbers.
+ */
+async function backfillMissingUtrNumbers(payments) {
+  const candidates = (payments || []).filter(
+    (p) =>
+      p &&
+      normalizePaymentStatus(p.paymentStatus) === PAYMENT_STATUSES.SUCCESS &&
+      !p.utrNo &&
+      typeof p.razorpayPaymentId === "string" &&
+      p.razorpayPaymentId.startsWith("pay_") &&
+      !p.razorpayPaymentId.startsWith("pay_sim_"),
+  );
+
+  if (candidates.length === 0) return;
+
+  await Promise.all(
+    candidates.map(async (p) => {
+      try {
+        const { method, utrNo } = await fetchRazorpayPaymentDetails(p.razorpayPaymentId);
+        const updates = {};
+        if (utrNo) {
+          p.utrNo = utrNo;
+          updates.utrNo = utrNo;
+        }
+        if (method && !p.transactionMode) {
+          p.transactionMode = method;
+          updates.transactionMode = method;
+        }
+        if (Object.keys(updates).length > 0 && p._id) {
+          await Payment.updateOne({ _id: p._id }, { $set: updates });
+        }
+      } catch {
+        // Non-fatal: keep existing record display if gateway fetch fails
+      }
+    }),
+  );
+}
 
 export { PAYMENT_MODULES, PAYMENT_STATUSES };

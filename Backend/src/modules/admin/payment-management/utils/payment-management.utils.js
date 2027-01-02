@@ -362,7 +362,7 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
     currency: payment.currency || "INR",
     paymentMethod,
     transactionMode: paymentMethod,
-    utrNo: pickFirstNonEmpty(payment.utrNo, payment.razorpayPaymentId) || "—",
+    utrNo: pickFirstNonEmpty(payment.utrNo) || "—",
     paymentDate: formatPaymentDateDisplay(paidAt),
     dateRaw: toIsoDateKey(paidAt),
     paidAtIso: paidAt ? paidAt.toISOString() : null,
