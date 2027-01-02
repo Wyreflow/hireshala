@@ -182,7 +182,12 @@ export const getPublicInternshipByIdService = async (
         : await loadInternship();
     }
 
-    if (!internship || (internship.applicationDeadline && isDeadlinePassed(internship.applicationDeadline))) {
+    const isPremiumOrManagedInternship =
+      Boolean(internship?.isManaged) ||
+      internship?.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+      Boolean(internship?.isPaid) ||
+      String(internship?.postingPlan || internship?.plan || "").toUpperCase() === "PREMIUM";
+    if (!internship || (!isPremiumOrManagedInternship && internship.applicationDeadline && isDeadlinePassed(internship.applicationDeadline))) {
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
@@ -569,14 +574,20 @@ export const updateInternshipService = async (
       );
     }
 
+    const isPremiumOrManagedInternship =
+      Boolean(internship.isManaged) ||
+      internship.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+      Boolean(internship.isPaid) ||
+      String(internship.postingPlan || internship.plan || "").toUpperCase() === "PREMIUM";
     const isExpiredForRecruiter =
       internship.status === INTERNSHIP_STATUS.EXPIRED ||
-      ([
-        INTERNSHIP_STATUS.PUBLISHED,
-        INTERNSHIP_STATUS.UNDER_REVIEW,
-        INTERNSHIP_STATUS.ON_HOLD,
-        INTERNSHIP_STATUS.CLOSED,
-      ].includes(internship.status) &&
+      (!isPremiumOrManagedInternship &&
+        [
+          INTERNSHIP_STATUS.PUBLISHED,
+          INTERNSHIP_STATUS.UNDER_REVIEW,
+          INTERNSHIP_STATUS.ON_HOLD,
+          INTERNSHIP_STATUS.CLOSED,
+        ].includes(internship.status) &&
         isDeadlinePassed(internship.applicationDeadline));
 
     if (

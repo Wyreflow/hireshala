@@ -336,14 +336,20 @@ const baseJobObject = z.object({
     .min(1, "Number of openings must be at least 1")
     .optional()
     .default(1),
-  applicationEndDate: z.coerce
-    .date()
-    .nullable()
-    .optional()
-    .refine(
-      (date) => !date || date.getTime() > Date.now(),
-      "Application end date must be in the future",
-    ),
+  applicationEndDate: z.preprocess(
+    (val) => (val === null || val === undefined || val === "" ? null : val),
+    z
+      .union([
+        z.null(),
+        z.coerce
+          .date()
+          .refine(
+            (date) => date.getTime() > Date.now(),
+            "Application end date must be in the future",
+          ),
+      ])
+      .optional(),
+  ),
 
   additionalInfo: z
     .string()
@@ -385,7 +391,10 @@ const draftJobObject = baseJobObject
     eligibility: z.array(z.string().trim()).optional(),
     requirements: z.array(z.string().trim()).optional(),
     skills: z.array(z.string().trim()).optional(),
-    applicationEndDate: z.coerce.date().nullable().optional(),
+    applicationEndDate: z.preprocess(
+      (val) => (val === null || val === undefined || val === "" ? null : val),
+      z.union([z.null(), z.coerce.date()]).optional(),
+    ),
   });
 
 /* -------------------------------------------------------------------------- */
