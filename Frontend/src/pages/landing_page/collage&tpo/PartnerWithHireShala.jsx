@@ -781,7 +781,7 @@ export default function PartnerWithHireshalaForm({
                       errors.collegeContactNumber?.message
                     }
                   />
-                  <LimitNotice value={watchedFields?.collegeContactNumber} limit={10} />
+                  
                 </div>
               </div>
             </section>
@@ -884,7 +884,7 @@ export default function PartnerWithHireshalaForm({
                       errors.tpoContactNumber?.message
                     }
                   />
-                  <LimitNotice value={watchedFields?.tpoContactNumber} limit={10} />
+                  
                 </div>
               </div>
             </section>
@@ -993,7 +993,7 @@ export default function PartnerWithHireshalaForm({
                         ?.message
                     }
                   />
-                  <LimitNotice value={watchedFields?.coordinatorContactNumber} limit={10} />
+                  
                 </div>
               </div>
             </section>
