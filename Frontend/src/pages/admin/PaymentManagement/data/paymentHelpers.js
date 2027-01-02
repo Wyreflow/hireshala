@@ -103,6 +103,7 @@ export const mapPaymentRowToModal = (item, fallbackSNo = 1) => {
     enrollment: item.serviceName || item.enrollmentType || "—",
     expiryDate: item.serviceExpiryDate || "—",
     status: item.paymentStatus || item.status || "Pending",
+    failureReason: item.failureReason || null,
     amount: amountVal,
   };
 };
