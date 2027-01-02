@@ -701,6 +701,7 @@ const JobDetails = ({ jobDetails }) => {
           applicationEndDate={data.applicationEndDate}
           estimatedPay={data.estimatedPay}
           employmentType={data.employmentType}
+          numberOfOpenings={data.numberOfOpenings}
           keyResponsibilities={data.keyResponsibilities}
           requirements={data.requirements}
           preferredQualifications={data.preferredQualifications}

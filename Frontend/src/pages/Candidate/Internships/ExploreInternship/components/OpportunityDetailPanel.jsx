@@ -350,10 +350,12 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     isJob ? "" : "mo"
   );
 
-  const deadlineDisplay = formatDisplayDate(
-    item.deadline || item.applicationDeadline || item.applicationEndDate,
-    "Not specified by company"
-  );
+  const rawDeadlineVal =
+    item.deadline || item.applicationDeadline || item.applicationEndDate;
+  const deadlineDisplay =
+    rawDeadlineVal && rawDeadlineVal !== "N/A"
+      ? formatDisplayDate(rawDeadlineVal, "")
+      : "";
   const openingsDisplay = String(
     item.openings ?? item.numberOfOpenings ?? item.vacancies ?? "Not specified by company"
   );
@@ -579,23 +581,25 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               </div>
             </div>
             {/* 4. Deadline */}
-            <div className="flex items-center gap-3">
-              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${isExpired
-                ? "bg-red-50 text-red-600 border-red-200"
-                : "bg-amber-50 text-amber-600 border-amber-100/80"
-                }`}>
-                <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
+            {deadlineDisplay && (
+              <div className="flex items-center gap-3">
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${isExpired
+                  ? "bg-red-50 text-red-600 border-red-200"
+                  : "bg-amber-50 text-amber-600 border-amber-100/80"
+                  }`}>
+                  <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Application Deadline
+                  </p>
+                  <p className={`mt-0.5 text-xs sm:text-sm font-bold truncate ${isExpired ? "text-red-600" : "text-slate-900"
+                    }`} title={deadlineDisplay}>
+                    {deadlineDisplay}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Application Deadline
-                </p>
-                <p className={`mt-0.5 text-xs sm:text-sm font-bold truncate ${isExpired ? "text-red-600" : "text-slate-900"
-                  }`} title={deadlineDisplay}>
-                  {deadlineDisplay || "Open"}
-                </p>
-              </div>
-            </div>
+            )}
 
             {/* 5. Openings */}
             <div className="flex items-center gap-3">
