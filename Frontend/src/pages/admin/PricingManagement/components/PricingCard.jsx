@@ -8,6 +8,7 @@ import {
   Star,
   Edit2,
   AlertCircle,
+  Megaphone,
 } from "lucide-react";
 import { SECTION_FIELD_CONFIG } from "../data/pricingControlsData";
 import {
@@ -22,6 +23,7 @@ const ICONS_MAP = {
   launchpad: Rocket,
   careerSupport: Compass,
   star: Star,
+  noticeBoard: Megaphone,
 };
 
 function PricingCardComponent({ data, onEdit, onToggle }) {
