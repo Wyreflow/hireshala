@@ -3,6 +3,7 @@ import Manager from "../models/manager.model.js";
 import Counter from "../models/counter.model.js";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import User from "../../../auth/models/user.model.js";
+import { updatePasswordAndClearToken } from "../../../auth/repositories/auth.repository.js";
 import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import Application from "../../../application/models/application.model.js";
@@ -481,9 +482,21 @@ export const updateManager = async (id, updateData) => {
 
   await manager.save();
 
-  if (updateData.status && manager.userId) {
+  const targetUserId = manager.userId?._id || manager.userId;
+  const trimmedPassword =
+    typeof updateData.password === "string" ? updateData.password.trim() : "";
+
+  if (targetUserId && trimmedPassword) {
+    const userDoc = await User.findById(targetUserId);
+    if (userDoc) {
+      if (updateData.status) {
+        userDoc.isActive = updateData.status.toLowerCase() === "active";
+      }
+      await updatePasswordAndClearToken(userDoc, trimmedPassword);
+    }
+  } else if (updateData.status && targetUserId) {
     const isActive = updateData.status.toLowerCase() === "active";
-    await User.findByIdAndUpdate(manager.userId._id || manager.userId, {
+    await User.findByIdAndUpdate(targetUserId, {
       isActive,
     });
   }
