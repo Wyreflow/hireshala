@@ -12,6 +12,10 @@ function CustomSelect({
   placeholder,
   innerLabel,
   disabled,
+  searchable,
+  creatable = false,
+  creatableText = "Use",
+  searchPlaceholder,
 }) {
   const handleChange = (selectedVal) => {
     if (onChange) {
@@ -31,7 +35,10 @@ function CustomSelect({
       placeholder={placeholder}
       innerLabel={innerLabel}
       disabled={disabled}
-      searchable={options.length >= 8}
+      searchable={searchable ?? options.length >= 8}
+      creatable={creatable}
+      creatableText={creatableText}
+      searchPlaceholder={searchPlaceholder}
     />
   );
 }

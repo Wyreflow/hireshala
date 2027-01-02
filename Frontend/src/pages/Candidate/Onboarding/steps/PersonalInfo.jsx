@@ -245,8 +245,8 @@ function PersonalInfo() {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
-  // Verifies Pin Code against State & City via backend lookup, auto-populates empty fields, and updates errors
-  const verifyAddressPin = async (section, dataSnapshot) => {
+  // Verifies Pin Code against State & City via backend lookup, auto-populates empty fields on PIN entry, and updates errors
+  const verifyAddressPin = async (section, dataSnapshot, { autoPopulate = false } = {}) => {
     const { stateKey, cityKey, pinKey } = getAddressKeys(section);
     const pin = dataSnapshot[pinKey] || "";
     if (!/^\d{6}$/.test(pin)) return "";
@@ -284,8 +284,8 @@ function PersonalInfo() {
     let effectiveState = currentData[stateKey];
     let effectiveCity = currentData[cityKey];
 
-    // Auto-populate State/City from resolved PIN data only when empty, so mismatched edits stay flagged
-    if (lookupResult.status === "valid") {
+    // Auto-populate State/City from resolved PIN data only when editing PIN and fields are empty
+    if (autoPopulate && lookupResult.status === "valid") {
       const resolvedState = resolveIndianStateOption(lookupResult.state);
       const suggestedCity = lookupResult.cities?.[0] || lookupResult.districts?.[0] || "";
       const nextState = effectiveState || resolvedState;
@@ -322,10 +322,10 @@ function PersonalInfo() {
     return matchError;
   };
 
-  const schedulePinVerification = (section, dataSnapshot) => {
+  const schedulePinVerification = (section, dataSnapshot, options = {}) => {
     clearTimeout(debounceTimersRef.current[section]);
     debounceTimersRef.current[section] = setTimeout(() => {
-      void verifyAddressPin(section, dataSnapshot);
+      void verifyAddressPin(section, dataSnapshot, options);
     }, PIN_LOOKUP_DEBOUNCE_MS);
   };
 
@@ -375,7 +375,7 @@ function PersonalInfo() {
       const section = name === "currentPin" ? "current" : "permanent";
       clearTimeout(debounceTimersRef.current[section]);
       if (/^\d{6}$/.test(digitsOnly)) {
-        schedulePinVerification(section, updated);
+        schedulePinVerification(section, updated, { autoPopulate: true });
       }
     }
   };
@@ -420,12 +420,19 @@ function PersonalInfo() {
         : type === "checkbox"
           ? checked
           : value;
+    const isCurrentStateChange = name === "currentState" && value !== formData.currentState;
+    const isPermanentStateChange = name === "permanentState" && value !== formData.permanentState;
     const updated = {
       ...formData,
       [name]: nextValue,
+      ...(isCurrentStateChange ? { currentCity: "" } : {}),
+      ...(isPermanentStateChange ? { permanentCity: "" } : {}),
     };
     if (formData.sameAsCurrent) {
-      if (name === "currentState") updated.permanentState = value;
+      if (name === "currentState") {
+        updated.permanentState = value;
+        if (isCurrentStateChange) updated.permanentCity = "";
+      }
       if (name === "currentCity") updated.permanentCity = value;
       if (name === "currentAddress") updated.permanentAddress = nextValue;
     }
@@ -433,8 +440,13 @@ function PersonalInfo() {
     setFormData(updated);
 
     const mirrors = [];
+    if (isCurrentStateChange) mirrors.push("currentCity");
+    if (isPermanentStateChange) mirrors.push("permanentCity");
     if (formData.sameAsCurrent) {
-      if (name === "currentState") mirrors.push("permanentState");
+      if (name === "currentState") {
+        mirrors.push("permanentState");
+        if (isCurrentStateChange) mirrors.push("permanentCity");
+      }
       if (name === "currentAddress") mirrors.push("permanentAddress");
     }
     clearFieldErrors(name, mirrors);
