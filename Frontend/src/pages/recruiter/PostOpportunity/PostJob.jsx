@@ -155,7 +155,7 @@ const getInitialJobData = (editItem) => {
           : editItem.openings != null
           ? String(editItem.openings)
           : "",
-      experienceLevel: editItem.experience != null && editItem.experience < 100 ? String(editItem.experience) :  "",
+      experienceLevel: editItem.experience || "",
       workMode: wm || "On-site",
       workModes: initialWorkModes,
       location: locStr,
@@ -918,7 +918,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                       type="text"
                       placeholder="e.g. 1-2 Years, Fresher, 3+ Years"
                       value={formData.experienceLevel}
-                      maxLength={50}
+                      maxLength={100}
                       required
                       onChange={(e) =>
                         handleInputChange("experienceLevel", e.target.value)
@@ -927,7 +927,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                     />
 
                     <p className="text-[11px] text-slate-400 mt-1">
-                      {formData.experienceLevel.length}/50 characters
+                      {formData.experienceLevel.length}/100 characters
                     </p>
                   </div>
 
