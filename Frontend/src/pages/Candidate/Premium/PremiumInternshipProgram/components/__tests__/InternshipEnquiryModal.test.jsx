@@ -169,6 +169,200 @@ describe("InternshipEnquiryModal Component", () => {
         "Your enquiry has been submitted! Our team will contact you shortly."
       );
     });
+
+    it("shows inline error and blocks submission for numeric-only College / University Name on typing and pasting", async () => {
+      candidateProfileHookMock.useCandidateProfile.mockReturnValue({
+        profile: {
+          firstName: "Ananya",
+          lastName: "Verma",
+          email: "ananya@example.com",
+        },
+        isLoading: false,
+      });
+
+      render(<InternshipEnquiryModal isOpen={true} onClose={vi.fn()} />);
+
+      fireEvent.change(screen.getByLabelText(/Mobile Number/i), {
+        target: { name: "phoneNumber", value: "9876543210" },
+      });
+      const collegeInput = screen.getByLabelText(/College \/ University Name/i);
+      fireEvent.change(collegeInput, {
+        target: { name: "college", value: "123456" },
+      });
+      fireEvent.change(screen.getByLabelText(/Current Education/i), {
+        target: { name: "education", value: "B.Tech / B.E." },
+      });
+      fireEvent.change(screen.getByLabelText(/Current Academic Year/i), {
+        target: { name: "academicYear", value: "Final Year" },
+      });
+      fireEvent.change(screen.getByLabelText(/Current City/i), {
+        target: { name: "city", value: "Bengaluru" },
+      });
+      fireEvent.change(screen.getByLabelText(/Preferred Internship Domain/i), {
+        target: { name: "domain", value: "Web Development" },
+      });
+      fireEvent.change(screen.getByLabelText(/Preferred Work Mode/i), {
+        target: { name: "workMode", value: "Remote" },
+      });
+      fireEvent.change(
+        screen.getByLabelText(/When Can You Join the Internship Program/i),
+        { target: { name: "joiningAvailability", value: "Immediately" } }
+      );
+      fireEvent.change(screen.getByLabelText(/What Would You Like to Know/i), {
+        target: { name: "enquiryType", value: "Program Details" },
+      });
+      fireEvent.change(screen.getByLabelText(/Preferred Contact Method/i), {
+        target: { name: "contactMethod", value: "WhatsApp" },
+      });
+      fireEvent.click(
+        screen.getByLabelText(/I agree to be contacted by Hireshala/i)
+      );
+
+      expect(
+        screen.getByText("Please enter a valid college or university name, not only numbers")
+      ).toBeInTheDocument();
+      expect(collegeInput).toHaveAttribute("aria-invalid", "true");
+
+      fireEvent.click(screen.getByRole("button", { name: /Submit Enquiry/i }));
+      expect(submitNeedHelp).not.toHaveBeenCalled();
+
+      // Pasting numeric-only input preserves the inline error and keeps submission blocked
+      fireEvent.change(collegeInput, { target: { name: "college", value: "" } });
+      fireEvent.paste(collegeInput, {
+        clipboardData: { getData: () => " 987 654 " },
+      });
+      expect(
+        screen.getByText("Please enter a valid college or university name, not only numbers")
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Submit Enquiry/i }));
+      expect(submitNeedHelp).not.toHaveBeenCalled();
+
+      // Replacing with valid institution text clears the error and allows submission
+      submitNeedHelp.mockResolvedValueOnce({
+        success: true,
+        data: { ticketId: "#TK-54321", status: "PENDING" },
+      });
+      fireEvent.change(collegeInput, {
+        target: { name: "college", value: "St. Xavier's College (Autonomous)" },
+      });
+      expect(
+        screen.queryByText("Please enter a valid college or university name, not only numbers")
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Submit Enquiry/i }));
+
+      await waitFor(() => {
+        expect(submitNeedHelp).toHaveBeenCalledWith(
+          expect.objectContaining({
+            messageDescription: expect.stringContaining(
+              "College / University: St. Xavier's College (Autonomous)"
+            ),
+          }),
+          true
+        );
+      });
+    });
+
+    it("shows inline error and blocks submission for numeric-only Current City on typing and pasting", async () => {
+      candidateProfileHookMock.useCandidateProfile.mockReturnValue({
+        profile: {
+          firstName: "Ananya",
+          lastName: "Verma",
+          email: "ananya@example.com",
+        },
+        isLoading: false,
+      });
+
+      render(<InternshipEnquiryModal isOpen={true} onClose={vi.fn()} />);
+
+      fireEvent.change(screen.getByLabelText(/Mobile Number/i), {
+        target: { name: "phoneNumber", value: "9876543210" },
+      });
+      fireEvent.change(screen.getByLabelText(/College \/ University Name/i), {
+        target: { name: "college", value: "NIT Trichy" },
+      });
+      fireEvent.change(screen.getByLabelText(/Current Education/i), {
+        target: { name: "education", value: "B.Tech / B.E." },
+      });
+      fireEvent.change(screen.getByLabelText(/Current Academic Year/i), {
+        target: { name: "academicYear", value: "Final Year" },
+      });
+      const cityInput = screen.getByLabelText(/Current City/i);
+      fireEvent.change(cityInput, {
+        target: { name: "city", value: "123225" },
+      });
+      fireEvent.change(screen.getByLabelText(/Preferred Internship Domain/i), {
+        target: { name: "domain", value: "Web Development" },
+      });
+      fireEvent.change(screen.getByLabelText(/Preferred Work Mode/i), {
+        target: { name: "workMode", value: "Remote" },
+      });
+      fireEvent.change(
+        screen.getByLabelText(/When Can You Join the Internship Program/i),
+        { target: { name: "joiningAvailability", value: "Immediately" } }
+      );
+      fireEvent.change(screen.getByLabelText(/What Would You Like to Know/i), {
+        target: { name: "enquiryType", value: "Program Details" },
+      });
+      fireEvent.change(screen.getByLabelText(/Preferred Contact Method/i), {
+        target: { name: "contactMethod", value: "WhatsApp" },
+      });
+      fireEvent.click(
+        screen.getByLabelText(/I agree to be contacted by Hireshala/i)
+      );
+
+      expect(
+        screen.getByText("Please enter a valid city name, not only numbers")
+      ).toBeInTheDocument();
+      expect(cityInput).toHaveAttribute("aria-invalid", "true");
+
+      fireEvent.click(screen.getByRole("button", { name: /Submit Enquiry/i }));
+      expect(submitNeedHelp).not.toHaveBeenCalled();
+
+      // Pasting numeric-only input keeps inline error and blocks submission
+      fireEvent.change(cityInput, { target: { name: "city", value: "" } });
+      fireEvent.paste(cityInput, {
+        clipboardData: { getData: () => " 123 225 " },
+      });
+      expect(
+        screen.getByText("Please enter a valid city name, not only numbers")
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Submit Enquiry/i }));
+      expect(submitNeedHelp).not.toHaveBeenCalled();
+
+      // Valid city formats with spaces/punctuation clear the error and allow submission
+      fireEvent.change(cityInput, {
+        target: { name: "city", value: "Delhi / NCR" },
+      });
+      expect(
+        screen.queryByText("Please enter a valid city name, not only numbers")
+      ).not.toBeInTheDocument();
+
+      submitNeedHelp.mockResolvedValueOnce({
+        success: true,
+        data: { ticketId: "#TK-99881", status: "PENDING" },
+      });
+      fireEvent.change(cityInput, {
+        target: { name: "city", value: "Prayagraj (Allahabad)" },
+      });
+      expect(
+        screen.queryByText("Please enter a valid city name, not only numbers")
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Submit Enquiry/i }));
+
+      await waitFor(() => {
+        expect(submitNeedHelp).toHaveBeenCalledWith(
+          expect.objectContaining({
+            messageDescription: expect.stringContaining(
+              "Current City: Prayagraj (Allahabad)"
+            ),
+          }),
+          true
+        );
+      });
+    });
   });
 
   describe("Modal options and dismissal", () => {
