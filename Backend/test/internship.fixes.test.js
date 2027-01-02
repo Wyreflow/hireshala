@@ -74,7 +74,10 @@ test("H1: service forces server-side values on create and test auto-publish is n
   Internship.find = () => chain([]);
   Internship.countDocuments = async () => 0;
   Job.countDocuments = async () => 0;
-  PricingModel.findOne = () => ({ select: () => ({ lean: async () => ({ isActive: true }) }) });
+  PricingModel.findOne = () => ({
+    select: () => ({ lean: async () => ({ isActive: true }) }),
+    lean: async () => ({ isActive: true }),
+  });
   const counterModel = mongoose.models.InternshipCounter;
   const origCounterUpdate = counterModel?.updateOne;
   const origCounterFau = counterModel?.findOneAndUpdate;
@@ -176,6 +179,44 @@ test("H3: a partial draft is valid; a draft without title gives a clean 400", ()
   assert.ok(sub.validateSync().errors.workMode);
 });
 
+test("internship duration accepts 100 characters and rejects 101 for create/update drafts and publishes", async () => {
+  const cases = [
+    ["draft create", (internshipDuration) => createInternshipSchema.safeParse({
+      title: "Backend Intern",
+      status: INTERNSHIP_STATUS.DRAFT,
+      internshipDuration,
+    })],
+    ["publish create", (internshipDuration) => createInternshipSchema.safeParse(
+      full({ status: INTERNSHIP_STATUS.PUBLISHED, internshipDuration }),
+    )],
+    ["draft update", (internshipDuration) => updateInternshipSchema.safeParse({
+      status: INTERNSHIP_STATUS.DRAFT,
+      internshipDuration,
+    })],
+    ["publish update", (internshipDuration) => updateInternshipSchema.safeParse({
+      status: INTERNSHIP_STATUS.PUBLISHED,
+      internshipDuration,
+    })],
+  ];
+
+  for (const [label, parse] of cases) {
+    assert.equal(parse("x".repeat(100)).success, true, `${label} should accept 100 characters`);
+    assert.equal(parse("x".repeat(101)).success, false, `${label} should reject 101 characters`);
+  }
+
+  for (const [internshipDuration, shouldPass] of [["x".repeat(100), true], ["x".repeat(101), false]]) {
+    const internship = new Internship({
+      title: "Backend Intern",
+      companyId: oid(),
+      recruiterId: oid(),
+      status: INTERNSHIP_STATUS.DRAFT,
+      internshipDuration,
+    });
+    const validationError = await internship.validate().then(() => undefined, (error) => error);
+    assert.equal(Boolean(validationError?.errors?.internshipDuration), !shouldPass);
+  }
+});
+
 /* ------------------------------ H4 status rules ----------------------------- */
 const fakeDoc = (props) => {
   const d = { ...props, set(f) { Object.assign(this, f); }, async save() { return this; } };
@@ -187,7 +228,10 @@ const patchUpdateEnv = (doc, rid) => {
   Internship.findById = async () => doc;
   Internship.countDocuments = async () => 0;
   Job.countDocuments = async () => 0;
-  PricingModel.findOne = () => ({ select: () => ({ lean: async () => ({ isActive: true }) }) });
+  PricingModel.findOne = () => ({
+    select: () => ({ lean: async () => ({ isActive: true }) }),
+    lean: async () => ({ isActive: true }),
+  });
   const counterModel = mongoose.models.InternshipCounter;
   const origCounterUpdate = counterModel?.updateOne;
   const origCounterFau = counterModel?.findOneAndUpdate;
@@ -383,7 +427,11 @@ test("L4: public queries hide listings past their deadline", async () => {
   Internship.find = (x) => ((f = x), chain([])); Internship.countDocuments = async () => 0;
   const { getPublicInternships } = await import("../src/modules/internship/services/internship.service.js");
   try { await getPublicInternships({ page: 1, limit: 10 }); } finally { [Internship.find, Internship.countDocuments] = o; }
-  assert.ok(f.applicationDeadline.$gte instanceof Date);
+  const deadlineOr = f.$and?.find((c) => Array.isArray(c.$or))?.$or || f.$or || [];
+  const hasNullOption = deadlineOr.some((c) => c.applicationDeadline === null);
+  const gteClause = deadlineOr.find((c) => c.applicationDeadline?.$gte instanceof Date);
+  assert.ok(hasNullOption);
+  assert.ok(gteClause?.applicationDeadline?.$gte instanceof Date);
   assert.equal(f.status, INTERNSHIP_STATUS.PUBLISHED);
 });
 

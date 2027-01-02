@@ -4,6 +4,7 @@ import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 import {
   ENQUIRY_TERMINAL_STATUSES,
   attachEnquiryResolution,
+  isTerminalEnquiryStatus,
   resolveStatusTransition,
   normalizeEnquirySort,
   buildPendingDaysSortPipeline,
@@ -192,4 +193,15 @@ export const getSupportStatsService = async () => {
   });
 
   return stats;
+};
+
+export const deleteTicketService = async (id) => {
+  const existing = await Ticket.findById(id).select("status").lean();
+  if (!existing) {
+    throw new ApiError(404, "Ticket not found");
+  }
+  if (!isTerminalEnquiryStatus(existing.status, ENQUIRY_TERMINAL_STATUSES.SUPPORT_TICKET)) {
+    throw new ApiError(400, "Only resolved enquiries can be deleted.");
+  }
+  return Ticket.findByIdAndDelete(id).lean();
 };

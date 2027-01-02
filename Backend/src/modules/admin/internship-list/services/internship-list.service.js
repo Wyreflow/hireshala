@@ -94,10 +94,18 @@ export const getAdminInternshipListService = async (filters = {}) => {
     /* Final Response                                                         */
     /* ---------------------------------------------------------------------- */
 
+    const PricingModel = (
+      await import("../../content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
     return {
       stats,
       internships: internships.map((item) =>
-        normalizeExpiredOpportunity(item, "applicationDeadline"),
+        normalizeExpiredOpportunity(item, "applicationDeadline", new Date(), defaultVisibilityDays),
       ),
       pagination: {
         page,
@@ -140,7 +148,20 @@ export const getAdminInternshipDetailsService = async (internshipId) => {
       throw new ApiError(404, "Internship not found.");
     }
 
-    return normalizeExpiredOpportunity(internship, "applicationDeadline");
+    const PricingModel = (
+      await import("../../content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
+    return normalizeExpiredOpportunity(
+      internship,
+      "applicationDeadline",
+      new Date(),
+      defaultVisibilityDays
+    );
   } catch (error) {
     logger.error("Failed to fetch admin internship details", {
       internshipId,

@@ -103,6 +103,56 @@ test("createManagerSchema rejects invalid emails and weak passwords", () => {
   assert.equal(createManagerSchema.safeParse({ email: "invalid", password: "123" }).success, false);
 });
 
+test("createManagerSchema enforces alphabetic fullName, strict multi-TLD email, and strong password rules", () => {
+  const base = {
+    fullName: "Rohan Verma",
+    email: "rohan@company.co.in",
+    mobileNumber: "9876543210",
+    password: "Password@123",
+    confirmPassword: "Password@123",
+  };
+
+  for (const goodEmail of ["rohan@company.com", "rohan@org.in", "rohan@firm.org", "rohan@app.io"]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...base, email: goodEmail }).success,
+      true,
+      `expected ${goodEmail} to pass`
+    );
+  }
+
+  for (const badEmail of ["rohan@company..com", "rohan@gmial.com", `${"a".repeat(245)}@company.com`]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...base, email: badEmail }).success,
+      false,
+      `expected ${badEmail} to fail`
+    );
+  }
+
+  for (const badName of ["R", "R".repeat(101), "Rohan 123", "Rohan@Mgr", "---"]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...base, fullName: badName }).success,
+      false,
+      `expected name ${badName} to fail`
+    );
+  }
+
+  for (const weakPass of [
+    "Short@1",
+    "lowercase@1",
+    "UPPERCASE@1",
+    "NoDigit@Pass",
+    "NoSpecial123",
+    "Space Pass1A",
+    `Strong@1${"x".repeat(121)}`,
+  ]) {
+    assert.equal(
+      createManagerSchema.safeParse({ ...base, password: weakPass, confirmPassword: weakPass }).success,
+      false,
+      `expected weak password ${weakPass} to fail`
+    );
+  }
+});
+
 test("updateManagerSchema validates partial update payloads", () => {
   const input = {
     fullName: "Vikram Sharma Updated",

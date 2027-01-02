@@ -34,13 +34,21 @@ const MAX_SKILLS = 20;
 const MAX_PERKS = 20;
 const MAX_PAGE = 10000;
 
-const deadlineSchema = z.coerce
-  .date()
-  .transform(normalizeInternshipDeadline)
-  .refine(
-    (value) => value.getTime() > Date.now(),
-    "Application deadline must be in the future",
-  );
+const deadlineSchema = z.preprocess(
+  (val) => (val === null || val === undefined || val === "" ? null : val),
+  z
+    .union([
+      z.null(),
+      z.coerce
+        .date()
+        .transform(normalizeInternshipDeadline)
+        .refine(
+          (value) => value.getTime() > Date.now(),
+          "Application deadline must be in the future",
+        ),
+    ])
+    .optional(),
+);
 
 /* -------------------------------------------------------------------------- */
 /*                               Common Schemas                               */
@@ -150,7 +158,7 @@ const internshipBaseSchema = z
       .string()
       .trim()
       .min(1, "Internship duration is required")
-      .max(50),
+      .max(100),
 
     department: z.string().trim().min(2, "Department is required").max(100),
 
@@ -164,27 +172,30 @@ const internshipBaseSchema = z
       .string()
       .trim()
       .min(3, "About role must be at least 3 characters")
-      .max(4000),
+      .max(5000),
 
     rolesAndResponsibilities: z
       .string()
       .trim()
-      .min(3, "Roles and responsibilities must be at least 3 characters")
-      .max(4000),
+      .max(5000)
+      .optional()
+      .default(""),
 
     requirements: z
       .string()
       .trim()
-      .min(3, "Requirements must be at least 3 characters")
-      .max(4000),
+      .max(4000)
+      .optional()
+      .default(""),
 
     preferredQualification: preferredQualificationSchema.default(""),
 
     eligibility: z
       .string()
       .trim()
-      .min(3, "Eligibility must be at least 3 characters")
-      .max(4000),
+      .max(4000)
+      .optional()
+      .default(""),
 
     additionalInfo: z.string().trim().max(4000).optional(),
 
@@ -192,8 +203,9 @@ const internshipBaseSchema = z
       .array(
         z.string().trim().min(1, "Skill cannot be empty").max(50, "Skill is too long"),
       )
-      .min(1, "At least one skill is required")
-      .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`),
+      .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`)
+      .optional()
+      .default([]),
 
     internshipType: z
       .string()
@@ -232,18 +244,19 @@ const draftInternshipObject = internshipBaseSchema.partial().extend({
   department: z.string().trim().max(100).optional(),
   category: z.string().trim().max(100).optional(),
   location: z.string().trim().max(250).optional(),
-  internshipDuration: z.string().trim().max(50).optional(),
+  internshipDuration: z.string().trim().max(100).optional(),
   internshipType: z.string().trim().max(50).optional(),
   applicationDeadline: z.preprocess(
     (val) => (val === null || val === undefined || val === "" ? null : val),
-    z.coerce
-      .date()
-      .transform(normalizeInternshipDeadline)
-      .nullable()
+    z
+      .union([
+        z.null(),
+        z.coerce.date().transform(normalizeInternshipDeadline),
+      ])
       .optional(),
   ),
-  aboutRole: z.string().trim().max(4000).optional(),
-  rolesAndResponsibilities: z.string().trim().max(4000).optional(),
+  aboutRole: z.string().trim().max(5000).optional(),
+  rolesAndResponsibilities: z.string().trim().max(5000).optional(),
   requirements: z.string().trim().max(4000).optional(),
   eligibility: z.string().trim().max(4000).optional(),
   skills: z
@@ -448,6 +461,15 @@ export const updateInternshipSchema = z
     internshipBaseSchema
       .partial()
       .extend({
+        rolesAndResponsibilities: z.string().trim().max(5000).optional(),
+        requirements: z.string().trim().max(4000).optional(),
+        eligibility: z.string().trim().max(4000).optional(),
+        skills: z
+          .array(
+            z.string().trim().min(1, "Skill cannot be empty").max(50, "Skill is too long"),
+          )
+          .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`)
+          .optional(),
         preferredQualification: preferredQualificationSchema,
       }),
   ]))

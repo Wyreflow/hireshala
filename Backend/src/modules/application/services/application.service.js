@@ -91,8 +91,13 @@ async function resolveOpenOpportunity(data) {
       ? await JobRepository.findPublicJobById(data.jobId)
       : null;
     const deadline = openJob?.applicationEndDate;
+    const isPremiumOrManagedJob =
+      Boolean(openJob?.isManaged) ||
+      openJob?.postedByType === "MANAGED_BY_HIRESHALA" ||
+      Boolean(openJob?.isPaid) ||
+      String(openJob?.postingPlan || openJob?.plan || "").toUpperCase() === "PREMIUM";
 
-    if (!openJob || (deadline && new Date(deadline).getTime() <= Date.now())) {
+    if (!openJob || (!isPremiumOrManagedJob && deadline && new Date(deadline).getTime() <= Date.now())) {
       throw new ApiError(
         400,
         "This job is not accepting applications.",

@@ -26,6 +26,7 @@ const env = {
   SKIP_DB_CONNECTION: process.env.SKIP_DB_CONNECTION === "true",
 
   JWT_SECRET: process.env.JWT_SECRET,
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   JWT_ACCESS_EXPIRY: process.env.JWT_ACCESS_EXPIRY || "15m",
   JWT_REFRESH_EXPIRY: process.env.JWT_REFRESH_EXPIRY || "7d",
   AUDIT_CHECKPOINT_HMAC_SECRET: process.env.AUDIT_CHECKPOINT_HMAC_SECRET,
@@ -105,6 +106,18 @@ if (!trimmedJwtSecret) {
     throw new Error("JWT_SECRET must be defined and non-empty in production.");
   }
   logger.warn("JWT_SECRET is not defined. Auth-protected flows will not work until it is set.");
+}
+
+const trimmedGoogleClientId =
+  typeof env.GOOGLE_CLIENT_ID === "string" ? env.GOOGLE_CLIENT_ID.trim() : "";
+if (!trimmedGoogleClientId) {
+  if (isStrictProdStartup) {
+    logger.error("Fatal: GOOGLE_CLIENT_ID is required in production.");
+    throw new Error("GOOGLE_CLIENT_ID must be defined and non-empty in production.");
+  }
+  if (!env.SKIP_DB_CONNECTION) {
+    logger.warn("GOOGLE_CLIENT_ID is not defined. Google OAuth will reject login requests until it is set.");
+  }
 }
 
 const trimmedDeviceSecret =

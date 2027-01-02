@@ -122,7 +122,7 @@ const internshipSchema = new mongoose.Schema(
       type: String,
       required: requiredUnlessDraft("Internship duration is required"),
       trim: true,
-      maxlength: 50,
+      maxlength: 100,
     },
 
     department: {
@@ -148,26 +148,28 @@ const internshipSchema = new mongoose.Schema(
 
     applicationDeadline: {
       type: Date,
-      required: requiredUnlessDraft("Application deadline is required"),
+      default: null,
     },
 
     aboutRole: {
       type: String,
       required: requiredUnlessDraft("About role is required"),
       trim: true,
-      maxlength: 4000,
+      maxlength: 5000,
     },
 
     rolesAndResponsibilities: {
       type: String,
-      required: requiredUnlessDraft("Roles and responsibilities are required"),
+      required: false,
+      default: "",
       trim: true,
-      maxlength: 4000,
+      maxlength: 5000,
     },
 
     requirements: {
       type: String,
-      required: requiredUnlessDraft("Requirements are required"),
+      required: false,
+      default: "",
       trim: true,
       maxlength: 4000,
     },
@@ -182,7 +184,8 @@ const internshipSchema = new mongoose.Schema(
 
     eligibility: {
       type: String,
-      required: requiredUnlessDraft("Eligibility is required"),
+      required: false,
+      default: "",
       trim: true,
       maxlength: 4000,
     },

@@ -32,10 +32,7 @@ const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId
 
 const detailFields = `
   aboutRole
-  rolesAndResponsibilities
-  requirements
   preferredQualification
-  eligibility
   additionalInfo
   skills
   perks
@@ -98,8 +95,20 @@ export const buildPublicInternshipQuery = async ({
   const query = {
     isActive: true,
     status: INTERNSHIP_STATUS.PUBLISHED,
-    // Hide a listing as soon as its deadline passes (the cron closes it later).
-    applicationDeadline: { $gte: new Date() },
+    // Hide a listing as soon as its deadline passes (null = no deadline, managed/premium = manual close/delete only).
+    $and: [
+      {
+        $or: [
+          { applicationDeadline: null },
+          { applicationDeadline: { $gte: new Date() } },
+          { isManaged: true },
+          { postedByType: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+          { postingPlan: "PREMIUM" },
+          { plan: "PREMIUM" },
+          { isPaid: true },
+        ],
+      },
+    ],
   };
 
   await applySearch(query, search);
@@ -299,14 +308,31 @@ export const getPublicInternshipsCount = async ({
 /* -------------------------------------------------------------------------- */
 
 export const getPublicInternshipById = async (id) => {
-  return await populateCompany(
+  const internship = await populateCompany(
     Internship.findOne({
       _id: id,
       status: INTERNSHIP_STATUS.PUBLISHED,
       isActive: true,
-      applicationDeadline: { $gte: new Date() },
+      $or: [
+        { applicationDeadline: null },
+        { applicationDeadline: { $gte: new Date() } },
+        { isManaged: true },
+        { postedByType: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+        { postingPlan: "PREMIUM" },
+        { plan: "PREMIUM" },
+        { isPaid: true },
+      ],
     }).select(publicInternshipDetailSelect),
   ).lean();
+
+  if (!internship) return null;
+
+  const cleaned = { ...internship };
+  if (Array.isArray(cleaned.skills) && cleaned.skills.length === 0) {
+    delete cleaned.skills;
+  }
+
+  return cleaned;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -524,6 +550,11 @@ export const closeExpiredInternships = async () => {
   return await Internship.updateMany(
     {
       status: INTERNSHIP_STATUS.PUBLISHED,
+      isManaged: { $ne: true },
+      postedByType: { $ne: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+      postingPlan: { $ne: "PREMIUM" },
+      plan: { $ne: "PREMIUM" },
+      isPaid: { $ne: true },
       applicationDeadline: { $lt: now },
     },
     {

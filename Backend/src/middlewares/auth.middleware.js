@@ -19,6 +19,7 @@ import {
   getAccessBlockMessage,
   verifyRecruiterPortalExpiry,
 } from "../modules/admin/recruiter-management/services/recruiter-access.service.js";
+import { verifyManagerPortalExpiry } from "../modules/admin/hrmanager-management/services/manager-access.service.js";
 import { detectAccessTokenThreat } from "../modules/security/services/authThreatDetection.service.js";
 import { dispatchPassiveTelemetry } from "../modules/security/utils/passiveTelemetry.util.js";
 
@@ -204,9 +205,12 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
     session.save().catch(() => {});
   }
 
-  // For recruiter: Auto-logout if Managed Hiring portal access has expired
+  // For recruiter / manager: Auto-logout if portal access has expired
   if (user.role === ROLES.RECRUITER) {
     await verifyRecruiterPortalExpiry(user._id);
+  }
+  if (user.role === ROLES.MANAGER) {
+    await verifyManagerPortalExpiry(user._id);
   }
 
   // Attach user to request

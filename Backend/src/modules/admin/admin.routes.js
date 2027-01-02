@@ -5,6 +5,7 @@ import accessManagementRoutes from "./access-management/index.js";
 import settingsRouter from "./settings/routes/settings.routes.js";
 import profileRouter from "./settings/routes/profile.routes.js";
 import recruiterManagementRoutes from "./recruiter-management/index.js";
+import adminCreatedRecruitersRoutes from "./recruiter-management/routes/admin-created-recruiter.routes.js";
 import enrollmentManagementRoutes from "./enrollment-management/index.js";
 
 import { signupAdminController } from "./controllers/signup.controller.js";
@@ -16,6 +17,8 @@ import {
   requireAdminModulePermission,
   requireAnyAdminModulePermission,
   adminMiddleware,
+  viewOrEditForMethod,
+  MULTI_MODULE_ALIASES,
 } from "../../middlewares/admin.middleware.js";
 import CareerGuidanceManagementRouter from "./career-guidance-management/routes/career-guidance-management.routes.js";
 import JobManagementRouter from "./job-management/routes/job-management.routes.js";
@@ -88,13 +91,13 @@ router.use("/settings",
 
 router.use("/dashboard", 
   authMiddleware,
-  requireAdminModulePermission("dashboard"), 
+  requireAdminModulePermission("dashboard", viewOrEditForMethod), 
   dashboardRouter
 );
 
 router.use("/jobs",
   authMiddleware,
-  requireAnyAdminModulePermission(["job-posted-list", "under-review"]),
+  requireAnyAdminModulePermission(MULTI_MODULE_ALIASES.jobs),
   JobManagementRouter
 );
 
@@ -111,13 +114,15 @@ router.use("/recruiters",
 );
 
 router.use(
+  "/admin-created-recruiters",
+  authMiddleware,
+  adminCreatedRecruitersRoutes
+);
+
+router.use(
   "/recruiter-management",
   authMiddleware,
-  requireAnyAdminModulePermission([
-    "recruiter-account-management",
-    "managed-hiring-enquiry",
-    "recruiter-plan-management",
-  ]),
+  requireAnyAdminModulePermission(MULTI_MODULE_ALIASES["recruiter-management"]),
   recruiterManagementRoutes
 );
 
@@ -165,12 +170,7 @@ router.use("/content",
 
 router.use("/premium-management",
   authMiddleware,
-  requireAnyAdminModulePermission([
-    "premium-internship-program",
-    "corporate-launchpad-enquiry",
-    "student-contact-us-enquiry",
-    "tpo-college-list",
-  ]),
+  requireAnyAdminModulePermission(MULTI_MODULE_ALIASES["premium-management"]),
   premiumManagementRoutes
 );
 

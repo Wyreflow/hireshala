@@ -6,6 +6,7 @@ import {
   replyToTicketService,
   updateTicketStatusService,
   getSupportStatsService,
+  deleteTicketService,
 } from "../services/support-management.service.js";
 
 export const getTicketsController = asyncHandler(async (req, res) => {
@@ -61,5 +62,13 @@ export const getSupportStatsController = asyncHandler(async (req, res) => {
   const stats = await getSupportStatsService();
   return res.status(200).json(
     new ApiResponse(200, stats, "Support stats fetched successfully.")
+  );
+});
+
+export const deleteTicketController = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const deleted = await deleteTicketService(id);
+  return res.status(200).json(
+    new ApiResponse(200, deleted, "Support ticket deleted permanently.")
   );
 });

@@ -3,6 +3,7 @@ import {
    createCollegeEnquiryController , 
    getAllCollegeEnquiriesController , 
    updateCollegeEnquiryController ,
+   deleteCollegeEnquiryController ,
  } from "../controllers/collegeEnquiry.controller.js";
 import { validateCreateCollegeEnquiry, validateUpdateCollegeEnquiry } from "../validations/collegeEnquiry.validation.js";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
@@ -416,6 +417,13 @@ router.patch(
   adminMiddleware,
   validateUpdateCollegeEnquiry,
   updateCollegeEnquiryController
+);
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  adminMiddleware,
+  deleteCollegeEnquiryController
 );
 
 export default router;

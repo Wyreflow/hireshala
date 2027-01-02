@@ -26,6 +26,7 @@ import {
   getAccessBlockMessage,
   verifyRecruiterPortalExpiry,
 } from "../../admin/recruiter-management/services/recruiter-access.service.js";
+import { verifyManagerPortalExpiry } from "../../admin/hrmanager-management/services/manager-access.service.js";
 import {
   detectRefreshTokenThreat,
   recordRefreshRotationGrace,
@@ -340,6 +341,14 @@ export const refreshTokenService = async (refreshToken, requestMeta = {}) => {
   if (user.role === ROLES.RECRUITER) {
     try {
       await verifyRecruiterPortalExpiry(user._id);
+    } catch (error) {
+      await deleteRefreshToken(user._id.toString());
+      throw error;
+    }
+  }
+  if (user.role === ROLES.MANAGER) {
+    try {
+      await verifyManagerPortalExpiry(user._id);
     } catch (error) {
       await deleteRefreshToken(user._id.toString());
       throw error;

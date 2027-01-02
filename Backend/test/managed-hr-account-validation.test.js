@@ -29,7 +29,7 @@ const validPayload = {
   email: "ananya@company.com",
   mobile: "9876543210",
   role: "HR Specialist",
-  password: "Password123",
+  password: "Password@123",
   jobPostingLimit: 25,
   portalExpiry: "2027-01-01",
   status: "Active",
@@ -57,14 +57,17 @@ const runMiddleware = (middleware, req) => {
   return { statusCode, payload, nextCalled };
 };
 
-test("create managed HR account schema accepts valid Gmail and company .com emails and normalizes casing/whitespace", () => {
+test("create managed HR account schema accepts valid emails across TLDs and normalizes casing/whitespace", () => {
   for (const [input, expected] of [
     ["user@gmail.com", "user@gmail.com"],
     ["firstname.lastname@gmail.com", "firstname.lastname@gmail.com"],
     ["  User.Name+1@Gmail.COM  ", "user.name+1@gmail.com"],
     ["hr@company.com", "hr@company.com"],
-    ["recruiter@anothercompany.com", "recruiter@anothercompany.com"],
-    ["hr.department@company.com", "hr.department@company.com"],
+    ["hr@company.in", "hr@company.in"],
+    ["hr@company.org", "hr@company.org"],
+    ["hr@company.co.in", "hr@company.co.in"],
+    ["hr@company.co.uk", "hr@company.co.uk"],
+    ["hr@startup.io", "hr@startup.io"],
     ["  HR.Department@Company.COM ", "hr.department@company.com"],
   ]) {
     const result = createManagedHrAccountSchema.safeParse({
@@ -77,24 +80,20 @@ test("create managed HR account schema accepts valid Gmail and company .com emai
   }
 });
 
-test("create managed HR account schema rejects plain text, digits-only, typos, unsupported TLDs, and malformed structures", () => {
+test("create managed HR account schema rejects plain text, typos, consecutive dots, overlength, and malformed emails", () => {
+  const overLengthEmail = `${"a".repeat(245)}@company.com`;
   for (const email of [
     "",
     "   ",
     "nanditha",
     "123456789",
-    "nanditha@mail.cam",
     "nanditha@gmail",
-    "nanditha@gmail.con",
     "nanditha@gmial.com",
     "nanditha@gmai.com",
     "nanditha@gmal.com",
     "nanditha@gamil.com",
-    "nanditha@company.cmo",
-    "nanditha@company.co",
-    "nanditha@company.in",
-    "nanditha@company.org",
-    "nanditha@company.net",
+    "nanditha@company.invalid",
+    "nanditha@company.local",
     "@company.com",
     "nanditha@",
     "nanditha@@gmail.com",
@@ -103,13 +102,11 @@ test("create managed HR account schema rejects plain text, digits-only, typos, u
     "nanditha @gmail.com",
     "nanditha@sub.gmail.com",
     "nanditha@gmail.com.com",
-    "nanditha@12345.com",
-    "nanditha@sadasd.cam",
-    "nanditha@123sdasd.com",
     "user@-domain.com",
     "user@domain-.com",
     ".user@domain.com",
     "user.@domain.com",
+    overLengthEmail,
   ]) {
     const result = createManagedHrAccountSchema.safeParse({
       ...validPayload,
@@ -122,7 +119,7 @@ test("create managed HR account schema rejects plain text, digits-only, typos, u
   }
 });
 
-test("POST /managed-hr/accounts route validation middleware rejects misspelled Gmail and non-.com TLDs", () => {
+test("POST /managed-hr/accounts route validation middleware rejects misspelled Gmail and malformed emails", () => {
   const postLayer = router.stack.find(
     (entry) =>
       entry.route?.path === "/managed-hr/accounts" &&
@@ -134,8 +131,7 @@ test("POST /managed-hr/accounts route validation middleware rejects misspelled G
   for (const badEmail of [
     "nanditha@gmial.com",
     "nanditha@gmai.com",
-    "nanditha@company.in",
-    "nanditha@mail.cam",
+    "nanditha@company..com",
     "nanditha @gmail.com",
     "123456789",
   ]) {
@@ -146,6 +142,32 @@ test("POST /managed-hr/accounts route validation middleware rejects misspelled G
     assert.equal(statusCode, 400);
     assert.equal(payload.errors[0].field, "email");
     assert.equal(payload.errors[0].message, "Enter a valid email address");
+  }
+});
+
+test("create managed HR account schema enforces full name and strong password rules", () => {
+  for (const goodName of ["  Ananya Sharma  ", "Mary-Jane O'Connor"]) {
+    const res = createManagedHrAccountSchema.safeParse({ ...validPayload, name: goodName });
+    assert.equal(res.success, true, `expected name "${goodName}" to pass`);
+    assert.equal(res.data.name, goodName.trim());
+  }
+
+  for (const badName of ["A", "A".repeat(101), "Ananya 123", "Ananya@HR", "   ", "---"]) {
+    const res = createManagedHrAccountSchema.safeParse({ ...validPayload, name: badName });
+    assert.equal(res.success, false, `expected name "${badName}" to be rejected`);
+  }
+
+  for (const weakPassword of [
+    "Short@1",
+    "alllowercase@1",
+    "ALLUPPERCASE@1",
+    "NoDigits@Here",
+    "NoSpecial123",
+    "With Space1A",
+    `Strong@1${"a".repeat(121)}`,
+  ]) {
+    const res = createManagedHrAccountSchema.safeParse({ ...validPayload, password: weakPassword });
+    assert.equal(res.success, false, `expected weak password "${weakPassword}" to be rejected`);
   }
 });
 

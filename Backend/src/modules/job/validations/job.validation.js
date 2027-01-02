@@ -254,7 +254,7 @@ const baseJobObject = z.object({
       .string()
       .trim()
       .min(1, "Experience is required")
-      .max(60, "Experience cannot exceed 60 characters"),
+      .max(100, "Experience cannot exceed 100 characters"),
   ),
   location: z.object({
     city: z.preprocess(
@@ -294,24 +294,28 @@ const baseJobObject = z.object({
       .string()
       .trim()
       .min(1, "About the role is required")
-      .max(5000, "About the role cannot exceed 5000 characters"),
+      .max(8000, "About the role cannot exceed 8000 characters"),
   ),
   preferredQualifications: z
     .array(z.string().trim())
     .optional()
     .default([]),
   roleResponsibilities: z
-    .array(z.string().trim().min(1, "Responsibilities are required"))
-    .min(1, "At least one responsibility is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   eligibility: z
-    .array(z.string().trim().min(1, "Eligibility criteria are required"))
-    .min(1, "At least one eligibility criterion is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   requirements: z
-    .array(z.string().trim().min(1, "Requirements are required"))
-    .min(1, "At least one requirement is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   skills: z
-    .array(z.string().trim().min(1, "Skill cannot be empty"))
-    .min(1, "At least one skill is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   status: z.enum(Object.values(JOB_STATUS)).optional(),
   employeeBenefits: z
     .array(z.string().trim())
@@ -332,14 +336,20 @@ const baseJobObject = z.object({
     .min(1, "Number of openings must be at least 1")
     .optional()
     .default(1),
-  applicationEndDate: z.coerce
-    .date()
-    .nullable()
-    .optional()
-    .refine(
-      (date) => !date || date.getTime() > Date.now(),
-      "Application end date must be in the future",
-    ),
+  applicationEndDate: z.preprocess(
+    (val) => (val === null || val === undefined || val === "" ? null : val),
+    z
+      .union([
+        z.null(),
+        z.coerce
+          .date()
+          .refine(
+            (date) => date.getTime() > Date.now(),
+            "Application end date must be in the future",
+          ),
+      ])
+      .optional(),
+  ),
 
   additionalInfo: z
     .string()
@@ -375,13 +385,16 @@ const draftJobObject = baseJobObject
     aboutTheRole: z
       .string()
       .trim()
-      .max(5000, "About the role cannot exceed 5000 characters")
+      .max(8000, "About the role cannot exceed 8000 characters")
       .optional(),
     roleResponsibilities: z.array(z.string().trim()).optional(),
     eligibility: z.array(z.string().trim()).optional(),
     requirements: z.array(z.string().trim()).optional(),
     skills: z.array(z.string().trim()).optional(),
-    applicationEndDate: z.coerce.date().nullable().optional(),
+    applicationEndDate: z.preprocess(
+      (val) => (val === null || val === undefined || val === "" ? null : val),
+      z.union([z.null(), z.coerce.date()]).optional(),
+    ),
   });
 
 /* -------------------------------------------------------------------------- */
@@ -432,6 +445,10 @@ export const createJobSchema = z.preprocess(
 /* -------------------------------------------------------------------------- */
 const partialUpdateJobSchema = baseJobObject.partial().extend({
   preferredQualifications: z.array(z.string().trim()).optional(),
+  roleResponsibilities: z.array(z.string().trim()).optional(),
+  eligibility: z.array(z.string().trim()).optional(),
+  requirements: z.array(z.string().trim()).optional(),
+  skills: z.array(z.string().trim()).optional(),
   employeeBenefits: z.array(z.string().trim()).optional(),
   hiringHighlights: z.array(z.string().trim()).optional(),
   numberOfOpenings: z.coerce

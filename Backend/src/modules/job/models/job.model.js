@@ -72,7 +72,7 @@ const jobSchema = new mongoose.Schema(
       type: String,
       required: requiredUnlessDraft("Experience is required"),
       trim: true,
-      maxlength: 60,
+      maxlength: 100,
     },
     location: {
       city: {
@@ -126,7 +126,7 @@ const jobSchema = new mongoose.Schema(
       type: String,
       required: requiredUnlessDraft("About the role is required"),
       trim: true,
-      maxlength: 5000,
+      maxlength: 8000,
       index: true,
       default: "",
     },

@@ -109,7 +109,12 @@ export const getPublicJobByIdService = async (jobId, viewerReq = null) => {
     { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_DETAIL_SECONDS, cacheNullish: false },
   );
 
-  if (!job || (job.applicationEndDate && isDeadlinePassed(job.applicationEndDate))) {
+  const isPremiumOrManagedJob =
+    Boolean(job?.isManaged) ||
+    job?.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+    Boolean(job?.isPaid) ||
+    String(job?.postingPlan || job?.plan || "").toUpperCase() === "PREMIUM";
+  if (!job || (!isPremiumOrManagedJob && job.applicationEndDate && isDeadlinePassed(job.applicationEndDate))) {
     throw new ApiError(404, "Job opportunity not found.");
   }
 
@@ -520,14 +525,20 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
       throw new ApiError(400, "Deleted jobs cannot be modified.");
     }
 
+    const isPremiumOrManagedJob =
+      Boolean(job.isManaged) ||
+      job.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+      Boolean(job.isPaid) ||
+      String(job.postingPlan || job.plan || "").toUpperCase() === "PREMIUM";
     const isExpiredForRecruiter =
       currentStatus === JOB_STATUS.EXPIRED ||
-      (![
-        JOB_STATUS.DELETED,
-        JOB_STATUS.REJECTED,
-        JOB_STATUS.DRAFT,
-        JOB_STATUS.PENDING_PAYMENT,
-      ].includes(currentStatus) &&
+      (!isPremiumOrManagedJob &&
+        ![
+          JOB_STATUS.DELETED,
+          JOB_STATUS.REJECTED,
+          JOB_STATUS.DRAFT,
+          JOB_STATUS.PENDING_PAYMENT,
+        ].includes(currentStatus) &&
         isDeadlinePassed(job.applicationEndDate));
 
     if (
@@ -622,6 +633,7 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
         if (paidExpiresAt && !job.paidExpiresAt) {
           safeUpdateData.paidExpiresAt = paidExpiresAt;
         }
+        safeUpdateData.applicationEndDate = parsedDeadline;
         safeUpdateData.reopenHistory = [
           ...(Array.isArray(job.reopenHistory) ? job.reopenHistory : []),
           buildReopenHistoryEntry({
@@ -866,7 +878,13 @@ export const getRecruiterPostedJobsService = async (userId, filters = {}) => {
 
   const recruiterId = recruiter._id;
 
-  const [jobs, total] = await Promise.all([
+  const PricingModel = (
+    await import("../../admin/content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const [jobs, total, defaultVisibilityDays] = await Promise.all([
     findRecruiterPostedJobs(recruiterId, {
       ...filters,
       page,
@@ -874,10 +892,11 @@ export const getRecruiterPostedJobsService = async (userId, filters = {}) => {
     }),
 
     countRecruiterPostedJobs(recruiterId, filters),
+    loadDefaultPaidVisibilityDays(PricingModel),
   ]);
 
   return {
-    jobs: jobs.map((j) => attachPaidVisibilityMeta(j)),
+    jobs: jobs.map((j) => attachPaidVisibilityMeta(j, defaultVisibilityDays)),
     pagination: {
       page,
       limit,
@@ -904,7 +923,15 @@ export const getRecruiterPostedJobByIdService = async (userId, jobId) => {
     throw new ApiError(404, "Job not found");
   }
 
-  return attachPaidVisibilityMeta(job);
+  const PricingModel = (
+    await import("../../admin/content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
+  return attachPaidVisibilityMeta(job, defaultVisibilityDays);
 };
 
 // ========== getDashboardStats ========== //

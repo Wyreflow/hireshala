@@ -42,20 +42,13 @@ const CandidateJobDetailSelect = `
   createdAt
   employmentType
   numberOfOpenings
-  category
-  department
   applicationEndDate
   aboutTheRole
-  roleResponsibilities
-  requirements
   preferredQualifications
-  eligibility
   additionalInfo
-  skills
   additionalCompensation
   employeeBenefits
   additionalEmployeeBenefits
-  hiringHighlights
   publishedAt
 `;
 
@@ -84,22 +77,14 @@ const RecruiterJobBaseSelect = `
   uniqueViews
   createdAt
   employmentType
-  category
-  department
   applicationEndDate
   aboutTheRole
-  roleResponsibilities
-  requirements
   preferredQualifications
-  eligibility
   additionalInfo
-  skills
   additionalCompensation
   employeeBenefits
   additionalEmployeeBenefits
-  hiringHighlights
   contactEmail
-  applicationInstructions
   postingPlan
   plan
   isPaid
@@ -161,6 +146,11 @@ const buildPublicJobQuery = ({
       $or: [
         { applicationEndDate: null },
         { applicationEndDate: { $gte: new Date() } },
+        { isManaged: true },
+        { postedByType: JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+        { postingPlan: "PREMIUM" },
+        { plan: "PREMIUM" },
+        { isPaid: true },
       ],
     },
   ];
@@ -299,6 +289,10 @@ const populateJobRelations = (query) =>
 
 const mapPublicJob = (job, { includePublishedAt = false } = {}) => {
   const { publishedAt, createdAt, ...jobFields } = job;
+
+  if (Array.isArray(jobFields.skills) && jobFields.skills.length === 0) {
+    delete jobFields.skills;
+  }
 
   return {
     ...jobFields,
@@ -855,6 +849,11 @@ export const expireJobs = async () => {
   return await Job.updateMany(
     {
       status: JOB_STATUS.PUBLISHED,
+      isManaged: { $ne: true },
+      postedByType: { $ne: JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+      postingPlan: { $ne: "PREMIUM" },
+      plan: { $ne: "PREMIUM" },
+      isPaid: { $ne: true },
       applicationEndDate: {
         $lt: now,
       },

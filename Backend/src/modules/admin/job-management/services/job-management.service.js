@@ -85,9 +85,17 @@ export const getAllJobsService = async (query) => {
     );
   }
 
+  const PricingModel = (
+    await import("../../content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
   const result = jobs.map((job) => {
     const jobObj = enrichOpportunityEmails(
-      normalizeExpiredOpportunity(job, "applicationEndDate"),
+      normalizeExpiredOpportunity(job, "applicationEndDate", new Date(), defaultVisibilityDays),
     );
     const companyName =
       jobObj.companyId?.organizationName ||
@@ -116,8 +124,18 @@ export const getAllJobsService = async (query) => {
 export const getJobByIdService = async (jobId) => {
   const job = await jobRepository.findJobById(jobId, ["recruiterId", "companyId"]);
 
+  const PricingModel = (
+    await import("../../content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
   return job
-    ? enrichOpportunityEmails(normalizeExpiredOpportunity(job, "applicationEndDate"))
+    ? enrichOpportunityEmails(
+        normalizeExpiredOpportunity(job, "applicationEndDate", new Date(), defaultVisibilityDays)
+      )
     : null;
 };
 

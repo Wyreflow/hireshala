@@ -254,6 +254,18 @@ const recruiterSchema = new mongoose.Schema(
       index: true,
     },
 
+    isAdminCreated: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    createdByAdminId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     isManagedHiringHr: {
       type: Boolean,
       default: false,
