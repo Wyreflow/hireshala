@@ -1,12 +1,16 @@
 import ApiError from "../../../../utils/apiError.util.js";
 import { z } from "zod";
 import {
+  adminAccountNameSchema,
+  isValidEmailSyntax,
+  normalizeEmail,
   parseRequestPart,
   strictQueryString,
   strictIntQuery,
   scalarDateQuery,
   objectIdSchema,
   emptyStringToUndefined,
+  strongPasswordSchema,
 } from "../../../../utils/validation.util.js";
 
 // schema for expiry date
@@ -30,29 +34,16 @@ const expiryDateSchema = z
 // schema for create manager
 export const createManagerSchema = z
   .object({
-    fullName: z
-      .string()
-      .trim()
-      .min(2, "Full name must contain at least 2 characters")
-      .max(100, "Full name cannot exceed 100 characters")
-      .optional(),
+    fullName: adminAccountNameSchema.optional(),
 
-    name: z
-      .string()
-      .trim()
-      .min(2, "Name must contain at least 2 characters")
-      .max(100, "Name cannot exceed 100 characters")
-      .optional(),
+    name: adminAccountNameSchema.optional(),
 
     email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .pipe(
-        z.email({
-          error: "Invalid email address",
-        })
-      ),
+      .string({ error: "Invalid email address" })
+      .transform((value) => normalizeEmail(value))
+      .refine((value) => isValidEmailSyntax(value), {
+        message: "Invalid email address",
+      }),
 
     mobileNumber: z
       .string()
@@ -66,9 +57,7 @@ export const createManagerSchema = z
       .regex(/^\d{10}$/, "Enter a valid 10-digit mobile number")
       .optional(),
 
-    password: z
-      .string()
-      .min(8, "Password must contain at least 8 characters"),
+    password: strongPasswordSchema,
 
     confirmPassword: z.string(),
 
