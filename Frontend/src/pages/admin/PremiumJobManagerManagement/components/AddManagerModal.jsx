@@ -1,8 +1,17 @@
 import { useRef, useState } from "react";
 import { X, ChevronDown, Loader2, CheckCircle2, AlertCircle, Calendar } from "lucide-react";
 import {
-  validateManagerExpiryDate,
+  ADMIN_ACCOUNT_EMAIL_MAX_LENGTH,
+  ADMIN_ACCOUNT_NAME_MAX_LENGTH,
+  STRONG_PASSWORD_MAX_LENGTH,
+  getStrongPasswordChecklist,
   isAllowedExpiryPaste,
+  normalizeEmail,
+  validateAdminAccountEmail,
+  validateAdminAccountFullName,
+  validateConfirmPassword,
+  validateManagerExpiryDate,
+  validateStrongPassword,
 } from "../../../../utils/helper/validation";
 
 const getTomorrow = () => {
@@ -33,37 +42,82 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
   });
   const [error, setError] = useState("");
   const [expiryError, setExpiryError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const nameInputRef = useRef(null);
+  const emailInputRef = useRef(null);
   const expiryInputRef = useRef(null);
   const passwordInputRef = useRef(null);
+  const confirmPasswordInputRef = useRef(null);
 
   if (!isOpen) return null;
 
-  const passwordLength = formData.password.length;
-  const isPasswordFulfilled = passwordLength >= 8;
+  const passwordChecks = getStrongPasswordChecklist(formData.password);
+  const isPasswordFulfilled = passwordChecks.isValid;
   const showPasswordErrorStyle =
-    !isPasswordFulfilled && (passwordTouched || submitAttempted || passwordLength > 0);
+    !isPasswordFulfilled &&
+    (passwordTouched || submitAttempted || formData.password.length > 0 || Boolean(fieldErrors.password));
+
+  const updateFieldError = (field, message) => {
+    setFieldErrors((prev) => ({ ...prev, [field]: message }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSubmitAttempted(true);
 
-    if (!formData.name.trim() || !formData.email.trim() || !formData.mobile.trim()) {
+    const nameErr = validateAdminAccountFullName(formData.name);
+    const emailErr = validateAdminAccountEmail(formData.email);
+    const passwordErr = validateStrongPassword(formData.password);
+    const confirmPasswordErr = validateConfirmPassword(
+      formData.password,
+      formData.confirmPassword
+    );
+
+    setFieldErrors({
+      name: nameErr,
+      email: emailErr,
+      password: passwordErr,
+      confirmPassword: confirmPasswordErr,
+    });
+
+    if (nameErr) {
+      setError(nameErr);
+      nameInputRef.current?.focus();
+      return;
+    }
+
+    if (emailErr) {
+      setError(emailErr);
+      emailInputRef.current?.focus();
+      return;
+    }
+
+    if (!formData.mobile.trim()) {
       setError("Please fill out all required fields.");
       return;
     }
 
-    if (!formData.password || formData.password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+    if (passwordErr) {
+      setPasswordTouched(true);
+      setError(passwordErr);
       passwordInputRef.current?.focus();
       return;
     }
 
-    if (formData.password !== formData.confirmPassword) {
-      setError("Password and Confirm Password do not match.");
+    if (confirmPasswordErr) {
+      setError(confirmPasswordErr);
+      confirmPasswordInputRef.current?.focus();
       return;
     }
 
@@ -90,7 +144,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
       await onAddManager({
         fullName: formData.name.trim(),
         name: formData.name.trim(),
-        email: formData.email.trim(),
+        email: normalizeEmail(formData.email),
         mobileNumber: formData.mobile.trim(),
         mobile: formData.mobile.trim(),
         status: formData.status.toLowerCase(),
@@ -109,6 +163,7 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
         confirmPassword: "",
         expiryDate: "",
       });
+      setFieldErrors({ name: "", email: "", password: "", confirmPassword: "" });
       setExpiryError("");
       setPasswordTouched(false);
       setSubmitAttempted(false);
@@ -155,15 +210,41 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 Full Name <span className="text-slate-500">*</span>
               </label>
               <input
+                ref={nameInputRef}
                 id="add-mgr-name"
                 type="text"
                 required
+                maxLength={ADMIN_ACCOUNT_NAME_MAX_LENGTH}
                 disabled={isSubmitting}
+                aria-invalid={fieldErrors.name ? "true" : "false"}
+                aria-describedby={fieldErrors.name ? "add-mgr-name-error" : undefined}
                 placeholder="e.g. Vikram Sharma"
                 value={formData.name}
-                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setFormData((prev) => ({ ...prev, name: nextVal }));
+                  if (fieldErrors.name) {
+                    updateFieldError("name", validateAdminAccountFullName(nextVal));
+                  }
+                  if (error) setError("");
+                }}
+                onBlur={(e) => {
+                  const raw = e.target.value;
+                  if (raw.trim() || fieldErrors.name) {
+                    updateFieldError("name", validateAdminAccountFullName(raw));
+                  }
+                }}
+                className={`w-full h-10 px-3.5 text-xs sm:text-sm border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 transition-all disabled:bg-slate-50 ${
+                  fieldErrors.name
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                    : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                }`}
               />
+              {fieldErrors.name && (
+                <p id="add-mgr-name-error" className="text-[11px] text-rose-600 mt-1">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
 
             {/* Email ID */}
@@ -172,15 +253,45 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
                 Email ID <span className="text-slate-500">*</span>
               </label>
               <input
+                ref={emailInputRef}
                 id="add-mgr-email"
                 type="email"
                 required
+                maxLength={ADMIN_ACCOUNT_EMAIL_MAX_LENGTH}
+                autoComplete="email"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 disabled={isSubmitting}
+                aria-invalid={fieldErrors.email ? "true" : "false"}
+                aria-describedby={fieldErrors.email ? "add-mgr-email-error" : undefined}
                 placeholder="e.g. vikram@hireshala.com"
                 value={formData.email}
-                onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setFormData((prev) => ({ ...prev, email: nextVal }));
+                  if (fieldErrors.email) {
+                    updateFieldError("email", validateAdminAccountEmail(nextVal));
+                  }
+                  if (error) setError("");
+                }}
+                onBlur={(e) => {
+                  const raw = e.target.value;
+                  if (raw.trim() || fieldErrors.email) {
+                    updateFieldError("email", validateAdminAccountEmail(raw));
+                  }
+                }}
+                className={`w-full h-10 px-3.5 text-xs sm:text-sm border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 transition-all disabled:bg-slate-50 ${
+                  fieldErrors.email
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                    : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                }`}
               />
+              {fieldErrors.email && (
+                <p id="add-mgr-email-error" className="text-[11px] text-rose-600 mt-1">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
 
             {/* Mobile Number */}
@@ -231,55 +342,89 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
               <label htmlFor="add-mgr-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Password <span className="text-slate-500">*</span>
               </label>
-              <input
-                ref={passwordInputRef}
-                id="add-mgr-password"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                required
-                disabled={isSubmitting}
-                aria-invalid={showPasswordErrorStyle ? "true" : "false"}
-                aria-describedby="add-mgr-password-requirement"
-                placeholder="At least 8 characters"
-                value={formData.password}
-                onChange={(e) => {
-                  const nextPassword = e.target.value;
-                  setFormData((prev) => ({ ...prev, password: nextPassword }));
-                  setPasswordTouched(true);
-                  if (error) setError("");
-                }}
-                onBlur={() => setPasswordTouched(true)}
-                className={`w-full h-10 px-3.5 text-xs sm:text-sm border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 transition-all disabled:bg-slate-50 ${
-                  showPasswordErrorStyle
-                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
-                    : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
-                }`}
-              />
-              <p
+              <div className="relative">
+                <input
+                  ref={passwordInputRef}
+                  id="add-mgr-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={STRONG_PASSWORD_MAX_LENGTH}
+                  required
+                  disabled={isSubmitting}
+                  aria-invalid={showPasswordErrorStyle ? "true" : "false"}
+                  aria-describedby="add-mgr-password-requirement"
+                  placeholder="Create strong password"
+                  value={formData.password}
+                  onChange={(e) => {
+                    const nextPassword = e.target.value;
+                    setFormData((prev) => ({ ...prev, password: nextPassword }));
+                    setPasswordTouched(true);
+                    if (fieldErrors.password) {
+                      updateFieldError("password", validateStrongPassword(nextPassword));
+                    }
+                    if (formData.confirmPassword || fieldErrors.confirmPassword) {
+                      updateFieldError(
+                        "confirmPassword",
+                        validateConfirmPassword(nextPassword, formData.confirmPassword)
+                      );
+                    }
+                    if (error) setError("");
+                  }}
+                  onBlur={() => {
+                    setPasswordTouched(true);
+                    if (formData.password || fieldErrors.password) {
+                      updateFieldError("password", validateStrongPassword(formData.password));
+                    }
+                  }}
+                  className={`w-full h-10 pl-3.5 pr-14 text-xs sm:text-sm border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 transition-all disabled:bg-slate-50 ${
+                    showPasswordErrorStyle
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                      : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                  }`}
+                />
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer disabled:opacity-50"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <p id="add-mgr-password-error" className="text-[11px] text-rose-600 mt-1">
+                  {fieldErrors.password}
+                </p>
+              )}
+              <div
                 id="add-mgr-password-requirement"
                 data-testid="password-requirement-indicator"
                 data-status={isPasswordFulfilled ? "fulfilled" : "incomplete"}
                 aria-live="polite"
-                className={`mt-1.5 flex items-center gap-1.5 text-[11.5px] font-medium transition-colors ${
-                  isPasswordFulfilled
-                    ? "text-emerald-600"
-                    : showPasswordErrorStyle
-                      ? "text-rose-600"
-                      : "text-slate-500"
-                }`}
+                className="mt-1.5"
               >
-                {isPasswordFulfilled ? (
-                  <CheckCircle2 size={13} className="shrink-0" aria-hidden="true" />
-                ) : (
-                  <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
-                )}
-                <span>
-                  {isPasswordFulfilled
-                    ? "At least 8 characters fulfilled."
-                    : "At least 8 characters required."}
-                </span>
-              </p>
+                <p
+                  className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
+                    isPasswordFulfilled
+                      ? "text-emerald-600"
+                      : showPasswordErrorStyle
+                        ? "text-rose-600"
+                        : "text-slate-500"
+                  }`}
+                >
+                  {isPasswordFulfilled ? (
+                    <CheckCircle2 size={13} className="shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isPasswordFulfilled
+                      ? "Strong password requirements fulfilled."
+                      : "Must be 8–128 chars with upper, lower, digit & special char."}
+                  </span>
+                </p>
+              </div>
             </div>
 
             {/* Confirm Password */}
@@ -287,21 +432,60 @@ export default function AddManagerModal({ isOpen, onClose, onAddManager }) {
               <label htmlFor="add-mgr-confirm-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Confirm Password <span className="text-slate-500">*</span>
               </label>
-              <input
-                id="add-mgr-confirm-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                disabled={isSubmitting}
-                placeholder="Re-enter password"
-                value={formData.confirmPassword}
-                onChange={(e) => {
-                  const nextConfirm = e.target.value;
-                  setFormData((prev) => ({ ...prev, confirmPassword: nextConfirm }));
-                  if (error) setError("");
-                }}
-                className="w-full h-10 px-3.5 text-xs sm:text-sm border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all disabled:bg-slate-50"
-              />
+              <div className="relative">
+                <input
+                  ref={confirmPasswordInputRef}
+                  id="add-mgr-confirm-password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  maxLength={STRONG_PASSWORD_MAX_LENGTH}
+                  required
+                  disabled={isSubmitting}
+                  aria-invalid={fieldErrors.confirmPassword ? "true" : "false"}
+                  aria-describedby={
+                    fieldErrors.confirmPassword ? "add-mgr-confirm-password-error" : undefined
+                  }
+                  placeholder="Re-enter password"
+                  value={formData.confirmPassword}
+                  onChange={(e) => {
+                    const nextConfirm = e.target.value;
+                    setFormData((prev) => ({ ...prev, confirmPassword: nextConfirm }));
+                    if (nextConfirm || fieldErrors.confirmPassword) {
+                      updateFieldError(
+                        "confirmPassword",
+                        validateConfirmPassword(formData.password, nextConfirm)
+                      );
+                    }
+                    if (error) setError("");
+                  }}
+                  onBlur={() => {
+                    if (formData.confirmPassword || fieldErrors.confirmPassword) {
+                      updateFieldError(
+                        "confirmPassword",
+                        validateConfirmPassword(formData.password, formData.confirmPassword)
+                      );
+                    }
+                  }}
+                  className={`w-full h-10 pl-3.5 pr-14 text-xs sm:text-sm border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 transition-all disabled:bg-slate-50 ${
+                    fieldErrors.confirmPassword
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                      : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                  }`}
+                />
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer disabled:opacity-50"
+                >
+                  {showConfirmPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+              {fieldErrors.confirmPassword && (
+                <p id="add-mgr-confirm-password-error" className="text-[11px] text-rose-600 mt-1">
+                  {fieldErrors.confirmPassword}
+                </p>
+              )}
             </div>
 
             {/* Expiry Date (Optional) */}
