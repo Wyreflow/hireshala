@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import {
   getRecruiterBasePath,
@@ -247,10 +247,12 @@ const PostOpportunity = ({ listType = "all" }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [selectedApplicationsItem, setSelectedApplicationsItem] = useState(null);
+  const [prevLocationKey, setPrevLocationKey] = useState(location.key);
 
-  useEffect(() => {
+  if (location.key !== prevLocationKey) {
+    setPrevLocationKey(location.key);
     setSelectedApplicationsItem(null);
-  }, [location.key]);
+  }
 
   const mountedRef = useMountedRef();
   const requestIdRef = useRef(0);

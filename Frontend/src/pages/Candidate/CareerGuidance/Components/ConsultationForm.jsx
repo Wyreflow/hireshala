@@ -180,10 +180,12 @@ const ConsultationForm = ({
     return selectedPlan ? [selectedPlan] : DEFAULT_FALLBACK_PLANS;
   }, [plans, selectedPlan]);
 
-  useEffect(() => {
-    const incomingId = selectedPlan?.planId || selectedPlan?.id;
-    if (incomingId) setLocalSelectedPlanId(incomingId);
-  }, [selectedPlan]);
+  const incomingPlanId = selectedPlan?.planId || selectedPlan?.id || "";
+  const [prevIncomingPlanId, setPrevIncomingPlanId] = useState(incomingPlanId);
+  if (incomingPlanId && incomingPlanId !== prevIncomingPlanId) {
+    setPrevIncomingPlanId(incomingPlanId);
+    setLocalSelectedPlanId(incomingPlanId);
+  }
 
   const activePlan = useMemo(
     () =>

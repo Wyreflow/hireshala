@@ -81,7 +81,9 @@ export default function AccountVerificationModal({ onStatusApproved }) {
 
   useEffect(() => {
     if (isManagedPortal) return undefined;
-    void fetchStatus();
+    const timer = setTimeout(() => {
+      void fetchStatus();
+    }, 0);
 
     const handleFocus = () => {
       if (
@@ -95,6 +97,7 @@ export default function AccountVerificationModal({ onStatusApproved }) {
     window.addEventListener("focus", handleFocus);
     document.addEventListener("visibilitychange", handleFocus);
     return () => {
+      clearTimeout(timer);
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleFocus);
     };

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sparkles, TicketPercent } from "lucide-react";
 import { AdminModal, AdminSelect } from "../../../../components/admin/common";
 import {
@@ -66,13 +66,16 @@ export default function CouponFormModal({
   const isEdit = Boolean(editingVoucher);
   const [form, setForm] = useState(() => buildInitialForm(editingVoucher));
   const [errors, setErrors] = useState({});
+  const [prevModalKey, setPrevModalKey] = useState("");
 
-  useEffect(() => {
+  const modalKey = isOpen ? `${editingVoucher?._id || "new"}` : "closed";
+  if (modalKey !== prevModalKey) {
+    setPrevModalKey(modalKey);
     if (isOpen) {
       setForm(buildInitialForm(editingVoucher));
       setErrors({});
     }
-  }, [isOpen, editingVoucher]);
+  }
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));

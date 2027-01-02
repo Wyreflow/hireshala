@@ -75,17 +75,15 @@ describe('RichTextContent', () => {
     render(
       <OpportunityDetailSections
         about="<p>Role overview</p>"
-        responsibilities={['<ul><li>Lead team</li></ul>']}
-        whoCanApply="All graduates"
         skills="React, Node.js"
         perks="<p>Health insurance</p>"
         additionalInfo="Remote friendly"
       />
     );
 
-    expect(screen.getByText('About the role')).toBeTruthy();
+    expect(screen.getByText('About the Role')).toBeTruthy();
     expect(screen.getByText('Role overview').tagName).toBe('P');
-    expect(screen.getByText('Lead team').tagName).toBe('LI');
+    expect(screen.getByText('Preferred Qualifications & Required Skills')).toBeTruthy();
     expect(screen.getByText('React, Node.js')).toBeTruthy();
     expect(screen.getByText('Health insurance').tagName).toBe('P');
     expect(screen.getByText('Remote friendly')).toBeTruthy();

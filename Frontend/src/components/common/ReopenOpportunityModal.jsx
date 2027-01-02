@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Calendar, Clock, RotateCcw, X } from "lucide-react";
 
 const toLocalIsoDate = (val = new Date()) => {
@@ -55,18 +55,22 @@ export default function ReopenOpportunityModal({
 
   const [deadline, setDeadline] = useState("");
   const [error, setError] = useState("");
+  const [prevResetKey, setPrevResetKey] = useState("");
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setError("");
-    if (maxDate && maxDate >= minDate) {
-      setDeadline(maxDate);
-    } else if (!noDaysLeft) {
-      setDeadline(minDate);
-    } else {
-      setDeadline("");
+  const resetKey = isOpen ? `${maxDate}|${minDate}|${noDaysLeft}` : "closed";
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    if (isOpen) {
+      setError("");
+      if (maxDate && maxDate >= minDate) {
+        setDeadline(maxDate);
+      } else if (!noDaysLeft) {
+        setDeadline(minDate);
+      } else {
+        setDeadline("");
+      }
     }
-  }, [isOpen, maxDate, minDate, noDaysLeft]);
+  }
 
   if (!isOpen) return null;
 

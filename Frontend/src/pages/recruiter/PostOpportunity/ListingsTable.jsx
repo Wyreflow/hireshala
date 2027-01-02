@@ -324,11 +324,13 @@ const ListingsTable = ({
     return { jobs, internships, active, closed };
   }, [listings]);
 
-  useEffect(() => {
-    if (activeOpportunityType === "All" && activeStatusFilter === "All") {
-      setCachedTotals(liveCounts);
-    }
-  }, [activeOpportunityType, activeStatusFilter, liveCounts]);
+  if (
+    activeOpportunityType === "All" &&
+    activeStatusFilter === "All" &&
+    cachedTotals !== liveCounts
+  ) {
+    setCachedTotals(liveCounts);
+  }
 
   const statsCounts =
     activeOpportunityType === "All" && activeStatusFilter === "All"
@@ -1084,7 +1086,10 @@ const ListingsTable = ({
 
                                 {!isManagedHiring &&
                                   (item.isPaid || item.rawJob?.isPaid) &&
-                                  (item.status === "Closed" || rawStatus === "CLOSED" || rawStatus === "EXPIRED") && (
+                                  (item.status === "Closed" ||
+                                    ["CLOSED", "EXPIRED"].includes(
+                                      String(item.rawJob?.status || item.status || "").toUpperCase()
+                                    )) && (
                                     <button
                                       type="button"
                                       onMouseDown={(e) => e.stopPropagation()}

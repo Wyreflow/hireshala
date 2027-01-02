@@ -89,7 +89,10 @@ export default function CouponVoucher() {
   }, []);
 
   useEffect(() => {
-    void fetchCoupons();
+    const timer = setTimeout(() => {
+      void fetchCoupons();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchCoupons]);
 
   const filteredVouchers = useMemo(() => {
