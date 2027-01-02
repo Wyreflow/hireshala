@@ -60,7 +60,7 @@ const OpportunityCarouselSection = ({
           </p>
         </div>
 
-        <div className="relative group w-full">
+        <div className="relative w-full">
           <button
             type="button"
             onClick={() => scroll('left')}
