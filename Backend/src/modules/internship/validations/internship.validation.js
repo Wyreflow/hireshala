@@ -36,14 +36,17 @@ const MAX_PAGE = 10000;
 
 const deadlineSchema = z.preprocess(
   (val) => (val === null || val === undefined || val === "" ? null : val),
-  z.coerce
-    .date()
-    .transform(normalizeInternshipDeadline)
-    .refine(
-      (value) => value.getTime() > Date.now(),
-      "Application deadline must be in the future",
-    )
-    .nullable()
+  z
+    .union([
+      z.null(),
+      z.coerce
+        .date()
+        .transform(normalizeInternshipDeadline)
+        .refine(
+          (value) => value.getTime() > Date.now(),
+          "Application deadline must be in the future",
+        ),
+    ])
     .optional(),
 );
 
@@ -245,10 +248,11 @@ const draftInternshipObject = internshipBaseSchema.partial().extend({
   internshipType: z.string().trim().max(50).optional(),
   applicationDeadline: z.preprocess(
     (val) => (val === null || val === undefined || val === "" ? null : val),
-    z.coerce
-      .date()
-      .transform(normalizeInternshipDeadline)
-      .nullable()
+    z
+      .union([
+        z.null(),
+        z.coerce.date().transform(normalizeInternshipDeadline),
+      ])
       .optional(),
   ),
   aboutRole: z.string().trim().max(5000).optional(),
