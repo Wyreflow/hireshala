@@ -8,6 +8,7 @@ import {
 import { deleteRefreshToken } from "../../../../utils/refreshTokenRedis.util.js";
 import { emitSessionRevoked } from "../../../../utils/sessionEvents.util.js";
 import { createNotification } from "../../../notification/services/notification.service.js";
+import { sendRecruiterAccessEmail } from "../../../../services/recruiter-email.service.js";
 import { NOTIFICATION_TYPES } from "../../../notification/models/notification.model.js";
 import { JOB_STATUS } from "../../../job/models/job.model.js";
 import { INTERNSHIP_STATUS } from "../../../internship/models/internship.model.js";
@@ -185,6 +186,14 @@ export const applyRecruiterAccessAction = async ({ recruiterId, action, reason, 
       { action }
     );
   }
+
+  void sendRecruiterAccessEmail({
+    recruiterId,
+    accessStatus: transition.to,
+    reason: cleanReason,
+    // A deleted account no longer holds its real address, so pass the one saved earlier.
+    to: releasedEmails?.user,
+  });
 
   return { recruiterId, accessStatus: transition.to, accessReason: cleanReason };
 };

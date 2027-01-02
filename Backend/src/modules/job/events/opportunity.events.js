@@ -4,6 +4,7 @@ import Manager from "../../admin/hrmanager-management/models/manager.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import { NOTIFICATION_TYPES } from "../../notification/models/notification.model.js";
 import { createNotification } from "../../notification/services/notification.service.js";
+import { sendRecruiterPostDecisionEmail } from "../../../services/recruiter-email.service.js";
 import logger from "../../../config/logger.config.js";
 import { getRedisClient, isRedisEnabled } from "../../../config/redis.config.js";
 
@@ -180,8 +181,20 @@ const notifyRecruiterPostModeration = async ({
   reason = "",
   actionVerb,
   notificationType,
+  previousStatus = null,
 }) => {
   if (!recruiterId) return;
+
+  void sendRecruiterPostDecisionEmail({
+    recruiterId,
+    opportunityType,
+    opportunityId,
+    title,
+    previousStatus,
+    decision: actionVerb,
+    reason,
+  });
+
   try {
     const recruiter = await Recruiter.findById(recruiterId).select("userId").lean();
     if (!recruiter?.userId) return;

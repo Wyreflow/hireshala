@@ -1,3 +1,4 @@
+import { sendRecruiterPaymentReceiptEmail } from "../../../services/recruiter-email.service.js";
 import mongoose from "mongoose";
 import env from "../../../config/env.config.js";
 import paymentService from "../../payment/services/payment.service.js";
@@ -325,6 +326,16 @@ export const verifyPayment = async ({
       title: opportunity.title || opportunity.jobTitle,
     });
   }
+
+  // For a paid post the receipt also says the post was received, so only one email is sent.
+  void sendRecruiterPaymentReceiptEmail({
+    recruiterId: recruiter._id,
+    payment: verifiedPayment,
+    opportunityId: opportunity._id,
+    opportunityType: isJob ? "JOB" : "INTERNSHIP",
+    title: opportunity.title || opportunity.jobTitle,
+    status: opportunity.status,
+  });
 
   return {
     success: true,

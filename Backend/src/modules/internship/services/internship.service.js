@@ -1,3 +1,4 @@
+import { sendRecruiterPostSubmittedEmail } from "../../../services/recruiter-email.service.js";
 import ApiError from "../../../utils/apiError.util.js";
 import { detectOwnershipViolation, detectRbacViolation } from "../../security/services/accessControlThreatDetection.service.js";
 import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
@@ -445,6 +446,13 @@ export const createInternshipService = async (
         title: createdInternship.title,
       });
     }
+    void sendRecruiterPostSubmittedEmail({
+      recruiterId: recruiter._id,
+      opportunityType: "INTERNSHIP",
+      opportunityId: createdInternship._id,
+      title: createdInternship.title,
+      status: createdInternship.status,
+    });
     return createdInternship;
   } catch (error) {
     logUnexpected("Failed to create internship", error);
@@ -903,6 +911,14 @@ export const updateInternshipService = async (
         title: savedInternship.title,
       });
     }
+    void sendRecruiterPostSubmittedEmail({
+      recruiterId: recruiter._id,
+      opportunityType: "INTERNSHIP",
+      opportunityId: savedInternship._id,
+      title: savedInternship.title,
+      previousStatus,
+      status: savedInternship.status,
+    });
     return savedInternship;
   } catch (error) {
     logUnexpected("Failed to update internship", error);
