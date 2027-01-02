@@ -127,6 +127,9 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
   const [appliedReferral, setAppliedReferral] = useState(null);
   const [draftReferralCode, setDraftReferralCode] = useState("");
 
+  const lockedEmail = tokenStorage.resolveAuthenticatedEmail(profile);
+  const isEmailLocked = Boolean(lockedEmail);
+
   const [form, setForm] = useState({
     fullName: null,
     mobile: null,
@@ -141,6 +144,9 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    if (name === "email" && isEmailLocked) {
+      return;
+    }
     setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
     setErrors((prev) => ({ ...prev, [name]: "" }));
   };
@@ -155,7 +161,11 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
   const mobile =
     form.mobile ??
     normalizeMobile(profile.personal?.contactNumber ?? profile.contactNumber);
-  const email = form.email ?? (storedCandidate.email || profile.email);
+  const email = isEmailLocked ? lockedEmail : (form.email ?? "");
+  const emailStateClass = isEmailLocked
+    ? "bg-slate-100 text-slate-600 cursor-not-allowed focus:bg-slate-100"
+    : "bg-slate-50 text-slate-900 focus:bg-white focus:border-[#083D9B] focus:ring-2 focus:ring-[#083D9B]/15";
+  const emailBorderClass = errors.email ? "border-rose-500" : "border-slate-300";
 
   const programCurrency = programData?.currency || "INR";
 
@@ -556,14 +566,16 @@ export default function EnrollmentModal({ isOpen, onClose, programData }) {
               type="email"
               name="email"
               value={email}
+              readOnly={isEmailLocked}
               onChange={handleChange}
+              onPaste={(e) => {
+                if (isEmailLocked) e.preventDefault();
+              }}
               required
               aria-invalid={Boolean(errors.email)}
               maxLength={254}
               placeholder="you@example.com"
-              className={`w-full px-3.5 py-2.5 text-sm bg-slate-50 text-slate-900 border rounded-lg focus:outline-none focus:bg-white focus:border-[#083D9B] focus:ring-2 focus:ring-[#083D9B]/15 transition ${
-                errors.email ? "border-rose-500" : "border-slate-300"
-              }`}
+              className={`w-full px-3.5 py-2.5 text-sm border rounded-lg focus:outline-none transition ${emailStateClass} ${emailBorderClass}`}
             />
             {errors.email && (
               <p className="mt-1 text-xs text-red-600">{errors.email}</p>

@@ -352,6 +352,34 @@ const tokenStorage = {
     }
   },
 
+  getAuthenticatedUserEmail: () => {
+    try {
+      if (memoryVerifiedUser?.email) {
+        return String(memoryVerifiedUser.email).trim();
+      }
+      const user = localStorage.getItem("user");
+      if (user) {
+        const parsed = JSON.parse(user);
+        if (parsed?.email) return String(parsed.email).trim();
+      }
+      const token = tokenStorage.getToken();
+      if (token) {
+        const { payload } = tokenStorage.getPayload(token);
+        if (payload?.email) return String(payload.email).trim();
+      }
+      return "";
+    } catch (err) {
+      console.error("Failed to get authenticated user email:", err);
+      return "";
+    }
+  },
+
+  resolveAuthenticatedEmail: (profile) => {
+    const profileEmail = String(profile?.email || "").trim();
+    if (profileEmail) return profileEmail;
+    return tokenStorage.getAuthenticatedUserEmail();
+  },
+
   // Store candidate uniqueId
   setCandidateUniqueId: (uniqueId) => {
     try {

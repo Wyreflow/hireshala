@@ -8,6 +8,7 @@ import {
   resolvePastedInputValue,
   validateNonNumericTextField,
 } from "../../../../../utils/helper/validation";
+import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
 
 const SUPPORT_EMAIL = "support@hireshala.com";
@@ -148,13 +149,14 @@ function FieldLabel({ htmlFor, label, required, optional }) {
 }
 
 function TextField({ id, label, required, optional, multiline, error, ...props }) {
+  const readOnlyCls = props.readOnly ? "bg-slate-100 text-slate-600 cursor-not-allowed focus:bg-slate-100" : "";
   return (
     <div>
       <FieldLabel htmlFor={id} label={label} required={required} optional={optional} />
       {multiline ? (
         <textarea id={id} rows={3} aria-invalid={Boolean(error)} {...props} className={`${fieldClass(error)} p-3.5 resize-y`} />
       ) : (
-        <input id={id} aria-invalid={Boolean(error)} {...props} className={`${fieldClass(error)} h-11 px-3.5`} />
+        <input id={id} aria-invalid={Boolean(error)} {...props} className={`${fieldClass(error)} ${readOnlyCls} h-11 px-3.5`} />
       )}
       {error && <p className={ERR_CLS}>{error}</p>}
     </div>
@@ -283,6 +285,10 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
 
   useProfilePrefillSync({ isOpen, isProfileLoading, profile, setForm: setFormData, setErrors });
 
+  const lockedEmail = tokenStorage.resolveAuthenticatedEmail(profile);
+  const isEmailLocked = Boolean(lockedEmail);
+  const effectiveEmail = isEmailLocked ? lockedEmail : formData.email;
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -307,6 +313,9 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
   };
 
   const setField = (name, value) => {
+    if (name === "email" && isEmailLocked) {
+      return;
+    }
     let nextValue = value;
     if (name === "mobileNumber") {
       nextValue = String(value ?? "").replace(/\D/g, "").slice(0, 10);
@@ -349,7 +358,7 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
     if (!trimmedMobile) next.mobileNumber = "Please enter a valid 10-digit Indian mobile number";
     else if (!/^\d{10}$/.test(trimmedMobile)) next.mobileNumber = "Mobile number must be exactly 10 digits";
     else if (!/^[6-9]\d{9}$/.test(trimmedMobile)) next.mobileNumber = "Please enter a valid 10-digit Indian mobile number";
-    if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(formData.email.trim())) next.email = "Please enter a valid email address";
+    if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(effectiveEmail.trim())) next.email = "Please enter a valid email address";
     REQUIRED_FIELDS.forEach(([key, msg, trim]) => {
       const val = trim ? formData[key].trim() : formData[key];
       if (!val) next[key] = msg;
@@ -401,7 +410,7 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
         ...restForm,
         fullName: formData.fullName.trim(),
         mobileNumber: formData.mobileNumber.trim(),
-        email: formData.email.trim(),
+        email: effectiveEmail.trim(),
         city: formData.city.trim(),
         college: formData.college.trim(),
         careerDomain: resolvedCareerDomain,
@@ -422,7 +431,10 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
           status: displayTicketStatus(saved.status),
         });
         setViewMode("success");
-        setFormData(EMPTY_FORM);
+        setFormData({
+          ...EMPTY_FORM,
+          email: isEmailLocked ? lockedEmail : "",
+        });
         toast.success("Your enquiry has been submitted! Our team will contact you shortly.");
       } else {
         toast.error(res?.message || "Failed to submit enquiry. Please try again.");
@@ -541,8 +553,12 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
                   label="Email Address"
                   required
                   type="email"
-                  value={formData.email}
+                  value={effectiveEmail}
+                  readOnly={isEmailLocked}
                   onChange={(e) => setField("email", e.target.value)}
+                  onPaste={(e) => {
+                    if (isEmailLocked) e.preventDefault();
+                  }}
                   placeholder="Enter email address"
                   error={errors.email}
                 />
