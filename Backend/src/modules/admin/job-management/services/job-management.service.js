@@ -349,6 +349,7 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
 
   if (status === JOB_STATUS.REJECTED) {
     await notifyRecruiterPostRejected({
+      previousStatus: job.status,
       recruiterId: job.recruiterId?._id || job.recruiterId,
       opportunityType: "JOB",
       opportunityId: updatedJob._id,
@@ -357,6 +358,7 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     });
   } else if (status === JOB_STATUS.RECHECK) {
     await notifyRecruiterPostRecheck({
+      previousStatus: job.status,
       recruiterId: job.recruiterId?._id || job.recruiterId,
       opportunityType: "JOB",
       opportunityId: updatedJob._id,
@@ -367,6 +369,7 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
 
   if (isFirstPublish) {
     await notifyRecruiterPostApproved({
+      previousStatus: job.status,
       recruiterId: job.recruiterId?._id || job.recruiterId,
       opportunityType: "JOB",
       opportunityId: updatedJob._id,
@@ -460,6 +463,7 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
   });
 
   await notifyRecruiterPostDeleted({
+    previousStatus: job.status,
     recruiterId: job.recruiterId?._id || job.recruiterId,
     opportunityType: "JOB",
     opportunityId: updatedJob._id,

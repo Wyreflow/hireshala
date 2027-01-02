@@ -277,6 +277,27 @@ const internshipSchema = new mongoose.Schema(
       default: null,
     },
 
+    // The last automatic email about this record, so a double click cannot send it twice.
+    lastEmailEvent: {
+      type: new mongoose.Schema({ event: String, at: Date }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
+
+    // The last date the "closing soon" email was about, not when it was sent.
+    expiryReminderSentFor: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+
+    // The last date the "post has closed" email was about, not when it was sent.
+    closedEmailSentFor: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+
     reopenHistory: {
       type: [
         new mongoose.Schema(

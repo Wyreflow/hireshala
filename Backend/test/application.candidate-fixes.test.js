@@ -93,11 +93,12 @@ const createApplyMocks = ({ candidateProfile, job = null, internship = null }) =
     select: async () => ({ email: "student@example.com" }),
   });
   Job.findOne = (filter) => {
-    calls.jobFilter = filter;
+    // The first lookup is the public availability check; later ones find the post's recruiter.
+    calls.jobFilter ??= filter;
     return queryResult(job);
   };
   Internship.findOne = (filter) => {
-    calls.internshipFilter = filter;
+    calls.internshipFilter ??= filter;
     return queryResult(internship);
   };
   Notification.create = async (data) => ({ _id: "notification-id", ...data });

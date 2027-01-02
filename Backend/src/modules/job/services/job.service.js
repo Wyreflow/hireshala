@@ -1,3 +1,4 @@
+import { sendRecruiterPostSubmittedEmail } from "../../../services/recruiter-email.service.js";
 import {
   findPublicJobs,
   countPublicJobs,
@@ -368,6 +369,16 @@ export const createJobService = async (jobData, user) => {
       opportunityType: "JOB",
       opportunityId: createdJob._id,
       title: createdJob.title,
+    });
+  }
+
+  if (recruiter) {
+    void sendRecruiterPostSubmittedEmail({
+      recruiterId: recruiter._id,
+      opportunityType: "JOB",
+      opportunityId: createdJob._id,
+      title: createdJob.title,
+      status: createdJob.status,
     });
   }
 
@@ -744,6 +755,15 @@ export const updateJobService = async (jobId, rawUpdateData, user) => {
         title: updatedJob.title,
       });
     }
+
+    void sendRecruiterPostSubmittedEmail({
+      recruiterId: recruiter._id,
+      opportunityType: "JOB",
+      opportunityId: updatedJob?._id,
+      title: updatedJob?.title,
+      previousStatus: currentStatus,
+      status: updatedJob?.status,
+    });
 
     return updatedJob;
   } catch (error) {
