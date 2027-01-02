@@ -37,29 +37,29 @@ export default function ViewJobModal({
   if (!isOpen || !job) return null;
 
   const title = job.jobTitle || job.title || 'Job Details';
-  const uniqueId = job.uniqueId || (job.job_id ? `JOB-${job.job_id}` : 'JOB-101');
-  const company = job.company || 'Company';
-  const postedDate = job.postedDate || '28 Oct 2026';
-  const recruiterName = job.recruiter?.name || job.recruiterName || 'Recruiter';
+  const uniqueId = job.uniqueId || (job.job_id ? `JOB-${job.job_id}` : '—');
+  const company = job.company || '—';
+  const postedDate = job.postedDate || '—';
+  const recruiterName = job.recruiter?.name || job.recruiterName || '—';
   const recruiterID = resolveRecruiterDisplay(job, undefined, { checkRole: true });
-  const experience = job.experience || '1-3 Years';
+  const experience = job.experience || '—';
   const formatLoc = (loc) => {
-    if (!loc) return 'Remote';
+    if (!loc) return '—';
     if (typeof loc === 'string') return loc;
     if (typeof loc === 'object') {
       const parts = [loc.city, loc.state, loc.country].filter(Boolean);
-      return parts.join(', ') || loc.address || 'Remote';
+      return parts.join(', ') || loc.address || '—';
     }
     return String(loc);
   };
   const location = formatLoc(job.location);
-  const mode = job.mode ? (job.mode.charAt(0).toUpperCase() + job.mode.slice(1)) : 'Remote';
-  const packageVal = job.package || job.salary || '12 LPA';
-  const openings = job.openings ?? job.numberOfOpenings ?? 0;
-  const applicationEndDate = job.deadline || job.applicationEndDate || '15 Nov 2026';
+  const mode = job.mode ? (job.mode.charAt(0).toUpperCase() + job.mode.slice(1)) : '—';
+  const packageVal = job.package || job.salary || '—';
+  const openings = job.openings ?? job.numberOfOpenings ?? '—';
+  const applicationEndDate = job.deadline || job.applicationEndDate || '';
   const postType = job.postType || 'Paid';
-  const mobile = job.recruiter?.phone || job.mobile || '+91 98765 43210';
-  const email = job.recruiter?.email || job.email || 'recruiter@company.example';
+  const mobile = job.recruiter?.phone || job.mobile || '—';
+  const email = job.recruiter?.email || job.email || '—';
 
   const activity = job.activity || {
     totalApplications: fetchedSummary?.total ?? job.application ?? 0,
@@ -71,7 +71,7 @@ export default function ViewJobModal({
   const about =
     job.description ||
     job.about ||
-    'Drive end-to-end design, implementation, and enhancement of scalable production systems and client-facing platforms.';
+    'Not specified';
 
   const whoCanApply = job.whoCanApply || 'Not specified';
 
@@ -98,7 +98,9 @@ export default function ViewJobModal({
     { label: 'Package', value: packageVal },
     { label: 'Number of Openings', value: openings },
     { label: 'Date Posted', value: postedDate },
-    { label: 'Application End Date', value: applicationEndDate },
+    ...(applicationEndDate
+      ? [{ label: 'Application End Date', value: applicationEndDate }]
+      : []),
   ];
 
   return (

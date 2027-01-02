@@ -1374,7 +1374,7 @@ export default function RecruiterAccountDetails({
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-400 text-[11px] font-normal">Last Login</span>
-                <span className="font-medium text-slate-700">{recruiter.lastLogin || '28 Oct 2026, 11:15'}</span>
+                <span className="font-medium text-slate-700">{recruiter.lastLogin || '—'}</span>
               </div>
             </div>
           </div>

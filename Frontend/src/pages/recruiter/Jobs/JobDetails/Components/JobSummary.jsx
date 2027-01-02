@@ -60,14 +60,15 @@ const JobSummary = ({
   applicationEndDate = "",
   estimatedPay = "",
   employmentType = "",
+  numberOfOpenings = null,
   keyResponsibilities = [],
   preferredQualifications = [],
   additionalInfo = "",
   employeeBenefits = [],
   additionalEmployeeBenefits = "",
   additionalCompensation = "",
-  company = "edunova",
-  mode = "Remote",
+  company = "",
+  mode = "",
   location = "",
   status = "Active",
   isClosed = false,
@@ -88,14 +89,14 @@ const JobSummary = ({
       minute: "2-digit",
     });
   };
-  const displayCompany = company || "edunova";
+  const displayCompany = company || "—";
   const displayType = employmentType || (isIntern ? "Internship" : "Full Time");
-  const displayMode = mode || "Remote";
-  const displayLocation = location || "Bhopal, India";
-  const displayPay = estimatedPay || (isIntern ? "₹20,000/month" : "₹3–5 LPA");
+  const displayMode = mode || "—";
+  const displayLocation = location || "—";
+  const displayPay = estimatedPay || "—";
 
-  const postedOnFormatted = formatPrettyDate(datePosted) || "25 Oct 2026";
-  const deadlineFormatted = formatPrettyDate(applicationEndDate) || "05 Nov 2026";
+  const postedOnFormatted = datePosted ? formatPrettyDate(datePosted) : "";
+  const deadlineFormatted = applicationEndDate ? formatPrettyDate(applicationEndDate) : "";
 
   const rawStatus = String(status || "").toUpperCase();
   const isDeleted = rawStatus === "DELETED";
@@ -282,19 +283,32 @@ const JobSummary = ({
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">Posted On</span>
-              <span className="text-slate-900 font-semibold text-right">
-                {postedOnFormatted}
-              </span>
-            </div>
+            {numberOfOpenings != null && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-500 font-normal">Openings</span>
+                <span className="text-slate-900 font-semibold text-right">
+                  {numberOfOpenings}
+                </span>
+              </div>
+            )}
 
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 font-normal">Deadline</span>
-              <span className="text-slate-900 font-semibold text-right">
-                {deadlineFormatted}
-              </span>
-            </div>
+            {postedOnFormatted && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-500 font-normal">Posted On</span>
+                <span className="text-slate-900 font-semibold text-right">
+                  {postedOnFormatted}
+                </span>
+              </div>
+            )}
+
+            {deadlineFormatted && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-500 font-normal">Deadline</span>
+                <span className="text-slate-900 font-semibold text-right">
+                  {deadlineFormatted}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
