@@ -215,6 +215,91 @@ describe("CorporateHelpModal Component", () => {
         );
       });
     });
+
+    it("shows inline error and blocks submission for numeric-only Current City on typing and pasting", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
+
+      const cityInput = screen.getByLabelText(/current city/i);
+      fireEvent.change(cityInput, { target: { value: "123456" } });
+
+      expect(screen.getByText("Please enter a valid city name, not only numbers")).toBeInTheDocument();
+      expect(cityInput).toHaveAttribute("aria-invalid", "true");
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+
+      // Valid text clears the error, and pasting numeric-only triggers it again
+      fireEvent.change(cityInput, { target: { value: "Delhi / NCR" } });
+      expect(screen.queryByText("Please enter a valid city name, not only numbers")).not.toBeInTheDocument();
+
+      fireEvent.change(cityInput, { target: { value: "" } });
+      fireEvent.paste(cityInput, {
+        clipboardData: { getData: () => " 987 654 " },
+      });
+      expect(cityInput).toHaveValue(" 987 654 ");
+      expect(screen.getByText("Please enter a valid city name, not only numbers")).toBeInTheDocument();
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+    });
+
+    it("shows inline error and blocks submission for numeric-only College / University Name on typing and pasting", () => {
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
+
+      const collegeInput = screen.getByLabelText(/college \/ university name/i);
+      fireEvent.change(collegeInput, { target: { value: "987654" } });
+
+      expect(
+        screen.getByText("Please enter a valid college or university name, not only numbers")
+      ).toBeInTheDocument();
+      expect(collegeInput).toHaveAttribute("aria-invalid", "true");
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+
+      fireEvent.change(collegeInput, { target: { value: "" } });
+      fireEvent.paste(collegeInput, {
+        clipboardData: { getData: () => "445566" },
+      });
+      expect(
+        screen.getByText("Please enter a valid college or university name, not only numbers")
+      ).toBeInTheDocument();
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+      expect(PrivateApi.post).not.toHaveBeenCalled();
+    });
+
+    it("accepts valid Current City and College / University Name with spaces and punctuation", async () => {
+      PrivateApi.post.mockResolvedValueOnce({
+        data: { success: true, data: { id: "6735a1b2c3d4e5f67890ef06" } },
+      });
+
+      render(<CorporateHelpModal isOpen={true} onClose={mockOnClose} />);
+      fillValidForm();
+
+      fireEvent.change(screen.getByLabelText(/current city/i), {
+        target: { value: "Prayagraj (Allahabad)" },
+      });
+      fireEvent.change(screen.getByLabelText(/college \/ university name/i), {
+        target: { value: "St. Xavier's College, Mumbai" },
+      });
+
+      expect(screen.queryByText(/not only numbers/i)).not.toBeInTheDocument();
+
+      fireEvent.submit(screen.getByRole("button", { name: /submit enquiry/i }).closest("form"));
+
+      await waitFor(() => {
+        expect(PrivateApi.post).toHaveBeenCalledWith(
+          "/premium/corporate-launchpad/help-enquiries",
+          expect.objectContaining({
+            city: "Prayagraj (Allahabad)",
+            college: "St. Xavier's College, Mumbai",
+          })
+        );
+      });
+    });
   });
 
   describe("D. Submission, Ticket Confirmation & Duplicate Guard", () => {

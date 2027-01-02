@@ -7,6 +7,8 @@ import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSyn
 import {
   isValidEmailSyntax,
   normalizeEmail,
+  resolvePastedInputValue,
+  validateNonNumericTextField,
 } from "../../../../../utils/helper/validation";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
@@ -70,6 +72,21 @@ const getEnquiryTypeOptions = (selectionTimeline) => [
 const CONTACT_METHOD_OPTIONS = ["Phone Call", "WhatsApp", "Email"];
 
 const CALLBACK_TIME_OPTIONS = ["10 AM – 1 PM", "1 PM – 4 PM", "4 PM – 6 PM"];
+
+const COLLEGE_FIELD_RULE = {
+  requiredMessage: "College / University name is required",
+  numericOnlyMessage: "Please enter a valid college or university name, not only numbers",
+};
+
+const CITY_FIELD_RULE = {
+  requiredMessage: "Current city is required",
+  numericOnlyMessage: "Please enter a valid city name, not only numbers",
+};
+
+const TEXT_ONLY_FIELD_RULES = {
+  college: COLLEGE_FIELD_RULE,
+  city: CITY_FIELD_RULE,
+};
 
 const ACTIVE_ENQUIRY_STORAGE_KEY = "hireshala_active_internship_enquiry";
 
@@ -204,14 +221,13 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
     onClose();
   };
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
+  const updateField = (name, value, type, checked) => {
     if (name === "email" && isEmailLocked) {
       return;
     }
     const nextValue =
       name === "phoneNumber"
-        ? value.replace(/\D/g, "").slice(0, 10)
+        ? value.replaceAll(/\D/g, "").slice(0, 10)
         : type === "checkbox"
           ? checked
           : value;
@@ -223,7 +239,11 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
         ? { otherEnquiryType: "" }
         : {}),
     }));
-    if (errors[name]) {
+    const textRule = TEXT_ONLY_FIELD_RULES[name];
+    if (textRule) {
+      const fieldError = validateNonNumericTextField(nextValue, textRule);
+      setErrors((prev) => (prev[name] === fieldError ? prev : { ...prev, [name]: fieldError }));
+    } else if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
     }
     if (name === "domain" && value !== "Other" && errors.otherDomain) {
@@ -235,6 +255,18 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
       errors.otherEnquiryType
     ) {
       setErrors((prev) => ({ ...prev, otherEnquiryType: "" }));
+    }
+  };
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    updateField(name, value, type, checked);
+  };
+
+  const handleTextFieldPaste = (name) => (event) => {
+    const pastedValue = resolvePastedInputValue(event, formData[name]);
+    if (pastedValue !== null) {
+      updateField(name, pastedValue, "text", false);
     }
   };
 
@@ -258,8 +290,12 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
       newErrors.email = "Enter a valid email address";
     }
 
-    if (!formData.college.trim()) {
-      newErrors.college = "College / University name is required";
+    const collegeError = validateNonNumericTextField(formData.college, {
+      ...COLLEGE_FIELD_RULE,
+      checkRequired: true,
+    });
+    if (collegeError) {
+      newErrors.college = collegeError;
     }
     if (!formData.education) {
       newErrors.education = "Please select your education";
@@ -267,8 +303,12 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
     if (!formData.academicYear) {
       newErrors.academicYear = "Please select your academic year";
     }
-    if (!formData.city.trim()) {
-      newErrors.city = "Current city is required";
+    const cityError = validateNonNumericTextField(formData.city, {
+      ...CITY_FIELD_RULE,
+      checkRequired: true,
+    });
+    if (cityError) {
+      newErrors.city = cityError;
     }
     if (!formData.domain) {
       newErrors.domain = "Please select preferred domain";
@@ -726,8 +766,10 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                   id="enquiry-college"
                   type="text"
                   name="college"
+                  aria-invalid={Boolean(errors.college)}
                   value={formData.college}
                   onChange={handleChange}
+                  onPaste={handleTextFieldPaste("college")}
                   placeholder="Enter college or university name"
                   className={fieldClass(errors.college)}
                 />
@@ -792,8 +834,10 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                   id="enquiry-city"
                   type="text"
                   name="city"
+                  aria-invalid={Boolean(errors.city)}
                   value={formData.city}
                   onChange={handleChange}
+                  onPaste={handleTextFieldPaste("city")}
                   placeholder="Enter your city"
                   className={fieldClass(errors.city)}
                 />

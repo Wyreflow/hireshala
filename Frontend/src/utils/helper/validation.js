@@ -300,3 +300,51 @@ export const validateRecruiterEmployeeId = (value) => {
 
   return "";
 };
+
+/**
+ * Checks whether non-empty input consists strictly of digits (ignoring whitespace).
+ * @param {string|null|undefined} value
+ * @returns {boolean}
+ */
+export const isNumericOnlyText = (value) => {
+  const compact = String(value ?? "").trim().replaceAll(/\s+/g, "");
+  return compact.length > 0 && /^\d+$/.test(compact);
+};
+
+/**
+ * Validates a required text field while rejecting numeric-only input.
+ * @param {string|null|undefined} value
+ * @param {{ requiredMessage: string, numericOnlyMessage: string, checkRequired?: boolean }} options
+ * @returns {string}
+ */
+export const validateNonNumericTextField = (
+  value,
+  { requiredMessage, numericOnlyMessage, checkRequired = false }
+) => {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) {
+    return checkRequired ? requiredMessage : "";
+  }
+  if (isNumericOnlyText(trimmed)) {
+    return numericOnlyMessage;
+  }
+  return "";
+};
+
+/**
+ * Computes the resulting input string for a paste event, returning null when clipboard data is unavailable.
+ * @param {ClipboardEvent} event
+ * @param {string} currentValue
+ * @returns {string|null}
+ */
+export const resolvePastedInputValue = (event, currentValue) => {
+  const pasted = event?.clipboardData?.getData("text");
+  if (typeof pasted !== "string") return null;
+
+  event.preventDefault();
+  const base = String(currentValue ?? "");
+  const input = event.currentTarget;
+  const start = input?.selectionStart ?? base.length;
+  const end = input?.selectionEnd ?? base.length;
+  return `${base.slice(0, start)}${pasted}${base.slice(end)}`;
+};
