@@ -7,6 +7,8 @@ import {
   X,
   Pencil,
   Check,
+  CheckCircle2,
+  Info,
   RotateCcw,
   Loader2,
 } from "lucide-react";
@@ -26,6 +28,13 @@ import { useProfilePercentage } from "../hooks/useProfilePercentage";
 import { useSubmitHandler } from "../hooks/useSubmitHandler";
 
 const MAX_SKILL_LENGTH = 50;
+
+const RESUME_LINK_GUIDELINES = [
+  "Link must be publicly accessible (set Google Drive / OneDrive sharing to 'Anyone with the link' as Viewer).",
+  "Provide a direct file or document link (not a Google Drive folder or Drive homepage).",
+  "Use a valid public http:// or https:// web URL (not a local file path, file name like resume.pdf, or localhost/IP).",
+  "Ensure the link opens directly without requiring sign-in or access approval (max 10 MB).",
+];
 
 const normalizeSkillsList = (rawSkills) => {
   const arr = Array.isArray(rawSkills)
@@ -273,6 +282,12 @@ const ResumeUpload = () => {
     }
   };
 
+  const trimmedResumeUrl = resumeUrl.trim();
+  const urlValidation = trimmedResumeUrl
+    ? sanitizeAndValidateUrl(resumeUrl)
+    : { isValid: false, formatted: "", message: "" };
+  const showLinkGuidelines = !urlValidation.isValid || Boolean(error);
+
   const validateUrl = (urlStr) => {
     const { isValid, formatted, message } = sanitizeAndValidateUrl(urlStr);
     if (!isValid) {
@@ -360,13 +375,59 @@ const ResumeUpload = () => {
                   setResumeUrl(e.target.value);
                   if (error) setError("");
                 }}
+                onBlur={() => {
+                  if (trimmedResumeUrl && !urlValidation.isValid) {
+                    setError(
+                      urlValidation.message ||
+                        "Please enter a valid URL (e.g. https://drive.google.com/...)"
+                    );
+                  }
+                }}
                 placeholder="https://drive.google.com/file/d/... or https://myportfolio.com/resume"
-                className="w-full h-12 px-4 rounded-xl border border-[#B8C1D1] bg-white text-sm text-[#20242A] placeholder-[#98A2B3] focus:outline-none focus:border-[#0055FF] focus:ring-2 focus:ring-[#0055FF]/20 transition"
+                aria-invalid = {Boolean(
+                  error || (trimmedResumeUrl && !urlValidation.isValid)
+                )}
+                className={`w-full h-12 px-4 rounded-xl border bg-white text-sm text-[#20242A] placeholder-[#98A2B3] focus:outline-none focus:ring-2 transition ${
+                  error
+                    ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
+                    : "border-[#B8C1D1] focus:border-[#0055FF] focus:ring-[#0055FF]/20"
+                }`}
               />
             </div>
 
             {error && (
               <p role="alert" className="mt-2 text-xs font-semibold text-red-500">{error}</p>
+            )}
+
+            {showLinkGuidelines ? (
+              <div
+                data-testid="resume-link-guidelines"
+                className="mt-3 rounded-lg border border-[#CBDDF8] bg-white/90 p-3.5 text-xs text-[#475569]"
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-[#002B76] mb-1.5">
+                  <Info size={14} className="shrink-0 text-[#0055FF]" />
+                  <span>
+                    Before you continue, ensure your resume link meets these requirements:
+                  </span>
+                </div>
+                {trimmedResumeUrl && !urlValidation.isValid && !error && urlValidation.message && (
+                  <p className="mb-2 text-xs font-medium text-amber-700">
+                    {urlValidation.message}
+                  </p>
+                )}
+                <ul className="list-disc pl-4 space-y-1 text-[11px] sm:text-xs text-[#475569]">
+                  {RESUME_LINK_GUIDELINES.map((guideline) => (
+                    <li key={guideline}>{guideline}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                <CheckCircle2 size={14} className="shrink-0" />
+                <span>
+                  Valid resume link format. Accessibility will be verified when you save.
+                </span>
+              </p>
             )}
           </div>
 
