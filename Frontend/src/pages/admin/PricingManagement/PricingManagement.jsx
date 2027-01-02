@@ -18,6 +18,8 @@ const PROGRAM_KEYS = {
   premiumOpportunities: "PREMIUM_OPPORTUNITY",
   freeJobPost: "FREE_JOB_POST",
   paidJobPost: "PAID_JOB_POST",
+  adminNoticeBoard: "ADMIN_NOTICE_BOARD",
+  topAnnouncementStrip: "TOP_ANNOUNCEMENT_STRIP",
 };
 
 const withSessions = (plans) =>
@@ -151,6 +153,32 @@ const mapApiPricingToSection = (pricing, sectionId) => {
     };
   }
 
+  if (sectionId === "adminNoticeBoard") {
+    return {
+      title: pricing.name || "Admin Notice Board",
+      description: pricing.description ?? "",
+      isAvailable: pricing.isActive !== false,
+      disabledDescription: pricing.disabledDescription ?? "",
+    };
+  }
+
+  if (sectionId === "topAnnouncementStrip") {
+    const legacyPlaceholder =
+      "Top testing/announcement notice strip displayed below the public navbar.";
+    const rawDescription = pricing.description ?? "";
+    return {
+      title: pricing.name || "Homepage Notice Strip",
+      stripHeading:
+        pricing.candidateType || "Hireshala is Currently Under Testing",
+      description:
+        !rawDescription || rawDescription === legacyPlaceholder
+          ? "This website is currently available for testing purposes only. Some features may not function as expected. Thank you for your understanding."
+          : rawDescription,
+      isAvailable: pricing.isActive !== false,
+      disabledDescription: pricing.disabledDescription ?? "",
+    };
+  }
+
   return pricing;
 };
 
@@ -223,6 +251,10 @@ const buildApiPayload = (sectionId, section) => {
     payload.applicationCapacity = section.applicationCapacity;
     payload.applicationsPerJob = Number(section.applicationsPerJob);
     payload.visibilityDuration = Number(section.visibilityDuration);
+  }
+
+  if (sectionId === "topAnnouncementStrip") {
+    payload.candidateType = (section.stripHeading || "").trim();
   }
 
   return payload;
@@ -344,9 +376,9 @@ export default function PricingControls() {
           const nextSection =
             savedModel && savedModel.key
               ? {
-                  ...updatedSection,
-                  ...mapApiPricingToSection(savedModel, sectionId),
-                }
+                ...updatedSection,
+                ...mapApiPricingToSection(savedModel, sectionId),
+              }
               : updatedSection;
 
           setPricingData((prev) => ({
@@ -419,7 +451,7 @@ export default function PricingControls() {
         console.error("Failed to update service availability:", error);
         toast.error(
           error.response?.data?.message ||
-            "Could not update service availability."
+          "Could not update service availability."
         );
       }
     },
@@ -462,6 +494,14 @@ export default function PricingControls() {
     () =>
       Object.values(pricingData).filter(
         (item) => item.section === "candidate"
+      ),
+    [pricingData]
+  );
+
+  const landingCards = useMemo(
+    () =>
+      Object.values(pricingData).filter(
+        (item) => item.section === "landing"
       ),
     [pricingData]
   );
@@ -526,6 +566,31 @@ export default function PricingControls() {
         </div>
       )}
 
+      {landingCards.length > 0 && (
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs sm:text-sm font-semibold text-slate-800">
+              Homepage sections
+            </h2>
+            <span className="text-xs font-light text-slate-400">
+              {landingCards.length}{" "}
+              {landingCards.length === 1 ? "section" : "sections"}
+            </span>
+          </div>
+
+          <div className="space-y-3.5">
+            {landingCards.map((card) => (
+              <PricingCard
+                key={card.id}
+                data={card}
+                onEdit={handleEdit}
+                onToggle={handleQuickToggle}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {activeModalSection && (
         <EditPricingModal
           section={activeModalSection}
@@ -542,7 +607,7 @@ export default function PricingControls() {
         isLoading={isSavingConfirm}
         variant={
           pendingPricingAction?.type === "toggle" &&
-          pendingPricingAction?.section?.isAvailable
+            pendingPricingAction?.section?.isAvailable
             ? "warning"
             : "primary"
         }
@@ -555,9 +620,8 @@ export default function PricingControls() {
         }
         message={
           pendingPricingAction?.type === "toggle"
-            ? `Are you sure you want to mark ${pendingPricingAction?.section?.title} as ${
-                pendingPricingAction?.section?.isAvailable ? "Disabled" : "Active"
-              }?`
+            ? `Are you sure you want to mark ${pendingPricingAction?.section?.title} as ${pendingPricingAction?.section?.isAvailable ? "Disabled" : "Active"
+            }?`
             : `Are you sure you want to edit ${pendingPricingAction?.section?.title || "these"} settings?`
         }
         confirmLabel={
