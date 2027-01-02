@@ -4,6 +4,10 @@ import toast from "react-hot-toast";
 import PrivateApi from "../../../../../utils/privateApi";
 import { useCandidateProfile } from "../../../../../hooks/useCandidateProfile";
 import { useProfilePrefillSync } from "../../../../../hooks/useProfilePrefillSync";
+import {
+  resolvePastedInputValue,
+  validateNonNumericTextField,
+} from "../../../../../utils/helper/validation";
 import { formatRupees, readLaunchpadPricing } from "../utils/launchpadPricing";
 
 const SUPPORT_EMAIL = "support@hireshala.com";
@@ -22,9 +26,18 @@ const HELP_SELECT_OPTIONS = {
   callbackTime: ["10 AM – 1 PM", "1 PM – 4 PM", "4 PM – 6 PM"],
 };
 
+const TEXT_ONLY_FIELD_RULES = {
+  city: {
+    requiredMessage: "Current city is required",
+    numericOnlyMessage: "Please enter a valid city name, not only numbers",
+  },
+  college: {
+    requiredMessage: "College / university name is required",
+    numericOnlyMessage: "Please enter a valid college or university name, not only numbers",
+  },
+};
+
 const REQUIRED_FIELDS = [
-  ["city", "Current city is required", true],
-  ["college", "College / university name is required", true],
   ["qualification", "Please select your qualification", false],
   ["academicStatus", "Please select your academic status", false],
   ["passingYear", "Please select your passing year", false],
@@ -307,6 +320,12 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
     }));
     setErrors((prev) => {
       const clearOther = name === "careerDomain" && value !== "Other" && prev.otherCareerDomain;
+      const textRule = TEXT_ONLY_FIELD_RULES[name];
+      if (textRule) {
+        const fieldError = validateNonNumericTextField(nextValue, textRule);
+        if (prev[name] === fieldError) return prev;
+        return { ...prev, [name]: fieldError };
+      }
       if (!prev[name] && !clearOther) return prev;
       return {
         ...prev,
@@ -314,6 +333,13 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
         ...(clearOther ? { otherCareerDomain: "" } : {}),
       };
     });
+  };
+
+  const handleTextFieldPaste = (name) => (event) => {
+    const pastedValue = resolvePastedInputValue(event, formData[name]);
+    if (pastedValue !== null) {
+      setField(name, pastedValue);
+    }
   };
 
   const validate = () => {
@@ -327,6 +353,13 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
     REQUIRED_FIELDS.forEach(([key, msg, trim]) => {
       const val = trim ? formData[key].trim() : formData[key];
       if (!val) next[key] = msg;
+    });
+    Object.entries(TEXT_ONLY_FIELD_RULES).forEach(([key, rule]) => {
+      const fieldError = validateNonNumericTextField(formData[key], {
+        ...rule,
+        checkRequired: true,
+      });
+      if (fieldError) next[key] = fieldError;
     });
     const trimmedSkills = formData.skills.trim();
     if (formData.skills.length > MAX_SKILLS_LENGTH) {
@@ -521,6 +554,7 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
                 type="text"
                 value={formData.city}
                 onChange={(e) => setField("city", e.target.value)}
+                onPaste={handleTextFieldPaste("city")}
                 placeholder="Enter your city"
                 error={errors.city}
               />
@@ -535,6 +569,7 @@ export default function CorporateHelpModal({ isOpen, onClose, programData }) {
                 type="text"
                 value={formData.college}
                 onChange={(e) => setField("college", e.target.value)}
+                onPaste={handleTextFieldPaste("college")}
                 placeholder="Enter institution name"
                 error={errors.college}
               />
