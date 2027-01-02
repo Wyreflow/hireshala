@@ -119,11 +119,16 @@ export default function ContactSupport({ isOpen, onClose }) {
   });
 
   const [errors, setErrors] = useState({});
+  const [lockedEmail, setLockedEmail] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const isEmailLocked = Boolean(lockedEmail);
+
   useEffect(() => {
+    let isMounted = true;
+
     const fetchProfile = async () => {
       try {
         const res = await candidateProfile();
@@ -132,14 +137,23 @@ export default function ContactSupport({ isOpen, onClose }) {
         const data = res?.data?.data;
         const dataEmail = resEmail?.data?.data;
 
-        if (data) {
+        if (isMounted && data) {
           const fullName = `${data.firstName || ""} ${data.lastName || ""}`.trim();
-          const email = dataEmail?.email || data?.email || "";
-          const phone =
+          const email = String(
+            dataEmail?.email || data?.email || data?.userId?.email || ""
+          ).trim();
+          const rawPhone =
             data.personal?.contactNumber ||
             data.personal?.whatsappNumber ||
             data.mobile ||
             "";
+          const phoneDigits = String(rawPhone).replace(/\D/g, "");
+          const phone =
+            phoneDigits.length > 10 ? phoneDigits.slice(-10) : phoneDigits;
+
+          if (email) {
+            setLockedEmail(email);
+          }
 
           setForm((prev) => ({
             ...prev,
@@ -156,6 +170,10 @@ export default function ContactSupport({ isOpen, onClose }) {
     if (isOpen) {
       void fetchProfile();
     }
+
+    return () => {
+      isMounted = false;
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -169,6 +187,7 @@ export default function ContactSupport({ isOpen, onClose }) {
       summary: "",
       message: "",
     });
+    setLockedEmail("");
     setErrors({});
     setSubmitError("");
     setTicket(null);
@@ -178,7 +197,14 @@ export default function ContactSupport({ isOpen, onClose }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    if (name === "email" && isEmailLocked) {
+      return;
+    }
+    const nextValue =
+      name === "contactNumber"
+        ? String(value ?? "").replace(/\D/g, "").slice(0, 10)
+        : value;
+    setForm((prev) => ({ ...prev, [name]: nextValue }));
     setErrors((prev) => ({ ...prev, [name]: "" }));
     setSubmitError("");
   };
@@ -190,13 +216,14 @@ export default function ContactSupport({ isOpen, onClose }) {
       newErrors.fullName = "Full name is required";
     }
 
-    if (!form.email.trim()) {
+    const emailValue = isEmailLocked ? lockedEmail : form.email;
+    if (!emailValue.trim()) {
       newErrors.email = "Email address is required";
-    } else if (!isValidEmailSyntax(form.email)) {
+    } else if (!isValidEmailSyntax(emailValue)) {
       newErrors.email = "Enter a valid email address";
     }
 
-    const cleanPhone = form.contactNumber.replace(/\D/g, "").slice(-10);
+    const cleanPhone = form.contactNumber.replace(/\D/g, "").slice(0, 10);
     if (!form.contactNumber.trim()) {
       newErrors.contactNumber = "Contact number is required";
     } else if (cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
@@ -230,11 +257,12 @@ export default function ContactSupport({ isOpen, onClose }) {
     setLoading(true);
 
     try {
-      const cleanPhone = form.contactNumber.replace(/\D/g, "").slice(-10);
+      const effectiveEmail = isEmailLocked ? lockedEmail : form.email;
+      const cleanPhone = form.contactNumber.replace(/\D/g, "").slice(0, 10);
 
       const payload = {
         fullName: form.fullName.trim(),
-        email: normalizeEmail(form.email),
+        email: normalizeEmail(effectiveEmail),
         whatsappNumber: cleanPhone,
         supportSubject: form.subject,
         subject: form.subject,
@@ -307,6 +335,13 @@ export default function ContactSupport({ isOpen, onClose }) {
     type = "text",
     wrapperClassName,
     onBlur,
+    disabled = false,
+    valueOverride,
+    inputMode,
+    pattern,
+    maxLength,
+    autoComplete,
+    hint,
   }) => (
     <FormField
       id={id}
@@ -318,13 +353,24 @@ export default function ContactSupport({ isOpen, onClose }) {
         id={id}
         type={type}
         name={name}
-        value={form[name]}
+        value={valueOverride !== undefined ? valueOverride : form[name]}
         onChange={handleChange}
         onBlur={onBlur}
+        disabled={disabled}
+        inputMode={inputMode}
+        pattern={pattern}
+        maxLength={maxLength}
+        autoComplete={autoComplete}
         placeholder={placeholder}
         aria-invalid={Boolean(errors[name])}
-        className={getFieldClassName(errors[name])}
+        className={getFieldClassName(
+          errors[name],
+          disabled ? "!bg-[#F1F5F9] !text-[#475569] cursor-not-allowed opacity-90" : ""
+        )}
       />
+      {hint && (
+        <p className="mt-1 text-[11px] text-[#64748B]">{hint}</p>
+      )}
     </FormField>
   );
 
@@ -442,8 +488,15 @@ export default function ContactSupport({ isOpen, onClose }) {
                   type: "email",
                   label: "Email Address",
                   placeholder: "Hireshala.com@gmail.com",
+                  valueOverride: isEmailLocked ? lockedEmail : undefined,
+                  disabled: isEmailLocked,
+                  hint: isEmailLocked ? "Linked to your account" : undefined,
                   onBlur: () => {
-                    if (form.email.trim() && !isValidEmailSyntax(form.email)) {
+                    if (
+                      !isEmailLocked &&
+                      form.email.trim() &&
+                      !isValidEmailSyntax(form.email)
+                    ) {
                       setErrors((prev) => ({
                         ...prev,
                         email: "Enter a valid email address",
@@ -458,6 +511,11 @@ export default function ContactSupport({ isOpen, onClose }) {
                 {renderTextInput({
                   id: "contact-number",
                   name: "contactNumber",
+                  type: "tel",
+                  inputMode: "numeric",
+                  pattern: "[0-9]{10}",
+                  maxLength: 10,
+                  autoComplete: "tel-national",
                   label: "Contact Number",
                   placeholder: "+91 98765 43210",
                 })}
