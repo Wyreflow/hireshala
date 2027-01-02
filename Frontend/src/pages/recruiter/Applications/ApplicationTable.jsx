@@ -172,7 +172,10 @@ const ApplicationTable = ({
 
                     {/* POSITION */}
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <p className="text-xs font-medium text-slate-900">
+                      <p
+                        title={candidate.role || undefined}
+                        className="text-xs font-medium text-slate-900 max-w-[220px] truncate"
+                      >
                         {candidate.role || "—"}
                       </p>
                     </td>
@@ -240,12 +243,14 @@ const ApplicationTable = ({
                               normalizedStatus === "joined"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200/60"
                               : normalizedStatus === "rejected" ||
+                                normalizedStatus === "not_shortlisted" ||
                                 normalizedStatus === "not_joined" ||
                                 normalizedStatus === "offer_declined"
                                 ? "bg-rose-50 text-rose-700 border-rose-200/60"
                                 : normalizedStatus === "under_review" ||
                                   normalizedStatus === "pending_interview" ||
                                   normalizedStatus === "pending_internview" ||
+                                  normalizedStatus === "interview_scheduled" ||
                                   currentStatus === "Under Review"
                                   ? "bg-purple-50 text-purple-700 border-purple-200/60"
                                   : "bg-blue-50 text-blue-700 border-blue-200/60"
@@ -260,12 +265,14 @@ const ApplicationTable = ({
                                 normalizedStatus === "joined"
                                 ? "bg-emerald-500"
                                 : normalizedStatus === "rejected" ||
+                                  normalizedStatus === "not_shortlisted" ||
                                   normalizedStatus === "not_joined" ||
                                   normalizedStatus === "offer_declined"
                                   ? "bg-rose-500"
                                   : normalizedStatus === "under_review" ||
                                     normalizedStatus === "pending_interview" ||
                                     normalizedStatus === "pending_internview" ||
+                                    normalizedStatus === "interview_scheduled" ||
                                     currentStatus === "Under Review"
                                     ? "bg-purple-500"
                                     : "bg-blue-600"
@@ -281,11 +288,13 @@ const ApplicationTable = ({
                     {/* ACTION (SHORTLIST / SELECT / REJECT / REVIEW / VIEW) */}
                     <td className="px-4 py-2.5 text-center whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
-                        {/* 1. When status is Under Review -> Shortlist, Select, Reject */}
+                        {/* 1. When status is Under Review / Pending Interview / Interview Scheduled -> Shortlist, Select, Reject */}
                         {(currentStatus === "Under Review" ||
                           currentStatus === "Pending Internview" ||
                           currentStatus === "Pending Interview" ||
-                          normalizedStatus === "under_review") && (
+                          currentStatus === "Interview Scheduled" ||
+                          normalizedStatus === "under_review" ||
+                          normalizedStatus === "interview_scheduled") && (
                           <>
                             <button
                               type="button"
@@ -299,7 +308,7 @@ const ApplicationTable = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setStatusToConfirm({ candidate, statusCode: "ACCEPTED", statusLabel: "Selected" })}
+                              onClick={() => setStatusToConfirm({ candidate, statusCode: "SELECTED", statusLabel: "Selected" })}
                               disabled={isUpdating}
                               className="h-7 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 bg-emerald-50 rounded-md transition-all border border-emerald-200/70 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                               title="Select Candidate"
@@ -361,7 +370,7 @@ const ApplicationTable = ({
                           <>
                             <button
                               type="button"
-                              onClick={() => setStatusToConfirm({ candidate, statusCode: "ACCEPTED", statusLabel: "Selected" })}
+                              onClick={() => setStatusToConfirm({ candidate, statusCode: "SELECTED", statusLabel: "Selected" })}
                               disabled={isUpdating}
                               className="h-7 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 bg-emerald-50 rounded-md transition-all border border-emerald-200/70 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                               title="Select Candidate"
@@ -393,6 +402,32 @@ const ApplicationTable = ({
                           >
                             <UserCheck size={12} />
                             <span>Update</span>
+                          </button>
+                        )}
+
+                        {/* 4b. Direct Not Shortlisted action (only during initial screening stages) */}
+                        {(normalizedStatus === "applied" ||
+                          normalizedStatus === "new" ||
+                          normalizedStatus === "under_review" ||
+                          normalizedStatus === "onhold" ||
+                          normalizedStatus === "on_hold" ||
+                          normalizedStatus === "pending_interview" ||
+                          normalizedStatus === "pending_internview") && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateStatus?.(
+                                candidate,
+                                "NOT_SHORTLISTED",
+                                "Not Shortlisted"
+                              )
+                            }
+                            disabled={isUpdating}
+                            className="h-7 px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 bg-slate-50 rounded-md transition-all border border-slate-200/80 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            title="Mark Not Shortlisted"
+                          >
+                            <XCircle size={12} />
+                            <span>Not Shortlisted</span>
                           </button>
                         )}
 

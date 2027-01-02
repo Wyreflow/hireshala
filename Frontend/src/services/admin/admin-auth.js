@@ -2,8 +2,10 @@ import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 import {
   clearAuthStorage,
   safeSetItem,
+  safeSetStoredUser,
 } from "../../utils/helper/storageHelper";
 import PrivateApi from "../../utils/privateApi";
+import API from "../../utils/api";
 import { tokenStorage } from "../../utils/helper/tokenStorage";
 import { normalizeRole, isManagerRole } from "../../utils/helper/roleUtils";
 import {
@@ -37,10 +39,6 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
       return denyAdminLogin("Access denied. Your account is not registered as a recruiter.");
     }
 
-    const recruiterEmail = (recruiter.email || recruiter.corporateEmail || email || "")
-      .toLowerCase()
-      .trim();
-
     const isManagedAccount = Boolean(
       recruiter.isManagedHiring ||
         recruiter.isManagedHiringHr ||
@@ -50,9 +48,7 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
         response.data?.data?.user?.isManagedHiring ||
         response.data?.data?.user?.portalMode === "managed_hiring" ||
         detectedRole === "managed_hiring_recruiter" ||
-        detectedRole === "managed_recruiter" ||
-        recruiterEmail === "recruiter@hireshala.com" ||
-        recruiterEmail === "rishab@hireshala.com"
+        detectedRole === "managed_recruiter"
     );
 
     if (!isManagedAccount) {
@@ -71,7 +67,7 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
       isManagedHiring: true,
       portalMode: "managed_hiring",
     });
-    safeSetItem("user", JSON.stringify(recruiter));
+    safeSetStoredUser(recruiter);
     safeSetItem("recruiterPortalMode", "managed_hiring");
 
     tokenStorage.setRecruiterSignupInfo?.(
@@ -102,7 +98,11 @@ async function authenticateManagedRecruiter({ response, token, detectedRole, ema
  */
 export async function adminLogin({ email, password }) {
   try {
-    const response = await loginWithCredentials({ email, password });
+    const response = await loginWithCredentials({
+      email,
+      password,
+      portal: "admin",
+    });
 
     if (response.data?.data?.accessToken) {
       const token = response.data.data.accessToken;
@@ -139,7 +139,7 @@ export async function adminLogin({ email, password }) {
         role: detectedRole || "admin",
       };
       tokenStorage.setVerifiedUser(userData);
-      safeSetItem("user", JSON.stringify(userData));
+      safeSetStoredUser(userData);
 
       return ApiResponseMessage.success(response.data);
     }
@@ -157,7 +157,17 @@ import { stopTokenExpirationWatcher } from "../../utils/session/tokenExpirationH
  * Admin Logout Service
  */
 export function adminLogout() {
+  const currentToken = tokenStorage.getToken();
   stopTokenExpirationWatcher();
   clearAuthStorage();
   tokenStorage.removeToken();
+  if (currentToken) {
+    void Promise.resolve(
+      API.post("/auth/logout", null, {
+        withCredentials: true,
+        suppressErrorToast: true,
+        headers: { Authorization: `Bearer ${currentToken}` },
+      })
+    ).catch(() => {});
+  }
 }

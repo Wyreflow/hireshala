@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import API from "../../../../utils/api";
+import { getPublicProgramPricing } from "../../../../services/programPricing.service";
+import { getInternshipPricingView } from "../../../../utils/internshipPricing";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../components/InternshipDiscountBadges";
 
 const PROGRAM_CONFIG = [
   {
@@ -52,16 +57,6 @@ const formatPrice = (price, currency = "INR") => {
   }
 };
 
-// API can return the list directly or nested under programs / pricingModels.
-const extractRecords = (responseData) => {
-  if (Array.isArray(responseData)) return responseData;
-  if (Array.isArray(responseData?.programs)) return responseData.programs;
-  if (Array.isArray(responseData?.pricingModels)) {
-    return responseData.pricingModels;
-  }
-  return [];
-};
-
 const CareerProgram = () => {
   const navigate = useNavigate();
   const [programs, setPrograms] = useState({});
@@ -73,9 +68,7 @@ const CareerProgram = () => {
 
     const fetchProgramPricing = async () => {
       try {
-        const response = await API.get("/premium/program-pricing");
-
-        const records = extractRecords(response?.data?.data);
+        const records = await getPublicProgramPricing();
 
         const programMap = {};
 
@@ -134,14 +127,28 @@ const CareerProgram = () => {
       : "text-emerald-500";
 
     const programName = program?.name || config.fallbackName;
+    const {
+      pricingInfo,
+      formattedPrice,
+      formattedActualPrice,
+      discountPctLabel,
+      offerDaysLabel,
+    } = getInternshipPricingView(program);
 
     let priceLabel;
+    let crossedActualPrice = null;
     if (loading) {
       priceLabel = "Loading...";
     } else if (fetchError) {
       priceLabel = "Price unavailable";
+    } else if (pricingInfo.hasActiveDiscount) {
+      priceLabel = formattedPrice;
+      crossedActualPrice = formattedActualPrice;
     } else {
-      priceLabel = formatPrice(program?.price, program?.currency);
+      priceLabel = formatPrice(
+        pricingInfo.effectivePrice ?? program?.price,
+        program?.currency
+      );
     }
 
     // Admin-entered description is now rendered as bullet points.
@@ -164,10 +171,18 @@ const CareerProgram = () => {
         } ${cardClasses}`}
       >
         <div>
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className={`text-2xl font-extrabold ${priceClasses}`}>
               {priceLabel}
             </span>
+
+            {crossedActualPrice && (
+              <span className="text-base font-semibold text-slate-400 line-through">
+                {crossedActualPrice}
+              </span>
+            )}
+
+            <DiscountPercentBadge label={!loading && !fetchError ? discountPctLabel : null} dark={isDark} />
 
             {isDark && duration && (
               <span className="text-sm text-slate-400">
@@ -175,6 +190,8 @@ const CareerProgram = () => {
               </span>
             )}
           </div>
+
+          <OfferCountdownBadge label={!loading && !fetchError ? offerDaysLabel : null} dark={isDark} />
 
           <h3
             className={`mt-2 text-xl font-bold ${

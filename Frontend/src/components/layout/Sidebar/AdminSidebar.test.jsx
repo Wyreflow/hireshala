@@ -31,6 +31,12 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
     expect(screen.getByText("Student Accounts")).toBeInTheDocument();
     expect(screen.getByText("Payment Management")).toBeInTheDocument();
+    expect(screen.getByText("Coupon Management")).toBeInTheDocument();
+    expect(screen.getByText("Discount Coupon")).toBeInTheDocument();
+    expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
+    expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
+    expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
+    expect(screen.getByText("Voucher Analytics")).toBeInTheDocument();
     expect(screen.getByText("Settings")).toBeInTheDocument();
   });
 
@@ -91,13 +97,35 @@ describe("AdminSidebar sub-admin visibility", () => {
     expect(screen.queryByText("Job Management")).not.toBeInTheDocument();
   });
 
-  it("still shows Job Management and Premium Jobs Controls when job-posted-list is explicitly granted", () => {
+  it("shows Job Management when job-posted-list is granted without leaking Premium Jobs Controls", () => {
     setSubAdminPermissions([{ module: "job-posted-list", actions: ["view"] }]);
 
     renderSidebar();
 
     expect(screen.getByText("Job Management")).toBeInTheDocument();
-    expect(screen.getByText("Premium Jobs Controls")).toBeInTheDocument();
+    expect(screen.queryByText("Premium Jobs Controls")).not.toBeInTheDocument();
     expect(screen.queryByText("Selected Students")).not.toBeInTheDocument();
+  });
+
+  it("shows Premium Jobs Controls when premium-opportunities is granted", () => {
+    setSubAdminPermissions([{ module: "premium-opportunities", actions: ["view"] }]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Premium Jobs Controls")).toBeInTheDocument();
+  });
+
+  it("shows Coupon Management only when coupon-management is granted", () => {
+    setSubAdminPermissions([{ module: "coupon-management", actions: ["view"] }]);
+
+    renderSidebar();
+
+    expect(screen.getByText("Coupon Management")).toBeInTheDocument();
+    expect(screen.getByText("Discount Coupon")).toBeInTheDocument();
+    expect(screen.getByText("Broker Vouchers")).toBeInTheDocument();
+    expect(screen.getByText("Affiliate Marketing")).toBeInTheDocument();
+    expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
+    expect(screen.getByText("Voucher Analytics")).toBeInTheDocument();
+    expect(screen.queryByText("Payment Management")).not.toBeInTheDocument();
   });
 });

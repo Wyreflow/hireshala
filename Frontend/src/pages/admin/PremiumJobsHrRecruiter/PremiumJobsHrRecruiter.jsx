@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import ManagedHiringHeader from "./components/ManagedHiringHeader";
 import ManagedHiringKpiCards from "./components/ManagedHiringKpiCards";
@@ -6,16 +6,20 @@ import PerformanceAndLeaderboard from "./components/PerformanceAndLeaderboard";
 import HrAccountListTable from "./components/HrAccountListTable";
 import PaidActivityTable from "./components/PaidActivityTable";
 import IndividualHrTracker from "./components/IndividualHrTracker";
-import CreateHrAccountView from "./components/CreateHrAccountView";
-import EditHrModal from "./components/EditHrModal";
-import ViewHrModal from "./components/ViewHrModal";
-import DeleteHrModal from "./components/DeleteHrModal";
+
+const CreateHrAccountView = lazy(() => import("./components/CreateHrAccountView"));
+const EditHrModal = lazy(() => import("./components/EditHrModal"));
+const ViewHrModal = lazy(() => import("./components/ViewHrModal"));
+const DeleteHrModal = lazy(() => import("./components/DeleteHrModal"));
 import {
   getStoredHrAccounts,
   saveStoredHrAccounts,
 } from "../../../utils/helper/managedHiringAccounts";
 import { exportToCsv } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import { formatHrId } from "../../../utils/helper/adminMapperUtils";
 import API from "../../../utils/api";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
@@ -64,48 +68,17 @@ export default function ManagedHiring() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const init = async () => {
-      try {
-        const token = tokenStorage.getToken();
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-        const [accountsRes, activityRes] = await Promise.allSettled([
-          API.get("/admin/recruiter-management/managed-hr/accounts", { headers }),
-          API.get("/admin/recruiter-management/managed-hr/activity", { headers }),
-        ]);
-
-        if (!isMounted) return;
-
-        if (
-          accountsRes.status === "fulfilled" &&
-          accountsRes.value?.data?.success &&
-          Array.isArray(accountsRes.value.data.data)
-        ) {
-          setHrAccounts(accountsRes.value.data.data);
-          saveStoredHrAccounts(accountsRes.value.data.data);
-        }
-
-        if (
-          activityRes.status === "fulfilled" &&
-          activityRes.value?.data?.success &&
-          Array.isArray(activityRes.value.data.data)
-        ) {
-          setPaidActivity(activityRes.value.data.data);
-        } else {
-          setPaidActivity([]);
-        }
-      } catch (err) {
-        if (isMounted) console.warn("Backend managed-hr accounts fetch error:", err.message);
-      } finally {
-        if (isMounted) setIsLoading(false);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        return fetchAccounts(false);
       }
-    };
-    void init();
+      return undefined;
+    });
     return () => {
-      isMounted = false;
+      cancelled = true;
     };
-  }, []);
+  }, [fetchAccounts]);
 
   // View mode: 'list' (main dashboard) or 'create' (Create HR Account page, Screenshot 5)
   const [viewMode, setViewMode] = useState("list");
@@ -113,9 +86,11 @@ export default function ManagedHiring() {
   // Modal states
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingHr, setEditingHr] = useState(null);
+  const [pendingEditHr, setPendingEditHr] = useState(null);
 
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [viewingHr, setViewingHr] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("premium-jobs-hr-recruiter");
 
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingHr, setDeletingHr] = useState(null);
@@ -154,15 +129,22 @@ export default function ManagedHiring() {
 
   // Open Edit modal (Screenshot 4)
   const handleOpenEdit = useCallback((hr) => {
-    setEditingHr(hr);
-    setIsEditOpen(true);
+    setPendingEditHr(hr);
   }, []);
+
+  const handleConfirmEditHr = useCallback(() => {
+    if (!pendingEditHr) return;
+    setEditingHr(pendingEditHr);
+    setIsEditOpen(true);
+    setPendingEditHr(null);
+  }, [pendingEditHr]);
 
   // Open View modal
   const handleOpenView = useCallback((hr) => {
     setViewingHr(hr);
     setIsViewOpen(true);
-  }, []);
+    openRouteId(hr?.recruiterId || hr?.id || hr?._id);
+  }, [openRouteId]);
 
   // Open Delete modal
   const handleOpenDelete = useCallback((hr) => {
@@ -286,7 +268,7 @@ export default function ManagedHiring() {
         ];
 
         const rows = dataToExport.map((h) => [
-          h.hrId,
+          formatHrId(h.hrId || h.recruiterId || h._id, { fallback: "" }),
           h.name,
           h.email,
           h.mobile,
@@ -366,10 +348,12 @@ export default function ManagedHiring() {
 
   if (viewMode === "create") {
     return (
-      <CreateHrAccountView
-        onBack={handleBackToList}
-        onCreateHr={handleSaveHr}
-      />
+      <Suspense fallback={null}>
+        <CreateHrAccountView
+          onBack={handleBackToList}
+          onCreateHr={handleSaveHr}
+        />
+      </Suspense>
     );
   }
 
@@ -432,26 +416,50 @@ export default function ManagedHiring() {
       <IndividualHrTracker hrAccounts={hrAccounts} />
 
       {/* Modals */}
-      <EditHrModal
-        isOpen={isEditOpen}
-        onClose={() => setIsEditOpen(false)}
-        onSave={handleSaveHr}
-        onDelete={handleOpenDelete}
-        hr={editingHr}
-      />
+      {isEditOpen && (
+        <Suspense fallback={null}>
+          <EditHrModal
+            isOpen={isEditOpen}
+            onClose={() => setIsEditOpen(false)}
+            onSave={handleSaveHr}
+            onDelete={handleOpenDelete}
+            hr={editingHr}
+          />
+        </Suspense>
+      )}
 
-      <ViewHrModal
-        isOpen={isViewOpen}
-        onClose={() => setIsViewOpen(false)}
-        onDelete={handleOpenDelete}
-        hr={viewingHr}
-      />
+      {isViewOpen && (
+        <Suspense fallback={null}>
+          <ViewHrModal
+            isOpen={isViewOpen}
+            onClose={() => {
+              setIsViewOpen(false);
+              closeRouteId();
+            }}
+            onDelete={handleOpenDelete}
+            hr={viewingHr}
+          />
+        </Suspense>
+      )}
 
-      <DeleteHrModal
-        isOpen={isDeleteOpen}
-        onClose={() => setIsDeleteOpen(false)}
-        onConfirm={handleDeleteHr}
-        hr={deletingHr}
+      {isDeleteOpen && (
+        <Suspense fallback={null}>
+          <DeleteHrModal
+            isOpen={isDeleteOpen}
+            onClose={() => setIsDeleteOpen(false)}
+            onConfirm={handleDeleteHr}
+            hr={deletingHr}
+          />
+        </Suspense>
+      )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingEditHr)}
+        onClose={() => setPendingEditHr(null)}
+        onConfirm={handleConfirmEditHr}
+        title="Edit HR Account"
+        message={`Are you sure you want to edit ${pendingEditHr?.name || "this HR account"}?`}
+        confirmLabel="Yes, Edit"
       />
     </div>
   );

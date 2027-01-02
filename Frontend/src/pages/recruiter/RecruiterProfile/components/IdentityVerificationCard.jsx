@@ -1,9 +1,14 @@
 import { CreditCard, AlertCircle } from "lucide-react";
 import { ProfileCard, CardHeader, DetailItem } from "./ProfileSection";
+import {
+  isMaskedAadhaar,
+  maskAadhaarNumber,
+} from "../../../../utils/helper/governmentIdValidator";
 
 const maskIdNumber = (value) => {
   if (!value) return null;
   const text = String(value);
+  if (isMaskedAadhaar(text)) return maskAadhaarNumber(text);
   return text.length <= 4 ? text : `${"•".repeat(text.length - 4)}${text.slice(-4)}`;
 };
 

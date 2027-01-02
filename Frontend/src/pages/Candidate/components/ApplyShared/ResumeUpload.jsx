@@ -17,27 +17,34 @@ const ResumeUpload = ({ resume, setResume }) => {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const rawUrl = typeof resume === "string" ? resume : (resume?.url || resume?.secureUrl || "");
-    const candidateUrl = rawUrl;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const rawUrl = typeof resume === "string" ? resume : (resume?.url || resume?.secureUrl || "");
+      const candidateUrl = rawUrl;
 
-    if (candidateUrl) {
-      const validation = sanitizeAndValidateUrl(candidateUrl);
-      if (!validation.isValid || isIpOrLocalhost(candidateUrl)) {
-        setUrlInput("");
-        setResume(null);
-        setIsEditing(true);
-        sessionStorage.removeItem("candidateResume_isEditing");
-      } else {
-        setUrlInput(validation.formatted);
-        // Only switch to view card if user wasn't actively editing
-        const wasEditing = sessionStorage.getItem("candidateResume_isEditing") === "true";
-        if (!wasEditing) {
-          setIsEditing(false);
+      if (candidateUrl) {
+        const validation = sanitizeAndValidateUrl(candidateUrl);
+        if (!validation.isValid || isIpOrLocalhost(candidateUrl)) {
+          setUrlInput("");
+          setResume(null);
+          setIsEditing(true);
+          sessionStorage.removeItem("candidateResume_isEditing");
+        } else {
+          setUrlInput(validation.formatted);
+          // Only switch to view card if user wasn't actively editing
+          const wasEditing = sessionStorage.getItem("candidateResume_isEditing") === "true";
+          if (!wasEditing) {
+            setIsEditing(false);
+          }
         }
+      } else {
+        setIsEditing(true);
       }
-    } else {
-      setIsEditing(true);
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [resume, setResume]);
 
   const handleUrlInputChange = (val) => {

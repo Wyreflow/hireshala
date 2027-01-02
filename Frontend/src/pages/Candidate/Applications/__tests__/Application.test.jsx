@@ -140,7 +140,7 @@ describe("Student Portal Application Tracker - Premium Opportunities", () => {
     cleanup();
   });
 
-  it("shows Premium Opportunities count in StatsCards and lists managed applications under the Premium Opportunities tab", async () => {
+  it("shows application category choices and filters Premium Opportunities", async () => {
     h.getApplicationSummary.mockResolvedValue({
       success: true,
       data: {
@@ -221,18 +221,24 @@ describe("Student Portal Application Tracker - Premium Opportunities", () => {
     expect(within(headerSection).getByText("0")).toBeInTheDocument();
     expect(within(headerSection).getByText("2")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Premium Opportunities" }));
+    fireEvent.change(screen.getByLabelText("Application type"), {
+      target: { value: "managed" },
+    });
     expect(screen.getByText("2 TOTAL")).toBeInTheDocument();
-    expect(screen.getByText("Premium Backend Role")).toBeInTheDocument();
-    expect(screen.getByText("Premium Product Intern")).toBeInTheDocument();
-    expect(screen.queryByText("Direct Software Engineer")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Premium Backend Role")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Premium Product Intern")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).queryByText("Direct Software Engineer")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Job Applications" }));
+    fireEvent.change(screen.getByLabelText("Application type"), {
+      target: { value: "job" },
+    });
     expect(screen.getByText("1 TOTAL")).toBeInTheDocument();
-    expect(screen.getByText("Direct Software Engineer")).toBeInTheDocument();
-    expect(screen.queryByText("Premium Backend Role")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Direct Software Engineer")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).queryByText("Premium Backend Role")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Internships" }));
+    fireEvent.change(screen.getByLabelText("Application type"), {
+      target: { value: "internship" },
+    });
     expect(screen.getByText("0 TOTAL")).toBeInTheDocument();
     expect(screen.getByText("No Internship Applications")).toBeInTheDocument();
   });
@@ -299,16 +305,109 @@ describe("Student Portal Application Tracker - Premium Opportunities", () => {
       expect(screen.getByText("2 TOTAL")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Premium Opportunities" }));
+    fireEvent.change(screen.getByLabelText("Application type"), {
+      target: { value: "managed" },
+    });
     expect(screen.getByText("1 TOTAL")).toBeInTheDocument();
-    expect(screen.getByText("Page Two Premium Intern")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Page Two Premium Intern")).toBeInTheDocument();
   });
 
-  it("matches case-insensitive Premium Opportunities tab ids in ApplicationTabs", () => {
+  it("filters applications by search and status in the filter bar", async () => {
+    h.getApplicationSummary.mockResolvedValue({
+      success: true,
+      data: { data: { totalApplications: 2, jobApplications: 2, internshipApplications: 0 } },
+    });
+    h.getCandidateApplications.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          applications: [
+            {
+              _id: "app-frontend",
+              applicationType: "JOB",
+              status: "APPLIED",
+              jobId: { _id: "job-frontend", title: "Frontend Engineer" },
+            },
+            {
+              _id: "app-data",
+              applicationType: "JOB",
+              status: "REJECTED",
+              jobId: { _id: "job-data", title: "Data Analyst" },
+            },
+          ],
+          pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <Application />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("2 TOTAL")).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByRole("textbox", { name: "Search applications" });
+    const applicationsHeading = screen.getByText("POSITIONS APPLIED");
+    const categorySelect = screen.getByLabelText("Application type");
+    const statusSelect = screen.getByLabelText("Application status");
+    expect(
+      within(statusSelect)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual([
+      "All Status",
+      "Applied",
+      "Shortlisted",
+      "Selected",
+      "Joining Pending",
+      "Offer Accepted",
+      "Joined",
+      "Not Joined",
+      "Offer Declined",
+      "Under Review",
+      "Not Shortlisted",
+      "Rejected",
+    ]);
+    expect(screen.queryByLabelText("Position")).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Job Applications" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Internships" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Premium Opportunities" })).toBeInTheDocument();
+    expect(applicationsHeading.compareDocumentPosition(searchInput)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(searchInput.compareDocumentPosition(categorySelect)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(categorySelect.compareDocumentPosition(statusSelect)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(screen.getByRole("table")).getByText("Frontend Engineer")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Data Analyst")).toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: "data" } });
+
+    expect(within(screen.getByRole("table")).getByText("Data Analyst")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).queryByText("Frontend Engineer")).not.toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Application status"), {
+      target: { value: "Rejected" },
+    });
+    expect(within(screen.getByRole("table")).getByText("Data Analyst")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).queryByText("Frontend Engineer")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Application status"), {
+      target: { value: "All" },
+    });
+    expect(within(screen.getByRole("table")).getByText("Frontend Engineer")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Data Analyst")).toBeInTheDocument();
+  });
+
+  it("matches case-insensitive Premium Opportunities filter ids in ApplicationTabs", () => {
     render(
       <MemoryRouter>
         <ApplicationTabs
-          activeTab="Premium Opportunities"
+          activeTab="managed"
+          searchValue=""
+          onSearchChange={() => {}}
           applications={[
             {
               _id: "prem-1",
@@ -324,6 +423,6 @@ describe("Student Portal Application Tracker - Premium Opportunities", () => {
     );
 
     expect(screen.getByText("1 TOTAL")).toBeInTheDocument();
-    expect(screen.getByText("Managed Role")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Managed Role")).toBeInTheDocument();
   });
 });

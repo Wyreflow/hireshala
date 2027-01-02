@@ -1,4 +1,9 @@
 import PaymentApprovalModal from "../../../components/Common_ui/Modal/PaymentApprovalModal";
+import PaymentProcessingOverlay from "../../../components/Common_ui/Modal/PaymentProcessingOverlay";
+import {
+  startOverlayTimer,
+  waitMinimumOverlayDuration,
+} from "../../../utils/helper/paymentOverlayTiming";
 import ProfileIncompleteModal from "../../../components/Common_ui/Modal/ProfileIncompleteModal";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -6,6 +11,13 @@ import { X, ArrowRight, Loader2, Crown, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { loadRazorpay, dismissRazorpayCheckout, shouldUseApprovalBypass } from "../../../utils/helper/loadRazorpay";
 import usePremiumOpportunityPrice, { formatRupees } from "../../../hooks/usePremiumOpportunityPrice";
+import useCooldownClock from "../../../hooks/useCooldownClock";
+import {
+  formatReapplyCooldownLabel,
+  formatReapplyCooldownShortUnit,
+  getLiveQuoteCooldownState,
+  toValidDate,
+} from "../../../utils/helper/reapplyCooldown";
 import { usePurchaseProfileGate } from "../../../hooks/usePurchaseProfileGate";
 import {
   getPremiumOpportunityQuote,
@@ -24,6 +36,8 @@ export default function PremiumApplyModal({
   const navigate = useNavigate();
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGatewayOpen, setIsGatewayOpen] = useState(false);
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [showPaymentConfirm, setShowPaymentConfirm] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
   const [quote, setQuote] = useState(null);
@@ -42,27 +56,26 @@ export default function PremiumApplyModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    setActiveOrder(null);
-    setShowPaymentConfirm(false);
-
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     let cancelled = false;
-    if (opportunityId) {
-      void Promise.resolve().then(() => {
-        if (cancelled) return;
-        setLoadingQuote(true);
-        setQuoteFailed(false);
-        getPremiumOpportunityQuote({
-          opportunityType: String(opportunityType).toUpperCase(),
-          opportunityId,
-        })
-          .then((res) => {
-            if (cancelled) return;
-            if (res?.data?.data) {
-              setQuote(res.data.data);
-            } else {
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setActiveOrder(null);
+      setShowPaymentConfirm(false);
+      if (!opportunityId) return;
+      setLoadingQuote(true);
+      setQuoteFailed(false);
+      getPremiumOpportunityQuote({
+        opportunityType: String(opportunityType).toUpperCase(),
+        opportunityId,
+      })
+        .then((res) => {
+          if (cancelled) return;
+          if (res?.data?.data) {
+            setQuote(res.data.data);
+          } else {
               setQuoteFailed(true);
             }
           })
@@ -76,7 +89,6 @@ export default function PremiumApplyModal({
             }
           });
       });
-    }
 
     return () => {
       cancelled = true;
@@ -84,17 +96,42 @@ export default function PremiumApplyModal({
     };
   }, [isOpen, opportunityId, opportunityType, quoteAttempt]);
 
+  const quoteUnlockAtMs =
+    isOpen && quote?.inCooldown
+      ? toValidDate(quote.reapplyAvailableAt)?.getTime() || null
+      : null;
+  const nowMs = useCooldownClock(quoteUnlockAtMs);
+
+  useEffect(() => {
+    if (!isOpen || !quote?.inCooldown || !quoteUnlockAtMs) return undefined;
+    const delayMs = quoteUnlockAtMs - Date.now();
+    if (delayMs <= 0 || delayMs > 24 * 60 * 60 * 1000) return undefined;
+    const timerId = window.setTimeout(() => {
+      setQuoteAttempt((attempt) => attempt + 1);
+    }, delayMs + 200);
+    return () => window.clearTimeout(timerId);
+  }, [isOpen, quote?.inCooldown, quoteUnlockAtMs]);
+
   if (!isOpen) return null;
+
+  const liveQuote = getLiveQuoteCooldownState(quote, nowMs);
 
   // The server's quote is the fee that will be charged. Until it arrives, show the fee the
   // admin has set; if neither is known, show nothing instead of a made-up number.
-  const amount = quote?.amount != null ? Number(quote.amount) : livePrice;
+  const amount = liveQuote?.amount != null ? Number(liveQuote.amount) : livePrice;
   const formattedAmount = amount === null ? "—" : formatRupees(amount);
-  const alreadyPaid = quote?.alreadyPaid;
-  const alreadyApplied = quote?.alreadyApplied;
+  const alreadyPaid = liveQuote?.alreadyPaid;
+  const alreadyApplied = liveQuote?.alreadyApplied;
+  const inCooldown = Boolean(liveQuote?.inCooldown);
+  const canReapply = Boolean(liveQuote?.canReapply);
 
   const handlePayment = async ({ forceNewOrder = false } = {}) => {
     if (isSubmitting || isCheckingProfile || !opportunityId) return;
+
+    if (inCooldown) {
+      toast.error(formatReapplyCooldownLabel(liveQuote));
+      return;
+    }
 
     if (alreadyApplied) {
       toast.success("You have already applied for this opportunity.");
@@ -113,6 +150,7 @@ export default function PremiumApplyModal({
     if (!gateResult.allowed) return;
 
     setIsSubmitting(true);
+    const proceedStartedAt = startOverlayTimer();
     try {
       let order = forceNewOrder ? null : activeOrder;
       if (!order?.id || String(order.id).startsWith("order_sim_")) {
@@ -124,9 +162,16 @@ export default function PremiumApplyModal({
         order = orderResp?.data?.data || orderResp?.data;
 
         if (!orderResp?.data?.success && !order?.id) {
-          throw new Error(
-            orderResp?.data?.message || "Could not initiate payment. Please try again."
-          );
+          const errCode = orderResp?.data?.code;
+          const errMsg =
+            orderResp?.data?.message || "Could not initiate payment. Please try again.";
+          if (errCode === "REAPPLY_COOLDOWN_ACTIVE") {
+            toast.error(errMsg);
+            setIsSubmitting(false);
+            setQuoteAttempt((attempt) => attempt + 1);
+            return;
+          }
+          throw new Error(errMsg);
         }
 
         setActiveOrder(order);
@@ -165,11 +210,13 @@ export default function PremiumApplyModal({
           modal: {
             confirm_close: false,
             ondismiss: () => {
+              setIsGatewayOpen(false);
               setIsSubmitting(false);
               if (!paymentFailed) setActiveOrder(null);
             },
           },
           handler: async (razorpayResponse) => {
+            setIsGatewayOpen(false);
             dismissRazorpayCheckout(razorpayInstance);
             await verifyAndProceed(razorpayResponse);
           },
@@ -179,10 +226,13 @@ export default function PremiumApplyModal({
 
         razorpay.on("payment.failed", (err) => {
           console.log("Razorpay card rejected/failed, dismissing gateway and prompting approval:", err);
+          setIsGatewayOpen(false);
           closeGatewayAndShowApproval();
         });
 
+        await waitMinimumOverlayDuration(proceedStartedAt, { minMs: 350 });
         setIsSubmitting(false);
+        setIsGatewayOpen(true);
         razorpay.open();
       } else {
         setIsSubmitting(false);
@@ -193,12 +243,20 @@ export default function PremiumApplyModal({
       if (handleProfileGateError(error)) {
         return;
       }
+      const errCode = error?.response?.data?.code || error?.code;
+      if (errCode === "REAPPLY_COOLDOWN_ACTIVE") {
+        toast.error(error?.response?.data?.message || error?.message || "Re-apply cooldown is active.");
+        setQuoteAttempt((attempt) => attempt + 1);
+        return;
+      }
       console.error("Premium opportunity payment error:", error);
       setShowPaymentConfirm(true);
     }
   };
 
   const verifyAndProceed = async (paymentData) => {
+    setIsVerifyingPayment(true);
+    const startedAt = startOverlayTimer();
     try {
       const verifyResp = await verifyPremiumOpportunityPayment({
         razorpay_order_id: paymentData.razorpay_order_id,
@@ -211,6 +269,8 @@ export default function PremiumApplyModal({
           verifyResp?.data?.message || "Payment verification failed."
         );
       }
+
+      await waitMinimumOverlayDuration(startedAt);
 
       toast.success(
         "Payment verified successfully! Redirecting to application status...",
@@ -229,6 +289,7 @@ export default function PremiumApplyModal({
         { duration: 6000 }
       );
     } finally {
+      setIsVerifyingPayment(false);
       setIsSubmitting(false);
     }
   };
@@ -250,6 +311,23 @@ export default function PremiumApplyModal({
     });
 
   const renderStatusBanner = () => {
+    if (inCooldown) {
+      return (
+        <div className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed font-medium">
+          <p className="font-semibold">{formatReapplyCooldownLabel(liveQuote)}</p>
+          <p className="mt-0.5 text-[11px] text-amber-800">
+            Re-application and fee payment are locked until the cooldown period ends.
+          </p>
+        </div>
+      );
+    }
+    if (canReapply && !alreadyPaid) {
+      return (
+        <div className="mt-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed font-medium">
+          Your cooldown is complete. Pay the application fee below to submit a fresh re-application.
+        </div>
+      );
+    }
     if (alreadyApplied) {
       return (
         <div className="mt-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5">
@@ -314,9 +392,12 @@ export default function PremiumApplyModal({
       return (
         <>
           <Loader2 className="animate-spin" size={19} />
-          Processing...
+          Proceeding...
         </>
       );
+    }
+    if (inCooldown) {
+      return <span>Re-Apply Locked ({formatReapplyCooldownShortUnit(liveQuote)} left)</span>;
     }
     if (alreadyApplied) {
       return <span>View Application Status</span>;
@@ -324,7 +405,7 @@ export default function PremiumApplyModal({
     if (alreadyPaid) {
       return (
         <>
-          <span>Continue to Apply</span>
+          <span>{canReapply ? "Continue to Re-Apply" : "Continue to Apply"}</span>
           <ArrowRight size={17} />
         </>
       );
@@ -339,18 +420,20 @@ export default function PremiumApplyModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-      <button
-        type="button"
-        aria-label="Dismiss backdrop"
-        tabIndex={-1}
-        className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm cursor-default border-0"
-        onClick={!isSubmitting ? onClose : undefined}
-      />
-      <dialog
-        open
-        className="relative w-full max-w-[500px] bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,18,60,0.25)] border border-slate-150/70 m-0 z-10"
-        aria-labelledby="premium-apply-title"
-      >
+      {!(isGatewayOpen || isVerifyingPayment) && (
+        <>
+          <button
+            type="button"
+            aria-label="Dismiss backdrop"
+            tabIndex={-1}
+            className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm cursor-default border-0"
+            onClick={!isSubmitting ? onClose : undefined}
+          />
+          <dialog
+            open
+            className="relative w-full max-w-[500px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,18,60,0.25)] border border-slate-150/70 m-0 z-10 min-w-0 break-words [overflow-wrap:anywhere]"
+            aria-labelledby="premium-apply-title"
+          >
         <div className="flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-bold text-[11px] tracking-wider uppercase">
             <Crown className="w-3 h-3 text-amber-600 fill-amber-500" />
@@ -375,11 +458,11 @@ export default function PremiumApplyModal({
           Apply for Premium Opportunity
         </h2>
 
-        <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider break-words [overflow-wrap:anywhere]">
             {companyName}
           </p>
-          <p className="text-sm font-bold text-slate-900 mt-0.5 line-clamp-1">
+          <p className="text-sm font-bold text-slate-900 mt-0.5 break-words [overflow-wrap:anywhere]">
             {opportunityTitle}
           </p>
         </div>
@@ -390,7 +473,7 @@ export default function PremiumApplyModal({
           <button
             type="button"
             onClick={handlePayment}
-            disabled={isSubmitting || isCheckingProfile || loadingQuote || (amount === null && !alreadyPaid && !alreadyApplied)}
+            disabled={isSubmitting || isCheckingProfile || loadingQuote || inCooldown || (amount === null && !alreadyPaid && !alreadyApplied)}
             className="w-full flex items-center justify-center gap-2 bg-[#0046BD] hover:bg-[#003796] active:scale-[0.99] text-white font-bold px-5 py-3 rounded-full shadow-[0_4px_14px_rgba(0,70,189,0.25)] hover:shadow-[0_6px_20px_rgba(0,70,189,0.35)] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             {buttonContent}
@@ -427,6 +510,10 @@ export default function PremiumApplyModal({
           onClose={closeProfileModal}
         />
       </dialog>
+        </>
+      )}
+
+      <PaymentProcessingOverlay isOpen={isVerifyingPayment} />
     </div>
   );
 }

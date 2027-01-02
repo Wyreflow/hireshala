@@ -10,7 +10,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 
-import recruiterData from "./recruiterData";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import StatusDropdown from "../../../../components/admin/common/StatusDropdown";
 import EnquiryDetailsModal from "./EnquiryDetailsModal";
@@ -20,7 +19,7 @@ import AdminSearchBar from "../../../../components/admin/common/AdminSearchBar";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 500, 1000];
 
 const RecruiterTable = ({
-  recruiters = recruiterData,
+  recruiters = [],
   onExport,
 }) => {
   // =========================

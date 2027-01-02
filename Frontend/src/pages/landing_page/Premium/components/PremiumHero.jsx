@@ -14,8 +14,6 @@ const PremiumHero = ({
       <br className="hidden sm:inline" /> that create real career impact
     </>
   ),
-  onHelpClick,
-  isScrolled = false,
 }) => {
   // Pure 4-Corner Radial Ambient Background Gradient Stack from Figma
   const heroBackgroundStyle = {

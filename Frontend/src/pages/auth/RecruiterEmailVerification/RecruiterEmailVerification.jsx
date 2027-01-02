@@ -2,15 +2,15 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 
-import VerifySvg from "../../../assets/icons/verify.svg";
 import OtpInputGroup from "../components/OtpInputGroup";
+import RecruiterLeftHero from "../components/RecruiterLeftHero";
 import { useOtp } from "../hooks/useOtp";
 import { setAuthMeta } from "../utils/authValidators";
+import { isValidEmailSyntax } from "../../../utils/helper/validation";
 import {
   sendOtpHandler,
   verifyOtpHandler,
-  recruiterSignup,
-} from "../../../services/recuriter/recruiter-auth";
+} from "../../../services/recruiter/recruiter-auth";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 import { Clock, ChevronLeft } from "lucide-react";
@@ -26,12 +26,13 @@ export default function RecruiterEmailVerification() {
   const [isResending, setIsResending] = useState(false);
 
   // Get email from location state or tokenStorage
-  const email =
+  const email = (
     location.state?.email ||
     tokenStorage.getRecruiterSignupInfo?.()?.email ||
-    "recruiter@company.com";
-
-  console.log("📧 [EMAIL VERIFICATION] Page loaded with email:", email);
+    ""
+  )
+    .trim()
+    .toLowerCase();
 
   const {
     otp,
@@ -54,15 +55,16 @@ export default function RecruiterEmailVerification() {
   // Custom resend handler that calls the API
   const handleResend = async () => {
     if (resendCountdown > 0 || isResending) return;
+    if (!isValidEmailSyntax(email, { maxLength: 100 })) {
+      toast.error("Please provide a valid email address.");
+      return;
+    }
 
     setIsResending(true);
-    console.log("🔄 [EMAIL VERIFICATION] Resending OTP to:", email);
-    
     try {
       const result = await sendOtpHandler(email, "REGISTER");
 
       if (result.success) {
-        console.log("✅ [EMAIL VERIFICATION] OTP resent successfully");
         toast.success("Verification code sent successfully!");
         resetOtpUI(); // Reset the UI state (clear inputs, reset timers)
       } else {
@@ -90,13 +92,11 @@ export default function RecruiterEmailVerification() {
     // unless this page is accessed directly (e.g., via resend flow)
     const fromSignup = location.state?.fromSignup;
     
-    if (!fromSignup) {
+    if (!fromSignup && isValidEmailSyntax(email, { maxLength: 100 })) {
       // Only send OTP if not coming from signup (e.g., user refreshed page or came directly)
       const sendInitialOtp = async () => {
-        console.log("📤 [EMAIL VERIFICATION] Page accessed directly - sending OTP...");
         const result = await sendOtpHandler(email, "REGISTER");
         if (result.success) {
-          console.log("✅ [EMAIL VERIFICATION] Initial OTP sent successfully");
           toast.success("Verification code sent to your email");
         } else {
           console.error(
@@ -108,8 +108,6 @@ export default function RecruiterEmailVerification() {
       };
 
       void sendInitialOtp();
-    } else {
-      console.log("✅ [EMAIL VERIFICATION] Coming from signup - OTP already sent");
     }
   }, [email, location.state?.fromSignup]);
 
@@ -118,69 +116,22 @@ export default function RecruiterEmailVerification() {
     if (otp.join("").length < OTP_LENGTH) return;
 
     setIsVerifying(true);
-    console.log("🔐 [EMAIL VERIFICATION] Step 1: Verifying OTP...");
 
     try {
       const otpCode = otp.join("");
       const result = await verifyOtpHandler(email, otpCode, "REGISTER");
 
       if (result.success) {
-        console.log("✅ [EMAIL VERIFICATION] Step 2: OTP verified! Now creating account...");
-        
-        // Get pending signup data from sessionStorage
-        const pendingSignupData = sessionStorage.getItem('pendingRecruiterSignup');
-        
-        if (pendingSignupData) {
-          const signupData = JSON.parse(pendingSignupData);
-          if (signupData.companyName) {
-            localStorage.setItem("recruiterSelectedCompany", signupData.companyName);
-            localStorage.setItem("recruiter-company", signupData.companyName);
-          }
-          
-          console.log("📝 [EMAIL VERIFICATION] Step 3: Calling signup API...");
-          
-          // Now call the actual signup API after OTP verification
-          const signupResult = await recruiterSignup(signupData);
-          
-          if (signupResult.success) {
-            console.log("✅ [EMAIL VERIFICATION] Account created successfully!");
-            if (signupData.companyName) {
-              localStorage.setItem("recruiterSelectedCompany", signupData.companyName);
-              localStorage.setItem("recruiter-company", signupData.companyName);
-            }
-            
-            // Clear temporary data
-            sessionStorage.removeItem('pendingRecruiterSignup');
-            tokenStorage.clearRecruiterSignupInfo?.();
-            
-            toast.success("Account created successfully! You can now login.");
-            
-            // Redirect to login page
-            setTimeout(() => {
-              navigate("/recruiter-login", { 
-                state: { 
-                  email,
-                  verified: true,
-                  message: "Your account has been created successfully. Please login to continue." 
-                } 
-              });
-            }, 1500);
-          } else {
-            console.error("❌ [EMAIL VERIFICATION] Signup failed:", signupResult.message);
-            toast.error(signupResult.message || "Failed to create account. Please try signing up again.");
-            
-            // Clear data and redirect back to signup
-            sessionStorage.removeItem('pendingRecruiterSignup');
-            setTimeout(() => {
-              navigate("/recruiter-signup");
-            }, 2000);
-          }
-        } else {
-          // Registration data is gone (refresh/new tab), so no account was created.
-          toast.error("Your signup session expired. Please start again.");
-          tokenStorage.clearRecruiterSignupInfo?.();
-          navigate("/recruiter-signup");
-        }
+        sessionStorage.removeItem('pendingRecruiterSignup');
+        tokenStorage.clearRecruiterSignupInfo?.();
+
+        navigate("/recruiter-login", {
+          state: {
+            email,
+            verified: true,
+            message: "Your account has been verified. Please login to continue.",
+          },
+        });
       } else {
         console.error(
           "❌ [EMAIL VERIFICATION] OTP verification failed:",
@@ -201,30 +152,13 @@ export default function RecruiterEmailVerification() {
 
   return (
     <div
-      className="flex h-screen max-h-screen w-full flex-col bg-white lg:flex-row overflow-hidden"
+      className="flex min-h-dvh min-h-screen w-full flex-col overflow-x-hidden bg-[#004AC6] lg:h-screen lg:max-h-screen lg:flex-row lg:bg-white lg:overflow-hidden"
       style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
     >
-      {/* Left Blue Section with verify.svg Banner - Exactly 50% width on Desktop */}
-      <div className="hidden lg:flex relative w-1/2 h-full min-w-0 bg-[#004AC6] items-center justify-center overflow-hidden">
-        <img
-          src={VerifySvg}
-          alt="Recruiter Email Verification Banner"
-          className="w-full h-full object-cover"
-        />
-      </div>
+      <RecruiterLeftHero variant="gradient" />
 
-      {/* Mobile Top Header Banner */}
-      <div className="flex relative w-full lg:hidden bg-[#004AC6] items-center justify-center overflow-hidden">
-        <img
-          src={VerifySvg}
-          alt="Recruiter Email Verification Banner"
-          className="w-full h-auto object-cover"
-        />
-      </div>
-
-      {/* Right White Form Section - Exactly 50% width on Desktop */}
-      <div className="flex w-full lg:w-1/2 h-full items-center justify-center p-6 lg:p-12 overflow-y-auto">
-        <div className="w-full max-w-[460px] rounded-t-[32px] sm:rounded-t-[40px] bg-white p-6 sm:p-9 shadow-lg border border-slate-100 relative z-10 lg:mt-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none lg:border-none text-center space-y-3">
+      <main className="-mt-6 relative z-10 flex w-full flex-1 items-center justify-center overflow-visible bg-white px-0 py-0 sm:-mt-8 lg:mt-0 lg:overflow-y-auto lg:px-12 lg:py-10">
+        <div className="relative z-10 w-full max-w-[460px] space-y-3 rounded-t-[32px] border border-slate-100 bg-white p-6 text-center shadow-lg sm:rounded-t-[40px] sm:p-9 lg:rounded-none lg:border-none lg:bg-transparent lg:p-0 lg:shadow-none">
           <h1 className="text-2xl sm:text-[30px] font-bold text-[#101828] leading-tight">
             Verify Your Email
           </h1>
@@ -307,7 +241,7 @@ export default function RecruiterEmailVerification() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

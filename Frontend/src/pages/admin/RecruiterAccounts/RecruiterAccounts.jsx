@@ -1,11 +1,13 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import toast from 'react-hot-toast';
 import StatsOverview from './Components/StatsOverview';
 import SearchFilterBar from './Components/SearchFilter';
 import RecruiterTable from './Components/RecruiterTable';
-import ViewRecruiterModal from './Components/ViewRecruiterModal';
-import RecruiterAccountDetails from './Components/RecruiterAccountDetails';
 import CommonPagination from '../../../components/admin/common/CommonPagination';
+import { useRouteModalId } from '../../../components/admin/common/useRouteModalId';
+
+const ViewRecruiterModal = lazy(() => import('./Components/ViewRecruiterModal'));
+const RecruiterAccountDetails = lazy(() => import('./Components/RecruiterAccountDetails'));
 import { exportToCsv } from '../../../utils/helper/exportCsv';
 import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
 import {
@@ -14,8 +16,11 @@ import {
   getAdminRecruiterOverview,
   updateAdminRecruiterStatus,
   updateAdminRecruiterAccess,
+  updateAdminRecruiterCompany,
+  updateAdminRecruiterProfile,
 } from '../../../services/admin/admin-recruiters';
 import { updateAdminRecruiterPlan } from '../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../hooks/useProgramPricing';
 import {
   mapBackendRecruiters,
   mergeRecruiterDetails,
@@ -77,6 +82,7 @@ export default function RecruiterAccountStatus() {
   const [selectedRecruiter, setSelectedRecruiter] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'details'
+  const { openRouteId, closeRouteId } = useRouteModalId('recruiter-accounts');
 
   // Load every recruiter page from the backend; filtering/pagination stay client-side.
   useEffect(() => {
@@ -91,8 +97,24 @@ export default function RecruiterAccountStatus() {
     };
     void load();
 
+    let lastSyncAt = Date.now();
+    const handleListSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncAt < 5000) return;
+      lastSyncAt = now;
+      setReloadKey((key) => key + 1);
+    };
+
+    window.addEventListener('focus', handleListSync);
+    document.addEventListener('visibilitychange', handleListSync);
+
     return () => {
       isActive = false;
+      window.removeEventListener('focus', handleListSync);
+      document.removeEventListener('visibilitychange', handleListSync);
     };
   }, [reloadKey]);
 
@@ -193,8 +215,11 @@ export default function RecruiterAccountStatus() {
     const current = data.find((r) => r.id === id);
     const backendStatus = toBackendRecruiterStatus(newStatus);
 
-    if (!backendStatus || (current && newStatus === current.status)) {
-      toast.error(`"${newStatus}" is not supported yet`);
+    if (current && newStatus === current.status) {
+      return false;
+    }
+    if (!backendStatus) {
+      toast.error("Invalid recruiter status selected.");
       return false;
     }
 
@@ -242,12 +267,103 @@ export default function RecruiterAccountStatus() {
     return true;
   };
 
-  // Local-only edits (e.g. admin notes) - there is no backend endpoint for these yet.
   const handleUpdateRecruiter = (updatedRecruiter) => {
     setData((prev) =>
       prev.map((r) => (r.id === updatedRecruiter.id ? updatedRecruiter : r))
     );
     setSelectedRecruiter(updatedRecruiter);
+  };
+
+  const handleUpdateProfile = async (recruiterId, payload) => {
+    const res = await updateAdminRecruiterProfile(recruiterId, payload);
+    if (!res?.success) {
+      const message =
+        res?.fieldErrors?.[0]?.message ||
+        res?.message ||
+        'Failed to update recruiter details';
+      toast.error(message);
+      return { success: false, message };
+    }
+
+    const saved = res.data?.data?.profile || res.data?.profile || {};
+    const applyProfile = (rec) => {
+      const nextFirst = saved.firstName ?? rec.firstName;
+      const nextLast = saved.lastName ?? rec.lastName;
+      const nextName = `${nextFirst || ''} ${nextLast || ''}`.trim() || rec.name;
+      return {
+        ...rec,
+        firstName: nextFirst,
+        lastName: nextLast,
+        name: nextName,
+        email: saved.personalEmail ?? rec.email,
+        mobile: saved.contactNumber ?? rec.mobile,
+        whatsappNo: saved.whatsappNumber ?? rec.whatsappNo,
+        designation: saved.designation ?? rec.designation,
+        employeeId: saved.employeeId ?? rec.employeeId,
+        workLocation: saved.workLocation ?? rec.workLocation,
+        location: saved.workLocation ?? rec.location,
+        linkedinUrl: saved.linkedinUrl ?? rec.linkedinUrl,
+      };
+    };
+
+    setData((prev) =>
+      prev.map((r) => (r.id === recruiterId ? applyProfile(r) : r))
+    );
+    setSelectedRecruiter((prev) =>
+      prev && prev.id === recruiterId ? applyProfile(prev) : prev
+    );
+    toast.success('Recruiter details updated successfully');
+    return { success: true, profile: saved };
+  };
+
+  const handleUpdateCompany = async (recruiterId, payload) => {
+    const res = await updateAdminRecruiterCompany(recruiterId, payload);
+    if (!res?.success) {
+      const message =
+        res?.fieldErrors?.[0]?.message ||
+        res?.message ||
+        'Failed to update company details';
+      toast.error(message);
+      return { success: false, message };
+    }
+
+    const saved = res.data?.data?.company || res.data?.company || {};
+    const applyCompany = (rec) => ({
+      ...rec,
+      company: saved.name ?? rec.company,
+      isCompanyListed:
+        typeof saved.isListed === 'boolean'
+          ? saved.isListed
+          : (rec.isCompanyListed ?? null),
+      officialEmail: saved.officialEmail ?? rec.officialEmail,
+      companyContactNumber: saved.contactNumber ?? rec.companyContactNumber,
+      companyWhatsapp: saved.whatsappNumber ?? rec.companyWhatsapp,
+      website: saved.website ?? rec.website,
+      websiteUrl: saved.website ?? rec.websiteUrl,
+      linkedinCompanyPage: saved.linkedin ?? rec.linkedinCompanyPage,
+      instagramProfile: saved.instagram ?? rec.instagramProfile,
+      registrationNumber:
+        saved.registrationNumber ??
+        saved.cinNumber ??
+        rec.registrationNumber ??
+        rec.cinNumber ??
+        "",
+      cinNumber: saved.cinNumber ?? rec.cinNumber,
+      yearFounded: saved.yearFounded ?? rec.yearFounded,
+      companySize: saved.companySize ?? rec.companySize,
+      industry: saved.industry ?? rec.industry,
+      headquarters: saved.headquarters ?? rec.headquarters,
+      fullAddress: saved.fullAddress ?? rec.fullAddress,
+    });
+
+    setData((prev) =>
+      prev.map((r) => (r.id === recruiterId ? applyCompany(r) : r))
+    );
+    setSelectedRecruiter((prev) =>
+      prev && prev.id === recruiterId ? applyCompany(prev) : prev
+    );
+    toast.success('Company details updated successfully');
+    return { success: true, company: saved };
   };
 
   const handleDeleteRecruiter = (id, reason) => handleAccessAction(id, 'delete', reason);
@@ -271,6 +387,7 @@ export default function RecruiterAccountStatus() {
       current && current.id === recruiterId ? mergeRecruiterPlan(current, savedPlan) : current
     );
 
+    announceProgramPricingChange();
     toast.success(
       savedPlan?.planType === 'Custom'
         ? 'Custom Credit Plan saved'
@@ -279,11 +396,8 @@ export default function RecruiterAccountStatus() {
     return { success: true, data: savedPlan };
   };
 
-  const handleView = async (recruiter) => {
-    setSelectedRecruiter(recruiter);
-    setViewMode('details');
-
-    // Enrich the list row with the full profile, company, counts and hired candidates.
+  const refreshRecruiterDetails = async (recruiter) => {
+    if (!recruiter?.id) return;
     const [detailsRes, overviewRes] = await Promise.all([
       getAdminRecruiterById(recruiter.id),
       getAdminRecruiterOverview(recruiter.id),
@@ -301,6 +415,42 @@ export default function RecruiterAccountStatus() {
       current && current.id === enriched.id ? { ...current, ...enriched, status: current.status } : current
     );
   };
+
+  const handleView = async (recruiter) => {
+    setSelectedRecruiter(recruiter);
+    setViewMode('details');
+    openRouteId(recruiter.id);
+    await refreshRecruiterDetails(recruiter);
+  };
+
+  const selectedRecruiterRef = useRef(selectedRecruiter);
+  useEffect(() => {
+    selectedRecruiterRef.current = selectedRecruiter;
+  }, [selectedRecruiter]);
+
+  useEffect(() => {
+    if (viewMode !== 'details' || !selectedRecruiter?.id) return undefined;
+
+    let lastSyncAt = Date.now();
+    const handleSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncAt < 5000) return;
+      lastSyncAt = now;
+      if (selectedRecruiterRef.current) {
+        void refreshRecruiterDetails(selectedRecruiterRef.current);
+      }
+    };
+
+    window.addEventListener('focus', handleSync);
+    document.addEventListener('visibilitychange', handleSync);
+    return () => {
+      window.removeEventListener('focus', handleSync);
+      document.removeEventListener('visibilitychange', handleSync);
+    };
+  }, [viewMode, selectedRecruiter?.id]);
 
   // CSV Export handler
   const handleExportCSV = (recordsToExport) => {
@@ -352,20 +502,46 @@ export default function RecruiterAccountStatus() {
     );
   };
 
+  const kpiStats = useMemo(() => {
+    const todayStr = formatDate(new Date());
+    const monthPrefix = todayStr.slice(0, 7);
+    const yearPrefix = String(new Date().getFullYear());
+    let createdToday = 0;
+    let createdThisMonth = 0;
+    let createdThisYear = 0;
+    for (const r of data) {
+      const d = r.accountCreationDate || '';
+      if (d === todayStr) createdToday += 1;
+      if (d.startsWith(monthPrefix)) createdThisMonth += 1;
+      if (d.startsWith(yearPrefix)) createdThisYear += 1;
+    }
+    return {
+      total: data.length,
+      createdToday,
+      createdThisMonth,
+      createdThisYear,
+    };
+  }, [data]);
+
   if (viewMode === 'details' && selectedRecruiter) {
     return (
-      <RecruiterAccountDetails
-        recruiter={selectedRecruiter}
-        onBack={() => {
-          setViewMode('list');
-          setSelectedRecruiter(null);
-        }}
-        onUpdateStatus={handleUpdateStatus}
-        onAccessAction={handleAccessAction}
-        onUpdateRecruiter={handleUpdateRecruiter}
-        onUpdatePlan={handleUpdatePlan}
-        onDelete={handleDeleteRecruiter}
-      />
+      <Suspense fallback={null}>
+        <RecruiterAccountDetails
+          recruiter={selectedRecruiter}
+          onBack={() => {
+            setViewMode('list');
+            setSelectedRecruiter(null);
+            closeRouteId();
+          }}
+          onUpdateStatus={handleUpdateStatus}
+          onAccessAction={handleAccessAction}
+          onUpdateRecruiter={handleUpdateRecruiter}
+          onUpdateProfile={handleUpdateProfile}
+          onUpdateCompany={handleUpdateCompany}
+          onUpdatePlan={handleUpdatePlan}
+          onDelete={handleDeleteRecruiter}
+        />
+      </Suspense>
     );
   }
 
@@ -401,18 +577,7 @@ export default function RecruiterAccountStatus() {
       ) : null}
 
       {/* 4 KPI Cards */}
-      <StatsOverview
-        stats={{
-          total: data.length,
-          createdToday: data.filter((r) => (r.accountCreationDate || '') === formatDate(new Date())).length,
-          createdThisMonth: data.filter((r) =>
-            (r.accountCreationDate || '').startsWith(formatDate(new Date()).slice(0, 7))
-          ).length,
-          createdThisYear: data.filter((r) =>
-            (r.accountCreationDate || '').startsWith(String(new Date().getFullYear()))
-          ).length,
-        }}
-      />
+      <StatsOverview stats={kpiStats} />
 
       {/* Recruiter Directory (Filters & Status Tabs) */}
       <SearchFilterBar
@@ -480,14 +645,18 @@ export default function RecruiterAccountStatus() {
       />
 
       {/* View & Review Modal */}
-      <ViewRecruiterModal
-        isOpen={isModalOpen}
-        recruiter={selectedRecruiter}
-        onClose={() => setIsModalOpen(false)}
-        onUpdateStatus={handleUpdateStatus}
-        onUpdateRecruiter={handleUpdateRecruiter}
-        onDelete={handleDeleteRecruiter}
-      />
+      {isModalOpen && (
+        <Suspense fallback={null}>
+          <ViewRecruiterModal
+            isOpen={isModalOpen}
+            recruiter={selectedRecruiter}
+            onClose={() => setIsModalOpen(false)}
+            onUpdateStatus={handleUpdateStatus}
+            onUpdateRecruiter={handleUpdateRecruiter}
+            onDelete={handleDeleteRecruiter}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -2,9 +2,13 @@ export const parseLocationString = (loc) => {
   if (!loc) return "Remote";
   if (typeof loc === "string") return loc;
   if (typeof loc === "object") {
+    const city = typeof loc.city === "string" ? loc.city.trim() : loc.city;
+    const state = typeof loc.state === "string" ? loc.state.trim() : loc.state;
     const parts = [];
-    if (loc.city) parts.push(loc.city);
-    if (loc.state) parts.push(loc.state);
+    if (city) parts.push(city);
+    if (state && String(state).toLowerCase() !== String(city || "").toLowerCase()) {
+      parts.push(state);
+    }
     if (parts.length > 0) return parts.join(", ");
     if (loc.country) return loc.country;
     if (loc.name) return loc.name;

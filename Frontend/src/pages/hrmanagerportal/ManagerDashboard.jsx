@@ -3,7 +3,7 @@ import {
   RefreshCw,
   Loader2,
 } from 'lucide-react';
-import { useManagedHiringData } from './hooks/useManagedHiringData';
+import { useHrManagerPortalData } from './hooks/useHrManagerPortalData';
 import {
   MIN_PORTAL_DATE,
   formatLocalYyyyMmDd,
@@ -54,7 +54,7 @@ export default function ManagedHiringDashboard() {
     loading,
     isRefreshing,
     refreshData,
-  } = useManagedHiringData();
+  } = useHrManagerPortalData();
 
   return (
     <div className="space-y-6 pb-16 font-['Inter',sans-serif] text-slate-800">

@@ -151,14 +151,14 @@ const JobDetailsModal = memo(function JobDetailsModal({
         aria-modal="true"
       >
         {/* Header */}
-        <div className="p-5 sm:p-6 pb-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/40">
-          <div className="flex items-start gap-3.5">
+        <div className="p-5 sm:p-6 pb-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/40 min-w-0">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
             <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#005DF6] border border-blue-100 flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <h3 className="text-base sm:text-lg font-medium text-slate-800 tracking-tight">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap mb-1 min-w-0">
+                <h3 className="text-base sm:text-lg font-medium text-slate-800 tracking-tight min-w-0 wrap-anywhere">
                   {job.jobTitle}
                 </h3>
                 {/* Category Badge */}
@@ -179,7 +179,7 @@ const JobDetailsModal = memo(function JobDetailsModal({
                   {job.jobStatus || "Active"}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 font-normal">
+              <p className="text-xs text-slate-500 font-normal min-w-0 wrap-anywhere">
                 {job.companyName} · <span className="font-mono text-slate-400">{job.jobId}</span> · Assigned HR:{" "}
                 <span className="text-slate-700 font-medium">{job.assignedHr || "HR Recruiter"}</span>
               </p>
@@ -196,7 +196,7 @@ const JobDetailsModal = memo(function JobDetailsModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 text-slate-600">
+        <div className="p-5 sm:p-6 overflow-y-auto overflow-x-hidden space-y-6 flex-1 min-w-0 text-slate-600">
           {/* Key 6 Metric Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             <div className="p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
@@ -306,44 +306,44 @@ const JobDetailsModal = memo(function JobDetailsModal({
           </div>
 
           {/* Job Description */}
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Briefcase className="w-3.5 h-3.5 text-[#005DF6]" />
               Role Description
             </h4>
-            <div className="p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 text-xs text-slate-600 leading-relaxed font-normal">
+            <div className="p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 text-xs text-slate-600 leading-relaxed font-normal min-w-0 wrap-anywhere">
               {job.description ||
                 "Assist with candidate evaluation, campus drives, and talent pipeline management. Work directly with cross-functional hiring panels."}
             </div>
           </div>
 
           {/* Key Responsibilities */}
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#005DF6]" />
               Key Responsibilities
             </h4>
-            <ul className="space-y-2 p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 text-xs text-slate-600 font-normal">
+            <ul className="space-y-2 p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 text-xs text-slate-600 font-normal min-w-0">
               {responsibilities.map((resp, i) => (
-                <li key={i} className="flex items-start gap-2">
+                <li key={i} className="flex items-start gap-2 min-w-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#005DF6] mt-1.5 shrink-0" />
-                  <span>{resp}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere">{resp}</span>
                 </li>
               ))}
             </ul>
           </div>
 
           {/* Skills Required */}
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#005DF6]" />
               Skills & Qualifications
             </h4>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
               {skills.map((skill, idx) => (
                 <span
                   key={idx}
-                  className="px-2.5 py-1 rounded-lg bg-blue-50/70 text-[#005DF6] border border-blue-200/70 text-xs font-normal"
+                  className="px-2.5 py-1 rounded-lg bg-blue-50/70 text-[#005DF6] border border-blue-200/70 text-xs font-normal max-w-full wrap-anywhere"
                 >
                   {skill}
                 </span>
@@ -352,34 +352,34 @@ const JobDetailsModal = memo(function JobDetailsModal({
           </div>
 
           {/* Education & Requirements */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+            <div className="p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 min-w-0">
               <div className="flex items-center gap-2 mb-1.5">
                 <GraduationCap className="w-3.5 h-3.5 text-[#005DF6]" />
                 <span className="text-xs font-medium text-slate-700">Eligible Education</span>
               </div>
-              <p className="text-xs text-slate-500 font-normal">{education}</p>
+              <p className="text-xs text-slate-500 font-normal min-w-0 wrap-anywhere">{education}</p>
             </div>
 
-            <div className="p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80">
+            <div className="p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 min-w-0">
               <div className="flex items-center gap-2 mb-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[#005DF6]" />
                 <span className="text-xs font-medium text-slate-700">Job Location</span>
               </div>
-              <p className="text-xs text-slate-500 font-normal">{location}</p>
+              <p className="text-xs text-slate-500 font-normal min-w-0 wrap-anywhere">{location}</p>
             </div>
           </div>
 
           {/* Candidate Requirements */}
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider mb-2">
               Candidate Requirements
             </h4>
-            <ul className="space-y-1.5 p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 text-xs text-slate-600 font-normal">
+            <ul className="space-y-1.5 p-3.5 bg-[#FAFBFD] rounded-xl border border-slate-200/80 text-xs text-slate-600 font-normal min-w-0">
               {requirements.map((req, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span className="text-emerald-500 mt-0.5">✓</span>
-                  <span>{req}</span>
+                <li key={i} className="flex items-start gap-2 min-w-0">
+                  <span className="text-emerald-500 mt-0.5 shrink-0">✓</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere">{req}</span>
                 </li>
               ))}
             </ul>

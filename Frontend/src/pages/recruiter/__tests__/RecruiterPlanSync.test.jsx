@@ -15,7 +15,7 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
-vi.mock("../../../services/recuriter/recruiter-profile", () => ({
+vi.mock("../../../services/recruiter/recruiter-profile", () => ({
   getRecruiterQuota: (...args) => mockGetRecruiterQuota(...args),
   getRecruiterPlans: (...args) => mockGetRecruiterPlans(...args),
 }));

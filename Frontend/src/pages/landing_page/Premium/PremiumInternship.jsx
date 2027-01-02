@@ -1,6 +1,8 @@
 import  { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useProgramPricing from "../../../hooks/useProgramPricing";
+import { resolveSelectionTimelineDays } from "../../Candidate/Premium/PremiumInternshipProgram/utils/selectionTimeline";
+import { getInternshipPricingView } from "../../../utils/internshipPricing";
 
 
 import goldenHat from "../../../assets/icons/golden-hat.svg";
@@ -43,9 +45,9 @@ const INTERNSHIP_FEATURES = [
   },
 ];
 
-const PRICING_BENEFITS = [
+const getPricingBenefits = (selectionTimeline) => [
   "Select the domains as per your interest",
-  "100% refund if not placed within 30 days",
+  `100% refund if not placed within ${selectionTimeline} days`,
   "Industry relevant work",
   "Verified Partnered companies",
 ];
@@ -77,10 +79,15 @@ const PremiumInternship = () => {
   const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { internshipProgram } = useProgramPricing();
+  const selectionTimeline = resolveSelectionTimelineDays(internshipProgram);
+  const pricingBenefits = getPricingBenefits(selectionTimeline);
 
-  const internshipPrice = internshipProgram?.price != null
-    ? `₹${Number(internshipProgram.price).toLocaleString("en-IN")}`
-    : "₹10,000";
+  const {
+    formattedPrice: internshipPrice,
+    formattedActualPrice: internshipActualPrice,
+    discountPctLabel: internshipDiscountBadge,
+    offerDaysLabel: internshipOfferLabel,
+  } = getInternshipPricingView(internshipProgram, "₹10,000");
 
   // Set document metadata for SEO
   useEffect(() => {
@@ -143,7 +150,7 @@ const PremiumInternship = () => {
             increasing your chances of securing an{" "}
             <span className="text-[#0049C5]">
               internship<br className="hidden md:inline" />
-              opportunity within 30 days.
+              opportunity within {selectionTimeline} days.
             </span>
           </>
         }
@@ -157,7 +164,10 @@ const PremiumInternship = () => {
         sectionTitle="UNLOCK YOUR FUTURE"
         priceLabel="PREMIUM ACCESS"
         priceValue={internshipPrice}
-        features={PRICING_BENEFITS}
+        originalPriceValue={internshipActualPrice}
+        discountBadge={internshipDiscountBadge}
+        offerLabel={internshipOfferLabel}
+        features={pricingBenefits}
         ctaText="Explore More"
         ctaOnClick={handleExploreClick}
       />

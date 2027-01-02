@@ -12,7 +12,7 @@ import {
   getRecruiterPaymentQuote,
   createRecruiterPaymentOrder,
   verifyRecruiterPayment,
-} from "../services/recuriter/recruiter-payment";
+} from "../services/recruiter/recruiter-payment";
 import {
   getCareerLaunchpadQuote,
   createCareerLaunchpadOrder,

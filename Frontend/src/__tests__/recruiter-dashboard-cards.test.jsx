@@ -97,7 +97,7 @@ describe("OpportunityCard", () => {
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Job")).toBeInTheDocument();
     expect(screen.getByText("Starter")).toBeInTheDocument();
-    expect(screen.getByText("Engineering")).toBeInTheDocument();
+    expect(screen.getByText("Bengaluru, India")).toBeInTheDocument();
   });
 
   it("renders internship opportunity with Under Review status badge and triggers action callbacks", () => {

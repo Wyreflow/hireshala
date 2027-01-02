@@ -1,10 +1,8 @@
-import React from "react";
 import ForgotPasswordIllustration from "../../../assets/icons/forgot-password-illustration.svg";
 import ForgotPasswordModalContent from "../components/ForgotPasswordModalContent";
 
 export default function ForgotPassword({ onClose, portal }) {
-  const handleSubmitSuccess = ({ email, newPassword }) => {
-    console.log("Password updated successfully!", { email, newPassword });
+  const handleSubmitSuccess = () => {
     onClose?.();
   };
 

@@ -100,7 +100,7 @@ describe("admin Career Support Tickets page", () => {
     expect(screen.getByText("HS-2026-1111")).toBeInTheDocument();
     expect(screen.getByText("Need help with my resume")).toBeInTheDocument();
     expect(screen.getByText("STUDENT ID")).toBeInTheDocument();
-    expect(screen.getByText("Asha Rao").closest("tr").children[2]).toHaveTextContent("HS004011");
+    expect(screen.getByText("Asha Rao").closest("tr").children[3]).toHaveTextContent("HS004011");
     expect(screen.queryByText("6b02d76841d84df9563e91ac")).not.toBeInTheDocument();
     expect(mocks.getTickets).toHaveBeenCalledTimes(1);
   });
@@ -111,7 +111,7 @@ describe("admin Career Support Tickets page", () => {
     await renderPage();
 
     expect(screen.getByText("STUDENT ID")).toBeInTheDocument();
-    expect(screen.getByText("Asha Rao").closest("tr").children[2]).toHaveTextContent("—");
+    expect(screen.getByText("Asha Rao").closest("tr").children[3]).toHaveTextContent("—");
     expect(screen.queryByText("6b02d76841d84df9563e91ac")).not.toBeInTheDocument();
   });
 
@@ -215,6 +215,7 @@ describe("admin Career Support Tickets page", () => {
       reply([ticket({ status: "Closed" }), two()[1]], { closed: 2, pending: 0 })
     );
     fireEvent.click(screen.getByRole("button", { name: "Mark as Closed" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close Ticket" }));
 
     await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledWith("t1", "Closed"));
     await waitFor(() => expect(mocks.getTickets).toHaveBeenCalledTimes(2));
@@ -274,6 +275,8 @@ describe("admin Career Support Tickets page", () => {
 
     fireEvent.click(screen.getByText("Vikram Nair"));
     fireEvent.click(screen.getByRole("button", { name: "Reopen Ticket" }));
+    const reopenButtons = await screen.findAllByRole("button", { name: "Reopen Ticket" });
+    fireEvent.click(reopenButtons[reopenButtons.length - 1]);
 
     await waitFor(() => expect(mocks.updateStatus).toHaveBeenCalledWith("t2", "Pending"));
   });
@@ -287,6 +290,8 @@ describe("admin Career Support Tickets page", () => {
 
     fireEvent.click(screen.getByText("Vikram Nair"));
     fireEvent.click(screen.getByRole("button", { name: "Reopen Ticket" }));
+    const reopenButtons2 = await screen.findAllByRole("button", { name: "Reopen Ticket" });
+    fireEvent.click(reopenButtons2[reopenButtons2.length - 1]);
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith("This student already has another open ticket. Close it first.")
@@ -352,6 +357,90 @@ describe("admin Career Support Tickets page", () => {
     const select = screen.getByText("All Availability Slots").closest("select");
     fireEvent.change(select, { target: { value: "2 PM–4 PM" } });
 
+    expect(screen.getByText("Vikram Nair")).toBeInTheDocument();
+    expect(screen.queryByText("Asha Rao")).not.toBeInTheDocument();
+  });
+
+  it("displays each ticket's studentId, birthplaceState, and collegeState in the table, modal, and filter, or a dash when missing", async () => {
+    mocks.getTickets.mockResolvedValue(
+      reply([
+        ticket({
+          studentName: "Asha Rao",
+          studentId: "HS004011",
+          currentState: "Madhya Pradesh",
+          birthplaceState: "Rajasthan",
+          collegeState: "Karnataka",
+        }),
+        ticket({
+          id: "t2",
+          ticketId: "HS-2026-1111",
+          studentName: "Vikram Nair",
+          studentId: "HS009022",
+          currentState: "Kerala",
+          birthplaceState: "Andhra Pradesh",
+          collegeState: "Tamil Nadu",
+        }),
+        ticket({
+          id: "t3",
+          ticketId: "HS-2026-2222",
+          studentName: "Neha Null",
+          studentId: null,
+          uniqueId: null,
+          currentState: "Maharashtra",
+          birthplaceState: null,
+          collegeState: null,
+        }),
+        ticket({
+          id: "t4",
+          ticketId: "HS-2026-3333",
+          studentName: "Ritu Empty",
+          studentId: undefined,
+          uniqueId: undefined,
+          currentState: "Goa",
+          birthplaceState: undefined,
+          collegeState: undefined,
+        }),
+      ])
+    );
+
+    await renderPage();
+
+    const headers = Array.from(document.querySelectorAll("thead th")).map((th) => th.textContent.trim());
+    const studentIdCol = headers.indexOf("STUDENT ID");
+    const currentCol = headers.indexOf("CURRENT STATE");
+    const birthplaceCol = headers.indexOf("BIRTHPLACE STATE");
+    const collegeCol = headers.indexOf("COLLEGE STATE");
+    expect(studentIdCol).toBeGreaterThanOrEqual(0);
+    expect(currentCol).toBeGreaterThanOrEqual(0);
+    expect(birthplaceCol).toBeGreaterThanOrEqual(0);
+    expect(collegeCol).toBeGreaterThanOrEqual(0);
+
+    const cellFor = (name, col) => screen.getByText(name).closest("tr").children[col];
+
+    expect(cellFor("Asha Rao", studentIdCol)).toHaveTextContent("HS004011");
+    expect(cellFor("Asha Rao", currentCol)).toHaveTextContent("Madhya Pradesh");
+    expect(cellFor("Asha Rao", birthplaceCol)).toHaveTextContent("Rajasthan");
+    expect(cellFor("Asha Rao", collegeCol)).toHaveTextContent("Karnataka");
+
+    expect(cellFor("Vikram Nair", studentIdCol)).toHaveTextContent("HS009022");
+    expect(cellFor("Vikram Nair", currentCol)).toHaveTextContent("Kerala");
+    expect(cellFor("Vikram Nair", birthplaceCol)).toHaveTextContent("Andhra Pradesh");
+    expect(cellFor("Vikram Nair", collegeCol)).toHaveTextContent("Tamil Nadu");
+
+    for (const missingName of ["Neha Null", "Ritu Empty"]) {
+      expect(cellFor(missingName, studentIdCol)).toHaveTextContent("—");
+      expect(cellFor(missingName, birthplaceCol)).toHaveTextContent("—");
+      expect(cellFor(missingName, collegeCol)).toHaveTextContent("—");
+    }
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^view$/i })[1]);
+    expect(await screen.findByText("Career Support Ticket — Vikram Nair")).toBeInTheDocument();
+    expect(screen.getByText("Unique ID").parentElement).toHaveTextContent("HS009022");
+    expect(screen.getByText("Birthplace State").parentElement).toHaveTextContent("Andhra Pradesh");
+    expect(screen.getByText("College State").parentElement).toHaveTextContent("Tamil Nadu");
+    fireEvent.click(screen.getAllByRole("button", { name: /^close$/i })[0]);
+
+    fireEvent.change(screen.getByText("All States").closest("select"), { target: { value: "Tamil Nadu" } });
     expect(screen.getByText("Vikram Nair")).toBeInTheDocument();
     expect(screen.queryByText("Asha Rao")).not.toBeInTheDocument();
   });

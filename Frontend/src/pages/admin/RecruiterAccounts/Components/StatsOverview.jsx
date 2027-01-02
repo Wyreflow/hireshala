@@ -1,4 +1,4 @@
-import StatCard from './StatCard';
+import AdminStatsGrid from '../../../../components/admin/common/AdminStatsGrid';
 
 export default function StatsOverview({ stats }) {
   const cards = [
@@ -25,10 +25,10 @@ export default function StatsOverview({ stats }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mb-6">
-      {cards.map((c) => (
-        <StatCard key={c.title} {...c} />
-      ))}
-    </div>
+    <AdminStatsGrid
+      stats={cards}
+      columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+      className="mb-6 sm:gap-5"
+    />
   );
 }

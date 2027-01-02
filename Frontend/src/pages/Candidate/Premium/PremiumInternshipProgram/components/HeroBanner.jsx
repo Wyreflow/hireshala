@@ -1,14 +1,41 @@
-import { ArrowRight, Users, Check, CircleDot, Building2, User } from "lucide-react";
+import {
+  ArrowRight,
+  Users,
+  Check,
+  CircleDot,
+  Building2,
+  User,
+} from "lucide-react";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
+import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../../components/InternshipDiscountBadges";
 
 export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
-  const formattedPrice =
-    programData?.price != null
-      ? `₹${Number(programData.price).toLocaleString("en-IN")}`
-      : "₹10,000";
+  const {
+    formattedPrice,
+    formattedActualPrice,
+    discountPctLabel,
+    offerDaysLabel,
+  } = getInternshipPricingView(programData, "₹10,000");
 
   const programName = programData?.name || "Internship Program";
-  const selectionTimeline = programData?.selectionTimeline || 30;
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
   const isAvailable = programData ? programData.isActive !== false : true;
+  const defaultHeroFeatures = [
+    `${selectionTimeline}-Day Selection Guarantee`,
+    "Direct Internship Opportunities",
+    "Personalized Support",
+    "One-on-One Mentorship",
+  ];
+  const descriptionLines = String(programData?.description || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const heroFeatures =
+    descriptionLines.length > 0 ? descriptionLines : defaultHeroFeatures;
   return (
     <div className="w-full">
       {/* Breadcrumb */}
@@ -40,11 +67,28 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
               <span className="text-white/95">Start Your Career.</span>
             </h1>
 
-            {/* Description */}
-            <p className="mt-3.5 sm:mt-4 text-sm sm:text-base text-blue-50/90 leading-relaxed font-normal max-w-xl">
-              {programData?.description ||
-                "Get practical industry exposure, work with partner companies and receive dedicated support throughout your internship selection journey."}
-            </p>
+            {/* Program Details Individual Capsules (first point full-width, remaining 2 equal columns per row) */}
+            <ul
+              aria-label="Program key highlights"
+              className="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl"
+            >
+              {heroFeatures.map((label, idx) => (
+                <li
+                  key={`${idx}-${label}`}
+                  className={`flex w-full h-full items-center gap-2.5 rounded-full border border-white/25 bg-white/12 px-4 py-2 text-xs sm:text-[13px] font-medium text-blue-50 backdrop-blur-md transition-colors hover:bg-white/18 ${
+                    idx === 0 ? "sm:col-span-2" : ""
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] bg-sky-400/25 border border-sky-300/60 text-sky-200"
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                  <span className="leading-snug">{label}</span>
+                </li>
+              ))}
+            </ul>
 
             {/* Action Buttons */}
             <div className="mt-6 sm:mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
@@ -81,9 +125,18 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
             </div>
 
             {/* Price */}
-            <div className="mt-2 font-semibold text-3xl sm:text-4xl lg:text-[40px] text-slate-950 tracking-tight">
-              {formattedPrice}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-2xl sm:text-3xl lg:text-[32px] text-slate-950 tracking-tight whitespace-nowrap">
+                {formattedPrice}
+              </span>
+              {formattedActualPrice && (
+                <span className="text-base sm:text-lg font-medium text-slate-400 line-through whitespace-nowrap">
+                  {formattedActualPrice}
+                </span>
+              )}
+              <DiscountPercentBadge label={discountPctLabel} compact />
             </div>
+            <OfferCountdownBadge label={offerDaysLabel} />
             <p className="mt-0.5 text-xs text-slate-400 font-medium">
               One-time program service charge
             </p>
@@ -196,7 +249,7 @@ export default function HeroBanner({ onEnroll, onHowItWorks, programData }) {
           </div>
           <div className="min-w-0">
             <p className="font-bold text-xs sm:text-sm text-slate-900 leading-tight">
-              30-Day Guarantee
+              {selectionTimeline}-Day Guarantee
             </p>
             <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
               Selection or refund*

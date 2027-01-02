@@ -52,11 +52,11 @@ const formatRecruiterLabel = (recruiter) => {
 const renderBulletSection = (heading, items) => {
   if (!items || items.length === 0) return null;
   return (
-    <section className="space-y-2">
+    <section className="space-y-2 min-w-0">
       <h2 className="text-sm font-bold text-slate-900">{heading}</h2>
-      <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700">
+      <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700 min-w-0 wrap-anywhere">
         {items.map((item) => (
-          <li key={item}>{item}</li>
+          <li key={item} className="min-w-0 wrap-anywhere">{item}</li>
         ))}
       </ul>
     </section>
@@ -143,11 +143,9 @@ export default function ManagerOpportunityDetails() {
   const responsibilities = formatArrayText(
     opportunity.roleResponsibilities || opportunity.rolesAndResponsibilities
   );
-  const requirements = formatArrayText(opportunity.requirements);
   const qualifications = formatArrayText(
     opportunity.preferredQualifications || opportunity.preferredQualification
   );
-  const eligibility = formatArrayText(opportunity.eligibility);
   const benefits = formatArrayText(opportunity.employeeBenefits || opportunity.perks);
   const skills = Array.isArray(opportunity.skills) ? opportunity.skills.filter(Boolean) : [];
   const compensation = formatPackageStr(
@@ -176,9 +174,9 @@ export default function ManagerOpportunityDetails() {
         <span className="text-xs font-medium text-slate-500">Read-only Manager Review</span>
       </div>
 
-      <article className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 space-y-6">
-        <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-100 pb-5">
-          <div className="space-y-2">
+      <article className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 space-y-6 min-w-0">
+        <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-100 pb-5 min-w-0">
+          <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
                 {isInternship ? 'Internship' : 'Job'}
@@ -194,78 +192,89 @@ export default function ManagerOpportunityDetails() {
                 </span>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 wrap-anywhere">
               {opportunity.title || 'Untitled Opportunity'}
             </h1>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <Building2 size={14} className="text-slate-400" />
-                {companyName}
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 min-w-0">
+              <span className="inline-flex items-center gap-1.5 font-medium min-w-0 max-w-full">
+                <Building2 size={14} className="text-slate-400 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{companyName}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <UserCheck size={14} className="text-slate-400" />
-                Posted by {formatRecruiterLabel(opportunity.recruiterId)}
+              <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
+                <UserCheck size={14} className="text-slate-400 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">Posted by {formatRecruiterLabel(opportunity.recruiterId)}</span>
               </span>
             </div>
           </div>
         </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-slate-50/80 border border-slate-200/70 rounded-xl p-4 text-xs">
-          <div className="flex items-center gap-2 text-slate-700">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-slate-50/80 border border-slate-200/70 rounded-xl p-4 text-xs min-w-0">
+          <div className="flex items-center gap-2 text-slate-700 min-w-0">
             <Briefcase size={15} className="text-blue-600 shrink-0" />
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <strong>Work Mode:</strong> {workModeText}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 min-w-0">
             <MapPin size={15} className="text-blue-600 shrink-0" />
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <strong>Location:</strong> {locationText}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 min-w-0">
             <Clock size={15} className="text-blue-600 shrink-0" />
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <strong>{isInternship ? 'Duration' : 'Experience'}:</strong> {durationOrExperience}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 min-w-0">
             <IndianRupee size={15} className="text-blue-600 shrink-0" />
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <strong>{isInternship ? 'Stipend' : 'Package'}:</strong> {compensation}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-slate-700">
+          <div className="flex items-center gap-2 text-slate-700 min-w-0">
             <Users size={15} className="text-blue-600 shrink-0" />
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <strong>Openings:</strong> {opportunity.numberOfOpenings ?? '—'}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-slate-700">
-            <Calendar size={15} className="text-blue-600 shrink-0" />
-            <span>
-              <strong>Deadline:</strong> {formatDisplayDate(deadline)}
-            </span>
-          </div>
+          {deadline && (
+            <div className="flex items-center gap-2 text-slate-700 min-w-0">
+              <Calendar size={15} className="text-blue-600 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">
+                <strong>Deadline:</strong> {formatDisplayDate(deadline)}
+              </span>
+            </div>
+          )}
         </div>
 
-        {description && (
-          <section className="space-y-2">
+        {(description || responsibilities.length > 0) && (
+          <section className="space-y-2 min-w-0">
             <h2 className="text-sm font-bold text-slate-900">About the Role</h2>
-            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-              {description}
-            </p>
+            {description && (
+              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line min-w-0 wrap-anywhere">
+                {description}
+              </p>
+            )}
+            {responsibilities.length > 0 && (
+              <ul className="list-disc pl-5 space-y-1 text-sm text-slate-700 min-w-0">
+                {responsibilities.map((item, idx) => (
+                  <li key={`${item}-${idx}`} className="min-w-0 wrap-anywhere">{item}</li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
 
         {skills.length > 0 && (
-          <section className="space-y-2">
+          <section className="space-y-2 min-w-0">
             <h2 className="text-sm font-bold text-slate-900">Required Skills</h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 min-w-0">
               {skills.map((skill) => (
                 <span
                   key={skill}
-                  className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium border border-blue-100"
+                  className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium border border-blue-100 max-w-full wrap-anywhere"
                 >
                   {skill}
                 </span>
@@ -274,10 +283,7 @@ export default function ManagerOpportunityDetails() {
           </section>
         )}
 
-        {renderBulletSection('Responsibilities', responsibilities)}
-        {renderBulletSection('Requirements', requirements)}
-        {renderBulletSection('Preferred Qualifications', qualifications)}
-        {renderBulletSection('Eligibility', eligibility)}
+        {renderBulletSection('Preferred Qualifications & Required Skills', qualifications.length > 0 ? qualifications : skills)}
         {renderBulletSection(isInternship ? 'Perks & Benefits' : 'Employee Benefits', benefits)}
       </article>
     </div>

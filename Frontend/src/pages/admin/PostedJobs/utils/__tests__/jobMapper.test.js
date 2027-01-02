@@ -91,6 +91,17 @@ describe('mapBackendJob', () => {
     expect(mapBackendJob(backendJob({ isPaid: true, plan: 'PREMIUM' })).postType).toBe('Paid');
   });
 
+  it('maps multiple work modes to a comma-separated label', () => {
+    expect(
+      mapBackendJob(
+        backendJob({
+          workMode: 'REMOTE, HYBRID',
+          workModes: ['REMOTE', 'HYBRID'],
+        }),
+      ).mode,
+    ).toBe('remote, hybrid');
+  });
+
   it('preserves rejectionReason and deletionReason from backend payload', () => {
     const mapped = mapBackendJob(
       backendJob({
@@ -108,11 +119,48 @@ describe('mapBackendJob', () => {
     expect(mapBackendJob(backendJob({ activity })).activity).toEqual(activity);
   });
 
+  it('maps whoCanApply from eligibility and perks from employeeBenefits', () => {
+    const mapped = mapBackendJob(
+      backendJob({
+        eligibility: ['B.Tech CS', '1+ years experience'],
+        employeeBenefits: ['healthInsurance', 'flexibleHours'],
+        additionalEmployeeBenefits: 'Annual learning budget',
+      })
+    );
+    expect(mapped.whoCanApply).toBe('B.Tech CS\n1+ years experience');
+    expect(mapped.perks).toBe('Health Insurance, Flexible Hours\nAnnual learning budget');
+  });
+
+  it('maps preferred qualifications from plural or singular backend fields', () => {
+    expect(
+      mapBackendJob(backendJob({ preferredQualifications: ['MCA'] }))
+        .preferredQualifications,
+    ).toBe('MCA');
+    expect(
+      mapBackendJob(backendJob({ preferredQualification: ['MBA'] }))
+        .preferredQualifications,
+    ).toBe('MBA');
+  });
+
   it('tolerates unpopulated company and recruiter references', () => {
     const job = mapBackendJob(backendJob({ companyId: 'c1', recruiterId: 'r1', numberOfOpenings: undefined }));
     expect(job.company).toBe('');
     expect(job.recruiter.name).toBe('');
     expect(job.openings).toBeNull();
+  });
+
+  it('prefers recruiter login/company email over shared company or personal email', () => {
+    const sharedCompany = { organizationName: 'Acme', officialEmail: 'harleenk@gmail.com' };
+    const mapped = mapBackendJob(
+      backendJob({
+        companyId: sharedCompany,
+        recruiterId: { _id: 'r1', email: '24b01a4585@svecw.edu.in', personalEmail: 'asha@acme.com' },
+      })
+    );
+    expect(mapped.recruiter.email).toBe('24b01a4585@svecw.edu.in');
+    expect(
+      mapBackendJob(backendJob({ companyId: sharedCompany, recruiterId: { _id: 'r1' } })).recruiter.email
+    ).toBe('harleenk@gmail.com');
   });
 });
 

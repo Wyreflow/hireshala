@@ -49,9 +49,12 @@ export default function DateRangePicker({
   const [tempStart, setTempStart] = useState(startDate);
   const [tempEnd, setTempEnd] = useState(endDate);
   const [hoverDate, setHoverDate] = useState(null);
+  const syncKey = `${isOpen}|${startDate}|${endDate}`;
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
 
   // Sync temp dates when popover opens or props change
-  useEffect(() => {
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
     if (isOpen) {
       setTempStart(startDate);
       setTempEnd(endDate);
@@ -59,7 +62,7 @@ export default function DateRangePicker({
       setViewYear(ym.year);
       setViewMonth(ym.month);
     }
-  }, [isOpen, startDate, endDate]);
+  }
 
   // Close when clicking outside
   useEffect(() => {

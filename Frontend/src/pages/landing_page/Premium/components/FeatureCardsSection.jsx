@@ -38,7 +38,7 @@ const FeatureCardsSection = ({
             {/* 1. Badge */}
             {badgeText && isDark && (
               <div className="inline-flex items-center gap-2 sm:gap-2.5 bg-[#C69214] text-white border border-[#F2C331] rounded-full px-5 py-1 sm:px-9 font-manrope font-bold text-[11px] sm:text-[13px] uppercase tracking-wider shadow-sm select-none">
-                <img src={goldenHandshake} alt="Golden Handshake" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" />
+                <img src={goldenHandshake} alt="Golden Handshake" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain" loading="lazy" decoding="async" />
                 <span>{badgeText}</span>
               </div>
             )}
@@ -90,7 +90,7 @@ const FeatureCardsSection = ({
                   onClick={ctaOnClick}
                   className="inline-flex items-center justify-center gap-2 sm:gap-2.5 text-white font-inter font-bold text-[12px] sm:text-[14px] uppercase tracking-wider px-5 sm:px-6 py-2.5 rounded-full border border-[#FACC15] bg-gradient-to-r from-[#FFD166] to-[#B8860B] shadow-[0px_1px_3px_rgba(0,0,0,0.12)] hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer focus:outline-none"
                 >
-                  <img src={goldenHandshake} alt="Golden Handshake" className="w-4 h-4 sm:w-5 sm:h-5 object-contain" />
+                  <img src={goldenHandshake} alt="Golden Handshake" className="w-4 h-4 sm:w-5 sm:h-5 object-contain" loading="lazy" decoding="async" />
                   <span className="text-white font-inter font-bold tracking-wider text-[12px] sm:text-[14px] uppercase">{ctaText}</span>
                 </button>
               )}
@@ -114,8 +114,7 @@ const FeatureCardsSection = ({
                       <img
                         src={card.icon}
                         alt={card.title}
-                        className="w-10 h-10 sm:w-14 sm:h-14 object-contain"
-                      />
+                        className="w-10 h-10 sm:w-14 sm:h-14 object-contain" loading="lazy" decoding="async" />
                     );
                   } else if (CardIcon) {
                     iconContent = (
@@ -127,8 +126,7 @@ const FeatureCardsSection = ({
                     <img
                       src={card.icon}
                       alt={card.title}
-                      className="w-4 h-4 xs:w-5 xs:h-5 sm:w-6 sm:h-6 object-contain [filter:brightness(0)]"
-                    />
+                      className="w-4 h-4 xs:w-5 xs:h-5 sm:w-6 sm:h-6 object-contain [filter:brightness(0)]" loading="lazy" decoding="async" />
                   ) : (
                     CardIcon && <CardIcon className="w-4 h-4 xs:w-5 xs:h-5 sm:w-6 sm:h-6 text-black stroke-[2]" />
                   );

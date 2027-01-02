@@ -8,8 +8,9 @@ import {
   isManagedHiringPortalPath,
 } from "../utils/helper/recruiterBasePath";
 import { tokenStorage } from "../utils/helper/tokenStorage";
-import { logoutHandler as recruiterLogoutHandler } from "../services/recuriter/recruiter-auth";
+import { logoutHandler as recruiterLogoutHandler } from "../services/recruiter/recruiter-auth";
 import { logoutHandler as candidateLogoutHandler } from "../services/constants/constantServices";
+import { stopTokenExpirationWatcher } from "../utils/session/tokenExpirationHandler";
 
 const LOGOUT_CONFIGS = {
   recruiter: {
@@ -23,7 +24,7 @@ const LOGOUT_CONFIGS = {
     message: "Signed out successfully!",
   },
   admin: {
-    handler: null,
+    handler: candidateLogoutHandler,
     redirect: "/",
     message: "Signed out successfully!",
   },
@@ -56,6 +57,7 @@ export function useLogout(role = "recruiter") {
       }
     }
 
+    stopTokenExpirationWatcher();
     tokenStorage.removeToken();
     clearAuthStorage();
     toast.success(config.message);

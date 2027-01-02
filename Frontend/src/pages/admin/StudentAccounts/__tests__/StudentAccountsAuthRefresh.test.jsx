@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import API from "../../../../utils/api";
 import PrivateApi from "../../../../utils/privateApi";
-import getTokenForPrivateApi, { clearTokenExpiredFlag } from "../../../../utils/helper/getTokenForPrivateApi";
+import getTokenForPrivateApi, {
+  clearTokenExpiredFlag,
+  hydrateSessionFromCookie,
+} from "../../../../utils/helper/getTokenForPrivateApi";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import {
   getCandidateAccountStats,
@@ -36,6 +39,7 @@ describe("Admin Student Accounts Auth & Token Refresh Flow", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    tokenStorage.removeToken();
     localStorage.clear();
     sessionStorage.clear();
     clearTokenExpiredFlag();
@@ -142,6 +146,35 @@ describe("Admin Student Accounts Auth & Token Refresh Flow", () => {
     expect(res.data.token).toBe(freshToken);
   });
 
+  it("treats 404 USER_NOT_FOUND as dead session without GET fallback or REFRESH_FAILED", async () => {
+    localStorage.setItem("user", JSON.stringify({ role: "admin" }));
+
+    vi.spyOn(API, "post").mockRejectedValueOnce({
+      response: { status: 404, data: { code: "USER_NOT_FOUND", message: "User not found" } },
+    });
+    const getSpy = vi.spyOn(API, "get");
+
+    const res = await hydrateSessionFromCookie({ retryDelaysMs: [] });
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(res.success).toBe(false);
+    expect(res.error.code).toBe("REFRESH_TOKEN_EXPIRED");
+    expect(localStorage.getItem("userRole")).toBeNull();
+    expect(localStorage.getItem("user")).toBeNull();
+  });
+
+  it("treats bare 404 on both POST and GET refresh as dead session instead of REFRESH_FAILED", async () => {
+    localStorage.setItem("user", JSON.stringify({ role: "admin" }));
+
+    vi.spyOn(API, "post").mockRejectedValueOnce({ response: { status: 404 } });
+    const getSpy = vi.spyOn(API, "get").mockRejectedValueOnce({ response: { status: 404 } });
+
+    const res = await hydrateSessionFromCookie({ retryDelaysMs: [] });
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(res.success).toBe(false);
+    expect(res.error.code).toBe("REFRESH_TOKEN_EXPIRED");
+    expect(localStorage.getItem("user")).toBeNull();
+  });
+
   it("clears auth and skips refresh on non-refreshable error codes like SESSION_REVOKED", async () => {
     tokenStorage.setToken(freshToken);
     const refreshSpy = vi.spyOn(API, "post");
@@ -163,7 +196,8 @@ describe("Admin Student Accounts Auth & Token Refresh Flow", () => {
     expect(localStorage.getItem("userRole")).toBeNull();
   });
 
-  it("adminLogout clears auth storage and removes token", () => {
+  it("adminLogout clears auth storage, removes token, and revokes server session", () => {
+    const logoutSpy = vi.spyOn(API, "post").mockResolvedValueOnce({ data: { success: true } });
     tokenStorage.setToken(freshToken);
     localStorage.setItem("userRole", "admin");
 
@@ -171,6 +205,14 @@ describe("Admin Student Accounts Auth & Token Refresh Flow", () => {
 
     expect(tokenStorage.getToken()).toBeNull();
     expect(localStorage.getItem("userRole")).toBeNull();
+    expect(logoutSpy).toHaveBeenCalledWith(
+      "/auth/logout",
+      null,
+      expect.objectContaining({
+        withCredentials: true,
+        headers: { Authorization: `Bearer ${freshToken}` },
+      })
+    );
   });
 
   it("adminLogin stores token for admin role, rejects non-admin roles, and handles errors", async () => {

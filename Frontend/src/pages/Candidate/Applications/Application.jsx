@@ -1,6 +1,5 @@
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import SearchBar from "../../../components/Common_ui/SearchBar/SearchBar";
 import TrackerHeader from "./components/TrackerHeader";
 import NoteBanner from "./components/NoteBanner";
 import ApplicationTabs from "./components/ApplicationTabs";
@@ -191,8 +190,6 @@ const Application = () => {
   
   const [searchParams, setSearchParams] = useSearchParams();
 
-    // Search value from URL params
-
   const searchValue = searchParams.get("search") || "";
   const [activeTab, setActiveTab] = useState("all");
   const [isLoading, setIsLoading] = useState(true);
@@ -276,43 +273,13 @@ const Application = () => {
     }
     setSearchParams(nextSearchParams, { replace: true });
   };
-  
-
-  //First useMemo will render -> is we have a specific application then filters it or gives list of applications or gives empty list
-  const filteredApplications = useMemo(() => {
-    const query = searchValue.trim().toLowerCase();
-    if (!query) {
-      return applicationsList;
-    }
-    return applicationsList.filter((application) => {
-      const searchableText = [
-        application.jobTitle,
-        application.companyName,
-        application.location,
-        application.employmentType,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      return searchableText.includes(query);
-    });
-  }, [searchValue, applicationsList]);
 
   return (
     <main className="box-border min-h-screen w-full min-w-0 overflow-x-hidden bg-[#FFFFFF]">
       <div className="box-border flex min-w-0 w-full flex-col gap-6 px-6 py-6">
-        {/* Mobile Search Bar (Hidden on Desktop) */}
-        <div className="block lg:hidden w-full">
-          <SearchBar
-            value={searchValue}
-            onChange={handleSearchChange}
-            placeholder="Search by role, locations, company..."
-          />
-        </div>
         {/* Tracker Header */} <TrackerHeader activeTab={activeTab} setActiveTab={setActiveTab} />
         {/* Note Banner */} <NoteBanner />
-        {/* Applications / Tabs */} <ApplicationTabs applications={filteredApplications} activeTab={activeTab} setActiveTab={setActiveTab} isLoading={isLoading} error={error} />
+        {/* Applications / Filters */} <ApplicationTabs applications={applicationsList} searchValue={searchValue} onSearchChange={handleSearchChange} activeTab={activeTab} setActiveTab={setActiveTab} isLoading={isLoading} error={error} />
         <HireshalaServices />
       </div>
     </main>

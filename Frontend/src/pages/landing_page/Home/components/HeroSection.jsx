@@ -1,13 +1,13 @@
 import { ArrowRight } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
 import { googleLoginHandler } from "../../../../services/candidate/candidate-auth/candidate-authentication";
 import { safeSetItem } from "../../../../utils/helper/storageHelper";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import { handleCandidateLoginRedirect } from "../../../../utils/helper/candidateLoginRedirect";
-import Building from "../../../../assets/images/building.svg";
-import People from "../../../../assets/images/people.svg";
+import Building from "../../../../assets/webp/building.webp";
+import People from "../../../../assets/webp/people.webp";
 import ShieldIcon from "../../../../assets/webp/hero1.webp";
 import RocketIcon from "../../../../assets/webp/her2.webp";
 import GroupPeopleIcon from "../../../../assets/webp/hero3.webp";

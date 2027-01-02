@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { User, Briefcase, Building2, ArrowRight } from "lucide-react";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
+import { getInternshipPricingView } from "../../../../utils/internshipPricing";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 import { getCareerDashboardData } from "../../../../services/candidate/careerGuidanceApi";
 import apiClient from "../../../../utils/api";
@@ -187,10 +188,11 @@ export default function HireshalaServices() {
     message: "",
   });
 
-  const internshipPrice =
-    internshipProgram?.price != null
-      ? `₹${Number(internshipProgram.price).toLocaleString("en-IN")} Program Service Charge`
-      : "₹10,000 Program Service Charge";
+  const { formattedPrice: internshipEffectivePrice } = getInternshipPricingView(
+    internshipProgram,
+    "₹10,000"
+  );
+  const internshipPrice = `${internshipEffectivePrice} Program Service Charge`;
 
   const launchpadPrice =
     corporateLaunchpad?.price != null

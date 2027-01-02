@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
-import careerGuidanceImg from "../../../../assets/icons/carrer-guidance.svg";
+import careerGuidanceImg from "../../../../assets/webp/career-guidance.webp";
 
 const slides = [
   {
@@ -50,16 +50,19 @@ const MentorshipSpotlight = () => {
   const [slideWidth, setSlideWidth] = useState(0);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    const el = containerRef.current;
+    if (!el) return undefined;
 
     const updateWidth = () => {
+      if (!containerRef.current) return;
       setSlideWidth(containerRef.current.offsetWidth);
     };
 
     updateWidth();
 
+    if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(updateWidth);
-    observer.observe(containerRef.current);
+    observer.observe(el);
 
     return () => observer.disconnect();
   }, []);
@@ -75,18 +78,25 @@ const MentorshipSpotlight = () => {
   useEffect(() => {
     if (currentSlide !== slides.length) return;
 
+    let raf1 = null;
+    let raf2 = null;
+
     const timer = setTimeout(() => {
       setIsTransitioning(false);
       setCurrentSlide(0);
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
           setIsTransitioning(true);
         });
       });
     }, 1000);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (raf1 !== null) cancelAnimationFrame(raf1);
+      if (raf2 !== null) cancelAnimationFrame(raf2);
+    };
   }, [currentSlide]);
 
   return (
@@ -195,8 +205,7 @@ const MentorshipSpotlight = () => {
                       lg:h-[215px]
 
                       xl:h-[240px]
-                    "
-                  />
+                    " loading="lazy" decoding="async" />
                 </div>
               )}
 

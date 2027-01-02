@@ -11,6 +11,9 @@ const LAUNCHPAD_COLUMNS = [
   { key: "email", label: "Email" },
   { key: "phone", label: "Phone" },
   { key: "jobRole", label: "Job Role" },
+  { key: "candidateType", label: "Candidate Type" },
+  { key: "qualification", label: "Qualification / Course" },
+  { key: "joiningAvailability", label: "Joining Availability" },
   { key: "registrationDate", label: "Registration Date" },
   { key: "approvedDate", label: "Approved Date" },
   { label: "Time Cycle" },
@@ -18,6 +21,7 @@ const LAUNCHPAD_COLUMNS = [
   { label: "Last Payment & Date" },
   { label: "Last Payment Transaction ID" },
   { key: "latestPaymentMode", label: "Payment Mode" },
+  { key: "couponCode", label: "Coupon & Discount" },
   { key: "paymentCompleteDate", label: "Payment Complete Date" },
   { key: "currentStatus", label: "Current Status" },
 ];
@@ -32,36 +36,52 @@ import {
  */
 export const StatusBadge = memo(function StatusBadge({ status }) {
   switch (status) {
+    case "Rejected / Refund Pending":
     case "Rejected":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FEF2F2] text-[#DC2626] whitespace-nowrap">
-          Rejected
+          {status === "Rejected" ? "Rejected / Refund Pending" : status}
         </span>
       );
+    case "Refunded":
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F3E8FF] text-[#7E22CE] whitespace-nowrap">
+          Refunded
+        </span>
+      );
+    case "Registration Completed":
     case "Not Approved":
     case "Approved":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EEF2FF] text-[#4F46E5] whitespace-nowrap">
-          Not Approved
+          Registration Completed
         </span>
       );
+    case "Approved / Payment Pending":
     case "Approved/Payment Due":
     case "Payment Due":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FFF7ED] text-[#EA580C] whitespace-nowrap">
-          Approved/Payment Due
+          Approved / Payment Pending
         </span>
       );
+    case "Payment Completed / Onboarding Pending":
     case "Payment Completed":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669] whitespace-nowrap">
-          Payment Completed
+          Payment Completed / Onboarding Pending
         </span>
       );
     case "Onboarded":
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EFF6FF] text-[#1D4ED8] whitespace-nowrap">
           Onboarded
+        </span>
+      );
+    case "Closed":
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">
+          Closed
         </span>
       );
     default:
@@ -83,8 +103,8 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
   const [showPaymentInfo, setShowPaymentInfo] = useState(false);
 
   const timeCycleDisplay = useMemo(
-    () => computeTimeCycleDisplay(student.approvedDate, student.currentStatus),
-    [student.approvedDate, student.currentStatus]
+    () => computeTimeCycleDisplay(student, student.currentStatus),
+    [student]
   );
 
   const totalFee = student.totalFee ?? student.fee ?? 120000;
@@ -134,6 +154,23 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
       {/* Job Role */}
       <td className="px-3 py-3 text-slate-700 whitespace-nowrap font-normal">
         {student.jobRole}
+      </td>
+
+      {/* Candidate Type */}
+      <td className="px-3 py-3 text-slate-600 whitespace-nowrap font-normal">
+        {student.candidateType || "—"}
+      </td>
+
+      {/* Qualification / Course */}
+      <td className="px-3 py-3 text-slate-600 whitespace-nowrap font-normal">
+        {student.qualification && student.qualification !== "—"
+          ? student.qualification
+          : student.branchQualification || "—"}
+      </td>
+
+      {/* Joining Availability */}
+      <td className="px-3 py-3 text-slate-600 whitespace-nowrap font-normal">
+        {student.joiningAvailability || "—"}
       </td>
 
       {/* Registration Date */}
@@ -248,6 +285,26 @@ export const LaunchpadTableRow = memo(function LaunchpadTableRow({
         </span>
       </td>
 
+      {/* Coupon & Discount */}
+      <td className="px-3 py-3 whitespace-nowrap">
+        {student.couponCode || student.discountAmount > 0 ? (
+          <div className="leading-tight whitespace-nowrap">
+            {student.couponCode && (
+              <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-[#1D4ED8] font-mono text-[11px] font-semibold">
+                {student.couponCode}
+              </span>
+            )}
+            {student.discountAmount > 0 && (
+              <span className="block text-[10.5px] font-semibold text-[#059669] mt-0.5">
+                {formatINR(student.discountAmount)} off
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-slate-400 font-medium">—</span>
+        )}
+      </td>
+
       {/* Payment Complete Date */}
       <td className="px-3 py-3 whitespace-nowrap">
         {student.paymentCompleteDate && student.paymentCompleteDate !== "—" ? (
@@ -294,7 +351,7 @@ export default memo(function LaunchpadEnrollmentTable({
     <div className="w-full flex flex-col">
       {/* Responsive Table Scroll Container */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[1640px]">
+        <table className="w-full text-left border-collapse min-w-[1920px]">
           <thead>
             <tr className="bg-[#FAFBFD] border-b border-slate-200/70 text-[11px] font-semibold text-slate-500 select-none">
               <th className="px-3 py-3 text-center w-12">S.No</th>

@@ -2,7 +2,13 @@ import { useState } from "react";
 import { ArrowRight, X } from "lucide-react";
 import ConsultationForm from "./ConsultationForm";
 
-const CareerSupportEnrollBanner = ({ selectedPlan, onEnrollSuccess, onPriceChanged }) => {
+const CareerSupportEnrollBanner = ({
+  plans,
+  selectedPlan,
+  onSelectPlan,
+  onEnrollSuccess,
+  onPriceChanged,
+}) => {
   const [showModal, setShowModal] = useState(false);
 
   const bannerText =
@@ -56,19 +62,23 @@ const CareerSupportEnrollBanner = ({ selectedPlan, onEnrollSuccess, onPriceChang
 
       {/* ================= ENROLLMENT MODAL ================= */}
       {showModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto px-4 py-6">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto px-4 py-6"
+        >
           <button
             type="button"
             aria-label="Dismiss modal"
             onClick={() => setShowModal(false)}
             className="fixed inset-0 bg-black/60 cursor-default border-0"
           />
-          <div className="relative z-10 w-full max-w-[700px] rounded-[24px] bg-white p-2 shadow-2xl transition-all">
+          <div className="relative z-10 w-full max-w-[760px] max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-[20px] bg-white shadow-2xl transition-all min-w-0 break-words [overflow-wrap:anywhere]">
             {/* Close Button */}
             <button
               type="button"
               onClick={() => setShowModal(false)}
-              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F5FF] text-[#526078] transition hover:bg-[#E2E9FF] hover:text-[#172033]"
+              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F5FF] text-[#526078] transition hover:bg-[#E2E9FF] hover:text-[#172033] cursor-pointer"
               aria-label="Close modal"
             >
               <X size={20} />
@@ -76,7 +86,9 @@ const CareerSupportEnrollBanner = ({ selectedPlan, onEnrollSuccess, onPriceChang
 
             {/* Consultation Form inside modal */}
             <ConsultationForm
+              plans={plans}
               selectedPlan={selectedPlan}
+              onSelectPlan={onSelectPlan}
               onSuccess={onEnrollSuccess}
               onPriceChanged={onPriceChanged}
             />

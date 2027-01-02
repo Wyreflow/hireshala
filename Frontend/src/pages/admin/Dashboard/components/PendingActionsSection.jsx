@@ -14,7 +14,7 @@ function PendingActionsContent({ data, onNavigate }) {
     <section id="sec-pending-actions" className="space-y-4 min-w-0">
       <div>
         <h2 className="text-base sm:text-lg font-bold text-slate-900">
-          08. Pending Actions &amp; Admin Alerts
+          09. Pending Actions &amp; Admin Alerts
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           Priority operational items requiring verification, payment approval, session scheduling, or assignment

@@ -6,14 +6,15 @@ import {
   ChevronRight,
   ArrowLeft,
   Download,
-  AlertCircle,
 } from 'lucide-react';
 import StatusConfirmationModal from './StatusConfirmationModal';
 import EditRecruiterProfileModal from './modals/EditRecruiterProfileModal';
 import EditCompanyDetailsModal from './modals/EditCompanyDetailsModal';
 import CustomCreditPlanModal from './modals/CustomCreditPlanModal';
 import { updateAdminRecruiterPlan } from '../../../../services/admin/admin-recruiter-plans';
+import { announceProgramPricingChange } from '../../../../hooks/useProgramPricing';
 import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
+import { getRecruiterVerificationChecklist } from '../utils/recruiterMapper';
 
 const NOT_PROVIDED = 'Not provided';
 const NOT_LOADED = '—';
@@ -106,8 +107,11 @@ export default function RecruiterAccountDetails({
   onUpdateStatus,
   onAccessAction,
   onUpdateRecruiter,
+  onUpdateProfile,
+  onUpdateCompany,
   onUpdatePlan,
   onDelete,
+  breadcrumbLabel = 'Recruiter Account Status',
 }) {
   const [localConfirmation, setLocalConfirmation] = useState({
     isOpen: false,
@@ -144,7 +148,6 @@ export default function RecruiterAccountDetails({
     linkedinCompanyPage: '',
     instagramProfile: '',
     registrationNumber: '',
-    cinNumber: '',
     yearFounded: '',
     companySize: '',
     headquarters: '',
@@ -221,15 +224,6 @@ export default function RecruiterAccountDetails({
     return exp.getTime() < nowTimestamp;
   }, [customPlan.hasCustom, customPlan.expiryDate, persistedPlan?.customStatusText, nowTimestamp]);
 
-  // Calculate days left for Custom Plan
-  const customDaysLeft = useMemo(() => {
-    if (!customPlan.hasCustom || !customPlan.expiryDate) return null;
-    const exp = parseEndOfDayUtc(customPlan.expiryDate);
-    if (!exp) return null;
-    const diff = exp.getTime() - nowTimestamp;
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
-  }, [customPlan.hasCustom, customPlan.expiryDate, nowTimestamp]);
-
   const activePlan = useMemo(() => {
     const backendType = persistedPlan?.planType;
     if (backendType === 'Custom') {
@@ -259,8 +253,31 @@ export default function RecruiterAccountDetails({
     setIsEditProfileOpen(true);
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
+    const trimmedDesignation = String(profileForm.designation || '').trim();
+    const trimmedEmployeeId = String(profileForm.employeeId || '').trim();
+    const initialDesignation = String(recruiter?.designation || '').trim();
+    if (onUpdateProfile && recruiter?.id) {
+      const payload = {
+        firstName: profileForm.firstName,
+        lastName: profileForm.lastName,
+        personalEmail: profileForm.workEmail,
+        contactNumber: profileForm.phone,
+        whatsappNumber: profileForm.whatsapp,
+        ...(trimmedDesignation || initialDesignation
+          ? { designation: trimmedDesignation }
+          : {}),
+        employeeId: trimmedEmployeeId,
+        workLocation: profileForm.location,
+        linkedinUrl: profileForm.linkedinUrl,
+      };
+      const result = await onUpdateProfile(recruiter.id, payload);
+      if (!result?.success) return;
+      setIsEditProfileOpen(false);
+      return;
+    }
+
     const updated = {
       ...recruiter,
       firstName: profileForm.firstName,
@@ -269,8 +286,8 @@ export default function RecruiterAccountDetails({
       email: profileForm.workEmail,
       mobile: profileForm.phone,
       whatsappNo: profileForm.whatsapp,
-      designation: profileForm.designation,
-      employeeId: profileForm.employeeId,
+      designation: trimmedDesignation,
+      employeeId: trimmedEmployeeId,
       location: profileForm.location,
       linkedinUrl: profileForm.linkedinUrl,
     };
@@ -288,8 +305,7 @@ export default function RecruiterAccountDetails({
       websiteUrl: recruiter?.website || '',
       linkedinCompanyPage: recruiter?.linkedinCompanyPage || '',
       instagramProfile: recruiter?.instagramProfile || '',
-      registrationNumber: recruiter?.registrationNumber || '',
-      cinNumber: recruiter?.cinNumber || '',
+      registrationNumber: recruiter?.registrationNumber || recruiter?.cinNumber || '',
       yearFounded: recruiter?.yearFounded || '',
       companySize: recruiter?.companySize || '',
       headquarters: recruiter?.headquarters || formatLocation(recruiter?.location),
@@ -298,8 +314,29 @@ export default function RecruiterAccountDetails({
     setIsEditCompanyOpen(true);
   };
 
-  const handleSaveCompany = (e) => {
+  const handleSaveCompany = async (e) => {
     e.preventDefault();
+    if (onUpdateCompany && recruiter?.id) {
+      const payload = {
+        organizationName: companyForm.company,
+        officialEmail: companyForm.officialEmail,
+        contactNumber: companyForm.contactNumber,
+        whatsappNumber: companyForm.whatsappNumber,
+        website: companyForm.websiteUrl,
+        linkedin: companyForm.linkedinCompanyPage,
+        instagram: companyForm.instagramProfile,
+        registrationNumber: companyForm.registrationNumber,
+        yearFounded: companyForm.yearFounded,
+        companySize: companyForm.companySize,
+        headquartersLocation: companyForm.headquarters,
+        fullAddress: companyForm.fullCompanyAddress,
+      };
+      const result = await onUpdateCompany(recruiter.id, payload);
+      if (!result?.success) return;
+      setIsEditCompanyOpen(false);
+      return;
+    }
+
     const updated = {
       ...recruiter,
       company: companyForm.company,
@@ -310,7 +347,6 @@ export default function RecruiterAccountDetails({
       linkedinCompanyPage: companyForm.linkedinCompanyPage,
       instagramProfile: companyForm.instagramProfile,
       registrationNumber: companyForm.registrationNumber,
-      cinNumber: companyForm.cinNumber,
       yearFounded: companyForm.yearFounded,
       companySize: companyForm.companySize,
       headquarters: companyForm.headquarters,
@@ -345,12 +381,12 @@ export default function RecruiterAccountDetails({
           res?.message ||
           'Failed to update recruiter plan';
         setPlanError(message);
-        toast.error(message);
         return { success: false, message };
       }
 
       const savedPlan = res.data?.data || res.data;
       setPlanOverride({ recruiterId: recruiter.id, plan: savedPlan });
+      announceProgramPricingChange();
       toast.success(
         savedPlan?.planType === 'Custom'
           ? 'Custom Credit Plan saved'
@@ -360,35 +396,6 @@ export default function RecruiterAccountDetails({
     } finally {
       setIsSavingPlan(false);
     }
-  };
-
-  const handleOpenEditCustomModal = () => {
-    setPlanError('');
-    setCustomPlanForm({
-      monthlyJobLimit:
-        customPlan.hasCustom && customPlan.monthlyJobLimit ? customPlan.monthlyJobLimit : '12',
-      applicationsPerJob:
-        customPlan.hasCustom && customPlan.applicationsPerJob
-          ? customPlan.applicationsPerJob
-          : '100',
-      visibilityDays:
-        customPlan.hasCustom && customPlan.visibilityDays
-          ? customPlan.visibilityDays
-          : String(freeDefaults.visibilityDays),
-      planPrice:
-        customPlan.hasCustom &&
-        customPlan.planPrice !== '' &&
-        customPlan.planPrice !== null &&
-        customPlan.planPrice !== undefined
-          ? String(customPlan.planPrice)
-          : '2999',
-      startDate: customPlan.hasCustom && customPlan.startDate ? customPlan.startDate : getTodayIso(),
-      expiryDate:
-        customPlan.hasCustom && customPlan.expiryDate
-          ? customPlan.expiryDate
-          : getDefaultExpiryIso(),
-    });
-    setIsEditCustomModalOpen(true);
   };
 
   const handleSaveCustomPlan = async (e) => {
@@ -441,43 +448,6 @@ export default function RecruiterAccountDetails({
     if (result?.success) {
       setIsEditCustomModalOpen(false);
     }
-  };
-
-  const handleResetToFree = async () => {
-    await savePlan({
-      planType: 'Default',
-      autoDowngrade,
-    });
-  };
-
-  const handleToggleAutoDowngrade = async (nextValue) => {
-    const backendPlanType = persistedPlan?.planType || 'Default';
-    if (backendPlanType === 'Custom' && customPlan.startDate && customPlan.expiryDate) {
-      await savePlan({
-        planType: 'Custom',
-        customFreeLimit: Number(customPlan.monthlyJobLimit || 10),
-        customAppLimitType: customPlan.appLimitType || 'Number',
-        ...(customPlan.appLimitType !== 'Unlimited'
-          ? { customAppLimitNumber: Number(customPlan.applicationsPerJob || 100) }
-          : {}),
-        ...(customPlan.visibilityDays
-          ? { customVisibilityDays: Number(customPlan.visibilityDays) }
-          : {}),
-        ...(customPlan.planPrice !== '' && customPlan.planPrice != null
-          ? { customPlanPrice: Number(customPlan.planPrice) }
-          : {}),
-        customValidFrom: customPlan.startDate,
-        customValidTo: customPlan.expiryDate,
-        customStatus: persistedPlan?.customStatus || 'Active',
-        autoDowngrade: nextValue,
-      });
-      return;
-    }
-
-    await savePlan({
-      planType: backendPlanType === 'Custom' ? 'Default' : backendPlanType,
-      autoDowngrade: nextValue,
-    });
   };
 
   if (!recruiter) return null;
@@ -549,11 +519,11 @@ export default function RecruiterAccountDetails({
     document.body.removeChild(link);
   };
 
-  // Profile Verification steps reflect what the recruiter really submitted
-  const recruiterInfoDone = Boolean(recruiter.name && (recruiter.mobile || recruiter.email));
-  const companyInfoDone = Boolean(
-    recruiter.company && (recruiter.officialEmail || recruiter.website || recruiter.fullAddress)
-  );
+  const {
+    recruiterInfoDone,
+    companyInfoDone,
+    canApprove,
+  } = getRecruiterVerificationChecklist(recruiter);
 
   // Avatar Initials
   const getInitials = (name) => {
@@ -573,7 +543,7 @@ export default function RecruiterAccountDetails({
           onClick={onBack}
           className="hover:text-blue-600 transition-colors font-normal text-slate-500 cursor-pointer"
         >
-          Recruiter Account Status
+          {breadcrumbLabel}
         </button>
         <ChevronRight size={13} className="text-slate-300" />
       </div>
@@ -608,16 +578,19 @@ export default function RecruiterAccountDetails({
           {!isVerified && (
             <button
               type="button"
-              onClick={() =>
+              disabled={!canApprove}
+              title={!canApprove ? 'Complete both recruiter and company details before approving' : undefined}
+              onClick={() => {
+                if (!canApprove) return;
                 triggerConfirmation(
                   isRejected ? 'reapprove' : 'approve',
                   () => {
                     onUpdateStatus?.(recruiter.id, 'Verified', 'Not blocked');
                   },
                   'Verified'
-                )
-              }
-              className="inline-flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-medium px-4 py-1.5 rounded-full transition-all cursor-pointer shadow-none"
+                );
+              }}
+              className="inline-flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-medium px-4 py-1.5 rounded-full transition-all cursor-pointer shadow-none disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200"
             >
               <Check size={13} strokeWidth={2.2} />
               {isRejected ? 'Re-Approve' : 'Approve & Verify'}
@@ -927,7 +900,30 @@ export default function RecruiterAccountDetails({
             <div className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-xs pt-2 border-t border-slate-100">
               <div>
                 <p className="text-slate-400 text-[11px] font-normal">Company Name</p>
-                <p className="font-medium text-slate-700 mt-0.5">{show(recruiter.company)}</p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <p className="font-medium text-slate-700">{show(recruiter.company)}</p>
+                  {recruiter.company && typeof recruiter.isCompanyListed === 'boolean' && (
+                    <span
+                      title={
+                        recruiter.isCompanyListed
+                          ? 'Listed in Partner Companies'
+                          : 'Not listed in Partner Companies'
+                      }
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                        recruiter.isCompanyListed
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                          : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          recruiter.isCompanyListed ? 'bg-emerald-500' : 'bg-amber-500'
+                        }`}
+                      />
+                      {recruiter.isCompanyListed ? 'Listed' : 'Not Listed'}
+                    </span>
+                  )}
+                </div>
               </div>
               <div>
                 <p className="text-slate-400 text-[11px] font-normal">Official Email</p>
@@ -964,15 +960,9 @@ export default function RecruiterAccountDetails({
                 <p className="font-medium text-slate-700 mt-0.5">{show(recruiter.instagramProfile)}</p>
               </div>
               <div>
-                <p className="text-slate-400 text-[11px] font-normal">Registration Number</p>
+                <p className="text-slate-400 text-[11px] font-normal">CIN/REGISTRATION NUMBER</p>
                 <p className="font-medium text-slate-700 mt-0.5">
-                  {show(recruiter.registrationNumber)}
-                </p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-[11px] font-normal">CIN Number</p>
-                <p className="font-medium text-slate-700 mt-0.5">
-                  {show(recruiter.cinNumber)}
+                  {show(recruiter.registrationNumber || recruiter.cinNumber)}
                 </p>
               </div>
               <div>
@@ -1002,11 +992,11 @@ export default function RecruiterAccountDetails({
             </div>
           </div>
 
-          {/* 3. Hired Candidates Table Card */}
+          {/* 3. Selected Candidates Table Card */}
           <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-sm font-semibold text-slate-800">Hired Candidates</h3>
+                <h3 className="text-sm font-semibold text-slate-800">Selected Candidates</h3>
                 <p className="text-[11px] text-slate-400 mt-0.5 font-normal">Candidate selection and joining tracker</p>
               </div>
 
@@ -1171,16 +1161,19 @@ export default function RecruiterAccountDetails({
               {!isVerified && (
                 <button
                   type="button"
-                  onClick={() =>
+                  disabled={!canApprove}
+                  title={!canApprove ? 'Complete both recruiter and company details before approving' : undefined}
+                  onClick={() => {
+                    if (!canApprove) return;
                     triggerConfirmation(
                       isRejected ? 'reapprove' : 'approve',
                       () => {
                         onUpdateStatus?.(recruiter.id, 'Verified', 'Not blocked');
                       },
                       'Verified'
-                    )
-                  }
-                  className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#0066FF] hover:bg-blue-600 rounded-lg transition-colors cursor-pointer"
+                    );
+                  }}
+                  className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#0066FF] hover:bg-blue-600 rounded-lg transition-colors cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200"
                 >
                   {isRejected ? 'Re-Approve' : 'Approve'}
                 </button>
@@ -1220,310 +1213,133 @@ export default function RecruiterAccountDetails({
                 Mark Pending
               </button>
             </div>
+            {!isVerified && !canApprove && (
+              <p className="mt-2.5 text-[11px] text-amber-700">
+                Complete both Recruiter Information and Company Information before approving.
+              </p>
+            )}
           </div>
 
-          {/* 5. Plan & Posting Limits Card (Active Blue Border & Expiry Auto-Downgrade) */}
+          {/* 5. Active Plan Limits Card (Dynamic Free / Custom / Disabled) */}
           <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-800">Plan & Posting Limits</h3>
-                <p className="text-[11px] text-slate-400 mt-0.5 font-normal">
-                  Monthly usage, applications per job and validity
-                </p>
-              </div>
-              <span className="px-2.5 py-0.5 text-[10px] font-medium bg-blue-50 text-blue-600 border border-blue-200 rounded-full">
+            <div className="flex items-center justify-between mb-2">
+              <h5 className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+                {activePlan === 'custom'
+                  ? 'Custom Plan Limits'
+                  : activePlan === 'disabled'
+                    ? 'Free Jobs Disabled'
+                    : 'Default Free Plan Limits'}
+              </h5>
+              <span
+                className={`px-2 py-0.5 text-[10px] font-medium rounded-full border ${
+                  activePlan === 'custom'
+                    ? 'bg-blue-50 text-blue-600 border-blue-200'
+                    : activePlan === 'disabled'
+                      ? 'bg-rose-50 text-rose-600 border-rose-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}
+              >
                 {activePlan === 'custom'
                   ? 'Custom Plan'
                   : activePlan === 'disabled'
-                    ? 'Free Jobs Disabled'
+                    ? 'Disabled'
                     : 'Free Plan'}
               </span>
             </div>
 
-            {!isEditCustomModalOpen && planError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-center gap-2 p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700"
-              >
-                <AlertCircle size={14} className="text-rose-600 shrink-0" />
-                <span className="font-normal text-[11px] leading-tight">{planError}</span>
-              </div>
-            )}
-
-            {/* Alert if custom plan expired and auto-downgraded */}
-            {isCustomExpired && (
-              <div className="mt-3 flex items-center gap-2 p-2.5 bg-amber-50/70 border border-amber-200/70 rounded-lg text-xs text-amber-800">
-                <AlertCircle size={14} className="text-amber-600 shrink-0" />
-                <span className="font-normal text-[11px] leading-tight">
-                  Custom Credit Plan expired on <span className="font-medium">{customPlan.expiryDate}</span>.
-                  {autoDowngrade ? ' Automatically switched to Free Plan.' : ''}
-                </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
-              {/* Free Plan Box */}
-              <div
-                className={`rounded-xl p-3.5 transition-all flex flex-col justify-between ${
-                  activePlan === 'free'
-                    ? 'border-2 border-[#0066FF] bg-blue-50/15 shadow-xs'
-                    : 'border border-slate-200/80 bg-white'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="text-xs font-semibold text-slate-800">Free Plan</h4>
-                      <span className="px-1.5 py-0.5 text-[10px] font-normal bg-slate-100 text-slate-500 rounded">
-                        Default
-                      </span>
-                    </div>
-                    {activePlan === 'free' && (
-                      <span className="px-1.5 py-0.2 text-[9px] font-medium bg-[#0066FF] text-white rounded-full">
-                        Active
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-2">
-                    <span className="text-2xl font-bold text-slate-800 tracking-tight">
-                      ₹{Number(freeDefaults.planPrice || 0).toLocaleString('en-IN')}
-                    </span>
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-normal">Standard monthly access</p>
-                  </div>
-
-                  <div className="space-y-1.5 mt-3 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Posts / month</span>
-                      <span className="font-medium text-slate-700">{freeDefaults.monthlyLimit}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Applications / post</span>
-                      <span className="font-medium text-slate-700">{freeDefaults.appsPerJob}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Visibility</span>
-                      <span className="font-medium text-slate-700">{freeDefaults.visibilityDays} days</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3.5 pt-2.5 border-t border-slate-100">
-                    <p className="text-[9px] font-medium text-slate-400 uppercase tracking-wider">
-                      THIS MONTH USAGE
-                    </p>
-                    <div className="flex justify-between items-center text-[11px] mt-1 font-medium text-slate-700">
-                      <span>
-                        {freeDefaults.usedThisMonth === null
-                          ? '—'
-                          : `${freeDefaults.usedThisMonth}/${freeDefaults.monthlyLimit} posts used`}
-                      </span>
-                      <span className="text-slate-400 font-normal">
-                        {freeDefaults.usedThisMonth === null
-                          ? '—'
-                          : `${Math.max(0, freeDefaults.monthlyLimit - freeDefaults.usedThisMonth)} left`}
-                      </span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1.5">
-                      <div
-                        className="bg-[#0066FF] h-full rounded-full transition-all"
-                        style={{
-                          width: `${
-                            freeDefaults.usedThisMonth !== null && freeDefaults.monthlyLimit > 0
-                              ? Math.min(
-                                  100,
-                                  Math.round(
-                                    (freeDefaults.usedThisMonth / freeDefaults.monthlyLimit) * 100
-                                  )
-                                )
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </div>
+            {activePlan === 'custom' ? (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Monthly job post limit</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.monthlyJobLimit ? `${customPlan.monthlyJobLimit} posts` : '—'}
+                  </span>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleResetToFree}
-                  disabled={activePlan === 'free' || isSavingPlan}
-                  className={`mt-3.5 w-full py-1.5 text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-60 ${
-                    activePlan === 'free'
-                      ? 'bg-blue-50 text-[#0066FF] border border-blue-200 font-medium cursor-default'
-                      : 'text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 font-normal'
-                  }`}
-                >
-                  {activePlan === 'free'
-                    ? 'Currently Active'
-                    : isSavingPlan
-                      ? 'Updating...'
-                      : 'Use Free Plan'}
-                </button>
-              </div>
-
-              {/* Custom Credit Plan Box */}
-              <div
-                className={`rounded-xl p-3.5 transition-all flex flex-col justify-between ${
-                  activePlan === 'custom'
-                    ? 'border-2 border-[#0066FF] bg-blue-50/15 shadow-xs'
-                    : 'border border-slate-200/80 bg-white'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="text-xs font-semibold text-slate-800">Custom Credit Plan</h4>
-                      <span className="px-1.5 py-0.5 text-[10px] font-normal bg-blue-50 text-blue-600 rounded">
-                        Custom
-                      </span>
-                    </div>
-                    {activePlan === 'custom' ? (
-                      <span className="px-1.5 py-0.2 text-[9px] font-medium bg-[#0066FF] text-white rounded-full">
-                        Active
-                      </span>
-                    ) : isCustomExpired ? (
-                      <span className="px-1.5 py-0.2 text-[9px] font-medium bg-rose-50 text-rose-600 border border-rose-200 rounded-full">
-                        Expired
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="mt-2">
-                    <span className="text-2xl font-bold text-slate-800 tracking-tight">
-                      {customPlan.hasCustom
-                        ? customPlan.planPrice !== '' &&
-                          customPlan.planPrice !== null &&
-                          customPlan.planPrice !== undefined
-                          ? `₹${Number(customPlan.planPrice).toLocaleString('en-IN')}`
-                          : 'Custom'
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Applications per post</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.appLimitType === 'Unlimited'
+                      ? 'Unlimited'
+                      : customPlan.applicationsPerJob
+                        ? `${customPlan.applicationsPerJob} applications`
                         : '—'}
-                    </span>
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-normal">
-                      {customPlan.hasCustom && customDaysLeft !== null
-                        ? customDaysLeft > 0
-                          ? `${customDaysLeft} days left`
-                          : 'Plan expired'
-                        : 'Custom account limits'}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5 mt-3 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Monthly job limit</span>
-                      <span className="font-medium text-slate-700">
-                        {customPlan.hasCustom && customPlan.monthlyJobLimit
-                          ? `${customPlan.monthlyJobLimit}`
-                          : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Applications / job</span>
-                      <span className="font-medium text-slate-700">
-                        {customPlan.hasCustom
-                          ? customPlan.appLimitType === 'Unlimited'
-                            ? 'Unlimited'
-                            : customPlan.applicationsPerJob || '—'
-                          : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Visibility</span>
-                      <span className="font-medium text-slate-700">
-                        {customPlan.hasCustom && customPlan.visibilityDays
-                          ? `${customPlan.visibilityDays} days`
-                          : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 text-[11px] font-normal">Expiry date</span>
-                      <span
-                        className={`font-medium ${
-                          isCustomExpired ? 'text-rose-600' : 'text-slate-700'
-                        }`}
-                      >
-                        {customPlan.hasCustom && customPlan.expiryDate ? customPlan.expiryDate : '—'}
-                      </span>
-                    </div>
-                  </div>
+                  </span>
                 </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Website visibility</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.visibilityDays ? `${customPlan.visibilityDays} days` : '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Plan cost</span>
+                  <span className="font-medium text-slate-700">
+                    {customPlan.planPrice !== '' &&
+                    customPlan.planPrice !== null &&
+                    customPlan.planPrice !== undefined
+                      ? `₹${Number(customPlan.planPrice).toLocaleString('en-IN')}`
+                      : 'Custom'}
+                  </span>
+                </div>
+                {customPlan.expiryDate && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400 font-normal">Expiry date</span>
+                    <span
+                      className={`font-medium ${
+                        isCustomExpired ? 'text-rose-600' : 'text-slate-700'
+                      }`}
+                    >
+                      {typeof customPlan.expiryDate === 'string' &&
+                      /^\d{4}-\d{2}-\d{2}T/.test(customPlan.expiryDate)
+                        ? customPlan.expiryDate.slice(0, 10)
+                        : customPlan.expiryDate}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : activePlan === 'disabled' ? (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Monthly job post limit</span>
+                  <span className="font-medium text-rose-600">0 posts (Disabled)</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Applications per post</span>
+                  <span className="font-medium text-slate-700">—</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Website visibility</span>
+                  <span className="font-medium text-slate-700">—</span>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Monthly job post limit</span>
+                  <span className="font-medium text-slate-700">{freeDefaults.monthlyLimit} posts</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Applications per post</span>
+                  <span className="font-medium text-slate-700">{freeDefaults.appsPerJob} applications</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Website visibility</span>
+                  <span className="font-medium text-slate-700">{freeDefaults.visibilityDays} days</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-400 font-normal">Plan cost</span>
+                  <span className="font-medium text-slate-700">
+                    ₹{Number(freeDefaults.planPrice || 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            )}
 
-                <button
-                  type="button"
-                  onClick={handleOpenEditCustomModal}
-                  disabled={isSavingPlan}
-                  className="mt-3.5 w-full py-1.5 text-xs font-medium text-white bg-[#0066FF] hover:bg-blue-600 rounded-lg transition-colors cursor-pointer shadow-none disabled:opacity-60"
-                >
-                  {isCustomExpired ? 'Renew / Edit Custom Plan' : 'Edit Custom Plan'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 6. Default Free Plan Limits Card */}
-          <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
-            <h5 className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-2">
-              Default Free Plan Limits
-            </h5>
-            <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Monthly job post limit</span>
-                <span className="font-medium text-slate-700">{freeDefaults.monthlyLimit} posts</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Applications per post</span>
-                <span className="font-medium text-slate-700">{freeDefaults.appsPerJob} applications</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Website visibility</span>
-                <span className="font-medium text-slate-700">{freeDefaults.visibilityDays} days</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-normal">Plan cost</span>
-                <span className="font-medium text-slate-700">
-                  ₹{Number(freeDefaults.planPrice || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-            </div>
             <p className="text-[11px] text-slate-400 mt-2.5 pt-2.5 border-t border-slate-100 font-normal">
-              Read-only defaults. Manage these limits centrally in Pricing Controls.
+              {activePlan === 'custom'
+                ? 'Active custom plan limits. Manage plans centrally in Recruiter Plan Management.'
+                : 'Read-only defaults. Manage these limits centrally in Pricing Controls.'}
             </p>
-          </div>
-
-          {/* 7. Expiry Settings Card */}
-          <div className="bg-white border border-slate-200/70 rounded-xl p-4 shadow-none">
-            <h5 className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mb-2">
-              Expiry Settings
-            </h5>
-            <div className="flex items-start gap-2.5 select-none">
-              <input
-                id="auto-downgrade-expiry"
-                type="checkbox"
-                checked={autoDowngrade}
-                disabled={isSavingPlan}
-                onChange={(e) => handleToggleAutoDowngrade(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-              />
-              <div>
-                <label
-                  htmlFor="auto-downgrade-expiry"
-                  className="block text-xs font-medium text-slate-700 cursor-pointer"
-                >
-                  Auto-downgrade after expiry
-                </label>
-                <span className="block text-[11px] text-slate-400 leading-normal mt-0.5 font-normal">
-                  Automatically return to the Free Plan when the custom plan expires.
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleResetToFree}
-              disabled={isSavingPlan || activePlan === 'free'}
-              className="mt-3.5 w-full py-1.5 text-xs font-normal text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              Reset Account to Free Plan
-            </button>
           </div>
 
           {/* 8. Account Details Card */}
@@ -1558,7 +1374,7 @@ export default function RecruiterAccountDetails({
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-400 text-[11px] font-normal">Last Login</span>
-                <span className="font-medium text-slate-700">{recruiter.lastLogin || '28 Oct 2026, 11:15'}</span>
+                <span className="font-medium text-slate-700">{recruiter.lastLogin || '—'}</span>
               </div>
             </div>
           </div>

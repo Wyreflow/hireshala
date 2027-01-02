@@ -5,6 +5,7 @@ import ApplicationsModal from '../components/ApplicationsModal';
 import ViewInternshipModal from '../components/ViewInternshipModal';
 import InternshipTable from '../components/InternshipTable';
 import { getAdminInternshipApplicants } from '../../../../services/admin/admin-internships';
+import * as candidateMgmt from '../../../../services/admin/candidate-management';
 import { tokenStorage } from '../../../../utils/helper/tokenStorage';
 
 vi.mock('../../../../services/admin/admin-internships', () => ({
@@ -210,6 +211,22 @@ describe('Internship ApplicationsModal (live data)', () => {
       expect(screen.getAllByText('asha@example.com').length).toBeGreaterThan(1)
     );
     expect(screen.queryByText('aditi@example.com')).not.toBeInTheDocument();
+  });
+
+  it('resolves nested candidate id instead of internship application id on View', async () => {
+    const spy = vi.spyOn(candidateMgmt, 'getStudentById').mockResolvedValueOnce({
+      success: true,
+      data: { data: { _id: 'cand-88', academics: { higherEducation: { collegeName: 'IIT Delhi' } } } },
+    });
+    getAdminInternshipApplicants.mockResolvedValue(
+      payload([applicant({ id: 'int-app-7', candidate: { _id: 'cand-88' } })], { total: 1 })
+    );
+
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: /view/i }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith('cand-88'));
+    expect((await screen.findAllByText('IIT Delhi')).length).toBeGreaterThan(0);
+    spy.mockRestore();
   });
 
   it('exports only the loaded applicants as CSV', async () => {

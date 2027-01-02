@@ -11,7 +11,41 @@ import {
   FileText,
 } from "lucide-react";
 import DateRangePickerPopover from "../../../../components/admin/common/DateRangePickerPopover";
+import { INDIAN_STATES as ALL_INDIAN_STATES } from "../../../../constants/indianStates";
 import { RECENT_LOGIN_ALL, RECENT_LOGIN_OPTIONS } from "../utils/studentAccountUtils";
+
+const TOTAL_EXPERIENCE_CATEGORY_OPTIONS = ["Student", "Fresher", "Experienced"];
+const TOTAL_EXPERIENCE_DURATION_OPTIONS = [
+  "0-1 yrs",
+  "1-2 yrs",
+  "1+ yrs",
+  "2-3 yrs",
+  "3+ yrs",
+  "3-5 yrs",
+  "5-10 yrs",
+  "10+ yrs",
+];
+const EXCLUDED_DYNAMIC_TOTAL_EXPERIENCE = new Set([
+  "n/a",
+  "student",
+  "fresher",
+  "experienced",
+  "college student",
+]);
+
+const canonicalizeDurationKey = (val) =>
+  String(val || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2012\u2013\u2014\u2015\u2212]/g, "-")
+    .replace(/\s*-\s*/g, "-")
+    .replace(/\s*\+\s*/g, "+")
+    .replace(/\s*(?:years?|yrs?)$/i, " yrs")
+    .replace(/\s+/g, " ");
+
+const CANONICAL_DURATION_OPTION_SET = new Set(
+  TOTAL_EXPERIENCE_DURATION_OPTIONS.map(canonicalizeDurationKey)
+);
 
 /**
  * Clean, modern FilterSelect Dropdown matching screenshot
@@ -113,6 +147,14 @@ export const FilterSelect = React.memo(function FilterSelect({
                   onChange("");
                   setIsOpen(false);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onChange("");
+                    setIsOpen(false);
+                  }
+                }}
                 className="w-4 h-4 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors"
                 title="Clear"
               >
@@ -200,45 +242,6 @@ export const FilterSelect = React.memo(function FilterSelect({
     </div>
   );
 });
-
-const ALL_INDIAN_STATES = [
-  "Andaman and Nicobar Islands",
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chandigarh",
-  "Chhattisgarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jammu and Kashmir",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Ladakh",
-  "Lakshadweep",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Puducherry",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-];
 
 const STANDARD_PASSING_YEARS = [
   "2030",
@@ -341,10 +344,25 @@ const UserManagementFilters = React.memo(function UserManagementFilters({
       degree: getMergedList(STANDARD_DEGREES, "degree"),
       internshipExp: ["Yes", "No"],
       fullTimeExp: ["Yes", "No"],
-      totalExp: getMergedList(
-        ["0-1 yrs", "1+ yrs", "1-2 yrs", "2-3 yrs", "3+ yrs"],
-        "totalExp"
-      ),
+      totalExp: (() => {
+        const extraSet = new Set();
+        data.forEach((row) => {
+          const trimmed = row?.totalExp ? String(row.totalExp).trim() : "";
+          if (
+            trimmed &&
+            !EXCLUDED_DYNAMIC_TOTAL_EXPERIENCE.has(trimmed.toLowerCase()) &&
+            !CANONICAL_DURATION_OPTION_SET.has(canonicalizeDurationKey(trimmed))
+          ) {
+            extraSet.add(trimmed);
+          }
+        });
+        const extraSorted = Array.from(extraSet).sort((a, b) => a.localeCompare(b));
+        return [
+          ...TOTAL_EXPERIENCE_CATEGORY_OPTIONS,
+          ...TOTAL_EXPERIENCE_DURATION_OPTIONS,
+          ...extraSorted,
+        ];
+      })(),
       opportunities: (() => {
         const set = new Set([
           "Internship",
@@ -512,9 +530,9 @@ const UserManagementFilters = React.memo(function UserManagementFilters({
 
         {/* Action Controls Group: Date + Filters Toggle + Reset + Export */}
         <div className="flex items-end gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
-          {/* Last Login Date Range Popover */}
+          {/* Account Created Date Range Popover */}
           <DateRangePickerPopover
-            label="Last Login Date"
+            label="Account Created Date"
             startDate={fromDate}
             endDate={toDate}
             onChange={({ startDate, endDate }) => {

@@ -1,13 +1,17 @@
-import { memo, useMemo, useState } from "react";
+import { Suspense, lazy, memo, useMemo } from "react";
 
-import CandidateViewModal from "../../../../components/admin/common/CandidateViewModal";
+import { useRouteModalId } from "../../../../components/admin/common/useRouteModalId";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import ViewButton from "../../../../components/admin/common/ViewButton";
 import {
+  formatAccountCreated,
   formatDegreeDisplay,
   resolveProfilePercentage,
 } from "../utils/studentAccountUtils";
-export { CandidateViewModal };
+
+const CandidateViewModal = lazy(() =>
+  import("../../../../components/admin/common/CandidateViewModal")
+);
 
 /**
  * Memoized User Table Row for peak rendering performance
@@ -88,6 +92,9 @@ export const UserTableRow = memo(function UserTableRow({
       <td className="px-3 py-2.5 text-center whitespace-nowrap font-normal text-slate-500">
         {user.passingYear}
       </td>
+      <td className="px-3 py-2.5 text-center whitespace-nowrap font-normal text-slate-500">
+        {user.currentAcademicYear || "N/A"}
+      </td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">{user.currentState}</td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">{user.currentCity}</td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">{user.birthplaceState}</td>
@@ -144,6 +151,9 @@ export const UserTableRow = memo(function UserTableRow({
       </td>
       <td className="px-3 py-2.5 whitespace-nowrap">
         {(() => {
+          if (resolveProfilePercentage(user) < 100) {
+            return <span className="font-normal text-slate-500">N/A</span>;
+          }
           // openToWork may be boolean true/false OR string "Yes"/"No"/"true"/"false"
           const raw = user.openToWork;
           const isOpen =
@@ -167,6 +177,9 @@ export const UserTableRow = memo(function UserTableRow({
             </span>
           );
         })()}
+      </td>
+      <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">
+        {formatAccountCreated(user.rawCreatedAt)}
       </td>
       <td className="px-3 py-2.5 whitespace-nowrap font-normal text-slate-500">
         {user.lastLogin || user.lastActive || "Never"}
@@ -242,6 +255,8 @@ const UserManagementTable = memo(function UserManagementTable({
   totalCount = 0,
   currentPage = 1,
   pageSize = 10,
+  createdAtOrder,
+  onCreatedAtSort,
   onPageChange,
   onPageSizeChange,
   isLoading = false,
@@ -250,7 +265,11 @@ const UserManagementTable = memo(function UserManagementTable({
   onDelete,
   onUpdateUser,
 }) {
-  const [selectedUserId, setSelectedUserId] = useState(null);
+  const {
+    routeId: selectedUserId,
+    openRouteId: openUserRouteId,
+    closeRouteId: closeUserRouteId,
+  } = useRouteModalId("student-accounts");
 
   // Always derive the live selectedUser from users so status updates stay in sync without effects
   const selectedUser = useMemo(() => {
@@ -282,6 +301,7 @@ const UserManagementTable = memo(function UserManagementTable({
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Mobile No</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Gender</th>
                 <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Passing Year</th>
+                <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Current Academic Year</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Current State</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Current City</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Birthplace State</th>
@@ -296,6 +316,14 @@ const UserManagementTable = memo(function UserManagementTable({
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Looking For Role</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Opportunities</th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Open to Work</th>
+                <th
+                  className="px-3 py-3 whitespace-nowrap border-b border-slate-200"
+                  aria-sort={createdAtOrder === "desc" ? "descending" : "ascending"}
+                >
+                  <button type="button" onClick={onCreatedAtSort}>
+                    Account Created <span aria-hidden="true">{createdAtOrder === "desc" ? "↓" : "↑"}</span>
+                  </button>
+                </th>
                 <th className="px-3 py-3 whitespace-nowrap border-b border-slate-200">Last Login</th>
                 <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Profile %</th>
                 <th className="px-3 py-3 text-center whitespace-nowrap border-b border-slate-200">Status</th>
@@ -305,7 +333,7 @@ const UserManagementTable = memo(function UserManagementTable({
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={25} className="py-12 text-center text-slate-400">
+                  <td colSpan={27} className="py-12 text-center text-slate-400">
                     <div className="inline-flex items-center gap-2 text-sm">
                       <div className="w-4 h-4 border-2 border-[#0A58D0] border-t-transparent rounded-full animate-spin" />
                       <span>Loading registered users...</span>
@@ -314,13 +342,13 @@ const UserManagementTable = memo(function UserManagementTable({
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={25} className="py-12 text-center text-rose-600 text-sm">
+                  <td colSpan={27} className="py-12 text-center text-rose-600 text-sm">
                     <div role="alert">{error}</div>
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={25} className="py-12 text-center text-slate-400 text-sm">
+                  <td colSpan={27} className="py-12 text-center text-slate-400 text-sm">
                     No users found matching your selected filters.
                   </td>
                 </tr>
@@ -329,7 +357,7 @@ const UserManagementTable = memo(function UserManagementTable({
                   <UserTableRow
                     key={user.id || user.uniqueId}
                     user={user}
-                    onView={(u) => setSelectedUserId(u.id ?? u.uniqueId ?? u._id ?? null)}
+                    onView={(u) => openUserRouteId(u.id ?? u.uniqueId ?? u._id ?? null)}
                     onBlock={onBlock}
                     onDelete={onDelete}
                   />
@@ -353,15 +381,17 @@ const UserManagementTable = memo(function UserManagementTable({
 
       {/* Modal on View */}
       {selectedUser && (
-        <CandidateViewModal
-          user={selectedUser}
-          onClose={() => setSelectedUserId(null)}
-          onBlock={onBlock}
-          onDelete={onDelete}
-          onUpdateUser={(updated) => {
-            if (onUpdateUser) onUpdateUser(updated);
-          }}
-        />
+        <Suspense fallback={null}>
+          <CandidateViewModal
+            user={selectedUser}
+            onClose={closeUserRouteId}
+            onBlock={onBlock}
+            onDelete={onDelete}
+            onUpdateUser={(updated) => {
+              if (onUpdateUser) onUpdateUser(updated);
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

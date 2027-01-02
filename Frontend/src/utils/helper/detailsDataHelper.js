@@ -1,13 +1,13 @@
 import { tokenStorage } from "./tokenStorage";
+import { sanitizeHtml } from "./sanitizeHtml";
+import { formatWorkMode } from "./opportunityFormatter";
 
 export const cleanText = (htmlOrText) => {
   if (!htmlOrText) return "";
-  if (typeof htmlOrText !== "string") return String(htmlOrText);
+  if (typeof htmlOrText !== "string") return sanitizeHtml(String(htmlOrText));
   const trimmed = htmlOrText.trim();
   if (trimmed === "<p></p>" || trimmed === "<p><br></p>") return "";
-  return trimmed
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "");
+  return sanitizeHtml(trimmed);
 };
 
 export const stripHtml = (htmlOrText) => {
@@ -52,14 +52,8 @@ export const formatLocationStr = (loc) => {
   return unique.join(", ");
 };
 
-export const formatWorkModeStr = (mode) => {
-  if (!mode) return "Remote";
-  const m = String(mode).toUpperCase();
-  if (m === "REMOTE") return "Remote";
-  if (m === "HYBRID") return "Hybrid";
-  if (m === "IN_OFFICE" || m === "OFFICE" || m === "ON_SITE") return "On-Site";
-  return mode;
-};
+export const formatWorkModeStr = (mode, workModes) =>
+  formatWorkMode(mode, workModes, { onsiteLabel: "On-Site", defaultValue: "Remote" });
 
 export const formatEmploymentTypeStr = (type) => {
   if (!type) return "Full Time";
@@ -246,27 +240,37 @@ export const extractLogoUrl = (...sources) => {
   return "";
 };
 
+const isPlaceholderCompany = (value) => {
+  if (typeof value !== "string") return true;
+  const trimmed = value.trim();
+  return !trimmed || trimmed === "HireShala Partner" || trimmed === "HireShala";
+};
+
 export const extractCompanyName = (...sources) => {
   for (const src of sources) {
     if (!src) continue;
-    if (typeof src === "string" && src.trim() && src !== "HireShala Partner" && src !== "HireShala") {
-      return src.trim();
+    if (typeof src === "string") {
+      if (!isPlaceholderCompany(src)) return src.trim();
+      continue;
     }
     if (typeof src === "object") {
-      const name =
-        src.organizationName ||
-        src.companyName ||
-        src.name ||
-        src.companyId?.organizationName ||
-        src.companyId?.companyName ||
-        src.companyId?.name ||
-        src.companyDetails?.organizationName ||
-        src.companyDetails?.companyName ||
-        src.recruiterId?.organizationName ||
-        src.recruiterId?.companyName ||
-        src.company;
-      if (name && typeof name === "string" && name.trim() && name !== "HireShala Partner" && name !== "HireShala") {
-        return name.trim();
+      const candidates = [
+        src.organizationName,
+        src.companyName,
+        src.name,
+        src.companyId?.organizationName,
+        src.companyId?.companyName,
+        src.companyId?.name,
+        src.companyDetails?.organizationName,
+        src.companyDetails?.companyName,
+        src.recruiterId?.organizationName,
+        src.recruiterId?.companyName,
+        src.company,
+      ];
+      for (const candidate of candidates) {
+        if (!isPlaceholderCompany(candidate)) {
+          return candidate.trim();
+        }
       }
     }
   }

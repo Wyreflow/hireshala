@@ -48,6 +48,7 @@ describe('ViewJobModal status actions', () => {
     const { onClose } = setup(onStatusChange);
 
     fireEvent.click(screen.getByText('✓ Approve / Live'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Live' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onStatusChange).toHaveBeenCalledWith('j1', 'Live');
@@ -194,7 +195,9 @@ describe('ViewJobModal status actions', () => {
       />
     );
 
-    expect(screen.getByText('About the Role').tagName).toBe('H3');
+    expect(
+      screen.getAllByText('About the Role').some((element) => element.tagName === 'H3'),
+    ).toBe(true);
     expect(screen.getByText('Key Responsibilities').tagName).toBe('H3');
     expect(screen.getByText('Oversee school operations.')).toBeTruthy();
     expect(container.textContent).not.toContain('<h3>');

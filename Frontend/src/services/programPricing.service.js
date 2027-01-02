@@ -2,10 +2,28 @@
 import API from "../utils/api";
 import PrivateApi from "../utils/privateApi";
 
+let inFlightPublicPricing = null;
+
+const extractPublicPricingRecords = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.programs)) return payload.programs;
+  if (Array.isArray(payload?.pricingModels)) return payload.pricingModels;
+  return [];
+};
+
 // Public endpoint used by the homepage.
 export const getPublicProgramPricing = async () => {
-  const response = await API.get("/premium/program-pricing");
-  return response.data?.data || [];
+  if (inFlightPublicPricing) {
+    return inFlightPublicPricing;
+  }
+
+  inFlightPublicPricing = API.get("/premium/program-pricing")
+    .then((response) => extractPublicPricingRecords(response?.data?.data))
+    .finally(() => {
+      inFlightPublicPricing = null;
+    });
+
+  return inFlightPublicPricing;
 };
 
 // Admin-only endpoint used by Pricing Management.

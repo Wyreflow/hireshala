@@ -1,12 +1,15 @@
-import { useState, useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import PostLoginHeader from "../pages/Candidate/Dashboard/component/PostLoginHeader";
 import PostLoginSidebar from "../pages/Candidate/Dashboard/component/PostLoginSidebar";
+import SuspenseOutlet from "../components/Common_ui/SuspenseOutlet";
+import RouteErrorBoundary from "../components/Common_ui/RouteErrorBoundary";
 
 const STORAGE_KEY = "Hireshala_student_sidebar_open";
 
 export default function CandidateLayout() {
   const location = useLocation();
+  const mainRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -23,6 +26,12 @@ export default function CandidateLayout() {
       localStorage.setItem(STORAGE_KEY, String(isSidebarOpen));
     }
   }, [isSidebarOpen]);
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [location.pathname]);
 
   const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
 
@@ -43,15 +52,22 @@ export default function CandidateLayout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F3F4F6] font-inter w-full relative">
-      {/* Sidebar */}
-      <PostLoginSidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
+    <div className="relative flex h-screen w-full flex-col overflow-hidden bg-[#F3F4F6] font-inter">
+      <PostLoginHeader title={getHeaderTitle()} onToggle={toggleSidebar} />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 w-full min-h-screen relative">
-        <PostLoginHeader title={getHeaderTitle()} isOpen={isSidebarOpen} onToggle={toggleSidebar} />
-        <main className="flex-1 w-full">
-          <Outlet context={{ isSidebarOpen, setIsSidebarOpen, toggleSidebar }} />
+      <div className="relative flex min-h-0 w-full flex-1 overflow-hidden">
+        <PostLoginSidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
+        <main ref={mainRef} className="h-full min-w-0 flex-1 overflow-y-auto">
+          <RouteErrorBoundary
+            resetKey={location.pathname}
+            fullScreen={false}
+            scope="CandidatePortal"
+          >
+            <SuspenseOutlet
+              className="flex min-h-[350px] w-full items-center justify-center"
+              context={{ isSidebarOpen, setIsSidebarOpen, toggleSidebar }}
+            />
+          </RouteErrorBoundary>
         </main>
       </div>
     </div>

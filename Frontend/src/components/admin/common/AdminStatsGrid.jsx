@@ -22,12 +22,13 @@ function AdminStatCardComponent({
   icon: Icon,
   tone,
   valColor,
+  valueColor,
   onClick,
   isActive = false,
   className = "",
 }) {
   const displayTitle = title || label;
-  const resolvedColor = valColor || TONE_COLOR_MAP[tone] || "text-blue-600";
+  const resolvedColor = valColor || valueColor || TONE_COLOR_MAP[tone] || "text-blue-600";
   const cardClasses = `flex flex-col justify-center rounded-2xl border p-4 sm:p-5 shadow-2xs transition-all duration-200 text-left w-full ${
     onClick ? "cursor-pointer hover:border-blue-300 hover:shadow-xs" : "hover:shadow-xs"
   } ${
@@ -36,21 +37,27 @@ function AdminStatCardComponent({
       : "border-slate-200/80 bg-white"
   } ${className}`;
 
+  const titleSpan = (
+    <span
+      className="text-[11px] sm:text-xs font-medium text-slate-500 truncate"
+      title={displayTitle}
+    >
+      {displayTitle}
+    </span>
+  );
+
   const cardContent = (
     <>
-      <div className="flex items-center justify-between gap-2 w-full">
-        <span
-          className="text-[11px] sm:text-xs font-medium text-slate-500 truncate"
-          title={displayTitle}
-        >
-          {displayTitle}
-        </span>
-        {Icon && (
+      {Icon ? (
+        <div className="flex items-center justify-between gap-2 w-full">
+          {titleSpan}
           <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
             {React.isValidElement(Icon) ? Icon : <Icon className="w-3.5 h-3.5" />}
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        titleSpan
+      )}
 
       <div className="mt-1 flex items-baseline gap-1.5">
         <span
@@ -92,19 +99,25 @@ function AdminStatsGridComponent({
 
   return (
     <div className={`grid ${columns} gap-3.5 sm:gap-4 font-['Inter',sans-serif] ${className}`}>
-      {stats.map((item, index) => (
-        <AdminStatCard
-          key={item.id || item.key || item.title || item.label || index}
-          {...item}
-          isActive={
-            activeCardId &&
-            (item.id === activeCardId ||
-              item.key === activeCardId ||
-              item.title === activeCardId)
-          }
-          onClick={onCardClick ? () => onCardClick(item) : item.onClick}
-        />
-      ))}
+      {stats.map((item, index) => {
+        const { key: itemKey, ...restItem } = item;
+        return (
+          <AdminStatCard
+            key={item.id || itemKey || item.title || item.label || index}
+            {...restItem}
+            isActive={
+              Boolean(item.isActive) ||
+              Boolean(
+                activeCardId &&
+                  (item.id === activeCardId ||
+                    itemKey === activeCardId ||
+                    item.title === activeCardId)
+              )
+            }
+            onClick={onCardClick ? () => onCardClick(item) : item.onClick}
+          />
+        );
+      })}
     </div>
   );
 }

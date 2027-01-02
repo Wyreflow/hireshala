@@ -12,6 +12,7 @@ import { formatPackageStr } from "../../../utils/helper/detailsDataHelper";
 const OpportunityCard = memo(function OpportunityCard({
   opportunity,
   type = "internship",
+  showTypeBadge = false,
   onClick,
 }) {
   const { pathname } = useLocation();
@@ -55,6 +56,7 @@ const OpportunityCard = memo(function OpportunityCard({
   const isPremiumPage =
     pathname.includes("premium-opportunities") ||
     pathname.includes("managed");
+  const shouldShowTypeBadge = Boolean(showTypeBadge || isPremiumPage);
 
   const getToUrl = () => {
     const oppId = opportunity._id || opportunity.id || slug;
@@ -82,6 +84,12 @@ const OpportunityCard = memo(function OpportunityCard({
   const toUrl = getToUrl();
 
   const handleClick = (e) => {
+    const selectedText = window.getSelection?.()?.toString().trim();
+    if (selectedText) {
+      e.preventDefault();
+      return;
+    }
+
     if (onClick) {
       if (window.innerWidth < 768) {
         // On mobile, bypass the modal and navigate to the details page directly
@@ -105,6 +113,7 @@ const OpportunityCard = memo(function OpportunityCard({
       to={toUrl}
       state={isStudentPortal ? { selectedSlug: slug } : { selectedSlug: slug, opportunity, jobData: isJob ? opportunity : undefined }}
       onClick={handleClick}
+      draggable={false}
       className="
         group
         relative
@@ -112,16 +121,16 @@ const OpportunityCard = memo(function OpportunityCard({
         w-full
         shrink-0
         cursor-pointer
-        select-none
         flex-col
-        rounded-[16px]
+        rounded-2xl
         border
         border-[#DCE7F5]
         p-4
+        shadow-[0_2px_10px_-2px_rgba(37,99,235,0.08)]
         transition-all
         duration-300
         hover:-translate-y-1
-        hover:shadow-[0_6px_14px_rgba(77,167,251,0.25)]
+        hover:shadow-[0_12px_24px_-6px_rgba(77,167,251,0.28)]
         hover:border-[#93C5FD]
       "
       style={{
@@ -138,20 +147,25 @@ const OpportunityCard = memo(function OpportunityCard({
           logo={opportunity.logo || opportunity.companyLogo || opportunity.companyId?.logo || opportunity.companyId?.companyLogo}
           item={opportunity}
           className="
-            h-[60px]
-            w-[60px]
-            rounded-[12px]
+            h-[56px]
+            w-[56px]
+            rounded-xl
+            border
+            border-slate-100
             object-contain
             bg-white
-            shadow-sm
+            shadow-xs
+            transition-transform
+            duration-300
+            group-hover:scale-[1.03]
           "
         />
 
-        {/* Opportunity Type (Premium Grid) & Work Mode */}
+        {/* Opportunity Type (Premium Grid / Managed) & Work Mode */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {isPremiumPage && (
+          {shouldShowTypeBadge && (
             <span
-              className={`inline-flex h-[24px] items-center justify-center rounded-[6px] border px-2 text-[10px] font-bold uppercase tracking-[0.4px] whitespace-nowrap ${
+              className={`inline-flex h-[24px] items-center justify-center rounded-lg border px-2 text-[10px] font-bold uppercase tracking-[0.4px] whitespace-nowrap ${
                 isJob
                   ? "border-indigo-200/80 bg-indigo-50/90 text-indigo-700"
                   : "border-emerald-200/80 bg-emerald-50/90 text-emerald-700"
@@ -166,11 +180,11 @@ const OpportunityCard = memo(function OpportunityCard({
               h-[24px]
               items-center
               justify-center
-              rounded-[6px]
+              rounded-lg
               border
               border-white
-              bg-white/60
-              px-2
+              bg-white/75
+              px-2.5
               text-[10px]
               font-bold
               uppercase
@@ -204,17 +218,16 @@ const OpportunityCard = memo(function OpportunityCard({
             truncate
             text-[16px]
             sm:text-[17px]
-            font-extrabold
-            leading-normal
-            pb-1
-            text-[#0B1220]
+            font-bold
+            leading-snug
+            pb-0.5
+            text-[#0F172A]
             transition-colors
-            group-hover:text-[#003270]
+            group-hover:text-[#0046BD]
           "
         >
           {title}
         </h3>
-
         <p
           title={company}
           className="
@@ -223,8 +236,8 @@ const OpportunityCard = memo(function OpportunityCard({
             text-[13px]
             font-medium
             leading-normal
-            pb-1
-            text-[#9CA3AF]
+            pb-0.5
+            text-[#64748B]
           "
         >
           {company}
@@ -241,9 +254,9 @@ const OpportunityCard = memo(function OpportunityCard({
            <img
              src={jobIcon}
              loading="lazy"
+             draggable={false}
              className="h-4 w-4 shrink-0 object-contain"
-             alt="Duration/Experience"
-          />
+             alt="Duration/Experience" decoding="async" />
 
           <span
             className="
@@ -266,9 +279,9 @@ const OpportunityCard = memo(function OpportunityCard({
           <img
             src={locationIcon}
             loading="lazy"
+            draggable={false}
             className="h-4 w-4 shrink-0 object-contain"
-            alt="Location"
-          />
+            alt="Location" decoding="async" />
 
           <span
             title={`Location: ${cleanLocation}`}
@@ -292,9 +305,9 @@ const OpportunityCard = memo(function OpportunityCard({
           <img
             src={rsIcon}
             loading="lazy"
+            draggable={false}
             className="h-4 w-4 shrink-0 object-contain"
-            alt="Stipend/Package"
-          />
+            alt="Stipend/Package" decoding="async" />
 
           <span
             className="
@@ -318,12 +331,21 @@ const OpportunityCard = memo(function OpportunityCard({
         <div
           className="
             flex
-            h-[46px]
+            h-[44px]
             w-full
             items-center
             justify-center
-            rounded-[14px]
-            bg-[#F9FAFB]
+            rounded-xl
+            border
+            border-slate-200/80
+            bg-slate-50/90
+            text-[#0046BD]
+            transition-all
+            duration-250
+            group-hover:bg-[#0046BD]
+            group-hover:border-[#0046BD]
+            group-hover:text-white
+            group-hover:shadow-sm
           "
         >
           <span
@@ -332,9 +354,8 @@ const OpportunityCard = memo(function OpportunityCard({
               items-center
               justify-center
               gap-2
-              text-[12px]
-              font-bold
-              text-[#2563EB]
+              text-[12.5px]
+              font-semibold
             "
           >
             Explore Opportunity

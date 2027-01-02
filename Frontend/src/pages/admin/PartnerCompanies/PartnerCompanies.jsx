@@ -1,11 +1,14 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import {
   getDirectoryCompanies as fetchDirectoryCompaniesApi,
   getNotListedCompanies as fetchNotListedCompaniesApi,
   promoteCompany as promoteCompanyApi,
+  createDirectoryCompany as createDirectoryCompanyApi,
   updateCompanyDirectoryVisibility as updateCompanyDirectoryVisibilityApi,
   getWebsiteLogos as fetchWebsiteLogosApi,
   createWebsiteLogo as createWebsiteLogoApi,
@@ -16,12 +19,13 @@ import {
 import CompanyLogoTabs from "./components/CompanyLogoTabs";
 import CompanyLogoStatsCards from "./components/CompanyLogoStatsCards";
 import CompanyLogoTable from "./components/CompanyLogoTable";
-import AddEditCompanyModal from "./components/AddEditCompanyModal";
-import DeleteConfirmModal from "./components/DeleteConfirmModal";
-import CompanyDirectoryListTable from "./components/CompanyDirectoryListTable";
-import NotListedCompaniesTable from "./components/NotListedCompaniesTable";
-import CompanyDetailsViewModal from "./components/CompanyDetailsViewModal";
-import AddDirectoryCompanyModal from "./components/AddDirectoryCompanyModal";
+
+const AddEditCompanyModal = lazy(() => import("./components/AddEditCompanyModal"));
+const DeleteConfirmModal = lazy(() => import("./components/DeleteConfirmModal"));
+const CompanyDirectoryListTable = lazy(() => import("./components/CompanyDirectoryListTable"));
+const NotListedCompaniesTable = lazy(() => import("./components/NotListedCompaniesTable"));
+const CompanyDetailsViewModal = lazy(() => import("./components/CompanyDetailsViewModal"));
+const AddDirectoryCompanyModal = lazy(() => import("./components/AddDirectoryCompanyModal"));
 
 export default function CompanyLogoManagement() {
   // Navigation tab: "website-logo" | "company-list" | "not-list"
@@ -54,6 +58,7 @@ export default function CompanyLogoManagement() {
   // Common View Details modal state
   const [viewingCompany, setViewingCompany] = useState(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const { openRouteId, closeRouteId } = useRouteModalId("partner-companies");
 
   // Fetch Website Logo Companies from Backend
   const loadWebsiteLogos = useCallback(async () => {
@@ -197,8 +202,10 @@ export default function CompanyLogoManagement() {
       });
   }, [companies, searchTerm, visibilityFilter, sortBy]);
 
+  const [pendingPartnerConfirm, setPendingPartnerConfirm] = useState(null);
+
   // Toggle Visibility (Website Logo) - connected to backend API
-  const handleToggleVisibility = async (id) => {
+  const executeToggleVisibility = async (id) => {
     if (!id || String(id).startsWith("comp-")) {
       toast.error("Cannot update visibility: Company does not have a valid database ID.");
       return;
@@ -233,8 +240,41 @@ export default function CompanyLogoManagement() {
     }
   };
 
+  const handleToggleVisibility = (id) => {
+    const target = companies.find((c) => c.id === id);
+    if (!target) return;
+    setPendingPartnerConfirm({
+      type: "toggle",
+      id,
+      company: target,
+      nextVisible: !target.visible,
+    });
+  };
+
   // Add / Edit Save (Website Logo)
   const handleSaveCompany = async (companyData) => {
+    const isVisible = companyData.visible !== undefined ? Boolean(companyData.visible) : true;
+    const payload = {
+      name: companyData.name,
+      organizationName: companyData.name,
+      website: companyData.website || "",
+      logoUrl: companyData.logoUrl || "",
+      logo: companyData.logoUrl || "",
+      logoKey: companyData.logoKey || (companyData.name ? companyData.name.toLowerCase().trim() : ""),
+      visible: isVisible,
+      showOnWebsite: isVisible,
+    };
+
+    const mapSavedCompany = (saved, fallbackId) => ({
+      ...saved,
+      id: saved._id || saved.id || fallbackId,
+      name: saved.organizationName || saved.name || companyData.name,
+      website: saved.website || companyData.website || "",
+      logoUrl: saved.logo || saved.logoUrl || companyData.logoUrl || "",
+      logoKey: saved.logoKey || companyData.logoKey || "",
+      visible: saved.showOnWebsite !== undefined ? Boolean(saved.showOnWebsite) : Boolean(companyData.visible),
+    });
+
     if (editingCompany) {
       const editId = editingCompany.id || editingCompany._id;
       if (!editId || String(editId).startsWith("comp-")) {
@@ -243,29 +283,12 @@ export default function CompanyLogoManagement() {
       }
 
       try {
-        const payload = {
-          name: companyData.name,
-          organizationName: companyData.name,
-          website: companyData.website || "",
-          logoUrl: companyData.logoUrl || "",
-          logo: companyData.logoUrl || "",
-          logoKey: companyData.logoKey || (companyData.name ? companyData.name.toLowerCase().trim() : ""),
-          visible: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-          showOnWebsite: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-        };
-
         const res = await updateWebsiteLogoApi(editId, payload);
         if (res.success && res.data) {
           const updated = res.data.data || res.data;
           const mapped = {
             ...editingCompany,
-            ...updated,
-            id: updated._id || updated.id || editId,
-            name: updated.organizationName || updated.name || companyData.name,
-            website: updated.website || companyData.website || "",
-            logoUrl: updated.logo || updated.logoUrl || companyData.logoUrl || "",
-            logoKey: updated.logoKey || companyData.logoKey || "",
-            visible: updated.showOnWebsite !== undefined ? Boolean(updated.showOnWebsite) : Boolean(companyData.visible),
+            ...mapSavedCompany(updated, editId),
           };
 
           setCompanies((prev) =>
@@ -281,27 +304,12 @@ export default function CompanyLogoManagement() {
       }
     } else {
       try {
-        const response = await createWebsiteLogoApi({
-          name: companyData.name,
-          organizationName: companyData.name,
-          website: companyData.website || "",
-          logoUrl: companyData.logoUrl || "",
-          logo: companyData.logoUrl || "",
-          logoKey: companyData.logoKey || (companyData.name ? companyData.name.toLowerCase().trim() : ""),
-          visible: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-          showOnWebsite: companyData.visible !== undefined ? Boolean(companyData.visible) : true,
-        });
+        const response = await createWebsiteLogoApi(payload);
 
         if (response.success && response.data) {
           const created = response.data.data || response.data;
           const mapped = {
-            ...created,
-            id: created._id || created.id,
-            name: created.organizationName || created.name || companyData.name,
-            website: created.website || companyData.website || "",
-            logoUrl: created.logo || created.logoUrl || companyData.logoUrl || "",
-            logoKey: created.logoKey || companyData.logoKey || "",
-            visible: created.showOnWebsite !== undefined ? Boolean(created.showOnWebsite) : Boolean(companyData.visible),
+            ...mapSavedCompany(created),
             addedAt: created.createdAt ? new Date(created.createdAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
           };
           setCompanies((prev) => [mapped, ...prev]);
@@ -317,10 +325,30 @@ export default function CompanyLogoManagement() {
     setEditingCompany(null);
   };
 
+  const handleConfirmPartnerAction = async () => {
+    if (!pendingPartnerConfirm) return;
+    if (pendingPartnerConfirm.type === "toggle") {
+      await executeToggleVisibility(pendingPartnerConfirm.id);
+    } else if (pendingPartnerConfirm.type === "edit") {
+      setEditingCompany(pendingPartnerConfirm.company);
+      setIsAddEditModalOpen(true);
+    } else if (pendingPartnerConfirm.type === "edit-directory") {
+      setIsViewModalOpen(false);
+      setViewingCompany(null);
+      closeRouteId();
+      setSelectedNotListedForAdd(null);
+      setEditingDirectoryCompany(pendingPartnerConfirm.company);
+      setIsAddDirectoryModalOpen(true);
+    }
+    setPendingPartnerConfirm(null);
+  };
+
   // Open Edit (Website Logo)
   const handleOpenEdit = (company) => {
-    setEditingCompany(company);
-    setIsAddEditModalOpen(true);
+    setPendingPartnerConfirm({
+      type: "edit",
+      company,
+    });
   };
 
   // Open Add (Website Logo)
@@ -401,6 +429,7 @@ export default function CompanyLogoManagement() {
     setViewingCompany(company);
     setIsModalFromNotListed(true);
     setIsViewModalOpen(true);
+    openRouteId(company?._id || company?.id);
   };
 
   // Open modal when "View" is clicked in Directory table
@@ -408,15 +437,15 @@ export default function CompanyLogoManagement() {
     setViewingCompany(company);
     setIsModalFromNotListed(false);
     setIsViewModalOpen(true);
+    openRouteId(company?._id || company?.id);
   };
 
   // Open Edit from View modal in Directory table (opens AddDirectoryCompanyModal prefilled to edit)
   const handleOpenEditDirectoryModal = (company) => {
-    setIsViewModalOpen(false);
-    setViewingCompany(null);
-    setSelectedNotListedForAdd(null);
-    setEditingDirectoryCompany(company);
-    setIsAddDirectoryModalOpen(true);
+    setPendingPartnerConfirm({
+      type: "edit-directory",
+      company,
+    });
   };
 
   // Confirm adding to directory list with uploaded icon and updated details
@@ -511,30 +540,53 @@ export default function CompanyLogoManagement() {
     });
   }, [directoryCompanies, dirSearchTerm, dirCompanyTypeFilter]);
 
+  const buildDirectoryPayload = (companyData) => {
+    const payload = {
+      organizationName: companyData.companyName || companyData.organizationName,
+      website: companyData.companyWebsite || companyData.website,
+      companyIcon: companyData.companyIcon || companyData.logo,
+      companyType: companyData.companyType,
+      location: companyData.location,
+      industry: companyData.industry,
+      officialEmail: companyData.contactEmail || companyData.workEmail || companyData.officialEmail,
+    };
+
+    Object.keys(payload).forEach((k) => {
+      if (payload[k] === undefined || payload[k] === "") {
+        delete payload[k];
+      }
+    });
+
+    return payload;
+  };
+
   // Handler to Add New Company to Directory, Edit existing, or Add from Not Listed
   const handleSaveDirectoryCompany = async (newCompany) => {
+    const directoryPayload = buildDirectoryPayload(newCompany);
+
     // 1. If editing existing directory company
     if (editingDirectoryCompany) {
       const compId = editingDirectoryCompany._id || editingDirectoryCompany.id;
-      setDirectoryCompanies((prev) =>
-        prev.map((item) =>
-          (item._id === compId || item.id === compId)
-            ? {
-                ...item,
-                ...newCompany,
-                id: item.id || item._id,
-                totalRecruiters:
-                  item.totalRecruiters ?? newCompany.totalRecruiters ?? 1,
-                totalPost: item.totalPost ?? newCompany.totalPost ?? 1,
-                totalSelections:
-                  item.totalSelections ?? newCompany.totalSelections ?? 0,
-              }
-            : item
-        )
-      );
-      setEditingDirectoryCompany(null);
-      setIsAddDirectoryModalOpen(false);
-      return;
+      if (!compId || String(compId).length !== 24) {
+        toast.error("Cannot update: Company does not have a valid database ID.");
+        return false;
+      }
+
+      try {
+        const res = await promoteCompanyApi(compId, directoryPayload);
+        if (res.success) {
+          toast.success("Company updated successfully!");
+          setEditingDirectoryCompany(null);
+          setIsAddDirectoryModalOpen(false);
+          await loadDirectoryCompanies();
+          return true;
+        }
+        toast.error(res.message || res.error?.message || "Failed to update company");
+        return false;
+      } catch (err) {
+        toast.error(err.message || "Failed to update company");
+        return false;
+      }
     }
 
     // 2. If adding a company from Not Listed, call backend promote endpoint
@@ -546,42 +598,43 @@ export default function CompanyLogoManagement() {
       newCompany.id;
 
     if (notListedId && String(notListedId).length === 24) {
-      const promotionPayload = {
-        organizationName: newCompany.companyName,
-        website: newCompany.companyWebsite || newCompany.website,
-        companyIcon: newCompany.companyIcon || newCompany.logo,
-        companyType: newCompany.companyType,
-        location: newCompany.location,
-        industry: newCompany.industry,
-        officialEmail: newCompany.contactEmail || newCompany.workEmail,
-      };
-
-      Object.keys(promotionPayload).forEach((k) => {
-        if (promotionPayload[k] === undefined || promotionPayload[k] === "") {
-          delete promotionPayload[k];
-        }
-      });
-
       try {
-        const res = await promoteCompanyApi(notListedId, promotionPayload);
+        const res = await promoteCompanyApi(notListedId, directoryPayload);
         if (res.success) {
           toast.success("Company promoted to directory successfully!");
           setSelectedNotListedForAdd(null);
           setIsAddDirectoryModalOpen(false);
           await Promise.all([loadNotListedCompanies(), loadDirectoryCompanies()]);
-          return;
-        } else {
-          toast.error(res.message || res.error?.message || "Failed to promote company");
+          return true;
         }
+        toast.error(res.message || res.error?.message || "Failed to promote company");
+        return false;
       } catch (err) {
         toast.error(err.message || "Failed to promote company");
+        return false;
       }
     }
 
-    // Fallback refresh
-    setSelectedNotListedForAdd(null);
-    setIsAddDirectoryModalOpen(false);
-    await loadDirectoryCompanies();
+    // 3. Otherwise create a new verified directory company directly
+    try {
+      const res = await createDirectoryCompanyApi({
+        ...directoryPayload,
+        verificationStatus: "VERIFIED",
+        showInDirectory: true,
+      });
+      if (res.success) {
+        toast.success("Company added to directory successfully!");
+        setSelectedNotListedForAdd(null);
+        setIsAddDirectoryModalOpen(false);
+        await loadDirectoryCompanies();
+        return true;
+      }
+      toast.error(res.message || res.error?.message || "Failed to add company to directory");
+      return false;
+    } catch (err) {
+      toast.error(err.message || "Failed to add company to directory");
+      return false;
+    }
   };
 
   const handleExportWebsiteLogos = useCallback(() => {
@@ -669,91 +722,148 @@ export default function CompanyLogoManagement() {
 
       {/* TAB 2: COMPANY LIST (Company Directory List Table) */}
       {activeTab === "company-list" && (
-        <CompanyDirectoryListTable
-          companies={filteredDirectoryCompanies}
-          totalCount={filteredDirectoryCompanies.length}
-          isLoading={isLoadingDirectory}
-          searchTerm={dirSearchTerm}
-          onSearchChange={setDirSearchTerm}
-          companyTypeFilter={dirCompanyTypeFilter}
-          onCompanyTypeFilterChange={setDirCompanyTypeFilter}
-          onAddCompany={() => {
-            setSelectedNotListedForAdd(null);
-            setEditingDirectoryCompany(null);
-            setIsAddDirectoryModalOpen(true);
-          }}
-          onViewCompany={handleOpenViewDirectoryModal}
-          onExport={handleExportDirectory}
-        />
+        <Suspense fallback={null}>
+          <CompanyDirectoryListTable
+            companies={filteredDirectoryCompanies}
+            totalCount={filteredDirectoryCompanies.length}
+            isLoading={isLoadingDirectory}
+            searchTerm={dirSearchTerm}
+            onSearchChange={setDirSearchTerm}
+            companyTypeFilter={dirCompanyTypeFilter}
+            onCompanyTypeFilterChange={setDirCompanyTypeFilter}
+            onAddCompany={() => {
+              setSelectedNotListedForAdd(null);
+              setEditingDirectoryCompany(null);
+              setIsAddDirectoryModalOpen(true);
+            }}
+            onViewCompany={handleOpenViewDirectoryModal}
+            onExport={handleExportDirectory}
+          />
+        </Suspense>
       )}
 
       {/* TAB 3: NOT LIST (Not Listed Companies / Pending Approvals Table) */}
       {activeTab === "not-list" && (
-        <NotListedCompaniesTable
-          companies={notListedCompanies}
-          isLoading={isLoadingNotListed}
-          onDeleteCompany={handleDeleteNotListed}
-          onAddToList={handleOpenAddToListModal}
-          onViewCompany={handleOpenViewNotListedModal}
-        />
+        <Suspense fallback={null}>
+          <NotListedCompaniesTable
+            companies={notListedCompanies}
+            isLoading={isLoadingNotListed}
+            onDeleteCompany={handleDeleteNotListed}
+            onAddToList={handleOpenAddToListModal}
+            onViewCompany={handleOpenViewNotListedModal}
+          />
+        </Suspense>
       )}
 
       {/* ADD / EDIT MODAL FOR WEBSITE LOGO */}
-      <AddEditCompanyModal
-        isOpen={isAddEditModalOpen}
-        onClose={() => {
-          setIsAddEditModalOpen(false);
-          setEditingCompany(null);
-        }}
-        onSave={handleSaveCompany}
-        company={editingCompany}
-      />
+      {isAddEditModalOpen && (
+        <Suspense fallback={null}>
+          <AddEditCompanyModal
+            isOpen={isAddEditModalOpen}
+            onClose={() => {
+              setIsAddEditModalOpen(false);
+              setEditingCompany(null);
+            }}
+            onSave={handleSaveCompany}
+            company={editingCompany}
+          />
+        </Suspense>
+      )}
 
       {/* DELETE CONFIRM MODAL FOR WEBSITE LOGO */}
-      <DeleteConfirmModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => {
-          setIsDeleteModalOpen(false);
-          setDeletingCompany(null);
-        }}
-        onConfirm={handleConfirmDelete}
-        company={deletingCompany}
-      />
+      {isDeleteModalOpen && (
+        <Suspense fallback={null}>
+          <DeleteConfirmModal
+            isOpen={isDeleteModalOpen}
+            onClose={() => {
+              setIsDeleteModalOpen(false);
+              setDeletingCompany(null);
+            }}
+            onConfirm={handleConfirmDelete}
+            company={deletingCompany}
+          />
+        </Suspense>
+      )}
 
       {/* ADD / EDIT COMPANY IN DIRECTORY MODAL */}
-      <AddDirectoryCompanyModal
-        isOpen={isAddDirectoryModalOpen}
-        onClose={() => {
-          setIsAddDirectoryModalOpen(false);
-          setSelectedNotListedForAdd(null);
-          setEditingDirectoryCompany(null);
-        }}
-        onSave={handleSaveDirectoryCompany}
-        company={editingDirectoryCompany || selectedNotListedForAdd}
-        isEdit={Boolean(editingDirectoryCompany)}
-      />
+      {isAddDirectoryModalOpen && (
+        <Suspense fallback={null}>
+          <AddDirectoryCompanyModal
+            isOpen={isAddDirectoryModalOpen}
+            onClose={() => {
+              setIsAddDirectoryModalOpen(false);
+              setSelectedNotListedForAdd(null);
+              setEditingDirectoryCompany(null);
+            }}
+            onSave={handleSaveDirectoryCompany}
+            company={editingDirectoryCompany || selectedNotListedForAdd}
+            isEdit={Boolean(editingDirectoryCompany)}
+          />
+        </Suspense>
+      )}
 
       {/* VIEW / EDIT / ADD TO LIST MODAL FOR DIRECTORY & NOT LISTED */}
-      <CompanyDetailsViewModal
-        isOpen={isViewModalOpen}
-        onClose={() => {
-          setIsViewModalOpen(false);
-          setViewingCompany(null);
-          setIsModalFromNotListed(false);
-        }}
-        company={viewingCompany}
-        isNotListed={isModalFromNotListed}
-        onAddToList={handleConfirmAddToList}
-        onOpenAddDirectoryModal={(companyData) => {
-          setIsViewModalOpen(false);
-          setViewingCompany(null);
-          setIsModalFromNotListed(false);
-          setSelectedNotListedForAdd(companyData);
-          setIsAddDirectoryModalOpen(true);
-        }}
-        onEdit={handleOpenEditDirectoryModal}
-        onDelete={handleDeleteFromModal}
-        onSave={handleSaveNotListedCompany}
+      {isViewModalOpen && (
+        <Suspense fallback={null}>
+          <CompanyDetailsViewModal
+            isOpen={isViewModalOpen}
+            onClose={() => {
+              setIsViewModalOpen(false);
+              setViewingCompany(null);
+              setIsModalFromNotListed(false);
+              closeRouteId();
+            }}
+            company={viewingCompany}
+            isNotListed={isModalFromNotListed}
+            onAddToList={handleConfirmAddToList}
+            onOpenAddDirectoryModal={(companyData) => {
+              setIsViewModalOpen(false);
+              setViewingCompany(null);
+              setIsModalFromNotListed(false);
+              setSelectedNotListedForAdd(companyData);
+              setIsAddDirectoryModalOpen(true);
+            }}
+            onEdit={handleOpenEditDirectoryModal}
+            onDelete={handleDeleteFromModal}
+            onSave={handleSaveNotListedCompany}
+          />
+        </Suspense>
+      )}
+      <ConfirmModal
+        isOpen={Boolean(pendingPartnerConfirm)}
+        onClose={() => setPendingPartnerConfirm(null)}
+        onConfirm={handleConfirmPartnerAction}
+        variant={
+          pendingPartnerConfirm?.type === "toggle" && !pendingPartnerConfirm?.nextVisible
+            ? "warning"
+            : "primary"
+        }
+        title={
+          pendingPartnerConfirm?.type === "toggle"
+            ? pendingPartnerConfirm?.nextVisible
+              ? "Show Partner Logo"
+              : "Hide Partner Logo"
+            : "Edit Partner Company"
+        }
+        message={
+          pendingPartnerConfirm?.type === "toggle"
+            ? `Are you sure you want to mark ${pendingPartnerConfirm?.company?.name} as ${
+                pendingPartnerConfirm?.nextVisible ? "Visible" : "Hidden"
+              } on the website?`
+            : `Are you sure you want to edit ${
+                pendingPartnerConfirm?.company?.name ||
+                pendingPartnerConfirm?.company?.companyName ||
+                pendingPartnerConfirm?.company?.organizationName ||
+                "this partner company"
+              }?`
+        }
+        confirmLabel={
+          pendingPartnerConfirm?.type === "toggle"
+            ? pendingPartnerConfirm?.nextVisible
+              ? "Show Logo"
+              : "Hide Logo"
+            : "Yes, Edit"
+        }
       />
     </div>
   );

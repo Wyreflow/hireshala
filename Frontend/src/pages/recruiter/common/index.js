@@ -12,5 +12,6 @@ export {
   formatDateISO,
   formatOpportunityCompensation,
   mapRecruiterApplication,
+  matchesCandidateOpportunityId,
 } from "./applicationHelper";
 

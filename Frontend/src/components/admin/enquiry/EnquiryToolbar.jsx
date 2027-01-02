@@ -51,7 +51,7 @@ export default function EnquiryToolbar({
           <EnquiryStatusDropdown
             value={statusValue}
             onChange={onStatusChange}
-            options={['All', 'Pending', 'Resolved']}
+            options={['All', 'Pending', 'In Progress', 'Resolved', 'Closed']}
           />
         </div>
 

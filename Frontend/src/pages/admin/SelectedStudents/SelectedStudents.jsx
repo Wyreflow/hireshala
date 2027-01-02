@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import LoadErrorBanner from "../../../components/admin/common/LoadErrorBanner";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import SelectionTrackerKpiCards from "./components/SelectionTrackerKpiCards";
 import SelectionTrackerTabs from "./components/SelectionTrackerTabs";
 import SelectionTrackerFilters from "./components/SelectionTrackerFilters";
@@ -74,6 +75,7 @@ export default function SelectionTracker() {
 
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("selected-students");
 
   const searchDebounceRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -161,7 +163,9 @@ export default function SelectionTracker() {
     const amount = Number(stats.avgOfferedAmount) || 0;
     const basis = stats.avgOfferedBasis === "stipend"
       ? "Average monthly stipend"
-      : "Average annual CTC";
+      : stats.avgOfferedBasis === "annualized"
+        ? "Average annualized offer"
+        : "Average annual CTC";
     return {
       totalUnique: stats.totalUnique || 0,
       todayUnique: stats.todayUnique || 0,
@@ -259,12 +263,24 @@ export default function SelectionTracker() {
   const handleOpenDetails = useCallback((record) => {
     setSelectedRecord(record);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(record?.id || record?._id);
+  }, [openRouteId]);
 
   const handleCloseDetails = useCallback(() => {
     setIsModalOpen(false);
     setSelectedRecord(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedRecord = useMemo(
+    () =>
+      routeId
+        ? selections.find((r) => String(r.id || r._id) === String(routeId)) || null
+        : null,
+    [routeId, selections]
+  );
+  const activeRecord = selectedRecord || routeMatchedRecord;
+  const effectiveModalOpen = isModalOpen || Boolean(routeMatchedRecord);
 
   return (
     <div className="w-full space-y-6 max-w-7xl mx-auto pb-10">
@@ -304,9 +320,9 @@ export default function SelectionTracker() {
       </div>
 
       <SelectionDetailModal
-        isOpen={isModalOpen}
+        isOpen={effectiveModalOpen}
         onClose={handleCloseDetails}
-        selection={selectedRecord}
+        selection={activeRecord}
       />
     </div>
   );

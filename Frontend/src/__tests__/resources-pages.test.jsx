@@ -40,23 +40,34 @@ describe("Resources policy pages", () => {
     render(<PrivacyPolicy />);
 
     expect(
-      screen.getByRole("heading", { name: /privacy policy/i })
+      screen.getByRole("heading", { level: 1, name: /^privacy policy$/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/1\. information we collect/i)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /privacy@hireshala\.com/i }).length).toBeGreaterThan(0);
+    expect(screen.getByText(/effective date: 19 december 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/last updated: 24 december 2026/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /1\. introduction/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /18\. contact information and grievance redressal/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /18\. contact & grievance/i })
+    ).toHaveAttribute("href", "#contact");
+    const supportLinks = screen.getAllByRole("link", { name: /support@hireshala\.com/i });
+    expect(supportLinks.length).toBeGreaterThan(0);
+    expect(supportLinks[0]).toHaveAttribute("href", "mailto:support@hireshala.com");
   });
 
   it("renders Terms of Services page with terms sections and contact email", () => {
     render(<TermsAndServices />);
 
     expect(
-      screen.getByRole("heading", { name: /terms of services/i })
+      screen.getByRole("heading", { name: /terms and conditions/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/1\. acceptance of terms/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /hello@hireshala\.com/i })).toHaveAttribute(
-      "href",
-      "mailto:hello@hireshala.com"
-    );
+    expect(screen.getByText(/1\. introduction/i)).toBeInTheDocument();
+    const supportLinks = screen.getAllByRole("link", { name: /support@hireshala\.com/i });
+    expect(supportLinks.length).toBeGreaterThan(0);
+    expect(supportLinks[0]).toHaveAttribute("href", "mailto:support@hireshala.com");
   });
 
   it("renders Resources links as underlined links in Footer mobile and desktop views", () => {
@@ -87,6 +98,12 @@ describe("Resources policy pages", () => {
     expect(
       screen.getAllByRole("link", { name: "Grievance Redressal" })
     ).toHaveLength(1);
+
+    const youtubeLinks = screen.getAllByRole("link", { name: "YouTube" });
+    expect(youtubeLinks).toHaveLength(2);
+    youtubeLinks.forEach((link) => {
+      expect(link).toHaveAttribute("href", "https://www.youtube.com/@Hireshala_India");
+    });
   });
 
   it("renders policy pages via PublicRoute for each Resources path", async () => {
@@ -106,7 +123,7 @@ describe("Resources policy pages", () => {
       </MemoryRouter>
     );
     expect(
-      await screen.findByRole("heading", { name: /privacy policy/i })
+      await screen.findByRole("heading", { level: 1, name: /^privacy policy$/i })
     ).toBeInTheDocument();
     privacyRender.unmount();
 
@@ -116,7 +133,7 @@ describe("Resources policy pages", () => {
       </MemoryRouter>
     );
     expect(
-      await screen.findByRole("heading", { name: /terms of services/i })
+      await screen.findByRole("heading", { name: /terms and conditions/i })
     ).toBeInTheDocument();
   });
 });

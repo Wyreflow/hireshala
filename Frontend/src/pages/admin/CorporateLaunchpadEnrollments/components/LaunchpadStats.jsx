@@ -1,4 +1,5 @@
 import { memo } from "react";
+import AdminStatsGrid, { AdminStatCard } from "../../../../components/admin/common/AdminStatsGrid";
 
 export const LaunchpadStatCard = memo(function LaunchpadStatCard({
   label,
@@ -8,36 +9,13 @@ export const LaunchpadStatCard = memo(function LaunchpadStatCard({
   onClick,
 }) {
   return (
-    <button
-      type="button"
+    <AdminStatCard
+      label={label}
+      subtext={sublabel}
+      value={value}
+      isActive={isActive}
       onClick={onClick}
-      className={`text-left rounded-xl border p-4 sm:p-5 transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[96px] min-w-0 select-none ${isActive
-        ? "border-[#0A58D0] bg-[#F8FAFD] ring-2 ring-[#0A58D0]/15 shadow-xs"
-        : "bg-white border-slate-200/80 hover:border-slate-300 hover:shadow-xs shadow-2xs"
-        }`}
-    >
-      <div>
-        <span
-          className={`text-xs font-medium block mb-1 truncate ${isActive ? "text-[#0A58D0]" : "text-slate-600"
-            }`}
-          title={label}
-        >
-          {label}
-        </span>
-        <span
-          className={`text-lg sm:text-[19px] font-semibold tracking-tight leading-none mt-1 block ${isActive ? "text-[#0A58D0]" : "text-blue-600"
-            }`}
-        >
-          {typeof value === "number" ? value.toLocaleString() : value}
-        </span>
-      </div>
-
-      {sublabel && (
-        <p className="text-[11px] text-slate-400 font-normal mt-1">
-          {sublabel}
-        </p>
-      )}
-    </button>
+    />
   );
 });
 
@@ -47,50 +25,38 @@ export default memo(function LaunchpadStats({
   onSelectStatus,
 }) {
   const cards = [
+    { id: "All", label: "All", value: stats.all ?? 0 },
     {
-      id: "All",
-      label: "All",
-      value: stats.all ?? 0,
+      id: "Registration Completed",
+      label: "Registration Completed",
+      value: stats.registrationCompleted ?? 0,
     },
     {
-      id: "Not Approved",
-      label: "Not Approved",
-      value: stats.approved ?? 0,
+      id: "Approved / Payment Pending",
+      label: "Approved / Payment Pending",
+      value: stats.paymentPending ?? 0,
     },
     {
-      id: "Approved/Payment Due",
-      label: "Approved/Payment Due",
-      value: stats.paymentDue ?? 0,
+      id: "Payment Completed / Onboarding Pending",
+      label: "Payment Completed / Onboarding Pending",
+      value: stats.onboardingPending ?? 0,
     },
+    { id: "Onboarded", label: "Onboarded", value: stats.onboarded ?? 0 },
     {
-      id: "Payment Completed",
-      label: "Payment Completed",
-      value: stats.paymentCompleted ?? 0,
-    },
-    {
-      id: "Onboarded",
-      label: "Onboarded",
-      value: stats.onboarded ?? 0,
-    },
-    {
-      id: "Rejected",
-      label: "Rejected",
+      id: "Rejected / Refund Pending",
+      label: "Rejected / Refund Pending",
       value: stats.rejected ?? 0,
     },
+    { id: "Refunded", label: "Refunded", value: stats.refunded ?? 0 },
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3  mb-6 font-['Inter',sans-serif]">
-      {cards.map((c) => (
-        <LaunchpadStatCard
-          key={c.id}
-          label={c.label}
-          sublabel={c.sublabel}
-          value={c.value}
-          isActive={activeStatus === c.id}
-          onClick={() => onSelectStatus && onSelectStatus(c.id)}
-        />
-      ))}
-    </div>
+    <AdminStatsGrid
+      stats={cards}
+      columns="grid-cols-2 sm:grid-cols-4 xl:grid-cols-7"
+      className="mb-6 gap-3"
+      activeCardId={activeStatus}
+      onCardClick={(item) => onSelectStatus && onSelectStatus(item.id)}
+    />
   );
 });

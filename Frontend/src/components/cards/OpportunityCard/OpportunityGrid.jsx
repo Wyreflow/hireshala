@@ -1,75 +1,11 @@
 import React from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import OpportunityCard from "./OpportunityCard";
 import SkeletonCard from "../InternshipCard/SkeletonCard";
 import PremiumOpportunityBanner from "./PremiumOpportunityBanner";
+import InternshipCard from "../../../pages/Candidate/Internships/ExploreInternship/components/InternshipCard";
 
 const SKELETON_KEYS = ["skel-1", "skel-2", "skel-3", "skel-4"];
-const TOTAL_ROWS = 5;
-
-function HorizontalScrollRow({ children, label = "Scrollable opportunity list" }) {
-  const scrollRef = React.useRef(null);
-
-  React.useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-
-    let isDragging = false;
-    let startX = 0;
-    let scrollLeftState = 0;
-
-    const handleMouseDown = (e) => {
-      isDragging = true;
-      startX = e.pageX - el.offsetLeft;
-      scrollLeftState = el.scrollLeft;
-    };
-
-    const handleMouseLeaveOrUp = () => {
-      isDragging = false;
-    };
-
-    const handleMouseMove = (e) => {
-      if (!isDragging) return;
-      e.preventDefault();
-      const x = e.pageX - el.offsetLeft;
-      const walk = (x - startX) * 1.5;
-      el.scrollLeft = scrollLeftState - walk;
-    };
-
-    const handleKeyDown = (e) => {
-      const scrollAmount = 200;
-      if (e.key === "ArrowRight") {
-        el.scrollBy({ left: scrollAmount, behavior: "smooth" });
-      } else if (e.key === "ArrowLeft") {
-        el.scrollBy({ left: -scrollAmount, behavior: "smooth" });
-      }
-    };
-
-    el.addEventListener("mousedown", handleMouseDown);
-    el.addEventListener("mouseleave", handleMouseLeaveOrUp);
-    el.addEventListener("mouseup", handleMouseLeaveOrUp);
-    el.addEventListener("mousemove", handleMouseMove);
-    el.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      el.removeEventListener("mousedown", handleMouseDown);
-      el.removeEventListener("mouseleave", handleMouseLeaveOrUp);
-      el.removeEventListener("mouseup", handleMouseLeaveOrUp);
-      el.removeEventListener("mousemove", handleMouseMove);
-      el.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
-
-   return (
-  <section
-    ref={scrollRef}
-    aria-label={label}
-    className="flex w-full overflow-x-auto scroll-auto touch-pan-x scrollbar-hide gap-4 pb-2 px-3 justify-start items-center cursor-grab active:cursor-grabbing select-none rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-  >
-    {children}
-  </section>
-  );
-}
 
 export default function OpportunityGrid({
   items = [],
@@ -86,6 +22,7 @@ export default function OpportunityGrid({
   showBanner: showBannerProp = true,
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const isPremiumPage =
     location?.pathname?.includes("premium-opportunities") ||
     location?.pathname?.includes("managed");
@@ -134,36 +71,46 @@ export default function OpportunityGrid({
     return type;
   };
 
-  const itemsPerRow = Math.max(1, Math.ceil(items.length / TOTAL_ROWS));
-  const rows = Array.from(
-    { length: Math.min(TOTAL_ROWS, items.length) },
-    (_, i) => items.slice(i * itemsPerRow, (i + 1) * itemsPerRow)
-  );
+  const handleMobileCardClick = (item) => {
+    if (onCardClick) {
+      onCardClick(item);
+      return;
+    }
+    const oppId = item?._id || item?.id || item?.slug;
+    const itemType = resolveItemType(item);
+    const basePath = isPremiumPage
+      ? `/premium-opportunities/${itemType}`
+      : itemType === "job"
+        ? "/jobs"
+        : "/internships";
+    navigate(oppId ? `${basePath}/${oppId}` : basePath, {
+      state: { selectedSlug: item?.slug || oppId, opportunity: item },
+    });
+  };
 
   return (
     <>
-      {/* Mobile View: 5 Horizontal sliding rows of cards, center-aligned */}
-      <div className="flex flex-col gap-6 sm:hidden w-full items-center justify-center">
-        {rows.map((rowCards, idx) => {
-          const rowKey = rowCards[0]?.id ? `${type}-row-${rowCards[0].id}` : `${type}-row-empty`;
+      {/* Mobile View: Compact vertical listing format */}
+      <div className="flex flex-col gap-3 sm:hidden w-full">
+        <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <span>Opportunities ({items.length})</span>
+        </div>
+
+        {items.map((item, index) => {
+          const showBanner =
+            allowBanner &&
+            ((items.length >= 8 && (index + 1) % 8 === 0) ||
+              (items.length < 8 && index === items.length - 1));
+
           return (
-            <React.Fragment key={rowKey}>
-              <HorizontalScrollRow label={`Opportunity row ${idx + 1}`}>
-                {rowCards.map((item, cardIdx) => (
-                  <div
-                    key={item.id || item._id || cardIdx}
-                    className={`min-w-[85vw] max-w-[320px] shrink-0 flex justify-center items-center mx-auto [&>a]:transition-none! [&>a]:transform-none! ${cardFix}`}
-                  >
-                    <OpportunityCard
-                      opportunity={item}
-                      type={resolveItemType(item)}
-                      onClick={onCardClick}
-                    />
-                  </div>
-                ))}
-              </HorizontalScrollRow>
-              {allowBanner && ((items.length >= 8 && idx === 1) || (items.length < 8 && idx === rows.length - 1)) && (
-                <div className="w-full px-1 my-2">
+            <React.Fragment key={item.id || item._id || index}>
+              <InternshipCard
+                item={item}
+                onClick={() => handleMobileCardClick(item)}
+              />
+
+              {showBanner && (
+                <div className="w-full my-2">
                   <PremiumOpportunityBanner />
                 </div>
               )}
@@ -171,15 +118,10 @@ export default function OpportunityGrid({
           );
         })}
 
-        {isLoadingMore && (
-          <HorizontalScrollRow>
-            {SKELETON_KEYS.map((skelKey) => (
-              <div key={`mobile-${skelKey}`} className="min-w-[85vw] max-w-[320px] shrink-0 flex justify-center items-center">
-                <SkeletonCard />
-              </div>
-            ))}
-          </HorizontalScrollRow>
-        )}
+        {isLoadingMore &&
+          SKELETON_KEYS.map((skelKey) => (
+            <SkeletonCard key={`mobile-${skelKey}`} />
+          ))}
       </div>
 
       {/* Desktop View: Grid layout with banner after 8 items (or after all items if < 8) */}

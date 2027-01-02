@@ -21,12 +21,12 @@ vi.mock("../hooks/useProgramPricing", () => ({
   default: () => mockProgramPricing,
 }));
 
-vi.mock("../services/recuriter/recruiter-profile", () => ({
+vi.mock("../services/recruiter/recruiter-profile", () => ({
   getRecruiterPlans: vi.fn(),
   getRecruiterQuota: vi.fn(),
 }));
 
-import { getRecruiterPlans, getRecruiterQuota } from "../services/recuriter/recruiter-profile";
+import { getRecruiterPlans, getRecruiterQuota } from "../services/recruiter/recruiter-profile";
 import Pricing from "../pages/recruiter/Pricing/Pricing";
 
 describe("Recruiter Pricing Page", () => {

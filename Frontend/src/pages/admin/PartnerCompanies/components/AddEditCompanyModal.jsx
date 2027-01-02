@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { X, Building2, UploadCloud } from "lucide-react";
 
+const MAX_COMPANY_NAME_LENGTH = 40;
+
 export default function AddEditCompanyModal({
   isOpen,
   onClose,
@@ -40,9 +42,14 @@ export default function AddEditCompanyModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     const newErrors = {};
+    const trimmedName = name.trim();
 
-    if (!name.trim()) {
+    if (!trimmedName) {
       newErrors.name = "Company name is required";
+    } else if (trimmedName.length < 2) {
+      newErrors.name = "Company name must be at least 2 characters";
+    } else if (trimmedName.length > MAX_COMPANY_NAME_LENGTH) {
+      newErrors.name = `Company name must be at most ${MAX_COMPANY_NAME_LENGTH} characters`;
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -103,12 +110,17 @@ export default function AddEditCompanyModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Company Name */}
           <div>
-            <label
-              htmlFor="partner-company-name"
-              className="block text-xs font-semibold text-slate-700 mb-1.5"
-            >
-              Company Name <span className="text-rose-500">*</span>
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label
+                htmlFor="partner-company-name"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Company Name <span className="text-rose-500">*</span>
+              </label>
+              <span className="text-[11px] text-slate-400 tabular-nums">
+                {name.length}/{MAX_COMPANY_NAME_LENGTH}
+              </span>
+            </div>
             <div className="relative">
               <Building2
                 size={16}
@@ -117,8 +129,12 @@ export default function AddEditCompanyModal({
               <input
                 id="partner-company-name"
                 type="text"
+                maxLength={MAX_COMPANY_NAME_LENGTH}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value.slice(0, MAX_COMPANY_NAME_LENGTH));
+                  if (errors.name) setErrors((prev) => ({ ...prev, name: null }));
+                }}
                 placeholder="e.g. Amazon, Google, Microsoft"
                 className={`w-full pl-10 pr-3.5 py-2 text-sm rounded-xl border bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition ${
                   errors.name
@@ -161,8 +177,7 @@ export default function AddEditCompanyModal({
                   <img
                     src={logoUrl}
                     alt="Preview"
-                    className="max-h-full max-w-full object-contain"
-                  />
+                    className="max-h-full max-w-full object-contain" loading="lazy" decoding="async" />
                   <button
                     type="button"
                     onClick={() => setLogoUrl("")}

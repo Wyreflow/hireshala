@@ -122,7 +122,7 @@ export default function SearchFilterBar({
                 type="text"
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search by company, recruiter name, unique ID, email, mobile, or location..."
+                placeholder="Search by company, recruiter name, recruiter ID, email, mobile, or location..."
                 className="w-full h-9 pl-9 pr-9 text-xs bg-white border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005DF6]/15 focus:border-[#005DF6] transition-all shadow-2xs font-normal"
               />
               {search && (

@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { RotateCcw } from "lucide-react";
 import ManagerPagination from "./ManagerPagination";
 import { AdminSearchBar, AdminSelect, ExportButton } from "../../../../components/admin/common";
+import { formatHrId } from "../../../../utils/helper/adminMapperUtils";
 
 export default function HrAccountsTable({
   hrAccounts = [],
@@ -213,7 +214,7 @@ export default function HrAccountsTable({
 
                       {/* Unique ID */}
                       <td className="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600 font-medium">
-                        {hr.id || hr.hrId}
+                        {formatHrId(hr.hrId || hr.id || hr.recruiterId || hr._id, { fallback: "—" })}
                       </td>
 
                       {/* Email */}

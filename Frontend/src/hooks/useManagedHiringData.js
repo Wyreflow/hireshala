@@ -1,7 +1,11 @@
 import { useState, useMemo, useCallback } from "react";
 import { useJobs } from "../features/jobs/hooks/useJobs";
 import { useInternships } from "../features/internships/hooks/useInternships";
-import { isDeadlineExpired, isManagedOpportunity } from "../utils/helper/opportunityFormatter";
+import {
+  isDeadlineExpired,
+  isManagedOpportunity,
+  matchesWorkModeFilter,
+} from "../utils/helper/opportunityFormatter";
 
 export const MANAGED_TABS = ["All", "All Internships", "All Jobs", "Remote", "Hybrid", "Onsite"];
 
@@ -50,13 +54,8 @@ export function useManagedHiringData() {
         if (item.opportunityType !== "INTERNSHIP") return false;
       } else if (tabLower === "all jobs") {
         if (item.opportunityType !== "JOB") return false;
-      } else if (tabLower === "remote") {
-        if ((item.workMode || "").toLowerCase() !== "remote") return false;
-      } else if (tabLower === "hybrid") {
-        if ((item.workMode || "").toLowerCase() !== "hybrid") return false;
-      } else if (tabLower === "onsite") {
-        const mode = (item.workMode || "").toLowerCase();
-        if (mode !== "onsite" && mode !== "on-site" && mode !== "work from office") return false;
+      } else if (tabLower === "remote" || tabLower === "hybrid" || tabLower === "onsite") {
+        if (!matchesWorkModeFilter(item.workMode, workMode, item.workModes)) return false;
       }
 
       // 2. Search query filter

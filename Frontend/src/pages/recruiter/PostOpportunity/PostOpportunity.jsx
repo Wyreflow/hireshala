@@ -1,42 +1,52 @@
-import { useEffect, useState, useCallback } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import {
+  getRecruiterBasePath,
+  isManagedHiringPortalPath,
+} from "../../../utils/helper/recruiterBasePath";
 import toast from "react-hot-toast";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
 import VerificationPending from "./VerificationPending";
 import OpportunityModerationBanners from "../common/OpportunityModerationBanners";
 import ListingsTable from "./ListingsTable";
+import Applications from "../Applications/Applications";
 import {
   getRecruiterPostedJobs,
   updateJob,
   deleteJob,
-} from "../../../services/recuriter/recruiter-job";
+} from "../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../services/recuriter/recruiter-internship";
+} from "../../../services/recruiter/recruiter-internship";
 
-import { isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
+import { formatWorkMode, isDeadlineExpired } from "../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
+  getItemTimestamp,
   extractModerationFields,
 } from "../Dashboard/component/dashboardHelpers";
-import { subscribeOpportunityRemoved } from "../../../utils/opportunityEvents";
+import { useMountedRef } from "../../../hooks/useMountedRef";
+import { useVisibilityOpportunitySync } from "../../../hooks/useVisibilityOpportunitySync";
 
 const STATUS_FILTER_MAP = {
   "Under Review": "UNDER_REVIEW",
   Recheck: "RECHECK",
   "Recheck / Need improvement": "RECHECK",
   Onhold: "ON_HOLD",
+  "On Hold": "ON_HOLD",
   Accepted: "PUBLISHED",
   Published: "PUBLISHED",
+  Active: "PUBLISHED",
+  Inactive: "CLOSED",
   Draft: "DRAFT",
-  Closed: "EXPIRED",
+  Closed: "CLOSED",
   Expired: "EXPIRED",
   Rejected: "REJECTED",
-  Deleted: "DELETED",
-  "Deleted by Admin": "DELETED",
+  Deleted: "DELETED_BY_RECRUITER",
+  "Deleted by Admin": "DELETED_BY_ADMIN",
 };
 
 
@@ -51,22 +61,28 @@ const formatListingItem = (item, isInternship) => {
   const isExpired = isDeadlineExpired(item) || isDeadlineExpired(rawDeadline);
   const rawStatusUpper = String(item.status || "").toUpperCase();
   const isDraft = rawStatusUpper === "DRAFT";
+  const isPublishedOrActive = rawStatusUpper === "PUBLISHED" || rawStatusUpper === "ACTIVE";
 
   const isClosedStatus =
-    (!(isInternship && isDraft) && isExpired) ||
+    (isPublishedOrActive && isExpired) ||
     rawStatusUpper === "CLOSED" ||
-    rawStatusUpper === "EXPIRED";
+    rawStatusUpper === "EXPIRED" ||
+    rawStatusUpper === "ON_HOLD";
 
   const isUnderReview = rawStatusUpper === "UNDER_REVIEW" || rawStatusUpper === "UNDER REVIEW";
   const isRecheck = rawStatusUpper === "RECHECK";
   const isPendingPayment = rawStatusUpper === "PENDING_PAYMENT" || rawStatusUpper === "PENDING PAYMENT";
   const isRejected = rawStatusUpper === "REJECTED" || rawStatusUpper === "REJECT";
   const isDeleted = rawStatusUpper === "DELETED" || item.isDeleted === true;
-  const deletedByRole = String(item.deletedByRole || item.deletedBy || "").trim().toUpperCase();
-  if (isDeleted && deletedByRole === "RECRUITER") return null;
+  const deleterRole = String(
+    item.deletedBy?.role || item.deletedByRole || ""
+  ).trim().toLowerCase();
+  const isDeletedByAdmin =
+    isDeleted && ["admin", "subadmin", "manager"].includes(deleterRole);
 
   let displayStatus = "Active";
-  if (isDeleted) displayStatus = "Deleted by Admin";
+  if (isDeletedByAdmin) displayStatus = "Deleted by Admin";
+  else if (isDeleted) displayStatus = "Deleted";
   else if (isClosedStatus) displayStatus = "Closed";
   else if (isRecheck) displayStatus = "Recheck";
   else if (isUnderReview) displayStatus = "Under Review";
@@ -74,7 +90,15 @@ const formatListingItem = (item, isInternship) => {
   else if (isDraft) displayStatus = "Draft";
   else if (isRejected) displayStatus = "Rejected";
 
-  const statusKey = isDeleted ? "DELETED" : isClosedStatus ? "EXPIRED" : (rawStatusUpper || "UNDER_REVIEW");
+  const statusKey = isDeleted
+    ? "DELETED"
+    : rawStatusUpper === "CLOSED"
+    ? "CLOSED"
+    : rawStatusUpper === "ON_HOLD"
+    ? "ON_HOLD"
+    : isExpired || rawStatusUpper === "EXPIRED"
+    ? "EXPIRED"
+    : rawStatusUpper || "UNDER_REVIEW";
 
   const openings = item.numberOfOpenings ?? null;
 
@@ -94,7 +118,12 @@ const formatListingItem = (item, isInternship) => {
   else if (rawLocation) location = parseLocationString(rawLocation);
 
   const locStrLower = typeof location === "string" ? location.toLowerCase() : "";
+  const formattedWorkMode = formatWorkMode(
+    item.workMode || item.mode,
+    item.workModes,
+  );
   const mode = formatFieldSafe(
+    formattedWorkMode ||
     item.workMode ||
     item.mode ||
     item.jobType ||
@@ -112,8 +141,15 @@ const formatListingItem = (item, isInternship) => {
   return {
     id: item._id || item.id,
     _id: item._id || item.id,
+    jobId: item.jobId || null,
+    internshipId: item.internshipId || null,
 
-    jobTitle: item.title || item.jobTitle || item.roleTitle || "Untitled Opportunity",
+    jobTitle:
+      item.title ||
+      item.jobTitle ||
+      item.internshipTitle ||
+      item.roleTitle ||
+      "Untitled Opportunity",
     openings,
     department,
     location,
@@ -125,6 +161,7 @@ const formatListingItem = (item, isInternship) => {
     rawStatus: statusKey,
 
     views: item.views || item.viewsCount || 0,
+    uniqueViews: item.uniqueViews || 0,
 
     datePosted: item.createdAt || item.publishedAt || item.datePosted
       ? new Date(item.createdAt || item.publishedAt || item.datePosted).toISOString().split("T")[0]
@@ -139,6 +176,17 @@ const formatListingItem = (item, isInternship) => {
     },
 
     isInternship,
+    isDeletedByAdmin,
+    deletedAt: item.deletedAt || null,
+    deletionReason: item.deletionReason || "",
+    isPaid: Boolean(item.isPaid),
+    isManaged: Boolean(item.isManaged),
+    paidVisibilityDays: item.paidVisibilityDays ?? null,
+    paidExpiresAt: item.paidExpiresAt || null,
+    remainingPaidDays: item.remainingPaidDays ?? null,
+    closedAt: item.closedAt || null,
+    reopenedAt: item.reopenedAt || null,
+    reopenHistory: Array.isArray(item.reopenHistory) ? item.reopenHistory : [],
   };
 };
 
@@ -190,15 +238,32 @@ const processListingResult = (result) => {
 
 const PostOpportunity = ({ listType = "all" }) => {
   const location = useLocation();
-  const navigate = useNavigate();
   const basePath = getRecruiterBasePath(location.pathname);
+  const isManagedPortal = isManagedHiringPortalPath(location.pathname);
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [opportunityTypeFilter, setOpportunityTypeFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
+  const [selectedApplicationsItem, setSelectedApplicationsItem] = useState(null);
+
+  useEffect(() => {
+    setSelectedApplicationsItem(null);
+  }, [location.key]);
+
+  const mountedRef = useMountedRef();
+  const requestIdRef = useRef(0);
+  const silentInFlightRef = useRef(false);
 
   const fetchJobs = useCallback(async ({ silent = false } = {}) => {
+    if (silent && silentInFlightRef.current) return;
+    if (silent) {
+      silentInFlightRef.current = true;
+    }
+
+    const requestId = ++requestIdRef.current;
+
     if (!silent) {
       setLoading(true);
     }
@@ -206,27 +271,31 @@ const PostOpportunity = ({ listType = "all" }) => {
 
     if (
       statusFilter &&
-      statusFilter !== "All" &&
-      statusFilter !== "Jobs" &&
-      statusFilter !== "Internships" &&
-      statusFilter !== "Active" &&
-      statusFilter !== "Closed" &&
-      statusFilter !== "Expired" &&
-      statusFilter !== "Deleted"
+      statusFilter !== "All"
     ) {
       params.status = STATUS_FILTER_MAP[statusFilter] || statusFilter.toUpperCase();
     }
 
     try {
       const promises = [];
-      if (listType === "all" || listType === "jobs") {
+      const includeJobs =
+        (listType === "all" || listType === "jobs") &&
+        opportunityTypeFilter !== "Internships";
+      const includeInternships =
+        (listType === "all" || listType === "internships") &&
+        opportunityTypeFilter !== "Jobs";
+
+      if (includeJobs) {
         promises.push(getRecruiterPostedJobs(params).then((res) => ({ type: "job", res })));
       }
-      if (listType === "all" || listType === "internships") {
+      if (includeInternships) {
         promises.push(getRecruiterPostedInternships(params).then((res) => ({ type: "internship", res })));
       }
 
       const results = await Promise.all(promises);
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       const combinedListings = [];
       let totalCount = 0;
       let totalPagesCount = 1;
@@ -238,6 +307,10 @@ const PostOpportunity = ({ listType = "all" }) => {
         combinedListings.push(...formatted);
       });
 
+      combinedListings.sort(
+        (a, b) => getItemTimestamp(b.rawJob) - getItemTimestamp(a.rawJob)
+      );
+
       if (combinedListings.length === 0) {
         setListings([]);
         setPagination({ total: totalCount, totalPages: totalPagesCount });
@@ -247,51 +320,54 @@ const PostOpportunity = ({ listType = "all" }) => {
       }
 
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error("Error fetching recruiter listings:", err);
       setListings([]);
       setPagination({ total: 0, totalPages: 1 });
       toast.error("Failed to load your listings. Please try again.");
     } finally {
-      setLoading(false);
-    }
-  }, [currentPage, statusFilter, listType]);
-
-  useEffect(() => {
-    fetchJobs();
-
-    const unsubscribe = subscribeOpportunityRemoved(() => {
-      void fetchJobs({ silent: true });
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void fetchJobs({ silent: true });
+      if (silent) {
+        silentInFlightRef.current = false;
       }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    return () => {
-      unsubscribe();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
       }
-    };
-  }, [fetchJobs]);
+    }
+  }, [currentPage, statusFilter, opportunityTypeFilter, listType, mountedRef]);
 
-  const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus) => {
+  useVisibilityOpportunitySync(fetchJobs);
+
+  const handleToggleCloseJob = async (jobId, isInternshipItem, currentStatus, newDeadline) => {
     const isIntern = isInternshipItem || listType === "internships";
-    const newStatus = currentStatus === "Closed" ? "PUBLISHED" : "CLOSED";
+    const isCurrentlyInactive = ["Closed", "Inactive", "On Hold", "Expired"].includes(currentStatus);
+    const newStatus = isCurrentlyInactive ? "PUBLISHED" : "CLOSED";
+    const payload = { status: newStatus };
+    if (newStatus === "PUBLISHED" && newDeadline) {
+      if (isIntern) {
+        payload.applicationDeadline = `${newDeadline}T23:59:59`;
+      } else {
+        payload.applicationEndDate = `${newDeadline}T23:59:59`;
+      }
+    }
 
     let res = isIntern
-      ? await updateInternship(jobId, { status: newStatus })
-      : await updateJob(jobId, { status: newStatus });
+      ? await updateInternship(jobId, payload)
+      : await updateJob(jobId, payload);
 
     if (!res?.success) {
+      const altPayload = { status: newStatus };
+      if (newStatus === "PUBLISHED" && newDeadline) {
+        if (isIntern) {
+          altPayload.applicationEndDate = `${newDeadline}T23:59:59`;
+        } else {
+          altPayload.applicationDeadline = `${newDeadline}T23:59:59`;
+        }
+      }
       res = isIntern
-        ? await updateJob(jobId, { status: newStatus })
-        : await updateInternship(jobId, { status: newStatus });
+        ? await updateJob(jobId, altPayload)
+        : await updateInternship(jobId, altPayload);
     }
 
     if (res?.success) {
@@ -318,22 +394,44 @@ const PostOpportunity = ({ listType = "all" }) => {
     }
   };
 
+  if (selectedApplicationsItem) {
+    return (
+      <Applications
+        jobId={selectedApplicationsItem.id || selectedApplicationsItem._id}
+        postTitle={
+          selectedApplicationsItem.jobTitle ||
+          selectedApplicationsItem.title ||
+          ""
+        }
+        onBack={() => setSelectedApplicationsItem(null)}
+        backLabel="Back to Jobs & Internships"
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6 w-full">
       <OpportunityModerationBanners items={listings} basePath={basePath} />
-      <VerificationPending
-        underReviewCount={
-          listings.filter(
-            (item) =>
-              item.status === "Under Review" ||
-              item.status === "Recheck" ||
-              item.status === "Recheck / Need improvement"
-          ).length
-        }
-      />
+      {!isManagedPortal && (
+        <VerificationPending
+          underReviewCount={
+            listings.filter(
+              (item) =>
+                item.status === "Under Review" ||
+                item.status === "Recheck" ||
+                item.status === "Recheck / Need improvement"
+            ).length
+          }
+        />
+      )}
       <ListingsTable
         listings={listings}
         loading={loading}
+        selectedOpportunityType={opportunityTypeFilter}
+        onOpportunityTypeChange={(newType) => {
+          setOpportunityTypeFilter(newType);
+          setCurrentPage(1);
+        }}
         selectedStatus={statusFilter}
         onStatusChange={(newStatus) => {
           setStatusFilter(newStatus);
@@ -346,6 +444,7 @@ const PostOpportunity = ({ listType = "all" }) => {
         onDeleteJob={handleDeleteJob}
         onToggleCloseJob={handleToggleCloseJob}
         onRefresh={fetchJobs}
+        onViewApplications={(item) => setSelectedApplicationsItem(item)}
         newOpportunityPath={listType === "internships" ? `${basePath}/post-internship` : `${basePath}/post-job`}
         listingDetailsPath={listType === "internships" ? `${basePath}/internships/details` : `${basePath}/jobs/details`}
       />

@@ -14,7 +14,7 @@ const LEGACY_MOCK_NAMES = new Set([
  * Retrieve cached Managed Hiring HR accounts from localStorage.
  * Automatically purges any legacy mock data to prevent flashing old mock records.
  */
-export function getStoredHrAccounts(fallbackList = []) {
+export function getStoredHrAccounts() {
   try {
     const raw = localStorage.getItem(MANAGED_HIRING_ACCOUNTS_KEY);
     if (raw) {

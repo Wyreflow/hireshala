@@ -33,6 +33,7 @@ describe("PostLoginSidebar", () => {
       </MemoryRouter>
     );
     expect(await screen.findByText("HS-123")).toBeInTheDocument();
+    expect(screen.queryByAltText("Hireshala")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /dashboard/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /premium opportunities/i })).toBeInTheDocument();
     expect(screen.getByText("Premium Program")).toBeInTheDocument();
@@ -82,15 +83,39 @@ describe("PostLoginSidebar", () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("HS-123");
   });
 
-  it("calls the provided onToggle callback and closes on mobile nav click", () => {
-    const onToggle = vi.fn();
+  it("uses the compact recruiter-style navigation treatment on mobile", () => {
     window.innerWidth = 500;
     render(
+      <MemoryRouter initialEntries={["/student/dashboard"]}>
+        <PostLoginSidebar isOpen />
+      </MemoryRouter>
+    );
+
+    const dashboardLink = screen.getByRole("link", { name: /dashboard/i });
+    expect(dashboardLink.className).toContain("border-l-[3.5px]");
+    expect(dashboardLink.className).toContain("bg-gradient-to-r");
+    expect(screen.getByText("Navigation").parentElement).toHaveClass("hidden", "lg:flex");
+    expect(screen.getByRole("button", { name: "Close navigation menu" }).parentElement).toHaveClass("flex", "lg:hidden");
+  });
+
+  it("calls the provided onToggle callback and closes on mobile and tablet nav click", () => {
+    const onToggle = vi.fn();
+    window.innerWidth = 500;
+    const { rerender } = render(
       <MemoryRouter initialEntries={["/student/applications"]}>
         <PostLoginSidebar isOpen onToggle={onToggle} />
       </MemoryRouter>
     );
     fireEvent.click(screen.getByRole("link", { name: /applications/i }));
-    expect(onToggle).toHaveBeenCalled();
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    window.innerWidth = 820;
+    rerender(
+      <MemoryRouter initialEntries={["/student/applications"]}>
+        <PostLoginSidebar isOpen onToggle={onToggle} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("link", { name: /applications/i }));
+    expect(onToggle).toHaveBeenCalledTimes(2);
   });
 });

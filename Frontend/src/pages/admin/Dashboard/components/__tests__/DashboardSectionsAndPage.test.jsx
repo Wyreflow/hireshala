@@ -35,7 +35,7 @@ describe("JobsVacanciesUsersSection and PendingActionsSection", () => {
       />
     );
 
-    expect(screen.getByText("04. Jobs & Internships Analysis")).toBeTruthy();
+    expect(screen.getByText("06. Jobs & Internships Analysis")).toBeTruthy();
     expect(screen.getByText("Opportunities Status Breakdown")).toBeTruthy();
     expect(screen.getByText("Free vs Paid Post Mix")).toBeTruthy();
     expect(screen.getByText("900")).toBeTruthy();
@@ -45,7 +45,7 @@ describe("JobsVacanciesUsersSection and PendingActionsSection", () => {
     const onNavigate = vi.fn();
     render(<PendingActionsSection onNavigate={onNavigate} />);
 
-    expect(screen.getByText("08. Pending Actions & Admin Alerts")).toBeTruthy();
+    expect(screen.getByText("09. Pending Actions & Admin Alerts")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
     expect(onNavigate).toHaveBeenCalledWith("/admin/under-review");
 
@@ -79,8 +79,21 @@ describe("Dashboard page integration", () => {
       expect(screen.getByText("512")).toBeTruthy();
     });
     expect(screen.queryByText(/Recruiter & Company Analysis/i)).toBeNull();
-    expect(screen.getByText("07. Enquiry Management")).toBeTruthy();
-    expect(screen.getByText("08. Pending Actions & Admin Alerts")).toBeTruthy();
+    const expectedHeadings = [
+      "01. Portal Logins & Website Traffic",
+      "02. Platform Overview",
+      "03. Enquiry Management",
+      "04. Model-wise Business Overview",
+      "05. Revenue & Payment Analysis",
+      "06. Jobs & Internships Analysis",
+      "07. Live Vacancies on Hireshala",
+      "08. Candidate Activity & User Management",
+      "09. Pending Actions & Admin Alerts",
+    ];
+    const sectionHeadings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((el) => el.textContent?.trim());
+    expect(sectionHeadings).toEqual(expectedHeadings);
     expect(mockGetMasterAdminDashboard).toHaveBeenCalledWith({
       month: "ALL_MONTHS",
       date: "",

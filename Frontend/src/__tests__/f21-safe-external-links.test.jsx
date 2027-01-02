@@ -179,13 +179,14 @@ describe("F-21: Unsafe External URLs & window.open Prevention Across Components"
 
     const hrefs = Array.from(document.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual([
+      "/jobs/v1",
       "https://www.linkedin.com/company/hireshala",
-      "/jobs/HSPJ10",
+      "/jobs/v2",
+      "/jobs/v3",
       "https://jobs.example.com/role/2",
     ]);
-    for (const badText of ["Invalid URL", "Unavailable", "javascript:alert(1)", "file:///etc/passwd"]) {
-      expect(screen.getAllByText(badText).length).toBeGreaterThan(0);
-    }
+    expect(screen.getAllByText("file:///etc/passwd").length).toBeGreaterThan(0);
+    expect(hrefs.some((href) => href?.includes("javascript:") || href?.includes("file:"))).toBe(false);
   });
 
   it("blocks unsafe downloadUrl in StudentAccounts.jsx window.open and allows safe https downloadUrl with noopener,noreferrer", async () => {

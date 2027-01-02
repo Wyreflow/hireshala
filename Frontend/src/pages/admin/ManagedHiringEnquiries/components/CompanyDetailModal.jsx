@@ -202,6 +202,7 @@ export default function CompanyDetailModal({
                 value={enquiry.jobRole}
               />
               <DetailField label="Hiring Type" value={enquiry.hiringType} />
+              <DetailField label="Hiring Model" value={enquiry.hiringModel} />
               <DetailField
                 label="Candidate Type"
                 value={enquiry.candidateType}

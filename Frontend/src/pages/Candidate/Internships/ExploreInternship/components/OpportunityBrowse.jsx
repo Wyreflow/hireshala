@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { workModeBucket } from "../data/Internships";
@@ -14,6 +14,7 @@ import {
   isDeadlineExpired,
   isManagedOpportunity,
   isJobOpportunity,
+  matchesWorkModeFilter,
 } from "../../../../../utils/helper/opportunityFormatter";
 
 // --- HELPER UTILITIES ---
@@ -32,6 +33,7 @@ const matchesSearchFilter = (entry, filter, search, searchFields = []) => {
       const bucket = workModeBucket(entry?.workMode);
       const modeStr = String(entry?.workMode || "").toLowerCase();
       matchesFilter =
+        matchesWorkModeFilter(entry?.workMode, fLower, entry?.rawJob?.workModes) ||
         bucket.toLowerCase() === fLower ||
         modeStr === fLower ||
         modeStr.includes(fLower);
@@ -160,11 +162,15 @@ const buildDetailedJobItem = (j, selected) => {
   const isManaged = isManagedOpportunity(j) || isManagedOpportunity(selected);
   const badgeText = isManaged ? "Managed by Hireshala" : "Posted Directly by Company";
 
-  const resp = resolveArrayField(j.roleResponsibilities, selected?.roleResponsibilities, DEFAULT_JOB_DEFAULTS.responsibilities);
-  const reqs = resolveArrayField(j.requirements, selected?.requirements, DEFAULT_JOB_DEFAULTS.requirements);
-  const pref = resolveArrayField(j.preferredQualifications, selected?.preferredQualifications, DEFAULT_JOB_DEFAULTS.preferred);
-  const elig = resolveArrayField(j.eligibility, selected?.eligibility, DEFAULT_JOB_DEFAULTS.eligibility);
-  const skls = resolveArrayField(j.skills, selected?.skills, DEFAULT_JOB_DEFAULTS.skills);
+  const resp = resolveArrayField(j.roleResponsibilities, selected?.roleResponsibilities, []);
+  const reqs = resolveArrayField(j.requirements, selected?.requirements, []);
+  const pref = resolveArrayField(
+    j.preferredQualification || j.preferredQualifications,
+    selected?.preferredQualification || selected?.preferredQualifications,
+    [],
+  );
+  const elig = resolveArrayField(j.eligibility, selected?.eligibility, []);
+  const skls = resolveArrayField(j.skills, selected?.skills, []);
   const bnft = resolveArrayField(j.employeeBenefits, selected?.employeeBenefits, DEFAULT_JOB_DEFAULTS.benefits);
   const gns = resolveArrayField(j.gains, selected?.gains, DEFAULT_JOB_DEFAULTS.gains);
 
@@ -179,6 +185,7 @@ const buildDetailedJobItem = (j, selected) => {
     id: j._id,
     _id: j._id,
     slug: j._id,
+    jobId: j.jobId || selected?.jobId || "",
     title: j.title || selected?.title,
     company: compName,
     companyDescription: j.companyId?.companyDescription || selected?.companyDescription || "",
@@ -242,9 +249,15 @@ const buildDetailedInternshipItem = (item, selected) => {
     ? [item.requirements]
     : resolveArrayField(selected?.requirements, null, []);
 
-  const pref = item.preferredQualification
-    ? [item.preferredQualification]
-    : resolveArrayField(selected?.preferredQualifications, null, []);
+  const pref = item.preferredQualification || item.preferredQualifications
+    ? (Array.isArray(item.preferredQualification || item.preferredQualifications)
+      ? (item.preferredQualification || item.preferredQualifications)
+      : [item.preferredQualification || item.preferredQualifications])
+    : resolveArrayField(
+      selected?.preferredQualification || selected?.preferredQualifications,
+      null,
+      [],
+    );
 
   const elig = item.eligibility
     ? [item.eligibility]
@@ -263,6 +276,7 @@ const buildDetailedInternshipItem = (item, selected) => {
     id: item._id,
     _id: item._id,
     slug: item._id,
+    internshipId: item.internshipId || selected?.internshipId || "",
     title: item.title || selected?.title,
     company: compName,
     companyDescription: item.companyId?.companyDescription || selected?.companyDescription || "",
@@ -345,13 +359,16 @@ export default function OpportunityBrowse({
     location.pathname.includes("premium-opportunities") ||
     Boolean(navigatePath && navigatePath.includes("premium-opportunities"));
 
-  const getBasePath = (entry) => {
-    const isJobItem = entry ? checkIsJob(entry) : type === "job";
-    if (isPremiumSection) {
-      return `/student/premium-opportunities/${isJobItem ? "job" : "internship"}`;
-    }
-    return isJobItem ? "/student/opportunities/job" : "/student/opportunities/internship";
-  };
+  const getBasePath = useCallback(
+    (entry) => {
+      const isJobItem = entry ? checkIsJob(entry) : type === "job";
+      if (isPremiumSection) {
+        return `/student/premium-opportunities/${isJobItem ? "job" : "internship"}`;
+      }
+      return isJobItem ? "/student/opportunities/job" : "/student/opportunities/internship";
+    },
+    [checkIsJob, isPremiumSection, type]
+  );
 
   const filtered = useMemo(() => {
     return (items || []).filter((entry) =>
@@ -393,6 +410,7 @@ export default function OpportunityBrowse({
     const isCurrentInFiltered = filtered.some(
       (e) => String(e?._id || e?.id || e?.slug) === currentId
     );
+    let active = true;
     if (!isCurrentInFiltered && filtered[0]) {
       const firstItem = filtered[0];
       const targetId = firstItem._id || firstItem.id || firstItem.slug;
@@ -402,13 +420,21 @@ export default function OpportunityBrowse({
         replace: true,
         state: { selectedSlug: targetId, opportunity: firstItem },
       });
-      setDetailedItem(
-        isJobItem
-          ? buildDetailedJobItem(firstItem, firstItem)
-          : buildDetailedInternshipItem(firstItem, firstItem)
-      );
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setDetailedItem(
+          isJobItem
+            ? buildDetailedJobItem(firstItem, firstItem)
+            : buildDetailedInternshipItem(firstItem, firstItem)
+        );
+      });
     }
-  }, [filter, search, filtered]);
+    return () => {
+      active = false;
+    };
+  }, [filter, search, filtered, checkIsJob, getBasePath, navigate, selectedSlug, urlId]);
+
+  const recordedViewIdsRef = useRef(new Set());
 
   // 1. Cross-type auto-detection & detail fetching:
   // Query primary service first to avoid 500 "Job opportunity not found" / "Internship not found" errors
@@ -420,6 +446,8 @@ export default function OpportunityBrowse({
       (entry) => String(entry._id || entry.id || entry.slug) === idStr
     );
 
+    let isMounted = true;
+
     if (inCurrentItems) {
       const isJobItem = checkIsJob(inCurrentItems);
       const isManaged = isManagedOpportunity(inCurrentItems);
@@ -430,16 +458,22 @@ export default function OpportunityBrowse({
           return;
         }
         const targetType = isJobItem ? "job" : "internship";
-        setDetailedItem((prev) => {
-          if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
-            return prev;
-          }
-          return isJobItem
-            ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
-            : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+        void Promise.resolve().then(() => {
+          if (!isMounted) return;
+          setDetailedItem((prev) => {
+            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.aboutRole || prev.skills?.length > 0)) {
+              return prev;
+            }
+            return isJobItem
+              ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
+              : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+          });
         });
         if (!location.pathname.includes(`/premium-opportunities/${targetType}/${idStr}`)) {
           navigate(`/student/premium-opportunities/${targetType}/${idStr}`, { replace: true });
+          return () => {
+            isMounted = false;
+          };
         }
       } else if (isManaged) {
         navigate(`/student/premium-opportunities/${isJobItem ? "job" : "internship"}/${idStr}`, { replace: true });
@@ -451,21 +485,26 @@ export default function OpportunityBrowse({
         navigate(`/student/opportunities/internship/${idStr}`, { replace: true });
         return;
       } else {
-        setDetailedItem((prev) => {
-          if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.skills?.length > 0)) {
-            return prev;
-          }
-          return isJobItem
-            ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
-            : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+        void Promise.resolve().then(() => {
+          if (!isMounted) return;
+          setDetailedItem((prev) => {
+            if (prev && String(prev._id || prev.id) === idStr && (prev.aboutTheRole || prev.aboutRole || prev.skills?.length > 0)) {
+              return prev;
+            }
+            return isJobItem
+              ? buildDetailedJobItem(inCurrentItems, inCurrentItems)
+              : buildDetailedInternshipItem(inCurrentItems, inCurrentItems);
+          });
         });
       }
     }
 
     const isHexId = /^[0-9a-fA-F]{24}$/.test(idStr);
-    if (!isHexId) return;
-
-    let isMounted = true;
+    if (!isHexId) {
+      return () => {
+        isMounted = false;
+      };
+    }
 
     const handleResolvedItem = (item, isJob) => {
       if (!isMounted) return;
@@ -523,7 +562,13 @@ export default function OpportunityBrowse({
       }
     };
 
-    const probeConfig = { suppressErrorToast: true };
+    const isAlreadyRecorded = recordedViewIdsRef.current.has(idStr);
+    if (!isAlreadyRecorded) {
+      recordedViewIdsRef.current.add(idStr);
+    }
+    const probeConfig = isAlreadyRecorded
+      ? { suppressErrorToast: true, params: { skipView: "1" } }
+      : { suppressErrorToast: true };
     const preferJobQuery =
       type === "job" ||
       location.pathname.includes("/job") ||
@@ -603,7 +648,7 @@ export default function OpportunityBrowse({
     return () => {
       isMounted = false;
     };
-  }, [urlId, type, items, navigate, location.pathname, isPremiumSection, navigatePath]);
+  }, [urlId, type, items, navigate, location.pathname, isPremiumSection, navigatePath, checkIsJob, selected]);
 
   // Real-time removal: drop detailedItem and navigate off deleted IDs immediately
   useEffect(() => {
@@ -634,7 +679,9 @@ export default function OpportunityBrowse({
       const basePath = getBasePath(selected);
       navigate(`${basePath}/${queryId}`, { replace: true });
     }
-  }, [searchParams, paramId, type, navigate, selected, isPremiumSection]);
+  }, [searchParams, paramId, type, navigate, selected, isPremiumSection, getBasePath]);
+
+  const hasAutoNavigatedRef = useRef(false);
 
   // 3. Set path param if none provided and selected item is ready
   useEffect(() => {
@@ -642,21 +689,36 @@ export default function OpportunityBrowse({
       const targetId = selected?._id || selected?.id || selected?.slug;
       if (targetId) {
         const basePath = getBasePath(selected);
+        hasAutoNavigatedRef.current = true;
         navigate(`${basePath}/${targetId}`, { replace: true, state: { selectedSlug: targetId } });
       }
     }
-  }, [paramId, selected, type, navigate, isPremiumSection]);
+  }, [paramId, selected, type, navigate, isPremiumSection, getBasePath]);
 
   // 4. Fallback detail loader when no urlId is set yet
   useEffect(() => {
     if (urlId) return;
 
     const targetId = selected?.id || selected?._id;
-    const isValidId = Boolean(targetId && /^[0-9a-fA-F]{24}$/.test(String(targetId)));
+    const targetIdStr = targetId ? String(targetId) : "";
+    const isValidId = Boolean(targetIdStr && /^[0-9a-fA-F]{24}$/.test(targetIdStr));
     if (!isValidId) {
-      setDetailedItem(null);
-      return;
+      let active = true;
+      void Promise.resolve().then(() => {
+        if (active) setDetailedItem(null);
+      });
+      return () => {
+        active = false;
+      };
     }
+
+    const isAlreadyRecorded = recordedViewIdsRef.current.has(targetIdStr);
+    if (!isAlreadyRecorded) {
+      recordedViewIdsRef.current.add(targetIdStr);
+    }
+    const fallbackConfig = isAlreadyRecorded
+      ? { suppressErrorToast: true, params: { skipView: "1" } }
+      : { suppressErrorToast: true };
 
     let isMounted = true;
     const preferJobQuery =
@@ -664,7 +726,7 @@ export default function OpportunityBrowse({
       location.pathname.includes("/job") ||
       Boolean(selected && checkIsJob(selected));
     if (preferJobQuery) {
-      getPublicJobById(targetId, { suppressErrorToast: true })
+      getPublicJobById(targetId, fallbackConfig)
         .then((res) => {
           if (!isMounted) return;
           const j = res.data?.data?.job || res.data?.data?.data || res.data?.data || res.data;
@@ -674,7 +736,7 @@ export default function OpportunityBrowse({
         })
         .catch(() => { });
     } else {
-      getPublicInternshipById(targetId, { suppressErrorToast: true })
+      getPublicInternshipById(targetId, fallbackConfig)
         .then((res) => {
           if (!isMounted) return;
           const item = res.data?.data?.internship || res.data?.data?.data || res.data?.data || res.data;
@@ -688,13 +750,23 @@ export default function OpportunityBrowse({
     return () => {
       isMounted = false;
     };
-  }, [type, selected, urlId]);
+  }, [type, selected, urlId, checkIsJob, location.pathname]);
 
   const [mobileTab, setMobileTab] = useState("list");
 
   useEffect(() => {
     if (urlId) {
-      setMobileTab("detail");
+      if (hasAutoNavigatedRef.current) {
+        hasAutoNavigatedRef.current = false;
+        return;
+      }
+      let active = true;
+      void Promise.resolve().then(() => {
+        if (active) setMobileTab("detail");
+      });
+      return () => {
+        active = false;
+      };
     }
   }, [urlId]);
 
@@ -720,11 +792,16 @@ export default function OpportunityBrowse({
     currentActiveId &&
     detailedId === currentActiveId
   );
-  const itemToDisplay = isDetailedMatching ? detailedItem : (selected || detailedItem);
+  const isEmptyResults = !isLoading && displayItems.length === 0;
+  const itemToDisplay = isEmptyResults
+    ? null
+    : isDetailedMatching
+      ? detailedItem
+      : (selected || detailedItem);
 
   return (
-    <main className="flex-1 bg-[#F8FAFC] w-full min-h-screen lg:min-h-0 lg:h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] lg:overflow-hidden px-3 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex flex-col gap-3 sm:gap-4 font-sans">
-      <div className="shrink-0 w-full">
+    <main className="flex-1 bg-[#F4F7FB] w-full min-h-screen lg:min-h-0 lg:h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] lg:overflow-hidden px-3 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col gap-3.5 sm:gap-4 font-sans">
+      <div className={`shrink-0 w-full ${mobileTab === "detail" ? "hidden lg:block" : "block"}`}>
         <SearchFilter
           type={type}
           search={search}
@@ -736,7 +813,7 @@ export default function OpportunityBrowse({
       </div>
 
       <div className="flex-1 min-h-0 w-full lg:h-full">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,400px)_minmax(0,1fr)] gap-4 sm:gap-5 items-stretch lg:h-full lg:min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] xl:grid-cols-[minmax(340px,400px)_minmax(0,1fr)] gap-4 sm:gap-5 items-stretch lg:h-full lg:min-h-0">
           <div className={`lg:h-full lg:min-h-0 ${mobileTab === "detail" ? "hidden lg:block" : "block"}`}>
             <InternshipListPanel
               type={type}
@@ -748,10 +825,11 @@ export default function OpportunityBrowse({
             />
           </div>
 
-          <div className={`lg:h-full lg:min-h-0 ${mobileTab === "list" ? "hidden lg:block" : "block"}`}>
+          <div className={`min-w-0 lg:h-full lg:min-h-0 ${mobileTab === "list" ? "hidden lg:block" : "block"}`}>
             <OpportunityDetailPanel
               item={itemToDisplay}
-              type={checkIsJob(itemToDisplay) ? "job" : "internship"}
+              isEmpty={isEmptyResults}
+              type={itemToDisplay ? (checkIsJob(itemToDisplay) ? "job" : "internship") : type}
               onBack={() => {
                 if (window.innerWidth >= 1024 && navigatePath) {
                   navigate(navigatePath);

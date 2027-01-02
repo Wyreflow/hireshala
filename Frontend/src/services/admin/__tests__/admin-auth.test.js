@@ -90,4 +90,21 @@ describe("adminLogin role-based authentication", () => {
     expect(result.message).toMatch(expectedMessage);
     expect(localStorage.getItem("userRole")).toBeNull();
   });
+
+  it("rejects staff emails when trusted managed-hiring claims are absent (F-34)", async () => {
+    for (const staffEmail of ["recruiter@hireshala.com", "rishab@hireshala.com"]) {
+      loginWithCredentials.mockResolvedValue({
+        data: { data: { accessToken: "tok", user: { role: "recruiter", email: staffEmail } } },
+      });
+      PrivateApi.get.mockResolvedValue({
+        data: { data: { email: staffEmail, isManagedHiringHr: false } },
+      });
+
+      const result = await adminLogin({ email: staffEmail, password: "Password@123" });
+
+      expect(result.success).toBe(false);
+      expect(result.message).toMatch(/Recruiter Login portal/i);
+      expect(localStorage.getItem("userRole")).toBeNull();
+    }
+  });
 });

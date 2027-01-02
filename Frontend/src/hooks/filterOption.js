@@ -72,15 +72,17 @@ export const extractDynamicOptionsWithCounts = (data = [], key) => {
  * });
  */
 export const useDynamicFilterOptions = (data = [], keyConfig = {}) => {
+  const serializedKeyConfig = JSON.stringify(keyConfig);
   return useMemo(() => {
+    const parsedKeyConfig = JSON.parse(serializedKeyConfig);
     const result = {};
 
-    Object.entries(keyConfig).forEach(([optionName, dataKey]) => {
+    Object.entries(parsedKeyConfig).forEach(([optionName, dataKey]) => {
       result[optionName] = extractDynamicOptions(data, dataKey);
     });
 
     return result;
-  }, [data, JSON.stringify(keyConfig)]);
+  }, [data, serializedKeyConfig]);
 };
 
 /**
@@ -101,7 +103,14 @@ export const useVacancyFilterOptions = (vacancies = []) => {
       categories: extractDynamicOptions(list, "category"),
       eligibilities: extractDynamicOptions(list, "freshersOrExperienced"),
       locations: extractDynamicOptions(list, "location"),
-      workModes: extractDynamicOptions(list, "workMode"),
+      workModes: Array.from(
+        new Set(
+          extractDynamicOptions(list, "workMode")
+            .flatMap((val) => String(val).split(","))
+            .map((part) => part.trim())
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
     };
   }, [vacancies]);
 };

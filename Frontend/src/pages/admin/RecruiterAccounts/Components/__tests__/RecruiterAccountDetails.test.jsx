@@ -132,12 +132,15 @@ describe('RecruiterAccountDetails - real data', () => {
     expect(screen.getByText('111222')).toBeInTheDocument();
     expect(screen.getByText('333444')).toBeInTheDocument();
     expect(screen.getByText('edunova.in')).toBeInTheDocument();
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
     expect(screen.getByText('REG-1')).toBeInTheDocument();
-    expect(screen.getByText('CIN-1')).toBeInTheDocument();
+    expect(screen.queryByText('CIN Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('Registration Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('CIN-1')).not.toBeInTheDocument();
     expect(screen.getByText('2018')).toBeInTheDocument();
     expect(screen.getByText('11-50')).toBeInTheDocument();
     expect(screen.getByText('Baner, Pune')).toBeInTheDocument();
-    expect(screen.getByText('Visit website').closest('a')).toHaveAttribute('href', 'https://edunova.com');
+    expect(screen.getByText('Visit website').closest('a')).toHaveAttribute('href', 'https://edunova.com/');
     expect(screen.getByText('Open company page').closest('a')).toHaveAttribute(
       'href',
       'https://linkedin.com/company/edunova'
@@ -189,6 +192,22 @@ describe('RecruiterAccountDetails - real data', () => {
     expect(screen.getByText('Personal details submitted')).toBeInTheDocument();
     expect(screen.getByText('Organization details submitted')).toBeInTheDocument();
     unmount();
+
+    const { unmount: unmountIncomplete } = renderPage(
+      emptyRecruiter({
+        name: 'Ronit Patel',
+        firstName: 'Ronit',
+        lastName: 'Patel',
+        email: '58patelronit@gmail.com',
+        personalEmail: '58patelronit@gmail.com',
+        company: 'Amazon',
+        officialEmail: '58patelronit@gmail.com',
+        workLocation: 'Global',
+      })
+    );
+    expect(screen.getByText('Personal details missing')).toBeInTheDocument();
+    expect(screen.getByText('Organization details missing')).toBeInTheDocument();
+    unmountIncomplete();
 
     renderPage(emptyRecruiter({ name: '' }));
     expect(screen.getByText('Personal details missing')).toBeInTheDocument();
@@ -425,6 +444,33 @@ describe('RecruiterAccountDetails - admin actions', () => {
     expect(onUpdateStatus).toHaveBeenLastCalledWith('rec1', 'Rejected', undefined, 'Logo missing');
   });
 
+  it('disables Approve buttons when recruiter or company details are incomplete', () => {
+    const { onUpdateStatus } = setup(
+      emptyRecruiter({
+        name: 'Ronit Patel',
+        firstName: 'Ronit',
+        lastName: 'Patel',
+        email: '58patelronit@gmail.com',
+        personalEmail: '58patelronit@gmail.com',
+        company: 'Amazon',
+        officialEmail: '58patelronit@gmail.com',
+      })
+    );
+
+    const approveAndVerifyBtn = screen.getByRole('button', { name: 'Approve & Verify' });
+    const cardApproveBtn = screen.getByRole('button', { name: 'Approve' });
+    expect(approveAndVerifyBtn).toBeDisabled();
+    expect(cardApproveBtn).toBeDisabled();
+    expect(
+      screen.getByText('Complete both Recruiter Information and Company Information before approving.')
+    ).toBeInTheDocument();
+
+    fireEvent.click(approveAndVerifyBtn);
+    fireEvent.click(cardApproveBtn);
+    expect(onUpdateStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Yes, Approve/i })).not.toBeInTheDocument();
+  });
+
   it('does not fail when the page was not given the action handlers', async () => {
     renderPage(fullRecruiter());
 
@@ -497,7 +543,7 @@ describe('RecruiterAccountDetails - access badges', () => {
   });
 });
 
-describe('RecruiterAccountDetails - Plan & Posting Limits persistence', () => {
+describe('RecruiterAccountDetails - dynamic Plan Limits & company persistence', () => {
   const customPlanRecruiter = (planOverrides = {}) =>
     fullRecruiter({
       plan: {
@@ -521,151 +567,88 @@ describe('RecruiterAccountDetails - Plan & Posting Limits persistence', () => {
       },
     });
 
-  it('renders persisted Custom Credit Plan from backend recruiter.plan on mount (refresh/reopen)', () => {
+  it('removes Plan & Posting Limits and Expiry Settings cards and shows dynamic Custom Plan Limits', () => {
     renderPage(customPlanRecruiter());
 
+    expect(screen.queryByText('Plan & Posting Limits')).not.toBeInTheDocument();
+    expect(screen.queryByText('Expiry Settings')).not.toBeInTheDocument();
+    expect(screen.getByText('Custom Plan Limits')).toBeInTheDocument();
     expect(screen.getByText('Custom Plan')).toBeInTheDocument();
     expect(screen.getByText('₹4,999')).toBeInTheDocument();
-    expect(screen.getByText('18')).toBeInTheDocument();
-    expect(screen.getByText('150')).toBeInTheDocument();
+    expect(screen.getByText('18 posts')).toBeInTheDocument();
+    expect(screen.getByText('150 applications')).toBeInTheDocument();
     expect(screen.getByText('45 days')).toBeInTheDocument();
     expect(screen.getByText('2027-06-30')).toBeInTheDocument();
-    expect(screen.getByText('3/5 posts used')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Use Free Plan' })).not.toBeDisabled();
   });
 
-  it('displays ₹0 properly when customPlanPrice is 0', () => {
-    renderPage(customPlanRecruiter({ customPlanPrice: 0 }));
-
-    const customCard = screen.getByText('Custom Credit Plan').closest('div.rounded-xl');
-    expect(within(customCard).getByText('₹0')).toBeInTheDocument();
-  });
-
-  it('submits updated Custom Credit Plan values via onUpdatePlan and keeps them after remount', async () => {
-    const savedPlan = {
-      planType: 'Custom',
-      customFreeLimit: 25,
-      customAppLimitType: 'Number',
-      customAppLimitNumber: 250,
-      customVisibilityDays: 60,
-      customPlanPrice: 7999,
-      customValidFrom: '2026-12-05',
-      customValidTo: '2027-08-31',
-      customStatusText: 'Active',
-      autoDowngrade: true,
-      hasCustomPlan: true,
-      defaultFreeLimit: 5,
-      defaultAppLimit: 50,
-      defaultVisibilityDays: 30,
-      defaultPlanPrice: 0,
-      freeJobsUsedThisMonth: 1,
-    };
-    const onUpdatePlan = vi.fn().mockResolvedValue({ success: true, data: savedPlan });
-    const { rerender, unmount } = renderPage(
-      fullRecruiter({ plan: { planType: 'Default', hasCustomPlan: false, freeJobsUsedThisMonth: 1 } }),
-      { onUpdatePlan }
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Custom Plan' }));
-
-    fireEvent.change(screen.getByLabelText('Monthly Job Post Limit'), { target: { value: '25' } });
-    fireEvent.change(screen.getByLabelText('Applications Per Job'), { target: { value: '250' } });
-    fireEvent.change(screen.getByLabelText('Website Visibility (Days)'), { target: { value: '60' } });
-    fireEvent.change(screen.getByLabelText('Plan Price (₹)'), { target: { value: '7999' } });
-    fireEvent.change(screen.getByLabelText('Plan Start Date'), { target: { value: '2026-12-05' } });
-    fireEvent.change(screen.getByLabelText('Plan Expiry Date'), { target: { value: '2027-08-31' } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save Custom Plan' }));
-
-    await waitFor(() =>
-      expect(onUpdatePlan).toHaveBeenCalledWith('rec1', {
-        planType: 'Custom',
-        customFreeLimit: 25,
-        customAppLimitType: 'Number',
-        customAppLimitNumber: 250,
-        customVisibilityDays: 60,
-        customPlanPrice: 7999,
-        customValidFrom: '2026-12-05',
-        customValidTo: '2027-08-31',
-        customStatus: 'Active',
-        autoDowngrade: true,
+  it('shows Default Free Plan Limits when on Free Plan and ₹0 when customPlanPrice is 0', () => {
+    const { rerender } = renderPage(
+      fullRecruiter({
+        plan: {
+          planType: 'Default',
+          hasCustomPlan: false,
+          defaultFreeLimit: 5,
+          defaultAppLimit: 50,
+          defaultVisibilityDays: 30,
+          defaultPlanPrice: 0,
+        },
       })
     );
 
-    // Parent updates recruiter prop with backend response; modal closes
+    expect(screen.getByText('Default Free Plan Limits')).toBeInTheDocument();
+    expect(screen.getByText('Free Plan')).toBeInTheDocument();
+    expect(screen.getByText('5 posts')).toBeInTheDocument();
+    expect(screen.getByText('50 applications')).toBeInTheDocument();
+    expect(screen.getByText('30 days')).toBeInTheDocument();
+    expect(screen.getByText('₹0')).toBeInTheDocument();
+
     rerender(
       <RecruiterAccountDetails
-        recruiter={fullRecruiter({ plan: savedPlan })}
+        recruiter={customPlanRecruiter({ customPlanPrice: 0, customAppLimitType: 'Unlimited' })}
         onBack={vi.fn()}
-        onUpdatePlan={onUpdatePlan}
       />
     );
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Save Custom Plan' })).not.toBeInTheDocument()
-    );
-    expect(screen.getByText('₹7,999')).toBeInTheDocument();
-    expect(screen.getByText('25')).toBeInTheDocument();
-    expect(screen.getByText('250')).toBeInTheDocument();
-    expect(screen.getByText('60 days')).toBeInTheDocument();
-
-    // Unmount and remount (simulate refresh / navigation / new login)
-    unmount();
-    renderPage(fullRecruiter({ plan: savedPlan }));
-    expect(screen.getByText('Custom Plan')).toBeInTheDocument();
-    expect(screen.getByText('₹7,999')).toBeInTheDocument();
-    expect(screen.getByText('25')).toBeInTheDocument();
+    expect(screen.getByText('Custom Plan Limits')).toBeInTheDocument();
+    expect(screen.getByText('Unlimited')).toBeInTheDocument();
+    expect(screen.getByText('₹0')).toBeInTheDocument();
   });
 
-  it('rejects inverted dates without calling onUpdatePlan', () => {
-    const onUpdatePlan = vi.fn();
-    renderPage(fullRecruiter(), { onUpdatePlan });
+  it('persists Edit Company changes via onUpdateCompany and closes modal on success', async () => {
+    const onUpdateCompany = vi.fn().mockResolvedValue({ success: true });
+    renderPage(fullRecruiter(), { onUpdateCompany });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Custom Plan' }));
-    fireEvent.change(screen.getByLabelText('Plan Start Date'), { target: { value: '2027-05-10' } });
-    fireEvent.change(screen.getByLabelText('Plan Expiry Date'), { target: { value: '2027-05-01' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Custom Plan' }));
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Plan Expiry Date must be on or after the Plan Start Date.'
-    );
-    expect(onUpdatePlan).not.toHaveBeenCalled();
-  });
-
-  it('keeps modal open and shows error without switching plan when save fails', async () => {
-    const onUpdatePlan = vi
-      .fn()
-      .mockResolvedValue({ success: false, message: 'Database write failed' });
-    renderPage(fullRecruiter({ plan: { planType: 'Default', hasCustomPlan: false } }), {
-      onUpdatePlan,
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Custom Plan' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Custom Plan' }));
+    fireEvent.click(screen.getByText('Edit Company'));
+    fireEvent.change(screen.getByDisplayValue('Edunova'), { target: { value: 'Edunova Labs' } });
+    fireEvent.change(screen.getByDisplayValue('111222'), { target: { value: '999000' } });
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Database write failed')
+      expect(onUpdateCompany).toHaveBeenCalledWith(
+        'rec1',
+        expect.objectContaining({
+          organizationName: 'Edunova Labs',
+          officialEmail: 'hr@edunova.com',
+          contactNumber: '999000',
+        })
+      )
     );
-    expect(screen.getByRole('button', { name: 'Save Custom Plan' })).toBeInTheDocument();
-    expect(screen.getByText('Free Plan', { selector: 'span.rounded-full' })).toBeInTheDocument();
-  });
-
-  it('persists switching back to Free Plan via Use Free Plan and Reset Account to Free Plan', async () => {
-    const onUpdatePlan = vi
-      .fn()
-      .mockResolvedValue({ success: true, data: { planType: 'Default', hasCustomPlan: true } });
-    renderPage(customPlanRecruiter(), { onUpdatePlan });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Use Free Plan' }));
-
     await waitFor(() =>
-      expect(onUpdatePlan).toHaveBeenCalledWith('rec1', {
-        planType: 'Default',
-        autoDowngrade: true,
-      })
+      expect(screen.queryByText('Edit Company Information')).not.toBeInTheDocument()
     );
   });
 
-  it('preserves Custom Credit Plan after unrelated profile edits', () => {
+  it('keeps Edit Company modal open when onUpdateCompany fails', async () => {
+    const onUpdateCompany = vi.fn().mockResolvedValue({ success: false, message: 'Save failed' });
+    renderPage(fullRecruiter(), { onUpdateCompany });
+
+    fireEvent.click(screen.getByText('Edit Company'));
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(onUpdateCompany).toHaveBeenCalled());
+    expect(screen.getByText('Edit Company Information')).toBeInTheDocument();
+  });
+
+  it('preserves Custom Plan Limits after unrelated profile edits', () => {
     const onUpdateRecruiter = vi.fn();
     renderPage(customPlanRecruiter(), { onUpdateRecruiter });
 
@@ -674,6 +657,168 @@ describe('RecruiterAccountDetails - Plan & Posting Limits persistence', () => {
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
     expect(onUpdateRecruiter.mock.calls[0][0].plan.planType).toBe('Custom');
-    expect(screen.getByText('Custom Plan')).toBeInTheDocument();
+    expect(screen.getByText('Custom Plan Limits')).toBeInTheDocument();
+  });
+
+  it('shows Listed or Not Listed badge beside Company Name based on Partner Companies status', () => {
+    const { rerender } = renderPage(fullRecruiter({ isCompanyListed: true }));
+    expect(screen.getByText('Listed')).toBeInTheDocument();
+
+    rerender(
+      <RecruiterAccountDetails
+        recruiter={fullRecruiter({ isCompanyListed: false })}
+        onBack={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Not Listed')).toBeInTheDocument();
+
+    rerender(
+      <RecruiterAccountDetails
+        recruiter={fullRecruiter({ isCompanyListed: null })}
+        onBack={vi.fn()}
+      />
+    );
+    expect(screen.queryByText('Listed')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not Listed')).not.toBeInTheDocument();
+  });
+
+  it('handles all four legacy CIN/registration data cases in Account Details and Edit Company modal', async () => {
+    const onUpdateCompany = vi.fn().mockResolvedValue({ success: true });
+
+    // 1. Only registrationNumber
+    const r1 = renderPage(fullRecruiter({ registrationNumber: 'REG-ONLY', cinNumber: '' }), { onUpdateCompany });
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('REG-ONLY')).toHaveLength(1);
+    r1.unmount();
+
+    // 2. Only cinNumber -> displays once in details and loads in Edit modal
+    const r2 = renderPage(fullRecruiter({ registrationNumber: '', cinNumber: 'CIN-ONLY-77' }), { onUpdateCompany });
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('CIN-ONLY-77')).toHaveLength(1);
+    fireEvent.click(screen.getByText('Edit Company'));
+    const editInput = screen.getByLabelText('CIN/REGISTRATION NUMBER');
+    expect(editInput).toHaveValue('CIN-ONLY-77');
+    expect(screen.queryByLabelText('CIN Number')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Registration Number')).not.toBeInTheDocument();
+    fireEvent.change(editInput, { target: { value: 'UPDATED-88' } });
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() =>
+      expect(onUpdateCompany).toHaveBeenCalledWith(
+        'rec1',
+        expect.objectContaining({ registrationNumber: 'UPDATED-88' })
+      )
+    );
+    expect(onUpdateCompany.mock.calls[0][1].cinNumber).toBeUndefined();
+    r2.unmount();
+
+    // 3. Both populated -> displays primary registrationNumber once
+    const r3 = renderPage(fullRecruiter({ registrationNumber: 'REG-PRIMARY', cinNumber: 'CIN-OLD' }));
+    expect(screen.getByText('REG-PRIMARY')).toBeInTheDocument();
+    expect(screen.queryByText('CIN-OLD')).not.toBeInTheDocument();
+    r3.unmount();
+
+    // 4. Both empty -> displays Not provided
+    renderPage(fullRecruiter({ registrationNumber: '', cinNumber: '' }));
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('Not provided').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('displays single CIN/REGISTRATION NUMBER field inside ViewRecruiterModal for all four legacy data cases', async () => {
+    const { default: ViewRecruiterModal } = await import('../ViewRecruiterModal');
+
+    // Only cinNumber
+    const m1 = render(
+      <ViewRecruiterModal
+        isOpen
+        onClose={vi.fn()}
+        recruiter={{ name: 'R1', company: 'C1', registrationNumber: '', cinNumber: 'U12345DL' }}
+      />
+    );
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getAllByText('U12345DL')).toHaveLength(1);
+    expect(screen.queryByText('CIN Number')).not.toBeInTheDocument();
+    expect(screen.queryByText('Registration Number')).not.toBeInTheDocument();
+    m1.unmount();
+
+    // Both populated -> shows registrationNumber once
+    const m2 = render(
+      <ViewRecruiterModal
+        isOpen
+        onClose={vi.fn()}
+        recruiter={{ name: 'R2', company: 'C2', registrationNumber: 'REG-222', cinNumber: 'CIN-111' }}
+      />
+    );
+    expect(screen.getByText('REG-222')).toBeInTheDocument();
+    expect(screen.queryByText('CIN-111')).not.toBeInTheDocument();
+    m2.unmount();
+
+    // Both empty -> shows —
+    render(
+      <ViewRecruiterModal
+        isOpen
+        onClose={vi.fn()}
+        recruiter={{ name: 'R3', company: 'C3', registrationNumber: '', cinNumber: '' }}
+      />
+    );
+    expect(screen.getByText('CIN/REGISTRATION NUMBER')).toBeInTheDocument();
+    expect(screen.getByText('CIN/REGISTRATION NUMBER').nextElementSibling?.textContent).toBe('—');
+  });
+
+  it('validates Designation and Employee ID in EditRecruiterProfileModal and preserves empty legacy designation on unrelated updates', async () => {
+    const onUpdateProfile = vi.fn().mockResolvedValue({ success: true });
+    const firstRender = renderPage(fullRecruiter(), { onUpdateProfile });
+
+    fireEvent.click(screen.getByText('Edit Details'));
+    const designationInput = screen.getByLabelText('Designation');
+    const employeeIdInput = screen.getByLabelText('Employee ID');
+
+    expect(designationInput).toHaveAttribute('maxLength', '100');
+    expect(employeeIdInput).toHaveAttribute('maxLength', '50');
+
+    // Invalid Designation blocks submit
+    fireEvent.change(designationInput, { target: { value: 'Manager123' } });
+    expect(
+      screen.getByText('Designation must contain only alphabets and spaces (2–100 characters).')
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    expect(onUpdateProfile).not.toHaveBeenCalled();
+
+    // Invalid Employee ID blocks submit
+    fireEvent.change(designationInput, { target: { value: '  Senior Manager  ' } });
+    fireEvent.change(employeeIdInput, { target: { value: 'EMP@10245' } });
+    expect(
+      screen.getByText(
+        'Employee ID must contain only letters, numbers, hyphens, underscores or forward slashes (maximum 50 characters).'
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    expect(onUpdateProfile).not.toHaveBeenCalled();
+
+    // Valid trimmed values save cleanly
+    fireEvent.change(employeeIdInput, { target: { value: '  IND-HR-2026-001  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    await waitFor(() =>
+      expect(onUpdateProfile).toHaveBeenCalledWith(
+        'rec1',
+        expect.objectContaining({
+          designation: 'Senior Manager',
+          employeeId: 'IND-HR-2026-001',
+        })
+      )
+    );
+    firstRender.unmount();
+
+    // Empty legacy designation omitted when Admin edits unrelated fields
+    onUpdateProfile.mockClear();
+    renderPage(
+      fullRecruiter({ designation: '', employeeId: '' }),
+      { onUpdateProfile }
+    );
+    fireEvent.click(screen.getByText('Edit Details'));
+    fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Updated' } });
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    await waitFor(() => expect(onUpdateProfile).toHaveBeenCalledTimes(1));
+    expect(onUpdateProfile.mock.calls[0][1].firstName).toBe('Updated');
+    expect('designation' in onUpdateProfile.mock.calls[0][1]).toBe(false);
   });
 });

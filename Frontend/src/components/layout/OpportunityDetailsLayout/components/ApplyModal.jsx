@@ -106,9 +106,9 @@ export default function ApplyModal({ isOpen, onClose, title, company, opportunit
       ariaLabelledby="apply-modal-title"
     >
       {/* Modal Header */}
-      <div className="bg-[#012C95] text-white p-6 relative">
-        <h3 id="apply-modal-title" className="text-lg font-bold leading-tight">Apply for Position</h3>
-        <p className="text-xs text-white/80 font-medium mt-1">
+      <div className="bg-[#012C95] text-white p-6 relative min-w-0">
+        <h3 id="apply-modal-title" className="text-lg font-bold leading-tight pr-8">Apply for Position</h3>
+        <p className="text-xs text-white/80 font-medium mt-1 pr-8 wrap-anywhere">
           {title} at {company}
         </p>
 

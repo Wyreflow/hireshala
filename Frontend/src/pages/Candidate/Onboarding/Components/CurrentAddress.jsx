@@ -1,5 +1,6 @@
 import CustomSelect from "./CustomSelect";
-import { INDIAN_STATES } from "../constants/onboarding";
+import { ADDRESS_LINE_MAX_LENGTH, INDIAN_STATES } from "../constants/onboarding";
+import { getCitiesForState } from "../../../../constants/indianCities";
 
 // Matches the CustomSelect trigger height/text so State, City and Pin Code
 // line up. mt-1 mirrors the spacing CustomSelect puts under its label.
@@ -8,6 +9,8 @@ const inputStyle =
   "text-[#31373F] outline-none focus:border-[#012C95]";
 
 function CurrentAddress({ formData, errors, onChange }) {
+  const cityOptions = getCitiesForState(formData.currentState);
+
   return (
     // Tighter top padding than bottom, so the heading sits higher in the card
     <div className="bg-white rounded-2xl md:rounded-[28px] border border-[#C3C6D5] px-4 pt-3 pb-5 md:px-8 md:pt-3 md:pb-6 mt-4 md:mt-6">
@@ -30,20 +33,21 @@ function CurrentAddress({ formData, errors, onChange }) {
         </div>
 
         <div className="md:col-span-1">
-          <label htmlFor="currentCity" className="text-sm font-medium text-[#64748B]">
-            <b>City</b><span className="text-red-500">*</span>
-          </label>
-          <input
-            id="currentCity"
-            type="text"
+          <CustomSelect
+            label="City"
+            required
             name="currentCity"
             value={formData.currentCity || ""}
             onChange={onChange}
-            maxLength={30}
-            placeholder="Enter City"
-            className={inputStyle}
+            options={cityOptions}
+            placeholder={formData.currentState ? "Select City" : "Select State first"}
+            searchPlaceholder="Search or type your city..."
+            error={errors.currentCity}
+            disabled={!formData.currentState}
+            searchable
+            creatable
+            creatableText="Use"
           />
-          {errors.currentCity && <p className="text-red-500 text-sm mt-1">{errors.currentCity}</p>}
         </div>
 
         <div className="md:col-span-1">
@@ -71,22 +75,25 @@ function CurrentAddress({ formData, errors, onChange }) {
         </label>
 
         <div className="relative mt-1">
-          {/* Taller on phones: 50 characters wrap to 3–4 lines at this width,
-              and pb-7 keeps the last line clear of the character counter. */}
+          {/* Taller on phones so the address stays readable above its character counter. */}
           <textarea
             id="currentAddress"
             name="currentAddress"
             value={formData.currentAddress}
             onChange={onChange}
-            maxLength={50}
+            maxLength={ADDRESS_LINE_MAX_LENGTH}
             rows={2}
             placeholder="Enter Your Current Address"
             className="w-full h-[86px] md:h-[62px] resize-none rounded-xl border border-[#C3CADB]
                        px-4 pt-3 pb-7 md:py-3 text-[16px] text-[#2D3748] placeholder:text-[#718096]
                        focus:outline-none focus:border-[#012C95]"
           />
-          <span className="absolute bottom-2 right-3 text-[12px] text-[#7A7F8E]">
-            {formData.currentAddress.length}/50
+          <span
+            role="status"
+            aria-live="polite"
+            className="absolute bottom-2 right-3 text-[12px] text-[#7A7F8E]"
+          >
+            {formData.currentAddress.length}/{ADDRESS_LINE_MAX_LENGTH}
           </span>
         </div>
         {errors.currentAddress && <p className="text-red-500 text-sm mt-1">{errors.currentAddress}</p>}

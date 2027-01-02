@@ -160,6 +160,7 @@ const UnderReview = () => {
                     onDeletePost={handleJobDeletePost}
                     isLoading={isLoading}
                     statusTabs={REVIEW_STATUS_TABS}
+                    showApplications={false}
                 />
             ) : (
                 <InternshipTable
@@ -168,6 +169,7 @@ const UnderReview = () => {
                     onDeletePost={handleInternshipDeletePost}
                     isLoading={isLoading}
                     statusTabs={REVIEW_STATUS_TABS}
+                    showApplications={false}
                 />
             )}
         </div>

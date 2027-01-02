@@ -103,6 +103,7 @@ import ProfileIncompleteModal from "../components/Common_ui/Modal/ProfileIncompl
 import ConsultationForm from "../pages/Candidate/CareerGuidance/Components/ConsultationForm";
 import CorporateRegistrationModal from "../pages/Candidate/Premium/CorporateLaunchpad/components/CorporateRegistrationModal";
 import EnrollmentModal from "../pages/Candidate/Premium/PremiumInternshipProgram/components/EnrollmentModal";
+import { fillAndProceedEnrollmentModal } from "./enrollmentModalTestHelper";
 import ConfirmManagedHiringModal from "../components/Common_ui/Modal/ConfirmManagedHiringModal";
 import PremiumApplyModal from "../pages/Candidate/managedhiring/PremiumApplyModal";
 
@@ -123,20 +124,33 @@ const renderAndSubmitConsultationForm = (selectedPlan = ONE_MONTH_PLAN) => {
     </MemoryRouter>
   );
 
-  fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
+  fireEvent.change(screen.getByLabelText(/full name/i), {
     target: { name: "fullName", value: "Asha Rao" },
   });
-  fireEvent.change(screen.getByPlaceholderText("9876543210"), {
+  fireEvent.change(screen.getByLabelText(/mobile number/i), {
     target: { name: "mobile", value: "9876543210" },
   });
-  fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
+  fireEvent.change(screen.getByLabelText(/email address/i), {
     target: { name: "email", value: "asha@example.com" },
   });
-  fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
+  fireEvent.change(screen.getByLabelText(/tell us about your career goals/i), {
     target: { name: "goals", value: "Need structured guidance for placements." },
   });
+  for (const [field, value] of [
+    ["candidateType", "College Student"],
+    ["qualification", "Other"],
+    ["preferredDomain", "Software Development"],
+    ["careerStatus", "Exploring Career Options"],
+    ["supportNeeded", "Career Guidance"],
+    ["preferredContactMethod", "Phone Call"],
+  ]) {
+    fireEvent.change(document.getElementById(field), {
+      target: { name: field, value },
+    });
+  }
+  fireEvent.click(screen.getByRole("checkbox"));
 
-  fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+  fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 };
 
 const createValidTestJwt = () => {
@@ -215,7 +229,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     });
 
     fireEvent.click(within(screen.getByRole("dialog", { name: /profile incomplete/i })).getByRole("button", { name: /^cancel$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
     await waitFor(() => expect(mocks.createPaymentOrder).toHaveBeenCalledTimes(1));
   });
@@ -286,10 +300,12 @@ describe("Student Profile Completion Gate Before Purchase", () => {
     );
 
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "Asha Rao" } });
-    fireEvent.change(screen.getByLabelText(/mobile no/i), { target: { value: "9876543210" } });
-    fireEvent.change(screen.getByLabelText(/email id/i), { target: { value: "asha@example.com" } });
-    fireEvent.change(screen.getByLabelText(/candidate type/i), { target: { value: "Student" } });
-    fireEvent.change(screen.getByLabelText(/^profile/i), { target: { value: "Backend Engineer" } });
+    fireEvent.change(screen.getByLabelText(/mobile number/i), { target: { value: "9876543210" } });
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "asha@example.com" } });
+    fireEvent.change(screen.getByLabelText(/candidate type/i), { target: { value: "College Student" } });
+    fireEvent.change(screen.getByLabelText(/qualification \/ course/i), { target: { value: "B.Tech / B.E." } });
+    fireEvent.change(screen.getByLabelText(/preferred career domain/i), { target: { value: "Backend Engineer" } });
+    fireEvent.change(screen.getByLabelText(/when can you start/i), { target: { value: "Immediately" } });
     fireEvent.click(screen.getByRole("checkbox"));
 
     const payBtn = await screen.findByRole("button", { name: /proceed to pay ₹1,000/i });
@@ -368,8 +384,7 @@ describe("Student Profile Completion Gate Before Purchase", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+    fillAndProceedEnrollmentModal();
 
     expect(await screen.findByText(EXPECTED_MSG)).toBeInTheDocument();
     expect(mocks.createInternshipProgramPaymentOrder).not.toHaveBeenCalled();

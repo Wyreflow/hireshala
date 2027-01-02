@@ -6,7 +6,7 @@ import { ChevronDown, Menu, CheckCheck, Loader2 } from "lucide-react";
 
 import profileImg from "../../../../assets/images/male avatar.svg";
 import bellIcon from "../../../../assets/icons/bell.svg";
-import HireshalaLogo from "../../../../assets/images/Hireshala_Logo.svg";
+import HireshalaLogo from "../../../../assets/webp/hireshala_logo.webp";
 import NotificationCard from "./NotificationCard.jsx";
 import UserAvatar from "../../../../components/Common_ui/Avatar/UserAvatar";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
@@ -19,6 +19,8 @@ import {
 } from "../../../../services/candidate/candidateServices";
 
 import notificationsMock from "../notificationData.js";
+
+const MAX_STUDENT_NOTIFICATIONS = 5;
 
 function formatNotificationTime(dateStr) {
   if (!dateStr) return "Just now";
@@ -159,7 +161,7 @@ function applyFallbackNotifications(
   setTotalCount
 ) {
   const dataToUse = customNotifications || notificationsMock;
-  const formattedMock = dataToUse.map((item) => ({
+  const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
     ...item,
     unread: item.unread ?? true,
   }));
@@ -177,6 +179,7 @@ export default function NotificationDrawer({
   isOpen,
   onClose,
   isApiDriven = true,
+  showProfilePill = false,
   customNotifications = null,
   fetchNotificationsFn = getCandidateNotifications,
   fetchUnreadCountFn = getUnreadNotificationCount,
@@ -202,7 +205,7 @@ export default function NotificationDrawer({
 
   const { profile, isLoading: isProfileLoading } = useCandidateProfile({
     fetchProfile: fetchProfileFn,
-    enabled: isApiDriven && isOpen,
+    enabled: isApiDriven && isOpen && showProfilePill,
   });
   const displayName = isProfileLoading
     ? "Loading..."
@@ -241,7 +244,10 @@ export default function NotificationDrawer({
         const rawData = extractRawNotificationData(res);
 
         if (res?.success && Array.isArray(rawData)) {
-          const formatted = formatRawNotifications(rawData);
+          const formatted = formatRawNotifications(rawData).slice(
+            0,
+            MAX_STUDENT_NOTIFICATIONS,
+          );
           setNotifications(formatted);
 
           const paginationTotal = res.data?.data?.pagination?.total;
@@ -289,21 +295,29 @@ export default function NotificationDrawer({
   useEffect(() => {
     if (!isOpen) return;
 
-    if (!isApiDriven) {
-      const dataToUse = customNotifications || notificationsMock;
-      const formattedMock = dataToUse.map((item) => ({
-        ...item,
-        unread: item.unread ?? true,
-      }));
-      setNotifications(formattedMock);
-      setUnreadCount(formattedMock.filter((n) => n.unread).length);
-      setTotalCount(formattedMock.length);
-      setLoading(false);
-      return;
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (!isApiDriven) {
+        const dataToUse = customNotifications || notificationsMock;
+        const formattedMock = dataToUse.slice(0, MAX_STUDENT_NOTIFICATIONS).map((item) => ({
+          ...item,
+          unread: item.unread ?? true,
+        }));
+        setNotifications(formattedMock);
+        setUnreadCount(formattedMock.filter((n) => n.unread).length);
+        setTotalCount(formattedMock.length);
+        setLoading(false);
+        return;
+      }
 
-    void fetchNotifications(activeTab);
-    void fetchUnreadCount();
+      void fetchNotifications(activeTab);
+      void fetchUnreadCount();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [isOpen, activeTab, isApiDriven, customNotifications, fetchNotifications, fetchUnreadCount]);
 
   const handleCardClick = async (item) => {
@@ -360,31 +374,36 @@ export default function NotificationDrawer({
     return notifications;
   }, [notifications, activeTab]);
 
+  if (isOpen && !shouldRender) {
+    setShouldRender(true);
+    setIsVisible(false);
+  }
+
   useEffect(() => {
     let timer;
 
     if (isOpen) {
-      setShouldRender(true);
-      setIsVisible(false);
-
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           setIsVisible(true);
         });
       });
+      return () => cancelAnimationFrame(frame);
     } else {
-      setIsVisible(false);
+      const hideTimer = setTimeout(() => {
+        setIsVisible(false);
+      }, 0);
 
       timer = setTimeout(() => {
         setShouldRender(false);
       }, 1200);
+      return () => {
+        clearTimeout(hideTimer);
+        if (timer) {
+          clearTimeout(timer);
+        }
+      };
     }
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
   }, [isOpen]);
 
   // Close on Escape key press
@@ -466,8 +485,7 @@ export default function NotificationDrawer({
           <img
             src={HireshalaLogo}
             alt="Hireshala"
-            className="w-[145px] sm:w-[165px] h-[36px] object-contain shrink-0"
-          />
+            className="w-[145px] sm:w-[165px] h-[36px] object-contain shrink-0" loading="lazy" decoding="async" />
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
@@ -480,19 +498,20 @@ export default function NotificationDrawer({
             <img
               src={bellIcon}
               alt="Notifications"
-              className="w-[18px] h-[21px] brightness-0 invert"
-            />
+              className="w-[18px] h-[21px] brightness-0 invert" loading="lazy" decoding="async" />
             {unreadCount > 0 && (
               <span className="absolute top-1 right-1 w-[7px] h-[7px] bg-[#E02B2B] rounded-full border border-[#012C95]" />
             )}
           </button>
 
-          <UserAvatar
-            src={profileImg}
-            name={displayName}
-            size="36px"
-            className="border border-white/30"
-          />
+          {showProfilePill && (
+            <UserAvatar
+              src={profileImg}
+              name={displayName}
+              size="36px"
+              className="border border-white/30"
+            />
+          )}
         </div>
       </div>
 
@@ -514,49 +533,55 @@ export default function NotificationDrawer({
           shrink-0
         "
       >
-        <div
-          className="
-            flex
-            items-center
-            justify-between
-            gap-2
+        {showProfilePill ? (
+          <div
+            className="
+              flex
+              items-center
+              justify-between
+              gap-2
 
-            px-3
+              px-3
 
-            min-w-[130px]
-            max-w-[200px]
-            h-[51px]
+              min-w-[130px]
+              max-w-[200px]
+              h-[51px]
 
-            border
-            border-[#C3C6D5]
+              border
+              border-[#C3C6D5]
 
-            rounded-[20px]
+              rounded-[20px]
 
-            bg-[#EEF4FF]
-          "
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <UserAvatar
-              src={profileImg}
-              name={displayName}
-              size="32px"
-            />
+              bg-[#EEF4FF]
+            "
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <UserAvatar
+                src={profileImg}
+                name={displayName}
+                size="32px"
+              />
 
-            <span
-              className="
-                text-[16px]
-                font-semibold
-                text-[#31373F]
-                font-inter
-                truncate
-              "
-            >
-              {displayName}
-            </span>
+              <span
+                className="
+                  text-[16px]
+                  font-semibold
+                  text-[#31373F]
+                  font-inter
+                  truncate
+                "
+              >
+                {displayName}
+              </span>
+            </div>
+
+            <ChevronDown size={18} className="text-[#4B5563] shrink-0" />
           </div>
-
-          <ChevronDown size={18} className="text-[#4B5563] shrink-0" />
-        </div>
+        ) : (
+          <h2 className="text-[18px] font-semibold text-[#31373F] font-inter">
+            Notifications
+          </h2>
+        )}
 
         {/* Close Button */}
         <button
@@ -594,8 +619,7 @@ export default function NotificationDrawer({
             className="
               w-[21px]
               h-[25px]
-            "
-          />
+            " loading="lazy" decoding="async" />
         </button>
       </div>
 

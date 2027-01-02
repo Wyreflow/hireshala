@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useCallback } from "react";
 import { gsap } from "gsap";
 
 /**
@@ -251,7 +251,7 @@ export const useLogoOrbit = (
     useRef(null);
 
 
-  const updateAnimation = (
+  const updateAnimation = useCallback((
     container,
     prefersReducedMotion
   ) => {
@@ -398,7 +398,7 @@ export const useLogoOrbit = (
       logoHeight,
       minTrack
     );
-  };
+  }, [logoRefs, totalLogos]);
 
 
   useLayoutEffect(() => {
@@ -453,6 +453,7 @@ export const useLogoOrbit = (
     containerRef,
     logoRefs,
     totalLogos,
+    updateAnimation,
   ]);
 
 

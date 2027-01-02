@@ -282,4 +282,33 @@ describe("admin Career Support Enrollments page", () => {
 
     await waitFor(() => expect(mocks.getEnrollments).toHaveBeenCalledTimes(2));
   });
+
+  it("displays all form details inside the View modal", async () => {
+    mocks.getEnrollments.mockResolvedValueOnce(
+      reply([
+        row({
+          candidateType: "College Student",
+          qualification: "B.Tech / B.E.",
+          preferredDomain: "Software Development",
+          careerStatus: "Looking for Internship",
+          supportNeeded: "Resume Building",
+          preferredContactMethod: "WhatsApp",
+          goalsAndChallenges: "Prepare for campus placements.",
+          termsAccepted: true,
+        }),
+      ])
+    );
+    await renderPage();
+
+    fireEvent.click(within(screen.getByText("Asha Rao").closest("tr")).getByRole("button", { name: "View" }));
+
+    expect(screen.getAllByText("College Student").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("B.Tech / B.E.")).toBeInTheDocument();
+    expect(screen.getAllByText("Software Development").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Looking for Internship")).toBeInTheDocument();
+    expect(screen.getAllByText("Resume Building").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("WhatsApp").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Prepare for campus placements.")).toBeInTheDocument();
+    expect(screen.getByText("Accepted")).toBeInTheDocument();
+  });
 });

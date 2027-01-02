@@ -11,6 +11,7 @@ import CandidateUpdateEmailModal from "../../../auth/UpdateEmail/CandidateUpdate
 import { updateCandidatePersonal } from "../../../../services/candidate/candidateServices.js";
 import { formDataStorage } from "../../../../utils/helper/storageHelper";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
+import { ADDRESS_LINE_MAX_LENGTH } from "../constants/onboarding";
 import {
   INDIAN_PIN_REGEX,
   lookupIndianPincode,
@@ -157,48 +158,56 @@ function PersonalInfo() {
   useEffect(() => {
     if (isProfileLoading || profileError) return;
 
-    const personal = profile.personal || {};
-    const current = personal.currentAddress || {};
-    const permanent = personal.permanentAddress || {};
-    let dobStr = "";
-    if (personal.dateOfBirth) {
-      try {
-        dobStr = new Date(personal.dateOfBirth).toISOString().split("T")[0];
-      } catch {
-        dobStr = String(personal.dateOfBirth).slice(0, 10);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const personal = profile.personal || {};
+      const current = personal.currentAddress || {};
+      const permanent = personal.permanentAddress || {};
+      let dobStr = "";
+      if (personal.dateOfBirth) {
+        try {
+          dobStr = new Date(personal.dateOfBirth).toISOString().split("T")[0];
+        } catch {
+          dobStr = String(personal.dateOfBirth).slice(0, 10);
+        }
       }
-    }
 
-    setFormData((prev) => {
-      const updated = {
-        ...prev,
-        firstName: profile.firstName,
-        lastName: profile.lastName,
-        email: profile.email,
-        gender: personal.gender || prev.gender || "",
-        contactNumber: personal.contactNumber || prev.contactNumber || "",
-        whatsappNumber: personal.whatsappNumber || prev.whatsappNumber || "",
-        sameAsContact: Boolean(
-          personal.contactNumber &&
-            personal.contactNumber === personal.whatsappNumber
-        ),
-        dob: dobStr || prev.dob || "",
-        currentState: current.state || prev.currentState || "",
-        currentCity: current.city || prev.currentCity || "",
-        currentPin: current.pincode || prev.currentPin || "",
-        currentAddress: current.addressLine1 || prev.currentAddress || "",
-        permanentState: permanent.state || prev.permanentState || "",
-        permanentCity: permanent.city || prev.permanentCity || "",
-        permanentPin: permanent.pincode || prev.permanentPin || "",
-        permanentAddress: permanent.addressLine1 || prev.permanentAddress || "",
-        sameAsCurrent:
-          permanent.sameAsCurrent !== undefined
-            ? permanent.sameAsCurrent
-            : prev.sameAsCurrent,
-      };
-      formDataStorage.save(STORAGE_KEY, updated);
-      return updated;
+      setFormData((prev) => {
+        const updated = {
+          ...prev,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          email: profile.email,
+          gender: personal.gender || prev.gender || "",
+          contactNumber: personal.contactNumber || prev.contactNumber || "",
+          whatsappNumber: personal.whatsappNumber || prev.whatsappNumber || "",
+          sameAsContact: Boolean(
+            personal.contactNumber &&
+              personal.contactNumber === personal.whatsappNumber
+          ),
+          dob: dobStr || prev.dob || "",
+          currentState: current.state || prev.currentState || "",
+          currentCity: current.city || prev.currentCity || "",
+          currentPin: current.pincode || prev.currentPin || "",
+          currentAddress: current.addressLine1 || prev.currentAddress || "",
+          permanentState: permanent.state || prev.permanentState || "",
+          permanentCity: permanent.city || prev.permanentCity || "",
+          permanentPin: permanent.pincode || prev.permanentPin || "",
+          permanentAddress: permanent.addressLine1 || prev.permanentAddress || "",
+          sameAsCurrent:
+            permanent.sameAsCurrent !== undefined
+              ? permanent.sameAsCurrent
+              : prev.sameAsCurrent,
+        };
+        formDataStorage.save(STORAGE_KEY, updated);
+        return updated;
+      });
     });
+
+    return () => {
+      active = false;
+    };
   }, [profile, isProfileLoading, profileError]);
 
   useEffect(() => {
@@ -236,8 +245,8 @@ function PersonalInfo() {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
-  // Verifies Pin Code against State & City via backend lookup, auto-populates empty fields, and updates errors
-  const verifyAddressPin = async (section, dataSnapshot) => {
+  // Verifies Pin Code against State & City via backend lookup, auto-populates empty fields on PIN entry, and updates errors
+  const verifyAddressPin = async (section, dataSnapshot, { autoPopulate = false } = {}) => {
     const { stateKey, cityKey, pinKey } = getAddressKeys(section);
     const pin = dataSnapshot[pinKey] || "";
     if (!/^\d{6}$/.test(pin)) return "";
@@ -275,8 +284,8 @@ function PersonalInfo() {
     let effectiveState = currentData[stateKey];
     let effectiveCity = currentData[cityKey];
 
-    // Auto-populate State/City from resolved PIN data only when empty, so mismatched edits stay flagged
-    if (lookupResult.status === "valid") {
+    // Auto-populate State/City from resolved PIN data only when editing PIN and fields are empty
+    if (autoPopulate && lookupResult.status === "valid") {
       const resolvedState = resolveIndianStateOption(lookupResult.state);
       const suggestedCity = lookupResult.cities?.[0] || lookupResult.districts?.[0] || "";
       const nextState = effectiveState || resolvedState;
@@ -313,10 +322,10 @@ function PersonalInfo() {
     return matchError;
   };
 
-  const schedulePinVerification = (section, dataSnapshot) => {
+  const schedulePinVerification = (section, dataSnapshot, options = {}) => {
     clearTimeout(debounceTimersRef.current[section]);
     debounceTimersRef.current[section] = setTimeout(() => {
-      void verifyAddressPin(section, dataSnapshot);
+      void verifyAddressPin(section, dataSnapshot, options);
     }, PIN_LOOKUP_DEBOUNCE_MS);
   };
 
@@ -366,20 +375,25 @@ function PersonalInfo() {
       const section = name === "currentPin" ? "current" : "permanent";
       clearTimeout(debounceTimersRef.current[section]);
       if (/^\d{6}$/.test(digitsOnly)) {
-        schedulePinVerification(section, updated);
+        schedulePinVerification(section, updated, { autoPopulate: true });
       }
     }
   };
 
   // "Same as Current Address" — copies all four fields across
   const handleSameAsCurrentChange = (checked) => {
+    const currentAddress = String(formData.currentAddress || "").slice(
+      0,
+      ADDRESS_LINE_MAX_LENGTH,
+    );
     const updated = {
       ...formData,
       sameAsCurrent: checked,
+      currentAddress: checked ? currentAddress : formData.currentAddress,
       permanentState: checked ? formData.currentState : "",
       permanentCity: checked ? formData.currentCity : "",
       permanentPin: checked ? formData.currentPin : "",
-      permanentAddress: checked ? formData.currentAddress : "",
+      permanentAddress: checked ? currentAddress : "",
     };
     latestFormDataRef.current = updated;
     setFormData(updated);
@@ -399,21 +413,40 @@ function PersonalInfo() {
 
   // Everything else — plain text, selects and checkboxes
   const handleGenericChange = (name, value, type, checked) => {
+    const isAddressField = name === "currentAddress" || name === "permanentAddress";
+    const nextValue =
+      isAddressField && type !== "checkbox"
+        ? value.slice(0, ADDRESS_LINE_MAX_LENGTH)
+        : type === "checkbox"
+          ? checked
+          : value;
+    const isCurrentStateChange = name === "currentState" && value !== formData.currentState;
+    const isPermanentStateChange = name === "permanentState" && value !== formData.permanentState;
     const updated = {
       ...formData,
-      [name]: type === "checkbox" ? checked : value,
+      [name]: nextValue,
+      ...(isCurrentStateChange ? { currentCity: "" } : {}),
+      ...(isPermanentStateChange ? { permanentCity: "" } : {}),
     };
     if (formData.sameAsCurrent) {
-      if (name === "currentState") updated.permanentState = value;
+      if (name === "currentState") {
+        updated.permanentState = value;
+        if (isCurrentStateChange) updated.permanentCity = "";
+      }
       if (name === "currentCity") updated.permanentCity = value;
-      if (name === "currentAddress") updated.permanentAddress = value;
+      if (name === "currentAddress") updated.permanentAddress = nextValue;
     }
     latestFormDataRef.current = updated;
     setFormData(updated);
 
     const mirrors = [];
+    if (isCurrentStateChange) mirrors.push("currentCity");
+    if (isPermanentStateChange) mirrors.push("permanentCity");
     if (formData.sameAsCurrent) {
-      if (name === "currentState") mirrors.push("permanentState");
+      if (name === "currentState") {
+        mirrors.push("permanentState");
+        if (isCurrentStateChange) mirrors.push("permanentCity");
+      }
       if (name === "currentAddress") mirrors.push("permanentAddress");
     }
     clearFieldErrors(name, mirrors);
@@ -483,7 +516,11 @@ function PersonalInfo() {
     assign("currentPin", validatePin(formData.currentPin, formData.currentState));
     assign(
       "currentAddress",
-      formData.currentAddress.trim() ? "" : "Current Address is required",
+      !formData.currentAddress.trim()
+        ? "Current Address is required"
+        : formData.currentAddress.length > ADDRESS_LINE_MAX_LENGTH
+          ? `Current Address cannot exceed ${ADDRESS_LINE_MAX_LENGTH} characters`
+          : "",
     );
 
     assign(
@@ -494,7 +531,11 @@ function PersonalInfo() {
     assign("permanentPin", validatePin(formData.permanentPin, formData.permanentState));
     assign(
       "permanentAddress",
-      formData.permanentAddress.trim() ? "" : "Permanent Address is required",
+      !formData.permanentAddress.trim()
+        ? "Permanent Address is required"
+        : formData.permanentAddress.length > ADDRESS_LINE_MAX_LENGTH
+          ? `Permanent Address cannot exceed ${ADDRESS_LINE_MAX_LENGTH} characters`
+          : "",
     );
 
     setErrors(newErrors);
@@ -563,10 +604,6 @@ function PersonalInfo() {
         if (response.success) {
           // Keep data in localStorage - user might come back to this step
           // Data will only be cleared after final form submission
-
-          toast.success(
-            response.message || "Personal information updated successfully!",
-          );
           navigate("/academic-credentials");
         } else {
           const serverErrors = mapBackendFieldErrors(response.fieldErrors);

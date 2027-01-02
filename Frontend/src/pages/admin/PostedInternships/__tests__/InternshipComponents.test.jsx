@@ -90,6 +90,7 @@ describe('ViewInternshipModal status actions', () => {
     const { onClose } = setup(onStatusChange);
 
     fireEvent.click(screen.getByText('✓ Approve / Live'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Live' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onStatusChange).toHaveBeenCalledWith('i1', 'Live');

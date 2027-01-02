@@ -1,16 +1,18 @@
-import { Component, lazy, Suspense, useEffect, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
-import PublicRoute from "./routes/PublicRoute";
-import { Toaster } from "react-hot-toast";
+import AppToaster from "./components/Common_ui/AppToaster";
 import ScrollToTop from "./components/Common_ui/ScrollToTop";
 import Loader from "./components/Common_ui/Loader/Loader";
+import { withFullscreenSuspense } from "./components/Common_ui/withFullscreenSuspense";
+import RouteErrorBoundary from "./components/Common_ui/RouteErrorBoundary";
 import { tokenStorage } from "./utils/helper/tokenStorage";
 import {
   hasStoredSessionHint,
   hydrateSessionFromCookie,
 } from "./utils/helper/getTokenForPrivateApi";
 
-// Lazy-loaded Portal Routers (Code Splitting & Performance Optimization)
+// Lazy-loaded Portal & Public Routers (Code Splitting & Performance Optimization)
+const PublicRoute = lazy(() => import("./routes/PublicRoute"));
 const RecruiterRoute = lazy(() => import("./routes/RecruiterRoute"));
 const RecruiterManageHiringRoute = lazy(() => import("./routes/RecruiterManageHiringRoute"));
 const HrManagerRoute = lazy(() => import("./routes/HrManagerRoute"));
@@ -32,45 +34,6 @@ function CandidateRedirect() {
 }
 
 
-class RouteErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFD] px-4">
-          <div
-            role="alert"
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xs space-y-4"
-          >
-            <h2 className="text-lg font-bold text-slate-900">
-              Something went wrong
-            </h2>
-            <p className="text-sm text-slate-600">
-              We could not load this page. Please reload to continue.
-            </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center rounded-xl bg-[#0052CC] hover:bg-[#0041a8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors"
-            >
-              Reload Page
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
 const PROTECTED_PORTAL_PREFIXES = [
   "/recruiter",
   "/premium-hr-recruiter",
@@ -83,6 +46,11 @@ const PROTECTED_PORTAL_PREFIXES = [
   "/my-profile",
   "/opportunities/explore-opprtunity",
   "/opportunities/explore-job",
+  "/personal-info",
+  "/academic-credentials",
+  "/work-experience",
+  "/resume-upload",
+  "/career-preferences",
 ];
 
 const isProtectedPortalPath = (pathname = "") => {
@@ -92,15 +60,34 @@ const isProtectedPortalPath = (pathname = "") => {
   );
 };
 
+const shouldHydrateSession = () => {
+  if (!hasStoredSessionHint()) {
+    return false;
+  }
+
+  const token = tokenStorage.getToken();
+  if (!token) {
+    return true;
+  }
+
+  const { valid, expired } = tokenStorage.getPayload(token);
+  return !valid || expired;
+};
+
 function App() {
   const location = useLocation();
+  const pathnameRef = useRef(location.pathname);
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
+
   const [isHydratingSession, setIsHydratingSession] = useState(
-    () => !tokenStorage.hasToken() && hasStoredSessionHint(),
+    shouldHydrateSession,
   );
   const [hydrationTransientError, setHydrationTransientError] = useState(false);
 
   useEffect(() => {
-    if (!isHydratingSession) return;
+    if (!isHydratingSession) return undefined;
     let active = true;
     void hydrateSessionFromCookie()
       .then((result) => {
@@ -108,7 +95,7 @@ function App() {
         const isTransientFailure =
           !result?.success &&
           result?.error?.code === "REFRESH_FAILED" &&
-          isProtectedPortalPath(location.pathname);
+          isProtectedPortalPath(pathnameRef.current);
         setHydrationTransientError(isTransientFailure);
       })
       .finally(() => {
@@ -117,13 +104,15 @@ function App() {
     return () => {
       active = false;
     };
-  }, [isHydratingSession, location.pathname]);
+  }, [isHydratingSession]);
 
-  if (isHydratingSession) {
+  const isProtectedRoute = isProtectedPortalPath(location.pathname);
+
+  if (isHydratingSession && isProtectedRoute) {
     return <Loader fullscreen />;
   }
 
-  if (hydrationTransientError) {
+  if (hydrationTransientError && isProtectedRoute) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFD] px-4">
         <div
@@ -155,88 +144,25 @@ function App() {
     <>
       <ScrollToTop />
 
-      <Routes>
-        {/* Recruiter Routes */}
-        <Route
-          path="/recruiter/*"
-          element={
-            <Suspense fallback={<Loader fullscreen />}>
-              <RecruiterRoute />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/premium-hr-recruiter/*"
-          element={
-            <Suspense fallback={<Loader fullscreen />}>
-              <RecruiterManageHiringRoute />
-            </Suspense>
-          }
-        />
-        <Route path="/recruiter-manage-hiring/*" element={<RecruiterManageHiringRedirect />} />
+      <RouteErrorBoundary resetKey={location.pathname}>
+        <Routes>
+          <Route path="/recruiter/*" element={withFullscreenSuspense(<RecruiterRoute />)} />
+          <Route path="/premium-hr-recruiter/*" element={withFullscreenSuspense(<RecruiterManageHiringRoute />)} />
+          <Route path="/recruiter-manage-hiring/*" element={<RecruiterManageHiringRedirect />} />
+          <Route path="/premium-job-manager/*" element={withFullscreenSuspense(<HrManagerRoute />)} />
+          <Route path="/hr-manager/*" element={<Navigate to="/premium-job-manager" replace />} />
+          <Route path="/admin/*" element={withFullscreenSuspense(<AdminRouter />)} />
+          <Route path="/student/*" element={withFullscreenSuspense(<StudentPortalRoute />)} />
+          <Route path="/candidate/*" element={<CandidateRedirect />} />
+          <Route path="/Candidate/*" element={<CandidateRedirect />} />
+          <Route path="/my-profile" element={<Navigate to="/student/profile" replace />} />
+          <Route path="/opportunities/explore-opprtunity" element={<Navigate to="/student/opportunities/internship" replace />} />
+          <Route path="/opportunities/explore-job" element={<Navigate to="/student/opportunities/job" replace />} />
+          <Route path="/*" element={withFullscreenSuspense(<PublicRoute />)} />
+        </Routes>
+      </RouteErrorBoundary>
 
-        {/* Premium Job Manager Route */}
-        <Route
-          path="/premium-job-manager/*"
-          element={
-            <Suspense fallback={<Loader fullscreen />}>
-              <HrManagerRoute />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/hr-manager/*"
-          element={<Navigate to="/premium-job-manager" replace />}
-        />
-
-        {/* Admin Portal Route */}
-        <Route
-          path="/admin/*"
-          element={
-            <Suspense fallback={<Loader fullscreen />}>
-              <AdminRouter />
-            </Suspense>
-          }
-        />
-
-        {/* Student / Candidate Portal Route */}
-        <Route
-          path="/student/*"
-          element={
-            <RouteErrorBoundary>
-              <Suspense fallback={<Loader fullscreen />}>
-                <StudentPortalRoute />
-              </Suspense>
-            </RouteErrorBoundary>
-          }
-        />
-
-        <Route path="/candidate/*" element={<CandidateRedirect />} />
-        <Route path="/Candidate/*" element={<CandidateRedirect />} />
-        <Route path="/my-profile" element={<Navigate to="/student/profile" replace />} />
-        <Route
-          path="/opportunities/explore-opprtunity"
-          element={<Navigate to="/student/opportunities/internship" replace />}
-        />
-        <Route
-          path="/opportunities/explore-job"
-          element={<Navigate to="/student/opportunities/job" replace />}
-        />
-
-
-        <Route path="/*" element={<PublicRoute />} />
-      </Routes>
-
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          duration: 3000,
-          style: {
-            background: "#333",
-            color: "#fff",
-          },
-        }}
-      />
+      <AppToaster />
     </>
   );
 }

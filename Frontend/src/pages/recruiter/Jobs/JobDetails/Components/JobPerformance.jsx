@@ -67,8 +67,7 @@ const JobPerformance = ({ performance = {}, title = "Job Performance" }) => {
               <img
                 src={metric.icon}
                 alt=""
-                className="w-4 h-4 object-contain opacity-75"
-              />
+                className="w-4 h-4 object-contain opacity-75" loading="lazy" decoding="async" width="16" height="16" />
             </div>
             <div className="min-w-0">
               <span className="block text-xs font-normal text-slate-500 truncate">

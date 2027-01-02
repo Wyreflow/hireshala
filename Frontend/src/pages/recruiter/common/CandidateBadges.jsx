@@ -64,7 +64,8 @@ export const StatusBadge = memo(({ status = "Applied" }) => {
   } else if (
     normalized === "under_review" ||
     normalized === "pending_interview" ||
-    normalized === "pending_internview"
+    normalized === "pending_internview" ||
+    normalized === "interview_scheduled"
   ) {
     styles = "bg-purple-50 text-purple-700 border-purple-200/60";
     dotColor = "bg-purple-500";

@@ -22,16 +22,14 @@ export function IllustrationPanel({
           <img
             src={illustrationSrc}
             alt="Forgot Password"
-            className="object-contain absolute w-[290px] h-[250px] top-[95px] left-[10px]"
-          />
+            className="object-contain absolute w-[290px] h-[250px] top-[95px] left-[10px]" loading="lazy" decoding="async" />
         </div>
       ) : (
         <div className="w-[320px] h-[535px] rounded-[10px] overflow-hidden">
           <img
             src={illustrationSrc}
             alt="Forgot Password"
-            className="w-full h-full object-contain mx-auto block"
-          />
+            className="w-full h-full object-contain mx-auto block" loading="lazy" decoding="async" />
         </div>
       )}
     </div>

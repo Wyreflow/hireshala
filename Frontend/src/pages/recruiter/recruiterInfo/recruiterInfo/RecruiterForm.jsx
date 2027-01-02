@@ -1,7 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { ArrowRight, Loader2, Lock, Eye, EyeOff } from "lucide-react";
-import { recruiterProfileInfo } from "../../../../services/recuriter/recruiter-profile";
+import { recruiterProfileInfo } from "../../../../services/recruiter/recruiter-profile";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
+import {
+  formatGovernmentIdInput,
+  getGovernmentIdMeta,
+  isMaskedAadhaar,
+  maskAadhaarNumber,
+  prepareGovernmentIdForSubmit,
+  validateGovernmentId,
+} from "../../../../utils/helper/governmentIdValidator";
+import {
+  DESIGNATION_MAX_LENGTH,
+  EMPLOYEE_ID_MAX_LENGTH,
+  validateRecruiterDesignation,
+  validateRecruiterEmployeeId,
+} from "../../../../utils/helper/validation";
 
 import {
   EMAIL_REGEX,
@@ -31,13 +46,27 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   const {
     register,
     handleSubmit,
+    resetField,
     setValue,
     setError,
-    formState: { errors, isSubmitting },
+    clearErrors,
+    trigger,
+    control,
+    getValues,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm({ mode: "onTouched" });
 
   const [isApiSubmitting, setIsApiSubmitting] = useState(false);
   const [showIdNumber, setShowIdNumber] = useState(false);
+  const [initialIdNumber, setInitialIdNumber] = useState("");
+  const [accountStatus, setAccountStatus] = useState("");
+  const [isProfileLocked, setIsProfileLocked] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [accountLoginEmail, setAccountLoginEmail] = useState(() =>
+    tokenStorage.getRecruiterLoginEmail()
+  );
+  const selectedIdType = useWatch({ control, name: "governmentIdType" });
+  const idMeta = getGovernmentIdMeta(selectedIdType);
 
   // Load recruiter data from the API on component mount
   useEffect(() => {
@@ -50,6 +79,30 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
 
         if (response.data?.data) {
           const apiData = response.data.data;
+          const normalizedStatus = String(apiData.accountStatus || "").toLowerCase();
+          const isManagedHr = Boolean(
+            apiData.isManagedHiringHr ||
+              apiData.isAdminManaged ||
+              apiData.managedHiringHrId
+          );
+          setAccountStatus(normalizedStatus);
+          setIsProfileLocked(
+            Boolean(
+              !isManagedPortal &&
+                !isManagedHr &&
+                (apiData.isProfileLocked || normalizedStatus === "approved")
+            )
+          );
+          setRejectionReason(String(apiData.rejectionReason || "").trim());
+          const resolvedCompanyEmail =
+            apiData.email ||
+            tokenStorage.getRecruiterLoginEmail() ||
+            apiData.corporateEmail ||
+            apiData.companyEmail ||
+            "";
+          if (resolvedCompanyEmail) {
+            setAccountLoginEmail(resolvedCompanyEmail);
+          }
           const formData = {
             firstName: apiData.firstName || "",
             lastName: apiData.lastName || "",
@@ -60,12 +113,13 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             employeeId: apiData.employeeId || "",
             linkedInUrl: apiData.linkedinUrl || apiData.linkedInUrl || "",
             workLocation: apiData.workLocation || "",
-            governmentIdType: apiData.governmentIdType || "",
+            governmentIdType: apiData.governmentIdType || apiData.idProofType || "",
             idNumber: apiData.idNumber || "",
             companyName: apiData.companyName || "",
-            companyEmail: apiData.corporateEmail || apiData.companyEmail || "",
+            companyEmail: resolvedCompanyEmail,
             joiningDate: apiData.joiningDate || "",
           };
+          setInitialIdNumber(formData.idNumber);
 
           Object.keys(formData).forEach((key) => {
             if (formData[key]) {
@@ -83,7 +137,7 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
     };
 
     void loadRecruiterData();
-  }, [setValue]);
+  }, [setValue, isManagedPortal]);
 
   const handleNameInput = useCallback(
     (event, fieldName, fieldLabel) => {
@@ -106,33 +160,65 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
   }, []);
 
   const onSubmit = async (data) => {
+    if (isProfileLocked) {
+      onSubmitSuccess?.({ accountStatus });
+      return;
+    }
     setIsApiSubmitting(true);
     try {
+      const preparedIdNumber = isManagedPortal
+        ? ""
+        : prepareGovernmentIdForSubmit(data.governmentIdType, data.idNumber);
       const apiPayload = {
+        firstName: data.firstName,
+        lastName: data.lastName,
         personalEmail: data.personalEmail,
         contactNumber: data.contactNo,
-        whatsappNumber: data.whatsappNo || data.contactNo,
-        linkedinUrl: data.linkedInUrl || "",
-        designation: data.designation,
-        employeeId: data.employeeId || "",
-        workLocation: data.workLocation,
-        governmentIdType: data.governmentIdType || "",
-        idNumber: data.idNumber || "",
+        designation: (data.designation || "").trim(),
         companyName: data.companyName || "",
-        companyEmail: data.companyEmail || data.personalEmail,
+        companyEmail: data.companyEmail || accountLoginEmail || "",
         joiningDate: data.joiningDate || new Date().toISOString().split("T")[0],
+        ...(isManagedPortal
+          ? {}
+          : {
+              whatsappNumber: data.whatsappNo || data.contactNo,
+              linkedinUrl: data.linkedInUrl || "",
+              employeeId: (data.employeeId || "").trim(),
+              workLocation: data.workLocation,
+              governmentIdType: data.governmentIdType || "",
+              idNumber: preparedIdNumber,
+            }),
       };
 
       const response = await recruiterProfileInfo(apiPayload);
 
       if (response.success) {
-        onSubmitSuccess?.(data);
+        const displayId = String(data.governmentIdType || "").toLowerCase().includes("aadhaar")
+          ? maskAadhaarNumber(preparedIdNumber)
+          : preparedIdNumber;
+        onSubmitSuccess?.({ ...data, idNumber: displayId });
       } else {
-        const errorMessage =
-          response.error?.message ||
-          response.error ||
-          "Failed to save recruiter information. Please try again.";
-        alert(errorMessage);
+        const rawErrors = Array.isArray(response.fieldErrors)
+          ? response.fieldErrors
+          : Array.isArray(response.errors)
+            ? response.errors
+            : [];
+        let hasMappedError = false;
+        rawErrors.forEach((fe) => {
+          const rawField = fe?.field || fe?.path;
+          const field = rawField === "idProofType" ? "governmentIdType" : rawField;
+          if (field && fe?.message) {
+            setError(field, { type: "server", message: fe.message });
+            hasMappedError = true;
+          }
+        });
+        if (!hasMappedError) {
+          const errorMessage =
+            response.error?.message ||
+            response.error ||
+            "Failed to save recruiter information. Please try again.";
+          alert(errorMessage);
+        }
       }
     } catch (error) {
       console.error("Submission error:", error);
@@ -176,6 +262,28 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
       {/* Blue progress bar accent */}
       <div className="h-[3px] w-64 sm:w-80 bg-[#155EEF] rounded-full mt-3.5 mb-7" />
 
+      {isProfileLocked && (
+        <div
+          role="status"
+          className="mb-6 rounded-lg border border-[#FEDF89] bg-[#FFFAEB] px-4 py-3 text-sm text-[#93370D]"
+        >
+          Your recruiter profile is locked after admin approval and can&apos;t be
+          changed here. Contact the HireShala admin if something needs to be updated.
+        </div>
+      )}
+
+      {accountStatus === "rejected" && (
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50/70 p-4 text-xs sm:text-sm text-red-800">
+          <p className="font-semibold text-red-900">Profile Rejected — Update &amp; Resubmit</p>
+          <p className="mt-1">
+            {rejectionReason
+              ? `Reason: ${rejectionReason}`
+              : "Please review and correct your details, then click Resubmit for verification."}
+          </p>
+        </div>
+      )}
+
+      <fieldset disabled={isProfileLocked} className="m-0 min-w-0 border-0 p-0">
       {/* ================= SECTION 01: PERSONAL INFORMATION ================= */}
       <div>
         {/* Section Header */}
@@ -309,31 +417,33 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
           </div>
 
           {/* Whatsapp Number */}
-          <div>
-            <label
-              htmlFor="whatsappNo"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              WHATSAPP NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <input
-              id="whatsappNo"
-              type="tel"
-              maxLength={10}
-              placeholder="+91 98765 43210"
-              className={getInputClass(errors.whatsappNo)}
-              onInput={(e) => handlePhoneInput(e, 10)}
-              {...register("whatsappNo", {
-                pattern: {
-                  value: PHONE_REGEX,
-                  message: FIELD_ERROR_MESSAGES.whatsapp,
-                },
-              })}
-            />
-            {errors.whatsappNo && (
-              <span className={ERROR_CLASSES}>{errors.whatsappNo.message}</span>
-            )}
-          </div>
+          {!isManagedPortal && (
+            <div>
+              <label
+                htmlFor="whatsappNo"
+                className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
+              >
+                WHATSAPP NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
+              </label>
+              <input
+                id="whatsappNo"
+                type="tel"
+                maxLength={10}
+                placeholder="+91 98765 43210"
+                className={getInputClass(errors.whatsappNo)}
+                onInput={(e) => handlePhoneInput(e, 10)}
+                {...register("whatsappNo", {
+                  pattern: {
+                    value: PHONE_REGEX,
+                    message: FIELD_ERROR_MESSAGES.whatsapp,
+                  },
+                })}
+              />
+              {errors.whatsappNo && (
+                <span className={ERROR_CLASSES}>{errors.whatsappNo.message}</span>
+              )}
+            </div>
+          )}
 
           {/* Designation */}
           <div>
@@ -346,181 +456,281 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
             <input
               id="designation"
               type="text"
+              maxLength={DESIGNATION_MAX_LENGTH}
+              aria-invalid={Boolean(errors.designation)}
               placeholder="e.g. HR Manager"
               className={getInputClass(errors.designation)}
               {...register("designation", {
                 required: FIELD_ERROR_MESSAGES.required("Designation"),
+                validate: (value) =>
+                  validateRecruiterDesignation(value, { required: true }) || true,
+                onChange: () => {
+                  void trigger("designation");
+                },
               })}
             />
             {errors.designation && (
-              <span className={ERROR_CLASSES}>
+              <span role="alert" className={ERROR_CLASSES}>
                 {errors.designation.message}
               </span>
             )}
           </div>
 
-          {/* Employee ID */}
-          <div>
-            <label
-              htmlFor="employeeId"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              EMPLOYEE ID <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <input
-              id="employeeId"
-              type="text"
-              placeholder="Your company employee ID"
-              className={getInputClass(errors.employeeId)}
-              {...register("employeeId")}
-            />
-          </div>
+          {!isManagedPortal && (
+            <>
+              {/* Employee ID */}
+              <div>
+                <label
+                  htmlFor="employeeId"
+                  className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
+                >
+                  EMPLOYEE ID <span className="text-red-500 font-bold ml-0.5">*</span>
+                </label>
+                <input
+                  id="employeeId"
+                  type="text"
+                  maxLength={EMPLOYEE_ID_MAX_LENGTH}
+                  aria-invalid={Boolean(errors.employeeId)}
+                  placeholder="Your company employee ID"
+                  className={getInputClass(errors.employeeId)}
+                  {...register("employeeId", {
+                    validate: (value) => validateRecruiterEmployeeId(value) || true,
+                    onChange: () => {
+                      void trigger("employeeId");
+                    },
+                  })}
+                />
+                {errors.employeeId && (
+                  <span role="alert" className={ERROR_CLASSES}>
+                    {errors.employeeId.message}
+                  </span>
+                )}
+              </div>
 
-          {/* LinkedIn Profile */}
-          <div>
-            <label
-              htmlFor="linkedInUrl"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              LINKEDIN PROFILE <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <input
-              id="linkedInUrl"
-              type="url"
-              placeholder="https://linkedin.com/in/..."
-              className={getInputClass(errors.linkedInUrl)}
-              {...register("linkedInUrl", {
-                pattern: {
-                  value: LINKEDIN_REGEX,
-                  message: FIELD_ERROR_MESSAGES.linkedin,
-                },
-              })}
-            />
-            {errors.linkedInUrl && (
-              <span className={ERROR_CLASSES}>
-                {errors.linkedInUrl.message}
-              </span>
-            )}
-          </div>
+              {/* LinkedIn Profile */}
+              <div>
+                <label
+                  htmlFor="linkedInUrl"
+                  className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
+                >
+                  LINKEDIN PROFILE <span className="text-red-500 font-bold ml-0.5">*</span>
+                </label>
+                <input
+                  id="linkedInUrl"
+                  type="url"
+                  placeholder="https://linkedin.com/in/..."
+                  className={getInputClass(errors.linkedInUrl)}
+                  {...register("linkedInUrl", {
+                    pattern: {
+                      value: LINKEDIN_REGEX,
+                      message: FIELD_ERROR_MESSAGES.linkedin,
+                    },
+                  })}
+                />
+                {errors.linkedInUrl && (
+                  <span className={ERROR_CLASSES}>
+                    {errors.linkedInUrl.message}
+                  </span>
+                )}
+              </div>
 
-          {/* Work Location - Spans 2 columns */}
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="workLocation"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              WORK LOCATION <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <input
-              id="workLocation"
-              type="text"
-              placeholder="City, State, Country"
-              autoComplete="address-level2"
-              className={getInputClass(errors.workLocation)}
-              {...register("workLocation", {
-                required: FIELD_ERROR_MESSAGES.required("Work Location"),
-                validate: (value) => {
-                  const trimmed = (value || "").trim();
-                  if (!trimmed) return FIELD_ERROR_MESSAGES.required("Work Location");
-                  if (/^\d+$/.test(trimmed) || !/[a-zA-Z]/.test(trimmed)) {
-                    return FIELD_ERROR_MESSAGES.workLocation;
-                  }
-                  return true;
-                },
-              })}
-            />
-            {errors.workLocation && (
-              <span className={ERROR_CLASSES}>
-                {errors.workLocation.message}
-              </span>
-            )}
-          </div>
+              {/* Work Location - Spans 2 columns */}
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="workLocation"
+                  className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
+                >
+                  WORK LOCATION <span className="text-red-500 font-bold ml-0.5">*</span>
+                </label>
+                <input
+                  id="workLocation"
+                  type="text"
+                  placeholder="City, State, Country"
+                  autoComplete="address-level2"
+                  className={getInputClass(errors.workLocation)}
+                  {...register("workLocation", {
+                    required: FIELD_ERROR_MESSAGES.required("Work Location"),
+                    validate: (value) => {
+                      const trimmed = (value || "").trim();
+                      if (!trimmed) return FIELD_ERROR_MESSAGES.required("Work Location");
+                      if (/^\d+$/.test(trimmed) || !/[a-zA-Z]/.test(trimmed)) {
+                        return FIELD_ERROR_MESSAGES.workLocation;
+                      }
+                      return true;
+                    },
+                  })}
+                />
+                {errors.workLocation && (
+                  <span className={ERROR_CLASSES}>
+                    {errors.workLocation.message}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       {/* ================= SECTION 02: IDENTITY VERIFICATION ================= */}
-      <div className="mt-8">
-        {/* Section Header */}
-        <div className="flex items-center gap-2.5 mb-5">
-          <span className="w-6 h-6 rounded bg-[#EFF4FF] text-[#155EEF] font-bold text-xs flex items-center justify-center shrink-0">
-            02
-          </span>
-          <div>
-            <h3 className="text-sm font-bold text-[#101828]">
-              Identity verification
-            </h3>
-            <p className="text-xs text-[#64748B]">
-              Complete this section only if identity verification is required.
+      {!isManagedPortal && (
+        <div className="mt-8">
+          {/* Section Header */}
+          <div className="flex items-center gap-2.5 mb-5">
+            <span className="w-6 h-6 rounded bg-[#EFF4FF] text-[#155EEF] font-bold text-xs flex items-center justify-center shrink-0">
+              02
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-[#101828]">
+                Identity verification
+              </h3>
+              <p className="text-xs text-[#64748B]">
+                Complete this section only if identity verification is required.
+              </p>
+            </div>
+          </div>
+
+          {/* Identity Fields Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
+            {/* Government ID Type */}
+            <div>
+              <label
+                htmlFor="governmentIdType"
+                className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
+              >
+                GOVERNMENT ID TYPE <span className="text-[#94A3B8] font-medium normal-case ml-1">(Optional)</span>
+              </label>
+                <select
+                  id="governmentIdType"
+                  autoComplete="off"
+                  aria-invalid={Boolean(errors.governmentIdType)}
+                  className={`${getInputClass(errors.governmentIdType)} cursor-pointer`}
+                  {...register("governmentIdType", {
+                    validate: (value, formValues) => {
+                      const hasIdNumber = Boolean(String(formValues?.idNumber || "").trim());
+                      if (!value && hasIdNumber) {
+                        return "Select a valid government ID type";
+                      }
+                      return true;
+                    },
+                    onChange: (event) => {
+                      const nextType = String(event.target.value || "");
+                      if (String(selectedIdType || "") !== nextType) {
+                        setInitialIdNumber("");
+                        setShowIdNumber(false);
+                        resetField("idNumber", {
+                          defaultValue: "",
+                          keepError: false,
+                          keepDirty: false,
+                          keepTouched: false,
+                        });
+                        setValue("idNumber", "", {
+                          shouldValidate: false,
+                          shouldDirty: false,
+                          shouldTouch: false,
+                        });
+                      }
+                      clearErrors(["idNumber", "governmentIdType"]);
+                    },
+                  })}
+                >
+                  <option value="">Select ID type</option>
+                  <option value="Aadhaar Card">Aadhaar Card</option>
+                  <option value="PAN Card">PAN Card</option>
+                  <option value="Passport">Passport</option>
+                  <option value="Voter ID">Voter ID</option>
+                  <option value="Driving License">Driving License</option>
+                </select>
+                {errors.governmentIdType && (
+                  <span role="alert" className={ERROR_CLASSES}>
+                    {errors.governmentIdType.message}
+                  </span>
+                )}
+            </div>
+
+            {/* ID Number */}
+            <div>
+              <label
+                htmlFor="idNumber"
+                className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
+              >
+                ID NUMBER <span className="text-[#94A3B8] font-medium normal-case ml-1">(Optional)</span>
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  id="idNumber"
+                  type={showIdNumber ? "text" : "password"}
+                  placeholder={idMeta.placeholder}
+                  maxLength={idMeta.maxLength}
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.idNumber)}
+                  className={`${getInputClass(errors.idNumber)} pr-10`}
+                  onInput={(event) => {
+                    const formatted = formatGovernmentIdInput(
+                      getValues("governmentIdType"),
+                      event.target.value
+                    );
+                    if (formatted !== event.target.value) {
+                      event.target.value = formatted;
+                    }
+                  }}
+                  {...register("idNumber", {
+                    validate: (value, formValues) => {
+                      const hasIdType = Boolean(String(formValues?.governmentIdType || "").trim());
+                      const hasIdNumber = Boolean(String(value || "").trim());
+                      if (!hasIdType && !hasIdNumber) return true;
+                      return validateGovernmentId(formValues?.governmentIdType, value, {
+                        allowMaskedAadhaar:
+                          !dirtyFields.idNumber && isMaskedAadhaar(initialIdNumber),
+                      });
+                    },
+                    onChange: (event) => {
+                      const formatted = formatGovernmentIdInput(
+                        getValues("governmentIdType"),
+                        event.target.value
+                      );
+                      if (formatted !== event.target.value) {
+                        event.target.value = formatted;
+                        setValue("idNumber", formatted, {
+                          shouldValidate: false,
+                          shouldDirty: true,
+                        });
+                      }
+                      if (!formatted.trim()) {
+                        clearErrors("governmentIdType");
+                      }
+                    },
+                  })}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowIdNumber((prev) => !prev)}
+                  className="absolute right-3 text-[#94A3B8] hover:text-[#475467] p-1 cursor-pointer transition"
+                  aria-label="Toggle ID number visibility"
+                >
+                  {showIdNumber ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {errors.idNumber && (
+                <span role="alert" className={ERROR_CLASSES}>{errors.idNumber.message}</span>
+              )}
+            </div>
+          </div>
+
+          {/* Security Note Box */}
+          <div className="mt-4 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-start gap-2.5">
+            <Lock size={16} className="text-amber-500 shrink-0 mt-0.5" />
+            <p className="text-xs text-[#475467] leading-relaxed">
+              <strong className="text-[#101828] font-semibold">
+                Keep your information secure.
+              </strong>{" "}
+              Government ID data should only be collected when necessary, stored
+              securely, and accessible only to authorized verification staff.
             </p>
           </div>
         </div>
+      )}
 
-        {/* Identity Fields Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
-          {/* Government ID Type */}
-          <div>
-            <label
-              htmlFor="governmentIdType"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              GOVERNMENT ID TYPE <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <select
-              id="governmentIdType"
-              autoComplete="off"
-              className={`${getInputClass(errors.governmentIdType)} cursor-pointer`}
-              {...register("governmentIdType")}
-            >
-              <option value="">Select ID type</option>
-              <option value="Aadhaar Card">Aadhaar Card</option>
-              <option value="PAN Card">PAN Card</option>
-              <option value="Passport">Passport</option>
-              <option value="Voter ID">Voter ID</option>
-              <option value="Driving License">Driving License</option>
-            </select>
-          </div>
-
-          {/* ID Number */}
-          <div>
-            <label
-              htmlFor="idNumber"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              ID NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <div className="relative flex items-center">
-              <input
-                id="idNumber"
-                type={showIdNumber ? "text" : "password"}
-                placeholder="Enter ID number"
-                autoComplete="new-password"
-                className={`${getInputClass(errors.idNumber)} pr-10`}
-                {...register("idNumber")}
-              />
-              <button
-                type="button"
-                onClick={() => setShowIdNumber((prev) => !prev)}
-                className="absolute right-3 text-[#94A3B8] hover:text-[#475467] p-1 cursor-pointer transition"
-                aria-label="Toggle ID number visibility"
-              >
-                {showIdNumber ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Security Note Box */}
-        <div className="mt-4 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-start gap-2.5">
-          <Lock size={16} className="text-amber-500 shrink-0 mt-0.5" />
-          <p className="text-xs text-[#475467] leading-relaxed">
-            <strong className="text-[#101828] font-semibold">
-              Keep your information secure.
-            </strong>{" "}
-            Government ID data should only be collected when necessary, stored
-            securely, and accessible only to authorized verification staff.
-          </p>
-        </div>
-      </div>
+      </fieldset>
 
       {/* ================= FOOTER / ACTION ================= */}
       <div className="mt-8 pt-6 border-t border-[#F1F5F9] flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -529,7 +739,8 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
         </p>
 
         <button
-          type="submit"
+          type={isProfileLocked ? "button" : "submit"}
+          onClick={isProfileLocked ? () => onSubmitSuccess?.({ accountStatus }) : undefined}
           disabled={isSubmitting || isApiSubmitting}
           className="w-full sm:w-auto h-11 px-6 rounded-lg bg-[#155EEF] hover:bg-[#004AC6] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
         >
@@ -538,9 +749,20 @@ const RecruiterForm = ({ onSubmitSuccess, isManagedPortal = false }) => {
               <Loader2 size={18} className="animate-spin" />
               <span>Saving...</span>
             </>
+          ) : isProfileLocked ? (
+            <>
+              <span>Back to Profile</span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </>
           ) : (
             <>
-              <span>{isManagedPortal ? "Save & Finish" : "Save & Continue"}</span>
+              <span>
+                {accountStatus === "rejected"
+                  ? "Resubmit"
+                  : isManagedPortal
+                    ? "Save & Finish"
+                    : "Save & Continue"}
+              </span>
               <ArrowRight size={18} aria-hidden="true" />
             </>
           )}

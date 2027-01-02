@@ -2,12 +2,12 @@ import { useState, useMemo } from 'react';
 import { RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ViewJobModal from './ViewJobModal';
+import { useRouteModalId } from '../../../../components/admin/common/useRouteModalId';
 import JobApplicationsModal from './JobApplicationsModal';
 import {
   CommonPagination,
   DateRangePickerPopover,
-  ViewButton,
-  ApplicationsCountButton,
+  OpportunityMetricsCells,
   AdminSelect,
   AdminSearchBar,
   ExportButton,
@@ -20,11 +20,15 @@ import { OpportunityPostTypeBadge } from '../../../../components/admin/common/Op
 import {
   buildOpportunityCsvHeaders,
   buildOpportunityTableColumns,
+  filterOpportunityTableColumns,
   exportOpportunityCsv,
   formatOpenings,
   resolvePostType,
   resolveRecruiterDisplay,
+  formatLocation,
 } from '../../../../utils/helper/adminMapperUtils';
+import { matchesWorkModeFilter } from '../../../../utils/helper/opportunityFormatter';
+
 
 const getJobActivity = (item) =>
   item.activity || {
@@ -99,8 +103,10 @@ export default function JobsTable({
   isLoading = false,
   statusTabs = DECIDED_STATUS_TABS,
   allowRecheck = true,
+  showApplications = true,
 }) {
   const dataSource = jobs;
+  const visibleColumns = filterOpportunityTableColumns(JOB_TABLE_COLUMNS, showApplications);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
@@ -117,6 +123,7 @@ export default function JobsTable({
 
   // Modals state
   const [selectedJob, setSelectedJob] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId();
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [applicationsJob, setApplicationsJob] = useState(null);
   const [isApplicationsModalOpen, setIsApplicationsModalOpen] = useState(false);
@@ -151,9 +158,13 @@ export default function JobsTable({
   // Unique locations for dropdown
   const locations = useMemo(() => {
     const set = new Set();
-    dataSource.forEach((i) => {
-      if (i.location) set.add(i.location);
+
+    dataSource.forEach((item) => {
+      if (item.location) {
+        set.add(formatLocation(item.location));
+      }
     });
+
     return Array.from(set);
   }, [dataSource]);
 
@@ -168,7 +179,7 @@ export default function JobsTable({
         item.recruiter?.phone || item.recruiterPhone || item.mobile || item.phone || '';
       const uniqueId = item.uniqueId || (item.job_id ? `JOB-${item.job_id}` : '');
       const mode = (item.mode || '').toLowerCase();
-      const location = item.location || '';
+      const location = formatLocation(item.location);
       const postType = (item.postType || 'Paid').toLowerCase();
 
       // 1. Search filter
@@ -204,7 +215,7 @@ export default function JobsTable({
       // 3. Work Mode Filter
       if (
         workModeFilter !== 'All work modes' &&
-        mode !== workModeFilter.toLowerCase()
+        !matchesWorkModeFilter(mode, workModeFilter)
       ) {
         return false;
       }
@@ -307,7 +318,7 @@ export default function JobsTable({
         const mobile = item.recruiter?.phone || item.mobile || '';
         const packageVal = item.package || item.salary || '';
         const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : 'Remote';
-        const location = item.location || '';
+        const location = item.location ? formatLocation(item.location) : '';
         const postedDate = item.postedDate || '';
         const postType = resolvePostType(item);
         const status = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
@@ -341,6 +352,7 @@ export default function JobsTable({
   const handleOpenViewModal = (item) => {
     setSelectedJob(item);
     setIsViewModalOpen(true);
+    openRouteId(item?.id || item?.jobId);
   };
 
   const handleOpenApplicationsModal = (item) => {
@@ -568,11 +580,11 @@ export default function JobsTable({
       {/* 4. Table Area with Crisp Clean Alignment and Light Typography */}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1790px] text-left border-collapse text-[11px]">
-          <OpportunityTableHead columns={JOB_TABLE_COLUMNS} />
+          <OpportunityTableHead columns={visibleColumns} />
           <tbody className="divide-y divide-slate-100 bg-white text-[11px] font-normal">
             {paginatedJobs.length === 0 ? (
               <EmptyTableRow
-                colSpan={JOB_TABLE_COLUMNS.length + 1}
+                colSpan={visibleColumns.length + 1}
                 isLoading={isLoading}
                 loadingText="Loading job posts..."
                 emptyText="No job posts found matching your search and filter criteria."
@@ -583,17 +595,14 @@ export default function JobsTable({
                 const recruiterName = item.recruiter?.name || item.recruiterName || 'HR Lead';
                 const serialNum = (currentPage - 1) * rowsPerPage + idx + 1;
                 const recruiterID = resolveRecruiterDisplay(item, serialNum, { checkRole: true });
-                const company = item.company || 'Company';
-                const mobile = item.recruiter?.phone || item.mobile || '+91 98765 43210';
-                const email = item.recruiter?.email || item.email || 'careers@example.com';
-                const packageVal = item.package || item.salary || '12 LPA';
-                const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : 'Remote';
-                const location = typeof item.location === 'object'
-                  ? ([item.location?.city, item.location?.state, item.location?.country].filter(Boolean).join(', ') || 'Remote')
-                  : (item.location || 'Remote');
-                const postedDate = item.postedDate || '28 Oct 2026';
+                const company = item.company || '—';
+                const mobile = item.recruiter?.phone || item.mobile || '—';
+                const email = item.recruiter?.email || item.email || '—';
+                const packageVal = item.package || item.salary || '—';
+                const mode = item.mode ? (item.mode.charAt(0).toUpperCase() + item.mode.slice(1)) : '—';
+                const location = formatLocation(item.location);
+                const postedDate = item.postedDate || '—';
                 const rawStatus = item.status === 'Pending' ? 'Under Review' : (item.status || 'Under Review');
-                const activity = getJobActivity(item);
 
                 return (
                   <tr
@@ -674,21 +683,8 @@ export default function JobsTable({
                       {getStatusBadge(rawStatus)}
                     </td>
 
-                    {/* 14. APPLICATIONS / ACTIVITY */}
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      <ApplicationsCountButton
-                        total={activity.totalApplications ?? 0}
-                        onClick={() => handleOpenApplicationsModal(item)}
-                      />
-                    </td>
-
-                    {/* 15. ACTION */}
-                    <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-                      <ViewButton
-                        onClick={() => handleOpenViewModal(item)}
-                        label="View"
-                      />
-                    </td>
+                    {/* 14. APPLICATIONS / ACTIVITY, TOTAL VIEWS & ACTION */}
+                    <OpportunityMetricsCells show={showApplications} item={item} onOpenApplications={handleOpenApplicationsModal} onView={handleOpenViewModal} />
                   </tr>
                 );
               })
@@ -714,7 +710,10 @@ export default function JobsTable({
       {/* View Job Details Modal */}
       <ViewJobModal
         isOpen={isViewModalOpen}
-        onClose={() => setIsViewModalOpen(false)}
+        onClose={() => {
+          setIsViewModalOpen(false);
+          closeRouteId();
+        }}
         job={selectedJob ? dataSource.find((j) => j.id === selectedJob.id) || selectedJob : null}
         onStatusChange={onStatusChange}
         onDeletePost={onDeletePost}

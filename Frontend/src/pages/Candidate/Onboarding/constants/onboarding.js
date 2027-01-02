@@ -1,45 +1,9 @@
-// All Indian states, plus an "Others" option for applicants who are not
-// based in India.
-export const INDIAN_STATES = [
-  "Andaman and Nicobar Islands",
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chandigarh",
-  "Chhattisgarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jammu and Kashmir",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Ladakh",
-  "Lakshadweep",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Puducherry",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-];
+// All Indian states, re-exported from the shared constants module.
+export { INDIAN_STATES } from "../../../../constants/indianStates";
 
 export const GENDERS = ["Male", "Female", "Other"];
+
+export const ADDRESS_LINE_MAX_LENGTH = 150;
 
 export const PERCENTAGE_RANGES = ["Below 60%", "Above 60%"];
 
@@ -378,30 +342,12 @@ export const INDIAN_CITIES = [
 
 // ================= WORKING EXPERIENCE =================
 export const WORKING_EXPERIENCE_OPTIONS = [
-  "College student",
-  "Fresher",
-  "6 months",
-  "1 year",
-  "2 years",
-  "3 years",
-  "4 years",
-  "5 years",
-  "6 years",
-  "7 years",
-  "8 years",
-  "9 years",
-  "10 years",
-  "11 years",
-  "12 years",
-  "13 years",
-  "14 years",
-  "15 years",
-  "16 years",
-  "17 years",
-  "18 years",
-  "19 years",
-  "20 years",
-  "20+ years",
+  "0–1 Years",
+  "1–2 Years",
+  "2–3 Years",
+  "3–5 Years",
+  "5–10 Years",
+  "10+ Years",
 ];
 
 export const normalizeWorkingExperience = (val) => {
@@ -420,21 +366,18 @@ export const normalizeWorkingExperience = (val) => {
     lower === "0 years" ||
     lower === "0-1 years"
   ) {
-    return "Fresher";
-  }
-  if (lower.includes("6 month") || lower === "6m" || lower === "6 months") {
-    return "6 months";
+    return "0–1 Years";
   }
 
   const numMatch = lower.match(/^(\d+)/);
   if (numMatch) {
     const num = Number.parseInt(numMatch[1], 10);
-    if (num === 1) return "1 year";
-    if (num >= 2 && num <= 20) {
-      if (lower.includes("+") && num === 20) return "20+ years";
-      return `${num} years`;
-    }
-    if (num > 20) return "20+ years";
+    if (num <= 1) return "0–1 Years";
+    if (num === 2) return "1–2 Years";
+    if (num === 3) return "2–3 Years";
+    if (num <= 5) return "3–5 Years";
+    if (num <= 10) return "5–10 Years";
+    return "10+ Years";
   }
 
   return str;

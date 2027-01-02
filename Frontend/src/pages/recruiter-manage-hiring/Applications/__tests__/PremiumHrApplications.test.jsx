@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("../../../../services/recuriter/recruiter-candidate&interview", () => ({
+vi.mock("../../../../services/recruiter/recruiter-candidate&interview", () => ({
   getRecruiterApplicationStats: vi.fn(),
   getRecruiterApplications: vi.fn(),
   getCandidateApplicationProfile: vi.fn(),
@@ -18,7 +18,7 @@ import {
   getRecruiterApplicationStats,
   getRecruiterApplications,
   updateRecruiterApplicationStatus,
-} from "../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../services/recruiter/recruiter-candidate&interview";
 import PremiumHrApplications from "../Applications";
 
 const mockApplicationsPayload = [
@@ -175,6 +175,52 @@ describe("Premium HR Recruiter Portal - Candidate Applications", () => {
     fireEvent.click(confirmBtn);
     await waitFor(() => {
       expect(updateRecruiterApplicationStatus).toHaveBeenCalledWith("app-hr-1", "SHORTLISTED");
+    });
+  });
+
+  it("renders Shortlist, Select, and Reject actions after interview is scheduled in Premium HR portal", async () => {
+    getRecruiterApplications.mockResolvedValue({
+      success: true,
+      data: {
+        applications: [
+          {
+            _id: "app-hr-int-1",
+            applicationType: "JOB",
+            status: "INTERVIEW_SCHEDULED",
+            candidateId: {
+              _id: "u-hr-int-1",
+              firstName: "Kabir",
+              lastName: "Mehta",
+              email: "kabir.mehta@gmail.com",
+            },
+            jobId: {
+              _id: "j-hr-int-1",
+              title: "Backend Engineer",
+            },
+          },
+        ],
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/premium-hr-recruiter/applications"]}>
+        <PremiumHrApplications />
+      </MemoryRouter>
+    );
+
+    const row = (await screen.findByText("Kabir Mehta")).closest("tr");
+    expect(within(row).getByText("Interview Scheduled")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /^Shortlist$/i })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /^Select$/i })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /^Reject$/i })).toBeInTheDocument();
+
+    fireEvent.click(within(row).getByRole("button", { name: /^Reject$/i }));
+    const confirmBtn = await screen.findByRole("button", { name: /Yes, Reject Candidate/i });
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(updateRecruiterApplicationStatus).toHaveBeenCalledWith("app-hr-int-1", "REJECTED");
     });
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X, ChevronLeft, ChevronRight, Loader2, Calendar as CalendarIcon } from "lucide-react";
 import toast from "react-hot-toast";
-import { scheduleCandidateInterview } from "../../../services/recuriter/recruiter-candidate&interview";
+import { scheduleCandidateInterview } from "../../../services/recruiter/recruiter-candidate&interview";
 
 const MONTH_NAMES = [
   "January",

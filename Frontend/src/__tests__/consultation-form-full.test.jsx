@@ -13,6 +13,10 @@ vi.mock("../services/candidate/careerGuidanceApi", () => ({
   verifyPayment: vi.fn(),
 }));
 
+vi.mock("../services/candidate/candidateServices", () => ({
+  getCandidateProfile: vi.fn(),
+}));
+
 vi.mock("../utils/helper/loadRazorpay", () => ({
   loadRazorpay: vi.fn(() => Promise.resolve(true)),
 }));
@@ -23,21 +27,28 @@ import {
   createPaymentOrder,
   verifyPayment,
 } from "../services/candidate/careerGuidanceApi";
+import { getCandidateProfile } from "../services/candidate/candidateServices";
 import { loadRazorpay } from "../utils/helper/loadRazorpay";
 
 const fillValidForm = () => {
-  fireEvent.change(screen.getByPlaceholderText("Harsh Kanojiya"), {
-    target: { name: "fullName", value: "John Doe" },
+  [
+    { label: /full name/i, name: "fullName", value: "John Doe" },
+    { label: /mobile number/i, name: "mobile", value: "9876543210" },
+    { label: /email address/i, name: "email", value: "john@example.com" },
+    { label: /candidate type/i, name: "candidateType", value: "College Student" },
+    { label: /qualification/i, name: "qualification", value: "B.Tech / B.E." },
+    { label: /preferred career domain/i, name: "preferredDomain", value: "Software Development" },
+    { label: /current career status/i, name: "careerStatus", value: "Looking for Internship" },
+    { label: /what support do you need/i, name: "supportNeeded", value: "Career Guidance" },
+    { label: /tell us about your career goals/i, name: "goals", value: "Looking for career transition advice." },
+    { label: /preferred contact method/i, name: "preferredContactMethod", value: "WhatsApp" },
+  ].forEach(({ label, name, value }) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { name, value } });
   });
-  fireEvent.change(screen.getByPlaceholderText("9876543210"), {
-    target: { name: "mobile", value: "9876543210" },
-  });
-  fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
-    target: { name: "email", value: "john@example.com" },
-  });
-  fireEvent.change(screen.getByPlaceholderText(/guidance on skills/i), {
-    target: { name: "goals", value: "Looking for career transition advice." },
-  });
+  const termsCheckbox = screen.getByRole("checkbox");
+  if (!termsCheckbox.checked) {
+    fireEvent.click(termsCheckbox);
+  }
 };
 
 describe("ConsultationForm full coverage", () => {
@@ -45,6 +56,18 @@ describe("ConsultationForm full coverage", () => {
     cleanup();
     vi.clearAllMocks();
     window.Razorpay = undefined;
+    getCandidateProfile.mockResolvedValue({
+      success: true,
+      data: {
+        data: {
+          firstName: "John",
+          lastName: "Doe",
+          email: "john@example.com",
+          personal: { contactNumber: "9876543210" },
+          profileCompleted: true,
+        },
+      },
+    });
     HTMLDialogElement.prototype.showModal = vi.fn(function () {
       this.setAttribute("open", "");
     });
@@ -86,7 +109,7 @@ describe("ConsultationForm full coverage", () => {
 
     render(<ConsultationForm selectedPlan={selectedPlan} onSuccess={onSuccess} />);
 
-    const submitButton = screen.getByRole("button", { name: /proceed to payment/i });
+    const submitButton = screen.getByRole("button", { name: /proceed to pay/i });
     fireEvent.click(submitButton);
     expect(await screen.findByText(/full name is required/i)).toBeInTheDocument();
 
@@ -99,7 +122,14 @@ describe("ConsultationForm full coverage", () => {
       fullName: "John Doe",
       mobileNumber: "9876543210",
       emailAddress: "john@example.com",
+      candidateType: "College Student",
+      qualification: "B.Tech / B.E.",
+      preferredDomain: "Software Development",
+      careerStatus: "Looking for Internship",
+      supportNeeded: "Career Guidance",
       goalsAndChallenges: "Looking for career transition advice.",
+      preferredContactMethod: "WhatsApp",
+      termsAccepted: true,
     });
     // The price the candidate was looking at is sent along, so the server can refuse a stale one.
     expect(createPaymentOrder).toHaveBeenCalledWith("c123", "oneMonth", 349);
@@ -132,25 +162,65 @@ describe("ConsultationForm full coverage", () => {
     expect(onSuccess).toHaveBeenCalled();
   });
 
-  it("rejects invalid email and mobile input", () => {
+  it("accepts any digits in mobile input and shows validation error on submit", () => {
     render(<ConsultationForm />);
-    const phoneInput = screen.getByPlaceholderText("9876543210");
+    const phoneInput = screen.getAllByLabelText(/mobile number/i).find((el) => el.tagName === "INPUT");
     fireEvent.change(phoneInput, { target: { name: "mobile", value: "123" } });
-    expect(phoneInput.value).toBe("");
+    expect(phoneInput.value).toBe("123");
 
-    fireEvent.change(screen.getByPlaceholderText("harsh.kanojiya@example.com"), {
+    fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { name: "email", value: "invalid-email" },
     });
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
     expect(screen.getByText(/valid email address/i)).toBeInTheDocument();
   });
 
+  it("pre-fills full name, mobile, and email from candidate profile", async () => {
+    render(<ConsultationForm />);
+
+    // Allow async profile fetch and form prefill to complete
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Enter your full name")).toHaveValue(
+        "John Doe"
+      );
+    });
+    expect(screen.getByPlaceholderText("10-digit mobile number")).toHaveValue(
+      "9876543210"
+    );
+    expect(
+      screen.getByPlaceholderText("Enter your email address")
+    ).toHaveValue("john@example.com");
+  });
+
+  it("does not overwrite user-typed values when profile loads", async () => {
+    render(<ConsultationForm />);
+
+    // User types before profile resolves
+    const nameInput = screen.getByPlaceholderText("Enter your full name");
+    fireEvent.change(nameInput, {
+      target: { name: "fullName", value: "Custom Name" },
+    });
+
+    // Allow async profile fetch to complete
+    await waitFor(() => expect(getCandidateProfile).toHaveBeenCalled());
+
+    expect(nameInput).toHaveValue("Custom Name");
+  });
+
+  it("shows mobile validation error for too-short number", () => {
+    render(<ConsultationForm />);
+    const phoneInput = screen.getAllByLabelText(/mobile number/i).find((el) => el.tagName === "INPUT");
+    fireEvent.change(phoneInput, { target: { name: "mobile", value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    expect(screen.getByText(/valid.*mobile|10-digit/i)).toBeInTheDocument();
+  });
+
   it("requires a selected plan before starting payment", async () => {
     render(<ConsultationForm />);
     fillValidForm();
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/select an available/i);
+    expect(await screen.findByText(/please select a career support plan/i)).toBeInTheDocument();
     expect(createConsultationDetails).not.toHaveBeenCalled();
   });
 
@@ -190,7 +260,7 @@ describe("ConsultationForm full coverage", () => {
 
     render(<ConsultationForm selectedPlan={{ planId: "oneMonth", name: "One Month" }} />);
     fillValidForm();
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(expectedMessage);
   });
 
@@ -218,7 +288,7 @@ describe("ConsultationForm full coverage", () => {
 
       render(<ConsultationForm selectedPlan={stalePlan} onPriceChanged={onPriceChanged} />);
       fillValidForm();
-      fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+      fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/changed to ₹349/i);
       expect(onPriceChanged).toHaveBeenCalledTimes(1);
@@ -235,7 +305,7 @@ describe("ConsultationForm full coverage", () => {
 
       render(<ConsultationForm selectedPlan={stalePlan} onPriceChanged={onPriceChanged} />);
       fillValidForm();
-      fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+      fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/i);
       expect(onPriceChanged).not.toHaveBeenCalled();
@@ -250,7 +320,7 @@ describe("ConsultationForm full coverage", () => {
 
       render(<ConsultationForm selectedPlan={stalePlan} />);
       fillValidForm();
-      fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+      fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/changed to ₹349/i);
     });
@@ -275,7 +345,7 @@ describe("ConsultationForm full coverage", () => {
     });
     render(<ConsultationForm selectedPlan={{ planId: "oneMonth", name: "One Month" }} />);
     fillValidForm();
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
     await waitFor(() => expect(razorpayOptions).toBeDefined());
 
     act(() => razorpayOptions.handler({

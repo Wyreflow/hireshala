@@ -9,7 +9,17 @@ export function sanitizeCsvCell(value) {
   }
   const raw = String(value);
   const hasDangerousStart = /^[ \t\r\n\f\v\u00A0]*[=+\-@]|^[\t\r\n]/.test(raw);
-  let str = raw.replace(/([\r\n]+)([ \t]*[=+\-@])/g, "$1'$2");
+  let str = raw
+    .split(/(\r|\n)/)
+    .map((part, idx, arr) => {
+      if (idx > 0 && (arr[idx - 1] === "\r" || arr[idx - 1] === "\n")) {
+        if (/^[ \t]*[=+\-@]/.test(part)) {
+          return `'${part}`;
+        }
+      }
+      return part;
+    })
+    .join("");
   if (hasDangerousStart) {
     str = `'${str}`;
   }

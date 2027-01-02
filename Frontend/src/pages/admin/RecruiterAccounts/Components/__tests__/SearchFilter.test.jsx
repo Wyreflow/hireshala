@@ -27,7 +27,7 @@ describe('SearchFilterBar Component', () => {
   it('renders correctly with title and controls', () => {
     render(<SearchFilterBar {...defaultProps} />);
     expect(screen.getByText('Recruiter Directory')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/Search by company, recruiter name/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Search by company, recruiter name, recruiter ID/i)).toBeInTheDocument();
     expect(screen.getByText('Location')).toBeInTheDocument();
     expect(screen.getByText('Company Size')).toBeInTheDocument();
     expect(screen.getByText('Last Login')).toBeInTheDocument();
@@ -43,7 +43,7 @@ describe('SearchFilterBar Component', () => {
   it('triggers onSearchChange when typing', () => {
     const onSearchChange = vi.fn();
     render(<SearchFilterBar {...defaultProps} onSearchChange={onSearchChange} />);
-    const input = screen.getByPlaceholderText(/Search by company, recruiter name/i);
+    const input = screen.getByPlaceholderText(/Search by company, recruiter name, recruiter ID/i);
     fireEvent.change(input, { target: { value: 'Google' } });
     expect(onSearchChange).toHaveBeenCalledWith('Google');
   });

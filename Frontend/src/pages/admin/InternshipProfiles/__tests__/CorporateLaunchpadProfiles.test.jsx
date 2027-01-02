@@ -78,10 +78,43 @@ describe("Corporate Launchpad Profiles page", () => {
     await screen.findByText("Full-Stack Software Engineer");
 
     fireEvent.click(screen.getByRole("button", { name: /Set inactive/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Set Inactive" }));
     await waitFor(() => expect(api.updateLaunchpadProfile).toHaveBeenCalledWith("l1", { isActive: false }));
 
     fireEvent.click(screen.getByRole("button", { name: /Delete Full-Stack/ }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(api.deleteLaunchpadProfile).toHaveBeenCalledWith("l1"));
+  });
+
+  it("supports 1500 description characters and marks >1500 characters in red on Corporate Launchpad profiles", async () => {
+    api.createLaunchpadProfile.mockResolvedValue({ success: true, data: {} });
+    render(<CorporateLaunchpadProfiles />);
+    await screen.findByText("Full-Stack Software Engineer");
+
+    fireEvent.click(screen.getByRole("button", { name: /add profile/i }));
+    fireEvent.change(screen.getByLabelText("Profile name"), { target: { value: "AI Engineer" } });
+
+    const description = screen.getByLabelText("Description");
+    const submitBtn = screen.getByRole("button", { name: "Add profile" });
+
+    fireEvent.change(description, { target: { value: "b".repeat(1501) } });
+    expect(screen.getByText("1501/1500")).toHaveClass("text-rose-600");
+    expect(description).toHaveClass("border-rose-500");
+    expect(screen.getByRole("alert")).toHaveTextContent("Description cannot exceed 1500 characters");
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.change(description, { target: { value: "b".repeat(1500) } });
+    expect(screen.getByText("1500/1500")).not.toHaveClass("text-rose-600");
+    expect(submitBtn).toBeEnabled();
+
+    fireEvent.click(submitBtn);
+    await waitFor(() =>
+      expect(api.createLaunchpadProfile).toHaveBeenCalledWith({
+        profileName: "AI Engineer",
+        locationAndWorkmode: "",
+        description: "b".repeat(1500),
+        candidateType: "BOTH",
+      })
+    );
   });
 });

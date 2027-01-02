@@ -11,12 +11,18 @@ const RecruiterPageHeader = ({
 }) => {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">
+      <div className="flex-1 min-w-0">
+        <h1
+          title={typeof title === "string" ? title : undefined}
+          className="text-2xl font-semibold text-slate-900 tracking-tight truncate"
+        >
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-1 text-xs sm:text-sm text-slate-500 max-w-2xl">
+          <p
+            title={typeof subtitle === "string" ? subtitle : undefined}
+            className="mt-1 text-xs sm:text-sm text-slate-500 max-w-2xl truncate"
+          >
             {subtitle}
           </p>
         )}

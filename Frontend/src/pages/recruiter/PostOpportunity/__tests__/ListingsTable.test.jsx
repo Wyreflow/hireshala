@@ -1,4 +1,3 @@
-import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import ListingsTable from "../ListingsTable";
@@ -38,6 +37,7 @@ vi.mock("../../Dashboard/component/ConfirmationModal", () => ({
 
 const jobRow = {
   id: "job1",
+  jobId: "HSPJ101",
   jobTitle: "Backend Developer",
   openings: 5,
   department: "Engineering",
@@ -50,11 +50,12 @@ const jobRow = {
   views: 10,
   datePosted: "2026-05-01",
   applicationDeadline: "2026-06-15",
-  rawJob: { _id: "job1", status: "PUBLISHED" },
+  rawJob: { _id: "job1", jobId: "HSPJ101", status: "PUBLISHED" },
 };
 
 const internshipRow = {
   id: "int1",
+  internshipId: "HSPI202",
   jobTitle: "Design Intern",
   openings: null,
   department: "Design",
@@ -66,7 +67,7 @@ const internshipRow = {
   isInternship: true,
   views: 0,
   datePosted: "2026-04-01",
-  rawJob: { _id: "int1", status: "EXPIRED" },
+  rawJob: { _id: "int1", internshipId: "HSPI202", status: "EXPIRED" },
 };
 
 const inTable = () => within(screen.getByRole("table"));
@@ -83,8 +84,22 @@ describe("ListingsTable", () => {
       expect(screen.getByTestId("loader")).toBeDefined();
     });
 
-    it("shows the listing rows", () => {
-      renderTable();
+    it("shows the listing rows with JOB ID column right after S.NO. for both jobs and internships", () => {
+      renderTable({
+        listings: [
+          jobRow,
+          internshipRow,
+          { ...jobRow, id: "missing-id", jobId: null, jobTitle: "Legacy Draft", rawJob: { _id: "missing-id", status: "DRAFT" } },
+        ],
+      });
+      const headers = inTable().getAllByRole("columnheader").map((th) => th.textContent.trim());
+      expect(headers.slice(0, 4)).toEqual(["S.NO.", "JOB ID", "POSITION", "TYPE"]);
+
+      const rows = inTable().getAllByRole("row").slice(1);
+      expect(within(rows[0]).getAllByRole("cell")[1]).toHaveTextContent("HSPJ101");
+      expect(within(rows[1]).getAllByRole("cell")[1]).toHaveTextContent("HSPI202");
+      expect(within(rows[2]).getAllByRole("cell")[1]).toHaveTextContent("—");
+
       expect(inTable().getByText("Backend Developer")).toBeDefined();
       expect(inTable().getByText("Design Intern")).toBeDefined();
       expect(screen.getByText("My Jobs & Internships")).toBeDefined();
@@ -110,10 +125,11 @@ describe("ListingsTable", () => {
       renderTable();
       expect(inTable().getByText("POSTED ON")).toBeDefined();
       expect(inTable().getByText("DEADLINE")).toBeDefined();
+      expect(inTable().getByText("REMAINING DAYS")).toBeDefined();
       expect(inTable().getByText("01/05/2026")).toBeDefined();
       expect(inTable().getByText("15/06/2026")).toBeDefined();
       expect(inTable().getByText("01/04/2026")).toBeDefined();
-      expect(inTable().getByText("—")).toBeDefined();
+      expect(inTable().getAllByText("—").length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -309,13 +325,142 @@ describe("ListingsTable", () => {
       expect(inTable().getByText("Design Intern")).toBeDefined();
     });
 
-    it("filters with the dropdown and tells the parent", () => {
+    it("renders All Opportunities (3 options) and All Status (8 options) in one horizontal row and notifies parent handlers independently", () => {
       const onStatusChange = vi.fn();
-      renderTable({ onStatusChange });
-      fireEvent.click(screen.getByText("All Opportunities"));
-      fireEvent.click(screen.getByText("Internships", { selector: "button" }));
-      expect(onStatusChange).toHaveBeenCalledWith("Internships");
+      const onOpportunityTypeChange = vi.fn();
+      renderTable({ onStatusChange, onOpportunityTypeChange });
+
+      const typeSelect = screen.getByLabelText("Filter by opportunity type");
+      const statusSelect = screen.getByLabelText("Filter by status");
+      const positionSelect = screen.getByLabelText("Filter by position");
+      const searchInput = screen.getByPlaceholderText("Search job or internship...");
+
+      // All four controls share the same horizontal filter bar container
+      const dropdownGroup = typeSelect.closest("div")?.parentElement;
+      const filterRow = dropdownGroup?.parentElement;
+      expect(filterRow).toContainElement(searchInput);
+      expect(filterRow).toContainElement(positionSelect);
+      expect(filterRow).toContainElement(typeSelect);
+      expect(filterRow).toContainElement(statusSelect);
+      expect(filterRow.className).toContain("md:flex-row");
+
+      const typeLabels = within(typeSelect)
+        .getAllByRole("option")
+        .map((opt) => opt.textContent);
+      expect(typeLabels).toEqual(["All Opportunities", "Jobs", "Internships"]);
+
+      const statusLabels = within(statusSelect)
+        .getAllByRole("option")
+        .map((opt) => opt.textContent);
+      expect(statusLabels).toEqual([
+        "All Status",
+        "Active",
+        "Closed",
+        "Draft",
+        "Deleted",
+        "Deleted by Admin",
+        "Rejected",
+        "Recheck",
+      ]);
+
+      fireEvent.change(typeSelect, { target: { value: "Internships" } });
+      expect(onOpportunityTypeChange).toHaveBeenCalledWith("Internships");
+      expect(onStatusChange).not.toHaveBeenCalled();
+
+      fireEvent.change(statusSelect, { target: { value: "Rejected" } });
+      expect(onStatusChange).toHaveBeenCalledWith("Rejected");
       expect(inTable().queryByText("Backend Developer")).toBeNull();
+    });
+
+    it("filters all 8 statuses (including separate Deleted and Deleted by Admin) and all 3 opportunity types independently and together", () => {
+      const extraRows = [
+        jobRow, // Backend Developer, Job, Active (PUBLISHED)
+        internshipRow, // Design Intern, Internship, Closed (EXPIRED)
+        { ...jobRow, id: "d1", jobId: "HSPJ102", jobTitle: "Draft Engineer", status: "Draft", rawStatus: "DRAFT" },
+        { ...internshipRow, id: "d2", internshipId: "HSPI203", jobTitle: "Draft Intern", status: "Draft", rawStatus: "DRAFT" },
+        { ...jobRow, id: "del1", jobId: "HSPJ103", jobTitle: "Deleted Engineer", status: "Deleted", rawStatus: "DELETED", isDeletedByAdmin: false },
+        { ...internshipRow, id: "del2", internshipId: "HSPI204", jobTitle: "Admin Deleted Intern", status: "Deleted by Admin", rawStatus: "DELETED", isDeletedByAdmin: true },
+        { ...jobRow, id: "rec1", jobId: "HSPJ104", jobTitle: "Recheck Backend", status: "Recheck", rawStatus: "RECHECK" },
+        { ...internshipRow, id: "rec2", internshipId: "HSPI205", jobTitle: "Recheck UX Intern", status: "Recheck", rawStatus: "RECHECK" },
+        { ...jobRow, id: "rej1", jobId: "HSPJ105", jobTitle: "Rejected QA Role", status: "Rejected", rawStatus: "REJECTED" },
+        { ...internshipRow, id: "rej2", internshipId: "HSPI206", jobTitle: "Rejected ML Intern", status: "Rejected", rawStatus: "REJECTED" },
+      ];
+      renderTable({ listings: extraRows });
+
+      const typeSelect = screen.getByLabelText("Filter by opportunity type");
+      const statusSelect = screen.getByLabelText("Filter by status");
+      const positionSelect = screen.getByLabelText("Filter by position");
+      const searchInput = screen.getByPlaceholderText("Search job or internship...");
+
+      // 1. Opportunity Type: Jobs vs Internships
+      fireEvent.change(typeSelect, { target: { value: "Jobs" } });
+      expect(inTable().getByText("Backend Developer")).toBeDefined();
+      expect(inTable().queryByText("Design Intern")).toBeNull();
+
+      // 2. Combined Jobs + Recheck
+      fireEvent.change(statusSelect, { target: { value: "Recheck" } });
+      expect(inTable().getByText("Recheck Backend")).toBeDefined();
+      expect(inTable().queryByText("Recheck UX Intern")).toBeNull();
+      expect(inTable().queryByText("Backend Developer")).toBeNull();
+
+      // 3. Resetting All Opportunities preserves Recheck status
+      fireEvent.change(typeSelect, { target: { value: "All" } });
+      expect(statusSelect.value).toBe("Recheck");
+      expect(inTable().getByText("Recheck Backend")).toBeDefined();
+      expect(inTable().getByText("Recheck UX Intern")).toBeDefined();
+
+      // 4. Separate Deleted vs Deleted by Admin filters
+      fireEvent.change(statusSelect, { target: { value: "Deleted" } });
+      expect(inTable().getByText("Deleted Engineer")).toBeDefined();
+      expect(inTable().queryByText("Admin Deleted Intern")).toBeNull();
+      expect(inTable().queryByText("Backend Developer")).toBeNull();
+
+      fireEvent.change(statusSelect, { target: { value: "Deleted by Admin" } });
+      expect(inTable().getByText("Admin Deleted Intern")).toBeDefined();
+      expect(inTable().queryByText("Deleted Engineer")).toBeNull();
+      expect(inTable().queryByText("Backend Developer")).toBeNull();
+
+      // 5. Draft & Rejected
+      fireEvent.change(statusSelect, { target: { value: "Draft" } });
+      expect(inTable().getByText("Draft Engineer")).toBeDefined();
+      expect(inTable().getByText("Draft Intern")).toBeDefined();
+      expect(inTable().queryByText("Backend Developer")).toBeNull();
+
+      fireEvent.change(statusSelect, { target: { value: "Rejected" } });
+      expect(inTable().getByText("Rejected QA Role")).toBeDefined();
+      expect(inTable().getByText("Rejected ML Intern")).toBeDefined();
+
+      // 6. Combined Internships + Rejected + Search + Position
+      fireEvent.change(typeSelect, { target: { value: "Internships" } });
+      expect(inTable().queryByText("Rejected QA Role")).toBeNull();
+      expect(inTable().getByText("Rejected ML Intern")).toBeDefined();
+
+      fireEvent.change(searchInput, { target: { value: "ML" } });
+      expect(inTable().getByText("Rejected ML Intern")).toBeDefined();
+
+      // Empty state when combined filters match nothing
+      fireEvent.change(positionSelect, { target: { value: "Backend Developer" } });
+      expect(screen.getByText("No posted opportunities found.")).toBeDefined();
+
+      // Clear search & position; resetting All Status preserves Internships
+      fireEvent.change(positionSelect, { target: { value: "All" } });
+      fireEvent.change(searchInput, { target: { value: "" } });
+      fireEvent.change(statusSelect, { target: { value: "All" } });
+      expect(typeSelect.value).toBe("Internships");
+      expect(inTable().getByText("Design Intern")).toBeDefined();
+      expect(inTable().getByText("Rejected ML Intern")).toBeDefined();
+      expect(inTable().queryByText("Backend Developer")).toBeNull();
+    });
+
+    it("hides Delete action for Deleted and Deleted by Admin opportunities", () => {
+      renderTable({
+        listings: [
+          { ...jobRow, id: "del1", jobTitle: "Recruiter Deleted Role", status: "Deleted", rawStatus: "DELETED", isDeletedByAdmin: false },
+          { ...jobRow, id: "del2", jobTitle: "Admin Deleted Role", status: "Deleted by Admin", rawStatus: "DELETED", isDeletedByAdmin: true },
+        ],
+      });
+      expect(screen.queryByLabelText("More options")).toBeNull();
+      expect(screen.queryByText("Delete")).toBeNull();
     });
 
     it("filters by position", () => {

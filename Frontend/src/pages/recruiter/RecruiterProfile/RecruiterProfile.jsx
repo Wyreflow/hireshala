@@ -17,9 +17,11 @@ import Loader from "../../../components/Common_ui/Loader/Loader";
 import {
   recruiterProfile,
   getMyCompany,
-} from "../../../services/recuriter/recruiter-profile";
+} from "../../../services/recruiter/recruiter-profile";
 import { formatDateStr } from "../../../utils/helper/detailsDataHelper";
+import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import { RecruiterPageHeader } from "../common";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 
 // Empty, non-identifying initial state. Real data comes from the backend only.
 const emptyProfileData = {
@@ -66,7 +68,6 @@ const emptyProfileData = {
     facebook: "",
     websiteUrl: "",
     registrationNumber: "",
-    cinNumber: "",
     yearFounded: "",
     companySize: "",
     industry: "",
@@ -82,10 +83,18 @@ const formatStatusLabel = (status) => {
 };
 
 const mapRecruiterDetails = (data = {}) => ({
-  recruiterId: data._id || data.recruiterId || data.uniqueId || "",
+  recruiterId:
+    data.managedHiringHrId ||
+    data.uniqueId ||
+    data.recruiterUniqueId ||
+    data.recruiterId ||
+    data._id ||
+    "",
   role: data.role || "",
   accountType: formatStatusLabel(data.accountType) || "Recruiter",
   accountStatus: data.accountStatus || "",
+  rejectionReason: data.rejectionReason || "",
+  isProfileLocked: Boolean(data.isProfileLocked ?? data.isCompanyLocked),
   isCompanyVerified: Boolean(data.isCompanyVerified),
   isManagedHiring: Boolean(
     data.isManagedHiring ||
@@ -99,12 +108,24 @@ const mapRecruiterDetails = (data = {}) => ({
   canPostOpportunities: data.canPostOpportunities,
   firstName: data.firstName || "",
   lastName: data.lastName || "",
-  personalEmailId: data.personalEmail || data.personalEmailId || data.email || "",
+  personalEmailId: data.personalEmail || data.personalEmailId || "",
   contactNo: data.contactNo || data.contactNumber || "",
   whatsappNo: data.whatsappNo || data.whatsappNumber || "",
   linkedinUrl: data.linkedinUrl || data.linkedInUrl || "",
   companyName: data.companyName || "",
-  companyEmailId: data.companyEmail || data.corporateEmail || data.companyEmailId || "",
+  companyEmailId:
+    data.email ||
+    data.companyEmail ||
+    data.corporateEmail ||
+    data.companyEmailId ||
+    "",
+  loginEmail:
+    data.email ||
+    tokenStorage.getRecruiterLoginEmail() ||
+    data.corporateEmail ||
+    data.companyEmail ||
+    data.companyEmailId ||
+    "",
   designation: data.designation || "",
   employeeId: data.employeeId || "",
   joiningDate: formatDateStr(data.joiningDate) || "",
@@ -130,7 +151,6 @@ const mapCompanyDetails = (data = {}) => ({
   websiteUrl: data.website || data.websiteUrl || "",
   registrationNumber: data.registrationNumber || data.cinNumber || "",
   companyRegistrationDate: formatDateStr(data.registrationDate || data.companyRegistrationDate) || "",
-  cinNumber: data.cinNumber || "",
   yearFounded: data.yearFounded || data.foundedYear || "",
   companySize: data.companySize || data.numberOfEmployees || "",
   industry: data.industry || data.domain || "",
@@ -204,6 +224,11 @@ const RecruiterProfile = () => {
           const cleanCompany = companyData
             ? Object.fromEntries(Object.entries(companyData).filter(([, v]) => Boolean(v)))
             : {};
+          const effectiveLoginEmail =
+            cleanRecruiter.loginEmail || tokenStorage.getRecruiterLoginEmail() || "";
+          if (effectiveLoginEmail) {
+            cleanCompany.officeEmail = effectiveLoginEmail;
+          }
 
           return {
             recruiterDetails: { ...emptyProfileData.recruiterDetails, ...cleanRecruiter },
@@ -219,14 +244,43 @@ const RecruiterProfile = () => {
     };
 
     void fetchData();
+
+    let lastSyncAt = Date.now();
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncAt < 5000) return;
+      lastSyncAt = now;
+      void fetchData();
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
   }, [isManagedPortal]);
 
+  const [pendingEditTarget, setPendingEditTarget] = useState(null);
+
   const handleEditRecruiterDetails = () => {
-    void navigate(`${basePath}/info`);
+    setPendingEditTarget("recruiter");
   };
 
   const handleEditCompanyDetails = () => {
-    void navigate(`${basePath}/company-info`);
+    setPendingEditTarget("company");
+  };
+
+  const handleConfirmEdit = () => {
+    if (pendingEditTarget === "recruiter") {
+      void navigate(`${basePath}/info`);
+    } else if (pendingEditTarget === "company") {
+      void navigate(`${basePath}/company-info`);
+    }
+    setPendingEditTarget(null);
   };
 
   const handleHelpSupport = () => {
@@ -241,13 +295,28 @@ const RecruiterProfile = () => {
   const recruiter = profileData.recruiterDetails;
   const company = profileData.companyDetails;
   const isManagedRecruiter = isManagedPortal || recruiter.isManagedHiring;
+  const isProfileLocked = Boolean(
+    !isManagedRecruiter &&
+      (recruiter.isProfileLocked ||
+        String(recruiter.accountStatus || "").toLowerCase() === "approved")
+  );
+  const isCompanyLocked = isProfileLocked;
   const isVerified =
     recruiter.accountStatus === "approved" ||
     recruiter.isCompanyVerified ||
     company.verificationStatus === "VERIFIED";
+  const normalizedRecruiterStatus = String(recruiter.accountStatus || "").toLowerCase();
+  const normalizedCompanyStatus = String(company.verificationStatus || "").toLowerCase();
+  const isUnderReviewStatus =
+    normalizedRecruiterStatus === "under_review" ||
+    normalizedRecruiterStatus === "pending" ||
+    normalizedCompanyStatus === "pending" ||
+    normalizedCompanyStatus === "under_review";
   const verificationLabel = isVerified
     ? "Verified"
-    : formatStatusLabel(company.verificationStatus || recruiter.accountStatus);
+    : isUnderReviewStatus
+      ? "Under Review"
+      : formatStatusLabel(company.verificationStatus || recruiter.accountStatus);
   const accountStatusLabel = formatStatusLabel(recruiter.accountStatus);
   const profileStatusLabel = recruiter.profileCompletion?.completed
     ? "Completed"
@@ -263,11 +332,15 @@ const RecruiterProfile = () => {
             ? "View and manage your recruiter account information."
             : "View and manage your recruiter account and company information."
         }
-        action={{
-          onClick: handleEditRecruiterDetails,
-          label: "Edit Profile",
-          icon: Pencil,
-        }}
+        action={
+          isManagedRecruiter || isProfileLocked
+            ? undefined
+            : {
+                onClick: handleEditRecruiterDetails,
+                label: "Edit Profile",
+                icon: Pencil,
+              }
+        }
       />
 
       {/* Error Message */}
@@ -291,7 +364,7 @@ const RecruiterProfile = () => {
             verificationLabel={verificationLabel}
             isVerified={isVerified}
             showVerification={!isManagedRecruiter}
-            onEdit={handleEditRecruiterDetails}
+            onEdit={isManagedRecruiter || isProfileLocked ? undefined : handleEditRecruiterDetails}
           />
 
           {/* 2-Column Grid Layout */}
@@ -300,6 +373,7 @@ const RecruiterProfile = () => {
             <div className="lg:col-span-7 flex flex-col gap-6">
               <RecruiterDetails
                 data={profileData.recruiterDetails}
+                isManagedRecruiter={isManagedRecruiter}
               />
 
               {!isManagedRecruiter && (
@@ -312,11 +386,14 @@ const RecruiterProfile = () => {
                 <ProfileVerificationCard
                   recruiterCompletion={recruiter.profileCompletion}
                   companyCompletion={recruiter.companyCompletion}
+                  accountStatus={recruiter.accountStatus}
+                  rejectionReason={recruiter.rejectionReason}
                   accountStatusLabel={accountStatusLabel}
                   verificationLabel={verificationLabel}
                   canPostOpportunities={recruiter.canPostOpportunities}
-                  onEditRecruiter={handleEditRecruiterDetails}
-                  onEditCompany={handleEditCompanyDetails}
+                  onEditRecruiter={isProfileLocked ? undefined : handleEditRecruiterDetails}
+                  onEditCompany={isCompanyLocked ? undefined : handleEditCompanyDetails}
+                  onUpdateDetails={isProfileLocked ? undefined : handleEditRecruiterDetails}
                 />
               )}
             </div>
@@ -326,7 +403,8 @@ const RecruiterProfile = () => {
               {!isManagedRecruiter && (
                 <CompanyDetails
                   data={profileData.companyDetails}
-                  onEdit={handleEditCompanyDetails}
+                  loginEmail={recruiter.loginEmail}
+                  onEdit={isCompanyLocked ? undefined : handleEditCompanyDetails}
                 />
               )}
 
@@ -350,6 +428,23 @@ const RecruiterProfile = () => {
           </p>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingEditTarget)}
+        onClose={() => setPendingEditTarget(null)}
+        onConfirm={handleConfirmEdit}
+        title={
+          pendingEditTarget === "company"
+            ? "Edit Company Details"
+            : "Edit Recruiter Details"
+        }
+        message={
+          pendingEditTarget === "company"
+            ? "Are you sure you want to edit your company details?"
+            : "Are you sure you want to edit your recruiter profile details?"
+        }
+        confirmLabel="Yes, Edit"
+      />
     </div>
   );
 };

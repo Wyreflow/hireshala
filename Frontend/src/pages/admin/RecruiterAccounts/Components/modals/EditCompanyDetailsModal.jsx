@@ -113,7 +113,7 @@ export default function EditCompanyDetailsModal({
             </div>
           </div>
 
-          {/* Row 4: Instagram Profile & Registration Number */}
+          {/* Row 4: Instagram Profile & CIN/REGISTRATION NUMBER */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="company-instagram-profile" className="block text-xs font-medium text-slate-600 mb-1">Instagram Profile</label>
@@ -129,10 +129,11 @@ export default function EditCompanyDetailsModal({
               />
             </div>
             <div>
-              <label htmlFor="company-registration-number" className="block text-xs font-medium text-slate-600 mb-1">Registration Number</label>
+              <label htmlFor="company-registration-number" className="block text-xs font-medium text-slate-600 mb-1">CIN/REGISTRATION NUMBER</label>
               <input
                 id="company-registration-number"
                 type="text"
+                placeholder="Enter CIN or registration number"
                 value={companyForm.registrationNumber}
                 onChange={(e) =>
                   setCompanyForm((prev) => ({ ...prev, registrationNumber: e.target.value }))
@@ -142,34 +143,19 @@ export default function EditCompanyDetailsModal({
             </div>
           </div>
 
-          {/* Row 5: CIN Number & Year Founded */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="company-cin-number" className="block text-xs font-medium text-slate-600 mb-1">CIN Number</label>
-              <input
-                id="company-cin-number"
-                type="text"
-                placeholder="Enter CIN"
-                value={companyForm.cinNumber}
-                onChange={(e) =>
-                  setCompanyForm((prev) => ({ ...prev, cinNumber: e.target.value }))
-                }
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none text-slate-700 font-normal"
-              />
-            </div>
-            <div>
-              <label htmlFor="company-year-founded" className="block text-xs font-medium text-slate-600 mb-1">Year Founded</label>
-              <input
-                id="company-year-founded"
-                type="text"
-                placeholder="Enter year"
-                value={companyForm.yearFounded}
-                onChange={(e) =>
-                  setCompanyForm((prev) => ({ ...prev, yearFounded: e.target.value }))
-                }
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none text-slate-700 font-normal"
-              />
-            </div>
+          {/* Row 5: Year Founded */}
+          <div>
+            <label htmlFor="company-year-founded" className="block text-xs font-medium text-slate-600 mb-1">Year Founded</label>
+            <input
+              id="company-year-founded"
+              type="text"
+              placeholder="Enter year"
+              value={companyForm.yearFounded}
+              onChange={(e) =>
+                setCompanyForm((prev) => ({ ...prev, yearFounded: e.target.value }))
+              }
+              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none text-slate-700 font-normal"
+            />
           </div>
 
           {/* Row 6: Company Size & Headquarters / Work Mode */}

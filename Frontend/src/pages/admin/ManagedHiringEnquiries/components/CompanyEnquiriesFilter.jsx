@@ -8,10 +8,13 @@ import {
   WORK_LOCATION_LABELS,
 } from "../constants";
 
+const DEFAULT_JOB_LOCATION_OPTIONS = Object.entries(WORK_LOCATION_LABELS);
+
 export default function CompanyEnquiriesFilter({
   filters,
   onChangeFilter,
   onResetFilters,
+  jobLocationOptions = DEFAULT_JOB_LOCATION_OPTIONS,
 }) {
   const dateRef = useRef(null);
 
@@ -126,7 +129,7 @@ export default function CompanyEnquiriesFilter({
                 className="w-full appearance-none text-xs py-2.5 pl-3 pr-8 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-[#2563EB] cursor-pointer"
               >
                 <option value="All locations">All locations</option>
-                {Object.entries(WORK_LOCATION_LABELS).map(([value, label]) => (
+                {jobLocationOptions.map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

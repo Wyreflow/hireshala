@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Calendar as CalendarIcon, AlertCircle } from "lucide-react";
 import PaymentDetailModal from "./PaymentDetailModal";
+import { useRouteModalId } from "../../../../components/admin/common/useRouteModalId";
 import {
   ViewButton,
   CommonPagination,
@@ -92,7 +93,7 @@ const PaymentTable = ({
   const currentPage = pageState.service === selectedService ? pageState.page : 1;
   const setCurrentPage = (page) => setPageState({ service: selectedService, page });
 
-  const requestKey = `${currentPage}|${rowsPerPage}|${debouncedSearch}|${selectedService}|${paymentStatus}|${fromDate}|${toDate}|${refreshKey}|${manualReload}`;
+  const requestKey = `${currentPage}|${rowsPerPage}|${debouncedSearch}|${selectedService}|${paymentStatus}|${fromDate}|${toDate}|${manualReload}`;
   const [tableState, setTableState] = useState({
     key: "",
     transactions: [],
@@ -103,6 +104,7 @@ const PaymentTable = ({
   const [isExporting, setIsExporting] = useState(false);
 
   const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("payment-management");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
@@ -196,13 +198,14 @@ const PaymentTable = ({
     const serialNo = (currentPage - 1) * rowsPerPage + idx + 1;
     setSelectedTransaction(mapPaymentRowToModal(item, item.sNo || serialNo));
     setIsModalOpen(true);
+    openRouteId(item?.id || item?._id || item?.transactionId);
   };
 
   const renderTableBody = () => {
     if (isLoading) {
       return (
         <tr>
-          <td colSpan={14} className="py-10 text-center text-slate-400 font-normal">
+          <td colSpan={17} className="py-10 text-center text-slate-400 font-normal">
             Loading payment transactions...
           </td>
         </tr>
@@ -212,7 +215,7 @@ const PaymentTable = ({
     if (loadError) {
       return (
         <tr>
-          <td colSpan={14} className="py-10 text-center text-rose-600 font-normal">
+          <td colSpan={17} className="py-10 text-center text-rose-600 font-normal">
             <div className="inline-flex items-center gap-2">
               <AlertCircle className="w-4 h-4" />
               <span>{loadError}</span>
@@ -232,7 +235,7 @@ const PaymentTable = ({
     if (transactions.length === 0) {
       return (
         <tr>
-          <td colSpan={14} className="py-10 text-center text-slate-400 font-normal">
+          <td colSpan={17} className="py-10 text-center text-slate-400 font-normal">
             No transactions found matching your filters.
           </td>
         </tr>
@@ -265,8 +268,38 @@ const PaymentTable = ({
         <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-normal">
           {item.serviceName || item.enrollmentType || "—"}
         </td>
+        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-normal">
+          {item.jobRole || "—"}
+        </td>
         <td className="py-2.5 px-3 font-medium text-slate-700 whitespace-nowrap">
           {item.formattedAmount || `₹${Number(item.amount || 0).toLocaleString("en-IN")}`}
+        </td>
+        <td className="py-2.5 px-3 whitespace-nowrap">
+          {Number(item.discountAmount) > 0 ? (
+            <span className="font-medium text-emerald-600">
+              {item.formattedDiscountAmount ||
+                `₹${Number(item.discountAmount).toLocaleString("en-IN")}`}
+            </span>
+          ) : (
+            <span className="text-slate-400">
+              {item.formattedDiscountAmount && item.formattedDiscountAmount !== "NA"
+                ? item.formattedDiscountAmount
+                : "NA"}
+            </span>
+          )}
+        </td>
+        <td className="py-2.5 px-3 whitespace-nowrap">
+          {item.discountVoucherName && item.discountVoucherName !== "NA" ? (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-[#0052CC] border border-blue-200/70 font-mono text-[10px] font-medium">
+              {item.discountVoucherName}
+            </span>
+          ) : item.couponCode ? (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-[#0052CC] border border-blue-200/70 font-mono text-[10px] font-medium">
+              {item.couponCode}
+            </span>
+          ) : (
+            <span className="text-slate-400">NA</span>
+          )}
         </td>
         <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-normal">
           {item.paymentMethod || item.transactionMode || "—"}
@@ -453,7 +486,10 @@ const PaymentTable = ({
                 <th className="py-3 px-3 whitespace-nowrap">Mobile No</th>
                 <th className="py-3 px-3 whitespace-nowrap">Transaction ID</th>
                 <th className="py-3 px-3 whitespace-nowrap">Service Name</th>
+                <th className="py-3 px-3 whitespace-nowrap">Role / Job Role</th>
                 <th className="py-3 px-3 whitespace-nowrap">Amount</th>
+                <th className="py-3 px-3 whitespace-nowrap">Discount Amount</th>
+                <th className="py-3 px-3 whitespace-nowrap">Discount Voucher Name</th>
                 <th className="py-3 px-3 whitespace-nowrap">Payment Method</th>
                 <th className="py-3 px-3 whitespace-nowrap">UTR No</th>
                 <th className="py-3 px-3 whitespace-nowrap">Payment Date</th>
@@ -489,6 +525,7 @@ const PaymentTable = ({
           onClose={() => {
             setIsModalOpen(false);
             setSelectedTransaction(null);
+            closeRouteId();
           }}
           transaction={selectedTransaction}
         />

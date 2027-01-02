@@ -24,7 +24,7 @@ export function extractProfilePercentage(payload) {
           return Number(val);
         }
       }
-    } catch (e) {
+    } catch {
       // Ignore storage read errors
     }
     return null;
@@ -67,7 +67,7 @@ export function extractProfilePercentage(payload) {
         return Number(val);
       }
     }
-  } catch (e) {
+  } catch {
     // Ignore storage read errors
   }
 

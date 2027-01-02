@@ -97,6 +97,27 @@ describe('mapBackendInternship', () => {
     expect(item.recruiter).toMatchObject({ name: 'Asha Rao', role: 'HR Manager', phone: '9999999999' });
   });
 
+  it('maps about, responsibilities, eligibility, skills, perks, and additionalInfo from backend payload', () => {
+    const item = mapBackendInternship(
+      backendInternship({
+        aboutRole: '<p>Build full-stack web apps</p>',
+        rolesAndResponsibilities: '<ul><li>Develop React UI</li></ul>',
+        eligibility: 'B.Tech CS students',
+        skills: ['React', 'Node.js'],
+        perks: ['certificate', 'ppo'],
+        additionalPerks: 'Flexible timings',
+        additionalInfo: 'Share GitHub profile',
+      })
+    );
+
+    expect(item.about).toBe('<p>Build full-stack web apps</p>');
+    expect(item.responsibilities).toBe('<ul><li>Develop React UI</li></ul>');
+    expect(item.whoCanApply).toBe('B.Tech CS students');
+    expect(item.skills).toBe('React, Node.js');
+    expect(item.perks).toBe('Internship Certificate, Pre-placement Offer\nFlexible timings');
+    expect(item.additionalInfo).toBe('Share GitHub profile');
+  });
+
   it('preserves rejectionReason and deletionReason from backend payload', () => {
     const mapped = mapBackendInternship(
       backendInternship({
@@ -116,6 +137,17 @@ describe('mapBackendInternship', () => {
     const managed = mapBackendInternship(backendInternship({ postedByType: 'MANAGED_BY_HIRESHALA' }));
     expect(managed.isManaged).toBe(true);
     expect(managed.recruiter.isManaged).toBe(true);
+  });
+
+  it('maps preferred qualifications from plural or singular backend fields', () => {
+    expect(
+      mapBackendInternship(backendInternship({ preferredQualifications: ['MCA'] }))
+        .preferredQualifications,
+    ).toBe('MCA');
+    expect(
+      mapBackendInternship(backendInternship({ preferredQualification: ['MBA'] }))
+        .preferredQualifications,
+    ).toBe('MBA');
   });
 
   it('shows unpaid internships as Unpaid', () => {
@@ -150,6 +182,16 @@ describe('mapBackendInternship', () => {
     expect(empty.uniqueId).toBe('');
     expect(missing.uniqueId).not.toContain('ABCD');
   });
+
+  it('prefers recruiter login email over company officialEmail and personalEmail', () => {
+    const { email, recruiter } = mapBackendInternship(
+      backendInternship({
+        companyId: { organizationName: 'Acme', officialEmail: 'hr@acme.com' },
+        recruiterId: { _id: 'rec1', email: 'login@svecw.edu.in', personalEmail: 'personal@acme.com' },
+      })
+    );
+    expect([email, recruiter.email]).toEqual(['login@svecw.edu.in', 'login@svecw.edu.in']);
+  });
 });
 
 describe('mapBackendInternships', () => {
@@ -165,5 +207,16 @@ describe('mapBackendInternships', () => {
 
   it('returns an empty list for non-array input', () => {
     expect(mapBackendInternships(undefined)).toEqual([]);
+  });
+
+  it('maps multiple work modes cleanly', () => {
+    expect(
+      mapBackendInternship(
+        backendInternship({
+          workMode: 'ONSITE, REMOTE',
+          workModes: ['ONSITE', 'REMOTE'],
+        }),
+      ).mode,
+    ).toBe('on-site, remote');
   });
 });

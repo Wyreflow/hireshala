@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { X, Building2, UploadCloud, Globe, Trash2 } from "lucide-react";
 
+const MAX_COMPANY_NAME_LENGTH = 40;
+
 export default function AddDirectoryCompanyModal({
   isOpen,
   onClose,
@@ -18,10 +20,10 @@ export default function AddDirectoryCompanyModal({
   if (isOpen && (!prevSyncState.isOpen || prevSyncState.company !== company)) {
     setPrevSyncState({ isOpen, company });
     if (company) {
-      setCompanyName(company.companyName || company.name || "");
+      setCompanyName(company.companyName || company.organizationName || company.name || "");
       setCompanyWebsite(company.website || company.companyWebsite || "");
       setCompanyType(company.companyType || "MNC");
-      setIconUrl(company.companyIcon || company.iconUrl || "");
+      setIconUrl(company.companyIcon || company.iconUrl || company.logo || "");
     } else {
       setCompanyName("");
       setCompanyWebsite("");
@@ -53,17 +55,22 @@ export default function AddDirectoryCompanyModal({
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {};
 
-    if (!companyName.trim()) {
+    const trimmedName = companyName.trim();
+    if (!trimmedName) {
       newErrors.companyName = "Company name is required";
+    } else if (trimmedName.length < 2) {
+      newErrors.companyName = "Company name must be at least 2 characters";
+    } else if (trimmedName.length > MAX_COMPANY_NAME_LENGTH) {
+      newErrors.companyName = `Company name must be at most ${MAX_COMPANY_NAME_LENGTH} characters`;
     }
-    if (!companyWebsite.trim()) {
+    if (!isEdit && !companyWebsite.trim()) {
       newErrors.companyWebsite = "Company website is required";
     }
-    if (!iconUrl) {
+    if (!isEdit && !iconUrl) {
       newErrors.companyIcon = "Company icon is required";
     }
 
@@ -74,15 +81,19 @@ export default function AddDirectoryCompanyModal({
 
     // Format website with https:// if missing
     let formattedWebsite = companyWebsite.trim();
-    if (!formattedWebsite.startsWith("http://") && !formattedWebsite.startsWith("https://")) {
+    if (
+      formattedWebsite &&
+      !formattedWebsite.startsWith("http://") &&
+      !formattedWebsite.startsWith("https://")
+    ) {
       formattedWebsite = `https://${formattedWebsite}`;
     }
 
-    onSave({
+    const saved = await onSave({
       id: company?.id ? company.id : `dir-${Date.now()}`,
       originalId: company?.id,
       companyName: companyName.trim(),
-      companyIcon: iconUrl || null,
+      companyIcon: iconUrl || "",
       companyWebsite: formattedWebsite,
       companyType,
       totalRecruiters: company?.totalRecruiters ?? 1,
@@ -92,6 +103,10 @@ export default function AddDirectoryCompanyModal({
       industry: company?.industry || "",
       contactEmail: company?.workEmail || company?.contactEmail || "",
     });
+
+    if (saved === false) {
+      return;
+    }
 
     // Reset form
     setCompanyName("");
@@ -157,8 +172,7 @@ export default function AddDirectoryCompanyModal({
                   <img
                     src={iconUrl}
                     alt="Company Icon Preview"
-                    className="w-full h-full object-contain p-1"
-                  />
+                    className="w-full h-full object-contain p-1" loading="lazy" decoding="async" />
                 ) : (
                   <Building2 size={24} className="text-slate-300" />
                 )}
@@ -201,18 +215,24 @@ export default function AddDirectoryCompanyModal({
           {/* ROW 1: NAME & WEBSITE */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label
-                htmlFor="dir-company-name"
-                className="block text-xs font-semibold text-slate-700 mb-1.5 select-none"
-              >
-                Company Name <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor="dir-company-name"
+                  className="block text-xs font-semibold text-slate-700 select-none"
+                >
+                  Company Name <span className="text-red-500">*</span>
+                </label>
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {companyName.length}/{MAX_COMPANY_NAME_LENGTH}
+                </span>
+              </div>
               <input
                 id="dir-company-name"
                 type="text"
+                maxLength={MAX_COMPANY_NAME_LENGTH}
                 value={companyName}
                 onChange={(e) => {
-                  setCompanyName(e.target.value);
+                  setCompanyName(e.target.value.slice(0, MAX_COMPANY_NAME_LENGTH));
                   if (errors.companyName) setErrors({ ...errors, companyName: null });
                 }}
                 placeholder="e.g. Google India"
@@ -230,7 +250,7 @@ export default function AddDirectoryCompanyModal({
                 htmlFor="dir-company-website"
                 className="block text-xs font-semibold text-slate-700 mb-1.5 select-none"
               >
-                Company Website <span className="text-red-500">*</span>
+                Company Website {!isEdit && <span className="text-red-500">*</span>}
               </label>
               <div className="relative">
                 <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -291,7 +311,7 @@ export default function AddDirectoryCompanyModal({
           {/* MODAL ACTIONS */}
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2.5">
             <div>
-              {!iconUrl && (
+              {!isEdit && !iconUrl && (
                 <span className="text-[11px] text-amber-600 font-medium">
                   Upload icon to enable {company ? "Add to List" : "Add Company"}
                 </span>
@@ -305,7 +325,7 @@ export default function AddDirectoryCompanyModal({
               >
                 Cancel
               </button>
-              {Boolean(iconUrl) && (
+              {(isEdit || Boolean(iconUrl)) && (
                 <button
                   type="submit"
                   className="px-5 py-2 bg-[#165DF5] hover:bg-[#124bca] text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer active:scale-95 animate-in fade-in duration-150"

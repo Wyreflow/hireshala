@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-vi.mock("../../../../services/recuriter/recruiter-candidate&interview", () => ({
+vi.mock("../../../../services/recruiter/recruiter-candidate&interview", () => ({
   getRecruiterApplicationStats: vi.fn(),
   getRecruiterApplications: vi.fn(),
   getCandidateApplicationProfile: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock("react-hot-toast", () => ({
 import {
   getRecruiterApplicationStats,
   getRecruiterApplications,
-} from "../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../services/recruiter/recruiter-candidate&interview";
 import Applications from "../Applications";
 
 const JOB_A_ID = "65f000000000000000000001";

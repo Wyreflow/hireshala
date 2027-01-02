@@ -15,6 +15,7 @@ const sampleEnquiries = [
     country: "India",
     enquiryDate: "02-12-2026",
     hiringTypes: ["Full-time", "Internship", "Part-time", "Contract", "Custom"],
+    hiringModel: "Permanent Recruitment – 12%",
     candidateType: "Fresher",
     jobRole: "Node.js Developer",
     openings: 8,
@@ -74,9 +75,9 @@ describe("CompanyEnquiriesTable", () => {
 
   it("renders loading state", () => {
     render(<CompanyEnquiriesTable isLoading={true} enquiries={[]} />);
-    expect(
-      screen.getByText(/Loading managed hiring enquiries/i)
-    ).toBeInTheDocument();
+    const loadingText = screen.getByText(/Loading managed hiring enquiries/i);
+    expect(loadingText).toBeInTheDocument();
+    expect(loadingText.closest("td")).toHaveAttribute("colspan", "20");
   });
 
   it("renders error state and triggers retry callback", () => {
@@ -89,7 +90,9 @@ describe("CompanyEnquiriesTable", () => {
       />
     );
 
-    expect(screen.getByText("Failed to load enquiries")).toBeInTheDocument();
+    const errText = screen.getByText("Failed to load enquiries");
+    expect(errText).toBeInTheDocument();
+    expect(errText.closest("td")).toHaveAttribute("colspan", "20");
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
@@ -102,9 +105,11 @@ describe("CompanyEnquiriesTable", () => {
       />
     );
 
-    expect(
-      screen.getByText("No managed hiring enquiries match your current filters.")
-    ).toBeInTheDocument();
+    const emptyText = screen.getByText(
+      "No managed hiring enquiries match your current filters."
+    );
+    expect(emptyText).toBeInTheDocument();
+    expect(emptyText.closest("td")).toHaveAttribute("colspan", "20");
   });
 
   it("renders enquiry rows, badges, fallback values, and handles actions", () => {
@@ -130,11 +135,22 @@ describe("CompanyEnquiriesTable", () => {
     expect(screen.getByText("(19)")).toBeInTheDocument();
     expect(screen.getByText("Wyreflow Technologies")).toBeInTheDocument();
     expect(screen.getByText("Full-time")).toBeInTheDocument();
+    expect(screen.getByText("Permanent Recruitment – 12%")).toBeInTheDocument();
+    expect(screen.getByText("0-1 Year")).toBeInTheDocument();
     expect(screen.getByText("Part-time")).toBeInTheDocument();
     expect(screen.getByText("Contract")).toBeInTheDocument();
     expect(screen.getByText("Custom")).toBeInTheDocument();
     expect(screen.getByText("Minimal Corp")).toBeInTheDocument();
     expect(screen.getByText("Empty Badges Ltd")).toBeInTheDocument();
+
+    const headers = screen
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent?.trim());
+    expect(headers.indexOf("Hiring Model")).toBe(headers.indexOf("Hiring Type") + 1);
+    expect(headers.indexOf("Status")).toBe(headers.indexOf("Pending Days") + 1);
+    expect(headers).toHaveLength(20);
+
+    fireEvent.click(screen.getByRole("columnheader", { name: /Pending Days/i }));
 
     const statusSelect = screen.getByLabelText(
       "Update status for Wyreflow Technologies"

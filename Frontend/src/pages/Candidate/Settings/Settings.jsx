@@ -319,14 +319,11 @@ export default function Settings() {
           isGoogleAccount={isGoogleAccount}
           portal="candidate"
           onClose={() => setIsPasswordModalOpen(false)}
-          onSubmit={(data) => {
-            console.log("Password update data:", data);
+          onSubmit={() => {
             toast.success("Password updated successfully!");
             setIsPasswordModalOpen(false);
           }}
-          onForgotPassword={() => {
-            console.log("Forgot password clicked");
-          }}
+          onForgotPassword={() => {}}
         />
         {/* update email popup*/}
         <CandidateUpdateEmailModal

@@ -47,9 +47,9 @@ const liveResponse = () => ({
         todayUnique: 1,
         monthUnique: 2,
         yearUnique: 3,
-        avgOfferedAmount: 18000,
+        avgOfferedAmount: 216000,
         avgOffersCount: 4,
-        avgOfferedBasis: "stipend",
+        avgOfferedBasis: "annualized",
       },
       filters: {
         companies: ["Acme Technologies"],
@@ -78,8 +78,8 @@ describe("SelectedStudents", () => {
     expect(await screen.findByText("Aarav Sharma")).toBeDefined();
     expect(screen.getAllByText("Acme Technologies").length).toBeGreaterThan(0);
     expect(screen.getByText("7")).toBeDefined();
-    expect(screen.getByText("₹18,000")).toBeDefined();
-    expect(screen.getByText(/Average monthly stipend · 4 offers/)).toBeDefined();
+    expect(screen.getByText("₹2,16,000")).toBeDefined();
+    expect(screen.getByText(/Average annualized offer · 4 offers/)).toBeDefined();
     expect(h.getSelectedStudents).toHaveBeenCalledWith(
       expect.objectContaining({ type: "all", page: 1, limit: 10 })
     );

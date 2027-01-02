@@ -95,3 +95,39 @@ export async function updateAdminRecruiterAccess(recruiterId, action, reason) {
     return ApiResponseMessage.err(error);
   }
 }
+
+/**
+ * Update a recruiter's linked company details from Admin Recruiter Details.
+ * Endpoint: PATCH /api/v1/admin/recruiter-management/:recruiterId/company
+ */
+export async function updateAdminRecruiterCompany(recruiterId, companyData) {
+  try {
+    const response = await PrivateApi.patch(
+      `/admin/recruiter-management/${recruiterId}/company`,
+      companyData,
+      { skipToast: true },
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    console.error(`Failed to update company for recruiter ${recruiterId}:`, error);
+    return ApiResponseMessage.err(error);
+  }
+}
+
+/**
+ * Update a recruiter's personal/work profile details from Admin Recruiter Details.
+ * Endpoint: PATCH /api/v1/admin/recruiter-management/:recruiterId/profile
+ */
+export async function updateAdminRecruiterProfile(recruiterId, profileData) {
+  try {
+    const response = await PrivateApi.patch(
+      `/admin/recruiter-management/${recruiterId}/profile`,
+      profileData,
+      { skipToast: true },
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (error) {
+    console.error(`Failed to update profile for recruiter ${recruiterId}:`, error);
+    return ApiResponseMessage.err(error);
+  }
+}

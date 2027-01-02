@@ -9,7 +9,10 @@ const BASE_URL = "/admin/support";
  */
 export async function fetchRecruiterEnquiryTickets(params = {}) {
   try {
-    const response = await PrivateApi.get(`${BASE_URL}/tickets`, { params });
+    const response = await PrivateApi.get(`${BASE_URL}/tickets`, {
+      params,
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error("Failed to fetch recruiter enquiry tickets:", err);
@@ -22,7 +25,7 @@ export async function fetchRecruiterEnquiryTickets(params = {}) {
  */
 export async function fetchRecruiterTicketStats() {
   try {
-    const response = await PrivateApi.get(`${BASE_URL}/stats`);
+    const response = await PrivateApi.get(`${BASE_URL}/stats`, { skipToast: true });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error("Failed to fetch recruiter ticket stats:", err);
@@ -36,7 +39,9 @@ export async function fetchRecruiterTicketStats() {
  */
 export async function getRecruiterTicketById(ticketId) {
   try {
-    const response = await PrivateApi.get(`${BASE_URL}/tickets/${ticketId}`);
+    const response = await PrivateApi.get(`${BASE_URL}/tickets/${ticketId}`, {
+      skipToast: true,
+    });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error(`Failed to fetch ticket ${ticketId}:`, err);
@@ -51,7 +56,11 @@ export async function getRecruiterTicketById(ticketId) {
  */
 export async function updateTicketStatus(ticketId, status) {
   try {
-    const response = await PrivateApi.patch(`${BASE_URL}/tickets/${ticketId}/status`, { status });
+    const response = await PrivateApi.patch(
+      `${BASE_URL}/tickets/${ticketId}/status`,
+      { status },
+      { skipToast: true }
+    );
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error(`Failed to update status for ticket ${ticketId}:`, err);
@@ -66,10 +75,31 @@ export async function updateTicketStatus(ticketId, status) {
  */
 export async function replyToRecruiterTicket(ticketId, message) {
   try {
-    const response = await PrivateApi.post(`${BASE_URL}/tickets/${ticketId}/reply`, { message });
+    const response = await PrivateApi.post(
+      `${BASE_URL}/tickets/${ticketId}/reply`,
+      { message },
+      { skipToast: true }
+    );
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error(`Failed to reply to ticket ${ticketId}:`, err);
+    return ApiResponseMessage.err(err);
+  }
+}
+
+/**
+ * Permanently delete a resolved recruiter ticket
+ * @param {string} ticketId
+ */
+export async function deleteRecruiterTicket(ticketId) {
+  try {
+    const response = await PrivateApi.delete(
+      `${BASE_URL}/tickets/${encodeURIComponent(ticketId)}`,
+      { skipToast: true }
+    );
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error(`Failed to delete ticket ${ticketId}:`, err);
     return ApiResponseMessage.err(err);
   }
 }

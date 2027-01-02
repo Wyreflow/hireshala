@@ -29,6 +29,7 @@ const STATUS_META = {
     className: "bg-[#EEF2FF] text-[#4338CA] ring-1 ring-inset ring-[#C7D2FE]",
     dotClassName: "bg-[#6366F1]",
   },
+  NOT_SHORTLISTED: redBadge("Not Shortlisted"),
   INTERVIEW_SCHEDULED: {
     label: "Interview Scheduled",
     className: "bg-[#F5F3FF] text-[#6D28D9] ring-1 ring-inset ring-[#DDD6FE]",
@@ -40,7 +41,7 @@ const STATUS_META = {
     dotClassName: "bg-[#10B981]",
   },
   ACCEPTED: {
-    label: "Accepted",
+    label: "Selected",
     className: "bg-[#ECFDF5] text-[#047857] ring-1 ring-inset ring-[#A7F3D0]",
     dotClassName: "bg-[#10B981]",
   },
@@ -315,12 +316,23 @@ export const rememberSubmittedApplicationSnapshot = (apiResponse, snapshot) => {
   }
 };
 
+const isPlaceholderCompany = (name) => {
+  const normalized = String(name || "").trim().toLowerCase();
+  return !normalized || normalized === "hireshala" || normalized === "hireshala partner";
+};
+
 export const mergeCachedApplicationMeta = (appKey, liveMeta) => {
   const cached = appKey ? getApplicationSnapshot(appKey) : null;
   const liveTitle = liveMeta?.title || "";
+  const liveCompany = liveMeta?.companyName || "";
+  const cachedCompany = cached?.companyName || "";
+  const resolvedCompanyName =
+    liveTitle && !isPlaceholderCompany(liveCompany)
+      ? liveCompany
+      : (!isPlaceholderCompany(cachedCompany) ? cachedCompany : liveCompany || cachedCompany);
   const resolved = {
     title: liveTitle || cached?.title || liveMeta?.fallbackTitle || "",
-    companyName: liveTitle ? liveMeta.companyName : cached?.companyName || liveMeta.companyName,
+    companyName: resolvedCompanyName,
     logo: liveMeta.logo || cached?.logo || "",
     location:
       (liveMeta.hasLocation ? liveMeta.location : cached?.location) || liveMeta.location || "India",

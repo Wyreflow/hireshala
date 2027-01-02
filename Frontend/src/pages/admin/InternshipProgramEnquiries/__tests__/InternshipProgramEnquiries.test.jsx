@@ -1,43 +1,8 @@
+import '../../../../test-utils/enquiryPageMocks';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import InternshipProgramEnquiries from '../InternshipProgramEnquiries';
 import PrivateApi from '../../../../utils/privateApi';
-
-vi.mock('../../../../utils/privateApi', () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
-vi.mock('../../../../components/admin/enquiry/EnquiryModule', () => ({
-  default: (props) => (
-    <div data-testid="mock-enquiry-module">
-      <span data-testid="export-filename">{props.exportFilename}</span>
-      <span data-testid="category-column-key">{props.categoryColumn.key}</span>
-      <span data-testid="category-column-label">{props.categoryColumn.label}</span>
-      <span data-testid="search-placeholder">{props.searchPlaceholder}</span>
-      <div data-testid="enquiry-rows">
-        {props.initialData?.map((item, idx) => {
-          const testKey = item.id || `row-${idx}`;
-          return (
-            <div key={testKey} data-testid={`row-${testKey}`}>
-              <span data-testid={`sNo-${testKey}`}>{item.sNo}</span>
-              <span data-testid={`uniqueId-${testKey}`}>{item.uniqueId}</span>
-              <span data-testid={`name-${testKey}`}>{item.name}</span>
-              <span data-testid={`email-${testKey}`}>{item.email}</span>
-              <span data-testid={`mobile-${testKey}`}>{item.mobile}</span>
-              <span data-testid={`profile-${testKey}`}>{item.internshipProfile}</span>
-              <span data-testid={`status-${testKey}`}>{item.status}</span>
-              <span data-testid={`enquiryDate-${testKey}`}>{item.enquiryDate}</span>
-              <span data-testid={`rawDate-${testKey}`}>{item.rawDate}</span>
-              <span data-testid={`desc-${testKey}`}>{item.description}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  ),
-}));
 
 describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
   beforeEach(() => {
@@ -88,6 +53,7 @@ describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
         {
           _id: '6735a1b2c3d4e5f67890abcd',
           enquiryId: 'PIP-2026-001',
+          ticketId: '#TK-12345',
           fullName: 'Alice Smith',
           email: 'alice@example.com',
           whatsappNumber: '9876543210',
@@ -131,82 +97,16 @@ describe('InternshipProgramEnquiries Component (Admin Enquiries)', () => {
         expect(screen.getByTestId('mock-enquiry-module')).toBeDefined();
       });
 
-      // Module-level props
-      expect(screen.getByTestId('export-filename').textContent).toBe(
-        'internship_program_enquiries'
-      );
-      expect(screen.getByTestId('category-column-key').textContent).toBe(
-        'internshipProfile'
-      );
-      expect(screen.getByTestId('category-column-label').textContent).toBe(
-        'Internship Profile'
-      );
-      expect(screen.getByTestId('search-placeholder').textContent).toBe(
-        'Search by name, ID, email or mobile...'
-      );
-
-      // Record 1: explicit enquiryId, whatsappNumber, supportSubject, RESOLVED, formatted date
-      expect(screen.getByTestId('sNo-6735a1b2c3d4e5f67890abcd').textContent).toBe('1');
-      expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'PIP-2026-001'
-      );
-      expect(screen.getByTestId('name-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'Alice Smith'
-      );
-      expect(screen.getByTestId('email-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'alice@example.com'
-      );
-      expect(screen.getByTestId('mobile-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        '9876543210'
-      );
-      expect(screen.getByTestId('profile-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'Web Development'
-      );
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'Resolved'
-      );
-      expect(screen.getByTestId('rawDate-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        '2026-05-15'
-      );
-      expect(screen.getByTestId('desc-6735a1b2c3d4e5f67890abcd').textContent).toBe(
-        'Looking for web dev internship'
-      );
-
-      // Record 2: fallback uniqueId from _id slice, phoneNumber, querySummary, CLOSED -> Resolved
-      expect(screen.getByTestId('sNo-6735a1b2c3d4e5f67890ef01').textContent).toBe('2');
-      expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'PIP-90EF01'
-      );
-      expect(screen.getByTestId('mobile-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        '9123456780'
-      );
-      expect(screen.getByTestId('profile-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'App Development'
-      );
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890ef01').textContent).toBe(
-        'Resolved'
-      );
-
-      // Record 3: fallback uniqueId from _id, mobile prop, fallback profile, null date -> '—' and ''
-      expect(screen.getByTestId('sNo-6735a1b2c3d4e5f678902233').textContent).toBe('3');
-      expect(screen.getByTestId('mobile-6735a1b2c3d4e5f678902233').textContent).toBe(
-        '9988776655'
-      );
-      expect(screen.getByTestId('profile-6735a1b2c3d4e5f678902233').textContent).toBe(
-        'Internship Program'
-      );
-      expect(screen.getByTestId('status-6735a1b2c3d4e5f678902233').textContent).toBe(
-        'Pending'
-      );
-      expect(screen.getByTestId('enquiryDate-6735a1b2c3d4e5f678902233').textContent).toBe(
-        '—'
-      );
-      expect(screen.getByTestId('rawDate-6735a1b2c3d4e5f678902233').textContent).toBe('');
-
-      // Record 4: undefined _id, undefined mobile -> '—', unknown status -> Pending
-      expect(screen.getByTestId('status-row-3').textContent).toBe('Pending');
-      expect(screen.getByTestId('mobile-row-3').textContent).toBe('—');
-      expect(screen.getByTestId('uniqueId-row-3').textContent).toBe('PIP-4');
+      expect(screen.getByTestId('export-filename').textContent).toBe('internship_program_enquiries');
+      expect(screen.getByTestId('unique-id-label').textContent).toBe('Ticket ID');
+      expect(screen.getByTestId('category-column-key').textContent).toBe('internshipProfile');
+      expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890abcd').textContent).toBe('TK-12345');
+      expect(screen.getByTestId('uniqueId-6735a1b2c3d4e5f67890ef01').textContent).toBe('—');
+      expect(screen.getByTestId('mobile-6735a1b2c3d4e5f67890ef01').textContent).toBe('9123456780');
+      expect(screen.getByTestId('profile-6735a1b2c3d4e5f67890ef01').textContent).toBe('App Development');
+      expect(screen.getByTestId('status-6735a1b2c3d4e5f67890ef01').textContent).toBe('Closed');
+      expect(screen.getByTestId('profile-6735a1b2c3d4e5f678902233').textContent).toBe('Internship Program');
+      expect(screen.getByTestId('uniqueId-row-3').textContent).toBe('—');
     });
 
     it('handles empty response gracefully', async () => {

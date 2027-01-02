@@ -15,16 +15,21 @@ export default function Modal({
   const modalRef = useRef(null);
   const previousFocusRef = useRef(null);
 
+  if (isOpen && !shouldRender) {
+    setShouldRender(true);
+  }
+
   useEffect(() => {
     if (isOpen) {
-      setShouldRender(true);
       const timer = setTimeout(() => setIsAnimating(true), 10);
       return () => clearTimeout(timer);
-    } else {
-      setIsAnimating(false);
-      const timer = setTimeout(() => setShouldRender(false), 200);
-      return () => clearTimeout(timer);
     }
+    const animTimer = setTimeout(() => setIsAnimating(false), 0);
+    const renderTimer = setTimeout(() => setShouldRender(false), 200);
+    return () => {
+      clearTimeout(animTimer);
+      clearTimeout(renderTimer);
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -108,7 +113,7 @@ export default function Modal({
         role={role}
         aria-modal="true"
         aria-labelledby={ariaLabelledby}
-        className={`relative z-10 w-full ${maxWidth} bg-white ${rounded} shadow-2xl overflow-hidden transform transition-all duration-200 ease-in-out ${
+        className={`relative z-10 w-full ${maxWidth} max-h-[90vh] overflow-y-auto overflow-x-hidden min-w-0 break-words [overflow-wrap:anywhere] bg-white ${rounded} shadow-2xl transform transition-all duration-200 ease-in-out ${
           isAnimating ? "opacity-100 scale-100" : "opacity-0 scale-95"
         } ${className}`}
       >

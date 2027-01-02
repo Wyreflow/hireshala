@@ -14,18 +14,18 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
-vi.mock("../../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-job", () => ({
   getRecruiterPostedJobs: vi.fn(),
   deleteJob: vi.fn(),
 }));
 
-vi.mock("../../../../../services/recuriter/recruiter-internship", () => ({
+vi.mock("../../../../../services/recruiter/recruiter-internship", () => ({
   getRecruiterPostedInternships: vi.fn(),
   deleteInternship: vi.fn(),
 }));
 
-import * as recruiterJobService from "../../../../../services/recuriter/recruiter-job";
-import * as recruiterInternshipService from "../../../../../services/recuriter/recruiter-internship";
+import * as recruiterJobService from "../../../../../services/recruiter/recruiter-job";
+import * as recruiterInternshipService from "../../../../../services/recruiter/recruiter-internship";
 import DashboardHeader from "../DashboardHeader";
 import DashboardStats from "../DashboardStats";
 import FreePlanUsageCard from "../FreePlanUsageCard";

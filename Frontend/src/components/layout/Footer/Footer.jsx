@@ -7,6 +7,7 @@ import igIcon from "../../../assets/icons/ig.svg";
 import LinkedinIcon from "../../../assets/icons/linkedin.svg";
 import WhatsappIcon from "../../../assets/icons/whatsapp.svg";
 import XIcon from "../../../assets/icons/x.svg";
+import YoutubeIcon from "../../../assets/icons/youtube.svg";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -96,6 +97,11 @@ export default function Footer() {
       href: "https://x.com/Hireshala_india",
       icon: XIcon,
     },
+    {
+      label: "YouTube",
+      href: "https://www.youtube.com/@Hireshala_India",
+      icon: YoutubeIcon,
+    },
   ];
 
   return (
@@ -113,8 +119,7 @@ export default function Footer() {
             <img
               src={Logo}
               alt="Hireshala - Recruit. Connect. Grow."
-              className="h-10 w-auto object-contain md:h-12"
-            />
+              className="h-10 w-auto object-contain md:h-12" loading="lazy" decoding="async" />
           </Link>
         </div>
 
@@ -222,8 +227,7 @@ export default function Footer() {
                 <img
                   src={social.icon}
                   alt={social.label}
-                  className="h-7 w-7 object-contain"
-                />
+                  className="h-7 w-7 object-contain" loading="lazy" decoding="async" />
               </a>
             ))}
           </div>
@@ -307,8 +311,7 @@ export default function Footer() {
                   <img
                     src={social.icon}
                     alt={social.label}
-                    className="h-7 w-7 object-contain"
-                  />
+                    className="h-7 w-7 object-contain" loading="lazy" decoding="async" />
                 </a>
               ))}
             </div>
@@ -331,7 +334,7 @@ export default function Footer() {
             rel="noopener noreferrer"
             className="mt-5 inline-flex items-center justify-center gap-2.5 rounded-xl border border-white/80 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-white hover:text-[#012C95] hover:shadow-lg focus:outline-none"
           >
-            <img src={WhatsappIcon} alt="WhatsApp" className="w-5 h-5 shrink-0" />
+            <img src={WhatsappIcon} alt="WhatsApp" className="w-5 h-5 shrink-0" loading="lazy" decoding="async" width="20" height="20" />
             <span>Join WhatsApp Channel</span>
           </a>
         </div>

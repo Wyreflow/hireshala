@@ -7,6 +7,7 @@ import {
   IdCard,
   Home,
   Settings,
+  TicketPercent,
 } from "lucide-react";
 
 export const ADMIN_DASHBOARD_NAV = {
@@ -218,6 +219,12 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         ],
       },
       {
+        id: "admin_created_recruiters",
+        name: "Admin Created Recruiters",
+        path: "/admin/admin-created-recruiters",
+        matchPaths: ["/admin/admin-created-recruiters"],
+      },
+      {
         id: "recruiter_plan_management",
         name: "Recruiter Plan Management",
         path: "/admin/recruiter-plan-management",
@@ -310,6 +317,71 @@ export const ADMIN_MANAGEMENT_GROUPS = [
         id: "security_logs",
         name: "Security Logs",
         path: "/admin/security-logs",
+        matchPaths: ["/admin/security-logs", "/admin/security"],
+      },
+      {
+        id: "security_logs_cleared",
+        permissionId: "security_logs",
+        name: "Cleared Logs Archive",
+        path: "/admin/security-logs-cleared",
+        matchPaths: [
+          "/admin/security-logs-cleared",
+          "/admin/security-logs/cleared",
+          "/admin/security/cleared",
+        ],
+      },
+      {
+        id: "bulk_emails",
+        name: "Bulk Emails",
+        path: "/admin/bulk-emails",
+        matchPaths: ["/admin/bulk-emails"],
+      },
+    ],
+  },
+  {
+    id: "coupon-management",
+    name: "Coupon Management",
+    icon: TicketPercent,
+    items: [
+      {
+        id: "coupon_and_voucher",
+        name: "Discount Coupon",
+        path: "/admin/discount-coupon",
+        matchPaths: [
+          "/admin/discount-coupon",
+          "/admin/coupon-and-voucher",
+          "/admin/coupons",
+        ],
+      },
+      {
+        id: "broker_voucher",
+        name: "Broker Vouchers",
+        path: "/admin/broker-vouchers",
+        matchPaths: ["/admin/broker-vouchers", "/admin/broker-voucher"],
+      },
+      {
+        id: "affiliate_marketing",
+        name: "Affiliate Marketing",
+        path: "/admin/affiliate-marketing",
+        matchPaths: [
+          "/admin/affiliate-marketing",
+          "/admin/affiliate-vouchers",
+          "/admin/affiliate-voucher",
+        ],
+      },
+      {
+        id: "refer_and_earn",
+        permissionId: "coupon_and_voucher",
+        name: "Refer & Earn",
+        path: "/admin/refer-and-earn",
+        matchPaths: ["/admin/refer-and-earn", "/admin/refer-earn"],
+      },
+      {
+        id: "voucher_analytics",
+        permissionId: "coupon_and_voucher",
+        name: "Voucher Analytics",
+        path: "/admin/voucher-analytics",
+        matchPaths: ["/admin/voucher-analytics", "/admin/coupon-analytics"],
       },
     ],
   },

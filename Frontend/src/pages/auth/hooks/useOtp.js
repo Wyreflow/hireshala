@@ -10,22 +10,31 @@ export function useOtp({
   const [resendCountdown, setResendCountdown] = useState(initialResend);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const inputRefs = useRef([]);
+  const pasteTimerRef = useRef(null);
 
+  useEffect(() => () => {
+    if (pasteTimerRef.current) {
+      clearTimeout(pasteTimerRef.current);
+    }
+  }, []);
+
+  const isOtpActive = otpExpiry > 0;
   useEffect(() => {
-    if (otpExpiry <= 0) return;
+    if (!isOtpActive) return;
     const timer = setInterval(() => {
       setOtpExpiry((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [otpExpiry]);
+  }, [isOtpActive]);
 
+  const isResendActive = resendCountdown > 0;
   useEffect(() => {
-    if (resendCountdown <= 0) return;
+    if (!isResendActive) return;
     const timer = setInterval(() => {
       setResendCountdown((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [resendCountdown]);
+  }, [isResendActive]);
 
   const formatTime = (totalSeconds) => {
     const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
@@ -77,7 +86,13 @@ export function useOtp({
 
     const firstEmpty = nextOtp.findIndex((c) => c === "");
     const focusIndex = firstEmpty === -1 ? length - 1 : firstEmpty;
-    setTimeout(() => inputRefs.current[focusIndex]?.focus(), 0);
+    if (pasteTimerRef.current) {
+      clearTimeout(pasteTimerRef.current);
+    }
+    pasteTimerRef.current = setTimeout(() => {
+      pasteTimerRef.current = null;
+      inputRefs.current[focusIndex]?.focus();
+    }, 0);
   };
 
   const handleResend = () => {

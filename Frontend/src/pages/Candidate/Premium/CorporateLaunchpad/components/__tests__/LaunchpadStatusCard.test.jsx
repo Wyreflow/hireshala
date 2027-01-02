@@ -90,7 +90,7 @@ describe("LaunchpadStatusCard", () => {
 
     renderCard();
 
-    expect(await screen.findByText("Your registration is with our team")).toBeInTheDocument();
+    expect(await screen.findByText("Enrollment progress tracker")).toBeInTheDocument();
     expect(screen.getByText("1 of 4 steps done")).toBeInTheDocument();
     expect(screen.getByText("In progress")).toBeInTheDocument();
   });
@@ -215,6 +215,17 @@ describe("LaunchpadStatusCard", () => {
     expect(await screen.findByText("Approved/Payment Due")).toBeInTheDocument();
   });
 
+  it("shows the Onboarded status and headline when enrollment is onboarded", async () => {
+    getStatus.mockResolvedValue(
+      reply(registered({ status: { code: "ONBOARDED", label: "Onboarded" } }))
+    );
+
+    renderCard();
+
+    expect(await screen.findByText("Onboarded")).toBeInTheDocument();
+    expect(screen.getByText("You have been onboarded")).toBeInTheDocument();
+  });
+
   it("shows a rejection plainly", async () => {
     getStatus.mockResolvedValue(
       reply(
@@ -233,6 +244,26 @@ describe("LaunchpadStatusCard", () => {
     expect(await screen.findByText("Rejected")).toBeInTheDocument();
     expect(screen.getByText("Application not approved")).toBeInTheDocument();
     expect(screen.getByText("04 Dec 2026")).toBeInTheDocument();
+  });
+
+  it("displays the rejection reason beside the Rejected capsule when provided", async () => {
+    getStatus.mockResolvedValue(
+      reply(
+        registered({
+          status: { code: "REJECTED", label: "Rejected" },
+          rejectionReason: "Incomplete portfolio link",
+          history: [
+            { key: "registered", label: "Registered and paid the registration fee", date: null, state: "done" },
+            { key: "decision", label: "Application not approved", date: "2026-12-04T09:00:00.000Z", state: "rejected" },
+          ],
+        })
+      )
+    );
+
+    renderCard();
+
+    expect(await screen.findByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByText("Reason: Incomplete portfolio link")).toBeInTheDocument();
   });
 
   it("renders nothing for someone who has not registered", async () => {

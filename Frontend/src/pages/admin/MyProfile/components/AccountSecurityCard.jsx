@@ -1,7 +1,40 @@
-import { Shield, MailCheck } from "lucide-react";
+import { Shield, MailCheck, History } from "lucide-react";
+
+const IST_TIMEZONE = "Asia/Kolkata";
+
+const formatLastLogin = (lastLogin, lastLoginIp) => {
+  if (!lastLogin) return "Not recorded";
+  const parsed = new Date(lastLogin);
+  if (Number.isNaN(parsed.getTime())) return "Not recorded";
+
+  const dateLabel = parsed.toLocaleDateString("en-GB", {
+    timeZone: IST_TIMEZONE,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const timeLabel = parsed
+    .toLocaleTimeString("en-US", {
+      timeZone: IST_TIMEZONE,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    .toUpperCase();
+
+  const cleanIp = typeof lastLoginIp === "string" ? lastLoginIp.trim() : "";
+  const ipSuffix =
+    cleanIp && cleanIp.toLowerCase() !== "unknown" ? ` from ${cleanIp}` : "";
+
+  return `${dateLabel}, ${timeLabel}${ipSuffix}`;
+};
 
 const AccountSecurityCard = ({ profile }) => {
   const emailVerified = profile?.isEmailVerified;
+  const lastLoginDisplay = formatLastLogin(
+    profile?.lastLogin,
+    profile?.lastLoginIp
+  );
 
   return (
     <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
@@ -26,8 +59,12 @@ const AccountSecurityCard = ({ profile }) => {
           </span>
         </div>
 
-        <div className="border border-slate-200/80 rounded-xl p-3.5 bg-white">
-          <p className="text-[11px] text-slate-500 font-medium">Password and email changes are managed from account security settings where available.</p>
+        <div className="border border-slate-200/80 rounded-xl p-3.5 bg-white flex items-center gap-3 shadow-2xs">
+          <History className="w-5 h-5 text-slate-600 shrink-0" />
+          <div>
+            <h4 className="font-bold text-slate-900 text-xs sm:text-sm leading-snug">Last Login</h4>
+            <p className="text-[11px] text-slate-400 font-medium">{lastLoginDisplay}</p>
+          </div>
         </div>
       </div>
     </div>

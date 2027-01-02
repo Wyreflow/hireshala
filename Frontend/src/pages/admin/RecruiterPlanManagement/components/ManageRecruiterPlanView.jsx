@@ -336,7 +336,7 @@ const handleAppLimitChange = (type) => {
       <form
         noValidate
         onSubmit={handleSubmit}
-        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4"
+        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4 min-w-0"
       >
         <div className="border-b border-slate-100 pb-3">
           <h3 className="text-sm font-semibold text-slate-900 tracking-tight">
@@ -351,7 +351,7 @@ const handleAppLimitChange = (type) => {
 
         {/* 3 Plan Mode Selectors */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          <label htmlFor="planModeDefault" className="cursor-pointer block">
+          <label htmlFor="planModeDefault" className="relative h-full min-w-0 cursor-pointer block">
             <input
               id="planModeDefault"
               type="radio"
@@ -378,7 +378,7 @@ const handleAppLimitChange = (type) => {
             </div>
           </label>
 
-          <label htmlFor="planModeDisabled" className="cursor-pointer block">
+          <label htmlFor="planModeDisabled" className="relative h-full min-w-0 cursor-pointer block">
             <input
               id="planModeDisabled"
               type="radio"
@@ -405,7 +405,7 @@ const handleAppLimitChange = (type) => {
             </div>
           </label>
 
-          <label htmlFor="planModeCustom" className="cursor-pointer block">
+          <label htmlFor="planModeCustom" className="relative h-full min-w-0 cursor-pointer block">
             <input
               id="planModeCustom"
               type="radio"
@@ -435,9 +435,9 @@ const handleAppLimitChange = (type) => {
 
         {/* Custom Plan Settings Panel */}
         {planType === "Custom" && (
-          <div className="bg-[#FAFBFD] border border-blue-200/80 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="bg-[#FAFBFD] border border-blue-200/80 rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="inputCustomFreeLimit"
                   className="block text-xs font-medium text-slate-700 mb-1.5"
@@ -457,7 +457,7 @@ const handleAppLimitChange = (type) => {
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="inputValidFrom"
                   className="block text-xs font-medium text-slate-700 mb-1.5"
@@ -474,7 +474,7 @@ const handleAppLimitChange = (type) => {
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="inputValidTo"
                   className="block text-xs font-medium text-slate-700 mb-1.5"
@@ -493,7 +493,7 @@ const handleAppLimitChange = (type) => {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Application Limit: Specific Number or Unlimited */}
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <p className="block text-xs font-medium text-slate-700">
                   Application Limit per Job{" "}
                   <span className="text-rose-600">*</span>
@@ -549,7 +549,7 @@ const handleAppLimitChange = (type) => {
               </div>
 
               {/* Custom Status: Active / Expired / Inactive */}
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <p className="block text-xs font-medium text-slate-700">
                   Custom Status <span className="text-rose-600">*</span>
                 </p>

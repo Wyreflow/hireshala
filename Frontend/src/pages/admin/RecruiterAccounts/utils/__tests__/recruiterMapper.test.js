@@ -58,7 +58,7 @@ describe('mapBackendRecruiter', () => {
     const r = mapBackendRecruiter(row());
     expect(r).toMatchObject({
       id: '64f0c0ffee0000000000abcd',
-      uniqueId: 'HSR00ABCD',
+      uniqueId: '',
       name: 'Asha Rao',
       company: 'Acme Corp',
       companyInitials: 'AC',
@@ -69,6 +69,21 @@ describe('mapBackendRecruiter', () => {
       lastLogin: 'Never',
     });
     expect(r.accountCreationDate).toMatch(/^2026-11-1[789]$/);
+  });
+
+  it('prioritizes canonical recruiterUniqueId as the Recruiter Accounts source of truth', () => {
+    expect(
+      mapBackendRecruiter(row({ recruiterUniqueId: 'HSR439022', recruiterId: 'OLD123' })).uniqueId
+    ).toBe('HSR439022');
+  });
+
+  it('uses explicit recruiterId and preserves standardized managed IDs', () => {
+    expect(
+      mapBackendRecruiter(row({ recruiterId: 'hsmr123456', isManaged: true })).uniqueId
+    ).toBe('HSMR123456');
+    expect(
+      mapBackendRecruiter(row({ recruiterCode: 'HSR009999' })).uniqueId
+    ).toBe('HSR009999');
   });
 
   it('falls back to the personal email when there is no company email', () => {
@@ -213,6 +228,7 @@ describe('mergeRecruiterOverview', () => {
     const merged = mergeRecruiterOverview(mapBackendRecruiter(row()), { profile: {}, company: {} });
 
     expect(merged.designation).toBe('');
+    expect(merged.registrationNumber).toBe('');
     expect(merged.cinNumber).toBe('');
     expect(merged.fullAddress).toBe('');
     expect(merged.stats).toBeNull();
@@ -220,6 +236,14 @@ describe('mergeRecruiterOverview', () => {
     expect(merged.company).toBe('Acme Corp');
     expect(merged.personalEmail).toBe('asha@gmail.com');
     expect(merged.accountCreationDate).toBe('2026-11-18');
+  });
+
+  it('falls back to company.cinNumber for unified registrationNumber when registrationNumber is absent', () => {
+    const merged = mergeRecruiterOverview(mapBackendRecruiter(row()), {
+      profile: {},
+      company: { cinNumber: 'C-ONLY-99' },
+    });
+    expect(merged.registrationNumber).toBe('C-ONLY-99');
   });
 
   it('copes with a missing profile section and a bad hired list', () => {
@@ -300,5 +324,12 @@ describe('access state in the recruiter list', () => {
 
     const kept = mergeRecruiterOverview(mapBackendRecruiter(row({ accessStatus: 'blacklisted' })), {});
     expect(kept.accessState).toBe('blacklisted');
+  });
+
+  it('maps company.isListed into isCompanyListed during mergeRecruiterOverview', () => {
+    const base = mapBackendRecruiter(row());
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp', isListed: true } }).isCompanyListed).toBe(true);
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp', isListed: false } }).isCompanyListed).toBe(false);
+    expect(mergeRecruiterOverview(base, { company: { name: 'Acme Corp' } }).isCompanyListed).toBeNull();
   });
 });

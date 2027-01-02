@@ -39,7 +39,7 @@ export const formatDegreeDisplay = (degree) => {
 };
 
 /**
- * Formats a user's lastLogin timestamp into a readable date, or "Never" if absent.
+ * Formats a user's lastLogin timestamp into a readable date and time ("23 Dec 2026, 07:22 PM"), or "Never" if absent.
  */
 export const formatLastLogin = (value) => {
   if (!value) return "Never";
@@ -47,11 +47,32 @@ export const formatLastLogin = (value) => {
   if (Number.isNaN(date.getTime())) {
     return String(value);
   }
-  return date.toLocaleDateString("en-IN", {
+  const formattedDate = date.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
+  const formattedTime = date
+    .toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    .toUpperCase();
+  return `${formattedDate}, ${formattedTime}`;
+};
+
+export const formatAccountCreated = (value) => {
+  if (!value) return "N/A";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "N/A";
+  const day = date.toLocaleDateString("en-GB", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true,
+  });
+  return `${day}, ${time}`;
 };
 
 export const RECENT_LOGIN_ALL = "All Students";
@@ -276,7 +297,7 @@ export const resolveTotalExperience = (s = {}) =>
   s.totalExp ||
   s.workingExperience ||
   s.totalExperience ||
-  "0-1 yrs";
+  "N/A";
 
 const cleanStateText = (val) => {
   if (val === undefined || val === null) return "";
@@ -330,6 +351,7 @@ export const normalizeCandidateRecord = (s, idx, currentPage = 1, pageSize = 10)
   mobileNo: s.mobileNo || s.contactNumber || "N/A",
   gender: s.gender || "N/A",
   passingYear: s.passingYear || "N/A",
+  currentAcademicYear: s.currentAcademicYear || "N/A",
   currentState: s.currentState || s.state || "N/A",
   currentCity: s.currentCity || s.city || "N/A",
   birthplaceState: resolveBirthplaceState(s),
@@ -361,6 +383,7 @@ export const normalizeCandidateRecord = (s, idx, currentPage = 1, pageSize = 10)
   profilePercentage: resolveProfilePercentage(s),
   rawLastLogin: s.lastLogin ?? s.lastActive ?? null,
   lastLogin: formatLastLogin(s.lastLogin || s.lastActive),
+  rawCreatedAt: s.createdAt ?? null,
   createdAt: s.createdAt ? String(s.createdAt).slice(0, 10) : "N/A",
 });
 

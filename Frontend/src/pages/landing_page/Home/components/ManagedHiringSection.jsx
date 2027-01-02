@@ -15,6 +15,7 @@ const ManagedHiringSection = ({ opportunities = [], onCardClick }) => (
       <OpportunityCard
         opportunity={item}
         type={item.opportunityType === 'INTERNSHIP' || item.stipend ? 'internship' : 'job'}
+        showTypeBadge
         onClick={() => onCardClick?.(item)}
       />
     )}

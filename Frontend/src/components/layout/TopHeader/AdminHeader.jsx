@@ -11,12 +11,12 @@ import {
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
-import logoImg from "../../../assets/icons/Company/hireshala_logo.svg";
+import logoImg from "../../../assets/webp/hireshala_logo.webp";
 import { useLogout } from "../../../hooks/useLogout";
 import { ADMIN_SIDEBAR_PAGE_TITLES } from "../../../constants/adminNavigation";
 import { normalizeRole } from "../../../utils/helper/roleUtils";
 import PrivateApi from "../../../utils/privateApi";
-import { safeSetItem } from "../../../utils/helper/storageHelper";
+import { safeSetStoredUser } from "../../../utils/helper/storageHelper";
 import { listSubAdmins } from "../../../services/admin/sub-admin.service";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 import {
@@ -113,8 +113,13 @@ export default function AdminHeader({ toggleSidebar }) {
   const canSeeHeaderLink = (moduleId) =>
     Boolean(storedUser) && (!isSubAdmin || grantedModuleIds.has(moduleId));
 
+  const storedEmail = storedUser?.email;
+
   useEffect(() => {
-    if (!storedUser?.email || !isStoredSubAdmin(storedUser)) {
+    const currentStoredUser = getStoredUser();
+    const email = storedEmail || currentStoredUser?.email;
+    const isSubAdmin = isStoredSubAdmin(currentStoredUser);
+    if (!email || !isSubAdmin) {
       return undefined;
     }
 
@@ -145,7 +150,7 @@ export default function AdminHeader({ toggleSidebar }) {
 
       if (!fullName) {
         const result = await listSubAdmins({
-          search: storedUser.email,
+          search: email,
           page: 1,
           limit: 100,
         });
@@ -155,7 +160,7 @@ export default function AdminHeader({ toggleSidebar }) {
             ? payload.subAdmins.find(
                 (subAdmin) =>
                   String(subAdmin.email || "").toLowerCase() ===
-                  storedUser.email.toLowerCase()
+                  email.toLowerCase()
               )
             : null;
           fetchedProfile = account || fetchedProfile;
@@ -180,7 +185,7 @@ export default function AdminHeader({ toggleSidebar }) {
         fullName: fullName || currentUser.fullName,
       };
       tokenStorage.setVerifiedUser(mergedUser);
-      safeSetItem("user", JSON.stringify(mergedUser));
+      safeSetStoredUser(mergedUser);
       setGrantedModuleIds(getGrantedFrontendModuleIds(mergedUser));
       if (fullName) {
         setProfileName(fullName);
@@ -191,7 +196,7 @@ export default function AdminHeader({ toggleSidebar }) {
     return () => {
       isMounted = false;
     };
-  }, [storedUser?.email]);
+  }, [storedEmail]);
 
   useEffect(() => {
     const handleProfileUpdated = (event) => {
@@ -224,6 +229,8 @@ export default function AdminHeader({ toggleSidebar }) {
           <img
             src={logoImg}
             alt="Hireshala Logo"
+            width={344}
+            height={40}
             className="h-auto w-[280px] object-contain lg:w-[280px] xl:w-[300px]"
           />
         </div>
@@ -261,6 +268,8 @@ export default function AdminHeader({ toggleSidebar }) {
               <img
                 src={logoImg}
                 alt="Hireshala Logo"
+                width={344}
+                height={40}
                 className="h-auto w-[150px] max-w-full object-contain min-[360px]:w-[220px] min-[400px]:w-[220px] min-[480px]:w-[260px] min-[600px]:w-[280px] min-[700px]:w-[280px]"
               />
             </div>
@@ -278,6 +287,9 @@ export default function AdminHeader({ toggleSidebar }) {
               <button
                 type="button"
                 onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
+                aria-label={`${headerRoleLabel} profile menu`}
+                aria-haspopup="menu"
+                aria-expanded={isProfileDropdownOpen}
                 className="flex h-[46px] items-center justify-center gap-1 rounded-full bg-[#FFFFFF1A] px-2 transition sm:h-[48px] sm:gap-2 sm:px-3 md:h-[44px] md:w-[164px] md:justify-between md:border md:border-[#C9D1DF] md:bg-[#F1F4F9] md:px-3 lg:h-[44px] lg:w-[164px]"
               >
                 <div className="flex shrink-0 items-center justify-center">

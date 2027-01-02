@@ -1,4 +1,9 @@
 import PaymentApprovalModal from "./PaymentApprovalModal";
+import PaymentProcessingOverlay from "./PaymentProcessingOverlay";
+import {
+  startOverlayTimer,
+  waitMinimumOverlayDuration,
+} from "../../../utils/helper/paymentOverlayTiming";
 import ProfileIncompleteModal from "./ProfileIncompleteModal";
 import { usePurchaseProfileGate } from "../../../hooks/usePurchaseProfileGate";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -8,8 +13,7 @@ import {
   Briefcase,
   Clock,
   ShieldCheck,
-  Bell,
-  Handshake,
+  Check,
   Info,
   Loader2,
   Lock,
@@ -20,6 +24,13 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import LogoAvatar from "../../../pages/Candidate/Internships/ExploreInternship/components/LogoAvatar";
+import {
+  formatReapplyCooldownLabel,
+  formatReapplyCooldownShortUnit,
+  getLiveQuoteCooldownState,
+  toValidDate,
+} from "../../../utils/helper/reapplyCooldown";
+import useCooldownClock from "../../../hooks/useCooldownClock";
 import { getCandidateProfile } from "../../../services/candidate/candidateServices";
 import {
   getManagedPaymentQuote,
@@ -90,6 +101,7 @@ export default function ConfirmManagedHiringModal({
   const [quote, setQuote] = useState(null);
   const [quoteStatus, setQuoteStatus] = useState("idle"); // idle | loading | ready | error | login
   const [quoteError, setQuoteError] = useState("");
+  const [isGatewayOpen, setIsGatewayOpen] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [activeOrder, setActiveOrder] = useState(null);
@@ -108,6 +120,11 @@ export default function ConfirmManagedHiringModal({
 
   const targetId = opportunity?._id || opportunity?.id || null;
   const targetType = opportunityTypeProp || (looksLikeInternship(opportunity) ? "INTERNSHIP" : "JOB");
+  const quoteUnlockAtMs = quote?.inCooldown
+    ? toValidDate(quote.reapplyAvailableAt)?.getTime() || null
+    : null;
+  const nowMs = useCooldownClock(isOpen ? quoteUnlockAtMs : null);
+  const liveQuote = getLiveQuoteCooldownState(quote, nowMs);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -153,6 +170,16 @@ export default function ConfirmManagedHiringModal({
     setQuote(data);
     setQuoteStatus("ready");
   }, [targetId, targetType]);
+
+  useEffect(() => {
+    if (!isOpen || !quote?.inCooldown || !quoteUnlockAtMs) return undefined;
+    const delayMs = quoteUnlockAtMs - Date.now();
+    if (delayMs <= 0 || delayMs > 24 * 60 * 60 * 1000) return undefined;
+    const timerId = window.setTimeout(() => {
+      void loadQuote();
+    }, delayMs + 200);
+    return () => window.clearTimeout(timerId);
+  }, [isOpen, quote?.inCooldown, quoteUnlockAtMs, loadQuote]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -285,11 +312,15 @@ export default function ConfirmManagedHiringModal({
 
   const verifyCheckoutResult = async (checkoutResult) => {
     setIsVerifying(true);
+    const startedAt = startOverlayTimer();
     const result = await verifyManagedPayment({
       razorpay_order_id: checkoutResult.razorpay_order_id,
       razorpay_payment_id: checkoutResult.razorpay_payment_id,
       razorpay_signature: checkoutResult.razorpay_signature,
     });
+    if (result?.success) {
+      await waitMinimumOverlayDuration(startedAt);
+    }
     if (!isMountedRef.current) return;
     setIsVerifying(false);
 
@@ -326,6 +357,10 @@ export default function ConfirmManagedHiringModal({
     }
     if (forceNewOrder) setPendingVerification(null);
 
+    if (liveQuote?.inCooldown) {
+      toast.error(formatReapplyCooldownLabel(liveQuote));
+      return;
+    }
     if (quote?.alreadyApplied) {
       toast.success("You have already applied for this opportunity.");
       onClose?.();
@@ -340,6 +375,7 @@ export default function ConfirmManagedHiringModal({
     if (!gateResult.allowed) return;
 
     setIsSubmitting(true);
+    const proceedStartedAt = startOverlayTimer();
     try {
       let order = forceNewOrder ? null : activeOrder;
       if (!order?.id || String(order.id).startsWith("order_sim_")) {
@@ -399,6 +435,7 @@ export default function ConfirmManagedHiringModal({
           retry: { enabled: false },
           theme: { color: "#0047BA" },
           handler: (checkoutResult) => {
+            setIsGatewayOpen(false);
             dismissRazorpayCheckout(checkoutInstance);
             setIsSubmitting(false);
             setShowApprovalModal(false);
@@ -408,6 +445,7 @@ export default function ConfirmManagedHiringModal({
             confirm_close: false,
             ondismiss: () => {
               if (!isMountedRef.current) return;
+              setIsGatewayOpen(false);
               setIsSubmitting(false);
               if (!paymentFailed) setActiveOrder(null);
             },
@@ -418,10 +456,14 @@ export default function ConfirmManagedHiringModal({
 
         checkout.on("payment.failed", (err) => {
           console.log("Razorpay payment failed, closing gateway and prompting approval:", err);
+          setIsGatewayOpen(false);
           closeGatewayAndShowApproval();
         });
 
+        await waitMinimumOverlayDuration(proceedStartedAt, { minMs: 350 });
+        if (!isMountedRef.current) return;
         setIsSubmitting(false);
+        setIsGatewayOpen(true);
         checkout.open();
       } else {
         setIsSubmitting(false);
@@ -445,6 +487,7 @@ export default function ConfirmManagedHiringModal({
       return;
     }
     setIsSubmitting(true);
+    const proceedStartedAt = startOverlayTimer();
     try {
       let order = activeOrder;
       if (!order?.id) {
@@ -502,11 +545,17 @@ export default function ConfirmManagedHiringModal({
 
   const payButtonLabel = pendingVerification
     ? "Retry Confirmation"
-    : quote?.alreadyApplied
-      ? "Already applied"
-      : quote?.alreadyPaid || quote?.paymentRequired === false
-        ? "Continue to Apply"
-        : `Proceed to Pay ${feeLabel}`;
+    : liveQuote?.inCooldown
+      ? `Re-Apply Locked (${formatReapplyCooldownShortUnit(liveQuote)} left)`
+      : liveQuote?.alreadyApplied
+        ? "Already applied"
+        : liveQuote?.alreadyPaid || liveQuote?.paymentRequired === false
+          ? liveQuote?.canReapply
+            ? "Continue to Re-Apply"
+            : "Continue to Apply"
+          : liveQuote?.canReapply
+            ? `Pay ${feeLabel} & Re-Apply`
+            : `Proceed to Pay ${feeLabel}`;
 
   const handlePolicyClick = (e) => {
     e.preventDefault();
@@ -520,14 +569,16 @@ export default function ConfirmManagedHiringModal({
       aria-modal="true"
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200 overflow-y-auto overscroll-contain"
     >
-      <button
-        type="button"
-        aria-label="Close modal"
-        onClick={handleClose}
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-default"
-      />
-      {/* Modal Card */}
-      <div className="relative z-10 w-full max-w-[480px] bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in zoom-in-95 duration-200 font-sans">
+      {!(isGatewayOpen || isVerifying) && (
+        <>
+          <button
+            type="button"
+            aria-label="Close modal"
+            onClick={handleClose}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-default"
+          />
+          {/* Modal Card */}
+          <div className="relative z-10 w-full max-w-[480px] max-h-[92vh] overflow-y-auto overflow-x-hidden bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 transform transition-all animate-in zoom-in-95 duration-200 font-sans min-w-0 break-words [overflow-wrap:anywhere]">
         {/* Header - Royal Brand Blue Gradient with clean accents */}
         <div className="relative bg-gradient-to-r from-[#003896] via-[#0047BA] to-[#0A58CA] px-5 sm:px-6 py-4 text-white overflow-hidden">
           {/* Subtle Ambient Glow */}
@@ -585,7 +636,7 @@ export default function ConfirmManagedHiringModal({
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full shrink-0">
                   <Sparkles className="w-2.5 h-2.5 text-amber-500 fill-amber-500" />
-                  Managed
+                  Premium
                 </span>
               </div>
 
@@ -625,52 +676,27 @@ export default function ConfirmManagedHiringModal({
               <span>What's Included in Your Application</span>
             </h5>
 
-            <div className="space-y-2 text-left">
-              {/* Point 1 */}
-              <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 stroke-[2.2]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 leading-snug">
-                    100% Interview Evaluation
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                    Profile evaluated directly by the hiring team under program terms.
-                  </p>
-                </div>
-              </div>
-
-              {/* Point 2 */}
-              <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-100 text-[#0047BA] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                  <Bell className="w-3.5 h-3.5 text-[#0047BA] stroke-[2.2]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 leading-snug">
-                    Transparent Status Updates
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                    Track your shortlisting, feedback, and interview schedules live.
-                  </p>
-                </div>
-              </div>
-
-              {/* Point 3 */}
-              <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                  <Handshake className="w-3.5 h-3.5 text-indigo-600 stroke-[2.2]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 leading-snug">
-                    End-to-End Onboarding Support
-                  </p>
-                  <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                    Dedicated HireShala coordinator guidance through the interview cycle.
-                  </p>
-                </div>
-              </div>
-            </div>
+            <ul className="space-y-2.5 text-left">
+              {[
+                "100% Interview Guarantee",
+                "Complete Hiring Management",
+                "Selection / Rejection Updates",
+                "Dedicated Candidate Support",
+                "Joining Assistance",
+              ].map((benefit) => (
+                <li key={benefit} className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#FBBF24] text-white shadow-2xs"
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                  <span className="text-xs font-semibold text-slate-900 leading-snug">
+                    {benefit}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           {/* Application Fee Summary Box */}
@@ -726,7 +752,26 @@ export default function ConfirmManagedHiringModal({
             </div>
           )}
 
-          {quote?.alreadyPaid && !quote?.alreadyApplied && !pendingVerification && (
+          {liveQuote?.inCooldown && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2" role="status">
+              <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">{formatReapplyCooldownLabel(liveQuote)}</p>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  You can pay the application fee and submit a fresh application once the cooldown period ends, provided this opportunity is still open.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {quote?.canReapply && !quote?.alreadyPaid && !pendingVerification && (
+            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-start gap-2" role="status">
+              <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <span>Cooldown complete. Pay the application fee below to submit a fresh re-application.</span>
+            </div>
+          )}
+
+          {quote?.alreadyPaid && !quote?.alreadyApplied && !quote?.inCooldown && !pendingVerification && (
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2" role="status">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Fee already paid for this opportunity. Proceed to complete your application.</span>
@@ -777,14 +822,19 @@ export default function ConfirmManagedHiringModal({
             ) : (
               <button
                 type="button"
-                disabled={isBusy || !canPay || Boolean(quote?.alreadyApplied && !pendingVerification)}
+                disabled={
+                  isBusy ||
+                  !canPay ||
+                  Boolean(quote?.inCooldown) ||
+                  Boolean(quote?.alreadyApplied && !pendingVerification)
+                }
                 onClick={handleContinueAndPay}
-                className="flex-1 h-11 rounded-xl bg-gradient-to-r from-[#0047BA] to-[#0052CC] hover:from-[#003896] hover:to-[#0047BA] text-white font-semibold text-sm transition-all shadow-sm hover:shadow-md active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex-1 h-11 rounded-xl bg-gradient-to-r from-[#0047BA] to-[#0052CC] hover:from-[#003896] hover:to-[#0047BA] text-white font-semibold text-sm transition-all shadow-sm hover:shadow-md active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-65 disabled:cursor-not-allowed disabled:pointer-events-none disabled:shadow-none"
               >
                 {isBusy ? (
                   <span className="flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-white" />
-                    <span>{isVerifying ? "Confirming..." : "Processing..."}</span>
+                    <span>{isVerifying ? "Confirming..." : "Proceeding..."}</span>
                   </span>
                 ) : (
                   <span className="flex items-center gap-1.5">
@@ -797,9 +847,11 @@ export default function ConfirmManagedHiringModal({
           </div>
         </div>
       </div>
+        </>
+      )}
       {/* Payment Credentials & Approval Modal */}
       <PaymentApprovalModal
-        isOpen={showApprovalModal}
+        isOpen={showApprovalModal && !isVerifying}
         onClose={() => {
           setShowApprovalModal(false);
           setActiveOrder(null);
@@ -815,6 +867,7 @@ export default function ConfirmManagedHiringModal({
         isSubmitting={isBusy}
         cancelLabel="No, Try Again"
       />
+      <PaymentProcessingOverlay isOpen={isVerifying} />
       <ProfileIncompleteModal
         isOpen={isProfileModalOpen}
         onClose={closeProfileModal}

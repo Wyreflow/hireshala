@@ -24,6 +24,7 @@ vi.mock("../hooks/useProgramPricing", () => ({
 
 import FormFooter from "../pages/recruiter/PostOpportunity/components/FormFooter";
 import PublishingPlanModal from "../pages/recruiter/PostOpportunity/components/PublishingPlanModal";
+import FreePostConfirmModal from "../pages/recruiter/PostOpportunity/components/FreePostConfirmModal";
 
 describe("FormFooter", () => {
   beforeEach(() => {
@@ -147,5 +148,45 @@ describe("PublishingPlanModal", () => {
     );
 
     expect(screen.getAllByText(/Free Limit Reached/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe("FreePostConfirmModal", () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("renders nothing when closed", () => {
+    const { container } = render(
+      <FreePostConfirmModal isOpen={false} onClose={vi.fn()} onConfirm={vi.fn()} />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders job confirmation details and handles cancel and confirm", () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+
+    render(
+      <FreePostConfirmModal
+        isOpen
+        onClose={onClose}
+        onConfirm={onConfirm}
+        opportunityType="job"
+        opportunityTitle="Senior React Developer"
+        remainingCount={3}
+      />
+    );
+
+    expect(screen.getByText("Confirm Free Job Posting")).toBeInTheDocument();
+    expect(screen.getByText("Senior React Developer")).toBeInTheDocument();
+    expect(screen.getByText(/2 remaining/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /go back/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /confirm & post job/i }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });

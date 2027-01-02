@@ -1,5 +1,31 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 
+const extractRefId = (val) => {
+  if (!val) return "";
+  if (typeof val === "object") return String(val._id || val.id || "").trim();
+  return String(val).trim();
+};
+
+const normalizeApplicant = (app = {}) => {
+  const nestedCand =
+    (app.candidate && typeof app.candidate === "object" && app.candidate) ||
+    (app.student && typeof app.student === "object" && app.student) ||
+    null;
+  const candidateId =
+    extractRefId(app.candidateId) ||
+    extractRefId(app.studentId) ||
+    extractRefId(nestedCand) ||
+    extractRefId(app.userId) ||
+    (app.uniqueId && app.uniqueId !== "N/A" ? String(app.uniqueId).trim() : "");
+
+  return {
+    ...app,
+    ...(candidateId ? { candidateId } : {}),
+    ...(nestedCand?.userId && !app.userId ? { userId: extractRefId(nestedCand.userId) } : {}),
+    ...(app.education && !app.degree ? { degree: app.education } : {}),
+  };
+};
+
 /**
  * Loads the real applicants of one job/internship for an admin Applications popup.
  * Nothing is faked: while loading or after a failure the list is empty.
@@ -24,7 +50,7 @@ export default function useAdminApplicants({ isOpen, id, fetcher }) {
         const data = res.data?.data || {};
         setResult({
           key: requestKey,
-          applicants: data.applicants || [],
+          applicants: (data.applicants || []).map(normalizeApplicant),
           summary: data.summary || null,
           error: "",
         });

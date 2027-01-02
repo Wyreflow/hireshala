@@ -1,10 +1,11 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
+import { useLocation, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Eye, CheckCircle, XCircle } from "lucide-react";
 import {
   getShortlistedCandidates,
   updateRecruiterApplicationStatus,
-} from "../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../services/recruiter/recruiter-candidate&interview";
 import {
   RecruiterPageHeader,
   RecruiterStatsCards,
@@ -12,10 +13,15 @@ import {
   CandidateTable,
   StatusConfirmModal,
   mapRecruiterApplication,
+  matchesCandidateOpportunityId,
 } from "../common";
 import CandidateProfilePanel from "../Applications/CandidateProfilePanel";
 
 const Shortlisted = () => {
+  const { id: paramJobId } = useParams();
+  const location = useLocation();
+  const activeJobId = String(paramJobId || location.state?.jobId || "").trim();
+
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -141,9 +147,12 @@ const Shortlisted = () => {
         if (item.role !== activePosition) return false;
       }
 
+      // 4. Filter by Job / Internship ID when opened via /shortlisted/:id
+      if (!matchesCandidateOpportunityId(item, activeJobId)) return false;
+
       return true;
     });
-  }, [candidates, searchTerm, opportunityType, positionFilter, positionOptions]);
+  }, [candidates, searchTerm, opportunityType, positionFilter, positionOptions, activeJobId]);
 
   // Handlers
   const handleViewProfile = useCallback((candidate) => {
@@ -157,7 +166,7 @@ const Shortlisted = () => {
       return;
     }
     try {
-      const res = await updateRecruiterApplicationStatus(candidate.applicationId, "ACCEPTED");
+      const res = await updateRecruiterApplicationStatus(candidate.applicationId, "SELECTED");
       if (!res?.success) {
         toast.error(res?.message || "Failed to select candidate");
         return;
@@ -205,7 +214,7 @@ const Shortlisted = () => {
 
   const handleConfirmStatusChange = () => {
     if (!statusToConfirm) return;
-    if (statusToConfirm.statusCode === "ACCEPTED") {
+    if (statusToConfirm.statusCode === "SELECTED" || statusToConfirm.statusCode === "ACCEPTED") {
       void handleSelectCandidate(statusToConfirm.candidate);
     } else if (statusToConfirm.statusCode === "REJECTED") {
       void handleRejectCandidate(statusToConfirm.candidate);
@@ -270,7 +279,7 @@ const Shortlisted = () => {
            
             <button
               type="button"
-              onClick={() => setStatusToConfirm({ candidate, statusCode: "ACCEPTED", statusLabel: "Selected" })}
+              onClick={() => setStatusToConfirm({ candidate, statusCode: "SELECTED", statusLabel: "Selected" })}
               className="h-7 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 bg-emerald-50 rounded-md transition-all border border-emerald-200/70 inline-flex items-center gap-1 cursor-pointer"
               title="Select Candidate"
             >

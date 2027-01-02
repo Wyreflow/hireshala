@@ -24,17 +24,11 @@ export default function StudentEmailVerification() {
   setIsVerifying(true);
 
   try {
-    console.log("VERIFY EMAIL:", email);
-    console.log("VERIFY OTP:", code);
-    console.log("VERIFY PURPOSE:", "CHANGE_EMAIL");
-
     const verifyResponse = await verifyEmailOtp({
       email,
       otp: code,
       purpose: "CHANGE_EMAIL",
     });
-
-    console.log("OTP verification response:", verifyResponse);
 
     if (!verifyResponse.success) {
       throw new Error(
@@ -49,8 +43,6 @@ export default function StudentEmailVerification() {
     // OTP successfully verified
     const changeResponse = await changeEmail(email);
 
-    console.log("Change email response:", changeResponse);
-
     if (!changeResponse.success) {
       throw new Error(
         changeResponse.error?.message ||
@@ -58,10 +50,6 @@ export default function StudentEmailVerification() {
         "Email update failed"
       );
     }
-    // toast.success("Email updated successfully!");
-
-    // navigate("/student/settings");
-
     toast.success("Email updated successfully! Please log in with your new email.");
     clearAuthStorage();
     navigate("/student-login");

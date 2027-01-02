@@ -1,16 +1,23 @@
-import { memo, useState, useEffect, useRef } from "react";
-import { X, ExternalLink, Pencil, UploadCloud, Check } from "lucide-react";
+import { memo, useState, useEffect } from "react";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
+import { X, ExternalLink, Pencil, Link2, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   getStudentById,
   updateStudentProfile,
-  uploadStudentResumeFile,
   fetchStudentResumeBlob,
   getStudentPaymentHistory,
 } from "../../../services/admin/candidate-management";
+import { sanitizeAndValidateUrl } from "../../../utils/helper/resumeUrlValidator";
 import { canCurrentUserEditModule } from "../../../utils/helper/subAdminAccess";
-import { normalizePercentage } from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
-import { safeExternalUrl } from "../../../utils/security/safeExternalUrl";
+import {
+  formatLastLogin,
+  normalizePercentage,
+  resolveProfilePercentage,
+} from "../../../pages/admin/StudentAccounts/utils/studentAccountUtils";
+import { safeExternalUrl, openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
+import { isIpOrLocalhost } from "../../../utils/helper/resumeUrlValidator";
+import CandidateFeedbackSection from "./CandidateFeedbackSection";
 
 const formatInrAmount = (amount) =>
   `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -29,10 +36,44 @@ const joinArrayField = (value, fallback) => {
 
 const resolveResumeName = (nextUrl, prevUrl, fallbackName) => {
   if (nextUrl && nextUrl !== prevUrl) {
+    try {
+      const parsed = new URL(nextUrl);
+      if (parsed.hostname === "drive.google.com") return "Google Drive Resume";
+      if (parsed.hostname === "docs.google.com") return "Google Docs Resume";
+    } catch {
+      // Fall through to path segment extraction
+    }
     const rawSegment = nextUrl.split("/").pop()?.split("?")[0] || "";
     return decodeURIComponent(rawSegment) || fallbackName;
   }
   return fallbackName;
+};
+
+const isDocumentOrDriveResumeUrl = (urlStr) => {
+  try {
+    const parsed = new URL(urlStr);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "drive.google.com" ||
+      host === "docs.google.com" ||
+      host.endsWith(".cloudinary.com")
+    ) {
+      return true;
+    }
+    return /\.(pdf|doc|docx)$/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+};
+
+const shouldOpenWebpageFallback = (res, safeUrl) => {
+  if (!safeUrl || isDocumentOrDriveResumeUrl(safeUrl)) {
+    return false;
+  }
+  return (
+    res?.error?.code === "EXTERNAL_WEB_PAGE" ||
+    res?.error?.status === 422
+  );
 };
 
 const formatDob = (dateOfBirth, fallbackDob) => {
@@ -47,8 +88,26 @@ const formatDob = (dateOfBirth, fallbackDob) => {
   });
 };
 
+const extractRecordId = (val) =>
+  val && typeof val === "object" ? val._id || val.id || "" : val || "";
+
 const getCandidateIdentity = (record) =>
-  String(record?.candidateId || record?._id || record?.id || "");
+  String(
+    extractRecordId(record?.candidateId) ||
+      extractRecordId(record?.studentId) ||
+      extractRecordId(record?.candidate) ||
+      extractRecordId(record?.student) ||
+      record?._id ||
+      record?.id ||
+      extractRecordId(record?.userId) ||
+      (record?.uniqueId && record.uniqueId !== "N/A" ? record.uniqueId : "") ||
+      ""
+  );
+
+const shouldDeferToProfileFetch = (record, requireFullProfile) =>
+  Boolean(getCandidateIdentity(record)) &&
+  (Boolean(requireFullProfile) ||
+    (!record?.createdAt && !record?.collegeName && !record?.currentCity));
 
 const resolveNormalizedPercentage = (value, fallback) => {
   const normalized = normalizePercentage(value);
@@ -134,11 +193,55 @@ function normalizeProfileResponse(profile, fallback = {}) {
     .filter(Boolean)
     .join(" ")
     .trim();
-  const higherEd = profile.academics?.higherEducation;
-  const schoolEd = profile.academics?.schoolEducation;
+  const nestedProfiles = [
+    profile,
+    profile.candidate,
+    profile.profile,
+    profile.profileData,
+    profile.candidateProfile,
+    profile.studentProfile,
+  ].filter(Boolean);
+
+  const findNestedObject = (objects, keys) => {
+    for (const object of objects) {
+      if (!object || typeof object !== "object") continue;
+      for (const key of keys) {
+        if (object[key] && typeof object[key] === "object") return object[key];
+      }
+    }
+    return {};
+  };
+
+  const academics = findNestedObject(nestedProfiles, [
+    "academics",
+  ]);
+  const nestedAcademics =
+    academics.academics ||
+    findNestedObject(nestedProfiles, ["academicDetails"]);
+  const higherEd =
+    academics.higherEducation ||
+    academics.graduation ||
+    nestedAcademics.higherEducation ||
+    nestedAcademics.graduation ||
+    findNestedObject(nestedProfiles, ["higherEducation"]) ||
+    {};
+  const schoolEd =
+    academics.schoolEducation ||
+    academics.school ||
+    {};
   const currentAddr = profile.personal?.currentAddress;
   const permanentState = profile.personal?.permanentAddress?.address?.state;
   const hasPrefs = Boolean(profile.preferences && typeof profile.preferences === "object");
+  const rawCreatedAt = profile.createdAt || userObj?.createdAt;
+  const rawLastLogin =
+    profile.lastLogin ||
+    profile.lastActivityAt ||
+    profile.lastActive ||
+    userObj?.lastLogin ||
+    userObj?.lastActivityAt ||
+    userObj?.lastActive;
+  const resolvedBlocked =
+    profile.isBlocked ?? userObj?.isBlocked ?? fallback.isBlocked;
 
   return {
     ...fallback,
@@ -166,6 +269,16 @@ function normalizeProfileResponse(profile, fallback = {}) {
     collegeName: pickSectionField(higherEd, "collegeName", fallback.collegeName),
     collegeState: pickSectionField(higherEd, "collegeState", fallback.collegeState),
     degree: pickSectionField(higherEd, "degree", fallback.degree),
+    currentAcademicYear:
+      higherEd.currentAcademicYear ??
+      higherEd.academicYear ??
+      academics.currentAcademicYear ??
+      academics.academicYear ??
+      nestedAcademics.currentAcademicYear ??
+      profile.currentAcademicYear ??
+      profile.academicYear ??
+      fallback.currentAcademicYear ??
+      "N/A",
     passingYear: pickSectionField(higherEd, "passingYear", fallback.passingYear),
     tenthPercentage: resolveNormalizedPercentage(
       schoolEd?.tenth?.percentageRange,
@@ -218,6 +331,16 @@ function normalizeProfileResponse(profile, fallback = {}) {
       fallback.profileCompletionPercentage,
     profileCompleted:
       profile.profileCompleted ?? fallback.profileCompleted,
+    createdAt: rawCreatedAt
+      ? String(rawCreatedAt).slice(0, 10)
+      : fallback.createdAt,
+    lastLogin: rawLastLogin
+      ? formatLastLogin(rawLastLogin)
+      : fallback.lastLogin,
+    isBlocked:
+      resolvedBlocked !== undefined
+        ? Boolean(resolvedBlocked)
+        : fallback.isBlocked,
     programEnrollments: Array.isArray(profile.programEnrollments)
       ? profile.programEnrollments
       : fallback.programEnrollments || [],
@@ -317,6 +440,17 @@ const SECTION_TAB_KEY_MAP = {
   "Career Preferences": "preferences",
 };
 
+const CURRENT_ACADEMIC_YEAR_OPTIONS = [
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "Final Year",
+  "Graduate",
+  "Postgraduate",
+  "Other",
+];
+
 const SECTION_FIELD_CONFIGS = {
   personal: [
     { key: "name", label: "Full Name", type: "text" },
@@ -332,6 +466,13 @@ const SECTION_FIELD_CONFIGS = {
   education: [
     { key: "collegeName", label: "College / Institute", type: "text" },
     { key: "degree", label: "Degree & Branch", type: "text" },
+    {
+      key: "currentAcademicYear",
+      label: "Current Academic Year",
+      type: "select",
+      defaultValue: "",
+      options: ["", ...CURRENT_ACADEMIC_YEAR_OPTIONS],
+    },
     { key: "passingYear", label: "Passing Year", type: "number" },
     { key: "tenthPercentage", label: "10th Percentage", type: "select", defaultValue: "Above 60%", options: ["Above 60%", "Below 60%"] },
     { key: "twelfthPercentage", label: "12th Percentage", type: "select", defaultValue: "Above 60%", options: ["Above 60%", "Below 60%"] },
@@ -438,6 +579,11 @@ function validateSectionForm(sectionForm) {
   if (sectionForm.dob !== undefined && !isValidDobInput(sectionForm.dob)) {
     return "Please enter a valid Date of Birth (e.g. YYYY-MM-DD or DD/MM/YYYY)";
   }
+  if (sectionForm.mobileNo !== undefined && String(sectionForm.mobileNo).trim() !== "") {
+    if (!/^\d{10}$/.test(String(sectionForm.mobileNo).trim())) {
+      return "Mobile number must be exactly 10 digits.";
+    }
+  }
   if (sectionForm.passingYear !== undefined && String(sectionForm.passingYear).trim() !== "") {
     const year = Number(sectionForm.passingYear);
     if (!Number.isInteger(year) || year < 1950 || year > 2100) {
@@ -488,6 +634,7 @@ function buildSectionInitialValues(activeTab, ctx) {
     "Education Details": () => ({
       collegeName: cleanDisplayValue(college),
       degree: cleanDisplayValue(education),
+      currentAcademicYear: cleanDisplayValue(candidateData.currentAcademicYear),
       passingYear: cleanDisplayValue(passingYear),
       tenthPercentage: resolveSelectInitialValue(
         resolveNormalizedPercentage(candidateData.tenthPercentage, ""),
@@ -543,7 +690,7 @@ function SectionEditActions({ onCancel, onSave, saving }) {
   );
 }
 
-function EditableField({ id, label, type = "text", value, onChange, placeholder, options }) {
+function EditableField({ id, label, type = "text", value, onChange, placeholder, options, maxLength, inputMode }) {
   const inputClasses =
     "w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500";
 
@@ -567,6 +714,8 @@ function EditableField({ id, label, type = "text", value, onChange, placeholder,
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          maxLength={maxLength}
+          inputMode={inputMode}
           className={inputClasses}
         />
       )}
@@ -577,20 +726,28 @@ function EditableField({ id, label, type = "text", value, onChange, placeholder,
 function EditableFieldGrid({ sectionKey, fields, sectionForm, setSectionForm, gridClass }) {
   return (
     <div className={gridClass}>
-      {fields.map((field) => (
-        <EditableField
-          key={field.key}
-          id={`${sectionKey}-${field.key}`}
-          label={field.label}
-          type={field.type}
-          value={sectionForm[field.key] ?? field.defaultValue ?? ""}
-          placeholder={field.placeholder}
-          options={field.options}
-          onChange={(e) =>
-            setSectionForm((prev) => ({ ...prev, [field.key]: e.target.value }))
-          }
-        />
-      ))}
+      {fields.map((field) => {
+        const isMobileField = field.key === "mobileNo";
+        return (
+          <EditableField
+            key={field.key}
+            id={`${sectionKey}-${field.key}`}
+            label={field.label}
+            type={field.type}
+            value={sectionForm[field.key] ?? field.defaultValue ?? ""}
+            placeholder={field.placeholder}
+            options={field.options}
+            maxLength={isMobileField ? 10 : undefined}
+            inputMode={isMobileField ? "numeric" : undefined}
+            onChange={(e) => {
+              const nextValue = isMobileField
+                ? e.target.value.replace(/\D/g, "").slice(0, 10)
+                : e.target.value;
+              setSectionForm((prev) => ({ ...prev, [field.key]: nextValue }));
+            }}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -608,7 +765,7 @@ function OverviewTabContent({
   lookingFor,
   preferredRole,
   workMode,
-  isOpenToWork,
+  openToWorkDisplay,
   college,
   passingYear,
   accountCreated,
@@ -688,7 +845,7 @@ function OverviewTabContent({
             </div>
             <div>
               <span className="text-[11px] font-medium text-slate-400 block mb-0.5">Open to Work</span>
-              <span className="text-xs font-bold text-slate-900 block">{isOpenToWork ? "Yes" : "No"}</span>
+              <span className="text-xs font-bold text-slate-900 block">{openToWorkDisplay}</span>
             </div>
             <div>
               <span className="text-[11px] font-medium text-slate-400 block mb-0.5">College</span>
@@ -826,17 +983,14 @@ function WorkExperienceResumeTab({
   candidateData,
   candidateName,
   openingResume,
-  uploadingResume,
   savingResume,
   isReplacingResume,
-  setIsReplacingResume,
   resumeDraftUrl,
   setResumeDraftUrl,
-  resumeFileInputRef,
   onViewResume,
   onOpenReplaceResume,
-  onResumeFileChange,
   onSaveResume,
+  onCancelReplaceResume,
   resumePreviewUrl,
   onCloseResumePreview,
   canEdit = true,
@@ -867,14 +1021,6 @@ function WorkExperienceResumeTab({
       )}
 
       <div className="p-4 bg-slate-50/60 rounded-xl border border-slate-200/70 space-y-3 mt-3">
-        <input
-          ref={resumeFileInputRef}
-          type="file"
-          aria-label="Upload resume file"
-          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          onChange={(e) => { void onResumeFileChange(e); }}
-          className="hidden"
-        />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
@@ -904,12 +1050,12 @@ function WorkExperienceResumeTab({
             <button
               type="button"
               onClick={onOpenReplaceResume}
-              disabled={uploadingResume || savingResume || !canEdit}
+              disabled={savingResume || !canEdit}
               title={!canEdit ? "Edit permission is required to replace resume" : undefined}
               className="px-3.5 py-1.5 bg-white hover:bg-blue-50 text-[#0A58D0] border border-blue-200 rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <UploadCloud size={13} />
-              <span>Replace</span>
+              <Link2 size={13} />
+              <span>{savingResume ? "Saving..." : "Replace"}</span>
             </button>
           </div>
         </div>
@@ -917,28 +1063,20 @@ function WorkExperienceResumeTab({
         {isReplacingResume && (
           <div className="pt-3 border-t border-slate-200/80 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <button
-                type="button"
-                onClick={() => resumeFileInputRef.current?.click()}
-                disabled={uploadingResume || savingResume}
-                className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60"
-              >
-                <UploadCloud size={13} />
-                <span>{uploadingResume ? "Uploading..." : "Upload File (PDF/DOC/DOCX)"}</span>
-              </button>
               <input
                 type="url"
                 aria-label="Resume URL"
                 value={resumeDraftUrl}
                 onChange={(e) => setResumeDraftUrl(e.target.value)}
-                placeholder="Or paste / edit resume URL..."
-                className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                placeholder="Paste resume URL (Google Drive, Google Docs, or PDF link)..."
+                disabled={savingResume}
+                className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:opacity-60"
               />
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => { void onSaveResume(); }}
-                  disabled={uploadingResume || savingResume}
+                  disabled={savingResume}
                   className="px-3.5 py-1.5 bg-[#0A58D0] hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <Check size={13} />
@@ -946,9 +1084,9 @@ function WorkExperienceResumeTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsReplacingResume(false)}
-                  disabled={uploadingResume || savingResume}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  onClick={onCancelReplaceResume}
+                  disabled={savingResume}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
                 >
                   Cancel
                 </button>
@@ -988,11 +1126,13 @@ function WorkExperienceResumeTab({
  */
 export const CandidateViewModal = memo(function CandidateViewModal({
   user,
+  requireFullProfile = false,
   onClose,
   onBlock,
   onDelete,
   onUpdateUser,
 }) {
+  const scheduleTimeout = useSafeTimeout();
   const [activeTab, setActiveTab] = useState("Overview");
   const candidateIdentity = getCandidateIdentity(user);
   const [prevUserRef, setPrevUserRef] = useState(user);
@@ -1029,19 +1169,21 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     Boolean(user?.candidateId || user?._id || user?.id)
   );
   const [applicationsError, setApplicationsError] = useState("");
+  const [profileLoadError, setProfileLoadError] = useState("");
+  const [profileLoading, setProfileLoading] = useState(() =>
+    shouldDeferToProfileFetch(user, requireFullProfile)
+  );
 
   const [isReplacingResume, setIsReplacingResume] = useState(false);
   const [resumeDraftUrl, setResumeDraftUrl] = useState("");
-  const [resumeDraftName, setResumeDraftName] = useState("");
-  const [uploadingResume, setUploadingResume] = useState(false);
   const [savingResume, setSavingResume] = useState(false);
   const [openingResume, setOpeningResume] = useState(false);
   const [resumePreviewUrl, setResumePreviewUrl] = useState("");
-  const resumeFileInputRef = useRef(null);
 
   if (user && user !== prevUserRef) {
     setPrevUserRef(user);
-    setLocalBlocked(Boolean(user.isBlocked || user.status === "Blocked"));
+    const nextBlocked = Boolean(user.isBlocked || user.status === "Blocked");
+    setLocalBlocked(nextBlocked);
 
     if (candidateIdentity !== prevCandidateId) {
       setPrevCandidateId(candidateIdentity);
@@ -1051,7 +1193,6 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       setSectionBaseline({});
       setIsReplacingResume(false);
       setResumeDraftUrl("");
-      setResumeDraftName("");
       setResumePreviewUrl("");
       setPaymentHistory([]);
       setPaymentHistoryLoading(activeTab === "Payment History");
@@ -1068,35 +1209,62 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       setApplications(user.applications || []);
       setApplicationsLoading(Boolean(candidateIdentity));
       setApplicationsError("");
+      setProfileLoadError("");
+      setProfileLoading(shouldDeferToProfileFetch(user, requireFullProfile));
+    } else {
+      setCandidateData((prev) => ({
+        ...prev,
+        isBlocked: nextBlocked,
+        status: nextBlocked
+          ? "Blocked"
+          : user.status && user.status !== "Blocked"
+            ? user.status
+            : prev.status === "Blocked"
+              ? "Active"
+              : prev.status,
+      }));
     }
   }
 
   const resolvedCandidateId =
-    candidateData?.candidateId || candidateData?._id || candidateData?.id;
+    getCandidateIdentity(candidateData) || candidateIdentity;
 
   useEffect(() => {
     if (!candidateIdentity) return;
 
     let cancelled = false;
+    const applyLoadFailure = (msg) => {
+      setProfileLoading(false);
+      setProfileLoadError(msg || "Failed to load full student profile details");
+      setProgramEnrollments([]);
+      setProgramEnrollmentsError(msg || "Failed to load program enrollments");
+      setProgramEnrollmentsLoading(false);
+      setPaidServices([]);
+      setPaidServicesError(msg || "Failed to load paid services");
+      setPaidServicesLoading(false);
+      setApplications([]);
+      setApplicationsError(msg || "Failed to load applications");
+      setApplicationsLoading(false);
+    };
+
     getStudentById(candidateIdentity)
       .then((res) => {
         if (cancelled) return;
         if (!res?.success) {
-          setProgramEnrollments([]);
-          setProgramEnrollmentsError(
-            res?.error?.message || "Failed to load program enrollments"
-          );
-          setProgramEnrollmentsLoading(false);
-          setPaidServices([]);
-          setPaidServicesError(res?.error?.message || "Failed to load paid services");
-          setPaidServicesLoading(false);
-          setApplications([]);
-          setApplicationsError(res?.error?.message || "Failed to load applications");
-          setApplicationsLoading(false);
+          applyLoadFailure(res?.error?.message || res?.message);
           return;
         }
         const fullProfile = res.data?.data;
         if (fullProfile) {
+          setProfileLoading(false);
+          setProfileLoadError("");
+          const profileBlocked =
+            fullProfile.isBlocked ??
+            fullProfile.userId?.isBlocked ??
+            (fullProfile.status === "Blocked");
+          if (profileBlocked !== undefined) {
+            setLocalBlocked(Boolean(profileBlocked));
+          }
           setCandidateData((prev) => normalizeProfileResponse(fullProfile, prev));
           const hasProgramEnrollments = Array.isArray(
             fullProfile.programEnrollments
@@ -1124,12 +1292,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
               : "Applications are unavailable in the profile response"
           );
         } else {
-          setProgramEnrollments([]);
-          setProgramEnrollmentsError("Failed to load program enrollments");
-          setPaidServices([]);
-          setPaidServicesError("Failed to load paid services");
-          setApplications([]);
-          setApplicationsError("Failed to load applications");
+          applyLoadFailure("Failed to load full student profile details");
         }
         setProgramEnrollmentsLoading(false);
         setPaidServicesLoading(false);
@@ -1138,17 +1301,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       .catch((err) => {
         if (!cancelled) {
           console.error("Failed to load student profile details:", err);
-          setProgramEnrollments([]);
-          setProgramEnrollmentsError(
-            err?.message || "Failed to load program enrollments"
-          );
-          setProgramEnrollmentsLoading(false);
-          setPaidServices([]);
-          setPaidServicesError(err?.message || "Failed to load paid services");
-          setPaidServicesLoading(false);
-          setApplications([]);
-          setApplicationsError(err?.message || "Failed to load applications");
-          setApplicationsLoading(false);
+          applyLoadFailure(err?.message);
         }
       });
 
@@ -1163,8 +1316,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     }
   }, [resumePreviewUrl]);
 
-  const paymentCandidateId =
-    user?.candidateId || user?._id || user?.id;
+  const paymentCandidateId = candidateIdentity || resolvedCandidateId;
 
   useEffect(() => {
     if (activeTab !== "Payment History" || !paymentCandidateId) {
@@ -1215,7 +1367,15 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
   const handleBlockClick = () => {
     if (onBlock) {
-      onBlock(candidateData);
+      onBlock({
+        ...candidateData,
+        isBlocked,
+        status: isBlocked
+          ? "Blocked"
+          : candidateData.status === "Blocked"
+            ? "Active"
+            : candidateData.status,
+      });
     } else {
       const nextBlocked = !isBlocked;
       setLocalBlocked(nextBlocked);
@@ -1306,107 +1466,58 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   };
 
   const handleOpenReplaceResume = () => {
-    const currentUrl = candidateData.resumeUrl || "";
-    setResumeDraftUrl(/drive\.google\.com/i.test(currentUrl) ? "" : currentUrl);
-    setResumeDraftName(candidateData.resumeName || "");
+    if (savingResume || !canEditStudent) return;
+    setResumeDraftUrl("");
     setIsReplacingResume(true);
-    resumeFileInputRef.current?.click();
   };
 
-  const handleResumeFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || uploadingResume || savingResume) return;
-
-    const allowedMimeTypes = new Set([
-      "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ]);
-    const hasAllowedExtension = /\.(pdf|doc|docx)$/i.test(file.name || "");
-    if (!allowedMimeTypes.has(file.type) && !hasAllowedExtension) {
-      toast.error("Only PDF, DOC, and DOCX files are allowed");
-      return;
-    }
-
-    if (file.size === 0) {
-      toast.error("Selected resume file is empty");
-      return;
-    }
-
-    const maxBytes = 5 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      toast.error("Resume file size must be 5MB or less");
-      return;
-    }
-
-    setUploadingResume(true);
-    const res = await uploadStudentResumeFile(file);
-
-    if (!res?.success) {
-      setUploadingResume(false);
-      toast.error(res?.error?.message || "Failed to upload resume file");
-      return;
-    }
-
-    const uploaded = res.data?.data;
-    const uploadedUrl = uploaded?.url?.trim();
-    if (!uploadedUrl) {
-      setUploadingResume(false);
-      toast.error("Upload succeeded but no file URL was returned");
-      return;
-    }
-
-    const uploadedFileName = uploaded.fileName || file.name;
-    setResumeDraftUrl(uploadedUrl);
-    setResumeDraftName(uploadedFileName);
-
-    setSavingResume(true);
-    const ok = await persistProfileChanges(
-      { resumeUrl: uploadedUrl },
-      { resumeUrl: uploadedUrl, resumeName: uploadedFileName },
-      { successMessage: "Resume replaced successfully" }
-    );
-    setSavingResume(false);
-    setUploadingResume(false);
-
-    if (ok) {
-      setIsReplacingResume(false);
-      if (resumePreviewUrl) {
-        setResumePreviewUrl("");
-      }
-    }
+  const handleCancelReplaceResume = () => {
+    if (savingResume) return;
+    setIsReplacingResume(false);
+    setResumeDraftUrl("");
   };
 
   const handleSaveResume = async () => {
-    if (uploadingResume || savingResume) return;
+    if (savingResume) return;
+
     const trimmedUrl = resumeDraftUrl.trim();
     if (!trimmedUrl) {
-      toast.error("Please upload a resume file or enter a valid resume URL");
+      toast.error("Please enter a valid resume URL");
       return;
     }
-    try {
-      const parsed = new URL(trimmedUrl);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        toast.error("Resume URL must start with http:// or https://");
-        return;
-      }
-    } catch {
-      toast.error("Please enter a valid HTTP/HTTPS resume URL");
+
+    if (/^[a-z][a-z0-9+.-]{1,}:/i.test(trimmedUrl) && !/^https?:\/\//i.test(trimmedUrl)) {
+      toast.error("Resume URL must start with http:// or https://");
       return;
     }
+
+    const validation = sanitizeAndValidateUrl(trimmedUrl);
+    if (!validation.isValid) {
+      toast.error(validation.message || "Please enter a valid resume URL");
+      return;
+    }
+
+    const formattedUrl = validation.formatted;
+    const nextName = resolveResumeName(
+      formattedUrl,
+      candidateData.resumeUrl,
+      candidateData.resumeName
+    );
+
     setSavingResume(true);
     const ok = await persistProfileChanges(
-      { resumeUrl: trimmedUrl },
-      {
-        resumeUrl: trimmedUrl,
-        ...(resumeDraftName ? { resumeName: resumeDraftName } : {}),
-      },
+      { resumeUrl: formattedUrl },
+      { resumeUrl: formattedUrl, resumeName: nextName },
       { successMessage: "Resume updated successfully" }
     );
     setSavingResume(false);
+
     if (ok) {
       setIsReplacingResume(false);
+      setResumeDraftUrl("");
+      if (resumePreviewUrl) {
+        setResumePreviewUrl("");
+      }
     }
   };
 
@@ -1418,13 +1529,19 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       return;
     }
 
+    e.preventDefault();
+
+    const safeUrl = safeExternalUrl(currentUrl);
+    if (!safeUrl || isIpOrLocalhost(currentUrl)) {
+      toast.error("Stored resume URL is invalid or uses an unsupported protocol");
+      return;
+    }
+
     if (!resolvedCandidateId) {
-      e.preventDefault();
       toast.error("Candidate record ID is missing");
       return;
     }
 
-    e.preventDefault();
     if (openingResume) return;
 
     setOpeningResume(true);
@@ -1432,6 +1549,12 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     setOpeningResume(false);
 
     if (!res?.success || !res.data?.blob) {
+      if (shouldOpenWebpageFallback(res, safeUrl)) {
+        if (!openSafeExternalUrl(safeUrl)) {
+          toast.error("Unable to open the stored resume URL");
+        }
+        return;
+      }
       toast.error(res?.error?.message || "Failed to open resume");
       return;
     }
@@ -1461,7 +1584,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setTimeout(() => {
+      scheduleTimeout(() => {
         URL.revokeObjectURL(blobUrl);
       }, 60000);
     } else {
@@ -1495,7 +1618,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   const state = candidateData.currentState || "N/A";
   const college = candidateData.collegeName || "N/A";
   const education =
-    candidateData.degree || "N/A";
+    candidateData.degree || candidateData.education || "N/A";
   const lookingFor =
     candidateData.opportunities ||
     candidateData.opportunity ||
@@ -1507,18 +1630,22 @@ export const CandidateViewModal = memo(function CandidateViewModal({
     "N/A";
   const workMode = candidateData.workMode || candidateData.preferredWorkMode || "N/A";
   const passingYear = String(candidateData.passingYear || "N/A");
-  const accountCreated =
-    candidateData.createdAt || candidateData.createdDate || "N/A";
-  const lastLogin =
-    candidateData.lastLogin || candidateData.lastActive || "Never";
-  const rawCompletion =
-    candidateData.profileCompletionPercentage ?? candidateData.profilePercentage;
-  const parsedCompletion = Number(rawCompletion);
-  const profileCompletion = Number.isFinite(parsedCompletion)
-    ? Math.min(100, Math.max(0, Math.round(parsedCompletion)))
-    : candidateData.profileCompleted === true
-      ? 100
-      : 0;
+  const rawAccountCreated =
+    candidateData.createdAt || candidateData.createdDate;
+  const accountCreated = rawAccountCreated
+    ? /^\d{4}-\d{2}-\d{2}T/.test(String(rawAccountCreated))
+      ? String(rawAccountCreated).slice(0, 10)
+      : rawAccountCreated
+    : "N/A";
+  const rawLastLoginVal =
+    candidateData.lastLogin || candidateData.lastActivityAt || candidateData.lastActive;
+  const lastLogin = rawLastLoginVal
+    ? /^\d{4}-\d{2}-\d{2}T/.test(String(rawLastLoginVal))
+      ? formatLastLogin(rawLastLoginVal)
+      : rawLastLoginVal
+    : "Never";
+  const profileCompletion = resolveProfilePercentage(candidateData);
+  const isProfileComplete = profileCompletion === 100;
   const hasFullTime = String(candidateData.fullTimeExp || "").toLowerCase() === "yes";
   const hasInternship = String(candidateData.internshipExp || "").toLowerCase() === "yes";
   const candidateType = hasFullTime ? "Experienced" : hasInternship ? "Internship Exp." : "Fresher";
@@ -1530,6 +1657,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   const isOpenToWork =
     String(candidateData.openToWork || "").trim().toLowerCase() !== "no" &&
     String(candidateData.openToWork || "").trim().toLowerCase() !== "false";
+  const openToWorkDisplay = isProfileComplete ? (isOpenToWork ? "Yes" : "No") : "N/A";
 
   const canEditStudent = canCurrentUserEditModule("user_management");
   const isCurrentTabEditable = EDITABLE_TABS.has(activeTab);
@@ -1565,7 +1693,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
   return (
     <>
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-['Inter',sans-serif] animate-in fade-in duration-200">
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-6xl max-h-[92vh] overflow-hidden flex flex-col font-['Inter',sans-serif] animate-in zoom-in-95 duration-200">
+        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-6xl h-[92vh] overflow-hidden flex flex-col font-['Inter',sans-serif] animate-in zoom-in-95 duration-200">
 
           {/* ================= MODAL TOP HEADER ================= */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white shrink-0">
@@ -1584,6 +1712,70 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
           {/* ================= MODAL SCROLLABLE BODY ================= */}
           <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5 text-xs text-slate-600 bg-[#FAFBFD]/40">
+            {profileLoading ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="space-y-5 animate-pulse"
+              >
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs space-y-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                      <div className="w-14 h-14 rounded-full bg-slate-200 shrink-0" />
+                      <div className="space-y-2 pt-1">
+                        <div className="h-5 w-44 rounded bg-slate-200" />
+                        <div className="h-3 w-64 rounded bg-slate-100" />
+                        <div className="h-3 w-52 rounded bg-slate-100" />
+                      </div>
+                    </div>
+                    <p className="text-xs font-medium text-slate-400">
+                      Loading student profile details...
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-slate-100">
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((slot) => (
+                      <div key={slot} className="space-y-2">
+                        <div className="h-2.5 w-24 rounded bg-slate-100" />
+                        <div className="h-3.5 w-32 rounded bg-slate-200" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {[1, 2, 3, 4].map((card) => (
+                    <div key={card} className="p-4 bg-white rounded-xl border border-slate-200/80 shadow-2xs space-y-2">
+                      <div className="h-2.5 w-28 rounded bg-slate-100" />
+                      <div className="h-4 w-20 rounded bg-slate-200" />
+                      <div className="h-2.5 w-32 rounded bg-slate-100" />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-col md:flex-row gap-5 items-start">
+                  <div className="w-full md:w-56 shrink-0 bg-white rounded-xl border border-slate-200/80 p-3 space-y-2.5">
+                    {[1, 2, 3, 4, 5, 6].map((tabSlot) => (
+                      <div key={tabSlot} className="h-8 rounded-lg bg-slate-100" />
+                    ))}
+                  </div>
+                  <div className="flex-1 w-full bg-white rounded-xl border border-slate-200/80 p-6 space-y-4">
+                    <div className="h-4 w-40 rounded bg-slate-200" />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {[1, 2, 3, 4, 5, 6].map((tile) => (
+                        <div key={tile} className="h-14 rounded-xl bg-slate-100" />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+            {profileLoadError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+              >
+                Unable to load full student details: {profileLoadError}
+              </div>
+            )}
 
             {/* TOP CARD: PROFILE HERO & QUICK DETAILS (Exact Match to Screenshot 8) */}
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs space-y-5">
@@ -1599,10 +1791,10 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       {candidateName}
                     </h3>
                     <p className="text-xs text-slate-500 font-normal mt-1">
-                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> Â· Candidate Â· {city}, {state}
+                      Unique ID: <span className="font-mono font-medium text-slate-700">{uniqueId}</span> · Candidate · {city}, {state}
                     </p>
                     <p className="text-xs text-slate-400 font-normal mt-0.5">
-                      Account created: {accountCreated} Â· Last login: {lastLogin}
+                      Account created: {accountCreated} · Last login: {lastLogin}
                     </p>
 
                     {/* Status Badges */}
@@ -1615,7 +1807,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       >
                         {isBlocked ? "Blocked Account" : "Active Account"}
                       </span>
-                      {isOpenToWork && (
+                      {isProfileComplete && isOpenToWork && (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                           Open to Work
                         </span>
@@ -1841,7 +2033,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                     lookingFor={lookingFor}
                     preferredRole={preferredRole}
                     workMode={workMode}
-                    isOpenToWork={isOpenToWork}
+                    openToWorkDisplay={openToWorkDisplay}
                     college={college}
                     passingYear={passingYear}
                     accountCreated={accountCreated}
@@ -1894,6 +2086,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                     tiles={[
                       { label: "College / Institute", value: college },
                       { label: "Degree & Branch", value: education },
+                      { label: "Current Academic Year", value: candidateData.currentAcademicYear || "N/A" },
                       { label: "Passing Year", value: passingYear },
                       { label: "10th Percentage", value: candidateData.tenthPercentage || "N/A" },
                       { label: "12th Percentage", value: candidateData.twelfthPercentage || "N/A" },
@@ -1914,17 +2107,14 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                     candidateData={candidateData}
                     candidateName={candidateName}
                     openingResume={openingResume}
-                    uploadingResume={uploadingResume}
                     savingResume={savingResume}
                     isReplacingResume={isReplacingResume}
-                    setIsReplacingResume={setIsReplacingResume}
                     resumeDraftUrl={resumeDraftUrl}
                     setResumeDraftUrl={setResumeDraftUrl}
-                    resumeFileInputRef={resumeFileInputRef}
                     onViewResume={handleViewResume}
                     onOpenReplaceResume={handleOpenReplaceResume}
-                    onResumeFileChange={handleResumeFileChange}
                     onSaveResume={handleSaveResume}
+                    onCancelReplaceResume={handleCancelReplaceResume}
                     resumePreviewUrl={resumePreviewUrl}
                     onCloseResumePreview={handleCloseResumePreview}
                     canEdit={canEditStudent}
@@ -1947,7 +2137,7 @@ export const CandidateViewModal = memo(function CandidateViewModal({
                       { label: "Preferred Role", value: preferredRole },
                       { label: "Preferred Work Mode", value: workMode },
                       { label: "Current City", value: city },
-                      { label: "Open to Work", value: isOpenToWork ? "Yes, I'm open" : "Not now" },
+                      { label: "Open to Work", value: openToWorkDisplay },
                       { label: "Availability", value: candidateData.availability || "N/A" },
                     ]}
                   />
@@ -2210,6 +2400,17 @@ export const CandidateViewModal = memo(function CandidateViewModal({
 
               </div>
             </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">
+              <CandidateFeedbackSection
+                candidateId={candidateData?.candidateId || candidateData?._id || candidateData?.id}
+                userId={candidateData?.userId}
+                email={candidateData?.email}
+                initialFeedback={candidateData?.adminFeedback || candidateData?.feedbackNotes || ""}
+              />
+            </div>
+              </>
+            )}
 
           </div>
         </div>

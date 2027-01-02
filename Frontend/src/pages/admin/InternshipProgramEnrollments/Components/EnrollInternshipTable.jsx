@@ -1,56 +1,142 @@
-import ViewButton from "../../../../components/admin/common/ViewButton";
 import CommonPagination from "../../../../components/admin/common/CommonPagination";
 import { SortableHeaderCell } from "../../../../components/admin/common/SortableTableHeader";
+import {
+  formatDisplayDate,
+  resolveEnrolledPaymentInfo,
+} from "../utils/enrollmentDateUtils";
 
 const SORTABLE_COLUMNS = [
-  { key: "sNo", label: "S.No." },
+  { key: "sNo", label: "S. No." },
   { key: "enrollmentId", label: "Enrollment ID" },
   { key: "name", label: "Name" },
   { key: "studentId", label: "Student ID" },
   { key: "email", label: "Email ID" },
   { key: "mobile", label: "Mobile No." },
-  { key: "enrollmentDate", label: "Enrollment Date" },
+  { key: "enrollmentDate", label: "Enrolled / Payment" },
+  { key: "amountPaid", label: "Amount Paid" },
+  { key: "couponCode", label: "Coupon Code Used" },
+  { key: "discountAmount", label: "Discount Applied" },
   { key: "timeCycle", label: "Time Cycle" },
-  { key: "internshipProfile", label: "Internship Profile" },
-  { key: "selectedProfile", label: "Role" },
+  { key: "selectedProfile", label: "Profile Name" },
+  { key: "qualification", label: "Qualification" },
+  { key: "joiningDate", label: "Joining Date" },
+  { key: "internshipStartDate", label: "Internship Start Date" },
+  { key: "internshipEndDate", label: "Internship End Date" },
+  { key: "internshipDuration", label: "Internship Duration (Days Left)" },
   { key: "status", label: "Status" },
 ];
 
 const STATUS_BADGE_MAP = {
   SELECTED: {
-    label: "Selected",
-    pillClass: "bg-emerald-50 text-emerald-600 border border-emerald-200/60",
-    dotClass: "bg-emerald-500",
+    label: "Accepted / Onboarding Pending",
+    pillClass: "bg-[#EEF4FF] text-[#1D4ED8] border border-[#BFDBFE]",
+    dotClass: "bg-[#2563EB]",
   },
   PENDING: {
-    label: "Pending",
-    pillClass: "bg-amber-50 text-amber-700 border border-amber-200/60",
-    dotClass: "bg-amber-500",
+    label: "Payment Completed / Under Review",
+    pillClass: "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]",
+    dotClass: "bg-[#D97706]",
+  },
+  REJECTED: {
+    label: "Rejected / Refund Pending",
+    pillClass: "bg-[#FFF1F2] text-[#BE123C] border border-[#FECDD3]",
+    dotClass: "bg-[#E11D48]",
   },
   REFUND: {
-    label: "Refund",
-    pillClass: "bg-rose-50 text-rose-600 border border-rose-200/60",
-    dotClass: "bg-rose-500",
+    label: "Refunded",
+    pillClass: "bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE]",
+    dotClass: "bg-[#7C3AED]",
   },
   ONGOING: {
-    label: "Ongoing",
-    pillClass: "bg-blue-50 text-blue-600 border border-blue-200/60",
-    dotClass: "bg-blue-500",
+    label: "Ongoing Internship",
+    pillClass: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]",
+    dotClass: "bg-[#059669]",
   },
   RUNNING: {
-    label: "Running",
-    pillClass: "bg-indigo-50 text-indigo-600 border border-indigo-200/60",
-    dotClass: "bg-indigo-500",
+    label: "Ongoing Internship",
+    pillClass: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]",
+    dotClass: "bg-[#059669]",
   },
   COMPLETED: {
-    label: "Completed",
-    pillClass: "bg-teal-50 text-teal-600 border border-teal-200/60",
-    dotClass: "bg-teal-500",
+    label: "Internship Closed",
+    pillClass: "bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]",
+    dotClass: "bg-[#64748B]",
   },
+};
+
+const STATUS_ALIASES = {
+  "ONGOING INTERNSHIP": "ONGOING",
+  "RUNNING INTERNSHIP": "RUNNING",
+  "ACCEPTED / ONBOARDING PENDING": "SELECTED",
+  "PAYMENT COMPLETED / UNDER REVIEW": "PENDING",
+  "REJECTED / REFUND PENDING": "REJECTED",
+  "INTERNSHIP CLOSED": "COMPLETED",
+  REFUNDED: "REFUND",
+};
+
+const resolveStatusConfig = (status) => {
+  const normalized = String(status || "").trim().toUpperCase();
+  if (!normalized) return null;
+  if (STATUS_BADGE_MAP[normalized]) return STATUS_BADGE_MAP[normalized];
+  const aliasKey = STATUS_ALIASES[normalized];
+  return aliasKey ? STATUS_BADGE_MAP[aliasKey] : null;
+};
+
+const parseLocalDateMidnight = (value) => {
+  if (!value) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(y, m - 1, d).getTime();
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+};
+
+const getInternshipDurationDisplay = (row) => {
+  if (row.internshipDuration) return row.internshipDuration;
+  if (resolveStatusConfig(row.status)?.label === "Internship Closed") {
+    return "Completed";
+  }
+
+  const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startTs = parseLocalDateMidnight(row.internshipStartDate || row.joiningDate);
+  const endTs = parseLocalDateMidnight(row.internshipEndDate || row.endDate);
+
+  if (startTs !== null && startTs > todayMidnight) {
+    return "Not started yet";
+  }
+
+  if (endTs !== null) {
+    const diffDays = Math.round((endTs - todayMidnight) / 86400000);
+    if (diffDays < 0) return "Completed";
+    if (diffDays === 0) return "Ends today";
+    if (diffDays === 1) return "1 day left";
+    return `${diffDays} days left`;
+  }
+
+  return "—";
+};
+
+const formatInrAmount = (value) => {
+  if (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    typeof value === "boolean" ||
+    !Number.isFinite(Number(value))
+  ) {
+    return "—";
+  }
+  return `₹${Number(value).toLocaleString("en-IN")}`;
 };
 
 const getTimeCycleBadgeClass = (rawTimeCycle) => {
   const days = Number.parseInt(rawTimeCycle, 10);
+  if (Number.isNaN(days)) {
+    return "text-slate-500 font-normal";
+  }
   if (days <= 7) {
     return "px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-normal border border-rose-200/80";
   }
@@ -74,8 +160,7 @@ export default function EnrollInternshipTable({
   const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
 
   const getStatusBadge = (status) => {
-    const key = String(status || "").toUpperCase();
-    const config = STATUS_BADGE_MAP[key];
+    const config = resolveStatusConfig(status);
     if (!config) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
@@ -98,7 +183,7 @@ export default function EnrollInternshipTable({
     if (isLoading) {
       return (
         <tr>
-          <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
+          <td colSpan={SORTABLE_COLUMNS.length + 1} className="py-12 text-center text-slate-400 text-xs">
             <div className="flex items-center justify-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
               <span>Loading enrollments...</span>
@@ -111,7 +196,7 @@ export default function EnrollInternshipTable({
     if (candidates.length === 0) {
       return (
         <tr>
-          <td colSpan={12} className="py-12 text-center text-slate-400 text-xs">
+          <td colSpan={SORTABLE_COLUMNS.length + 1} className="py-12 text-center text-slate-400 text-xs">
             No enrolled candidates found matching your criteria.
           </td>
         </tr>
@@ -134,9 +219,19 @@ export default function EnrollInternshipTable({
             {displayIndex}
           </td>
 
-          {/* ENROLLMENT ID (left blank when not yet issued) */}
-          <td className="px-3 py-2.5 text-blue-600 font-normal whitespace-nowrap">
-            {row.enrollmentId || ""}
+          {/* ENROLLMENT ID */}
+          <td className="px-3 py-2.5 whitespace-nowrap">
+            {row.enrollmentId ? (
+              <button
+                type="button"
+                onClick={() => onView(row)}
+                className="text-[#165DF5] hover:underline font-semibold cursor-pointer"
+              >
+                {row.enrollmentId}
+              </button>
+            ) : (
+              "—"
+            )}
           </td>
 
           {/* NAME */}
@@ -159,17 +254,31 @@ export default function EnrollInternshipTable({
             {row.mobile || row.phone || "—"}
           </td>
 
-          {/* ENROLLMENT DATE */}
+          {/* ENROLLED / PAYMENT */}
           <td className="px-3 py-2.5 text-slate-500 font-normal whitespace-nowrap">
-            {row.enrollmentDate || "—"}
+            {resolveEnrolledPaymentInfo(row).timestamp}
+          </td>
+
+          {/* AMOUNT PAID */}
+          <td className="px-3 py-2.5 text-slate-700 font-medium whitespace-nowrap">
+            {formatInrAmount(row.amountPaid)}
+          </td>
+
+          {/* COUPON CODE USED */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {row.couponCode ? String(row.couponCode).trim() : "—"}
+          </td>
+
+          {/* DISCOUNT APPLIED */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {formatInrAmount(row.discountAmount)}
           </td>
 
           {/* TIME CYCLE */}
           <td className="px-3 py-2.5 whitespace-nowrap">
             {isClosed ? (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-normal text-[10px]">
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                <span>Close</span>
+              <span className="text-slate-600 font-normal text-[11px]">
+                Closed
               </span>
             ) : (
               <span
@@ -177,22 +286,42 @@ export default function EnrollInternshipTable({
                   row.timeCycle
                 )}`}
               >
-                {row.timeCycle || "0 Days"}
+                {row.timeCycle || "—"}
               </span>
             )}
           </td>
 
-          {/* INTERNSHIP PROFILE */}
-          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap truncate max-w-[200px]">
-            {row.internshipProfile || "Internship Program"}
-          </td>
-
-          {/* ROLE: the profile the student picked when enrolling */}
+          {/* PROFILE NAME */}
           <td
             className="px-3 py-2.5 text-slate-700 font-normal whitespace-nowrap truncate max-w-[220px]"
             title={row.selectedProfile || undefined}
           >
             {row.selectedProfile || "—"}
+          </td>
+
+          {/* QUALIFICATION */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {row.qualification || row.course || "—"}
+          </td>
+
+          {/* JOINING DATE (ONBOARDING DATE) */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {formatDisplayDate(row.startedAt || row.joiningDate)}
+          </td>
+
+          {/* INTERNSHIP START DATE */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {formatDisplayDate(row.internshipStartDate)}
+          </td>
+
+          {/* INTERNSHIP END DATE */}
+          <td className="px-3 py-2.5 text-slate-600 font-normal whitespace-nowrap">
+            {formatDisplayDate(row.internshipEndDate || row.endDate)}
+          </td>
+
+          {/* INTERNSHIP DURATION (DAYS LEFT) */}
+          <td className="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">
+            {getInternshipDurationDisplay(row)}
           </td>
 
           {/* STATUS BADGE */}
@@ -202,7 +331,13 @@ export default function EnrollInternshipTable({
 
           {/* FIXED / STICKY ACTION BUTTON */}
           <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-            <ViewButton onClick={() => onView(row)} label="View" />
+            <button
+              type="button"
+              onClick={() => onView(row)}
+              className="rounded-lg bg-[#EEF4FF] hover:bg-[#DCEAFE] text-[#165DF5] px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+            >
+              View details
+            </button>
           </td>
         </tr>
       );

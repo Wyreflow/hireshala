@@ -13,7 +13,7 @@ const Badge = memo(function Badge({
         {isManaged ? (
           <>
             {/* Managed Golden Shield Check Icon */}
-            <img src={managedIcon} alt="Managed" loading="lazy" className="w-[16px] h-[16px] shrink-0" />
+            <img src={managedIcon} alt="Managed" loading="lazy" className="w-[16px] h-[16px] shrink-0" decoding="async" width="16" height="16" />
             <span className="font-inter font-semibold text-[11px] text-[#6B7280] uppercase tracking-wide">
               Managed by Hireshala
             </span>

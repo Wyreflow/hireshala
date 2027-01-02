@@ -257,7 +257,7 @@ describe('RecruiterAccounts page', () => {
 
     fireEvent.click(screen.getByText('unsupported'));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('"Blacklist" is not supported yet'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Invalid recruiter status selected.'));
     expect(updateAdminRecruiterStatus).not.toHaveBeenCalled();
   });
 
@@ -528,5 +528,18 @@ describe('RecruiterAccounts page', () => {
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Expiry must be after start date'));
       expect(screen.getByTestId('detail-plan-type').textContent).toBe('Default');
     });
+  });
+
+  it('renders the recruiter records returned by the API', async () => {
+    getAdminRecruiters.mockResolvedValue(
+      listResponse([
+        row({ id: 'rec-verified', recruiterName: 'Verified Recruiter', accountStatus: 'under_review' }),
+      ])
+    );
+
+    render(<RecruiterAccounts />);
+
+    expect(await screen.findByText('Verified Recruiter - Pending Verification')).toBeInTheDocument();
+    expect(screen.getByTestId('total').textContent).toBe('1');
   });
 });

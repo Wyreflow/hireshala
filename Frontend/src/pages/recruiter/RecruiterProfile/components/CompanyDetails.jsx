@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Building2, X, Image as ImageIcon } from "lucide-react";
 import { ProfileCard, CardHeader, DetailItem } from "./ProfileSection";
 
-const CompanyDetails = ({ data, onEdit }) => {
+const CompanyDetails = ({ data, loginEmail = "", onEdit }) => {
   const [isLogoModalOpen, setIsLogoModalOpen] = useState(false);
 
   if (!data) return null;
@@ -35,8 +35,7 @@ const CompanyDetails = ({ data, onEdit }) => {
               <img
                 src={logoSrc}
                 alt={data.organizationName || "Company Logo"}
-                className="w-full h-full object-contain"
-              />
+                className="w-full h-full object-contain" loading="lazy" decoding="async" />
             ) : (
               <span className="font-bold text-slate-800 text-lg uppercase">
                 {companyInitial}
@@ -64,8 +63,8 @@ const CompanyDetails = ({ data, onEdit }) => {
           </div>
 
           <DetailItem
-            label="Official Email"
-            value={data.officeEmail || data.officialEmail}
+            label="Official/Login Email"
+            value={loginEmail || data.officeEmail || data.officialEmail}
             fallback="Not provided"
           />
 
@@ -126,17 +125,13 @@ const CompanyDetails = ({ data, onEdit }) => {
             />
           </div>
 
-          <DetailItem
-            label="Registration Number"
-            value={data.registrationNumber}
-            fallback="Not provided"
-          />
-
-          <DetailItem
-            label="CIN Number"
-            value={data.cinNumber}
-            fallback="Not provided"
-          />
+          <div className="sm:col-span-2">
+            <DetailItem
+              label="CIN/REGISTRATION NUMBER"
+              value={data.registrationNumber || data.cinNumber}
+              fallback="Not provided"
+            />
+          </div>
 
           <DetailItem
             label="Year Founded"
@@ -189,8 +184,7 @@ const CompanyDetails = ({ data, onEdit }) => {
                 <img
                   src={logoSrc}
                   alt="Company Logo"
-                  className="max-h-full max-w-full object-contain"
-                />
+                  className="max-h-full max-w-full object-contain" loading="lazy" decoding="async" />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-slate-400">
                   <ImageIcon size={48} strokeWidth={1.5} />

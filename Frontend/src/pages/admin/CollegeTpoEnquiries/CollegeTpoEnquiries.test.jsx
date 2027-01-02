@@ -219,6 +219,6 @@ test("handles missing contact fields, non-array requirements, and default status
 
   expect(await screen.findByText("Minimal College")).toBeInTheDocument();
   expect(screen.getByText("Pending")).toBeInTheDocument();
-  expect(screen.getByText("—")).toBeInTheDocument();
+  expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
 });
 

@@ -9,6 +9,7 @@ import {
   updateAdminPricingModel,
 } from "../../../services/programPricing.service";
 import { announceProgramPricingChange } from "../../../hooks/useProgramPricing";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 
 const PROGRAM_KEYS = {
   internshipProgram: "INTERNSHIP_PROGRAM",
@@ -27,15 +28,54 @@ const withSessions = (plans) =>
     ])
   );
 
+const mapDiscountFields = (pricing) => {
+  const expiryMs = pricing.discountExpiresAt
+    ? new Date(pricing.discountExpiresAt).getTime()
+    : null;
+  const remainingMs =
+    expiryMs && !Number.isNaN(expiryMs) ? expiryMs - Date.now() : null;
+  const isDiscountExpired = Boolean(remainingMs !== null && remainingMs <= 0);
+  const discountDaysLeft =
+    remainingMs !== null && remainingMs > 0
+      ? Math.max(1, Math.ceil(remainingMs / 86_400_000))
+      : null;
+
+  return {
+    discountedAmount: pricing.discountedPrice ?? "",
+    discountDurationDays: pricing.discountDurationDays ?? "",
+    discountExpiresAt: pricing.discountExpiresAt ?? null,
+    isDiscountExpired,
+    discountDaysLeft,
+  };
+};
+
+const applyDiscountPayload = (payload, section) => {
+  const hasDiscount =
+    section.discountedAmount !== "" &&
+    section.discountedAmount !== null &&
+    section.discountedAmount !== undefined;
+  payload.discountedPrice = hasDiscount ? Number(section.discountedAmount) : null;
+  const hasDiscountDuration =
+    hasDiscount &&
+    section.discountDurationDays !== "" &&
+    section.discountDurationDays !== null &&
+    section.discountDurationDays !== undefined;
+  payload.discountDurationDays = hasDiscountDuration
+    ? Number(section.discountDurationDays)
+    : null;
+};
+
 const mapApiPricingToSection = (pricing, sectionId) => {
   if (sectionId === "internshipProgram") {
     return {
       title: pricing.name || "Internship Program",
       programName: pricing.name || "Internship Program",
       programAmount: pricing.price ?? "",
+      ...mapDiscountFields(pricing),
       selectionTimeline: pricing.selectionTimeline ?? "",
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
+      couponCelebrationEnabled: pricing.couponCelebrationEnabled !== false,
       disabledDescription: pricing.disabledDescription ?? "",
     };
   }
@@ -45,6 +85,7 @@ const mapApiPricingToSection = (pricing, sectionId) => {
       title: pricing.name || "Corporate Launchpad",
       programName: pricing.name || "Corporate Launchpad",
       totalAmount: pricing.price ?? "",
+      ...mapDiscountFields(pricing),
       programDuration: pricing.programDuration ?? "",
       registrationCharge: pricing.registrationCharge ?? 0,
       candidateWaitlist: pricing.candidateWaitlist ?? 500,
@@ -52,6 +93,7 @@ const mapApiPricingToSection = (pricing, sectionId) => {
       candidateType: pricing.candidateType ?? "",
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
+      couponCelebrationEnabled: pricing.couponCelebrationEnabled !== false,
       disabledDescription: pricing.disabledDescription ?? "",
     };
   }
@@ -72,9 +114,14 @@ const mapApiPricingToSection = (pricing, sectionId) => {
   }
 
   if (sectionId === "premiumOpportunities") {
+    const rawUnit = String(pricing.reapplyCooldownUnit || "DAYS").toUpperCase();
+    const uiUnit =
+      rawUnit === "MINUTES" ? "Minutes" : rawUnit === "HOURS" ? "Hours" : "Days";
     return {
       title: pricing.name || "Premium Opportunities",
       feePerApplication: pricing.price ?? 199,
+      reapplyCooldownValue: pricing.reapplyCooldownValue ?? 15,
+      reapplyCooldownUnit: uiUnit,
       description: pricing.description ?? "",
       isAvailable: pricing.isActive !== false,
       disabledDescription: pricing.disabledDescription ?? "",
@@ -117,16 +164,20 @@ const buildApiPayload = (sectionId, section) => {
 
   if (sectionId === "internshipProgram") {
     payload.price = Number(section.programAmount);
+    applyDiscountPayload(payload, section);
     payload.selectionTimeline = Number(section.selectionTimeline);
+    payload.couponCelebrationEnabled = section.couponCelebrationEnabled !== false;
   }
 
   if (sectionId === "corporateLaunchpad") {
     payload.price = Number(section.totalAmount);
+    applyDiscountPayload(payload, section);
     payload.programDuration = Number(section.programDuration);
     payload.registrationCharge = Number(section.registrationCharge);
     payload.candidateWaitlist = Number(section.candidateWaitlist);
     payload.deploymentCommitment = Number(section.deploymentCommitment);
     payload.candidateType = (section.candidateType || "").trim();
+    payload.couponCelebrationEnabled = section.couponCelebrationEnabled !== false;
   }
 
   if (sectionId === "careerSupport") {
@@ -143,6 +194,20 @@ const buildApiPayload = (sectionId, section) => {
 
   if (sectionId === "premiumOpportunities") {
     payload.price = Number(section.feePerApplication);
+    const rawCooldown = Number(section.reapplyCooldownValue);
+    payload.reapplyCooldownValue =
+      Number.isFinite(rawCooldown) && rawCooldown >= 0
+        ? Math.floor(rawCooldown)
+        : 15;
+    const rawUnit = String(section.reapplyCooldownUnit || "Days")
+      .trim()
+      .toUpperCase();
+    payload.reapplyCooldownUnit =
+      rawUnit === "MINUTES"
+        ? "MINUTES"
+        : rawUnit === "HOURS"
+          ? "HOURS"
+          : "DAYS";
     payload.description = section.description?.trim() || "";
   }
 
@@ -177,6 +242,8 @@ export default function PricingControls() {
   });
 
   const [activeModalSection, setActiveModalSection] = useState(null);
+  const [pendingPricingAction, setPendingPricingAction] = useState(null);
+  const [isSavingConfirm, setIsSavingConfirm] = useState(false);
   const [pricingIds, setPricingIds] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -203,23 +270,37 @@ export default function PricingControls() {
         const nextPricingData = { ...pricingData };
         const nextPricingIds = {};
 
-        models.forEach((model) => {
-          let sectionId = Object.keys(PROGRAM_KEYS).find(
-            (id) => PROGRAM_KEYS[id] === model.key
-          );
-          if (!sectionId && model.key === "JOB_POSTING") {
-            sectionId = "paidJobPost";
-          }
+        const paidJobPostingModel =
+          models.find((model) => model.key === "JOB_POSTING") ||
+          models.find((model) => model.key === "PAID_JOB_POST");
 
-          if (!sectionId) return;
+        models
+          .filter(
+            (model) =>
+              model.key !== "JOB_POSTING" && model.key !== "PAID_JOB_POST"
+          )
+          .forEach((model) => {
+            const sectionId = Object.keys(PROGRAM_KEYS).find(
+              (id) => PROGRAM_KEYS[id] === model.key
+            );
 
-          nextPricingIds[sectionId] = model._id;
+            if (!sectionId) return;
 
-          nextPricingData[sectionId] = {
-            ...nextPricingData[sectionId],
-            ...mapApiPricingToSection(model, sectionId),
+            nextPricingIds[sectionId] = model._id;
+
+            nextPricingData[sectionId] = {
+              ...nextPricingData[sectionId],
+              ...mapApiPricingToSection(model, sectionId),
+            };
+          });
+
+        if (paidJobPostingModel) {
+          nextPricingIds.paidJobPost = paidJobPostingModel._id;
+          nextPricingData.paidJobPost = {
+            ...nextPricingData.paidJobPost,
+            ...mapApiPricingToSection(paidJobPostingModel, "paidJobPost"),
           };
-        });
+        }
 
         setPricingData(nextPricingData);
         setPricingIds(nextPricingIds);
@@ -241,7 +322,7 @@ export default function PricingControls() {
   }, []);
 
   const handleEdit = useCallback((sectionData) => {
-    setActiveModalSection(sectionData);
+    setPendingPricingAction({ type: "edit", section: sectionData });
   }, []);
 
   const handleCloseModal = useCallback(() => {
@@ -257,12 +338,20 @@ export default function PricingControls() {
         if (PROGRAM_KEYS[sectionId] && pricingId) {
           const payload = buildApiPayload(sectionId, updatedSection);
 
-          await updateAdminPricingModel(pricingId, payload);
+          const savedModel = await updateAdminPricingModel(pricingId, payload);
           announceProgramPricingChange();
+
+          const nextSection =
+            savedModel && savedModel.key
+              ? {
+                  ...updatedSection,
+                  ...mapApiPricingToSection(savedModel, sectionId),
+                }
+              : updatedSection;
 
           setPricingData((prev) => ({
             ...prev,
-            [sectionId]: updatedSection,
+            [sectionId]: nextSection,
           }));
 
           toast.success(`${updatedSection.title} settings updated`);
@@ -291,7 +380,7 @@ export default function PricingControls() {
     [pricingIds]
   );
 
-  const handleQuickToggle = useCallback(
+  const executeQuickToggle = useCallback(
     async (sectionId) => {
       const target = pricingData[sectionId];
       if (!target) return;
@@ -336,6 +425,30 @@ export default function PricingControls() {
     },
     [pricingData, pricingIds]
   );
+
+  const handleQuickToggle = useCallback(
+    (sectionId) => {
+      const target = pricingData[sectionId];
+      if (!target) return;
+      setPendingPricingAction({ type: "toggle", section: target });
+    },
+    [pricingData]
+  );
+
+  const handleConfirmPricingAction = useCallback(async () => {
+    if (!pendingPricingAction) return;
+    setIsSavingConfirm(true);
+    try {
+      if (pendingPricingAction.type === "edit") {
+        setActiveModalSection(pendingPricingAction.section);
+      } else if (pendingPricingAction.type === "toggle") {
+        await executeQuickToggle(pendingPricingAction.section.id);
+      }
+    } finally {
+      setIsSavingConfirm(false);
+      setPendingPricingAction(null);
+    }
+  }, [pendingPricingAction, executeQuickToggle]);
 
   const recruiterCards = useMemo(
     () =>
@@ -421,6 +534,40 @@ export default function PricingControls() {
           onSave={handleSaveSection}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingPricingAction)}
+        onClose={() => setPendingPricingAction(null)}
+        onConfirm={handleConfirmPricingAction}
+        isLoading={isSavingConfirm}
+        variant={
+          pendingPricingAction?.type === "toggle" &&
+          pendingPricingAction?.section?.isAvailable
+            ? "warning"
+            : "primary"
+        }
+        title={
+          pendingPricingAction?.type === "toggle"
+            ? pendingPricingAction?.section?.isAvailable
+              ? `Disable ${pendingPricingAction?.section?.title || "Service"}`
+              : `Enable ${pendingPricingAction?.section?.title || "Service"}`
+            : `Edit ${pendingPricingAction?.section?.title || "Pricing"}`
+        }
+        message={
+          pendingPricingAction?.type === "toggle"
+            ? `Are you sure you want to mark ${pendingPricingAction?.section?.title} as ${
+                pendingPricingAction?.section?.isAvailable ? "Disabled" : "Active"
+              }?`
+            : `Are you sure you want to edit ${pendingPricingAction?.section?.title || "these"} settings?`
+        }
+        confirmLabel={
+          pendingPricingAction?.type === "toggle"
+            ? pendingPricingAction?.section?.isAvailable
+              ? "Disable"
+              : "Enable"
+            : "Yes, Edit"
+        }
+      />
     </div>
   );
 }

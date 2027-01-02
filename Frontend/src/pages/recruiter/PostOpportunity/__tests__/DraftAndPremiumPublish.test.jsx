@@ -33,24 +33,33 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
-vi.mock("react-hot-toast", () => {
-  const toastFn = (...args) => h.toastInfo(...args);
-  toastFn.success = (...args) => h.toastSuccess(...args);
-  toastFn.error = (...args) => h.toastError(...args);
-  return { default: toastFn };
+vi.mock("react-hot-toast", async () => {
+  const { createReactHotToastMock } = await import(
+    "../../../../test-utils/reactHotToastMock"
+  );
+  return createReactHotToastMock({
+    toastInfo: h.toastInfo,
+    toastSuccess: h.toastSuccess,
+    toastError: h.toastError,
+  });
 });
 
-vi.mock("../../Navbar/RecuriterNavbar", () => ({ default: () => <div /> }));
+vi.mock("../../Navbar/RecruiterNavbar", () => ({ default: () => <div /> }));
 vi.mock("../components/RichTextArea", () => ({
-  default: ({ label, value, onChange }) => (
-    <label>
-      <span>{label}</span>
-      <textarea
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </label>
+  default: ({ label, value, onChange, required, error }) => (
+    <div>
+      <label>
+        <span>{label}</span>
+        <textarea
+          aria-label={label}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+      {error && <span role="alert">{error}</span>}
+    </div>
   ),
 }));
 vi.mock("../components/CustomSelect", () => ({
@@ -67,19 +76,19 @@ vi.mock("../components/CustomSelect", () => ({
   ),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../services/recruiter/recruiter-job", () => ({
   createJob: (...args) => h.createJob(...args),
   updateJob: (...args) => h.updateJob(...args),
   getRecruiterPostedJobById: (...args) => h.getRecruiterPostedJobById(...args),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-internship", () => ({
+vi.mock("../../../../services/recruiter/recruiter-internship", () => ({
   createInternship: (...args) => h.createInternship(...args),
   updateInternship: (...args) => h.updateInternship(...args),
   getRecruiterPostedInternshipById: (...args) => h.getRecruiterPostedInternshipById(...args),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-payment", () => ({
+vi.mock("../../../../services/recruiter/recruiter-payment", () => ({
   createRecruiterPaymentOrder: (...args) => h.createRecruiterPaymentOrder(...args),
   verifyRecruiterPayment: (...args) => h.verifyRecruiterPayment(...args),
 }));
@@ -132,6 +141,58 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     };
   });
 
+  it("shows required errors for empty job description fields when publishing is attempted", async () => {
+    render(
+      <MemoryRouter>
+        <PostJob />
+      </MemoryRouter>
+    );
+
+    await screen.findByLabelText("About the Role & Roles and Responsibilities");
+    fireEvent.click(screen.getByRole("button", { name: /Publish Job/i }));
+
+    expect(
+      await screen.findByText("About the Role & Roles and Responsibilities is required.")
+    ).toBeInTheDocument();
+    expect(h.createJob).not.toHaveBeenCalled();
+
+    fireEvent.change(
+      screen.getByLabelText("About the Role & Roles and Responsibilities"),
+      {
+        target: { value: "<p>Build product features</p>" },
+      }
+    );
+    expect(
+      screen.queryByText("About the Role & Roles and Responsibilities is required.")
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows required errors for empty internship description fields when publishing is attempted", async () => {
+    render(
+      <MemoryRouter>
+        <PostInternship />
+      </MemoryRouter>
+    );
+
+    await screen.findByLabelText("About the Internship & Roles and Responsibilities");
+    fireEvent.click(screen.getByRole("button", { name: /Publish Internship/i }));
+
+    expect(
+      await screen.findByText("About the Internship & Roles and Responsibilities is required.")
+    ).toBeInTheDocument();
+    expect(h.createInternship).not.toHaveBeenCalled();
+
+    fireEvent.change(
+      screen.getByLabelText("About the Internship & Roles and Responsibilities"),
+      {
+        target: { value: "<p>Learn product development</p>" },
+      }
+    );
+    expect(
+      screen.queryByText("About the Internship & Roles and Responsibilities is required.")
+    ).not.toBeInTheDocument();
+  });
+
   it("saves a Job draft with all 7 required fields without initiating payment, and restores + updates on Edit", async () => {
     h.createJob.mockResolvedValue({
       success: true,
@@ -147,19 +208,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
       target: { value: "Senior React Developer" },
     });
-    fireEvent.change(screen.getByLabelText("About the Role"), {
-      target: { value: "<p>Lead frontend architecture</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles and Responsibility"), {
-      target: { value: "<ul><li>Build React apps</li></ul>" },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "TypeScript" },
-    });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "3+ years React experience" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Role & Roles and Responsibilities"),
+      { target: { value: "<p>Lead frontend architecture</p>" } }
+    );
     fireEvent.click(screen.getByLabelText("Health Insurance"));
     fireEvent.change(screen.getByLabelText("Additional Employee Benefits"), {
       target: { value: "Home office setup stipend" },
@@ -174,9 +226,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     const savedPayload = h.createJob.mock.calls[0][0];
     expect(savedPayload.status).toBe("DRAFT");
     expect(savedPayload.aboutTheRole).toBe("<p>Lead frontend architecture</p>");
-    expect(savedPayload.roleResponsibilities).toEqual(["<ul><li>Build React apps</li></ul>"]);
-    expect(savedPayload.skills).toEqual(["TypeScript"]);
-    expect(savedPayload.eligibility).toEqual(["3+ years React experience"]);
+    expect(savedPayload.roleResponsibilities).toEqual([]);
+    expect(savedPayload.skills).toEqual([]);
+    expect(savedPayload.eligibility).toEqual([]);
     expect(savedPayload.employeeBenefits).toEqual(["healthInsurance"]);
     expect(savedPayload.additionalEmployeeBenefits).toBe("Home office setup stipend");
     expect(savedPayload.additionalInfo).toBe("Remote first team");
@@ -215,15 +267,17 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByLabelText("About the Role").value).toBe("<p>Lead frontend architecture</p>");
+      expect(
+        screen.getByLabelText("About the Role & Roles and Responsibilities").value
+      ).toBe("<p>Lead frontend architecture</p>");
     });
-    expect(screen.getByLabelText("Experience Level")).toHaveAttribute("maxLength", "100");
-    expect(screen.getByLabelText("Experience Level")).toHaveValue(
+    expect(screen.getByLabelText(/Experience Level/)).toHaveAttribute("maxLength", "100");
+    expect(screen.getByLabelText(/Experience Level/)).toHaveValue(
       "Senior-level experience across product teams and complex technical projects"
     );
-    expect(screen.getByLabelText("Roles and Responsibility").value).toBe("<ul><li>Build React apps</li></ul>");
-    expect(screen.getByText("TypeScript")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("3+ years React experience");
+    expect(screen.getByLabelText("Preferred Qualifications & Required Skills")).toHaveValue(
+      "<ul><li>TypeScript</li></ul>"
+    );
     expect(screen.getByLabelText("Health Insurance").checked).toBe(true);
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe("Home office setup stipend");
     expect(screen.getByLabelText("Additional Information").value).toBe("Remote first team");
@@ -232,7 +286,7 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText("Additional Information"), {
       target: { value: "Updated interview guidance" },
     });
-    fireEvent.change(screen.getByLabelText("Experience Level"), {
+    fireEvent.change(screen.getByLabelText(/Experience Level/), {
       target: { value: "Advanced experience across multiple products and large cross-functional engineering teams" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
@@ -243,6 +297,12 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     expect(h.updateJob.mock.calls[0][1].experience).toBe(
       "Advanced experience across multiple products and large cross-functional engineering teams"
     );
+    expect(h.updateJob.mock.calls[0][1].roleResponsibilities).toEqual([
+      "<ul><li>Build React apps</li></ul>",
+    ]);
+    expect(h.updateJob.mock.calls[0][1].eligibility).toEqual([
+      "3+ years React experience",
+    ]);
     expect(h.updateJob.mock.calls[0][1].status).toBe("DRAFT");
   });
 
@@ -261,19 +321,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
       target: { value: "Product Design Intern" },
     });
-    fireEvent.change(screen.getByLabelText("About the Internship"), {
-      target: { value: "<p>Design user flows</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles & Responsibilities"), {
-      target: { value: "<ul><li>Create Figma prototypes</li></ul>" },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "Figma" },
-    });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "Design students" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Internship & Roles and Responsibilities"),
+      { target: { value: "<p>Design user flows</p>" } }
+    );
     fireEvent.click(screen.getByLabelText("Mentorship"));
     fireEvent.change(screen.getByLabelText("Additional Employee Benefits"), {
       target: { value: "Design software license" },
@@ -288,9 +339,9 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     const savedPayload = h.createInternship.mock.calls[0][0];
     expect(savedPayload.status).toBe("DRAFT");
     expect(savedPayload.aboutRole).toBe("<p>Design user flows</p>");
-    expect(savedPayload.rolesAndResponsibilities).toBe("<ul><li>Create Figma prototypes</li></ul>");
-    expect(savedPayload.skills).toEqual(["Figma"]);
-    expect(savedPayload.eligibility).toBe("Design students");
+    expect(savedPayload.rolesAndResponsibilities).toBe("");
+    expect(savedPayload.skills).toEqual([]);
+    expect(savedPayload.eligibility).toBe("");
     expect(savedPayload.perks).toEqual(["Mentorship"]);
     expect(savedPayload.additionalPerks).toBe("Design software license");
     expect(savedPayload.additionalInfo).toBe("Portfolio link required");
@@ -328,17 +379,17 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByLabelText("About the Internship").value).toBe("<p>Design user flows</p>");
+      expect(
+        screen.getByLabelText("About the Internship & Roles and Responsibilities").value
+      ).toBe("<p>Design user flows</p>");
     });
     expect(screen.getByLabelText(/Specify Duration/)).toHaveAttribute("maxLength", "100");
     expect(screen.getByLabelText(/Specify Duration/)).toHaveValue(
       "A customized duration covering an extended academic year and seasonal project schedule"
     );
-    expect(screen.getByLabelText("Roles & Responsibilities").value).toBe(
-      "<ul><li>Create Figma prototypes</li></ul>"
+    expect(screen.getByLabelText("Preferred Qualifications & Required Skills")).toHaveValue(
+      "<ul><li>Figma</li></ul>"
     );
-    expect(screen.getAllByText("Figma").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByLabelText(/Who Can Apply/i).value).toBe("Design students");
     expect(screen.getByLabelText("Mentorship").checked).toBe(true);
     expect(screen.getByLabelText("Additional Employee Benefits").value).toBe(
       "Design software license"
@@ -365,6 +416,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     expect(h.updateInternship.mock.calls[0][1].internshipDuration).toBe(
       "Custom duration spanning a full academic year and multiple seasonal project rotations"
     );
+    expect(h.updateInternship.mock.calls[0][1].rolesAndResponsibilities).toBe(
+      "<ul><li>Create Figma prototypes</li></ul>"
+    );
+    expect(h.updateInternship.mock.calls[0][1].eligibility).toBe("Design students");
     expect(h.updateInternship.mock.calls[0][1].status).toBe("DRAFT");
   });
 
@@ -420,22 +475,16 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Number of Openings/i), {
       target: { value: "2" },
     });
+    fireEvent.change(screen.getByLabelText(/Experience Level/i), {
+      target: { value: "1-2 Years" },
+    });
     fireEvent.change(screen.getByLabelText(/Minimum CTC/i), {
       target: { value: "800000" },
     });
-    fireEvent.change(screen.getByLabelText("About the Role"), {
-      target: { value: "<p>Core backend APIs</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles and Responsibility"), {
-      target: { value: "<p>Scale services</p>" },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "Node.js" },
-    });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "B.Tech CS" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Role & Roles and Responsibilities"),
+      { target: { value: "<p>Core backend APIs, Scale services, Node.js</p>" } }
+    );
     fireEvent.click(screen.getByLabelText(/I confirm that the information is accurate/i));
 
     fireEvent.click(screen.getByRole("button", { name: /Publish Job/i }));
@@ -570,19 +619,10 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.change(screen.getByLabelText(/Minimum Stipend/i), {
       target: { value: "15000" },
     });
-    fireEvent.change(screen.getByLabelText("About the Internship"), {
-      target: { value: "<p>Build React features</p>" },
-    });
-    fireEvent.change(screen.getByLabelText("Roles & Responsibilities"), {
-      target: { value: "<p>Ship UI components</p>" },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/Type a skill/i), {
-      target: { value: "React" },
-    });
-    fireEvent.keyDown(screen.getByPlaceholderText(/Type a skill/i), { key: "Enter" });
-    fireEvent.change(screen.getByLabelText(/Who Can Apply/i), {
-      target: { value: "B.Tech students" },
-    });
+    fireEvent.change(
+      screen.getByLabelText("About the Internship & Roles and Responsibilities"),
+      { target: { value: "<p>Build React features, Ship UI components, React</p>" } }
+    );
     fireEvent.click(screen.getByLabelText(/I confirm that the information is accurate/i));
 
     fireEvent.click(screen.getByRole("button", { name: /Publish Internship/i }));
@@ -683,5 +723,160 @@ describe("Draft Persistence and Premium Publishing Flows", () => {
     fireEvent.click(screen.getByRole("button", { name: /Delete/i }));
     fireEvent.click(screen.getByRole("button", { name: /Yes, Delete/i }));
     expect(onDeleteJob).toHaveBeenCalledWith("65f000000000000000000088", true);
+  });
+
+  it.each([
+    ["PostJob", PostJob, /Profile \/ Role/i, /Backend Engineer/i, () => h.createJob],
+    ["PostInternship", PostInternship, /Profile \/ Role/i, /Product Intern/i, () => h.createInternship],
+  ])("%s caps openings input and blocks saving above 100000", async (_name, Component, titleRegex, sampleTitle, getCreateMock) => {
+    render(
+      <MemoryRouter>
+        <Component />
+      </MemoryRouter>
+    );
+
+    const openingsInput = screen.getByLabelText(/Number of Openings/i);
+    fireEvent.change(screen.getByLabelText(titleRegex), {
+      target: { value: sampleTitle.source },
+    });
+    fireEvent.change(openingsInput, { target: { value: "1111111111111111" } });
+    expect(openingsInput).toHaveValue("111111");
+    expect(screen.getByRole("alert")).toHaveTextContent("Number of Openings cannot exceed 100,000.");
+
+    fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("Number of Openings cannot exceed 100,000.")
+    );
+    expect(getCreateMock()).not.toHaveBeenCalled();
+  });
+
+  it("allows selecting 2 or 3 work modes in PostJob and saves workMode and workModes", async () => {
+    h.createJob.mockResolvedValue({
+      success: true,
+      data: { data: { jobId: "HSPJ91", jobObjectId: "65f000000000000000000091", status: "DRAFT" } },
+    });
+
+    render(
+      <MemoryRouter>
+        <PostJob />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
+      target: { value: "Full Stack Engineer" },
+    });
+
+    const remoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    const onsiteCb = screen.getByRole("checkbox", { name: "On-site" });
+    const hybridCb = screen.getByRole("checkbox", { name: "Hybrid" });
+
+    expect(onsiteCb).toBeChecked();
+    expect(remoteCb).not.toBeChecked();
+
+    fireEvent.click(remoteCb);
+    fireEvent.click(hybridCb);
+
+    expect(remoteCb).toBeChecked();
+    expect(onsiteCb).toBeChecked();
+    expect(hybridCb).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
+
+    await waitFor(() => expect(h.createJob).toHaveBeenCalledTimes(1));
+    expect(h.createJob.mock.calls[0][0].workModes).toEqual([
+      "REMOTE",
+      "WORK_FROM_OFFICE",
+      "HYBRID",
+    ]);
+    expect(h.createJob.mock.calls[0][0].workMode).toBe(
+      "REMOTE, WORK_FROM_OFFICE, HYBRID",
+    );
+  });
+
+  it("allows selecting multiple work modes in PostInternship and does not pop up stipend toast while typing", async () => {
+    h.createInternship.mockResolvedValue({
+      success: true,
+      data: { data: { _id: "65f000000000000000000092", status: "DRAFT" } },
+    });
+
+    render(
+      <MemoryRouter>
+        <PostInternship />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/Profile \/ Role/i), {
+      target: { value: "Product Intern" },
+    });
+
+    fireEvent.change(screen.getByLabelText(/Minimum Stipend/i), {
+      target: { value: "10000" },
+    });
+    fireEvent.change(screen.getByLabelText(/Maximum Stipend/i), {
+      target: { value: "2" },
+    });
+    expect(h.toastError).not.toHaveBeenCalled();
+
+    const remoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    const hybridCb = screen.getByRole("checkbox", { name: "Hybrid" });
+    expect(remoteCb).toBeChecked();
+    fireEvent.click(hybridCb);
+    expect(hybridCb).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /Save as Draft/i }));
+
+    await waitFor(() => expect(h.createInternship).toHaveBeenCalledTimes(1));
+    expect(h.createInternship.mock.calls[0][0].workModes).toEqual(["REMOTE", "HYBRID"]);
+    expect(h.createInternship.mock.calls[0][0].workMode).toBe("REMOTE, HYBRID");
+  });
+
+  it("keeps at least one work mode selected in PostJob and PostInternship when trying to uncheck the last mode", () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <PostJob />
+      </MemoryRouter>
+    );
+
+    const onsiteCb = screen.getByRole("checkbox", { name: "On-site" });
+    const remoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    expect(onsiteCb).toBeChecked();
+
+    // Attempting to uncheck the only selected mode keeps it selected and shows notice
+    fireEvent.click(onsiteCb);
+    expect(onsiteCb).toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent("At least one work mode must be selected.");
+
+    // Selecting another mode clears the notice and allows unchecking the first mode
+    fireEvent.click(remoteCb);
+    expect(remoteCb).toBeChecked();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    fireEvent.click(onsiteCb);
+    expect(onsiteCb).not.toBeChecked();
+    expect(remoteCb).toBeChecked();
+
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <PostInternship />
+      </MemoryRouter>
+    );
+
+    const internRemoteCb = screen.getByRole("checkbox", { name: "Remote" });
+    const internHybridCb = screen.getByRole("checkbox", { name: "Hybrid" });
+    expect(internRemoteCb).toBeChecked();
+
+    fireEvent.click(internRemoteCb);
+    expect(internRemoteCb).toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent("At least one work mode must be selected.");
+
+    fireEvent.click(internHybridCb);
+    expect(internHybridCb).toBeChecked();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    fireEvent.click(internRemoteCb);
+    expect(internRemoteCb).not.toBeChecked();
+    expect(internHybridCb).toBeChecked();
   });
 });

@@ -1,7 +1,8 @@
 import { Check, IndianRupee } from "lucide-react";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
 export default function AssuranceBanner({ programData }) {
-  const selectionTimeline = programData?.selectionTimeline || 30;
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
 
   return (
     <div className="relative rounded-[24px] sm:rounded-3xl bg-[#00143D] sm:bg-[#001744] bg-[radial-gradient(circle_at_90%_10%,#3B82F6_0%,#1D4ED8_28%,#001F5C_62%,#000E2E_100%)] p-6 sm:p-8 lg:p-10 text-white shadow-[0_16px_45px_rgba(0,14,46,0.3)] overflow-hidden">

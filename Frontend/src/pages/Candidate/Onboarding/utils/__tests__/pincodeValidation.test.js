@@ -158,4 +158,37 @@ describe("pincodeValidation", () => {
     });
     expect(mapBackendFieldErrors(null)).toEqual({});
   });
+
+  it("accepts valid 6-digit PIN 462021 for Madhya Pradesh / BHOPAL when lookup is unverified and rejects invalid formats/states", async () => {
+    expect(INDIAN_PIN_REGEX.test("462021")).toBe(true);
+    expect(INDIAN_PIN_REGEX.test("062021")).toBe(false);
+    expect(INDIAN_PIN_REGEX.test("46202")).toBe(false);
+
+    const lookup462021 = await lookupIndianPincode(
+      "462021",
+      vi.fn().mockResolvedValueOnce({
+        success: true,
+        data: { data: { valid: null, state: null, districts: [], cities: [] } },
+      })
+    );
+    expect(lookup462021.status).toBe("unavailable");
+
+    expect(
+      validateAddressPincodeMatch({
+        state: "Madhya Pradesh",
+        city: "BHOPAL",
+        pin: "462021",
+        lookupResult: lookup462021,
+      })
+    ).toBe("");
+
+    expect(
+      validateAddressPincodeMatch({
+        state: "Maharashtra",
+        city: "Mumbai",
+        pin: "462021",
+        lookupResult: lookup462021,
+      })
+    ).toBe("Pin Code does not match the selected State");
+  });
 });

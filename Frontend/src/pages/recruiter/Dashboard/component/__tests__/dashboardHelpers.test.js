@@ -21,6 +21,14 @@ describe("dashboardHelpers", () => {
       expect(parseLocationString({ city: "Agra", state: "UP" })).toBe("Agra, UP");
     });
 
+    it("shows only the city when state is missing", () => {
+      expect(parseLocationString({ city: "Agra" })).toBe("Agra");
+    });
+
+    it("does not repeat state when it matches the city", () => {
+      expect(parseLocationString({ city: "Agartala", state: " agartala " })).toBe("Agartala");
+    });
+
     it("falls back to country, then name, then Remote", () => {
       expect(parseLocationString({ country: "India" })).toBe("India");
       expect(parseLocationString({ name: "HQ" })).toBe("HQ");

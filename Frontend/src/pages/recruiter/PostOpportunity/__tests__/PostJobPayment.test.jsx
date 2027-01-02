@@ -13,11 +13,11 @@ const [createJobMock, updateJobMock, createOrderMock, verifyPaymentMock] = vi.ho
   vi.fn(),
 ]);
 
-vi.mock("../../Navbar/RecuriterNavbar", () => ({ default: () => <nav aria-label="Recruiter Navbar" /> }));
+vi.mock("../../Navbar/RecruiterNavbar", () => ({ default: () => <nav aria-label="Recruiter Navbar" /> }));
 vi.mock("../../../../hooks/usePostingQuota", () => ({
   default: () => ({ total: 5, used: 1, remaining: 4, paidPrice: "₹2,999", isQuotaDisabled: false, appsPerPost: "Unlimited" }),
 }));
-vi.mock("../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../services/recruiter/recruiter-job", () => ({
   createJob: createJobMock,
   updateJob: updateJobMock,
 }));
@@ -26,7 +26,7 @@ vi.mock("../components/RichTextArea", () => ({
     <textarea aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
-vi.mock("../../../../services/recuriter/recruiter-payment", () => ({
+vi.mock("../../../../services/recruiter/recruiter-payment", () => ({
   createRecruiterPaymentOrder: createOrderMock,
   verifyRecruiterPayment: verifyPaymentMock,
 }));
@@ -68,22 +68,21 @@ describe("PostJob Starter Plan checkout", () => {
     const [firstCity] = await screen.findAllByRole("option", { name: /Bengaluru/i });
     fireEvent.click(firstCity);
 
+    const aboutRoleEl = await screen.findByLabelText("About the Role & Roles and Responsibilities");
     const textInputs = [
       [screen.getByPlaceholderText("e.g. Software Developer"), "Frontend Engineer"],
       [screen.getByPlaceholderText("e.g. 5"), "2"],
+      [screen.getByPlaceholderText("e.g. 1-2 Years, Fresher, 3+ Years"), "1-2 Years"],
       [screen.getByPlaceholderText("e.g. 400000"), "600000"],
-      [screen.getByLabelText("About the Role"), "Build web apps"],
-      [screen.getByLabelText("Roles and Responsibility"), "Develop React UI"],
-      [
-        screen.getByPlaceholderText("Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."),
-        "B.Tech in CS",
-      ],
+      [aboutRoleEl, "Build web apps"],
     ];
     for (const [el, value] of textInputs) {
       fireEvent.change(el, { target: { value } });
     }
 
-    fireEvent.click(screen.getByRole("button", { name: /\+?\s*HTML/i }));
+    fireEvent.change(screen.getByLabelText("Preferred Qualifications & Required Skills"), {
+      target: { value: "<p>HTML</p>" },
+    });
     fireEvent.click(screen.getByRole("checkbox", { name: /I confirm that the information is accurate/i }));
   };
 

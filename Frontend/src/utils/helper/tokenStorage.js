@@ -510,6 +510,41 @@ const tokenStorage = {
       fallback: "HSR-001",
       errorMessage: "Failed to get recruiter uniqueId:",
     }),
+
+  // Get authenticated recruiter login / corporate email
+  getRecruiterLoginEmail: () => {
+    try {
+      const verifiedEmail =
+        memoryVerifiedUser?.email ||
+        memoryVerifiedUser?.corporateEmail ||
+        memoryVerifiedUser?.companyEmail;
+      if (verifiedEmail) return String(verifiedEmail).trim();
+
+      const signupInfo = localStorage.getItem("recruiter-signup-info");
+      if (signupInfo) {
+        const parsed = JSON.parse(signupInfo);
+        if (parsed.email) return String(parsed.email).trim();
+      }
+
+      const user = localStorage.getItem("user");
+      if (user) {
+        const parsedUser = JSON.parse(user);
+        const userEmail =
+          parsedUser.email || parsedUser.corporateEmail || parsedUser.companyEmail;
+        if (userEmail) return String(userEmail).trim();
+      }
+
+      const token = tokenStorage.getToken();
+      if (token) {
+        const { payload } = tokenStorage.getPayload(token);
+        if (payload?.email) return String(payload.email).trim();
+      }
+      return "";
+    } catch (err) {
+      console.error("Failed to get recruiter login email:", err);
+      return "";
+    }
+  },
 };
 
 export { tokenStorage };

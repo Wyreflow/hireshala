@@ -37,6 +37,34 @@ const formatDateOnly = (value) => {
 
 const padDateUnit = (value) => String(value).padStart(2, "0");
 
+export function getLocalToday() {
+  const dt = new Date();
+  dt.setHours(0, 0, 0, 0);
+  return dt;
+}
+
+export function parseLocalDateOnly(value) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setHours(0, 0, 0, 0);
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getFullYear() !== y ||
+    dt.getMonth() !== m - 1 ||
+    dt.getDate() !== d
+  ) {
+    return null;
+  }
+  return dt;
+}
+
+export function isDateOnlyBeforeToday(dateOnly) {
+  const picked = parseLocalDateOnly(dateOnly);
+  if (!picked) return false;
+  return picked.getTime() < getLocalToday().getTime();
+}
+
 /**
  * Parse and convert an expiry date using browser local end-of-day semantics:
  * a selected YYYY-MM-DD date is valid through 23:59:59.999 local time.
@@ -51,20 +79,20 @@ export function convertExpiryDate(value) {
   }
 
   let dt;
-  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
-  if (dateOnlyMatch) {
-    const y = Number(dateOnlyMatch[1]);
-    const m = Number(dateOnlyMatch[2]);
-    const d = Number(dateOnlyMatch[3]);
-    dt = new Date(y, m - 1, d, 23, 59, 59, 999);
-    if (
-      Number.isNaN(dt.getTime()) ||
-      dt.getFullYear() !== y ||
-      dt.getMonth() !== m - 1 ||
-      dt.getDate() !== d
-    ) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const parsed = parseLocalDateOnly(str);
+    if (!parsed) {
       return { iso: null, dateOnly: "", isExpired: false, valid: false };
     }
+    dt = new Date(
+      parsed.getFullYear(),
+      parsed.getMonth(),
+      parsed.getDate(),
+      23,
+      59,
+      59,
+      999
+    );
   } else {
     dt = new Date(str);
     if (Number.isNaN(dt.getTime())) {
@@ -257,6 +285,13 @@ export function adaptSubAdminToApi(formData = {}, mode = "create") {
   const expiry = convertExpiryDate(formData.expiryDate);
   if (!expiry.valid) {
     throw new Error("Invalid expiry date.");
+  }
+  if (
+    mode === "create" &&
+    expiry.dateOnly &&
+    isDateOnlyBeforeToday(expiry.dateOnly)
+  ) {
+    throw new Error("Expiry date cannot be earlier than the current date.");
   }
 
   const permissions = uiPermissionsToApi(

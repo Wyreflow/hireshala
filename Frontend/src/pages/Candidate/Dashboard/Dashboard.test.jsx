@@ -14,10 +14,6 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-vi.mock("../../../hooks/useTokenValidation", () => ({
-  useTokenValidation: vi.fn(),
-}));
-
 vi.mock("./component/ProfileCompletionCard", () => ({
   default: ({ percentage }) => (
     <div data-testid="profile-card">Profile {percentage}</div>
@@ -71,8 +67,6 @@ const renderDashboard = () =>
       <StudentPostLoginDashboard />
     </MemoryRouter>
   );
-
-const ONE_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
 describe("StudentPostLoginDashboard", () => {
   beforeEach(() => {
@@ -215,15 +209,15 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     await waitFor(() => expect(servicesMock.getCandidateDashboard).toHaveBeenCalled());
   });
 
-  it("limits desktop cards to 3 when sidebar is open (mobile shows up to 4)", async () => {
+  it("shows up to 4 desktop cards when sidebar is open (and 4 on mobile)", async () => {
     mockOutletContext.mockReturnValue({ isSidebarOpen: true });
     internshipsState.allInternships = Array.from({ length: 6 }, (_, i) => ({
       id: i,
       title: `Intern ${i}`,
     }));
     renderDashboard();
-    // 4 mobile + 3 desktop
-    expect(screen.getAllByTestId("card-internship")).toHaveLength(7);
+    // 4 mobile + 4 desktop
+    expect(screen.getAllByTestId("card-internship")).toHaveLength(8);
     await waitFor(() => expect(servicesMock.getCandidateDashboard).toHaveBeenCalled());
   });
 
@@ -239,14 +233,14 @@ expect(uniqueText("card-job")).toEqual(["Job A"]);
     await waitFor(() => expect(servicesMock.getCandidateDashboard).toHaveBeenCalled());
   });
 
-  it("defaults sidebar to open when outlet context is missing", async () => {
+  it("defaults sidebar to open when outlet context is missing and still shows 4 desktop cards", async () => {
     mockOutletContext.mockReturnValue(undefined);
     internshipsState.allInternships = Array.from({ length: 5 }, (_, i) => ({
       id: i,
       title: `Intern ${i}`,
     }));
     renderDashboard();
-    expect(screen.getAllByTestId("card-internship")).toHaveLength(7);
+    expect(screen.getAllByTestId("card-internship")).toHaveLength(8);
     await waitFor(() => expect(servicesMock.getCandidateDashboard).toHaveBeenCalled());
   });
 

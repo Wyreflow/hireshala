@@ -1,13 +1,20 @@
 
 import FeatureColumn from "./FeatureColumn";
+import {
+  DiscountPercentBadge,
+  OfferCountdownBadge,
+} from "../../../../components/InternshipDiscountBadges";
 
 const PricingBanner = ({
   sectionTitle = "UNLOCK YOUR FUTURE",
   priceLabel = "PREMIUM ACCESS",
   priceValue = "₹10,000",
+  originalPriceValue = null,
+  discountBadge = null,
+  offerLabel = null,
   features = [
     "Select the domains as per your interest",
-    "100% refund if not placed within 30 days",
+    "100% refund if not placed within 100 days",
     "Industry relevant work",
     "Verified Partnered companies"
   ],
@@ -32,9 +39,18 @@ const PricingBanner = ({
             <span className="font-hanken font-bold text-[13px] sm:text-[14px] uppercase tracking-[0.1em] text-[#FFFFFF99] mb-1">
               {priceLabel}
             </span>
-            <div className="font-hanken font-extrabold text-[44px] sm:text-[52px] lg:text-[58px] text-white tracking-tight whitespace-nowrap">
-              {priceValue}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="font-hanken font-extrabold text-[44px] sm:text-[52px] lg:text-[58px] text-white tracking-tight whitespace-nowrap">
+                {priceValue}
+              </div>
+              {originalPriceValue && (
+                <div className="font-hanken font-semibold text-xl sm:text-2xl text-white/50 line-through whitespace-nowrap">
+                  {originalPriceValue}
+                </div>
+              )}
+              <DiscountPercentBadge label={discountBadge} dark />
             </div>
+            <OfferCountdownBadge label={offerLabel} dark />
           </div>
 
           {/* Checklist Grid Section (Center) - Split into 2 flex columns with balanced space from price section */}

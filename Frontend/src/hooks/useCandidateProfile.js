@@ -67,22 +67,24 @@ export function useCandidateProfile({
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!enabled) {
-      setProfile(EMPTY_PROFILE);
-      setIsLoading(false);
-      setError(null);
-      return undefined;
-    }
-
     let isMounted = true;
-    setProfile(EMPTY_PROFILE);
-    setIsLoading(true);
-    setError(null);
 
     Promise.resolve()
-      .then(() => fetchProfile())
+      .then(() => {
+        if (!isMounted) return null;
+        if (!enabled) {
+          setProfile(EMPTY_PROFILE);
+          setIsLoading(false);
+          setError(null);
+          return null;
+        }
+        setProfile(EMPTY_PROFILE);
+        setIsLoading(true);
+        setError(null);
+        return fetchProfile();
+      })
       .then((response) => {
-        if (!isMounted) return;
+        if (!isMounted || !enabled || !response) return;
         if (!response?.success) {
           const profileError =
             response?.message || new Error("Candidate profile request failed");

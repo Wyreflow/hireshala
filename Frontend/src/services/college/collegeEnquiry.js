@@ -1,4 +1,5 @@
 import API from "../../utils/api";
+import PrivateApi from "../../utils/privateApi";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
 
 
@@ -75,7 +76,7 @@ export const createCollegeEnquiry = async (form) => {
 /** Used by the admin list page. */
 export const getAllCollegeEnquiries = async () => {
   try {
-    const response = await API.get("/college-enquiries");
+    const response = await PrivateApi.get("/college-enquiries");
     return response.data;
   } catch (error) {
     console.error("Error fetching college enquiries:", error);
@@ -85,10 +86,20 @@ export const getAllCollegeEnquiries = async () => {
 
 export const updateCollegeEnquiry = async (id, payload) => {
   try {
-    const response = await API.patch(`/college-enquiries/${id}`, payload);
+    const response = await PrivateApi.patch(`/college-enquiries/${id}`, payload);
     return response.data;
   } catch (error) {
     console.error("Error updating college enquiry:", error);
+    throw error;
+  }
+};
+
+export const deleteCollegeEnquiry = async (id) => {
+  try {
+    const response = await PrivateApi.delete(`/college-enquiries/${encodeURIComponent(id)}`);
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting college enquiry:", error);
     throw error;
   }
 };

@@ -50,8 +50,7 @@ if (!displayTitle) {
           <img
             src={blueTick}
             alt="Under Review"
-            className="w-[140px] h-[135px] sm:w-[170px] sm:h-[165px] object-contain"
-          />
+            className="w-[140px] h-[135px] sm:w-[170px] sm:h-[165px] object-contain" loading="lazy" decoding="async" />
         </div>
 
         {/* Heading */}
@@ -68,9 +67,9 @@ if (!displayTitle) {
 
         {/* Subtext Description */}
         {isPublishedDirectly ? (
-          <p className="text-black text-xs sm:text-base leading-relaxed max-w-[390px] mb-6">
+          <p className="text-black text-xs sm:text-base leading-relaxed w-full max-w-[390px] break-words mb-6">
             Your{' '}
-            <span className="text-[#005DF6] font-semibold">
+            <span className="text-[#005DF6] font-semibold break-all">
               &lsquo;{displayTitle}&rsquo;
             </span>{' '}
             listing is now{' '}
@@ -78,9 +77,9 @@ if (!displayTitle) {
             <span className="text-[#005DF6] font-semibold">Premium Opportunities</span>.
           </p>
         ) : (
-          <p className="text-black text-xs sm:text-base leading-relaxed max-w-[390px] mb-6">
+          <p className="text-black text-xs sm:text-base leading-relaxed w-full max-w-[390px] break-words mb-6">
             Your{' '}
-            <span className="text-[#005DF6] font-semibold">
+            <span className="text-[#005DF6] font-semibold break-all">
               &lsquo;{displayTitle}&rsquo;
             </span>{' '}
             listing has been submitted. We will review and publish it within{' '}
@@ -106,8 +105,7 @@ if (!displayTitle) {
                   src={new1}
                   alt="Status Icon"
                   className="w-4 h-4 sm:w-6 sm:h-6 object-contain"
-                  style={{ mixBlendMode: 'multiply' }}
-                />
+                  style={{ mixBlendMode: 'multiply' }} loading="lazy" decoding="async" />
               )}
             </div>
             <div className="min-w-0 flex-1">
@@ -139,8 +137,7 @@ if (!displayTitle) {
                   src={new2}
                   alt="Visibility Icon"
                   className="w-4 h-4 sm:w-6 sm:h-6 object-contain"
-                  style={{ mixBlendMode: 'multiply' }}
-                />
+                  style={{ mixBlendMode: 'multiply' }} loading="lazy" decoding="async" />
               )}
             </div>
             <div className="min-w-0 flex-1">

@@ -10,16 +10,22 @@ vi.mock("react-router-dom", async (importOriginal) => {
     ...actual,
     useNavigate: () => mockNavigate,
     useLocation: () => ({ pathname: mockPathname }),
+    useSearchParams: () => [new URLSearchParams(), vi.fn()],
+    Link: ({ children, to, ...rest }) => (
+      <a href={typeof to === "string" ? to : "#"} {...rest}>
+        {children}
+      </a>
+    ),
   };
 });
 
-vi.mock("../services/recuriter/recruiter-job", () => ({
+vi.mock("../services/recruiter/recruiter-job", () => ({
   getRecruiterPostedJobs: vi.fn(),
   updateJob: vi.fn(),
   deleteJob: vi.fn(),
 }));
 
-vi.mock("../services/recuriter/recruiter-internship", () => ({
+vi.mock("../services/recruiter/recruiter-internship", () => ({
   getRecruiterPostedInternships: vi.fn(),
   updateInternship: vi.fn(),
   deleteInternship: vi.fn(),
@@ -54,8 +60,8 @@ import CompanyEnquiriesFilter from "../pages/admin/ManagedHiringEnquiries/compon
 import CompanyEnquiriesTable from "../pages/admin/ManagedHiringEnquiries/components/CompanyEnquiriesTable";
 import { tokenStorage } from "../utils/helper/tokenStorage";
 import CompanyDetailModal from "../pages/admin/ManagedHiringEnquiries/components/CompanyDetailModal";
-import * as recruiterJobService from "../services/recuriter/recruiter-job";
-import * as recruiterInternshipService from "../services/recuriter/recruiter-internship";
+import * as recruiterJobService from "../services/recruiter/recruiter-job";
+import * as recruiterInternshipService from "../services/recruiter/recruiter-internship";
 import PostOpportunity from "../pages/recruiter-manage-hiring/PostOpportunity/PostOpportunity";
 import {
   getRecruiterBasePath,
@@ -96,10 +102,11 @@ const rawEnquiry = {
   },
   hiring: {
     hiringType: ["FULL_TIME"],
+    hiringModel: "PERMANENT_RECRUITMENT",
     jobRole: "Engineer",
     numberOfOpenings: 5,
-    jobLocation: ["REMOTE"],
-    experienceRequired: "2-5_YEARS",
+    jobLocation: ["Pune/hybrid"],
+    experienceRequired: "3 years in React.js",
     salaryRange: "10-15 LPA",
     expectedTimeline: "WITHIN_30_DAYS",
     jobDetails: "Hiring engineers",
@@ -119,11 +126,12 @@ const row = {
   enquiryDate: "20-11-2026",
   hiringTypes: ["Full-time"],
   hiringType: "Full-time",
+  hiringModel: "Permanent Recruitment – 12%",
   candidateType: "Fresher",
   jobRole: "Engineer",
   openings: 5,
-  jobLocation: "Remote",
-  experienceRequired: "2–5 years",
+  jobLocation: "Pune/hybrid",
+  experienceRequired: "3 years in React.js",
   salaryRange: "10-15 LPA",
   timeline: "Within 30 days",
   status: "NEW",
@@ -270,6 +278,9 @@ describe("managed hiring detail modal", () => {
     );
 
     expect(screen.getAllByText("Acme Corp").length).toBeGreaterThan(0);
+    expect(screen.getByText("Permanent Recruitment – 12%")).toBeInTheDocument();
+    expect(screen.getByText("Pune/hybrid")).toBeInTheDocument();
+    expect(screen.getByText("3 years in React.js")).toBeInTheDocument();
     expect(screen.getByText("acme.test")).toBeInTheDocument();
     expect(screen.getByText("Details unavailable")).toBeInTheDocument();
 
@@ -301,6 +312,7 @@ describe("managed hiring enquiries page", () => {
 
     expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
     expect(screen.getAllByText("Full-time").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("table")).getByText("Pune/hybrid")).toBeInTheDocument();
     expect(
       screen.getByText(
         (_, node) =>
@@ -312,6 +324,7 @@ describe("managed hiring enquiries page", () => {
     fireEvent.change(screen.getByLabelText("Update status for Acme Corp"), {
       target: { value: "CONTACTED" },
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Update Status" }));
     await waitFor(() =>
       expect(updateStatus).toHaveBeenCalledWith("enq-1", "CONTACTED")
     );
@@ -427,9 +440,9 @@ describe("premium hr recruiter PostOpportunity", () => {
     expect(screen.getAllByText("Rejected Intern").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getAllByRole("button", { name: "Applications" })[0]);
-    expect(mockNavigate).toHaveBeenCalledWith(
-      expect.stringContaining("/premium-hr-recruiter/applications?jobId=")
-    );
+    expect(await screen.findByText(/Candidate Applications/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /All Applications|Back/i }));
+    await screen.findAllByText("Senior Frontend Engineer");
 
     fireEvent.click(screen.getAllByRole("button", { name: "View" })[0]);
     expect(mockNavigate).toHaveBeenCalledWith(
@@ -484,31 +497,106 @@ describe("premium hr recruiter PostOpportunity", () => {
     expect(getJobs).toHaveBeenCalledWith({ page: 1, limit: 50 });
     expect(getInternships).toHaveBeenCalledWith({ page: 1, limit: 50 });
 
-    const table = within(screen.getByRole("table"));
+    const filterCases = [
+      ["Filter by opportunity type", "Internships", ["UI/UX Intern"], ["Senior Frontend Engineer"]],
+      ["Filter by opportunity type", "Jobs", ["Senior Frontend Engineer"], ["UI/UX Intern"]],
+      ["Filter by status", "Active", ["Senior Frontend Engineer"], ["Draft Backend Engineer"]],
+      ["Filter by status", "Closed", [], ["Senior Frontend Engineer"]],
+    ];
 
-    // Select "Internships" from dropdown -> client-side filter only, no status="Internships" API call
-    fireEvent.click(screen.getByRole("button", { name: "All Opportunities" }));
-    fireEvent.click(screen.getByRole("button", { name: "Internships" }));
-    expect(table.queryByText("Senior Frontend Engineer")).not.toBeInTheDocument();
-    expect(table.getByText("UI/UX Intern")).toBeInTheDocument();
+    for (const [label, value, expectedVisible, expectedHidden] of filterCases) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      await waitFor(() => {
+        const currentTable = within(screen.getByRole("table"));
+        expectedVisible.forEach((text) =>
+          expect(currentTable.getByText(text)).toBeInTheDocument()
+        );
+        expectedHidden.forEach((text) =>
+          expect(currentTable.queryByText(text)).not.toBeInTheDocument()
+        );
+      });
+    }
 
-    // Select "Jobs" from dropdown -> client-side filter only, no status="Jobs" API call
-    fireEvent.click(screen.getByRole("button", { name: "Internships" }));
-    fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
-    expect(table.getByText("Senior Frontend Engineer")).toBeInTheDocument();
-    expect(table.queryByText("UI/UX Intern")).not.toBeInTheDocument();
+    const invalidStatus = expect.objectContaining({
+      status: expect.stringMatching(/Internships|Jobs|Active/i),
+    });
+    [getJobs, getInternships].forEach((mockFn) => {
+      expect(mockFn).not.toHaveBeenCalledWith(invalidStatus);
+    });
+  });
 
-    // Select "Active" and "Closed" from dropdown -> no status="Active" / status="CLOSED" API calls
-    fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
-    fireEvent.click(screen.getByRole("button", { name: "Active" }));
-    expect(table.getByText("Senior Frontend Engineer")).toBeInTheDocument();
-    expect(table.queryByText("Draft Backend Engineer")).not.toBeInTheDocument();
+  it("allows toggling closed/inactive opportunities back to Active in premium HR recruiter portal", async () => {
+    const futureDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    getJobs.mockResolvedValue({
+      success: true,
+      data: {
+        jobs: [
+          {
+            _id: "job-closed",
+            title: "Closed Backend Role",
+            status: "CLOSED",
+            applicationEndDate: futureDeadline,
+            createdAt: "2026-11-20T10:00:00.000Z",
+          },
+          {
+            _id: "job-active",
+            title: "Active Frontend Role",
+            status: "PUBLISHED",
+            applicationEndDate: futureDeadline,
+            createdAt: "2026-11-19T10:00:00.000Z",
+          },
+        ],
+        pagination: { totalJobs: 2 },
+      },
+    });
+    getInternships.mockResolvedValue({
+      success: true,
+      data: {
+        internships: [
+          {
+            _id: "int-closed",
+            title: "Closed Design Intern",
+            status: "CLOSED",
+            applicationDeadline: futureDeadline,
+            createdAt: "2026-11-18T10:00:00.000Z",
+          },
+        ],
+        pagination: { totalInternships: 1 },
+      },
+    });
 
-    fireEvent.click(screen.getByRole("button", { name: "Active" }));
-    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
-    expect(table.queryByText("Senior Frontend Engineer")).not.toBeInTheDocument();
+    render(<PostOpportunity listType="all" />);
 
-    expect(getJobs).toHaveBeenCalledTimes(1);
-    expect(getInternships).toHaveBeenCalledTimes(1);
+    expect((await screen.findAllByText("Closed Backend Role")).length).toBeGreaterThan(0);
+
+    // Inline status selector exposes both Active and Inactive options
+    const closedJobSelect = screen.getByLabelText("Change status for Closed Backend Role");
+    expect(closedJobSelect).toHaveValue("Inactive");
+    fireEvent.change(closedJobSelect, { target: { value: "Active" } });
+    fireEvent.click(screen.getByRole("button", { name: "Yes, ReOpen" }));
+
+    await waitFor(() =>
+      expect(updateJobMock).toHaveBeenCalledWith("job-closed", { status: "PUBLISHED" })
+    );
+
+    // Active job can be switched to Inactive via status selector
+    const activeJobSelect = screen.getByLabelText("Change status for Active Frontend Role");
+    expect(activeJobSelect).toHaveValue("Active");
+    fireEvent.change(activeJobSelect, { target: { value: "Inactive" } });
+    fireEvent.click(screen.getByRole("button", { name: "Yes, Close" }));
+
+    await waitFor(() =>
+      expect(updateJobMock).toHaveBeenCalledWith("job-active", { status: "CLOSED" })
+    );
+
+    // Closed internship can also be activated via More options -> Set Active
+    const moreButtons = screen.getAllByLabelText("More options");
+    fireEvent.click(moreButtons[2]);
+    fireEvent.click(screen.getByRole("button", { name: "Set Active" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, ReOpen" }));
+
+    await waitFor(() =>
+      expect(updateInternshipMock).toHaveBeenCalledWith("int-closed", { status: "PUBLISHED" })
+    );
   });
 });

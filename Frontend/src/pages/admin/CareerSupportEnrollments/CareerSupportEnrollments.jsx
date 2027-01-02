@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import StatsCards from "./components/StatsCards";
 import FilterTabs from "./components/FilterTabs";
@@ -117,6 +118,7 @@ export default function CareerSupport() {
 
   // Modal state
   const [selectedEnrollment, setSelectedEnrollment] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("career-support-enrollments");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Asks the server for the enrollments. Gives back the data, or the reason it failed.
@@ -227,6 +229,12 @@ export default function CareerSupport() {
           item.studentId,
           item.email,
           item.mobile,
+          item.candidateType,
+          item.qualification,
+          item.preferredDomain,
+          item.careerStatus,
+          item.supportNeeded,
+          item.preferredContactMethod,
         ].some((value) =>
           value?.toLowerCase().includes(query)
         );
@@ -330,7 +338,8 @@ export default function CareerSupport() {
   const handleView = useCallback((enrollment) => {
     setSelectedEnrollment(enrollment);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(enrollment?.id || enrollment?._id || enrollment?.enrollmentId);
+  }, [openRouteId]);
 
   // Handle CSV Export
   const handleExport = useCallback(() => {
@@ -347,6 +356,13 @@ export default function CareerSupport() {
       "Student ID",
       "Email ID",
       "Mobile No.",
+      "Candidate Type",
+      "Qualification",
+      "Preferred Domain",
+      "Career Status",
+      "Support Needed",
+      "Contact Method",
+      "Career Goals",
       "Subscription Plan",
       "Enrollment Date",
       "Expiry Date",
@@ -360,6 +376,13 @@ export default function CareerSupport() {
       item.studentId || item.uniqueId || "",
       item.email,
       item.mobile,
+      item.candidateType || "—",
+      item.qualification || "—",
+      item.preferredDomain || "—",
+      item.careerStatus || "—",
+      item.supportNeeded || "—",
+      item.preferredContactMethod || "—",
+      item.goalsAndChallenges || "—",
       item.subscriptionPlan,
       item.enrollmentDate,
       item.expiryDate,
@@ -466,7 +489,10 @@ export default function CareerSupport() {
       <ViewEnrollmentModal
         isOpen={isModalOpen}
         enrollment={selectedEnrollment}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          closeRouteId();
+        }}
       />
     </div>
   );

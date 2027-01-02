@@ -4,9 +4,11 @@ import {
   getApplicationOpportunityId,
   getApplicationSnapshot,
   getApplicationStatus,
+  mergeCachedApplicationMeta,
   rememberSubmittedApplicationSnapshot,
   resolveCandidateApplicationStatus,
 } from "../applicationStatus";
+import { extractCompanyName } from "../../../../../utils/helper/detailsDataHelper";
 
 describe("getApplicationStatus", () => {
   it("maps a known status to its label and badge styles", () => {
@@ -20,6 +22,10 @@ describe("getApplicationStatus", () => {
   it("normalizes lowercase, spaced and hyphenated values", () => {
     expect(getApplicationStatus(" shortlisted ").label).toBe("Shortlisted");
     expect(getApplicationStatus("under-review").label).toBe("Under Review");
+  });
+
+  it("shows legacy ACCEPTED selections as Selected", () => {
+    expect(getApplicationStatus("ACCEPTED").label).toBe("Selected");
   });
 
   it("falls back to Applied when no status is provided", () => {
@@ -39,6 +45,7 @@ describe("getApplicationStatus", () => {
       "UNDER_REVIEW",
       "ONHOLD",
       "SHORTLISTED",
+      "NOT_SHORTLISTED",
       "INTERVIEW_SCHEDULED",
       "SELECTED",
       "ACCEPTED",
@@ -103,5 +110,38 @@ describe("getApplicationStatus", () => {
     const saved = getApplicationSnapshot("app-sub-1");
     expect(saved?.title).toBe("Software Engineer");
     expect(saved?.companyName).toBe("HireShala Managed Hiring");
+  });
+
+  it("extracts non-placeholder recruiter companyName and preserves cached company over HireShala fallback", () => {
+    expect(
+      extractCompanyName({
+        companyId: { organizationName: "HireShala" },
+        recruiterId: { companyName: "Amazon" },
+      })
+    ).toBe("Amazon");
+
+    mergeCachedApplicationMeta("app-amazon-cache", {
+      title: "AI",
+      companyName: "Amazon",
+      logo: "",
+      location: "Ahmednagar, India",
+      hasLocation: true,
+      salary: "",
+      hasSalary: false,
+      opportunityId: "job-amazon",
+    });
+
+    const merged = mergeCachedApplicationMeta("app-amazon-cache", {
+      title: "AI",
+      companyName: "HireShala",
+      logo: "",
+      location: "Ahmednagar, India",
+      hasLocation: true,
+      salary: "",
+      hasSalary: false,
+      opportunityId: "job-amazon",
+    });
+
+    expect(merged.companyName).toBe("Amazon");
   });
 });

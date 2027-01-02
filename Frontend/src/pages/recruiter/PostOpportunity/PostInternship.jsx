@@ -1,56 +1,64 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Briefcase,
   Users,
   Clock,
-  Building,
-  MapPin,
-  Calendar,
-  Mail,
-  FileText,
   Award,
   FileCheck,
   Home,
   Zap,
   Sparkles,
   Layers,
-  CheckCircle2,
-  AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
-import RecuriterNavbar from "../Navbar/RecuriterNavbar";
-import RichTextArea from './components/RichTextArea';
+import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import CustomSelect from './components/CustomSelect';
+
 import BackButton from './components/BackButton';
 import PageHeader from './components/PageHeader';
-import PostingPlanSelector from './components/PostingPlanSelector';
-import SkillsSection from './components/SkillsSection';
+import SkillsEligibilitySection from './components/SkillsEligibilitySection';
+import OpportunityDescriptionSection from './components/OpportunityDescriptionSection';
 import FormFooter from './components/FormFooter';
 import UnderReviewModal from './components/UnderReviewModal';
 import PublishingPlanModal from './components/PublishingPlanModal';
+import FreePostConfirmModal from './components/FreePostConfirmModal';
+import OpeningsInput from './components/OpeningsInput';
 import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
   verifyRecruiterPayment,
-} from "../../../services/recuriter/recruiter-payment";
+} from "../../../services/recruiter/recruiter-payment";
 import {
   createInternship,
   getRecruiterPostedInternshipById,
   updateInternship,
-} from '../../../services/recuriter/recruiter-internship';
+} from '../../../services/recruiter/recruiter-internship';
 import toast from 'react-hot-toast';
 import usePostingQuota from '../../../hooks/usePostingQuota';
+import useProgramPricing from '../../../hooks/useProgramPricing';
 import {
-  DEPARTMENT_OPTIONS,
   DURATION_OPTIONS,
-  RECOMMENDED_SKILLS,
   safeParse,
   parseLocationString,
+  mapWorkModesToFrontend,
+  toggleWorkModeSelection,
+  buildWorkModeSubmitFields,
   cleanSingleText,
+  hasRichTextContent,
+  skillsArrayToRichText,
   formatDeadlineDate,
   INDIAN_CITIES,
+  MAX_OPENINGS,
+  MAX_OPENINGS_ERROR,
+  getOpeningsError,
+  normalizeOpeningsPayload,
+  getOpportunityApiError,
+  getFreeDeadlineConfig,
+  getFreeDeadlineError,
 } from './postingHelpers';
+import ApplicationDeadlineField from './components/ApplicationDeadlineField';
+import WorkModeField from './components/WorkModeField';
 
 // Perks list specified for internships
 const INTERNSHIP_PERKS = [
@@ -62,12 +70,6 @@ const INTERNSHIP_PERKS = [
   { key: 'wfh', label: 'Work-from-Home Option', icon: Home },
   { key: 'bonus', label: 'Performance Bonus', icon: Zap },
   { key: 'realWorldProjects', label: 'Real-world Projects', icon: Layers },
-];
-
-const WORK_MODE_OPTIONS = [
-  { id: 'Remote', label: 'Remote', symbol: '⌘' },
-  { id: 'On-site', label: 'On-site', symbol: '⌖' },
-  { id: 'Hybrid', label: 'Hybrid', symbol: '⇄' },
 ];
 
 const getStipendVal = (editItem, key) => {
@@ -95,10 +97,11 @@ const getStipendVal = (editItem, key) => {
 const getInitialFormData = (editItem) => {
   if (!editItem) return null;
 
-  let wMode = 'On-site';
-  const itemMode = (editItem.workMode || editItem.mode || '').toUpperCase();
-  if (itemMode === 'REMOTE') wMode = 'Remote';
-  else if (itemMode === 'HYBRID') wMode = 'Hybrid';
+  const initialWorkModes = mapWorkModesToFrontend(
+    editItem.workMode || editItem.mode,
+    editItem.workModes,
+    ['On-site'],
+  );
 
   const mappedPerks = {};
   INTERNSHIP_PERKS.forEach((p) => {
@@ -143,6 +146,18 @@ const getInitialFormData = (editItem) => {
     deadline: formattedDeadline,
     aboutRole: editItem.aboutRole || editItem.aboutTheRole || editItem.description || '',
     rolesResp: rolesRespVal,
+    requiredSkills: skillsArrayToRichText(
+      Array.isArray(editItem.skills) ? editItem.skills : [],
+    ),
+    preferredQual: skillsArrayToRichText(
+      Array.isArray(editItem.preferredQualifications)
+        ? editItem.preferredQualifications
+        : Array.isArray(editItem.preferredQualification)
+        ? editItem.preferredQualification
+        : editItem.preferredQualifications || editItem.preferredQualification
+        ? [editItem.preferredQualifications || editItem.preferredQualification]
+        : [],
+    ),
     eligibility: eligVal,
     additionalBenefits: editItem.additionalPerks || editItem.additionalEmployeeBenefits || '',
     additionalInfo: editItem.additionalInfo || '',
@@ -156,19 +171,34 @@ const getInitialFormData = (editItem) => {
   return {
     editingInternshipId: editItem._id || editItem.id || null,
     formData,
-    workMode: wMode,
+    workModes: initialWorkModes,
+    workMode: initialWorkModes.join(', '),
     department: editItem.department || '',
     skills: Array.isArray(editItem.skills) ? editItem.skills : [],
     perks: mappedPerks,
   };
 };
 
-const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'free') => {
-  const { formData, workMode, department, skills, perks } = stateData;
+const buildPayload = (
+  stateData,
+  statusType = 'UNDER_REVIEW',
+  postingPlan = 'free',
+  deadlineConfig = {},
+) => {
+  const { formData, workModes, workMode, department, skills, perks } = stateData;
+  const {
+    isFreeDeadlineLimited = false,
+    freeActiveDays = 30,
+    isManagedHiring = false,
+  } = deadlineConfig;
   const isDraft = statusType === 'DRAFT';
-  let mode = 'REMOTE';
-  if (workMode === 'On-site' || workMode === 'ONSITE') mode = 'ONSITE';
-  else if (workMode === 'Hybrid' || workMode === 'HYBRID') mode = 'HYBRID';
+  const selectedWorkModes = Array.isArray(workModes)
+    ? workModes
+    : mapWorkModesToFrontend(workMode);
+  const workModeFields = buildWorkModeSubmitFields(selectedWorkModes, {
+    type: 'internship',
+    isDraft,
+  });
 
   const selectedPerks = INTERNSHIP_PERKS.filter((p) => perks[p.key]).map((p) => p.label);
 
@@ -177,25 +207,30 @@ const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'fre
 
   const cleanedAboutRole = cleanSingleText(formData.aboutRole);
   const cleanedRolesResp = cleanSingleText(formData.rolesResp);
+  const cleanedPreferredQual = cleanSingleText(formData.preferredQual);
   const trimmedElig = formData.eligibility.trim();
+  const resolvedSkills = Array.isArray(skills) ? skills : [];
 
   return {
     title: formData.title.trim() || 'Internship Opportunity',
-    workMode: mode,
-    numberOfOpenings: Math.max(1, Number(formData.openings) || 1),
+    ...workModeFields,
+    numberOfOpenings: normalizeOpeningsPayload(formData.openings),
     internshipDuration: formData.duration || (isDraft ? '' : '3 Months'),
     department: department || (isDraft ? '' : 'Engineering'),
     category: department || (isDraft ? '' : 'Engineering'),
     location: formData.location.trim() || (isDraft ? '' : 'India'),
     applicationDeadline: formData.deadline
       ? new Date(formData.deadline).toISOString()
-      : isDraft
+      : isDraft || isManagedHiring || postingPlan === 'premium'
       ? null
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      : new Date(
+          Date.now() + (isFreeDeadlineLimited ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+        ).toISOString(),
     aboutRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || 'Join our team as an intern to build scalable products.'),
-    rolesAndResponsibilities: isDraft ? cleanedRolesResp : (cleanedRolesResp || 'Design, develop, and maintain components.'),
-    requirements: isDraft ? trimmedElig : (trimmedElig || 'Pursuing or completed a Bachelor degree in related field.'),
-    eligibility: isDraft ? trimmedElig : (trimmedElig || 'Open to all eligible candidates.'),
+    rolesAndResponsibilities: cleanedRolesResp || '',
+    requirements: trimmedElig || '',
+    eligibility: trimmedElig || '',
+    preferredQualification: cleanedPreferredQual || '',
     additionalInfo: formData.additionalInfo.trim(),
     additionalPerks: (formData.additionalBenefits || '').trim(),
     applicationInstructions: formData.applicationInstructions.trim(),
@@ -207,7 +242,7 @@ const buildPayload = (stateData, statusType = 'UNDER_REVIEW', postingPlan = 'fre
         return '';
       }
     })(),
-    skills: isDraft ? skills : (skills.length > 0 ? skills : ['Communication', 'Teamwork']),
+    skills: isDraft ? skills : resolvedSkills,
     internshipType: formData.internshipType || 'Paid',
     stipend: {
       min: stipendMin,
@@ -239,14 +274,20 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   const [editingInternshipId, setEditingInternshipId] = useState(
     editItem?._id || editItem?.id || editIdFromQuery || null
   );
+  const [isRecheckEdit, setIsRecheckEdit] = useState(false);
+  const [recheckReason, setRecheckReason] = useState('');
+  const hasUserEditedRef = useRef(false);
   const postingQuota = usePostingQuota();
+  const { freeJobPost, paidJobPost } = useProgramPricing();
 
   const [activeTab, setActiveTab] = useState('internship');
   const [postingPlan, setPostingPlan] = useState('free');
-  const [workMode, setWorkMode] = useState('Remote');
+  const { isFreeDeadlineLimited, freeActiveDays, minDeadlineDate } =
+    getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
+  const [workModes, setWorkModes] = useState(['Remote']);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
-  const [stipendError, setStipendError] = useState('');
+  const [isFreeConfirmModalOpen, setIsFreeConfirmModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
 
@@ -259,6 +300,8 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     deadline: '',
     aboutRole: '',
     rolesResp: '',
+    requiredSkills: '',
+    preferredQual: '',
     eligibility: '',
     additionalBenefits: '',
     additionalInfo: '',
@@ -268,10 +311,15 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     stipendMin: '',
     stipendMax: '',
   });
+  const isFreeDeadlineExceeded = Boolean(
+    getFreeDeadlineError(formData.deadline, {
+      isFreeDeadlineLimited: !isManagedHiring,
+      freeActiveDays,
+    })
+  );
 
   const [department, setDepartment] = useState('');
   const [skills, setSkills] = useState([]);
-  const [skillInput, setSkillInput] = useState('');
 
   const initialPerksState = {};
   INTERNSHIP_PERKS.forEach((p) => {
@@ -279,12 +327,29 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   });
   const [perks, setPerks] = useState(initialPerksState);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
   const [isOtherDuration, setIsOtherDuration] = useState(false);
   const [customDuration, setCustomDuration] = useState('');
 
+  const isRecheckStatus = (item) => {
+    const statusStr = String(item?.rawStatus || item?.status || '').toUpperCase().replace(/[-_]/g, ' ');
+    return ['RECHECK', 'RECHECK REQUIRED', 'RECHECK / NEED IMPROVEMENT'].includes(statusStr);
+  };
+
   const canEditListing = (item) => {
     const statusStr = String(item?.status || item?.rawStatus || "").toUpperCase().replace(/[-_]/g, " ");
-    return !statusStr || ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr);
+    return (
+      !statusStr ||
+      [
+        "DRAFT",
+        "REJECT",
+        "REJECTED",
+        "PENDING PAYMENT",
+        "RECHECK",
+        "RECHECK REQUIRED",
+        "RECHECK / NEED IMPROVEMENT",
+      ].includes(statusStr)
+    );
   };
 
   // Populate form if editing
@@ -298,9 +363,16 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       const initialData = getInitialFormData(sourceItem);
       if (!initialData) return;
 
+      const isRecheck = isRecheckStatus(sourceItem);
       setEditingInternshipId(initialData.editingInternshipId);
+      setIsRecheckEdit(isRecheck);
+      setRecheckReason(
+        isRecheck
+          ? sourceItem?.recheckReason || sourceItem?.rawJob?.recheckReason || sourceItem?.rejectionReason || ''
+          : ''
+      );
       setFormData(initialData.formData);
-      setWorkMode(initialData.workMode);
+      setWorkModes(initialData.workModes);
       setDepartment(initialData.department);
       setSkills(initialData.skills);
       setPerks(initialData.perks);
@@ -315,29 +387,34 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
       }
     };
 
+    hasUserEditedRef.current = false;
+
     if (editItem && !canEditListing(editItem)) {
-      toast.error("Only draft or rejected listings can be edited.");
+      toast.error("Only draft, rejected, or recheck listings can be edited.");
       void navigate(isManagedHiring ? `${basePath}/internships` : "/recruiter/internships", { replace: true });
       return;
     }
 
-    if (editItem) {
-      applyInternshipData(editItem);
-    }
-
-    if (location.state?.plan) {
-      const p = String(location.state.plan).toLowerCase();
-      if (p === 'starter' || p === 'premium' || p === 'paid') {
-        setPostingPlan('premium');
+    let isActive = true;
+    void Promise.resolve().then(() => {
+      if (!isActive) return;
+      if (editItem) {
+        applyInternshipData(editItem);
       }
-    }
+
+      if (location.state?.plan) {
+        const p = String(location.state.plan).toLowerCase();
+        if (p === 'starter' || p === 'premium' || p === 'paid') {
+          setPostingPlan('premium');
+        }
+      }
+    });
 
     const targetId = editItem?._id || editItem?.id || editIdFromQuery;
-    let isActive = true;
     if (targetId) {
       Promise.resolve(getRecruiterPostedInternshipById(targetId))
         .then((res) => {
-          if (!isActive || !res?.success) return;
+          if (!isActive || hasUserEditedRef.current || !res?.success) return;
           const fetched = res.data?.data || res.data;
           if (!fetched || typeof fetched !== 'object') return;
           if (!canEditListing(fetched)) return;
@@ -353,13 +430,13 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   // Handlers
   const handleInputChange = (field, value) => {
-    setFormData((prev) => {
-      const nextData = { ...prev, [field]: value };
-      if (field === 'stipendMin' || field === 'stipendMax') {
-        validateStipend(nextData.stipendMin, nextData.stipendMax, nextData.internshipType);
-      }
-      return nextData;
-    });
+    hasUserEditedRef.current = true;
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleWorkModeToggle = (modeId) => {
+    hasUserEditedRef.current = true;
+    setWorkModes((prev) => toggleWorkModeSelection(prev, modeId));
   };
 
   const isStipendInvalid =
@@ -367,10 +444,17 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     Boolean(formData.stipendMin) &&
     Boolean(formData.stipendMax) &&
     Number(formData.stipendMax) < Number(formData.stipendMin);
+  const aboutRoleError =
+    showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
+      ? 'About the Internship & Roles and Responsibilities is required.'
+      : '';
+  const workModeError =
+    showRequiredTextErrors && (!Array.isArray(workModes) || workModes.length === 0)
+      ? 'Please select at least one Work Mode.'
+      : '';
 
   const validateStipend = (minStr, maxStr, type) => {
     if (type !== 'Paid') {
-      setStipendError('');
       return true;
     }
     const min = minStr ? Number(minStr) : 0;
@@ -380,10 +464,9 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     }
     const max = maxStr ? Number(maxStr) : 0;
     if (max > 0 && max < min) {
-      setStipendError('Maximum stipend cannot be less than Minimum stipend.');
+      toast.error('Maximum stipend cannot be less than Minimum stipend.');
       return false;
     }
-    setStipendError('');
     return true;
   };
 
@@ -392,7 +475,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     if (value === 'Unpaid') {
       handleInputChange('stipendMin', '');
       handleInputChange('stipendMax', '');
-      setStipendError('');
     }
   };
 
@@ -405,18 +487,6 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     setPerks((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const addSkill = (skill) => {
-    const sanitized = skill.replace(/\d/g, '').trim();
-    if (sanitized && !skills.includes(sanitized)) {
-      setSkills([...skills, sanitized]);
-      setSkillInput('');
-    }
-  };
-
-  const removeSkill = (skillToRemove) => {
-    setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
-  };
-
   const handleTabChange = (tab) => {
     if (tab === 'jobs' || tab === 'job') {
       navigate(isManagedHiring ? `${basePath}/job-post` : '/recruiter/post-job');
@@ -426,12 +496,25 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const formatPayload = (statusType = 'UNDER_REVIEW') => {
-    return buildPayload({ formData, workMode, department, skills, perks }, statusType, postingPlan);
+    return buildPayload(
+      { formData, workModes, department, skills, perks },
+      statusType,
+      postingPlan,
+      { isFreeDeadlineLimited, freeActiveDays, isManagedHiring },
+    );
   };
 
   const handleSaveDraft = async () => {
     if (formData.title.trim().length < 3) {
       toast.error('Please enter an Internship Title (at least 3 characters) to save a draft.');
+      return;
+    }
+    if (formData.title.trim().length > 120) {
+      toast.error('Internship Title cannot exceed 120 characters.');
+      return;
+    }
+    if (formData.openings && Number(formData.openings) > MAX_OPENINGS) {
+      toast.error(MAX_OPENINGS_ERROR);
       return;
     }
     if (isSavingDraft || submitting) return;
@@ -447,7 +530,7 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
         toast.success('Internship draft saved successfully!');
         navigate(isManagedHiring ? `${basePath}/internships` : '/recruiter/internships');
       } else {
-        toast.error(res.message || 'Failed to save draft.');
+        toast.error(getOpportunityApiError(res, 'Failed to save draft.'));
       }
     } catch (err) {
       toast.error('An error occurred: ' + err.message);
@@ -457,36 +540,22 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const validateInternshipForm = () => {
-    if (!formData.title.trim()) {
-      toast.error('Please enter the Profile / Role.');
+    const hasMissingRequiredText =
+      !formData.title.trim() ||
+      !formData.duration?.trim() ||
+      (isOtherDuration && !customDuration.trim()) ||
+      !formData.location.trim() ||
+      !Array.isArray(workModes) ||
+      workModes.length === 0 ||
+      !hasRichTextContent(formData.aboutRole);
+
+    if (hasMissingRequiredText) {
+      toast.error("Please fill in all required fields highlighted below.");
       return false;
     }
-    if (!formData.duration?.trim() || (isOtherDuration && !customDuration.trim())) {
-      toast.error('Please specify the Internship Duration.');
-      return false;
-    }
-    if (!formData.location.trim()) {
-      toast.error('Please enter the Location.');
-      return false;
-    }
-    if (!formData.openings || Number(formData.openings) <= 0) {
-      toast.error('Number of Openings must be at least 1.');
-      return false;
-    }
-    if (!cleanSingleText(formData.aboutRole)) {
-      toast.error('Please provide information in "About the Internship".');
-      return false;
-    }
-    if (!cleanSingleText(formData.rolesResp)) {
-      toast.error('Please list "Roles & Responsibilities".');
-      return false;
-    }
-    if (skills.length === 0) {
-      toast.error('Please add at least one Required Skill.');
-      return false;
-    }
-    if (!formData.eligibility.trim()) {
-      toast.error('Please specify "Who Can Apply?".');
+    const openingsError = getOpeningsError(formData.openings);
+    if (openingsError) {
+      toast.error(openingsError);
       return false;
     }
     if (formData.internshipType === 'Paid') {
@@ -502,7 +571,27 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowRequiredTextErrors(true);
     if (!validateInternshipForm()) return;
+    if (isRecheckEdit && editingInternshipId) {
+      if (submitting || isSavingDraft) return;
+      setSubmitting(true);
+      try {
+        const payload = formatPayload('UNDER_REVIEW');
+        const res = await saveInternshipOpportunity(editingInternshipId, payload);
+        if (res.success) {
+          toast.success('Internship updated and resubmitted for review!');
+          setIsModalOpen(true);
+        } else {
+          toast.error(getOpportunityApiError(res, 'Failed to resubmit internship.'));
+        }
+      } catch (err) {
+        toast.error('An unexpected error occurred: ' + err.message);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
       return;
@@ -591,12 +680,15 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishFreeInternship = async () => {
+    const isFreeServiceOff = postingQuota.planType !== "Custom" && freeJobPost?.isActive === false;
     const isFreeExhausted =
       postingQuota.isQuotaDisabled ||
+      isFreeServiceOff ||
       (postingQuota.total > 0 && postingQuota.used >= postingQuota.total);
     if (isFreeExhausted) {
       toast.error(
-        postingQuota.disabledNote ||
+        (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ||
+          postingQuota.disabledNote ||
           'Monthly free posting limit reached. Please choose the Starter plan.'
       );
       setSubmitting(false);
@@ -604,9 +696,10 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     }
 
     const payload = buildPayload(
-      { formData, workMode, department, skills, perks },
+      { formData, workModes, department, skills, perks },
       'UNDER_REVIEW',
-      'free'
+      'free',
+      { isFreeDeadlineLimited, freeActiveDays, isManagedHiring },
     );
     const res = await saveInternshipOpportunity(editingInternshipId, payload);
     if (res.success) {
@@ -620,10 +713,19 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const publishPremiumInternship = async () => {
+    if (paidJobPost?.isActive === false) {
+      toast.error(
+        paidJobPost.disabledDescription ||
+          'Starter job posting is currently unavailable.'
+      );
+      setSubmitting(false);
+      return;
+    }
     const payload = buildPayload(
-      { formData, workMode, department, skills, perks },
+      { formData, workModes, department, skills, perks },
       'PENDING_PAYMENT',
-      'premium'
+      'premium',
+      { isFreeDeadlineLimited, freeActiveDays, isManagedHiring },
     );
     const res = await saveInternshipOpportunity(editingInternshipId, payload);
 
@@ -651,7 +753,18 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
   };
 
   const handlePublishWithPlan = async (chosenPlan) => {
+    if (chosenPlan !== 'premium' && isFreeDeadlineExceeded) {
+      toast.error(
+        `Free plan application deadline cannot exceed ${freeActiveDays} days from today.`
+      );
+      setIsPlanModalOpen(false);
+      return;
+    }
     setPostingPlan(chosenPlan);
+    if (chosenPlan !== 'premium' && !isManagedHiring) {
+      setIsFreeConfirmModalOpen(true);
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -666,9 +779,21 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
     }
   };
 
+  const handleConfirmFreePost = async () => {
+    setSubmitting(true);
+    try {
+      await publishFreeInternship();
+    } catch (err) {
+      toast.error('An unexpected error occurred: ' + err.message);
+      setSubmitting(false);
+    } finally {
+      setIsFreeConfirmModalOpen(false);
+    }
+  };
+
   return (
     <div className="min-h-screen w-full flex flex-col items-center pb-20 text-slate-800 antialiased overflow-x-hidden bg-[#F8FAFC]">
-      <RecuriterNavbar toggleSidebar={() => { }} />
+      <RecruiterNavbar toggleSidebar={() => { }} />
 
       <div className="w-full">
         <BackButton to={isManagedHiring ? `${basePath}/internships` : '/recruiter/internships'} />
@@ -681,10 +806,32 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
             showTabs={true}
           />
 
+          {/* ---------------- RECHECK BANNER ---------------- */}
+          {isRecheckEdit && (
+            <div
+              data-testid="post-internship-recheck-banner"
+              className="mb-5 rounded-xl border border-amber-300 bg-amber-50/90 px-5 py-4 text-sm text-[#92400E] shadow-2xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                  RECHECK REQUIRED
+                </span>
+                <p className="font-semibold">
+                  Admin requested improvements before approval
+                </p>
+              </div>
+              <p className="mt-1.5 text-xs sm:text-sm text-amber-900">
+                <span className="font-semibold">Reason:</span>{' '}
+                {recheckReason || 'Needs improvement before approval.'}
+              </p>
+            </div>
+          )}
+
           {/* ---------------- MAIN FORM CARD ---------------- */}
           <form
             id="post-internship-form"
             onSubmit={handleSubmit}
+            onInvalidCapture={() => setShowRequiredTextErrors(true)}
             className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 md:p-8 shadow-sm space-y-10"
           >
             {/* ================= SECTION 01: BASIC DETAILS ================= */}
@@ -783,56 +930,18 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                   </div>
 
                   {/* Work Mode * */}
-                  <fieldset className="border-none p-0 m-0">
-                    <legend className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Work Mode <span className="text-red-500">*</span>
-                    </legend>
-                    <div className="flex items-center gap-2.5 h-10">
-                      {WORK_MODE_OPTIONS.map((mode) => {
-                        const isSelected = workMode === mode.id;
-                        return (
-                          <label
-                            key={mode.id}
-                            className={`flex-1 flex items-center justify-center gap-2 h-full px-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${
-                              isSelected
-                                ? 'border-[#2563EB] bg-blue-50/30 text-gray-900 shadow-2xs'
-                                : 'border-[#D1D5DB] bg-white text-gray-700 hover:border-[#9CA3AF] hover:bg-slate-50'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="internshipWorkMode"
-                              value={mode.id}
-                              checked={isSelected}
-                              onChange={() => setWorkMode(mode.id)}
-                              className="w-3.5 h-3.5 text-blue-600 border-[#D1D5DB] focus:ring-blue-500 cursor-pointer accent-[#2563EB]"
-                            />
-                            <span className="select-none">{mode.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
+                  <WorkModeField
+                    inputName="internshipWorkMode"
+                    selectedModes={workModes}
+                    onToggle={handleWorkModeToggle}
+                    error={workModeError}
+                  />
 
                   {/* Number of Openings * */}
-                  <div>
-                    <label htmlFor="openings" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Number of Openings <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="openings"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="e.g. 5"
-                      value={formData.openings}
-                      onChange={(e) => {
-                        const sanitized = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
-                        handleInputChange('openings', sanitized);
-                      }}
-                      className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
-                      required
-                    />
-                  </div>
+                  <OpeningsInput
+                    value={formData.openings}
+                    onChange={(val) => handleInputChange('openings', val)}
+                  />
 
                   {/* Internship Type * */}
                   <div>
@@ -909,22 +1018,14 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                   )}
 
                   {/* Application Closing Date */}
-                  <div>
-                    <label htmlFor="deadline" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Application Closing Date
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="deadline"
-                        type="date"
-                        min={new Date().toISOString().split('T')[0]}
-                        value={formData.deadline}
-                        onChange={(e) => handleInputChange('deadline', e.target.value)}
-                        onClick={(e) => e.currentTarget.showPicker?.()}
-                        className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 outline-none transition-all duration-200 cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-                      />
-                    </div>
-                  </div>
+                  <ApplicationDeadlineField
+                    label="Application Closing Date"
+                    value={formData.deadline}
+                    onChange={(val) => handleInputChange('deadline', val)}
+                    minDeadlineDate={minDeadlineDate}
+                    isManagedHiring={isManagedHiring}
+                    freeActiveDays={freeActiveDays}
+                  />
                 </div>
               </div>
             </section>
@@ -943,85 +1044,23 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
                 </div>
               </div>
 
-              <div className="space-y-6">
-                {/* About the Internship * */}
-                <div>
-                  <RichTextArea
-                    label="About the Internship"
-                    value={formData.aboutRole}
-                    onChange={(val) => handleInputChange('aboutRole', val)}
-                    placeholder="Describe the internship, the team, what candidates will learn, and the projects they will work on..."
-                    maxLength={2000}
-                  />
-                </div>
-
-                {/* Roles & Responsibilities * */}
-                <div>
-                  <RichTextArea
-                    label="Roles & Responsibilities"
-                    value={formData.rolesResp}
-                    onChange={(val) => handleInputChange('rolesResp', val)}
-                    placeholder="List key responsibilities, daily tasks, project deliverables, and expectations..."
-                    maxLength={2000}
-                  />
-                </div>
-              </div>
+              <OpportunityDescriptionSection
+                formData={formData}
+                handleInputChange={handleInputChange}
+                descriptionLabel="About the Internship & Roles and Responsibilities"
+                descriptionPlaceholder="Describe the internship, key responsibilities, daily tasks, and project deliverables..."
+                descriptionMaxLength={5000}
+                descriptionError={aboutRoleError}
+              />
             </section>
 
             {/* ================= SECTION 03: SKILLS & ELIGIBILITY ================= */}
-            <section>
-              <div className="flex items-start gap-3 pb-4 mb-6 border-b border-slate-100">
-                <span className="w-8 h-8 rounded-lg bg-[#EFF4FF] text-[#155EEF] font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs">
-                  03
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Skills & Who Can Apply</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Specify the skills and requirements for applicants.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-5">
-                {/* Required Skills * */}
-                <div>
-                  <SkillsSection
-                    skills={skills}
-                    skillInput={skillInput}
-                    setSkillInput={setSkillInput}
-                    addSkill={addSkill}
-                    removeSkill={removeSkill}
-                    clearSkills={() => setSkills([])}
-                    recommendedSkills={RECOMMENDED_SKILLS}
-                    pillBorderColor="border-blue-200"
-                  />
-                  <span className="text-[11px] text-slate-400 mt-1 block">
-                    Add relevant technical skills, tools, or soft skills.
-                  </span>
-                </div>
-
-                {/* Who Can Apply? * */}
-                <div>
-                  <label htmlFor="eligibility" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                    Who Can Apply? <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    id="eligibility"
-                    rows={3}
-                    value={formData.eligibility}
-                    maxLength={1000}
-                    onChange={(e) => handleInputChange('eligibility', e.target.value)}
-                    placeholder="e.g. Final-year students, recent graduates, students pursuing B.Tech/BCA, eligible graduation years, or other requirements..."
-                    className="w-full bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl p-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200 resize-none"
-                    required
-                  />
-                  <div className="flex justify-between items-center text-[11px] text-slate-400 mt-1">
-                    <span>Clearly explain who is eligible to apply.</span>
-                    <span>{formData.eligibility.length}/1000 characters</span>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <SkillsEligibilitySection
+              formData={formData}
+              setFormData={setFormData}
+              setSkills={setSkills}
+              hasUserEditedRef={hasUserEditedRef}
+            />
 
             {/* ================= SECTION 04: PERKS & BENEFITS ================= */}
             <section>
@@ -1176,26 +1215,40 @@ export default function PostInternship({ isManagedHiring: isManagedProp } = {}) 
               isSavingDraft={isSavingDraft}
               isSubmitting={submitting}
               showSummary={false}
+              submitLabel={isRecheckEdit ? 'Update & Resubmit' : undefined}
             />
           </form>
         </main>
       </div>
 
       {!isManagedHiring && (
-        <PublishingPlanModal
-          isOpen={isPlanModalOpen}
-          onClose={() => setIsPlanModalOpen(false)}
-          onSelectPlan={handlePublishWithPlan}
-          opportunityType="internship"
-          isSubmitting={submitting}
-          usedCount={postingQuota.used}
-          remainingCount={postingQuota.remaining}
-          freeLimit={postingQuota.total}
-          isQuotaDisabled={postingQuota.isQuotaDisabled}
-          disabledNote={postingQuota.disabledNote}
-          appsPerPost={postingQuota.appsPerPost}
-          selectedPlan={postingPlan}
-        />
+        <>
+          <PublishingPlanModal
+            isOpen={isPlanModalOpen}
+            onClose={() => setIsPlanModalOpen(false)}
+            onSelectPlan={handlePublishWithPlan}
+            opportunityType="internship"
+            isSubmitting={submitting}
+            usedCount={postingQuota.used}
+            remainingCount={postingQuota.remaining}
+            freeLimit={postingQuota.total}
+            isQuotaDisabled={postingQuota.isQuotaDisabled}
+            disabledNote={postingQuota.disabledNote}
+            appsPerPost={postingQuota.appsPerPost}
+            selectedPlan={postingPlan}
+            isFreeDeadlineExceeded={isFreeDeadlineExceeded}
+            freeActiveDays={freeActiveDays}
+          />
+          <FreePostConfirmModal
+            isOpen={isFreeConfirmModalOpen}
+            onClose={() => setIsFreeConfirmModalOpen(false)}
+            onConfirm={handleConfirmFreePost}
+            opportunityType="internship"
+            opportunityTitle={formData.title}
+            remainingCount={postingQuota.remaining}
+            isSubmitting={submitting}
+          />
+        </>
       )}
 
       <UnderReviewModal

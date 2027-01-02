@@ -1,5 +1,6 @@
 import { memo } from "react";
-import { Building2, MapPin, CircleDot } from "lucide-react";
+import { Building2, MapPin, CircleDot, Eye } from "lucide-react";
+import { isDeadlineExpired } from "../../../../utils/helper/opportunityFormatter";
 import {
   parseLocationString,
   parseFieldString,
@@ -10,14 +11,18 @@ const OpportunityCard = ({
   item,
   onApplications,
   onClose,
+  onReopen,
   onDelete,
 }) => {
   if (!item) return null;
-
   const displayTitle = parseFieldString(item.title, "Untitled Opportunity");
-  const displayDepartment = parseFieldString(item.department, "General");
   const displayLocation = parseLocationString(item.location);
-  const displayWorkMode = parseFieldString(item.workMode, "Remote");
+  const rawWorkMode = parseFieldString(item.workMode, "Remote");
+
+        const displayWorkMode =
+        rawWorkMode.toUpperCase().replace(/[\s-]+/g, "_") === "WORK_FROM_OFFICE"
+        ? "On-Site"
+        : rawWorkMode;
 
   const statusStr = String(item.status || item.rawStatus || "").toLowerCase();
   const isItemDeleted = statusStr === "deleted" || statusStr.includes("deleted");
@@ -26,6 +31,18 @@ const OpportunityCard = ({
   const isItemDraft = statusStr === "draft";
   const isItemRejected = statusStr.includes("reject");
   const isItemActive = !isItemDeleted && !isItemRecheck && !isItemUnderReview && !isItemDraft && !isItemRejected && (statusStr === "active" || statusStr === "published");
+  const rawItemStatus = String(item.rawStatus || item.rawItem?.status || "").toUpperCase();
+  const isItemExpired =
+    rawItemStatus === "EXPIRED" || isDeadlineExpired(item.rawItem || item);
+  const isItemReopenable =
+    !isItemDeleted &&
+    !isItemRecheck &&
+    !isItemUnderReview &&
+    !isItemDraft &&
+    !isItemRejected &&
+    !isItemActive &&
+    !isItemExpired &&
+    (statusStr === "closed" || statusStr === "inactive" || statusStr === "on hold");
   const { deletionReason, rejectionReason, recheckReason: rawRecheck } = extractModerationFields(item);
   const recheckReason = rawRecheck || rejectionReason;
   const noticeBox = isItemDeleted && deletionReason
@@ -38,8 +55,8 @@ const OpportunityCard = ({
 
   const displayType =
     item.type?.toLowerCase() === "internship" || item.isInternship
-      ? "Internship"
-      : "Job";
+        ? "Internship"
+        : "Job";
 
   const applicationsCount =
     item.applicationsCount ??
@@ -47,12 +64,17 @@ const OpportunityCard = ({
     item.totalApplicants ??
     (Array.isArray(item.applications) ? item.applications.length : 0);
 
+  const viewsCount = item.views ?? item.viewsCount ?? 0;
+
   return (
     <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 group">
       {/* Left Column: Details */}
       <div className="flex flex-col min-w-0 flex-1">
         {/* Title */}
-        <h3 className="text-base font-semibold text-slate-900 tracking-tight">
+        <h3
+          title={displayTitle}
+          className="text-base font-semibold text-slate-900 tracking-tight max-w-[360px] truncate"
+        >
           {displayTitle}
         </h3>
 
@@ -73,7 +95,7 @@ const OpportunityCard = ({
             </span>
           ) : isItemRecheck ? (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FEF3C7] text-[#92400E] border border-amber-200">
-              Recheck
+              RECHECK REQUIRED
             </span>
           ) : isItemRejected ? (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/60">
@@ -104,10 +126,6 @@ const OpportunityCard = ({
 
         {/* Meta Row: Department, Location, Work Mode, Applications */}
         <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-5 gap-y-1.5 text-xs text-slate-500 font-normal mt-2.5">
-          <div className="flex items-center gap-1.5">
-            <Building2 size={13} className="text-slate-400 shrink-0" />
-            <span>{displayDepartment}</span>
-          </div>
 
           <div className="flex items-center gap-1.5">
             <MapPin size={13} className="text-slate-400 shrink-0" />
@@ -127,6 +145,17 @@ const OpportunityCard = ({
           >
             {applicationsCount} Applications
           </button>
+
+          <div
+            className="inline-flex items-center gap-1.5 text-slate-500 font-normal tabular-nums"
+            title="Total Views"
+          >
+            <Eye size={13} className="text-[#2563EB]/75 shrink-0" />
+            <span>
+              <span className="font-medium text-slate-700">{viewsCount}</span>{" "}
+              {viewsCount === 1 ? "View" : "Views"}
+            </span>
+          </div>
         </div>
 
         {noticeBox && (
@@ -155,6 +184,17 @@ const OpportunityCard = ({
             className="flex-1 sm:flex-initial text-center justify-center border border-amber-200/70 bg-amber-50/70 hover:bg-amber-100 text-amber-800 font-medium text-xs py-1.5 px-3 rounded-lg transition-all cursor-pointer"
           >
             Close
+          </button>
+        )}
+
+        {/* Set Active (if closed/inactive in managed portal) */}
+        {isItemReopenable && onReopen && (
+          <button
+            type="button"
+            onClick={() => onReopen(item)}
+            className="flex-1 sm:flex-initial text-center justify-center border border-emerald-200/80 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 font-medium text-xs py-1.5 px-3 rounded-lg transition-all cursor-pointer whitespace-nowrap"
+          >
+            Set Active
           </button>
         )}
 

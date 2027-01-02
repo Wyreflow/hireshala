@@ -1,15 +1,17 @@
 import { useCallback, useState, useEffect, useRef, useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Check, Info, Loader2, ChevronDown } from "lucide-react";
 
 import {
   EMAIL_REGEX,
   PHONE_REGEX,
+  HEADQUARTERS_LOCATION_REGEX,
   ERROR_CLASS as ERROR_CLASSES,
 } from "../formConstants";
-import { companyInfo } from "../../../../services/recuriter/recruiter-profile";
-import { INITIAL_COMPANY_DIRECTORY } from "../../../admin/PartnerCompanies/data/mockCompanyDirectoryData";
-import { isCompanyFilled } from "./utils/companyLock";
+import { companyInfo } from "../../../../services/recruiter/recruiter-profile";
+import { isCompanyLockedForRecruiter } from "./utils/companyLock";
+import { isRequestCanceled } from "../../../../utils/error/errorHandler";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const sanitizePhoneNumber = (value, maxLength = 10) =>
   value.replace(/\D/g, "").slice(0, maxLength);
@@ -19,6 +21,8 @@ const FIELD_ERROR_MESSAGES = {
   email: "Enter a valid official email",
   phone: "Contact number must be exactly 10 digits",
   whatsapp: "Whatsapp number must be exactly 10 digits",
+  headquartersLocation:
+    "Please enter a valid headquarters location containing at least one alphabetic character.",
 };
 
 const getInitialCompanyName = () => {
@@ -56,7 +60,6 @@ const FORM_TO_COMPANY_FIELD = {
   instagram: "instagram",
   websiteUrl: "website",
   registrationNumber: "registrationNumber",
-  cinNumber: "cinNumber",
   yearFounded: "yearFounded",
   companySize: "companySize",
   headquartersLocation: "headquartersLocation",
@@ -64,21 +67,25 @@ const FORM_TO_COMPANY_FIELD = {
 };
 
 const LOCKED_FIELD_HINT = "Already filled in. Contact the HireShala admin to change it.";
+const LOGIN_EMAIL_LOCK_HINT =
+  "Official company email matches your recruiter login email and cannot be edited.";
 
 const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const initialComp = getInitialCompanyName();
+  const initialLoginEmail = tokenStorage.getRecruiterLoginEmail();
 
   const {
     register,
     handleSubmit,
     setValue,
     getValues,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm({
     mode: "onTouched",
     defaultValues: {
       organizationName: initialComp || "",
+      officeEmail: initialLoginEmail || "",
     },
   });
 
@@ -86,11 +93,16 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const [isLocked, setIsLocked] = useState(false);
   // Details this recruiter may not change because they already hold a real value.
   const [lockedFields, setLockedFields] = useState([]);
+  const [loginCompanyEmail, setLoginCompanyEmail] = useState(initialLoginEmail);
   const [isCompanyDropdownOpen, setIsCompanyDropdownOpen] = useState(false);
   const companyDropdownRef = useRef(null);
   const inputRef = useRef(null);
 
-  const companyInput = watch("organizationName") || "";
+  const watchedOrganizationName = useWatch({
+    control,
+    name: "organizationName",
+  });
+  const companyInput = watchedOrganizationName || "";
 
   useEffect(() => {
     register("organizationName", {
@@ -103,23 +115,10 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
         shouldValidate: true,
         shouldDirty: true,
       });
-
-      const matched = INITIAL_COMPANY_DIRECTORY.find(
-        (c) => c.companyName.toLowerCase() === defaultComp.toLowerCase()
-      );
-      if (matched?.companyWebsite && !getValues("websiteUrl")) {
-        setValue("websiteUrl", matched.companyWebsite, { shouldDirty: true });
-      }
     }
   }, [register, setValue, getValues]);
 
-  const filteredCompanies = useMemo(() => {
-    const q = (companyInput || "").trim().toLowerCase();
-    if (!q) return INITIAL_COMPANY_DIRECTORY;
-    return INITIAL_COMPANY_DIRECTORY.filter((c) =>
-      c.companyName.toLowerCase().includes(q)
-    );
-  }, [companyInput]);
+  const filteredCompanies = useMemo(() => [], []);
 
   const handleSelectCompany = (comp) => {
     setValue("organizationName", comp.companyName, {
@@ -155,19 +154,56 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
 
   // Load existing data from the API (no cached/localStorage source of truth)
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadCompanyData = async () => {
       const defaultComp = getInitialCompanyName();
+      const storedLoginEmail = tokenStorage.getRecruiterLoginEmail();
       try {
         const { default: PrivateApi } = await import(
           "../../../../utils/privateApi"
         );
-        const response = await PrivateApi.get("/company-info");
+        const [companyRes, profileRes] = await Promise.allSettled([
+          PrivateApi.get("/company-info", { signal: controller.signal }),
+          PrivateApi.get("/recruiter/profile", { signal: controller.signal }),
+        ]);
+        if (controller.signal.aborted) return;
 
-        const rawData = response.data?.data;
+        const companyErr =
+          companyRes.status === "rejected" ? companyRes.reason : null;
+        if (isRequestCanceled(companyErr)) return;
+
+        const profileRaw =
+          profileRes.status === "fulfilled"
+            ? profileRes.value?.data?.data
+            : null;
+        const resolvedLoginEmail = String(
+          profileRaw?.email ||
+            storedLoginEmail ||
+            profileRaw?.corporateEmail ||
+            profileRaw?.companyEmail ||
+            ""
+        ).trim();
+
+        if (resolvedLoginEmail) {
+          setLoginCompanyEmail(resolvedLoginEmail);
+          setValue("officeEmail", resolvedLoginEmail, {
+            shouldValidate: true,
+            shouldDirty: false,
+            shouldTouch: false,
+          });
+        }
+
+        const rawData =
+          companyRes.status === "fulfilled" ? companyRes.value?.data?.data : null;
         if (rawData && !Array.isArray(rawData)) {
           const apiData = rawData.company || rawData;
-          setIsLocked(isCompanyFilled(apiData));
-          setLockedFields(Array.isArray(apiData.lockedFields) ? apiData.lockedFields : []);
+          setIsLocked(isCompanyLockedForRecruiter(apiData));
+          setLockedFields(
+            isCompanyLockedForRecruiter(apiData) && Array.isArray(apiData.lockedFields)
+              ? apiData.lockedFields
+              : []
+          );
           const compName =
             apiData.organizationName ||
             apiData.companyName ||
@@ -176,7 +212,11 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
           const formData = {
             organizationName: compName,
             officeEmail:
-              apiData.officialEmail || apiData.officeEmail || apiData.email || "",
+              resolvedLoginEmail ||
+              apiData.officialEmail ||
+              apiData.officeEmail ||
+              apiData.email ||
+              "",
             contactNo:
               apiData.contactNumber || apiData.contactNo || "",
             whatsappNo:
@@ -184,8 +224,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
             linkedin: apiData.linkedin || "",
             instagram: apiData.instagram || "",
             websiteUrl: apiData.website || apiData.websiteUrl || "",
-            registrationNumber: apiData.registrationNumber || "",
-            cinNumber: apiData.cinNumber || "",
+            registrationNumber: apiData.registrationNumber || apiData.cinNumber || "",
             yearFounded: apiData.yearFounded || "",
             companySize: apiData.companySize || "",
             headquartersLocation:
@@ -210,7 +249,8 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
             shouldDirty: true,
           });
         }
-      } catch {
+      } catch (err) {
+        if (isRequestCanceled(err) || controller.signal.aborted) return;
         // If API fails (e.g. new recruiter), leave the form empty (or the signup default company)
         if (defaultComp) {
           setValue("organizationName", defaultComp, {
@@ -222,6 +262,9 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
     };
 
     void loadCompanyData();
+    return () => {
+      controller.abort();
+    };
   }, [setValue]);
 
   const handlePhoneInput = useCallback((event, maxLength = 10) => {
@@ -231,24 +274,24 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   const submitForm = async (data) => {
     setIsApiSubmitting(true);
     try {
+      const trimmedHeadquarters = (data.headquartersLocation || "").trim();
       const apiPayload = {
         organizationName: data.organizationName,
-        officialEmail: data.officeEmail,
+        officialEmail: loginCompanyEmail || data.officeEmail,
         contactNumber: data.contactNo,
         whatsappNumber: data.whatsappNo || "",
         linkedin: data.linkedin || "",
         instagram: data.instagram || "",
         website: data.websiteUrl || "",
-        registrationNumber: data.registrationNumber || "",
-        cinNumber: data.cinNumber || "",
+        registrationNumber: (data.registrationNumber || "").trim(),
         yearFounded: data.yearFounded || "",
         companySize: data.companySize,
-        location: data.headquartersLocation,
-        headquartersLocation: data.headquartersLocation,
+        location: trimmedHeadquarters,
+        headquartersLocation: trimmedHeadquarters,
         fullAddress: data.fullAddress,
         companyDescription:
           data.fullAddress ||
-          `${data.organizationName} based in ${data.headquartersLocation}`,
+          `${data.organizationName} based in ${trimmedHeadquarters}`,
         industry: "Technology",
         registrationDate: data.yearFounded
           ? `${data.yearFounded}-01-01`
@@ -284,11 +327,23 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
   };
 
   // Thin, clean 1px border styling with subtle focus ring (never thick/mota)
-  const isFieldLocked = (name) => lockedFields.includes(FORM_TO_COMPANY_FIELD[name]);
+  const isFieldLocked = (name) =>
+    lockedFields.includes(FORM_TO_COMPANY_FIELD[name]) ||
+    (name === "officeEmail" && Boolean(loginCompanyEmail));
 
   // Already-filled details are shown but cannot be edited; empty ones stay open.
   const lockProps = (name) =>
-    isFieldLocked(name) ? { readOnly: true, tabIndex: -1, title: LOCKED_FIELD_HINT } : {};
+    isFieldLocked(name)
+      ? {
+          readOnly: true,
+          tabIndex: -1,
+          "aria-readonly": true,
+          title:
+            name === "officeEmail" && loginCompanyEmail
+              ? LOGIN_EMAIL_LOCK_HINT
+              : LOCKED_FIELD_HINT,
+        }
+      : {};
 
   // A select has no read-only state, so its changes are blocked instead.
   const selectLockProps = (name) =>
@@ -342,8 +397,8 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
           role="status"
           className="mb-6 rounded-lg border border-[#FEDF89] bg-[#FFFAEB] px-4 py-3 text-sm text-[#93370D]"
         >
-          These company details are already filled in and can&apos;t be changed
-          here. Contact the HireShala admin if something needs to be updated.
+          Your company information is locked after admin approval and can&apos;t be
+          changed here. Contact the HireShala admin if something needs to be updated.
         </div>
       )}
 
@@ -478,8 +533,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
                           <img
                             src={c.companyIcon}
                             alt={c.companyName}
-                            className="w-5 h-5 object-contain shrink-0"
-                          />
+                            className="w-5 h-5 object-contain shrink-0" loading="lazy" decoding="async" width="20" height="20" />
                         ) : (
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded font-normal ${
@@ -690,39 +744,21 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
 
         {/* Fields Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
-          {/* Registration Number */}
-          <div>
+          {/* CIN / Registration Number */}
+          <div className="sm:col-span-2">
             <label
               htmlFor="registrationNumber"
               className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
             >
-              REGISTRATION NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
+              CIN/REGISTRATION NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
             </label>
             <input
               id="registrationNumber"
               type="text"
-              placeholder="Company registration number"
+              placeholder="Enter CIN or registration number"
               className={getInputClass(errors.registrationNumber)}
               {...lockProps("registrationNumber")}
               {...register("registrationNumber")}
-            />
-          </div>
-
-          {/* CIN Number */}
-          <div>
-            <label
-              htmlFor="cinNumber"
-              className="text-[11px] font-bold text-[#344054] uppercase tracking-wider mb-1.5 block"
-            >
-              CIN NUMBER <span className="text-red-500 font-bold ml-0.5">*</span>
-            </label>
-            <input
-              id="cinNumber"
-              type="text"
-              placeholder="Corporate Identity Number"
-              className={getInputClass(errors.cinNumber)}
-              {...lockProps("cinNumber")}
-              {...register("cinNumber")}
             />
           </div>
 
@@ -794,6 +830,18 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
                 required: FIELD_ERROR_MESSAGES.required(
                   "Headquarters Location"
                 ),
+                validate: (value) => {
+                  const trimmed = (value || "").trim();
+                  if (!trimmed) {
+                    return FIELD_ERROR_MESSAGES.required(
+                      "Headquarters Location"
+                    );
+                  }
+                  if (!HEADQUARTERS_LOCATION_REGEX.test(trimmed)) {
+                    return FIELD_ERROR_MESSAGES.headquartersLocation;
+                  }
+                  return true;
+                },
               })}
             />
             {errors.headquartersLocation && (
@@ -836,7 +884,7 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
             <strong className="text-[#101828] font-semibold">
               Use official company information.
             </strong>{" "}
-            Provide registration and CIN details where applicable to your
+            Provide your CIN or registration number where applicable to your
             organization&apos;s legal structure.
           </p>
         </div>
@@ -874,7 +922,11 @@ const CompanyForm = ({ onSubmitSuccess, onCancel }) => {
               </>
             ) : (
               <>
-                <span>{isLocked ? "Continue to Dashboard" : "Complete Profile"}</span>
+                <span>
+                  {isLocked
+                    ? "Continue to Dashboard"
+                    : "Complete Profile"}
+                </span>
                 <Check size={16} strokeWidth={2.5} aria-hidden="true" />
               </>
             )}

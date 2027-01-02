@@ -21,25 +21,40 @@ describe("FRONTEND_TO_BACKEND_MODULE_MAP", () => {
 });
 
 describe("getGrantedFrontendModuleIds", () => {
-  it("expands a shared backend module to every frontend item it unlocks", () => {
+  it("keeps per-page backend modules independent across job and enquiry sections", () => {
     const granted = getGrantedFrontendModuleIds({
       permissions: [{ module: "job-posted-list", actions: ["view"] }],
     });
     expect(granted.has("jobs_posted_list")).toBe(true);
-    expect(granted.has("under_review")).toBe(true);
-    expect(granted.has("premium_opportunity")).toBe(true);
-    expect(granted.has("selected_students_tracker")).toBe(true);
-  });
-
-  it("maps sections to the module that actually gates their APIs", () => {
+    expect(granted.has("under_review")).toBe(false);
+    expect(granted.has("premium_opportunity")).toBe(false);
+    expect(granted.has("selected_students_tracker")).toBe(false);
     expect(
       getGrantedFrontendModuleIds({
-        permissions: [{ module: "recruiter-account-management", actions: ["view"] }],
+        permissions: [{ module: "premium-opportunities", actions: ["view"] }],
+      }).has("premium_opportunity")
+    ).toBe(true);
+    expect(
+      getGrantedFrontendModuleIds({
+        permissions: [{ module: "under-review", actions: ["view"] }],
+      }).has("under_review")
+    ).toBe(true);
+    expect(
+      getGrantedFrontendModuleIds({
+        permissions: [{ module: "selected-students", actions: ["view"] }],
+      }).has("selected_students_tracker")
+    ).toBe(true);
+  });
+
+  it("maps sections to their dedicated backend modules", () => {
+    expect(
+      getGrantedFrontendModuleIds({
+        permissions: [{ module: "managed-hiring-enquiry", actions: ["view"] }],
       }).has("managed_hiring_enquiry")
     ).toBe(true);
     expect(
       getGrantedFrontendModuleIds({
-        permissions: [{ module: "premium-internship-program", actions: ["view"] }],
+        permissions: [{ module: "corporate-launchpad-enquiry", actions: ["view"] }],
       }).has("corporate_launchpad_enquiry")
     ).toBe(true);
   });

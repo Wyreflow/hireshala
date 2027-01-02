@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useSafeTimeout } from "../../../hooks/useSafeTimeout";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import toast from "react-hot-toast";
@@ -7,15 +8,12 @@ import Select from "../../../components/Common_ui/Select/Select";
 import { submitCollegeEnquiry } from "../../../services/college/collegeEnquiry";
 
 import {
-  Building2,
-  User,
-  Users,
-  Hash,
-  FileText,
   ArrowRight,
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Plus,
+  X,
 } from "lucide-react";
 
 /* =========================================================
@@ -28,45 +26,9 @@ const lettersOnlyRegex = /^[A-Za-z]+(?:\s+[A-Za-z]+)*$/;
 // Exactly 10 digits
 const phoneRegex = /^[0-9]{10}$/;
 
-const INDIAN_STATES = [
-  "Andaman and Nicobar Islands",
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chandigarh",
-  "Chhattisgarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jammu and Kashmir",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Ladakh",
-  "Lakshadweep",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Puducherry",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  "Other",
-];
+import { INDIAN_STATES as BASE_INDIAN_STATES } from "../../../constants/indianStates";
+
+const INDIAN_STATES = [...BASE_INDIAN_STATES, "Other"];
 
 /* =========================================================
    VALIDATION SCHEMA
@@ -248,19 +210,22 @@ const AVAILABLE_REQUIREMENTS = [
 ========================================================= */
 
 const inputBase =
-  "w-full rounded-lg border bg-white px-4 py-3 text-sm text-[#002068] outline-none transition placeholder:text-slate-400 hover:border-[#B8C9E5] focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/10";
+  "w-full h-[43px] rounded-[7px] border bg-white px-3 text-[13px] text-[#172033] outline-none transition placeholder:text-[#94a3b8] focus:border-[#2563eb] focus:ring-3 focus:ring-[#2563eb]/10";
+
+const textareaBase =
+  "w-full min-h-[110px] rounded-[7px] border bg-white px-3 py-2.5 text-[13px] text-[#172033] outline-none transition placeholder:text-[#94a3b8] focus:border-[#2563eb] focus:ring-3 focus:ring-[#2563eb]/10 resize-y";
 
 const labelBase =
-  "mb-1.5 block text-sm font-medium text-[#002068]";
+  "mb-[7px] block text-[13px] font-semibold text-[#334155]";
 
 const sectionBase =
-  "space-y-5 pt-7 border-t border-[#E5EBF5] first:border-t-0 first:pt-0";
+  "mb-[30px]";
 
 const sectionTitle =
-  "flex items-center gap-3 text-base font-semibold text-[#002068]";
+  "flex items-center gap-[11px] border-b border-[#e8edf3] pb-[13px] mb-[20px]";
 
-const iconWrapper =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF3FF]";
+const numberBadge =
+  "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[7px] bg-[#eff6ff] text-[12px] font-bold text-[#2563eb]";
 
 const errorClass =
   "border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500/10";
@@ -277,6 +242,89 @@ const FieldError = ({ message }) => {
       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
       <span>{message}</span>
     </p>
+  );
+};
+
+const TagMultiSelect = ({
+  options,
+  selected,
+  onToggle,
+  emptyPlaceholder = "Tap options below to add",
+}) => {
+  const remaining = options.filter((item) => !selected.includes(item));
+
+  return (
+    <div>
+      {/* Mobile View: Tag Box + Quick-Select Chips */}
+      <div className="sm:hidden">
+        <div className="min-h-[44px] rounded-[8px] border border-[#d1d5db] bg-[#f8fafc] px-2.5 py-2 flex flex-wrap items-center gap-1.5">
+          {selected.length === 0 ? (
+            <span className="px-1 text-[12px] text-[#94a3b8]">
+              {emptyPlaceholder}
+            </span>
+          ) : (
+            selected.map((item) => (
+              <span
+                key={item}
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#bfdbfe] bg-[#eff6ff] px-2.5 py-1 text-[12px] font-semibold text-[#1d4ed8]"
+              >
+                <span>{item}</span>
+                <button
+                  type="button"
+                  onClick={() => onToggle(item)}
+                  aria-label={`Remove ${item}`}
+                  className="rounded-full p-0.5 text-[#3b82f6] transition hover:bg-[#dbeafe] hover:text-[#1e40af] cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))
+          )}
+        </div>
+
+        {remaining.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {remaining.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => onToggle(item)}
+                className="inline-flex items-center gap-1 rounded-[7px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#334155] transition hover:border-[#93c5fd] hover:bg-[#f8faff] hover:text-[#1d4ed8] cursor-pointer"
+              >
+                <Plus className="h-3 w-3 text-[#64748b]" />
+                <span>{item}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop / Larger Screen View: 2-Column Checkbox Grid */}
+      <div className="hidden sm:grid sm:grid-cols-2 sm:gap-[10px]">
+        {options.map((item) => {
+          const isSelected = selected.includes(item);
+
+          return (
+            <label
+              key={item}
+              className={`flex items-center gap-[9px] rounded-[7px] border p-[11px] text-[12px] font-medium cursor-pointer transition select-none ${
+                isSelected
+                  ? "border-[#2563eb] bg-[#f8faff] text-[#172033]"
+                  : "border-[#e2e8f0] bg-white text-[#172033] hover:border-[#93b4f8] hover:bg-[#f8faff]"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggle(item)}
+                className="h-[15px] w-[15px] shrink-0 accent-[#2563eb] cursor-pointer"
+              />
+              <span>{item}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
   );
 };
 
@@ -300,11 +348,21 @@ const StateSelect = ({ value, onChange }) => {
    MAIN COMPONENT
 ========================================================= */
 
+function LimitNotice({ value, limit }) {
+  if ((value || "").length < limit) return null;
+  return (
+    <p className="mt-1 text-xs font-medium text-red-600">
+      You have reached the {limit}-character limit.
+    </p>
+  );
+}
+
 export default function PartnerWithHireshalaForm({
   onSubmitted,
   isSubmitted: controlledIsSubmitted,
   setIsSubmitted: controlledSetIsSubmitted,
 }) {
+  const scheduleTimeout = useSafeTimeout();
   const [internalIsSubmitted, setInternalIsSubmitted] = useState(false);
 
   const isSubmitted =
@@ -326,7 +384,7 @@ export default function PartnerWithHireshalaForm({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     clearErrors,
     reset,
@@ -361,11 +419,20 @@ export default function PartnerWithHireshalaForm({
     mode: "onSubmit",
   });
 
-  const selectedState = watch("state") || "";
-  const selectedCourses = watch("courses") || [];
-  const selectedRequirements = watch("requirements") || [];
-  const additionalRequirements =
-    watch("additionalRequirements") || "";
+  const [
+    watchedState,
+    watchedCourses,
+    watchedRequirements,
+    watchedAdditionalRequirements,
+  ] = useWatch({
+    control,
+    name: ["state", "courses", "requirements", "additionalRequirements"],
+  });
+  const watchedFields = useWatch({ control });
+  const selectedState = watchedState || "";
+  const selectedCourses = watchedCourses || [];
+  const selectedRequirements = watchedRequirements || [];
+  const additionalRequirements = watchedAdditionalRequirements || "";
 
   /* =========================================================
      TOGGLE CHIP
@@ -468,7 +535,7 @@ export default function PartnerWithHireshalaForm({
               onClick={() => {
                 reset();
                 setIsSubmitted(false);
-                setTimeout(() => {
+                scheduleTimeout(() => {
                   formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }, 50);
               }}
@@ -488,86 +555,78 @@ export default function PartnerWithHireshalaForm({
   ========================================================= */
 
   return (
-    <div ref={formRef} className="min-h-screen bg-[#F8F9FF] px-4 py-12 font-sans sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-3xl space-y-8">
+    <div ref={formRef} className="w-full text-[#172033] leading-relaxed">
+      <div className="mx-auto max-w-[850px]">
 
         {/* =================================================
             HEADER
         ================================================= */}
 
-        <div className="space-y-4 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#DCE5F2] bg-white px-4 py-1.5 text-xs font-semibold text-[#003399] shadow-sm">
-            <Building2 className="h-4 w-4 text-[#003399]" />
-            <span>College Enquiry</span>
+        <header className="mb-4 text-center lg:text-left">
+          <div className="mb-1 text-[20px] font-extrabold text-[#2563eb]">
+            Hire<span className="text-[#172033]">shala</span>
           </div>
+          <h2 className="mb-1 text-[20px] font-bold text-[#172033] sm:text-[24px]">
+            College Partnership Enquiry
+          </h2>
 
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-[#002068] sm:text-4xl">
-              Partner With Hireshala
-            </h1>
-
-            <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-600">
-              Share your requirements. Our team will connect
-              with your college.
-            </p>
-          </div>
-        </div>
+          <p className="text-[13px] text-[#64748b]">
+            Connect your institution with industry opportunities,
+            campus hiring, internships, corporate workshops and training programs.
+          </p>
+        </header>
 
         {/* =================================================
             FORM CARD
         ================================================= */}
 
-        <div className="rounded-2xl border border-[#DCE5F2] bg-white p-6 shadow-[0_8px_30px_rgba(0,32,104,0.06)] sm:p-10">
+        <div className="rounded-[12px] border border-[#e2e8f0] bg-white p-[20px_15px] sm:p-[30px] shadow-[0_4px_18px_rgba(15,23,42,.04)]">
 
           <form
             onSubmit={handleSubmit(onSubmit)}
             noValidate
-            className="space-y-7"
           >
 
             {/* =================================================
-                SECTION 1 — COLLEGE DETAILS
+                SECTION 01 — COLLEGE DETAILS
             ================================================= */}
 
             <section className={sectionBase}>
               <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <Building2 className="h-5 w-5 text-[#003399]" />
+                <span className={numberBadge}>01</span>
+                <h2 className="text-[14px] font-bold text-[#172033] sm:text-[16px]">College Details</h2>
+              </div>
+
+              <div className="grid grid-cols-1 gap-x-[20px] gap-y-[18px] sm:grid-cols-2">
+                {/* College Name */}
+                <div className="sm:col-span-2">
+                  <label className={labelBase}>
+                    College / Institution Name{" "}
+                    <span className="text-[#dc2626]">*</span>
+                  </label>
+
+                  <input
+                    type="text"
+                    maxLength={150}
+                    placeholder="e.g. Indian Institute of Technology"
+                    {...register("collegeName")}
+                    className={`${inputBase} ${errors.collegeName
+                        ? errorClass
+                        : "border-[#dbe2ea]"
+                      }`}
+                  />
+
+                  <FieldError
+                    message={errors.collegeName?.message}
+                  />
+                  <LimitNotice value={watchedFields?.collegeName} limit={150} />
                 </div>
 
-                <span>College Details</span>
-              </div>
-
-              {/* College Name */}
-
-              <div>
-                <label className={labelBase}>
-                  College / Institution Name{" "}
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="e.g. Indian Institute of Technology"
-                  {...register("collegeName")}
-                  className={`${inputBase} ${errors.collegeName
-                      ? errorClass
-                      : "border-[#DCE5F2]"
-                    }`}
-                />
-
-                <FieldError
-                  message={errors.collegeName?.message}
-                />
-              </div>
-
-              {/* State / City */}
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* State */}
                 <div>
                   <label className={labelBase}>
                     State{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <StateSelect
@@ -585,14 +644,16 @@ export default function PartnerWithHireshalaForm({
                   />
                 </div>
 
+                {/* City */}
                 <div>
                   <label className={labelBase}>
                     City{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
                     type="text"
+                    maxLength={50}
                     placeholder="e.g. Bhopal"
                     {...register("city", {
                       onChange: (event) => {
@@ -605,108 +666,92 @@ export default function PartnerWithHireshalaForm({
                     })}
                     className={`${inputBase} ${errors.city
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
                   <FieldError
                     message={errors.city?.message}
                   />
+                  <LimitNotice value={watchedFields?.city} limit={50} />
                 </div>
-              </div>
 
-              {/* Courses */}
+                {/* Courses Offered */}
+                <div className="sm:col-span-2">
+                  <span className={labelBase}>
+                    Courses Offered{" "}
+                    <span className="text-[#dc2626]">*</span>
+                  </span>
 
-              <div>
-                <span className={labelBase}>
-                  Courses Offered{" "}
-                  <span className="text-red-500">*</span>
-                </span>
+                  <TagMultiSelect
+                    options={AVAILABLE_COURSES}
+                    selected={selectedCourses}
+                    onToggle={(course) =>
+                      toggleSelection(course, "courses", selectedCourses)
+                    }
+                    emptyPlaceholder="Tap courses below to select"
+                  />
+                  <p className="mt-1.5 text-[11px] text-[#64748b]">Select at least one course.</p>
 
-                <div className="flex flex-wrap gap-2">
-                  {AVAILABLE_COURSES.map((course) => {
-                    const isSelected =
-                      selectedCourses.includes(course);
+                  <FieldError
+                    message={errors.courses?.message}
+                  />
 
-                    return (
-                      <button
-                        key={course}
-                        type="button"
-                        onClick={() =>
-                          toggleSelection(
-                            course,
-                            "courses",
-                            selectedCourses
-                          )
-                        }
-                        className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition ${isSelected
-                            ? "border-[#003399] bg-[#003399] text-white shadow-sm"
-                            : "border-[#DCE5F2] bg-white text-[#002068] hover:border-[#003399] hover:bg-[#EEF3FF]"
+                  {selectedCourses.includes("Other") && (
+                    <div className="mt-3">
+                      <label className={labelBase}>
+                        Specify Other Course(s){" "}
+                        <span className="text-[#dc2626]">*</span>
+                      </label>
+
+                      <input
+                        type="text"
+                        maxLength={100}
+                        placeholder="e.g. B.Sc, Diploma, B.Arch, Pharmacy"
+                        {...register("otherCourse")}
+                        className={`${inputBase} ${errors.otherCourse
+                            ? errorClass
+                            : "border-[#dbe2ea]"
                           }`}
-                      >
-                        {course}
-                      </button>
-                    );
-                  })}
+                      />
+
+                      <FieldError
+                        message={errors.otherCourse?.message}
+                      />
+                      <LimitNotice value={watchedFields?.otherCourse} limit={100} />
+                    </div>
+                  )}
                 </div>
 
-                <FieldError
-                  message={errors.courses?.message}
-                />
-
-                {selectedCourses.includes("Other") && (
-                  <div className="mt-3">
-                    <label className="mb-1.5 block text-xs font-medium text-[#002068]">
-                      Specify Other Course(s){" "}
-                      <span className="text-red-500">*</span>
-                    </label>
-
-                    <input
-                      type="text"
-                      maxLength={100}
-                      placeholder="e.g. B.Sc, Diploma, B.Arch, Pharmacy"
-                      {...register("otherCourse")}
-                      className={`${inputBase} ${errors.otherCourse
-                          ? errorClass
-                          : "border-[#DCE5F2]"
-                        }`}
-                    />
-
-                    <FieldError
-                      message={errors.otherCourse?.message}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* College Email / Contact */}
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* College Email */}
                 <div>
                   <label className={labelBase}>
                     College Email{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
                     type="email"
+                    maxLength={100}
                     placeholder="info@college.edu"
                     {...register("collegeEmail")}
                     className={`${inputBase} ${errors.collegeEmail
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
                   <FieldError
                     message={errors.collegeEmail?.message}
                   />
+                  <LimitNotice value={watchedFields?.collegeEmail} limit={100} />
                 </div>
 
+                {/* College Contact */}
                 <div>
                   <label className={labelBase}>
                     College Contact Number{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
@@ -727,7 +772,7 @@ export default function PartnerWithHireshalaForm({
                     )}
                     className={`${inputBase} ${errors.collegeContactNumber
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
@@ -736,82 +781,83 @@ export default function PartnerWithHireshalaForm({
                       errors.collegeContactNumber?.message
                     }
                   />
+                  
                 </div>
               </div>
             </section>
 
             {/* =================================================
-                SECTION 2 — TPO
+                SECTION 02 — TPO
             ================================================= */}
 
             <section className={sectionBase}>
               <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <User className="h-5 w-5 text-[#003399]" />
+                <span className={numberBadge}>02</span>
+                <h2 className="text-[14px] font-bold text-[#172033] sm:text-[16px]">TPO / Placement Head Details</h2>
+              </div>
+
+              <div className="grid grid-cols-1 gap-x-[20px] gap-y-[18px] sm:grid-cols-2">
+                {/* TPO Name */}
+                <div className="sm:col-span-2">
+                  <label className={labelBase}>
+                    TPO / Placement Head Name{" "}
+                    <span className="text-[#dc2626]">*</span>
+                  </label>
+
+                  <input
+                    type="text"
+                    maxLength={100}
+                    placeholder="e.g. Rajesh Kumar"
+                    {...register("tpoName", {
+                      onChange: (event) => {
+                        event.target.value =
+                          event.target.value.replace(
+                            /[^A-Za-z\s]/g,
+                            ""
+                          );
+                      },
+                    })}
+                    className={`${inputBase} ${errors.tpoName
+                        ? errorClass
+                        : "border-[#dbe2ea]"
+                      }`}
+                  />
+
+                  <FieldError
+                    message={errors.tpoName?.message}
+                  />
+                  <LimitNotice value={watchedFields?.tpoName} limit={100} />
                 </div>
 
-                <span>TPO / Placement Head</span>
-              </div>
-
-              {/* TPO Name */}
-
-              <div>
-                <label className={labelBase}>
-                  TPO / Placement Head Name{" "}
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="e.g. Rajesh Kumar"
-                  {...register("tpoName", {
-                    onChange: (event) => {
-                      event.target.value =
-                        event.target.value.replace(
-                          /[^A-Za-z\s]/g,
-                          ""
-                        );
-                    },
-                  })}
-                  className={`${inputBase} ${errors.tpoName
-                      ? errorClass
-                      : "border-[#DCE5F2]"
-                    }`}
-                />
-
-                <FieldError
-                  message={errors.tpoName?.message}
-                />
-              </div>
-
-              {/* TPO Email / Contact */}
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* TPO Email */}
                 <div>
                   <label className={labelBase}>
                     TPO Email{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
                     type="email"
+                    maxLength={100}
                     placeholder="tpo@college.edu"
                     {...register("tpoEmail")}
                     className={`${inputBase} ${errors.tpoEmail
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
                   <FieldError
                     message={errors.tpoEmail?.message}
                   />
+                  <LimitNotice value={watchedFields?.tpoEmail} limit={100} />
                 </div>
 
+                {/* TPO Contact */}
                 <div>
                   <label className={labelBase}>
                     TPO Contact Number{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
@@ -829,7 +875,7 @@ export default function PartnerWithHireshalaForm({
                     })}
                     className={`${inputBase} ${errors.tpoContactNumber
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
@@ -838,70 +884,69 @@ export default function PartnerWithHireshalaForm({
                       errors.tpoContactNumber?.message
                     }
                   />
+                  
                 </div>
               </div>
             </section>
 
             {/* =================================================
-                SECTION 3 — COORDINATOR
+                SECTION 03 — COORDINATOR
             ================================================= */}
 
             <section className={sectionBase}>
               <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <Users className="h-5 w-5 text-[#003399]" />
+                <span className={numberBadge}>03</span>
+                <h2 className="text-[14px] font-bold text-[#172033] sm:text-[16px]">TPO Coordinator Details</h2>
+              </div>
+
+              <div className="grid grid-cols-1 gap-x-[20px] gap-y-[18px] sm:grid-cols-2">
+                {/* Coordinator Name */}
+                <div className="sm:col-span-2">
+                  <label className={labelBase}>
+                    Coordinator Name{" "}
+                    <span className="text-[#dc2626]">*</span>
+                  </label>
+
+                  <input
+                    type="text"
+                    maxLength={100}
+                    placeholder="e.g. Anita Sharma"
+                    {...register("coordinatorName", {
+                      onChange: (event) => {
+                        event.target.value =
+                          event.target.value.replace(
+                            /[^A-Za-z\s]/g,
+                            ""
+                          );
+                      },
+                    })}
+                    className={`${inputBase} ${errors.coordinatorName
+                        ? errorClass
+                        : "border-[#dbe2ea]"
+                      }`}
+                  />
+
+                  <FieldError
+                    message={errors.coordinatorName?.message}
+                  />
+                  <LimitNotice value={watchedFields?.coordinatorName} limit={100} />
                 </div>
 
-                <span>TPO Coordinator</span>
-              </div>
-
-              {/* Coordinator Name */}
-
-              <div>
-                <label className={labelBase}>
-                  Coordinator Name{" "}
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="e.g. Anita Sharma"
-                  {...register("coordinatorName", {
-                    onChange: (event) => {
-                      event.target.value =
-                        event.target.value.replace(
-                          /[^A-Za-z\s]/g,
-                          ""
-                        );
-                    },
-                  })}
-                  className={`${inputBase} ${errors.coordinatorName
-                      ? errorClass
-                      : "border-[#DCE5F2]"
-                    }`}
-                />
-
-                <FieldError
-                  message={errors.coordinatorName?.message}
-                />
-              </div>
-
-              {/* Coordinator Email / Contact */}
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* Coordinator Email */}
                 <div>
                   <label className={labelBase}>
                     Coordinator Email{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
                     type="email"
+                    maxLength={100}
                     placeholder="coordinator@college.edu"
                     {...register("coordinatorEmail")}
                     className={`${inputBase} ${errors.coordinatorEmail
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
@@ -910,12 +955,14 @@ export default function PartnerWithHireshalaForm({
                       errors.coordinatorEmail?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.coordinatorEmail} limit={100} />
                 </div>
 
+                {/* Coordinator Contact */}
                 <div>
                   <label className={labelBase}>
                     Coordinator Contact Number{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
@@ -936,7 +983,7 @@ export default function PartnerWithHireshalaForm({
                     )}
                     className={`${inputBase} ${errors.coordinatorContactNumber
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
@@ -946,30 +993,27 @@ export default function PartnerWithHireshalaForm({
                         ?.message
                     }
                   />
+                  
                 </div>
               </div>
             </section>
 
             {/* =================================================
-                SECTION 4 — STUDENT STRENGTH
+                SECTION 04 — STUDENT STRENGTH
             ================================================= */}
 
             <section className={sectionBase}>
               <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <Hash className="h-5 w-5 text-[#003399]" />
-                </div>
-
-                <span>Student Strength</span>
+                <span className={numberBadge}>04</span>
+                <h2 className="text-[14px] font-bold text-[#172033] sm:text-[16px]">Student Placement & Internship Statistics</h2>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-[20px] gap-y-[18px] sm:grid-cols-2">
                 {/* Placement */}
-
                 <div>
                   <label className={labelBase}>
                     Students Ready for Placement This Year{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
@@ -986,7 +1030,7 @@ export default function PartnerWithHireshalaForm({
                     })}
                     className={`${inputBase} ${errors.studentsPlacementYear
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
@@ -996,14 +1040,14 @@ export default function PartnerWithHireshalaForm({
                         ?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.studentsPlacementYear} limit={6} />
                 </div>
 
                 {/* Internship */}
-
                 <div>
                   <label className={labelBase}>
                     Students Ready for Internship{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-[#dc2626]">*</span>
                   </label>
 
                   <input
@@ -1020,7 +1064,7 @@ export default function PartnerWithHireshalaForm({
                     })}
                     className={`${inputBase} ${errors.studentsInternship
                         ? errorClass
-                        : "border-[#DCE5F2]"
+                        : "border-[#dbe2ea]"
                       }`}
                   />
 
@@ -1029,73 +1073,69 @@ export default function PartnerWithHireshalaForm({
                       errors.studentsInternship?.message
                     }
                   />
+                  <LimitNotice value={watchedFields?.studentsInternship} limit={6} />
                 </div>
               </div>
             </section>
 
             {/* =================================================
-                SECTION 5 — REQUIREMENT
+                SECTION 05 — REQUIREMENT
             ================================================= */}
 
             <section className={sectionBase}>
               <div className={sectionTitle}>
-                <div className={iconWrapper}>
-                  <FileText className="h-5 w-5 text-[#003399]" />
-                </div>
-
-                <span>
-                  Requirement{" "}
-                  <span className="text-red-500">*</span>
-                </span>
+                <span className={numberBadge}>05</span>
+                <h2 className="text-[14px] font-bold text-[#172033] sm:text-[16px]">
+                  Partnership & Collaboration Interests
+                </h2>
               </div>
-
-              {/* Requirement Chips */}
-
-              <div className="flex flex-wrap gap-2">
-                {AVAILABLE_REQUIREMENTS.map((requirement) => {
-                  const isSelected =
-                    selectedRequirements.includes(
-                      requirement
-                    );
-
-                  return (
-                    <button
-                      key={requirement}
-                      type="button"
-                      onClick={() =>
-                        toggleSelection(
-                          requirement,
-                          "requirements",
-                          selectedRequirements
-                        )
-                      }
-                      className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition ${isSelected
-                          ? "border-[#003399] bg-[#003399] text-white shadow-sm"
-                          : "border-[#DCE5F2] bg-white text-[#002068] hover:border-[#003399] hover:bg-[#EEF3FF]"
-                        }`}
-                    >
-                      {requirement}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <FieldError
-                message={errors.requirements?.message}
-              />
-
-              {/* Additional Requirements */}
 
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor="partner-additional-requirements" className="text-sm font-medium text-[#002068]">
+                <span className={labelBase}>
+                  What would your institution like to collaborate with us on?{" "}
+                  <span className="text-[#dc2626]">*</span>
+                </span>
+
+                <TagMultiSelect
+                  options={AVAILABLE_REQUIREMENTS}
+                  selected={selectedRequirements}
+                  onToggle={(requirement) =>
+                    toggleSelection(
+                      requirement,
+                      "requirements",
+                      selectedRequirements
+                    )
+                  }
+                  emptyPlaceholder="Tap collaboration interests below to select"
+                />
+                <p className="mt-1.5 text-[11px] text-[#64748b]">Select at least one collaboration interest.</p>
+
+                <FieldError
+                  message={errors.requirements?.message}
+                />
+              </div>
+            </section>
+
+            {/* =================================================
+                SECTION 06 — ADDITIONAL INFORMATION
+            ================================================= */}
+
+            <section className={sectionBase}>
+              <div className={sectionTitle}>
+                <span className={numberBadge}>06</span>
+                <h2 className="text-[14px] font-bold text-[#172033] sm:text-[16px]">Additional Information</h2>
+              </div>
+
+              <div>
+                <div className="mb-[7px] flex items-center justify-between">
+                  <label htmlFor="partner-additional-requirements" className="text-[13px] font-semibold text-[#334155]">
                     Additional Requirements
                   </label>
 
                   <span
                     className={`text-xs ${additionalRequirements.length > 450
                         ? "text-orange-500"
-                        : "text-slate-400"
+                        : "text-[#64748b]"
                       }`}
                   >
                     {additionalRequirements.length}/500
@@ -1108,7 +1148,7 @@ export default function PartnerWithHireshalaForm({
                   maxLength={500}
                   placeholder="Tell us more about what your college needs..."
                   {...register("additionalRequirements")}
-                  className={`${inputBase} resize-none border-[#DCE5F2]`}
+                  className={`${textareaBase} border-[#dbe2ea]`}
                 />
 
                 <FieldError
@@ -1116,6 +1156,7 @@ export default function PartnerWithHireshalaForm({
                     errors.additionalRequirements?.message
                   }
                 />
+                <LimitNotice value={additionalRequirements} limit={500} />
               </div>
             </section>
 
@@ -1123,11 +1164,11 @@ export default function PartnerWithHireshalaForm({
                 SUBMIT
             ================================================= */}
 
-            <div className="border-t border-[#E5EBF5] pt-7">
+            <div className="border-t border-[#e2e8f0] pt-[22px] text-center">
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#003399] py-3.5 font-semibold text-white shadow-[0_8px_20px_rgba(0,51,153,0.18)] transition hover:bg-[#002776] disabled:cursor-not-allowed disabled:opacity-75"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[7px] bg-[#2563eb] px-[35px] py-[13px] text-[14px] font-semibold text-white transition hover:bg-[#1d4ed8] cursor-pointer disabled:cursor-not-allowed disabled:opacity-75"
               >
                 {isSubmitting ? (
                   <>
@@ -1142,9 +1183,8 @@ export default function PartnerWithHireshalaForm({
                 )}
               </button>
 
-              <p className="mt-3 text-center text-xs text-slate-500">
-                Our team will review your requirements and
-                connect with your college.
+              <p className="mt-3 text-[11px] text-[#64748b]">
+                Please ensure all required details are completed before submitting.
               </p>
             </div>
 

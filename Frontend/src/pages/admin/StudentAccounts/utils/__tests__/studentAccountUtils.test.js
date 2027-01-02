@@ -11,6 +11,7 @@ import {
   isMissingLastLogin,
   parseLastLoginTimestamp,
   matchesRecentLogin,
+  formatAccountCreated,
   normalizeCandidateRecord,
   resolveBirthplaceState,
   matchesStudentStateFilters,
@@ -149,6 +150,16 @@ describe("studentAccountUtils - Recent Login helpers", () => {
     expect(parseLastLoginTimestamp(FIXED_NOW)).toBe(FIXED_NOW.getTime());
   });
 
+  it("preserves creation precision and displays local time through seconds", () => {
+    const createdAt = "2026-12-31T18:05:23.123";
+    const row = normalizeCandidateRecord({ createdAt }, 0);
+    expect(row.rawCreatedAt).toBe(createdAt);
+    expect(row.createdAt).toBe("2026-12-31");
+    expect(formatAccountCreated(row.rawCreatedAt)).toBe("31 Dec 2026, 06:05:23 PM");
+    expect(formatAccountCreated(null)).toBe("N/A");
+    expect(formatAccountCreated("invalid")).toBe("N/A");
+  });
+
   it("preserves rawLastLogin in normalizeCandidateRecord", () => {
     const normalized = normalizeCandidateRecord(
       { _id: "abc123", name: "Asha", lastLogin: "2026-12-05T10:00:00.000Z" },
@@ -167,7 +178,8 @@ describe("studentAccountUtils - Recent Login helpers", () => {
 
     expect(formatLastLogin(null)).toBe("Never");
     expect(formatLastLogin("invalid-date")).toBe("invalid-date");
-    expect(formatLastLogin("2026-12-05T10:00:00.000Z")).toMatch(/2026/);
+    const formattedLastLogin = formatLastLogin("2026-12-05T10:00:00.000Z");
+    expect(formattedLastLogin).toMatch(/^\d{2} [A-Za-z]{3} \d{4}, \d{2}:\d{2} (AM|PM)$/);
 
     expect(resolveProfilePercentage({ profileCompletionPercentage: 80 })).toBe(80);
     expect(resolveProfilePercentage({ profileCompleted: true })).toBe(100);

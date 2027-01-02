@@ -1,78 +1,86 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
-  Briefcase,
-  Users,
-  Building,
-  MapPin,
-  Calendar,
-  Star,
-  Grid3X3,
-  Check,
   Sparkles,
   ShieldCheck,
-  AlertCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import RecuriterNavbar from "../Navbar/RecuriterNavbar";
-import RichTextArea from "./components/RichTextArea";
+import RecruiterNavbar from "../Navbar/RecruiterNavbar";
 import CustomSelect from "./components/CustomSelect";
+
 import BackButton from "./components/BackButton";
 import PageHeader from "./components/PageHeader";
-import PostingPlanSelector from "./components/PostingPlanSelector";
-import SkillsSection from "./components/SkillsSection";
+import SkillsEligibilitySection from "./components/SkillsEligibilitySection";
+import OpportunityDescriptionSection from "./components/OpportunityDescriptionSection";
 import FormFooter from "./components/FormFooter";
 import UnderReviewModal from "./components/UnderReviewModal";
 import PublishingPlanModal from "./components/PublishingPlanModal";
+import FreePostConfirmModal from "./components/FreePostConfirmModal";
+import OpeningsInput from "./components/OpeningsInput";
 import { loadRazorpay } from "../../../utils/helper/loadRazorpay";
 import {
   createRecruiterPaymentOrder,
   verifyRecruiterPayment,
-} from "../../../services/recuriter/recruiter-payment";
+} from "../../../services/recruiter/recruiter-payment";
 
 import {
   createJob,
   getRecruiterPostedJobById,
   updateJob,
-} from "../../../services/recuriter/recruiter-job";
+} from "../../../services/recruiter/recruiter-job";
 import usePostingQuota from "../../../hooks/usePostingQuota";
+import useProgramPricing from "../../../hooks/useProgramPricing";
 import {
-  EXPERIENCE_LEVEL_OPTIONS,
-  JOB_CATEGORY_OPTIONS,
-  DEPARTMENT_OPTIONS,
   BENEFITS_LIST,
-  RECOMMENDED_SKILLS,
-  AVAILABLE_HIGHLIGHTS,
   INITIAL_JOB_BENEFITS,
   safeParse,
   parseLocationString,
   parseLocationObject,
-  mapWorkModeToBackend,
-  mapWorkModeToFrontend,
+  mapWorkModesToFrontend,
+  toggleWorkModeSelection,
+  buildWorkModeSubmitFields,
   cleanSingleText,
-  cleanArrayText,
+  hasRichTextContent,
+  skillsArrayToRichText,
   formatDeadlineDate,
   INDIAN_CITIES,
   resolveJobObjectId,
+  MAX_OPENINGS,
+  MAX_OPENINGS_ERROR,
+  getOpeningsError,
+  normalizeOpeningsPayload,
+  getExperienceError,
+  getOpportunityApiError,
+  getFreeDeadlineConfig,
+  getFreeDeadlineError,
 } from "./postingHelpers";
+import ApplicationDeadlineField from "./components/ApplicationDeadlineField";
+import WorkModeField from "./components/WorkModeField";
 
-const WORK_MODE_OPTIONS = [
-  { id: "Remote", label: "Remote", symbol: "⌘" },
-  { id: "On-site", label: "On-site", symbol: "⌖" },
-  { id: "Hybrid", label: "Hybrid", symbol: "⇄" },
-];
-
-const EMPLOYMENT_TYPE_OPTIONS = [
-  "Full-time",
-  "Contract",
-  "Part-time",
-];
-
-const CTC_OFFERED_OPTIONS = [
-  { label: "CTC disclosed", value: "offered" },
-  { label: "Not disclosed", value: "undisclosed" },
-];
+const INITIAL_JOB_FORM_DATA = {
+  jobTitle: "",
+  employmentType: "",
+  openings: "",
+  experienceLevel: "",
+  workMode: "On-site",
+  workModes: ["On-site"],
+  location: "",
+  deadline: "",
+  aboutRole: "",
+  rolesResp: "",
+  requiredSkills: "",
+  requirements: "",
+  preferredQual: "",
+  eligibility: "",
+  additionalInfo: "",
+  contactEmail: "",
+  ctcOffered: "offered",
+  ctcMin: "",
+  ctcMax: "",
+  additionalComp: "",
+  additionalBenefits: "",
+};
 
 const getInitialJobData = (editItem) => {
   if (!editItem) return null;
@@ -85,7 +93,12 @@ const getInitialJobData = (editItem) => {
       : editItem.employmentType === "INTERNSHIP" || editItem.employmentType === "Internship"
       ? "Internship"
       : editItem.employmentType || "Full-time";
-  const wm = mapWorkModeToFrontend(editItem.workMode || editItem.mode);
+  const initialWorkModes = mapWorkModesToFrontend(
+    editItem.workMode || editItem.mode,
+    editItem.workModes,
+    ["On-site"],
+  );
+  const wm = initialWorkModes.join(", ");
   const rawLocStr = parseLocationString(editItem.location);
   const locStr =
     rawLocStr === "Default City, Default State" || rawLocStr === "Default City"
@@ -143,15 +156,25 @@ const getInitialJobData = (editItem) => {
           ? String(editItem.openings)
           : "",
       experienceLevel: editItem.experience || "",
-      jobCategory: editItem.department || editItem.category || "",
-      department: editItem.department || editItem.category || "",
       workMode: wm || "On-site",
+      workModes: initialWorkModes,
       location: locStr,
       deadline: formattedDeadline,
       aboutRole: editItem.aboutTheRole || editItem.aboutRole || editItem.description || "",
       rolesResp: rolesRespVal,
+      requiredSkills: skillsArrayToRichText(
+        Array.isArray(editItem.skills) ? editItem.skills : [],
+      ),
       requirements: reqVal,
-      preferredQual: prefVal,
+      preferredQual: skillsArrayToRichText(
+        Array.isArray(editItem.preferredQualifications)
+          ? editItem.preferredQualifications
+          : Array.isArray(editItem.preferredQualification)
+          ? editItem.preferredQualification
+          : prefVal
+          ? [prefVal]
+          : [],
+      ),
       eligibility: eligVal,
       additionalInfo: editItem.additionalInfo || "",
       contactEmail: editItem.contactEmail || editItem.applicationContactEmail || "",
@@ -185,52 +208,44 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   // Page & API States
   const postingQuota = usePostingQuota();
-  const [editingJobId, setEditingJobId] = useState(null);
+  const { freeJobPost, paidJobPost } = useProgramPricing();
+  const [editingJobId, setEditingJobId] = useState(
+    () => resolveJobObjectId(null, location.state?.editItem) || null
+  );
+  const [isRecheckEdit, setIsRecheckEdit] = useState(false);
+  const [recheckReason, setRecheckReason] = useState("");
+  const hasUserEditedRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
-  const [activeTab, setActiveTab] = useState("jobs");
   const [postingPlan, setPostingPlan] = useState("free");
+  const { freeActiveDays, minDeadlineDate } =
+    getFreeDeadlineConfig({ isManagedHiring, postingPlan, freeJobPost });
   const [ctcToggle, setCtcToggle] = useState("offered");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const [isFreeConfirmModalOpen, setIsFreeConfirmModalOpen] = useState(false);
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [showRequiredTextErrors, setShowRequiredTextErrors] = useState(false);
 
   // Form State
-  const [formData, setFormData] = useState({
-    jobTitle: "",
-    employmentType: "",
-    openings: "",
-    experienceLevel: "",
-    jobCategory: "",
-    department: "",
-    workMode: "On-site",
-    location: "",
-    deadline: "",
-    aboutRole: "",
-    rolesResp: "",
-    requirements: "",
-    preferredQual: "",
-    eligibility: "",
-    additionalInfo: "",
-    contactEmail: "",
-    ctcOffered: "offered",
-    ctcMin: "",
-    ctcMax: "",
-    additionalComp: "",
-    additionalBenefits: "",
-  });
+  const [formData, setFormData] = useState(
+    () => getInitialJobData(location.state?.editItem)?.formData || INITIAL_JOB_FORM_DATA
+  );
+  const isFreeDeadlineExceeded = Boolean(
+    getFreeDeadlineError(formData.deadline, {
+      isFreeDeadlineLimited: !isManagedHiring,
+      freeActiveDays,
+    })
+  );
 
   // Benefits Toggles
   const [selectedBenefits, setSelectedBenefits] = useState(INITIAL_JOB_BENEFITS);
 
-  // Dynamic Skill Pills State
+  // Skill state synchronized with the rich-text Required Skills field
   const [skills, setSkills] = useState([]);
-  const [skillInput, setSkillInput] = useState("");
-  const recommendedSkills = RECOMMENDED_SKILLS;
 
   // Dynamic Highlights Pill State
   const [hiringHighlights, setHiringHighlights] = useState([]);
-  const availableHighlights = AVAILABLE_HIGHLIGHTS;
 
   // Pre-fill form if editing an existing job
   useEffect(() => {
@@ -238,7 +253,21 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       const initial = getInitialJobData(sourceItem);
       if (!initial) return;
 
+      const rawStatus = String(sourceItem?.rawStatus || sourceItem?.status || "")
+        .toUpperCase()
+        .replace(/[-_]/g, " ");
+      const isRecheck =
+        rawStatus === "RECHECK" ||
+        rawStatus === "RECHECK REQUIRED" ||
+        rawStatus === "RECHECK / NEED IMPROVEMENT";
+
       setEditingJobId(initial.editingJobId);
+      setIsRecheckEdit(isRecheck);
+      setRecheckReason(
+        isRecheck
+          ? sourceItem?.recheckReason || sourceItem?.rawJob?.recheckReason || sourceItem?.rejectionReason || ""
+          : ""
+      );
       setFormData(initial.formData);
       setCtcToggle(initial.ctcToggle);
       setPostingPlan(initial.postingPlan);
@@ -259,37 +288,62 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
       setSelectedBenefits(benMap);
     };
 
+    hasUserEditedRef.current = false;
     const editItem = location.state?.editItem;
     const editIdFromQuery = new URLSearchParams(location.search || "").get("edit");
     const targetEditId = editItem?._id || editItem?.id || editIdFromQuery;
 
     if (editItem) {
       const statusStr = String(editItem.status || editItem.rawStatus || "").toUpperCase().replace(/[-_]/g, " ");
-      const isAllowedToEdit = ["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr);
+      const isAllowedToEdit = [
+        "DRAFT",
+        "REJECT",
+        "REJECTED",
+        "PENDING PAYMENT",
+        "RECHECK",
+        "RECHECK REQUIRED",
+        "RECHECK / NEED IMPROVEMENT",
+      ].includes(statusStr);
       if (statusStr && !isAllowedToEdit) {
-        toast.error("Only draft or rejected listings can be edited.");
+        toast.error("Only draft, rejected, or recheck listings can be edited.");
         void navigate(isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs", { replace: true });
         return;
       }
-      applyJobData(editItem);
     }
-
-    if (location.state?.plan) {
-      const p = String(location.state.plan).toLowerCase();
-      if (p === "starter" || p === "premium" || p === "paid") {
-        setPostingPlan("premium");
-      }
-    }
-
     let isActive = true;
+    void Promise.resolve().then(() => {
+      if (!isActive) return;
+      if (editItem) {
+        applyJobData(editItem);
+      }
+
+      if (location.state?.plan) {
+        const p = String(location.state.plan).toLowerCase();
+        if (p === "starter" || p === "premium" || p === "paid") {
+          setPostingPlan("premium");
+        }
+      }
+    });
+
     if (targetEditId) {
       Promise.resolve(getRecruiterPostedJobById(targetEditId))
         .then((res) => {
-          if (!isActive || !res?.success) return;
+          if (!isActive || hasUserEditedRef.current || !res?.success) return;
           const fetchedJob = res.data?.data || res.data;
           if (!fetchedJob || typeof fetchedJob !== "object") return;
           const statusStr = String(fetchedJob.status || "").toUpperCase().replace(/[-_]/g, " ");
-          if (statusStr && !["DRAFT", "REJECT", "REJECTED", "PENDING PAYMENT"].includes(statusStr)) {
+          if (
+            statusStr &&
+            ![
+              "DRAFT",
+              "REJECT",
+              "REJECTED",
+              "PENDING PAYMENT",
+              "RECHECK",
+              "RECHECK REQUIRED",
+              "RECHECK / NEED IMPROVEMENT",
+            ].includes(statusStr)
+          ) {
             return;
           }
           applyJobData(fetchedJob);
@@ -308,10 +362,37 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     Boolean(formData.ctcMin) &&
     Boolean(formData.ctcMax) &&
     Number(formData.ctcMax) <= Number(formData.ctcMin);
+  const aboutRoleError =
+    showRequiredTextErrors && !hasRichTextContent(formData.aboutRole)
+      ? "About the Role & Roles and Responsibilities is required."
+      : "";
+  const selectedWorkModes = Array.isArray(formData.workModes)
+    ? formData.workModes
+    : mapWorkModesToFrontend(formData.workMode);
+  const workModeError =
+    showRequiredTextErrors && selectedWorkModes.length === 0
+      ? "Please select at least one Work Mode."
+      : "";
 
   // Input Handlers
   const handleInputChange = (field, value) => {
+    hasUserEditedRef.current = true;
     setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleWorkModeToggle = (modeId) => {
+    hasUserEditedRef.current = true;
+    setFormData((prev) => {
+      const current = Array.isArray(prev.workModes)
+        ? prev.workModes
+        : mapWorkModesToFrontend(prev.workMode);
+      const nextModes = toggleWorkModeSelection(current, modeId);
+      return {
+        ...prev,
+        workModes: nextModes,
+        workMode: nextModes.join(", "),
+      };
+    });
   };
 
   const handleNumericInputChange = (field, value, maxLength = 8) => {
@@ -320,40 +401,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const handleBenefitToggle = (key) => {
+    hasUserEditedRef.current = true;
     setSelectedBenefits((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  // Skill Management
-  const addSkill = (skill) => {
-    const sanitized = skill.replace(/\d/g, "").trim();
-    if (sanitized && !skills.includes(sanitized)) {
-      setSkills([...skills, sanitized]);
-      setSkillInput("");
-    }
-  };
-
-  const removeSkill = (skillToRemove) => {
-    setSkills((prev) => prev.filter((skill) => skill !== skillToRemove));
-  };
-
-  // Highlights Management
-  const addHighlight = (highlight) => {
-    const trimmed = highlight.trim();
-    if (trimmed && !hiringHighlights.includes(trimmed)) {
-      setHiringHighlights([...hiringHighlights, trimmed]);
-    }
-  };
-
-  const removeHighlight = (highlightToRemove) => {
-    setHiringHighlights(hiringHighlights.filter((h) => h !== highlightToRemove));
   };
 
   // Tab Switching
   const handleTabChange = (tab) => {
     if (tab === "internship" || tab === "internships") {
       void navigate(isManagedHiring ? `${basePath}/post-internship` : "/recruiter/post-internship");
-    } else {
-      setActiveTab("jobs");
     }
   };
 
@@ -374,7 +429,13 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         : formData.employmentType === "Internship"
         ? "INTERNSHIP"
         : "FULL_TIME";
-    const wm = mapWorkModeToBackend(formData.workMode);
+    const selectedWorkModes = Array.isArray(formData.workModes)
+      ? formData.workModes
+      : mapWorkModesToFrontend(formData.workMode);
+    const workModeFields = buildWorkModeSubmitFields(selectedWorkModes, {
+      type: "job",
+      isDraft,
+    });
     const locationObj =
       isDraft && !formData.location.trim()
         ? undefined
@@ -395,31 +456,23 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     const cleanedReq = cleanSingleText(formData.requirements || formData.eligibility);
     const cleanedPref = cleanSingleText(formData.preferredQual);
     const cleanedElig = cleanSingleText(formData.eligibility);
+    const resolvedSkills = Array.isArray(skills) ? skills : [];
 
     const payload = {
       title: formData.jobTitle.trim(),
       employmentType: empType,
-      numberOfOpenings: Math.max(1, Number(formData.openings) || 1),
-      experience: formData.experienceLevel || "Fresher",
-      category: formData.department || formData.jobCategory || "Engineering",
-      department: formData.department || formData.jobCategory || "Engineering",
-      workMode: wm,
+      numberOfOpenings: normalizeOpeningsPayload(formData.openings),
+      experience: formData.experienceLevel.trim() || (isDraft ? "" : "Fresher"),
+      ...workModeFields,
       ...(locationObj ? { location: locationObj } : {}),
       package: packageData,
       aboutTheRole: isDraft ? cleanedAboutRole : (cleanedAboutRole || "Job description"),
-      roleResponsibilities: isDraft
-        ? (cleanedRolesResp ? [cleanedRolesResp] : [])
-        : cleanArrayText(formData.rolesResp, "Role responsibilities"),
-      requirements: isDraft
-        ? (cleanedReq ? [cleanedReq] : [])
-        : cleanArrayText(formData.requirements || formData.eligibility, "Role requirements"),
-      preferredQualifications: isDraft
-        ? (cleanedPref ? [cleanedPref] : [])
-        : cleanArrayText(formData.preferredQual, "Preferred qualifications"),
-      eligibility: isDraft
-        ? (cleanedElig ? [cleanedElig] : [])
-        : cleanArrayText(formData.eligibility, "Eligibility criteria"),
-      skills: isDraft ? skills : (skills.length ? skills : ["React.js", "Node.js"]),
+      roleResponsibilities: cleanedRolesResp ? [cleanedRolesResp] : [],
+      requirements: cleanedReq ? [cleanedReq] : [],
+      preferredQualifications: cleanedPref ? [cleanedPref] : [],
+      preferredQualification: cleanedPref ? [cleanedPref] : [],
+      eligibility: cleanedElig ? [cleanedElig] : [],
+      skills: isDraft ? skills : resolvedSkills,
       employeeBenefits: activeBenefits,
       additionalEmployeeBenefits: cleanSingleText(formData.additionalBenefits),
       hiringHighlights: hiringHighlights,
@@ -444,9 +497,11 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
             ? `${formData.deadline}T23:59:59`
             : formData.deadline
         ).toISOString()
-      : isDraft
+      : isDraft || isManagedHiring || planOverride === "premium"
       ? null
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      : new Date(
+          Date.now() + (!isManagedHiring && postingPlan === "free" ? freeActiveDays : 30) * 24 * 60 * 60 * 1000
+        ).toISOString();
 
     return payload;
   };
@@ -454,6 +509,10 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   const handleSaveDraft = async () => {
     if (!formData.jobTitle.trim()) {
       toast.error("Please enter at least a Job Title to save a draft.");
+      return;
+    }
+    if (formData.openings && Number(formData.openings) > MAX_OPENINGS) {
+      toast.error(MAX_OPENINGS_ERROR);
       return;
     }
     if (isSavingDraft || isSubmitting) return;
@@ -467,8 +526,7 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
         toast.success("Job draft saved successfully!");
         navigate(isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs");
       } else {
-        const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
-        toast.error(firstErr || res.message || res.error?.message || "Failed to save draft.");
+        toast.error(getOpportunityApiError(res, "Failed to save draft."));
       }
     } catch (err) {
       toast.error("An error occurred: " + err.message);
@@ -478,20 +536,28 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const validateJobForm = () => {
-    if (!formData.jobTitle.trim()) {
-      toast.error("Please enter a Job Title / Profile.");
+    const selectedWorkModes = Array.isArray(formData.workModes)
+      ? formData.workModes
+      : mapWorkModesToFrontend(formData.workMode);
+    const missingFields = [
+      !formData.jobTitle.trim() && "Profile / Role",
+      !formData.location.trim() && "Location",
+      selectedWorkModes.length === 0 && "Work Mode",
+      !hasRichTextContent(formData.aboutRole) && "About the Role & Roles and Responsibilities",
+    ].filter(Boolean);
+
+    if (missingFields.length > 0) {
+      toast.error(`Please fill in: ${missingFields.join(", ")}.`);
       return false;
     }
-    if (!formData.location.trim()) {
-      toast.error("Please enter the Office Location.");
+    const openingsError = getOpeningsError(formData.openings);
+    if (openingsError) {
+      toast.error(openingsError);
       return false;
     }
-    if (!formData.workMode) {
-      toast.error("Please select a Work Mode.");
-      return false;
-    }
-    if (!formData.openings || Number(formData.openings) <= 0) {
-      toast.error("Number of Openings must be at least 1.");
+    const experienceError = getExperienceError(formData.experienceLevel);
+    if (experienceError) {
+      toast.error(experienceError);
       return false;
     }
     if (ctcToggle === "offered" && (!formData.ctcMin || Number(formData.ctcMin) <= 0)) {
@@ -500,22 +566,6 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     }
     if (isCtcInvalid) {
       toast.error("Maximum CTC must be greater than Minimum CTC.");
-      return false;
-    }
-    if (!cleanSingleText(formData.aboutRole)) {
-      toast.error("Please provide information in 'About the Role'.");
-      return false;
-    }
-    if (!cleanSingleText(formData.rolesResp)) {
-      toast.error("Please list 'Roles & Responsibilities'.");
-      return false;
-    }
-    if (skills.length === 0) {
-      toast.error("Please add at least one Required Skill.");
-      return false;
-    }
-    if (!formData.eligibility.trim()) {
-      toast.error("Please specify 'Who Can Apply / Eligibility'.");
       return false;
     }
     if (!confirmAccuracy) {
@@ -527,7 +577,28 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowRequiredTextErrors(true);
     if (!validateJobForm()) return;
+    if (isRecheckEdit && editingJobId) {
+      if (isSubmitting || isSavingDraft) return;
+      setIsSubmitting(true);
+      try {
+        const payload = buildJobPayload("UNDER_REVIEW", postingPlan);
+        const res = await saveJobOpportunity(editingJobId, payload);
+        if (res.success) {
+          toast.success("Job updated and resubmitted for review!");
+          setIsModalOpen(true);
+        } else {
+          const firstErr = Array.isArray(res.errors) && res.errors[0] ? res.errors[0] : null;
+          toast.error(firstErr || res.message || res.error?.message || "Failed to resubmit job.");
+        }
+      } catch (err) {
+        toast.error("An unexpected error occurred: " + err.message);
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
     if (isManagedHiring) {
       await handlePublishWithPlan(postingPlan);
       return;
@@ -616,12 +687,15 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const publishFreeJob = async () => {
+    const isFreeServiceOff = postingQuota.planType !== "Custom" && freeJobPost?.isActive === false;
     const isFreeExhausted =
       postingQuota.isQuotaDisabled ||
+      isFreeServiceOff ||
       (postingQuota.total > 0 && postingQuota.used >= postingQuota.total);
     if (isFreeExhausted) {
       toast.error(
-        postingQuota.disabledNote ||
+        (isFreeServiceOff ? freeJobPost?.disabledDescription : null) ||
+          postingQuota.disabledNote ||
           "Monthly free posting limit reached. Please choose the Starter plan."
       );
       setIsSubmitting(false);
@@ -641,6 +715,14 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const publishPremiumJob = async () => {
+    if (paidJobPost?.isActive === false) {
+      toast.error(
+        paidJobPost.disabledDescription ||
+          "Starter job posting is currently unavailable."
+      );
+      setIsSubmitting(false);
+      return;
+    }
     const payload = buildJobPayload("PENDING_PAYMENT", "premium");
     const res = await saveJobOpportunity(editingJobId, payload);
 
@@ -667,7 +749,18 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
   };
 
   const handlePublishWithPlan = async (chosenPlan) => {
+    if (chosenPlan !== "premium" && isFreeDeadlineExceeded) {
+      toast.error(
+        `Free plan application deadline cannot exceed ${freeActiveDays} days from today.`
+      );
+      setIsPlanModalOpen(false);
+      return;
+    }
     setPostingPlan(chosenPlan);
+    if (chosenPlan !== "premium" && !isManagedHiring) {
+      setIsFreeConfirmModalOpen(true);
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -682,9 +775,21 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
     }
   };
 
+  const handleConfirmFreePost = async () => {
+    setIsSubmitting(true);
+    try {
+      await publishFreeJob();
+    } catch (err) {
+      toast.error("An unexpected error occurred: " + err.message);
+      setIsSubmitting(false);
+    } finally {
+      setIsFreeConfirmModalOpen(false);
+    }
+  };
+
   return (
     <div className="min-h-screen w-full flex flex-col items-center pb-20 text-slate-800 antialiased overflow-x-hidden bg-[#F8FAFC]">
-      <RecuriterNavbar toggleSidebar={() => {}} />
+      <RecruiterNavbar toggleSidebar={() => {}} />
 
       <div className="w-full">
         <BackButton to={isManagedHiring ? `${basePath}/jobs` : "/recruiter/jobs"} />
@@ -698,9 +803,30 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
           />
 
           {/* ---------------- MAIN FORM CARD ---------------- */}
+          {isRecheckEdit && (
+            <div
+              data-testid="post-job-recheck-banner"
+              className="mb-5 rounded-xl border border-amber-300 bg-amber-50/90 px-5 py-4 text-sm text-[#92400E] shadow-2xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                  RECHECK REQUIRED
+                </span>
+                <p className="font-semibold">
+                  Admin requested improvements before approval
+                </p>
+              </div>
+              <p className="mt-1.5 text-xs sm:text-sm text-amber-900">
+                <span className="font-semibold">Reason:</span>{" "}
+                {recheckReason || "Needs improvement before approval."}
+              </p>
+            </div>
+          )}
+
           <form
             id="post-job-form"
             onSubmit={handleSubmit}
+            onInvalidCapture={() => setShowRequiredTextErrors(true)}
             className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 md:p-8 shadow-sm space-y-10"
           >
             {/* ================= SECTION 01: BASIC DETAILS ================= */}
@@ -718,21 +844,31 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               </div>
 
               <div className="space-y-4">
-                {/* Profile / Role * (Full Width) */}
+                {/* Profile / Role */}
                 <div>
-                  <label htmlFor="jobTitle" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
+                  <label
+                    htmlFor="jobTitle"
+                    className="block text-xs font-semibold text-slate-700 mb-1 select-none"
+                  >
                     Profile / Role <span className="text-red-500">*</span>
                   </label>
+
                   <input
                     id="jobTitle"
                     type="text"
                     placeholder="e.g. Software Developer"
                     value={formData.jobTitle}
                     maxLength={70}
-                    onChange={(e) => handleInputChange("jobTitle", e.target.value)}
-                    className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
                     required
+                    onChange={(e) =>
+                      handleInputChange("jobTitle", e.target.value)
+                    }
+                    className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
                   />
+
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {formData.jobTitle.length}/70 characters
+                  </p>
                 </div>
 
                 {/* 2-Column Grid */}
@@ -755,90 +891,55 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                   </div>
 
                   {/* Work Mode * */}
-                  <fieldset className="border-none p-0 m-0">
-                    <legend className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Work Mode <span className="text-red-500">*</span>
-                    </legend>
-                    <div className="flex items-center gap-2.5 h-10">
-                      {WORK_MODE_OPTIONS.map((mode) => {
-                        const isSelected = formData.workMode === mode.id;
-                        return (
-                          <label
-                            key={mode.id}
-                            className={`flex-1 flex items-center justify-center gap-2 h-full px-3 rounded-xl border cursor-pointer text-xs font-medium transition-all ${
-                              isSelected
-                                ? "border-[#2563EB] bg-blue-50/30 text-gray-900 shadow-2xs"
-                                : "border-[#D1D5DB] bg-white text-gray-700 hover:border-[#9CA3AF] hover:bg-slate-50"
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="workMode"
-                              value={mode.id}
-                              checked={isSelected}
-                              onChange={() => handleInputChange("workMode", mode.id)}
-                              className="w-3.5 h-3.5 text-blue-600 border-[#D1D5DB] focus:ring-blue-500 cursor-pointer accent-[#2563EB]"
-                            />
-                            <span className="select-none">{mode.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
+                  <WorkModeField
+                    inputName="workMode"
+                    selectedModes={selectedWorkModes}
+                    onToggle={handleWorkModeToggle}
+                    error={workModeError}
+                  />
 
                   {/* Number of Openings * */}
-                  <div>
-                    <label htmlFor="openings" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Number of Openings <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="openings"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="e.g. 5"
-                      value={formData.openings}
-                      onChange={(e) => {
-                        const sanitized = e.target.value.replace(/\D/g, "").replace(/^0+/, "");
-                        handleInputChange("openings", sanitized);
-                      }}
-                      className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
-                      required
-                    />
-                  </div>
+                  <OpeningsInput
+                    value={formData.openings}
+                    onChange={(val) => handleInputChange("openings", val)}
+                  />
 
                   {/* Experience Level */}
                   <div>
-                    <label htmlFor="experienceLevel" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Experience Level
+                    <label
+                      htmlFor="experienceLevel"
+                      className="block text-xs font-semibold text-slate-700 mb-1 select-none"
+                    >
+                      Experience Level <span className="text-red-500">*</span>
                     </label>
+
                     <input
                       id="experienceLevel"
                       type="text"
                       placeholder="e.g. 1-2 Years, Fresher, 3+ Years"
                       value={formData.experienceLevel}
                       maxLength={100}
-                      onChange={(e) => handleInputChange("experienceLevel", e.target.value)}
+                      required
+                      onChange={(e) =>
+                        handleInputChange("experienceLevel", e.target.value)
+                      }
                       className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200"
                     />
+
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      {formData.experienceLevel.length}/100 characters
+                    </p>
                   </div>
 
                   {/* Application Deadline */}
-                  <div>
-                    <label htmlFor="deadline" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                      Application Deadline
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="deadline"
-                        type="date"
-                        min={new Date().toISOString().split("T")[0]}
-                        value={formData.deadline}
-                        onChange={(e) => handleInputChange("deadline", e.target.value)}
-                        onClick={(e) => e.currentTarget.showPicker?.()}
-                        className="w-full h-10 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl px-3.5 text-xs text-slate-800 outline-none transition-all duration-200 cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-                      />
-                    </div>
-                  </div>
+                  <ApplicationDeadlineField
+                    label="Application Deadline"
+                    value={formData.deadline}
+                    onChange={(val) => handleInputChange("deadline", val)}
+                    minDeadlineDate={minDeadlineDate}
+                    isManagedHiring={isManagedHiring}
+                    freeActiveDays={freeActiveDays}
+                  />
 
                   {/* CTC Offered * */}
                   <fieldset className="col-span-1 md:col-span-2 border-none p-0 m-0">
@@ -962,85 +1063,23 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
                 </div>
               </div>
 
-              <div className="space-y-6">
-                {/* About the Role * */}
-                <div>
-                  <RichTextArea
-                    label="About the Role"
-                    value={formData.aboutRole}
-                    onChange={(val) => handleInputChange("aboutRole", val)}
-                    placeholder="Describe the job role, the team, project scope, and company vision..."
-                    maxLength={4000}
-                  />
-                </div>
-
-                {/* Roles and Responsibility * */}
-                <div>
-                  <RichTextArea
-                    label="Roles and Responsibility"
-                    value={formData.rolesResp}
-                    onChange={(val) => handleInputChange("rolesResp", val)}
-                    placeholder="List key responsibilities, daily tasks, core deliverables, and expectations..."
-                    maxLength={4000}
-                  />
-                </div>
-              </div>
+              <OpportunityDescriptionSection
+                formData={formData}
+                handleInputChange={handleInputChange}
+                descriptionLabel="About the Role & Roles and Responsibilities"
+                descriptionPlaceholder="Describe the job role, key responsibilities, daily tasks, and core deliverables..."
+                descriptionMaxLength={8000}
+                descriptionError={aboutRoleError}
+              />
             </section>
 
             {/* ================= SECTION 03: SKILLS & ELIGIBILITY ================= */}
-            <section>
-              <div className="flex items-start gap-3 pb-4 mb-6 border-b border-slate-100">
-                <span className="w-8 h-8 rounded-lg bg-[#EFF4FF] text-[#155EEF] font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs">
-                  03
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Skills & Who Can Apply</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Specify the skills and requirements for applicants.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-5">
-                {/* Required Skills * */}
-                <div>
-                  <SkillsSection
-                    skills={skills}
-                    skillInput={skillInput}
-                    setSkillInput={setSkillInput}
-                    addSkill={addSkill}
-                    removeSkill={removeSkill}
-                    clearSkills={() => setSkills([])}
-                    recommendedSkills={recommendedSkills}
-                    pillBorderColor="border-blue-200"
-                  />
-                  <span className="text-[11px] text-slate-400 mt-1 block">
-                    Add relevant technical skills, tools, or domain proficiencies.
-                  </span>
-                </div>
-
-                {/* Who Can Apply / Eligibility * */}
-                <div>
-                  <label htmlFor="eligibility" className="block text-xs font-semibold text-slate-700 mb-1 select-none">
-                    Who Can Apply? <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    id="eligibility"
-                    rows={3}
-                    value={formData.eligibility}
-                    maxLength={1000}
-                    onChange={(e) => handleInputChange("eligibility", e.target.value)}
-                    placeholder="Describe eligible experience, degrees, qualifications, minimum years, or other criteria..."
-                    className="w-full bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl p-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200 resize-none"
-                    required
-                  />
-                  <div className="flex justify-between items-center text-[11px] text-slate-400 mt-1">
-                    <span>Clearly explain who is eligible to apply.</span>
-                    <span>{formData.eligibility.length}/1000 characters</span>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <SkillsEligibilitySection
+              formData={formData}
+              setFormData={setFormData}
+              setSkills={setSkills}
+              hasUserEditedRef={hasUserEditedRef}
+            />
 
             {/* ================= SECTION 04: PERKS & BENEFITS ================= */}
             <section>
@@ -1201,26 +1240,40 @@ export default function PostJob({ isManagedHiring: isManagedProp } = {}) {
               isSavingDraft={isSavingDraft}
               isSubmitting={isSubmitting}
               showSummary={false}
+              submitLabel={isRecheckEdit ? "Update & Resubmit" : undefined}
             />
           </form>
         </main>
       </div>
 
       {!isManagedHiring && (
-        <PublishingPlanModal
-          isOpen={isPlanModalOpen}
-          onClose={() => setIsPlanModalOpen(false)}
-          onSelectPlan={handlePublishWithPlan}
-          opportunityType="job"
-          isSubmitting={isSubmitting}
-          usedCount={postingQuota.used}
-          remainingCount={postingQuota.remaining}
-          freeLimit={postingQuota.total}
-          isQuotaDisabled={postingQuota.isQuotaDisabled}
-          disabledNote={postingQuota.disabledNote}
-          appsPerPost={postingQuota.appsPerPost}
-          selectedPlan={postingPlan}
-        />
+        <>
+          <PublishingPlanModal
+            isOpen={isPlanModalOpen}
+            onClose={() => setIsPlanModalOpen(false)}
+            onSelectPlan={handlePublishWithPlan}
+            opportunityType="job"
+            isSubmitting={isSubmitting}
+            usedCount={postingQuota.used}
+            remainingCount={postingQuota.remaining}
+            freeLimit={postingQuota.total}
+            isQuotaDisabled={postingQuota.isQuotaDisabled}
+            disabledNote={postingQuota.disabledNote}
+            appsPerPost={postingQuota.appsPerPost}
+            selectedPlan={postingPlan}
+            isFreeDeadlineExceeded={isFreeDeadlineExceeded}
+            freeActiveDays={freeActiveDays}
+          />
+          <FreePostConfirmModal
+            isOpen={isFreeConfirmModalOpen}
+            onClose={() => setIsFreeConfirmModalOpen(false)}
+            onConfirm={handleConfirmFreePost}
+            opportunityType="job"
+            opportunityTitle={formData.jobTitle}
+            remainingCount={postingQuota.remaining}
+            isSubmitting={isSubmitting}
+          />
+        </>
       )}
 
       <UnderReviewModal

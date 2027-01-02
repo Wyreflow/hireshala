@@ -1,13 +1,15 @@
 import { useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
-import RecuriterNavbar from "../../Navbar/RecuriterNavbar";
+import RecruiterNavbar from "../../Navbar/RecruiterNavbar";
 import BackgroundDesign from "./BackgroundDesign";
 import RecruiterForm from "./RecruiterForm";
 import {
   getRecruiterBasePath,
   isManagedHiringPortalPath,
 } from "../../../../utils/helper/recruiterBasePath";
+import { maskGovernmentIdNumber } from "../../../../utils/helper/governmentIdValidator";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 /**
  * RecruiterInfo Page
@@ -23,16 +25,54 @@ const RecruiterInfo = () => {
   const formContainerRef = useRef(null);
 
   const handleSuccess = (data) => {
+    const safeData =
+      data && data.idNumber
+        ? {
+            ...data,
+            idNumber: maskGovernmentIdNumber(
+              data.governmentIdType || data.idProofType,
+              data.idNumber
+            ),
+          }
+        : data;
     try {
-      sessionStorage.setItem("recruiterFormData", JSON.stringify(data));
+      sessionStorage.setItem("recruiterFormData", JSON.stringify(safeData));
     } catch {
       // ignore storage errors
     }
     if (isManagedPortal) {
-      navigate(`${basePath}/profile`, { state: { recruiterData: data } });
+      navigate(`${basePath}/profile`, { state: { recruiterData: safeData } });
       return;
     }
-    navigate(`${basePath}/company-info`, { state: { recruiterData: data } });
+    const currentUser = tokenStorage.getVerifiedUser();
+    if (currentUser) {
+      tokenStorage.setVerifiedUser({
+        ...currentUser,
+        firstName: safeData?.firstName || currentUser.firstName,
+        lastName: safeData?.lastName || currentUser.lastName,
+        name:
+          `${safeData?.firstName || currentUser.firstName || ""} ${
+            safeData?.lastName || currentUser.lastName || ""
+          }`.trim() || currentUser.name,
+        accountStatus:
+          String(currentUser.accountStatus || "").toLowerCase() === "rejected"
+            ? "under_review"
+            : currentUser.accountStatus,
+        rejectionReason:
+          String(currentUser.accountStatus || "").toLowerCase() === "rejected"
+            ? ""
+            : currentUser.rejectionReason,
+        profileCompleted: true,
+      });
+    }
+    const resolvedAccountStatus = String(
+      data?.accountStatus || currentUser?.accountStatus || ""
+    ).toLowerCase();
+    if (resolvedAccountStatus === "approved") {
+      navigate(`${basePath}/profile`, { state: { recruiterData: safeData } });
+      return;
+    }
+    navigate(`${basePath}/company-info`, { state: { recruiterData: safeData } });
   };
 
   const handleAsideWheel = (e) => {
@@ -44,7 +84,7 @@ const RecruiterInfo = () => {
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col font-inter relative bg-[#F8FAFC] text-[#101828] selection:bg-blue-100">
       {/* Recruiter Navbar */}
-      <RecuriterNavbar />
+      <RecruiterNavbar />
 
       {/* Abstract Background Artwork */}
       <BackgroundDesign />

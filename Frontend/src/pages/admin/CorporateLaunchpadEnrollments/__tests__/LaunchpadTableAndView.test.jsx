@@ -37,8 +37,10 @@ const sampleStudentDue = {
   name: "Kisan Sonawane",
   email: "kisansonawane700@gmail.com",
   phone: "9307342318",
-  jobRole: "Software Developer",
-  candidateType: "Fresher",
+  jobRole: "AI & Machine Learning",
+  candidateType: "College Student",
+  qualification: "B.Tech / B.E.",
+  joiningAvailability: "Within 15 Days",
   branchQualification: "B.E. IT (2025)",
   workModeLocation: "On-site — Pune",
   registrationDate: "26 Nov 2026",
@@ -107,6 +109,15 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     expect(screen.getByText("Payment Details")).toBeInTheDocument();
+    expect(screen.getByText("Job Role")).toBeInTheDocument();
+    expect(screen.getByText("Candidate Type")).toBeInTheDocument();
+    expect(screen.getByText("Qualification / Course")).toBeInTheDocument();
+    expect(screen.getByText("Joining Availability")).toBeInTheDocument();
+    expect(screen.getByText("College Student")).toBeInTheDocument();
+    expect(screen.getByText("B.Tech / B.E.")).toBeInTheDocument();
+    expect(screen.getByText("AI & Machine Learning")).toBeInTheDocument();
+    expect(screen.getByText("Within 15 Days")).toBeInTheDocument();
+    expect(screen.queryByText("Preferred Career Domain")).not.toBeInTheDocument();
     expect(screen.getByText("Last Payment & Date")).toBeInTheDocument();
     expect(screen.getByText("Last Payment Transaction ID")).toBeInTheDocument();
     expect(screen.getByText("Payment Mode")).toBeInTheDocument();
@@ -167,7 +178,13 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     expect(screen.getByText("Student & Enrollment Details")).toBeInTheDocument();
-    expect(screen.getByText("Approval & Lifecycle Action Bar")).toBeInTheDocument();
+    expect(screen.getByText("Qualification / Course")).toBeInTheDocument();
+    expect(screen.getByText("Applied Job Role")).toBeInTheDocument();
+    expect(screen.getByText("Joining Availability")).toBeInTheDocument();
+    expect(screen.getByText("B.Tech / B.E.")).toBeInTheDocument();
+    expect(screen.getAllByText(/AI & Machine Learning/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Within 15 Days")).toBeInTheDocument();
+    expect(screen.queryByText("Preferred Career Domain")).not.toBeInTheDocument();
     expect(screen.getByText("Fee Summary & Record Offline Payment")).toBeInTheDocument();
     expect(screen.getByText("Last Payment & Date")).toBeInTheDocument();
     expect(screen.getAllByText("Payment Mode").length).toBeGreaterThanOrEqual(2);
@@ -265,21 +282,7 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
       />
     );
 
-    // 1. Update Approval Status
-    fireEvent.click(screen.getByRole("button", { name: "Update Approval Status" }));
-    fireEvent.change(screen.getByLabelText("Approval Status"), {
-      target: { value: "Onboarded" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save Status" }));
-
-    await waitFor(() => {
-      expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith(
-        "LPE-2026-0005",
-        { status: "ONBOARDED" }
-      );
-    });
-
-    // 2. Edit Payment
+    // Edit Payment
     fireEvent.click(screen.getByRole("button", { name: "Edit payment" }));
     expect(screen.getByText("Edit Offline Payment")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Amount Received/i), {
@@ -352,10 +355,10 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     fireEvent.click(screen.getAllByText("Onboarded")[0]);
-    fireEvent.click(screen.getAllByText("Rejected")[1]);
+    fireEvent.click(screen.getAllByText("Rejected / Refund Pending")[1]);
     fireEvent.click(screen.getByTitle("Clear search"));
     fireEvent.click(screen.getByText("All Statuses"));
-    fireEvent.click(screen.getAllByText("Payment Completed")[1]);
+    fireEvent.click(screen.getAllByText("Payment Completed / Onboarding Pending")[1]);
     fireEvent.click(screen.getByText("All Roles"));
     fireEvent.click(screen.getByText("Data Analyst"));
     fireEvent.click(screen.getByText("Clear Filters"));
@@ -429,9 +432,10 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
   });
 
   it("handles validation errors, reject box, onboard action, and API error states in ViewProfileModal", async () => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const recentIso = new Date(Date.now() - 55 * 86400000).toISOString().slice(0, 10);
-    const expiredIso = new Date(Date.now() - 65 * 86400000).toISOString().slice(0, 10);
+    const toLocalIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayIso = toLocalIso(new Date());
+    const recentIso = toLocalIso(new Date(Date.now() - 55 * 86400000));
+    const expiredIso = toLocalIso(new Date(Date.now() - 65 * 86400000));
 
     expect(computeTimeCycleDisplay(todayIso, "Approved/Payment Due").label).toBe("60 days left");
     expect(computeTimeCycleDisplay(recentIso, "Approved/Payment Due").label).toBe("5 days left");
@@ -470,8 +474,24 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record Payment" }));
     await waitFor(() => expect(recordLaunchpadOfflinePayment).toHaveBeenCalled());
 
-    // Reject box with empty & valid reason (API returns failure)
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    // Reject option is not available once approved
+    expect(screen.queryByRole("button", { name: /^Reject/i })).not.toBeInTheDocument();
+
+    // Reject box with empty & valid reason on Registration Completed (API returns failure)
+    cleanup();
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={{
+          ...sampleStudentDue,
+          currentStatus: "Registration Completed",
+        }}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reject Enrollment" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm Rejection" }));
     fireEvent.change(screen.getByLabelText(/Rejection Reason/i), { target: { value: "Deferred" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm Rejection" }));
@@ -498,8 +518,24 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
         onRefresh={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Mark as Onboarded" }));
-    await waitFor(() => expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith("LPE-2026-0005", { status: "ONBOARDED" }));
+    fireEvent.change(screen.getByLabelText("Company name"), {
+      target: { value: "Acme Corp" },
+    });
+    fireEvent.change(screen.getByLabelText("Start date"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.change(screen.getByLabelText("End date"), {
+      target: { value: "2027-11-30" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save & update onboarding" }));
+    await waitFor(() =>
+      expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith("LPE-2026-0005", {
+        status: "ONBOARDED",
+        onboardingCompanyName: "Acme Corp",
+        onboardingStartDate: "2026-12-01",
+        onboardingEndDate: "2027-11-30",
+      })
+    );
 
     cleanup();
     render(
@@ -511,7 +547,7 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
         onRefresh={vi.fn()}
       />
     );
-    expect(screen.getByText(/No longer interested/)).toBeInTheDocument();
+    expect(screen.getAllByText(/No longer interested/).length).toBeGreaterThanOrEqual(1);
   });
 
   it("approves Not Approved enrollment via backend service", async () => {
@@ -557,6 +593,8 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Approve Enrollment" }));
+    const approveBtns = await screen.findAllByRole("button", { name: "Approve Enrollment" });
+    fireEvent.click(approveBtns[approveBtns.length - 1]);
 
     await waitFor(() => {
       expect(updateLaunchpadEnrollmentStatus).toHaveBeenCalledWith(
@@ -565,5 +603,90 @@ describe("LaunchpadEnrollmentTable & ViewProfileModal", () => {
       );
       expect(onUpdateStudent).toHaveBeenCalled();
     });
+  });
+
+  it("renders snapshot Time Cycle consistently in table & ViewProfileModal, protects legacy records, and avoids hardcoded 60-day copy", () => {
+    const now = new Date();
+    const tenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 10);
+    const snapshotStudent = {
+      ...sampleStudentDue,
+      id: "enr-snap-1",
+      enrollmentId: "LPE-2026-0105",
+      currentStatus: "Not Approved",
+      approvedDate: "—",
+      deploymentCommitmentDays: 30,
+      registrationStartDate: tenDaysAgo.toISOString(),
+      timeCycleMode: "SNAPSHOT",
+      isSnapshotTimeCycle: true,
+    };
+
+    const legacyStudent = {
+      ...sampleStudentDue,
+      id: "enr-legacy-1",
+      enrollmentId: "LPE-2026-0001",
+      currentStatus: "Not Approved",
+      approvedDate: "—",
+      isSnapshotTimeCycle: false,
+      timeCycleMode: "LEGACY",
+    };
+
+    render(
+      <LaunchpadEnrollmentTable
+        students={[snapshotStudent, legacyStudent]}
+        totalCount={2}
+        currentPage={1}
+        pageSize={10}
+        onViewStudent={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("20 days left")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+
+    cleanup();
+
+    // Snapshot modal view shows registration start date explanation without 60-day wording
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={snapshotStudent}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    expect(screen.getByText("20 days left")).toBeInTheDocument();
+    expect(screen.getByText(/Time Cycle continues from the saved Registration Start Date/i)).toBeInTheDocument();
+    expect(screen.queryByText(/60-day/i)).not.toBeInTheDocument();
+
+    cleanup();
+
+    // Legacy modal view preserves legacy Time Cycle and does not claim registration-date rule applies
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={legacyStudent}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/starts the legacy Time Cycle/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Time Cycle runs from the Registration Start Date/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/60-day/i)).not.toBeInTheDocument();
+
+    cleanup();
+
+    // Payment Completed snapshot enrollment continues counting down rather than resetting/completing early
+    render(
+      <ViewProfileModal
+        isOpen
+        onClose={vi.fn()}
+        student={{ ...snapshotStudent, currentStatus: "Payment Completed" }}
+        onUpdateStudent={vi.fn()}
+        onRefresh={vi.fn()}
+      />
+    );
+    expect(screen.getByText("20 days left")).toBeInTheDocument();
   });
 });

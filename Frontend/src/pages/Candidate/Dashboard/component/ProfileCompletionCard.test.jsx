@@ -265,3 +265,73 @@ describe('ProfileCompletionCard - fetching data', () => {
     spy.mockRestore();
   });
 });
+describe("ProfileCompletionCard - 100% close button & monthly update reminder", () => {
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+  test("shows red close button at 100% and hides card when clicked", async () => {
+    renderCard({ percentage: 100 });
+
+    const closeBtn = screen.getByRole("button", { name: /close profile completion card/i });
+    expect(closeBtn).toBeInTheDocument();
+
+    await userEvent.click(closeBtn);
+    expect(screen.queryByText("Profile Completed!")).not.toBeInTheDocument();
+    expect(localStorage.getItem("profileCardDismissedAt")).not.toBeNull();
+  });
+test("reappears after 30 days with Update Profile button", async () => {
+const pastTimestamp = String(Date.now() - THIRTY_DAYS_MS - 5000);
+localStorage.setItem("profileCompletedAt", pastTimestamp);
+localStorage.setItem("profileCardDismissedAt", pastTimestamp);
+renderCard({ percentage: 100 });
+expect(screen.getByText("Profile Completed!")).toBeInTheDocument();
+const updateProfileBtn = screen.getByRole("button", { name: /update profile/i });
+expect(updateProfileBtn).toBeInTheDocument();
+    await userEvent.click(updateProfileBtn);
+    expect(mockNavigate).toHaveBeenCalledWith("/student/profile");
+  });
+
+  test("stays hidden across remount/loading state within 30 days after clicking close", async () => {
+    const { unmount } = renderCard({ percentage: 100 });
+
+    const closeBtn = screen.getByRole("button", { name: /close profile completion card/i });
+    await userEvent.click(closeBtn);
+    expect(screen.queryByText("Profile Completed!")).not.toBeInTheDocument();
+
+    unmount();
+
+    // Simulate page refresh / revisit: mounts with 0/null while loading, then resolves to 100%
+    const { rerender } = render(
+      <MemoryRouter>
+        <ProfileCompletionCard percentage={0} dashboardData={null} />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText("Complete your profile")).not.toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <ProfileCompletionCard percentage={100} dashboardData={{ profileCompleted: true }} />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText("Profile Completed!")).not.toBeInTheDocument();
+    expect(localStorage.getItem("profileCardDismissedAt")).not.toBeNull();
+  });
+
+  test("displays mobile section completion summary and toggles expandable details", async () => {
+    renderWithData({
+      sections: {
+        completed: ["personal", "education"],
+        incomplete: ["work_experience", "preferences", "resume"],
+      },
+    });
+
+    expect(screen.getByText("2 of 5 sections completed")).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole("button", { name: /view details/i });
+    expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(toggleBtn);
+    const hideBtn = screen.getByRole("button", { name: /hide details/i });
+    expect(hideBtn).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById("profile-mobile-details")).toHaveClass("flex");
+  });
+});

@@ -186,7 +186,7 @@ describe("college enquiries table", () => {
       />
     );
 
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.getByText("10 Nov 2026")).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, act } from "@testing-library/react";
+import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
 
 // ---------------------------------------------------------------------------
 // Shared mock state (hoisted so vi.mock factories can use it)
@@ -31,6 +31,12 @@ vi.mock("react-hot-toast", () => ({ default: h.toast }));
 vi.mock("../constants", () => ({
   CANDIDATE_TYPE_LABELS: { FRESHER: "Fresher", EXPERIENCED: "Experienced" },
   EXPERIENCE_LABELS: { FRESHER: "Fresher", ONE_TO_THREE: "1-3 years" },
+  HIRING_MODEL_LABELS: {
+    PERMANENT_RECRUITMENT: "Permanent Recruitment – 12%",
+    BULK_HIRING: "Bulk Hiring – ₹6,000 per joining",
+    EXECUTIVE_SEARCH: "Executive Search – 20%",
+    RPO: "RPO – Custom Pricing",
+  },
   HIRING_TYPE_LABELS: { FULL_TIME: "Full Time", INTERNSHIP: "Internship" },
   STATUS_LABELS: { NEW: "New", CONTACTED: "Contacted", CLOSED: "Closed" },
   TIMELINE_LABELS: { IMMEDIATE: "Immediate", ONE_MONTH: "Within 1 month" },
@@ -168,6 +174,28 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 describe("CompanyEnquiries (Managed Hiring)", () => {
   describe("initial load & mapping", () => {
+    it("maps free-text experienceRequired and custom jobLocation verbatim while preserving legacy location labels", async () => {
+      const custom = raw("custom", {
+        hiring: {
+          hiringType: ["FULL_TIME"],
+          hiringModel: "EXECUTIVE_SEARCH",
+          jobLocation: ["Pune/hybrid", "Pune_hybrid", "REMOTE"],
+          experienceRequired: "3 years in React.js",
+        },
+      });
+      await loadWith([custom]);
+
+      expect(captured.table.enquiries[0]).toMatchObject({
+        hiringType: "Full Time",
+        hiringModelEnum: "EXECUTIVE_SEARCH",
+        hiringModel: "Executive Search – 20%",
+        jobLocation: "Pune/hybrid, Pune_hybrid, Remote",
+        experienceRequired: "3 years in React.js",
+      });
+
+      expect(captured.filter.jobLocationOptions).toContainEqual(["Pune/hybrid", "Pune/hybrid"]);
+    });
+
     it("shows loading first, then maps and displays enquiries", async () => {
       h.getAll.mockResolvedValue(ok([A]));
       render(<CompanyEnquiries />);
@@ -351,6 +379,28 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       });
       await waitFor(() => expect(ids()).toEqual(["a"]));
       expect(captured.table.error).toBe("");
+    });
+  });
+
+  describe("experienceRequired bucket filtering", () => {
+    it("filters numeric and free-text experienceRequired values across experience buckets", async () => {
+      const zero = raw("zero", { hiring: { experienceRequired: "0" } });
+      const two = raw("two", { hiring: { experienceRequired: "2" } });
+      const reactThree = raw("react3", { hiring: { experienceRequired: "3 years in React.js" } });
+      const thirtyTwo = raw("thirtyTwo", { hiring: { experienceRequired: "32" } });
+      await loadWith([zero, two, reactThree, thirtyTwo]);
+
+      await setFilter("experience", "FRESHER");
+      await waitFor(() => expect(ids()).toEqual(["zero"]));
+
+      await setFilter("experience", "1-2_YEARS");
+      await waitFor(() => expect(ids()).toEqual(["two"]));
+
+      await setFilter("experience", "2-5_YEARS");
+      await waitFor(() => expect(ids()).toEqual(["two", "react3"]));
+
+      await setFilter("experience", "5_PLUS_YEARS");
+      await waitFor(() => expect(ids()).toEqual(["thirtyTwo"]));
     });
   });
 
@@ -595,10 +645,17 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       await loadWith([A, B]);
     });
 
-    const change = (id, status) =>
-      act(async () => {
-        await captured.table.onStatusChange(id, status);
+    const change = async (id, status) => {
+      await act(async () => {
+        captured.table.onStatusChange(id, status);
       });
+      const confirmBtn = screen.queryByRole("button", { name: "Update Status" });
+      if (confirmBtn) {
+        await act(async () => {
+          fireEvent.click(confirmBtn);
+        });
+      }
+    };
 
     it.each([
       ["missing id", undefined, "CLOSED"],
@@ -668,9 +725,11 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       let resolve;
       h.updateStatus.mockReturnValue(new Promise((r) => (resolve = r)));
 
-      let pending;
       act(() => {
-        pending = captured.table.onStatusChange("a", "CLOSED");
+        captured.table.onStatusChange("a", "CLOSED");
+      });
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Update Status" }));
       });
       expect(captured.table.updatingStatusId).toBe("a");
       expect(captured.table.enquiries[0]).toMatchObject({
@@ -680,7 +739,6 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
 
       await act(async () => {
         resolve({ success: false, message: "Nope" });
-        await pending;
       });
       expect(captured.table.enquiries[0].status).toBe("NEW");
     });
@@ -755,16 +813,29 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
 
       const [filename, headers, rows] = h.exportToCsv.mock.calls[0];
       expect(filename).toBe("managed-hiring-enquiries-2026-06-15.csv");
-      expect(headers).toHaveLength(20);
+      expect(headers).toHaveLength(22);
+      expect(headers[11]).toBe("Hiring Model");
+      expect(headers[19]).toBe("Pending Days");
       expect(rows).toHaveLength(3);
       expect(rows[0][0]).toBe(1);
       expect(rows[0][1]).toBe("Co a");
-      expect(rows[0][18]).toBe("New");
-      expect(rows[0][19]).toBe("Notes");
+      expect(rows[0][11]).toBe("—");
+      expect(rows[0][20]).toBe("New");
+      expect(rows[0][21]).toBe("Notes");
       expect(h.toast.success).toHaveBeenCalledWith(
         "Managed hiring enquiries exported successfully"
       );
       await waitFor(() => expect(captured.table.isExporting).toBe(false));
+    });
+
+    it("preserves custom jobLocation values in CSV export", async () => {
+      h.getAll.mockResolvedValueOnce(
+        ok([raw("custom-loc", { hiring: { jobLocation: ["Pune/hybrid"] } })])
+      );
+      await exportCsv();
+      await waitFor(() => expect(h.exportToCsv).toHaveBeenCalled());
+      const exportedRow = h.exportToCsv.mock.calls[0][2][0];
+      expect(exportedRow[15]).toBe("Pune/hybrid");
     });
 
     it("falls back to the raw status and empty notes", async () => {
@@ -774,8 +845,8 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       await exportCsv();
       await waitFor(() => expect(h.exportToCsv).toHaveBeenCalled());
       const row = h.exportToCsv.mock.calls[0][2][0];
-      expect(row[18]).toBe("WEIRD");
-      expect(row[19]).toBe("");
+      expect(row[20]).toBe("WEIRD");
+      expect(row[21]).toBe("");
     });
 
     it("sends the active status filter to the API", async () => {
@@ -906,6 +977,9 @@ describe("CompanyEnquiries (Managed Hiring)", () => {
       h.updateStatus.mockReturnValue(new Promise(() => {}));
       act(() => {
         captured.table.onStatusChange("a", "CLOSED");
+      });
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Update Status" }));
       });
       expect(captured.table.updatingStatusId).toBe("a");
 

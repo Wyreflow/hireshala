@@ -100,9 +100,9 @@ const CareerSupportDetails = ({ selectedPlan }) => {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       {/* ================= LEFT CARD: WHAT'S INCLUDED ================= */}
-      <div className="flex flex-col justify-between rounded-[24px] border border-[#C7D0E0] bg-white p-6 shadow-sm">
+      <div className="flex flex-col justify-between rounded-[24px] border border-[#C7D0E0] bg-white p-4 sm:p-6 shadow-sm min-w-0">
         <div>
           {/* Header */}
           <div className="mb-6">
@@ -119,16 +119,16 @@ const CareerSupportDetails = ({ selectedPlan }) => {
             {customFeatures.map((feat, index) => (
               <div
                 key={feat}
-                className="flex items-start gap-3 rounded-xl border border-[#E2E9FF] bg-[#F8FAFF] p-4 transition-all duration-200 hover:border-[#0055FF]/30 hover:bg-[#EEF3FF]"
+                className="flex items-start gap-3 rounded-xl border border-[#E2E9FF] bg-[#F8FAFF] p-3.5 sm:p-4 transition-all duration-200 hover:border-[#0055FF]/30 hover:bg-[#EEF3FF] min-w-0"
               >
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF2FE] text-[#0055FF]">
                   {defaultIcons[index % defaultIcons.length]}
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-[#172033]">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-semibold text-[#172033] break-words">
                     {feat}
                   </h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#667085]">
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#667085] break-words">
                     Included in your {planName}
                   </p>
                 </div>
@@ -136,7 +136,7 @@ const CareerSupportDetails = ({ selectedPlan }) => {
             ))}
 
             {/* Access/Duration badge item */}
-            <div className="flex items-start gap-3 rounded-xl border border-[#E2E9FF] bg-[#F8FAFF] p-4 transition-all duration-200 hover:border-[#0055FF]/30 hover:bg-[#EEF3FF]">
+            <div className="flex items-start gap-3 rounded-xl border border-[#E2E9FF] bg-[#F8FAFF] p-3.5 sm:p-4 transition-all duration-200 hover:border-[#0055FF]/30 hover:bg-[#EEF3FF] min-w-0">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF2FE] text-[#0055FF]">
                 <svg
                   width="18"
@@ -152,11 +152,11 @@ const CareerSupportDetails = ({ selectedPlan }) => {
                   <polyline points="12 7 12 12 15 15" />
                 </svg>
               </div>
-              <div>
-                <h3 className="text-sm font-semibold text-[#172033]">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-sm font-semibold text-[#172033] break-words">
                   {accessTitle}
                 </h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-[#667085]">
+                <p className="mt-0.5 text-xs leading-relaxed text-[#667085] break-words">
                   {accessDesc}
                 </p>
               </div>
@@ -166,7 +166,7 @@ const CareerSupportDetails = ({ selectedPlan }) => {
       </div>
 
       {/* ================= RIGHT CARD: FREE VS CAREER SUPPORT ================= */}
-      <div className="flex flex-col justify-between rounded-[24px] border border-[#C7D0E0] bg-white p-6 shadow-sm">
+      <div className="flex flex-col justify-between rounded-[24px] border border-[#C7D0E0] bg-white p-4 sm:p-6 shadow-sm min-w-0">
         <div>
           {/* Header */}
           <div className="mb-6">

@@ -1,13 +1,14 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, lazy, Suspense } from 'react';
 import { X, ChevronsUpDown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import CommonPagination from './CommonPagination';
-import CandidateViewModal from './CandidateViewModal';
 import ViewButton from './ViewButton';
 import useAdminApplicants from '../../../hooks/useAdminApplicants';
 import ApplicantsStateRow from './ApplicantsStateRow';
 import { escapeCsvCell } from '../../../utils/helper/exportCsv';
 import { canCurrentUserExportCsv } from '../../../utils/helper/roleUtils';
+
+const CandidateViewModal = lazy(() => import('./CandidateViewModal'));
 
 /**
  * Applications popup shared by the admin Posted Jobs and Posted Internships pages.
@@ -131,6 +132,12 @@ export default function ApplicantsModal({
             Rejected
           </span>
         );
+      case 'not shortlisted':
+        return (
+          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-rose-50 text-rose-700 border border-rose-200/60">
+            Not Shortlisted
+          </span>
+        );
       case 'pending':
       default:
         return (
@@ -238,6 +245,7 @@ export default function ApplicantsModal({
                 <option value="All">All statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Selected">Selected</option>
+                <option value="Not Shortlisted">Not Shortlisted</option>
                 <option value="Rejected">Rejected</option>
               </select>
               <ChevronsUpDown
@@ -368,10 +376,13 @@ export default function ApplicantsModal({
 
       {/* 5-Section Candidate Profile View Modal matching User Management screenshot */}
       {selectedCandidate && (
-        <CandidateViewModal
-          user={selectedCandidate}
-          onClose={() => setSelectedCandidate(null)}
-        />
+        <Suspense fallback={null}>
+          <CandidateViewModal
+            user={selectedCandidate}
+            requireFullProfile
+            onClose={() => setSelectedCandidate(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

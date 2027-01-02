@@ -1,5 +1,5 @@
 import { useState } from "react";
-import RecuriterDashboard from "../Dashboard/component/RecuriterDashboard";
+import RecruiterDashboard from "../Dashboard/component/RecruiterDashboard";
 import NotificationDrawer from "./components/NotificationDrawer";
 
 /**
@@ -12,7 +12,7 @@ export default function NotificationPage() {
 
   return (
     <div className="relative w-full min-h-screen">
-      <RecuriterDashboard />
+      <RecruiterDashboard />
       <NotificationDrawer 
         isOpen={isOpen} 
         onClose={() => setIsOpen(false)} 

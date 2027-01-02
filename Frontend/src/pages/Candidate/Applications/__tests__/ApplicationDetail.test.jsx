@@ -26,7 +26,7 @@ vi.mock("../../../../features/internships/components/CompanyLogo", () => ({
 }));
 
 vi.mock("../../../../utils/helper/detailsDataHelper", () => ({
-  extractCompanyName: () => "Acme Inc",
+  extractCompanyName: (opp) => opp?.companyId?.organizationName || "Acme Inc",
   extractLogoUrl: () => "https://example.com/logo.png",
   formatArrayText: (value) => {
     if (!value) return [];
@@ -39,6 +39,7 @@ vi.mock("../../../../utils/helper/detailsDataHelper", () => ({
 
 const baseApplication = {
   _id: "app-1",
+  applicationCode: "APP-26-01",
   applicationType: "JOB",
   status: "SELECTED",
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -74,6 +75,7 @@ describe("ApplicationDetail", () => {
     render(<ApplicationDetail />);
 
     expect(await screen.findByText("Frontend Engineer")).toBeDefined();
+    expect(screen.queryByText(/Application ID:/i)).toBeNull();
     expect(screen.getAllByText("Selected").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Acme Inc").length).toBeGreaterThan(0);
     expect(screen.getByText("First line")).toBeDefined();
@@ -147,7 +149,7 @@ describe("ApplicationDetail", () => {
     render(<ApplicationDetail />);
 
     expect(await screen.findByText("Internship about text")).toBeDefined();
-    expect(screen.getByText("Role Responsibilities")).toBeDefined();
+    expect(screen.queryByText("Role Responsibilities")).toBeNull();
     expect(screen.getByText("Internship duty text")).toBeDefined();
   });
 
@@ -171,10 +173,10 @@ describe("ApplicationDetail", () => {
 
     expect(await screen.findByText("About the Role")).toBeDefined();
     expect(container.querySelector("ul li")?.textContent).toBe("Line two");
-    expect(screen.getByText("Role Responsibilities")).toBeDefined();
-    expect(screen.getByText("Requirements & Qualifications")).toBeDefined();
-    expect(screen.getByText("Preferred Qualifications")).toBeDefined();
-    expect(screen.getByText("Eligibility")).toBeDefined();
+    expect(screen.queryByText("Role Responsibilities")).toBeNull();
+    expect(screen.getByText("Own the UI")).toBeDefined();
+    expect(screen.getByText("Preferred Qualifications & Required Skills")).toBeDefined();
+    expect(screen.queryByText("Eligibility")).toBeNull();
   });
 
   it("shows Job Deleted and deleted banner when underlying post is DELETED or REJECTED, and reverts to Applied when PUBLISHED", async () => {
@@ -356,5 +358,49 @@ describe("ApplicationDetail", () => {
     render(<ApplicationDetail />);
     expect(await screen.findByText("Premium Opportunity")).toBeDefined();
     expect(screen.getByText("Job Application")).toBeDefined();
+  });
+
+  it("wraps long unbroken HTML, plain JD sections, title, and timeline notes", async () => {
+    const longText = "a".repeat(120);
+    h.getApplicationById.mockReturnValue(
+      respond({
+        _id: "app-overflow-1",
+        applicationType: "JOB",
+        status: "SHORTLISTED",
+        createdAt: "2026-12-01T00:00:00.000Z",
+        jobId: {
+          title: `AppTitle_${longText}`,
+          companyId: { organizationName: `AppCompany_${longText}` },
+          about: `<p>AppAbout_${longText}</p>`,
+          roleResponsibilities: [`AppResp_${longText}`],
+          requirements: [`AppReq_${longText}`],
+          preferredQualifications: [`AppPref_${longText}`],
+          eligibility: [`AppElig_${longText}`],
+        },
+        statusHistory: [
+          {
+            status: "SHORTLISTED",
+            changedAt: "2026-12-02T00:00:00.000Z",
+            note: `AppNote_${longText}`,
+          },
+        ],
+      })
+    );
+
+    render(<ApplicationDetail />);
+
+    const heading = await screen.findByText(`AppTitle_${longText}`);
+    [
+      heading,
+      screen.getByText(`AppCompany_${longText}`, { selector: "span" }),
+      screen.getByText(`AppAbout_${longText}`),
+      screen.getByText(`AppResp_${longText}`),
+      screen.getByText(`AppPref_${longText}`),
+      screen.getByText(`AppNote_${longText}`),
+    ].forEach((el) => {
+      expect(el).toBeDefined();
+      const wrapped = el.closest("[class*='wrap-anywhere']") || el;
+      expect(wrapped.className).toContain("wrap-anywhere");
+    });
   });
 });

@@ -1,15 +1,59 @@
 import { useState } from "react";
+import { Briefcase, ChevronDown, Filter, Search } from "lucide-react";
 import { applicationTabs } from "../data/applicationData";
 import ApplicationList from "./ApplicationList";
+import { getApplicationStatus } from "../utils/applicationStatus";
+
+const statusOptions = [
+  { value: "Applied", label: "Applied" },
+  { value: "Shortlisted", label: "Shortlisted" },
+  { value: "Selected", label: "Selected" },
+  { value: "Joining Pending", label: "Joining Pending" },
+  { value: "Offer Accepted", label: "Offer Accepted" },
+  { value: "Joined", label: "Joined" },
+  { value: "Not Joined", label: "Not Joined" },
+  { value: "Offer Declined", label: "Offer Declined" },
+  { value: "Under Review", label: "Under Review" },
+  { value: "Not Shortlisted", label: "Not Shortlisted" },
+  { value: "Rejected", label: "Rejected" },
+];
+
+const FilterSelect = ({ label, value, options, onChange, icon: Icon, widthClassName }) => (
+  <div className="relative min-w-0 flex-1 sm:flex-none">
+    <Icon
+      size={13}
+      className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+    />
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className={`h-9 w-full appearance-none rounded-md border border-slate-200/90 bg-slate-50/70 pl-8 pr-8 text-xs font-medium text-slate-700 transition-all hover:bg-slate-50 focus:border-blue-500 focus:outline-none ${widthClassName}`}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+    <ChevronDown
+      size={13}
+      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+    />
+  </div>
+);
 
 const ApplicationTabs = ({
   applications = [],
+  searchValue = "",
+  onSearchChange,
   activeTab: controlledActiveTab,
   setActiveTab: controlledSetActiveTab,
   isLoading = false,
   error = null,
 }) => {
   const [internalActiveTab, setInternalActiveTab] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("All");
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : internalActiveTab;
   const setActiveTab = controlledSetActiveTab || setInternalActiveTab;
 
@@ -32,33 +76,41 @@ const ApplicationTabs = ({
     typeof tabId === "string" &&
     (tabId.toLowerCase() === "internship" || tabId.toLowerCase() === "internships");
 
-  const checkTabActive = (tabId) => {
-    if (tabId === activeTab) return true;
-    if (isManaged(tabId) && isManaged(activeTab)) return true;
-    if (isJob(tabId) && isJob(activeTab)) return true;
-    if (isInternship(tabId) && isInternship(activeTab)) return true;
-    return false;
-  };
-
   const filteredApplications = (() => {
-    // Step 1: filter by tab
-    let byTab = applications;
+    const query = searchValue.trim().toLowerCase();
+    let filtered = applications;
+
+    if (query) {
+      filtered = filtered.filter((application) =>
+        [
+          application.jobTitle,
+          application.companyName,
+          application.location,
+          application.employmentType,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(query)
+      );
+    }
+
     if (isManaged(activeTab)) {
-      byTab = applications.filter(
+      filtered = filtered.filter(
         (app) =>
           app.type?.trim().toLowerCase() === "managed" ||
           app.isManaged === true ||
           app.applicationType === "MANAGED_HIRING"
       );
     } else if (isJob(activeTab)) {
-      byTab = applications.filter(
+      filtered = filtered.filter(
         (app) =>
           app.type?.trim().toLowerCase() === "job" &&
           !app.isManaged &&
           app.applicationType !== "MANAGED_HIRING"
       );
     } else if (isInternship(activeTab)) {
-      byTab = applications.filter(
+      filtered = filtered.filter(
         (app) =>
           app.type?.trim().toLowerCase() === "internship" &&
           !app.isManaged &&
@@ -66,8 +118,13 @@ const ApplicationTabs = ({
       );
     }
 
-    // Step 2: sort so "selected" cards (Accept/Decline) always appear first
-    return [...byTab].sort((a, b) => {
+    if (statusFilter !== "All") {
+      filtered = filtered.filter(
+        (app) => getApplicationStatus(app.status).label === statusFilter
+      );
+    }
+
+    return [...filtered].sort((a, b) => {
       const aSelected =
         typeof a.status === "string" && a.status.trim().toLowerCase() === "selected";
       const bSelected =
@@ -78,12 +135,17 @@ const ApplicationTabs = ({
     });
   })();
 
+  const opportunityOptions = [
+    { value: "all", label: "All Applications" },
+    ...applicationTabs
+      .filter((tab) => tab.id !== "all")
+      .map((tab) => ({ value: tab.id, label: tab.label })),
+  ];
+
   return (
-    <div className="w-full">
-      {/* Applications Header */}
-      <div className="flex w-full items-center justify-between gap-4 mt-1 max-sm:flex-col max-sm:items-start max-sm:gap-3">
-        {/* Positions Applied */}
-        <div className="flex items-center gap-2.5 whitespace-nowrap tracking-wider">
+    <div className="w-full min-w-0">
+      <div className="mt-1 flex w-full min-w-0 flex-col gap-3 xl:flex-row xl:items-center">
+        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap tracking-wider">
           <h2 className="text-sm font-hanken font-bold text-[#1E293B] max-sm:text-[12px]">
             POSITIONS APPLIED
           </h2>
@@ -92,25 +154,37 @@ const ApplicationTabs = ({
           </span>
         </div>
 
-        {/* Application Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-2xs max-sm:w-full max-sm:overflow-x-auto">
-          {applicationTabs.map((tab) => {
-            const isActive = checkTabActive(tab.id);
-            return (
-              <button
-                type="button"
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold font-hanken transition-all duration-150 cursor-pointer ${
-                  isActive
-                    ? "bg-[#013280] text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
-                }`}
-              >
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-lg border border-slate-200/80 bg-white p-2 shadow-2xs md:flex-row md:flex-wrap md:items-center xl:flex-nowrap">
+          <div className="relative min-w-0 flex-1 md:min-w-[200px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchValue}
+              onChange={onSearchChange}
+              placeholder="Search by role, location, company..."
+              aria-label="Search applications"
+              className="h-9 w-full rounded-md border border-slate-200/90 bg-slate-50/70 pl-9 pr-3 text-xs font-medium text-slate-800 outline-none transition-all placeholder:text-slate-400 hover:bg-slate-50 focus:border-blue-500 focus:bg-white focus:ring-1 focus:ring-blue-500/20"
+            />
+          </div>
+
+          <div className="flex w-full min-w-0 items-center gap-2 md:w-auto md:flex-1">
+            <FilterSelect
+              label="Application type"
+              value={activeTab}
+              options={opportunityOptions}
+              onChange={setActiveTab}
+              icon={Briefcase}
+              widthClassName="sm:w-[200px]"
+            />
+            <FilterSelect
+              label="Application status"
+              value={statusFilter}
+              options={[{ value: "All", label: "All Status" }, ...statusOptions]}
+              onChange={setStatusFilter}
+              icon={Filter}
+              widthClassName="sm:w-[180px]"
+            />
+          </div>
         </div>
       </div>
 

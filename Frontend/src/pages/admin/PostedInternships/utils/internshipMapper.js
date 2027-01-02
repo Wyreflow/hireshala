@@ -1,5 +1,10 @@
 import { formatStipendOrSalary } from "../../../../utils/helper/opportunityFormatter";
-import { lookup, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import {
+  lookup,
+  mapAdminWorkMode,
+  resolveOpportunityRecruiterEmail,
+  toDateOnly,
+} from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend internship status -> label used by the Posted Internships UI.
@@ -32,10 +37,30 @@ const UI_TO_BACKEND_STATUS = {
   "on hold": "ON_HOLD",
 };
 
-const WORK_MODE_TO_UI = {
-  REMOTE: "remote",
-  HYBRID: "hybrid",
-  ONSITE: "on-site",
+// Supported workMode tokens are normalized via shared mapAdminWorkMode in adminMapperUtils.
+
+const INTERNSHIP_PERK_LABELS = {
+  certificate: "Internship Certificate",
+  letterOfRec: "Letter of Recommendation",
+  flexibleHours: "Flexible Hours",
+  mentorship: "Mentorship",
+  ppo: "Pre-placement Offer",
+  wfh: "Work-from-Home Option",
+  bonus: "Performance Bonus",
+  realWorldProjects: "Real-world Projects",
+};
+
+const formatInternshipPerks = (perks, additionalPerks) => {
+  const labels = Array.isArray(perks)
+    ? perks.map((key) => INTERNSHIP_PERK_LABELS[key] || String(key || "").trim()).filter(Boolean)
+    : typeof perks === "string" && perks.trim()
+    ? [perks.trim()]
+    : [];
+  const parts = [];
+  if (labels.length > 0) parts.push(labels.join(", "));
+  const extra = typeof additionalPerks === "string" ? additionalPerks.trim() : "";
+  if (extra) parts.push(extra);
+  return parts.join("\n");
 };
 
 export const toBackendInternshipStatus = (uiStatus) =>
@@ -60,13 +85,14 @@ export const mapBackendInternship = (internship) => {
   const id = String(internship._id || internship.id);
   const isManaged = internship.postedByType === "MANAGED_BY_HIRESHALA";
   const recruiterName = [recruiter.firstName, recruiter.lastName].filter(Boolean).join(" ");
+  const contactEmail = resolveOpportunityRecruiterEmail(internship, recruiter, company);
 
   return {
     id,
     uniqueId: internship.internshipId || "",
     title: internship.title || "",
     company: company.organizationName || "",
-    mode: lookup(WORK_MODE_TO_UI, internship.workMode) || "",
+    mode: mapAdminWorkMode(internship.workMode, internship.workModes),
     duration: internship.internshipDuration || "",
     stipend: formatStipendOrSalary(internship.stipend, "", internship.internshipType),
     location: internship.location || "",
@@ -75,21 +101,53 @@ export const mapBackendInternship = (internship) => {
     applicationEndDate: toDateOnly(internship.applicationDeadline),
     rawApplicationDeadline: internship.applicationDeadline || null,
     application: internship.applicationCount ?? 0,
+    views: Number(internship.views ?? 0),
     status: toUiInternshipStatus(internship.status),
     recheckReason: internship.recheckReason || "",
     rejectionReason: internship.rejectionReason || "",
     deletionReason: internship.deletionReason || "",
     postType: internship.isPaid || String(internship.plan).toUpperCase() === "PREMIUM" ? "Paid" : "Free",
+    isPaid: Boolean(internship.isPaid),
+    paidVisibilityDays: internship.paidVisibilityDays ?? null,
+    paidExpiresAt: internship.paidExpiresAt || null,
+    remainingPaidDays: internship.remainingPaidDays ?? null,
+    closedAt: internship.closedAt || null,
+    reopenedAt: internship.reopenedAt || null,
+    reopenHistory: Array.isArray(internship.reopenHistory) ? internship.reopenHistory : [],
     isManaged,
+    about: internship.aboutRole || internship.aboutTheRole || "",
+    responsibilities: internship.rolesAndResponsibilities || internship.roleResponsibilities || "",
+    whoCanApply: internship.eligibility || internship.requirements || "",
+    skills: Array.isArray(internship.skills)
+      ? internship.skills.filter(Boolean).join(", ")
+      : (internship.skills || ""),
+    preferredQualifications:
+      Array.isArray(internship.preferredQualifications)
+        ? internship.preferredQualifications.join("\n")
+        : Array.isArray(internship.preferredQualification)
+        ? internship.preferredQualification.join("\n")
+        : internship.preferredQualifications ||
+          internship.preferredQualification ||
+          internship.preferred_qualifications ||
+          "",
+    perks: formatInternshipPerks(internship.perks, internship.additionalPerks),
+    additionalInfo:
+      internship.additionalInfo ||
+      internship.additionalInformation ||
+      "",
     recruiterID: String(recruiter._id || ""),
+    recruiterUniqueId: recruiter.recruiterUniqueId || "",
+    managedHiringHrId: recruiter.managedHiringHrId || "",
     recruiterName,
-    email: recruiter.personalEmail || "",
+    email: contactEmail,
     mobile: recruiter.contactNumber || "",
     recruiter: {
       id: String(recruiter._id || ""),
+      recruiterUniqueId: recruiter.recruiterUniqueId || "",
+      managedHiringHrId: recruiter.managedHiringHrId || "",
       name: recruiterName,
       role: recruiter.designation || "",
-      email: recruiter.personalEmail || "",
+      email: contactEmail,
       phone: recruiter.contactNumber || "",
       isManaged,
     },

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo, useRef, lazy, Suspense } from "react";
 import { useSearchParams, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { getRecruiterBasePath } from "../../../utils/helper/recruiterBasePath";
@@ -8,15 +8,16 @@ import {
   getRecruiterApplications,
   getCandidateApplicationProfile,
   updateRecruiterApplicationStatus,
-} from "../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../services/recruiter/recruiter-candidate&interview";
 import ApplicationHeader from "./ApplicationHeader";
 import ApplicationStats from "./ApplicationStats";
 import ApplicationFilters from "./ApplicationFilters";
 import ApplicationTable from "./ApplicationTable";
 import CandidateProfilePanel from "./CandidateProfilePanel";
-import ScheduleInterviewCalendarModal from "./ScheduleInterviewCalendarModal";
-import JoiningModal from "../selected/JoiningModal";
 import { mapRecruiterApplication, normalizeStatus, toBackendStatus } from "../common";
+
+const ScheduleInterviewCalendarModal = lazy(() => import("./ScheduleInterviewCalendarModal"));
+const JoiningModal = lazy(() => import("../selected/JoiningModal"));
 
 
 const pickNumberOr = (...values) => {
@@ -72,13 +73,18 @@ const matchesCandidateSearch = (candidate, searchTerm) => {
   return phoneMatchesSearch(candidate?.phone || candidate?.mobile, q);
 };
 
-const Applications = () => {
+const Applications = ({
+  jobId: propJobId = "",
+  postTitle: propPostTitle = "",
+  onBack: propOnBack = null,
+  backLabel: propBackLabel = "All Applications",
+} = {}) => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const basePath = getRecruiterBasePath(location.pathname);
-  // jobId passed via URL query (?jobId=...) or navigation state (e.g. from JobDetails)
+  // jobId passed via prop, URL query (?jobId=...), or navigation state (e.g. from JobDetails)
   const jobIdFilter =
-    searchParams.get("jobId") || location.state?.jobId || "";
+    propJobId || searchParams.get("jobId") || location.state?.jobId || "";
   const prevJobIdRef = useRef(jobIdFilter);
 
   // Filter state
@@ -495,6 +501,7 @@ const Applications = () => {
   };
 
   const postTitle =
+    propPostTitle ||
     stats?.opportunityTitle ||
     location.state?.role ||
     (jobIdFilter ? allCandidatesPool[0]?.role : "") ||
@@ -507,6 +514,8 @@ const Applications = () => {
         isPostScoped={Boolean(jobIdFilter)}
         postTitle={postTitle}
         allApplicationsPath={`${basePath}/applications`}
+        onBack={propOnBack}
+        backLabel={propBackLabel}
       />
 
       {/* Stats Cards */}
@@ -580,23 +589,29 @@ const Applications = () => {
 
       {/* Schedule Interview Modal */}
       {interviewCandidate && (
-        <ScheduleInterviewCalendarModal
-          candidate={interviewCandidate}
-          onClose={handleCloseInterviewModal}
-          onSuccess={handleInterviewScheduledSuccess}
-        />
+        <Suspense fallback={null}>
+          <ScheduleInterviewCalendarModal
+            candidate={interviewCandidate}
+            onClose={handleCloseInterviewModal}
+            onSuccess={handleInterviewScheduledSuccess}
+          />
+        </Suspense>
       )}
 
       {/* Joining Status Modal */}
-      <JoiningModal
-        isOpen={isJoiningModalOpen}
-        onClose={() => {
-          setIsJoiningModalOpen(false);
-          setJoiningCandidate(null);
-        }}
-        candidate={joiningCandidate}
-        onConfirmJoining={handleConfirmJoining}
-      />
+      {isJoiningModalOpen && (
+        <Suspense fallback={null}>
+          <JoiningModal
+            isOpen={isJoiningModalOpen}
+            onClose={() => {
+              setIsJoiningModalOpen(false);
+              setJoiningCandidate(null);
+            }}
+            candidate={joiningCandidate}
+            onConfirmJoining={handleConfirmJoining}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

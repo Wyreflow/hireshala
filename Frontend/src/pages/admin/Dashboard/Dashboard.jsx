@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { getMasterAdminDashboard } from "../../../services/admin/admin-dashboard";
 import { createEmptyMasterDashboardData } from "./data/masterDashboardData";
+import PortalTrafficSection from "./components/PortalTrafficSection";
 import OverviewAndRevenueSection from "./components/OverviewAndRevenueSection";
 import JobsVacanciesUsersSection from "./components/JobsVacanciesUsersSection";
 import LiveVacanciesSection from "./components/LiveVacanciesSection";
@@ -14,11 +15,16 @@ const Dashboard = () => {
   const [error, setError] = useState("");
   const [modelMonth, setModelMonth] = useState("ALL_MONTHS");
   const [modelDate, setModelDate] = useState("");
+  const [trafficStartDate, setTrafficStartDate] = useState("");
+  const [trafficEndDate, setTrafficEndDate] = useState("");
   const requestIdRef = useRef(0);
 
-  const fetchAndApply = useCallback(async ({ month, date }) => {
+  const fetchAndApply = useCallback(async ({ month, date, startDate, endDate }) => {
     const reqId = ++requestIdRef.current;
-    const res = await getMasterAdminDashboard({ month, date });
+    const params = { month, date };
+    if (startDate) params.trafficStartDate = startDate;
+    if (endDate) params.trafficEndDate = endDate;
+    const res = await getMasterAdminDashboard(params);
     if (reqId !== requestIdRef.current) return;
 
     if (res?.success && res.data) {
@@ -55,9 +61,14 @@ const Dashboard = () => {
     (nextMonth) => {
       setModelMonth(nextMonth);
       setModelDate("");
-      fetchAndApply({ month: nextMonth, date: "" });
+      fetchAndApply({
+        month: nextMonth,
+        date: "",
+        startDate: trafficStartDate,
+        endDate: trafficEndDate,
+      });
     },
-    [fetchAndApply]
+    [fetchAndApply, trafficStartDate, trafficEndDate]
   );
 
   const handleModelDateChange = useCallback(
@@ -66,20 +77,60 @@ const Dashboard = () => {
       if (nextDate) {
         setModelMonth("ALL_MONTHS");
       }
-      fetchAndApply({ month: nextDate ? "ALL_MONTHS" : modelMonth, date: nextDate });
+      fetchAndApply({
+        month: nextDate ? "ALL_MONTHS" : modelMonth,
+        date: nextDate,
+        startDate: trafficStartDate,
+        endDate: trafficEndDate,
+      });
     },
-    [modelMonth, fetchAndApply]
+    [modelMonth, fetchAndApply, trafficStartDate, trafficEndDate]
   );
 
   const handleResetModelFilters = useCallback(() => {
     setModelMonth("ALL_MONTHS");
     setModelDate("");
-    fetchAndApply({ month: "ALL_MONTHS", date: "" });
-  }, [fetchAndApply]);
+    fetchAndApply({
+      month: "ALL_MONTHS",
+      date: "",
+      startDate: trafficStartDate,
+      endDate: trafficEndDate,
+    });
+  }, [fetchAndApply, trafficStartDate, trafficEndDate]);
+
+  const handleTrafficDateChange = useCallback(
+    (nextStart, nextEnd) => {
+      setTrafficStartDate(nextStart);
+      setTrafficEndDate(nextEnd);
+      fetchAndApply({
+        month: modelMonth,
+        date: modelDate,
+        startDate: nextStart,
+        endDate: nextEnd,
+      });
+    },
+    [fetchAndApply, modelMonth, modelDate]
+  );
+
+  const handleResetTrafficDates = useCallback(() => {
+    setTrafficStartDate("");
+    setTrafficEndDate("");
+    fetchAndApply({
+      month: modelMonth,
+      date: modelDate,
+      startDate: "",
+      endDate: "",
+    });
+  }, [fetchAndApply, modelMonth, modelDate]);
 
   const handleRetry = useCallback(() => {
-    fetchAndApply({ month: modelMonth, date: modelDate });
-  }, [modelMonth, modelDate, fetchAndApply]);
+    fetchAndApply({
+      month: modelMonth,
+      date: modelDate,
+      startDate: trafficStartDate,
+      endDate: trafficEndDate,
+    });
+  }, [modelMonth, modelDate, trafficStartDate, trafficEndDate, fetchAndApply]);
 
   const data = dashboardData || createEmptyMasterDashboardData();
 
@@ -101,8 +152,16 @@ const Dashboard = () => {
         </div>
       )}
 
+      <PortalTrafficSection
+        data={data.portalTraffic}
+        startDate={trafficStartDate}
+        endDate={trafficEndDate}
+        onDateRangeChange={handleTrafficDateChange}
+        onResetDates={handleResetTrafficDates}
+      />
       <OverviewAndRevenueSection
         overview={data.overview}
+        enquirySection={<EnquiryManagementSection data={data.enquiryManagement} />}
         modelWiseBusiness={data.modelWiseBusiness}
         revenueAnalysis={data.revenueAnalysis}
         availableMonths={data.availableMonths}
@@ -115,7 +174,6 @@ const Dashboard = () => {
       <JobsVacanciesUsersSection data={data.jobsAndInternships} />
       <LiveVacanciesSection data={data.liveVacancies} />
       <CandidateActivitySection data={data.candidateActivity} />
-      <EnquiryManagementSection data={data.enquiryManagement} />
       <PendingActionsSection data={data.pendingActions} />
       <OperationsMonitoringSection />
     </div>

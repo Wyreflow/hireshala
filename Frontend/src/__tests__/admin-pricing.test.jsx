@@ -23,6 +23,7 @@ import PricingControls from "../pages/admin/PricingManagement/PricingManagement"
 import EditPricingModal from "../pages/admin/PricingManagement/components/EditPricingModal";
 import { initialPricingData, SECTION_FIELD_CONFIG } from "../pages/admin/PricingManagement/data/pricingControlsData";
 import { getAdminPricingModels, updateAdminPricingModel } from "../services/programPricing.service";
+import toast from "react-hot-toast";
 
 const models = [
   {
@@ -30,7 +31,7 @@ const models = [
     key: "INTERNSHIP_PROGRAM",
     name: "Premium Internship",
     price: 15000,
-    selectionTimeline: 30,
+    selectionTimeline: 100,
     description: "Internship details",
     disabledDescription: "Closed",
     isActive: true,
@@ -102,6 +103,7 @@ describe("PricingControls", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "edit internshipProgram" })
   );
+  fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
 
   const programNameInput = screen.getByDisplayValue("Premium Internship");
 
@@ -127,6 +129,69 @@ describe("PricingControls", () => {
   ).not.toBeInTheDocument();
 });
 
+  it("retains a saved timeline when reopened and after loading pricing again", async () => {
+    const openEditor = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "edit internshipProgram" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
+    };
+    updateAdminPricingModel.mockImplementationOnce(async (_, payload) => {
+      getAdminPricingModels.mockResolvedValueOnce([{ ...models[0], ...payload }, models[1]]);
+    });
+    const view = render(<PricingControls />);
+    await openEditor();
+    fireEvent.change(screen.getByDisplayValue("100"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+    expect(updateAdminPricingModel).toHaveBeenCalledWith(
+      "int-1", expect.objectContaining({ selectionTimeline: 20, price: 15000 })
+    );
+    await openEditor();
+    expect(screen.getByDisplayValue("20")).toBeInTheDocument();
+    view.unmount();
+    render(<PricingControls />);
+    await openEditor();
+    expect(screen.getByDisplayValue("20")).toBeInTheDocument();
+  });
+
+  it("uses the same JOB_POSTING record as the dashboard when both pricing keys exist", async () => {
+    getAdminPricingModels.mockResolvedValue([
+      {
+        _id: "paid-job-post-id",
+        key: "PAID_JOB_POST",
+        name: "Paid Job Post",
+        price: 2999,
+        applicationsPerJob: 1000,
+        visibilityDuration: 30,
+        isActive: true,
+      },
+      {
+        _id: "job-posting-id",
+        key: "JOB_POSTING",
+        name: "Job Posting",
+        price: 299,
+        applicationsPerJob: 5000,
+        visibilityDuration: 30,
+        isActive: true,
+      },
+    ]);
+    updateAdminPricingModel.mockResolvedValueOnce({});
+
+    render(<PricingControls />);
+    await waitFor(() => screen.getByTestId("card-paidJobPost"));
+    fireEvent.click(screen.getByRole("button", { name: "edit paidJobPost" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
+
+    expect(screen.getByDisplayValue("299")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(updateAdminPricingModel).toHaveBeenCalledWith(
+        "job-posting-id",
+        expect.objectContaining({ price: 299 })
+      )
+    );
+  });
+
   it("saves the Internship Program without sending profiles, even when the server has some", async () => {
     getAdminPricingModels.mockResolvedValue([
       { ...models[0], profiles: [{ profileName: "Cyber Security", locationAndWorkmode: "Remote", description: "x" }] },
@@ -137,6 +202,7 @@ describe("PricingControls", () => {
     render(<PricingControls />);
     await waitFor(() => screen.getByTestId("card-internshipProgram"));
     fireEvent.click(screen.getByRole("button", { name: "edit internshipProgram" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Edit" }));
     expect(screen.queryByDisplayValue("Cyber Security")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -149,6 +215,7 @@ describe("PricingControls", () => {
     await waitFor(() => screen.getByTestId("card-corporateLaunchpad"));
     updateAdminPricingModel.mockResolvedValueOnce({});
     fireEvent.click(screen.getByRole("button", { name: "toggle corporateLaunchpad" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
     await waitFor(() => expect(updateAdminPricingModel).toHaveBeenCalledWith("corp-1", { isActive: true }));
 
     first.unmount();
@@ -182,7 +249,7 @@ describe("EditPricingModal", () => {
 
   it("covers textarea, text and help-text fields", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<EditPricingModal section={{ ...initialPricingData.internshipProgram, isAvailable: true, programAmount: 5000, selectionTimeline: 30, programName: "Internship", description: "Details" }} isOpen onClose={vi.fn()} onSave={onSave} />);
+    render(<EditPricingModal section={{ ...initialPricingData.internshipProgram, isAvailable: true, programAmount: 5000, selectionTimeline: 100, programName: "Internship", description: "Details" }} isOpen onClose={vi.fn()} onSave={onSave} />);
     const textboxes = screen.getAllByRole("textbox");
     expect(textboxes.length).toBeGreaterThanOrEqual(2);
     fireEvent.change(textboxes[0], { target: { value: "New program" } });
@@ -213,5 +280,192 @@ describe("EditPricingModal", () => {
     rerender(<EditPricingModal section={section} isOpen onClose={onClose} onSave={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it.each([1, 20, 30, 50, 99, 100])("saves a %i-day internship timeline", (days) => {
+    const onSave = vi.fn();
+    const section = { ...initialPricingData.internshipProgram, isAvailable: true };
+    const { container } = render(
+      <EditPricingModal section={section} isOpen onClose={vi.fn()} onSave={onSave} />
+    );
+    const input = container.querySelector('input[min="1"]');
+    fireEvent.change(input, { target: { value: String(days) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(Number(onSave.mock.calls[0][0].selectionTimeline)).toBe(days);
+  });
+
+  it.each([0, -1, 1.5, "", "abc"])("rejects invalid internship timeline %s", (selectionTimeline) => {
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          selectionTimeline,
+        }}
+        isOpen
+        onClose={onClose}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Enter a whole number of days greater than zero."
+    );
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([30, 60, 120, 365, 1000])(
+    "saves any positive whole-number Corporate Launchpad deployment commitment (%i days) without a fixed max",
+    async (days) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      const onClose = vi.fn();
+      const launchpadSection = {
+        ...initialPricingData.corporateLaunchpad,
+        isAvailable: true,
+        totalAmount: 120000,
+        programDuration: 12,
+      };
+      render(
+        <EditPricingModal section={launchpadSection} isOpen onClose={onClose} onSave={onSave} />
+      );
+
+      const spinbuttons = screen.getAllByRole("spinbutton");
+      const commitmentInput = spinbuttons.find((el) => el.value === "60");
+      expect(commitmentInput).toBeTruthy();
+
+      fireEvent.change(commitmentInput, { target: { value: String(days) } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledWith(
+          expect.objectContaining({ deploymentCommitment: days })
+        );
+        expect(onClose).toHaveBeenCalled();
+      });
+    }
+  );
+
+  it.each([0, -1, -30, 1.5, ""])(
+    "rejects invalid Corporate Launchpad deployment commitment (%s)",
+    (deploymentCommitment) => {
+      const onSave = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <EditPricingModal
+          section={{
+            ...initialPricingData.corporateLaunchpad,
+            isAvailable: true,
+            totalAmount: 120000,
+            programDuration: 12,
+            deploymentCommitment,
+          }}
+          isOpen
+          onClose={onClose}
+          onSave={onSave}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(toast.error).toHaveBeenCalledWith(
+        "Enter a whole number of days greater than zero."
+      );
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    }
+  );
+
+  it("saves internship discounted price and duration days and shows crossed-out actual price in preview", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          programAmount: 5000,
+          selectionTimeline: 34,
+        }}
+        isOpen
+        onClose={onClose}
+        onSave={onSave}
+      />
+    );
+
+    const spinbuttons = screen.getAllByRole("spinbutton");
+    // [0]=Actual amount, [1]=Selection timeline, [2]=Discounted amount, [3]=Discount duration
+    fireEvent.change(spinbuttons[2], { target: { value: "3000" } });
+    fireEvent.change(spinbuttons[3], { target: { value: "7" } });
+
+    expect(screen.getByText("₹3,000", { selector: "span.tabular-nums" })).toBeInTheDocument();
+    expect(screen.getByText("₹5,000", { selector: "span.line-through" })).toBeInTheDocument();
+    expect(screen.getByText("40% OFF")).toBeInTheDocument();
+    expect(screen.getByText("7 days, then ₹5,000")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          programAmount: 5000,
+          discountedAmount: 3000,
+          discountDurationDays: 7,
+        })
+      );
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
+  it("rejects invalid internship discount combinations", () => {
+    const onSave = vi.fn();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          programAmount: 3000,
+          discountedAmount: 3500,
+          discountDurationDays: 7,
+          selectionTimeline: 34,
+        }}
+        isOpen
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(toast.error).toHaveBeenCalledWith(
+      "Discounted amount must be less than actual amount."
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("shows remaining days left for an active saved discount in EditPricingModal", () => {
+    const futureExpiry = new Date(Date.now() + 4 * 86_400_000).toISOString();
+    render(
+      <EditPricingModal
+        section={{
+          ...initialPricingData.internshipProgram,
+          isAvailable: true,
+          programAmount: 5000,
+          discountedAmount: 3000,
+          discountDurationDays: 7,
+          discountExpiresAt: futureExpiry,
+          discountDaysLeft: 4,
+          selectionTimeline: 34,
+        }}
+        isOpen
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/4 days left/i)).toBeInTheDocument();
   });
 });

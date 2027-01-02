@@ -71,4 +71,69 @@ describe("CareerProgram", () => {
     await waitFor(() => expect(screen.getByText("Price not configured")).toBeInTheDocument());
     expect(screen.getByText("12,345 INVALID")).toBeInTheDocument();
   });
+
+  it("shows discounted price with crossed-out actual price while active and reverts after expiry", async () => {
+    const mockDiscountRecord = (expiryMs) =>
+      API.get.mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              key: "INTERNSHIP_PROGRAM",
+              name: "Internship Program",
+              price: 3000,
+              actualPrice: 5000,
+              discountedPrice: 3000,
+              discountDurationDays: 5,
+              discountExpiresAt: new Date(expiryMs).toISOString(),
+              hasActiveDiscount: true,
+              selectionTimeline: 34,
+            },
+          ],
+        },
+      });
+
+    mockDiscountRecord(Date.now() + 5 * 86_400_000);
+    const firstRender = renderPage();
+    await waitFor(() => expect(screen.getByText("₹3,000")).toBeInTheDocument());
+    const crossedPrice = screen.getByText("₹5,000");
+    expect(crossedPrice).toBeInTheDocument();
+    expect(crossedPrice).toHaveClass("line-through");
+    expect(screen.getByText("40% OFF")).toBeInTheDocument();
+    expect(screen.getByText("Offer ends in 5 days")).toBeInTheDocument();
+    firstRender.unmount();
+
+    mockDiscountRecord(Date.now() - 60_000);
+    renderPage();
+    await waitFor(() => expect(screen.getByText("₹5,000")).toBeInTheDocument());
+    expect(screen.queryByText("₹3,000")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Offer ends in/i)).not.toBeInTheDocument();
+  });
+
+  it("shows discounted price, crossed-out actual price, percentage and countdown for Corporate Launchpad", async () => {
+    API.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            key: "CAREER_LAUNCHPAD",
+            name: "Corporate Launchpad",
+            price: 90000,
+            actualPrice: 120000,
+            discountedPrice: 90000,
+            discountDurationDays: 7,
+            discountExpiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+            hasActiveDiscount: true,
+            programDuration: 12,
+          },
+        ],
+      },
+    });
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText("₹90,000")).toBeInTheDocument());
+    const crossedActual = screen.getByText("₹1,20,000");
+    expect(crossedActual).toBeInTheDocument();
+    expect(crossedActual).toHaveClass("line-through");
+    expect(screen.getByText("25% OFF")).toBeInTheDocument();
+    expect(screen.getByText("Offer ends in 7 days")).toBeInTheDocument();
+  });
 });

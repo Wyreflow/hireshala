@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { useTokenValidation } from "../../../hooks/useTokenValidation";
 import ProfileCompletionCard from "./component/ProfileCompletionCard";
 import AnimatedPromoBanner from "./component/AnimatedPromoBanner";
 import OpportunityCard from "../../../components/cards/OpportunityCard/OpportunityCard";
@@ -10,17 +9,151 @@ import { useCandidateProfile } from "../../../hooks/useCandidateProfile";
 import { useJobs } from "../../../features/jobs/hooks/useJobs";
 import { useInternships } from "../../../features/internships/hooks/useInternships";
 import { isDeadlineExpired, isManagedOpportunity } from "../../../utils/helper/opportunityFormatter";
-import { Briefcase } from "lucide-react";
+import { Briefcase, ChevronRight } from "lucide-react";
+
+const WELCOME_PREFIX = "Welcome back, ";
+// Deterministic human-like keystroke rhythm (ms)
+const TYPING_RHYTHM_MS = [62, 78, 56, 86, 68, 92, 58, 74];
+
+function getNaturalTypingDelay(stepIndex, prefixLength, nameEnd, allChars) {
+  if (stepIndex === prefixLength) return 200; // brief pause after "Welcome back, "
+  if (stepIndex === nameEnd) return 150; // brief pause before waving emoji
+  const nextChar = allChars[stepIndex] || "";
+  if (nextChar === " ") return 95;
+  return TYPING_RHYTHM_MS[stepIndex % TYPING_RHYTHM_MS.length];
+}
+
+/**
+ * Renders the candidate dashboard greeting with a smooth, natural typewriter
+ * reveal and a highlighted gradient first name.
+ */
+function TypingGreeting({ firstName, isLoading }) {
+  const prefixChars = useMemo(() => Array.from(WELCOME_PREFIX), []);
+  const nameChars = useMemo(
+    () => (isLoading ? [] : Array.from(String(firstName || ""))),
+    [firstName, isLoading]
+  );
+  const allChars = useMemo(
+    () => [...prefixChars, ...nameChars],
+    [prefixChars, nameChars]
+  );
+  const totalSteps = prefixChars.length + (isLoading ? 0 : nameChars.length + 2);
+
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [cursorHidden, setCursorHidden] = useState(false);
+
+  const isTyping = visibleCount < totalSteps;
+  const nameEnd = prefixChars.length + nameChars.length;
+
+  useEffect(() => {
+    if (isTyping) {
+      const delay = getNaturalTypingDelay(
+        visibleCount,
+        prefixChars.length,
+        nameEnd,
+        allChars
+      );
+      const timer = setTimeout(() => {
+        setCursorHidden(false);
+        setVisibleCount((prev) => Math.min(prev + 1, totalSteps));
+      }, delay);
+      return () => clearTimeout(timer);
+    }
+
+    if (!isLoading) {
+      const hideTimer = setTimeout(() => setCursorHidden(true), 1200);
+      return () => clearTimeout(hideTimer);
+    }
+  }, [isTyping, visibleCount, prefixChars.length, nameEnd, allChars, totalSteps, isLoading]);
+
+  const prefixShownCount = Math.min(visibleCount, prefixChars.length);
+  const typedPrefixHead = prefixChars.slice(0, Math.max(0, prefixShownCount - 1)).join("");
+  const typedPrefixTail =
+    prefixShownCount > 0 && visibleCount <= prefixChars.length
+      ? prefixChars[prefixShownCount - 1]
+      : "";
+  const typedPrefixFull =
+    visibleCount > prefixChars.length ? prefixChars.join("") : "";
+
+  const nameShownCount = isLoading
+    ? 0
+    : Math.max(0, Math.min(visibleCount, nameEnd) - prefixChars.length);
+  const typedNameHead = nameChars.slice(0, Math.max(0, nameShownCount - 1)).join("");
+  const typedNameTail =
+    nameShownCount > 0 && visibleCount <= nameEnd
+      ? nameChars[nameShownCount - 1]
+      : "";
+  const typedNameFull =
+    !isLoading && visibleCount > nameEnd ? nameChars.join("") : "";
+
+  const showSpace = !isLoading && visibleCount >= nameEnd + 1;
+  const showEmoji = !isLoading && visibleCount >= nameEnd + 2;
+  const hasTypedFullName = !isLoading && visibleCount >= nameEnd;
+
+  return (
+    <h1 className="w-full text-left text-[24px] sm:text-[36px] font-bold leading-[1.2] tracking-[-0.015em] text-[#0F172A] min-h-[1.2em]">
+      {!hasTypedFullName && (
+        <span className="sr-only">Welcome back, {firstName} 👋</span>
+      )}
+      <span aria-hidden={!hasTypedFullName ? "true" : undefined}>
+        <span>
+          {typedPrefixFull || (
+            <>
+              {typedPrefixHead}
+              {typedPrefixTail && (
+                <span
+                  key={`p-${visibleCount}`}
+                  className="animate-[hireshalaCharIn_0.14s_ease-out]"
+                >
+                  {typedPrefixTail}
+                </span>
+              )}
+            </>
+          )}
+        </span>
+        {(typedNameFull || typedNameHead || typedNameTail) && (
+          <span className="bg-gradient-to-r from-[#0046BD] via-[#1D4ED8] to-[#2563EB] bg-clip-text text-transparent">
+            {typedNameFull || (
+              <>
+                {typedNameHead}
+                {typedNameTail && (
+                  <span
+                    key={`n-${visibleCount}`}
+                    className="animate-[hireshalaCharIn_0.14s_ease-out]"
+                  >
+                    {typedNameTail}
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+        )}
+        {showSpace && " "}
+        {showEmoji && (
+          <span className="inline-block origin-[70%_70%] animate-[hireshalaWave_0.65s_ease-out]">
+            👋
+          </span>
+        )}
+        <span
+          aria-hidden="true"
+          className={`inline-block w-[2.5px] sm:w-[3px] h-[0.86em] ml-1 align-[-0.08em] rounded-full bg-[#0046BD] transition-opacity duration-500 ${
+            !isTyping && cursorHidden
+              ? "opacity-0"
+              : "animate-[hireshalaCursorBlink_0.95s_ease-in-out_infinite]"
+          }`}
+        />
+      </span>
+    </h1>
+  );
+}
 
 
 function CardWrapper({ item, type, isMobile, cardFix }) {
   // cardFix targets the card's <a> as a DIRECT child — no extra div in between
   if (isMobile) {
     return (
-      <div className="w-full shrink-0 snap-center flex justify-center">
-        <div className="w-[280px] flex justify-center">
-          <OpportunityCard opportunity={item} type={type} />
-        </div>
+      <div className="w-[280px] shrink-0 snap-start flex justify-center">
+        <OpportunityCard opportunity={item} type={type} />
       </div>
     );
   }
@@ -50,8 +183,8 @@ function CardCarouselSection({
   const opportunityLabel =
     { internship: "internships", job: "jobs" }[type] || "opportunities";
 
-  // Sidebar open → 3 cards, sidebar collapsed → 4 cards
-  const cardCount = isSidebarOpen ? 3 : 4;
+  // Always show up to 4 opportunity cards on desktop (Internships, Jobs, Premium)
+  const cardCount = 4;
   const desktopItems = safeItems.slice(0, cardCount);
 
   return (
@@ -105,9 +238,9 @@ function CardCarouselSection({
         </div>
       ) : (
         <>
-          {/* Mobile View (< sm): Render 1 card at a time with scroll snap */}
+          {/* Mobile View (< sm): Horizontal scroll snap with next-card peek */}
           <div
-            className="flex sm:hidden w-full items-center justify-start overflow-x-auto snap-x snap-mandatory [&::-webkit-scrollbar]:hidden py-2 pb-4"
+            className="flex sm:hidden w-full items-stretch justify-start gap-3.5 px-0.5 overflow-x-auto snap-x snap-mandatory [&::-webkit-scrollbar]:hidden py-2 pb-3"
             style={{
               scrollbarWidth: "none",
               msOverflowStyle: "none",
@@ -122,9 +255,20 @@ function CardCarouselSection({
               />
             ))}
           </div>
+          {safeItems.length > 1 && (
+            <div className="flex sm:hidden items-center justify-end gap-1 text-[11px] font-medium text-slate-400 pr-0.5 pb-1 select-none">
+              <span>Swipe for more</span>
+              <ChevronRight className="w-3.5 h-3.5 text-[#005DF6]" aria-hidden="true" />
+            </div>
+          )}
 
-          {/* Tablet & Desktop View (sm+): same grid the internships page uses */}
-          <div className={`hidden sm:grid w-full py-2 pb-4 ${gridCols} ${gridGap}`}>
+          {/* Tablet & Desktop View (sm+): 4-column row on xl+ so all 4 cards fit */}
+          <div
+            className={`hidden sm:grid w-full py-2 pb-4 ${gridCols.replace(
+              "xl:grid-cols-3 2xl:grid-cols-4",
+              "xl:grid-cols-4"
+            )} ${gridGap}`}
+          >
             {desktopItems.map((item, idx) => (
               <CardWrapper
                 key={`${type}-desktop-${item.id || item._id || item.slug || item.title || idx}-${idx}`}
@@ -147,8 +291,6 @@ function CardCarouselSection({
 export default function StudentPostLoginDashboard() {
   const context = useOutletContext();
   const isSidebarOpen = context?.isSidebarOpen ?? true;
-  // Validate token on component mount
-  useTokenValidation();
 
   const { allJobs, isLoading: jobsLoading, error: jobsError } = useJobs();
   const { allInternships, isLoading: internshipsLoading, error: internshipsError } = useInternships();
@@ -209,9 +351,7 @@ export default function StudentPostLoginDashboard() {
       {/* Separate Full-Width Stretched Container for Welcome Heading */}
       <div className="w-full mb-4 sm:mb-6">
         <div className="w-full flex flex-col gap-1.5 shrink-0">
-          <h1 className="w-full text-left text-[24px] sm:text-[36px] font-bold leading-[1.2] tracking-[-0.01em] text-[#0F172A]">
-            Welcome back, {firstName} 👋
-          </h1>
+          <TypingGreeting firstName={firstName} isLoading={isProfileLoading} />
           <p className="w-full text-left text-[14px] sm:text-[17px] font-normal leading-[1.5] text-[#64748B]">
             We're excited to have you here. Let's take the next step toward
             building your career.
@@ -220,7 +360,7 @@ export default function StudentPostLoginDashboard() {
       </div>
 
       {/* Separate Full-Width Stretched Container for Complete Your Profile Card */}
-      <div className="w-full mb-6">
+      <div className="w-full">
         <ProfileCompletionCard
           percentage={completionPercentage}
           dashboardData={dashboardData}

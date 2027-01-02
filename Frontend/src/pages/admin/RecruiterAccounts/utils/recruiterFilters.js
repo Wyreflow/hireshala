@@ -114,10 +114,26 @@ export const matchesLastLogin = (recruiter, option, now = new Date()) => {
   return Object.hasOwn(rules, option) ? rules[option]() : true;
 };
 
+const normalizeRecruiterId = (value) =>
+  String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+
 export const matchesSearch = (recruiter, search) => {
   const query = String(search || '').trim().toLowerCase();
   if (!query) return true;
-  return SEARCH_FIELDS.some((field) => recruiter[field]?.toLowerCase().includes(query));
+
+  const normalizedQuery = normalizeRecruiterId(query);
+  return SEARCH_FIELDS.some((field) => {
+    const value = recruiter[field];
+    if (typeof value !== 'string') return false;
+    if (value.toLowerCase().includes(query)) return true;
+    if (field === 'uniqueId' && normalizedQuery) {
+      return normalizeRecruiterId(value).includes(normalizedQuery);
+    }
+    return false;
+  });
 };
 
 /**

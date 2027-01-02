@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from "react";
 import {
-  X,
   Mail,
   Phone,
   MapPin,
@@ -9,6 +8,7 @@ import {
   Tag,
   CheckCircle2,
 } from "lucide-react";
+import AdminModal from "../../../../components/admin/common/AdminModal";
 import { formatSubmittedDate } from "../utils/enquiryDateUtils";
 
 const STATUS_BADGE_STYLES = {
@@ -87,56 +87,70 @@ export default function CollegeDetailModal({
     "bg-slate-100 text-slate-600 border border-slate-200";
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#0a1223]/55 p-4 overflow-y-auto"
-      style={{
-        background: "rgba(8, 14, 30, 0.6)",
-        backdropFilter: "blur(4px)",
-        WebKitBackdropFilter: "blur(4px)",
-      }}>
-      {/* Backdrop */}
-      <button
-        type="button"
-        className="ce-backdrop cursor-default"
-        tabIndex={-1}
-        onClick={onClose}
-        aria-label="Close modal"
-      />
-
-      {/* Modal Dialog */}
-      <div className="relative z-10 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
-        {/* HEADER */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-[#F8FAFC]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center font-bold text-base border border-[#BFDBFE]">
-              <Building2 size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-[#0F172A]">
-                  {enquiry.collegeName}
-                </h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-700 font-semibold">
-                  {enquiry.id}
-                </span>
-              </div>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                {enquiry.city}, {enquiry.state}
-              </p>
-            </div>
+    <AdminModal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="max-w-2xl"
+      closeLabel="Close"
+      className="border-slate-200 shadow-2xl"
+      headerClassName="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-[#F8FAFC]"
+      bodyClassName="p-6 space-y-5 overflow-y-auto"
+      footerClassName="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between"
+      headerSlot={
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center font-bold text-base border border-[#BFDBFE]">
+            <Building2 size={20} />
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-            aria-label="Close"
-          >
-            <X size={18} />
-          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-bold text-[#0F172A]">
+                {enquiry.collegeName}
+              </h3>
+              <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-700 font-semibold">
+                {enquiry.id}
+              </span>
+            </div>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              {enquiry.city}, {enquiry.state}
+            </p>
+          </div>
         </div>
-
-        {/* BODY */}
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+      }
+      footer={
+        <>
+          <div className="text-xs text-slate-500">
+            {savedSuccess && (
+              <span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
+                <CheckCircle2 size={14} /> Saved successfully!
+              </span>
+            )}
+            {saveError && (
+              <span role="alert" className="text-red-600 font-medium">
+                {saveError}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSaving}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={isSaving}
+              className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition-colors shadow-xs cursor-pointer"
+            >
+              {isSaving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </>
+      }
+    >
           {/* QUICK STATS STRIP */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-100">
             <div>
@@ -297,42 +311,6 @@ export default function CollegeDetailModal({
               className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] resize-none"
             />
           </div>
-        </div>
-
-        {/* FOOTER */}
-        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-          <div className="text-xs text-slate-500">
-            {savedSuccess && (
-              <span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
-                <CheckCircle2 size={14} /> Saved successfully!
-              </span>
-            )}
-            {saveError && (
-              <span role="alert" className="text-red-600 font-medium">
-                {saveError}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaving}
-              className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition-colors shadow-xs cursor-pointer"
-            >
-              {isSaving ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </AdminModal>
   );
 }

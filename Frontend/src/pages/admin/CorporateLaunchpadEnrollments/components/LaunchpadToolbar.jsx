@@ -14,11 +14,29 @@ export const LaunchpadStatusTabs = memo(function LaunchpadStatusTabs({
 }) {
   const tabs = [
     { id: "All", label: "All", count: stats.all ?? 0 },
-    { id: "Rejected", label: "Rejected", count: stats.rejected ?? 0 },
-    { id: "Not Approved", label: "Not Approved", count: stats.approved ?? 0 },
-    { id: "Approved/Payment Due", label: "Approved/Payment Due", count: stats.paymentDue ?? 0 },
-    { id: "Payment Completed", label: "Payment Completed", count: stats.paymentCompleted ?? 0 },
+    {
+      id: "Registration Completed",
+      label: "Registration Completed",
+      count: stats.registrationCompleted ?? 0,
+    },
+    {
+      id: "Approved / Payment Pending",
+      label: "Approved / Payment Pending",
+      count: stats.paymentPending ?? 0,
+    },
+    {
+      id: "Payment Completed / Onboarding Pending",
+      label: "Payment Completed / Onboarding Pending",
+      count: stats.onboardingPending ?? 0,
+    },
     { id: "Onboarded", label: "Onboarded", count: stats.onboarded ?? 0 },
+    { id: "Closed", label: "Closed", count: stats.closed ?? 0 },
+    {
+      id: "Rejected / Refund Pending",
+      label: "Rejected / Refund Pending",
+      count: stats.rejected ?? 0,
+    },
+    { id: "Refunded", label: "Refunded", count: stats.refunded ?? 0 },
   ];
 
   return (
@@ -46,11 +64,13 @@ export const LaunchpadStatusTabs = memo(function LaunchpadStatusTabs({
 
 const STATUS_OPTIONS = [
   "All",
-  "Not Approved",
-  "Approved/Payment Due",
-  "Payment Completed",
+  "Registration Completed",
+  "Approved / Payment Pending",
+  "Payment Completed / Onboarding Pending",
   "Onboarded",
-  "Rejected",
+  "Closed",
+  "Rejected / Refund Pending",
+  "Refunded",
 ];
 
 /**

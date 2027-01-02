@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 
-vi.mock("../services/recuriter/recruiter-profile", () => ({
+vi.mock("../services/recruiter/recruiter-profile", () => ({
   getRecruiterQuota: vi.fn(),
   getRecruiterPlans: vi.fn(),
 }));
 
-import { getRecruiterQuota, getRecruiterPlans } from "../services/recuriter/recruiter-profile";
+import { getRecruiterQuota, getRecruiterPlans } from "../services/recruiter/recruiter-profile";
 import usePostingQuota from "../hooks/usePostingQuota";
 
 describe("usePostingQuota hook", () => {

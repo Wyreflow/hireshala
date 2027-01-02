@@ -24,14 +24,23 @@ const MIN_YEAR = 2015;
 const MAX_YEAR = CURRENT_YEAR + 6;
 
 const TWELFTH_TYPES = ["12th Standard", "Diploma"];
+const CURRENT_ACADEMIC_YEAR_OPTIONS = [
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "Final Year",
+  "Graduate",
+  "Postgraduate",
+  "Other",
+];
 
 const LOCATION_REGEX = /^[a-zA-Z\s,-]+$/;
 const ALPHA_TEXT_REGEX = /^[a-zA-Z\s.-]+$/;
-const COLLEGE_NAME_REGEX = /^[a-zA-Z\s'.-]+$/;
 const COLLEGE_NAME_MAX_LENGTH = 200;
 
 const inputStyle =
-  "w-full h-11 md:h-[40px] mt-1 border border-[#C3C6D5] rounded-lg px-4 text-base md:text-sm " +
+  "w-full h-12 border border-[#C3C6D5] rounded-xl px-4 text-base md:text-sm " +
   "text-[#31373F] outline-none focus:border-[#012C95]";
 
 const sectionHeading =
@@ -49,12 +58,13 @@ const INITIAL_FORM_DATA = {
   customDegree: "",
   branch: "",
   customBranch: "",
+  currentAcademicYear: "",
   passingYear: "",
   cgpa: "",
 };
 
 const FIELD_SANITIZERS = {
-  collegeName: (v) => v.replace(/[^a-zA-Z\s'.-]/g, "").slice(0, COLLEGE_NAME_MAX_LENGTH),
+  collegeName: (v) => v.slice(0, COLLEGE_NAME_MAX_LENGTH),
   branch: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 60),
   customDegree: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 40),
   customBranch: (v) => v.replace(/[^a-zA-Z\s.-]/g, "").slice(0, 40),
@@ -64,7 +74,7 @@ const FIELD_SANITIZERS = {
 // ---------- Field Components ----------
 
 const Field = ({ label, required, error, children, className = "" }) => (
-  <div className={`md:col-span-1 ${className}`}>
+  <div className={`min-w-0 md:col-span-1 flex flex-col gap-1.5 ${className}`}>
     {label && (
       <label className="text-sm font-medium text-[#64748B]">
         <b>{label}</b>
@@ -74,7 +84,7 @@ const Field = ({ label, required, error, children, className = "" }) => (
 
     {children}
 
-    {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+    {error && <p className="text-red-500 text-sm mt-0.5">{error}</p>}
   </div>
 );
 
@@ -137,10 +147,6 @@ const validateCollegeName = (value) => {
 
   if (!trimmed) {
     return "College / Institute Name is required";
-  }
-
-  if (!COLLEGE_NAME_REGEX.test(trimmed)) {
-    return "College Name cannot contain numbers or special characters";
   }
 
   if (trimmed.length > COLLEGE_NAME_MAX_LENGTH) {
@@ -293,6 +299,8 @@ function AcademicCredentials() {
               customDegree: isStandardDegree ? "" : (deg || prev.customDegree || ""),
               branch: isStandardBranch ? branchVal : (branchVal ? "Other" : prev.branch || ""),
               customBranch: isStandardBranch ? "" : (branchVal || prev.customBranch || ""),
+              currentAcademicYear:
+                higherEdu.currentAcademicYear || prev.currentAcademicYear || "",
               passingYear: higherEdu.passingYear ? String(higherEdu.passingYear) : prev.passingYear || "",
               cgpa: higherEdu.cgpa ? String(higherEdu.cgpa) : prev.cgpa || "",
             };
@@ -309,22 +317,24 @@ function AcademicCredentials() {
       }
     };
 
-    try {
-      const saved = formDataStorage.get(FORM_STORAGE_KEY);
-      if (saved) {
-        setFormData((prev) => ({
-          ...prev,
-          ...saved,
-        }));
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+      try {
+        const saved = formDataStorage.get(FORM_STORAGE_KEY);
+        if (saved) {
+          setFormData((prev) => ({
+            ...prev,
+            ...saved,
+          }));
+        }
+      } catch (error) {
+        console.error(
+          "Failed to restore academic credentials:",
+          error,
+        );
       }
-    } catch (error) {
-      console.error(
-        "Failed to restore academic credentials:",
-        error,
-      );
-    }
-
-    void loadAcademicData();
+      void loadAcademicData();
+    });
 
     return () => {
       isMounted = false;
@@ -428,6 +438,10 @@ function AcademicCredentials() {
       newErrors.branch = branchError;
     }
 
+    if (!f.currentAcademicYear) {
+      newErrors.currentAcademicYear = "Current Academic Year is required";
+    }
+
     const passingYearError = validatePassingYear(
       f.passingYear,
     );
@@ -486,6 +500,8 @@ function AcademicCredentials() {
               : formData.degree,
 
           branch: formData.branch.trim(),
+
+          currentAcademicYear: formData.currentAcademicYear,
 
           passingYear: Number(
             formData.passingYear,
@@ -642,7 +658,7 @@ function AcademicCredentials() {
                 </Field>
               </div>
 
-              <div className="md:col-span-1">
+              <div className="min-w-0 md:col-span-1">
                 <CustomSelect
                   label="College State"
                   required
@@ -656,7 +672,7 @@ function AcademicCredentials() {
               </div>
 
               {/* Degree */}
-              <div className="md:col-span-1">
+              <div className="min-w-0 md:col-span-1">
                 <CustomSelect
                   label="Degree"
                   required
@@ -702,8 +718,22 @@ function AcademicCredentials() {
                 />
               </Field>
 
+              {/* Current Academic Year */}
+              <div className="min-w-0 md:col-span-1">
+                <CustomSelect
+                  label="Current Academic Year"
+                  required
+                  name="currentAcademicYear"
+                  value={formData.currentAcademicYear}
+                  onChange={handleChange}
+                  options={CURRENT_ACADEMIC_YEAR_OPTIONS}
+                  placeholder="Select academic year"
+                  error={errors.currentAcademicYear}
+                />
+              </div>
+
               {/* Passing Year */}
-              <div className="md:col-span-1">
+              <div className="min-w-0 md:col-span-1">
                 <CustomSelect
                   label="Passing Year"
                   required

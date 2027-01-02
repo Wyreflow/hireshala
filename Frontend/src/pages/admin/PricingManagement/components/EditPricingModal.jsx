@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { SECTION_FIELD_CONFIG, MAX_PLAN_SESSIONS } from "../data/pricingControlsData";
+import { DiscountPercentBadge } from "../../../../components/InternshipDiscountBadges";
+import {
+  computeDiscountPercentage,
+  formatDiscountPercentage,
+} from "../../../../utils/internshipPricing";
 
 const ICONS_MAP = {
   rupee: IndianRupee,
@@ -30,14 +35,34 @@ const INPUT_CLASS =
 // keep the single plain grid.
 const FIELD_GROUPS = {
   internshipProgram: [
-    { title: "Program fee & timeline", hint: "What students pay, and how long selection takes.", columns: 2, keys: ["programAmount", "selectionTimeline"] },
-    { title: "Program information", hint: "Shown on the student page.", columns: 1, keys: ["programName", "description"] },
+    {
+      title: "Program fee & timeline",
+      hint: "What students pay, optional time-limited discount, and how long selection takes.",
+      columns: 2,
+      keys: [
+        "programAmount",
+        "selectionTimeline",
+        "discountedAmount",
+        "discountDurationDays",
+      ],
+    },
+    { title: "Program information", hint: "Shown on the student page.", columns: 1, keys: ["programName", "description", "couponCelebrationEnabled"] },
   ],
   corporateLaunchpad: [
-    { title: "Program fees", hint: "What candidates pay, and when.", columns: 2, keys: ["totalAmount", "registrationCharge"] },
+    {
+      title: "Program fees",
+      hint: "What candidates pay, optional time-limited discount, and when.",
+      columns: 2,
+      keys: [
+        "totalAmount",
+        "registrationCharge",
+        "discountedAmount",
+        "discountDurationDays",
+      ],
+    },
     { title: "Program setup", hint: "Duration, seats and deployment.", columns: 3, keys: ["programDuration", "candidateWaitlist", "deploymentCommitment"] },
     { title: "Who can join", hint: "Choices candidates see in the registration form.", columns: 1, keys: ["candidateType"] },
-    { title: "Program information", hint: "Shown on the candidate page.", columns: 1, keys: ["programName", "description"] },
+    { title: "Program information", hint: "Shown on the candidate page.", columns: 1, keys: ["programName", "description", "couponCelebrationEnabled"] },
   ],
 };
 
@@ -142,6 +167,107 @@ function PricingModalShell({ title, subtitle, icon, onClose, footer, children })
 
 const formatRupees = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
+const isWholePositiveDays = (rawValue) => {
+  const days = Number(rawValue);
+  return (
+    rawValue !== "" &&
+    rawValue !== null &&
+    rawValue !== undefined &&
+    typeof rawValue !== "boolean" &&
+    Number.isInteger(days) &&
+    days >= 1
+  );
+};
+
+const hasPresentValue = (value) =>
+  value !== "" && value !== null && value !== undefined;
+
+const getProgramDiscountSummary = (formData, initialSection, amountKey) => {
+  const actualFee = Number(formData[amountKey]) || 0;
+  const hasDiscount = hasPresentValue(formData.discountedAmount);
+  const discountedFee = hasDiscount ? Number(formData.discountedAmount) : null;
+  const hasDuration = hasPresentValue(formData.discountDurationDays);
+  const discountDays = hasDuration ? Number(formData.discountDurationDays) : null;
+
+  const isValidDiscount =
+    hasDiscount &&
+    Number.isFinite(discountedFee) &&
+    discountedFee > 0 &&
+    discountedFee < actualFee;
+
+  const expiryDate = formData.discountExpiresAt
+    ? new Date(formData.discountExpiresAt)
+    : null;
+  const hasValidExpiry =
+    expiryDate instanceof Date && !Number.isNaN(expiryDate.getTime());
+  const discountUnchanged =
+    String(formData.discountedAmount ?? "") ===
+      String(initialSection?.discountedAmount ?? "") &&
+    String(formData.discountDurationDays ?? "") ===
+      String(initialSection?.discountDurationDays ?? "");
+
+  const isExpired = Boolean(formData.isDiscountExpired) && discountUnchanged;
+
+  const effectiveFee = isValidDiscount && !isExpired ? discountedFee : actualFee;
+  const showStrikeActual = isValidDiscount && !isExpired;
+  const discountPctLabel = showStrikeActual
+    ? formatDiscountPercentage(computeDiscountPercentage(actualFee, discountedFee))
+    : null;
+
+  let offerText = null;
+  if (isValidDiscount) {
+    if (isExpired) {
+      offerText = `Expired · reverted to ${formatRupees(actualFee)}`;
+    } else if (isWholePositiveDays(discountDays)) {
+      const daysLeft = formData.discountDaysLeft;
+      offerText =
+        hasValidExpiry && discountUnchanged && daysLeft
+          ? `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left (until ${expiryDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" })})`
+          : `${discountDays} ${discountDays === 1 ? "day" : "days"}, then ${formatRupees(actualFee)}`;
+    } else {
+      offerText = "Active until removed";
+    }
+  }
+
+  return {
+    actualFee,
+    effectiveFee,
+    showStrikeActual,
+    discountPctLabel,
+    offerText,
+  };
+};
+
+const validateDiscountFields = (formData, amountKey, minAllowedAmount = 0) => {
+  const hasDiscount = hasPresentValue(formData.discountedAmount);
+  const hasDiscountDays = hasPresentValue(formData.discountDurationDays);
+
+  if (hasDiscount) {
+    const discountedFee = Number(formData.discountedAmount);
+    const actualFee = Number(formData[amountKey]);
+    if (!Number.isFinite(discountedFee) || discountedFee <= 0) {
+      return "Discounted amount must be greater than zero.";
+    }
+    if (Number.isFinite(actualFee) && discountedFee >= actualFee) {
+      return "Discounted amount must be less than actual amount.";
+    }
+    if (minAllowedAmount > 0 && discountedFee < minAllowedAmount) {
+      return "Registration charge cannot exceed discounted total amount.";
+    }
+  }
+
+  if (hasDiscountDays) {
+    if (!hasDiscount) {
+      return "Enter a discounted amount before setting discount duration.";
+    }
+    if (!isWholePositiveDays(formData.discountDurationDays)) {
+      return "Enter a whole number of days greater than zero.";
+    }
+  }
+
+  return null;
+};
+
 // Keeps empty string as-is so the input can be cleared, otherwise converts to Number
 const parseNumberInput = (raw) => (raw === "" ? "" : Number(raw));
 
@@ -157,6 +283,43 @@ function HelpText({ text }) {
 // One form field. Early returns replace the old nested ternary chain.
 function PricingField({ field, formData, onChange }) {
   const disabled = !formData.isAvailable;
+
+  if (field.type === "toggle") {
+    const enabled = formData[field.key] !== false;
+    return (
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+              enabled
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-slate-100 text-slate-600 border-slate-200"
+            }`}
+          >
+            {enabled ? "Enabled" : "Disabled"}
+          </span>
+          <HelpText text={field.helpText} />
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label={field.label}
+          disabled={disabled}
+          onClick={() => onChange(field.key, !enabled)}
+          className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+            enabled ? "bg-[#005DF6]" : "bg-slate-300"
+          }`}
+        >
+          <span
+            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+              enabled ? "translate-x-5" : "translate-x-0"
+            }`}
+          />
+        </button>
+      </div>
+    );
+  }
 
   if (field.type === "textarea") {
     return (
@@ -199,21 +362,25 @@ function PricingField({ field, formData, onChange }) {
 
   if (field.type === "currency") {
     return (
-      <div className="relative">
-        <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 text-[13px] font-medium">
-          {field.prefix || "₹"}
-        </span>
+      <div>
+        <div className="relative">
+          <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 text-[13px] font-medium">
+            {field.prefix || "₹"}
+          </span>
 
-        <input
-          type="number"
-          min="0"
-          disabled={disabled}
-          value={formData[field.key] ?? ""}
-          onChange={(e) =>
-            onChange(field.key, parseNumberInput(e.target.value))
-          }
-          className={`${INPUT_CLASS} pl-8 tabular-nums`}
-        />
+          <input
+            type="number"
+            min="0"
+            disabled={disabled}
+            placeholder={field.placeholder}
+            value={formData[field.key] ?? ""}
+            onChange={(e) =>
+              onChange(field.key, parseNumberInput(e.target.value))
+            }
+            className={`${INPUT_CLASS} pl-8 tabular-nums`}
+          />
+        </div>
+        <HelpText text={field.helpText} />
       </div>
     );
   }
@@ -284,6 +451,8 @@ function PricingField({ field, formData, onChange }) {
       <div className="relative">
         <input
           type={isNumber ? "number" : "text"}
+          min={isNumber ? field.min : undefined}
+          placeholder={field.placeholder}
           disabled={disabled}
           value={formData[field.key] ?? ""}
           onChange={handleInputChange}
@@ -321,10 +490,10 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
           .filter(Boolean),
       }))
     : [{ title: null, fields }];
-  const launchpadTotal = Number(formData.totalAmount) || 0;
+  const launchpadSummary = getProgramDiscountSummary(formData, section, "totalAmount");
   const launchpadRegistration = Number(formData.registrationCharge) || 0;
-  const launchpadRemaining = Math.max(0, launchpadTotal - launchpadRegistration);
-  const internshipFee = Number(formData.programAmount) || 0;
+  const launchpadRemaining = Math.max(0, launchpadSummary.effectiveFee - launchpadRegistration);
+  const internshipSummary = getProgramDiscountSummary(formData, section, "programAmount");
   const internshipTimeline = Number(formData.selectionTimeline) || 0;
   const IconComponent = ICONS_MAP[formData.iconType] || IndianRupee;
   const isStarIcon = formData.iconType === "star";
@@ -411,6 +580,34 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
   };
 
   const handleSave = async () => {
+    const timelineField =
+      formData.id === "internshipProgram"
+        ? "selectionTimeline"
+        : formData.id === "corporateLaunchpad"
+          ? "deploymentCommitment"
+          : null;
+    if (timelineField && !isWholePositiveDays(formData[timelineField])) {
+      toast.error("Enter a whole number of days greater than zero.");
+      return;
+    }
+
+    if (
+      formData.id === "internshipProgram" ||
+      formData.id === "corporateLaunchpad"
+    ) {
+      const amountKey =
+        formData.id === "internshipProgram" ? "programAmount" : "totalAmount";
+      const minAllowed =
+        formData.id === "corporateLaunchpad"
+          ? Number(formData.registrationCharge) || 0
+          : 0;
+      const discountError = validateDiscountFields(formData, amountKey, minAllowed);
+      if (discountError) {
+        toast.error(discountError);
+        return;
+      }
+    }
+
     if (formData.id === "careerSupport") {
       const badPlan = Object.entries(formData.plans || {}).find(([, plan]) => !isValidSessions(plan.sessions));
       if (badPlan) {
@@ -544,11 +741,33 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
               </div>
 
               {formData.id === "internshipProgram" && section.title === "Program fee & timeline" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl bg-gradient-to-r from-blue-50/80 to-slate-50 p-3 ring-1 ring-inset ring-blue-100/70">
+                <div
+                  className={`grid grid-cols-1 ${
+                    internshipSummary.offerText ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                  } gap-2 rounded-xl bg-gradient-to-r from-blue-50/80 to-slate-50 p-3 ring-1 ring-inset ring-blue-100/70`}
+                >
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Students pay</span>
-                    <span className="text-sm font-semibold text-[#005DF6] tabular-nums">{formatRupees(internshipFee)}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-[#005DF6] tabular-nums">
+                        {formatRupees(internshipSummary.effectiveFee)}
+                      </span>
+                      {internshipSummary.showStrikeActual && (
+                        <span className="text-xs font-medium text-slate-400 line-through tabular-nums">
+                          {formatRupees(internshipSummary.actualFee)}
+                        </span>
+                      )}
+                      <DiscountPercentBadge label={internshipSummary.discountPctLabel} compact />
+                    </div>
                   </div>
+                  {internshipSummary.offerText && (
+                    <div>
+                      <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Discount offer</span>
+                      <span className="text-sm font-semibold text-slate-800">
+                        {internshipSummary.offerText}
+                      </span>
+                    </div>
+                  )}
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Refundable if not selected within</span>
                     <span className="text-sm font-semibold text-slate-800 tabular-nums">
@@ -559,11 +778,33 @@ function EditPricingModalComponent({ section, isOpen, onClose, onSave }) {
               )}
 
               {formData.id === "corporateLaunchpad" && section.title === "Program fees" && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl bg-gradient-to-r from-blue-50/80 to-slate-50 p-3 ring-1 ring-inset ring-blue-100/70">
+                <div
+                  className={`grid grid-cols-1 ${
+                    launchpadSummary.offerText ? "sm:grid-cols-4" : "sm:grid-cols-3"
+                  } gap-2 rounded-xl bg-gradient-to-r from-blue-50/80 to-slate-50 p-3 ring-1 ring-inset ring-blue-100/70`}
+                >
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Total program fee</span>
-                    <span className="text-sm font-semibold text-slate-800 tabular-nums">{formatRupees(launchpadTotal)}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-800 tabular-nums">
+                        {formatRupees(launchpadSummary.effectiveFee)}
+                      </span>
+                      {launchpadSummary.showStrikeActual && (
+                        <span className="text-xs font-medium text-slate-400 line-through tabular-nums">
+                          {formatRupees(launchpadSummary.actualFee)}
+                        </span>
+                      )}
+                      <DiscountPercentBadge label={launchpadSummary.discountPctLabel} compact />
+                    </div>
                   </div>
+                  {launchpadSummary.offerText && (
+                    <div>
+                      <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Discount offer</span>
+                      <span className="text-sm font-semibold text-slate-800">
+                        {launchpadSummary.offerText}
+                      </span>
+                    </div>
+                  )}
                   <div>
                     <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Payable now</span>
                     <span className="text-sm font-semibold text-[#005DF6] tabular-nums">{formatRupees(launchpadRegistration)}</span>

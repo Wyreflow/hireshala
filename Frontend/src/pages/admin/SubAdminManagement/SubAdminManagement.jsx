@@ -9,6 +9,8 @@ import {
   ExportButton,
 } from "../../../components/admin/common";
 import CreateSubAdminModal from "./components/CreateSubAdminModal";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { countGrantedPages } from "./subAdminModules";
 import { useSubAdmins } from "./hooks/useSubAdmins";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
@@ -134,6 +136,7 @@ export default function SubAdminManagement() {
     handleStatusFilterChange,
     handleRowsPerPageChange,
     saveSubAdmin,
+    removeSubAdmin,
     retryFetch,
   } = useSubAdmins();
 
@@ -143,17 +146,54 @@ export default function SubAdminManagement() {
     selectedAdmin: null,
   });
 
+  const { openRouteId, closeRouteId } = useRouteModalId("sub-admin-management");
+
   const openCreateModal = useCallback(() => {
     setModalState({ open: true, mode: "create", selectedAdmin: null });
   }, []);
 
+  const [pendingEditAdmin, setPendingEditAdmin] = useState(null);
+  const [pendingDeleteAdmin, setPendingDeleteAdmin] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const openViewModal = useCallback((admin) => {
+    setModalState({ open: true, mode: "view", selectedAdmin: admin });
+  }, []);
+
   const openEditModal = useCallback((admin) => {
-    setModalState({ open: true, mode: "edit", selectedAdmin: admin });
+    setPendingEditAdmin(admin);
+  }, []);
+
+  const handleConfirmEditAdmin = useCallback(() => {
+    if (!pendingEditAdmin) return;
+    setModalState({ open: true, mode: "edit", selectedAdmin: pendingEditAdmin });
+    setPendingEditAdmin(null);
+  }, [pendingEditAdmin]);
+
+  const handleCancelEdit = useCallback(() => {
+    setModalState((prev) => ({ ...prev, mode: "view" }));
   }, []);
 
   const closeModal = useCallback(() => {
     setModalState({ open: false, mode: "create", selectedAdmin: null });
   }, []);
+
+  const handleConfirmDeleteAdmin = useCallback(async () => {
+    if (!pendingDeleteAdmin?.id) return;
+    setIsDeleting(true);
+    try {
+      const ok = await removeSubAdmin(pendingDeleteAdmin.id);
+      if (ok) {
+        if (modalState.selectedAdmin?.id === pendingDeleteAdmin.id) {
+          closeModal();
+          closeRouteId();
+        }
+        setPendingDeleteAdmin(null);
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [pendingDeleteAdmin, removeSubAdmin, modalState.selectedAdmin, closeModal, closeRouteId]);
 
   const handleSave = useCallback(
     (savedData) => saveSubAdmin(savedData, modalState.mode),
@@ -333,7 +373,10 @@ export default function SubAdminManagement() {
                     key={admin.id}
                     admin={admin}
                     serialNo={(currentPage - 1) * rowsPerPage + index + 1}
-                    onView={openEditModal}
+                    onView={(row) => {
+                      openViewModal(row);
+                      openRouteId(row?.id);
+                    }}
                   />
                 ))
               )}
@@ -370,10 +413,43 @@ export default function SubAdminManagement() {
           initialData={modalState.selectedAdmin}
           roles={roles}
           rolesLoading={rolesLoading}
-          onClose={closeModal}
+          onClose={() => {
+            closeModal();
+            closeRouteId();
+          }}
           onSave={handleSave}
+          onDelete={(row) => setPendingDeleteAdmin(row)}
+          onRequestEdit={openEditModal}
+          onCancelEdit={handleCancelEdit}
         />
       )}
+      <ConfirmModal
+        isOpen={Boolean(pendingEditAdmin)}
+        onClose={() => setPendingEditAdmin(null)}
+        onConfirm={handleConfirmEditAdmin}
+        variant="primary"
+        title="Edit Sub Admin Account"
+        message={
+          pendingEditAdmin
+            ? `Are you sure you want to edit ${pendingEditAdmin.name || pendingEditAdmin.email || "this sub-admin"}?`
+            : ""
+        }
+        confirmLabel="Yes, Edit"
+      />
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteAdmin)}
+        onClose={() => setPendingDeleteAdmin(null)}
+        onConfirm={handleConfirmDeleteAdmin}
+        isLoading={isDeleting}
+        variant="danger"
+        title="Delete Sub Admin Account"
+        message={
+          pendingDeleteAdmin
+            ? `Are you sure you want to delete ${pendingDeleteAdmin.name || pendingDeleteAdmin.email || "this sub-admin"}? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete"
+      />
     </div>
   );
 }

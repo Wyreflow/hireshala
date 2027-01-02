@@ -25,6 +25,7 @@ vi.mock("../hooks/useProgramPricing", () => ({
     internshipProgram: {
       name: "Premium Internship Program",
       price: 10000,
+      selectionTimeline: 100,
       isActive: true,
     },
   }),
@@ -48,6 +49,7 @@ import {
 import InternshipEnrollmentDashboard from "../pages/Candidate/Premium/PremiumInternshipProgram/InternshipEnrollmentDashboard";
 import StudentInternshipProgram from "../pages/Candidate/Premium/PremiumInternshipProgram/StudentInternshipProgram";
 import EnrollmentModal from "../pages/Candidate/Premium/PremiumInternshipProgram/components/EnrollmentModal";
+import { fillAndProceedEnrollmentModal } from "./enrollmentModalTestHelper";
 import PrivateApi from "../utils/privateApi";
 import App from "../App";
 
@@ -82,13 +84,14 @@ const ENROLLED_STATUS_FIXTURE = {
   programName: "Premium Internship Program",
   selectedRole: "Full-Stack Developer",
   selectedCandidateType: "Student",
-  status: "SELECTED",
-  statusLabel: "Selected",
+  status: "PENDING",
+  statusLabel: "Waiting List",
   enrollmentDate: "2026-12-01T00:00:00.000Z",
-  selectionDeadline: "2027-01-15T00:00:00.000Z",
-  commitmentDays: 45,
+  selectionDeadline: "2027-03-11T00:00:00.000Z",
+  commitmentDays: 100,
   daysPassed: 5,
-  remainingDays: 40,
+  remainingDays: 95,
+  currentProgramFee: 10000,
   isExpired: false,
   amount: 12000,
   currency: "INR",
@@ -163,21 +166,44 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Internship Enrollment")).toBeInTheDocument();
+      expect(screen.getByText("Congratulations!")).toBeInTheDocument();
     });
 
     expect(screen.getByText("HS-INT-2026-0000E1")).toBeInTheDocument();
     expect(screen.getByText("Full-Stack Developer")).toBeInTheDocument();
-    expect(screen.getAllByText("Selected").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText("1 Dec 2026").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("15 Jan 2027")).toBeInTheDocument();
-    expect(screen.getByText("15 January 2027")).toBeInTheDocument();
-    expect(screen.getByText("45 Days")).toBeInTheDocument();
-    expect(screen.getByText("40 Days")).toBeInTheDocument();
-    expect(screen.getByText("Day 5 / 45")).toBeInTheDocument();
-    expect(screen.getByText("₹12,000 · Paid")).toBeInTheDocument();
-    expect(screen.getByText("45-Day Selection Assurance")).toBeInTheDocument();
+    expect(screen.getByText("Waiting List")).toBeInTheDocument();
+    expect(screen.getByText("1 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Application Accepted")).toBeInTheDocument();
+    expect(screen.queryByText("Refer & Earn")).not.toBeInTheDocument();
+    expect(screen.queryByText("Enrollment Confirmed!")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Download Confirmation/i })).not.toBeInTheDocument();
     expect(localStorage.getItem("internshipProgramEnrolled")).toBe("true");
+  });
+
+  it("renders Congratulations and Refer & Earn page permanently when candidate status is SELECTED", async () => {
+    getInternshipProgramStatus.mockResolvedValueOnce({
+      data: {
+        data: {
+          ...ENROLLED_STATUS_FIXTURE,
+          status: "SELECTED",
+          statusLabel: "Selected",
+          referralCode: "HSR-REF-2026",
+        },
+      },
+    });
+
+    renderEnrollmentDashboard();
+
+    expect(await screen.findByText("Congratulations!")).toBeInTheDocument();
+    expect(screen.getByText("Thank You for Choosing Hireshala.")).toBeInTheDocument();
+    expect(screen.getByText("Refer & Earn")).toBeInTheDocument();
+    expect(screen.getByText("HS-INT-2026-0000E1")).toBeInTheDocument();
+    expect(screen.getByText("1 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Full-Stack Developer")).toBeInTheDocument();
+    expect(screen.getByText("HSR-REF-2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy Code/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Share on WhatsApp/i })).toBeInTheDocument();
+    expect(screen.queryByText("Enrollment Confirmed!")).not.toBeInTheDocument();
   });
 
   it("clears stale localStorage keys and redirects to /student/internship-program when enrolled is false", async () => {
@@ -301,7 +327,7 @@ describe("InternshipEnrollmentDashboard dynamic status & safety", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Internship Enrollment")).toBeInTheDocument();
+      expect(screen.getByText("Congratulations!")).toBeInTheDocument();
     });
 
     expect(getInternshipProgramStatus).toHaveBeenCalledTimes(2);
@@ -401,13 +427,12 @@ describe("InternshipEnrollmentDashboard edge cases", () => {
     renderEnrollmentDashboard();
 
     await waitFor(() => {
-      expect(screen.getByText("Internship Enrollment")).toBeInTheDocument();
+      expect(screen.getByText("Enrollment Confirmed!")).toBeInTheDocument();
     });
 
-    expect(screen.getAllByText("Refund Initiated").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Refund Initiated")).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.getByText("Paid")).toBeInTheDocument();
-    expect(screen.getByText("0 Days")).toBeInTheDocument();
   });
 
   it("renders ONGOING status tone", async () => {
@@ -424,8 +449,9 @@ describe("InternshipEnrollmentDashboard edge cases", () => {
     renderEnrollmentDashboard();
 
     await waitFor(() => {
-      expect(screen.getAllByText("Ongoing").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText("Ongoing").length).toBeGreaterThan(0);
     });
+    expect(screen.getByText("In progress")).toBeInTheDocument();
   });
 });
 
@@ -462,8 +488,7 @@ describe("EnrollmentModal post-payment redirect", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+    fillAndProceedEnrollmentModal();
 
     return { getOptions: () => capturedOptions, onClose };
   };

@@ -13,6 +13,7 @@ const BaseExperienceForm = ({
   updateButtonText,
   addButtonText,
   commitPendingRef,
+  startCollapsed = false,
 }) => {
   const [formData, setFormData] = useState({
     company: "",
@@ -24,6 +25,7 @@ const BaseExperienceForm = ({
 const today = new Date().toISOString().split("T")[0];
   const [errors, setErrors] = useState({});
   const [editingIndex, setEditingIndex] = useState(null);
+  const [isFormOpen, setIsFormOpen] = useState(!startCollapsed);
 
   const hasNumbers = /[0-9]/;
   const alphabetOnlyRegex = /^[a-zA-Z\s.\-']*$/;
@@ -121,6 +123,7 @@ const today = new Date().toISOString().split("T")[0];
     if (!validate()) return;
     setItems(buildNextItems());
     resetDraft();
+    if (startCollapsed) setIsFormOpen(false);
   };
 
   useEffect(() => {
@@ -160,6 +163,7 @@ const today = new Date().toISOString().split("T")[0];
     });
     setEditingIndex(index);
     setErrors({});
+    setIsFormOpen(true);
   };
 
   const handleDelete = (index) => {
@@ -237,8 +241,10 @@ const today = new Date().toISOString().split("T")[0];
         </div>
       )}
 
-      {/* Input Form Fields Grid matching Figma specs */}
-      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+      {isFormOpen && (
+        <>
+          {/* Input Form Fields Grid matching Figma specs */}
+          <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
         {/* Company / Organization Name */}
         <div className="flex flex-col min-w-0">
           <label htmlFor={`${idPrefix}-company`} className="mb-2 text-[14px] font-medium text-[#334155]">
@@ -350,16 +356,27 @@ const today = new Date().toISOString().split("T")[0];
             </label>
           </div>
         </div>
-      </div>
+          </div>
+
+        </>
+      )}
 
       {/* Add Experience Button */}
       <div className="mt-6 flex justify-end">
         <button
           type="button"
-          onClick={handleAddExperience}
+          onClick={() => {
+            if (!isFormOpen) {
+              setIsFormOpen(true);
+              return;
+            }
+            handleAddExperience();
+          }}
           className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#155EEF] bg-white px-5 text-[14px] font-semibold text-[#155EEF] shadow-sm transition hover:bg-blue-50 active:scale-95 cursor-pointer"
         >
-          {editingIndex !== null ? updateButtonText : addButtonText}
+          {isFormOpen && editingIndex !== null
+            ? updateButtonText
+            : addButtonText}
         </button>
       </div>
     </div>

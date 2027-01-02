@@ -7,7 +7,7 @@ import AccountSecurityCard from "./components/AccountSecurityCard";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getCurrentUser, updateOwnProfile } from "../../../services/candidate/candidate-auth/candidate-change";
-import { safeSetItem } from "../../../utils/helper/storageHelper";
+import { safeSetItem, safeSetStoredUser } from "../../../utils/helper/storageHelper";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 const syncStoredUser = (profile) => {
@@ -20,11 +20,11 @@ const syncStoredUser = (profile) => {
     tokenStorage.setVerifiedUser(merged);
   }
   try {
-    safeSetItem("user", JSON.stringify(merged));
+    safeSetStoredUser(merged);
     const role = typeof merged?.role === "object" ? merged?.role?.name : merged?.role;
     if (role) safeSetItem("userRole", String(role));
   } catch {
-    safeSetItem("user", JSON.stringify(profile));
+    safeSetStoredUser(profile);
   }
   return merged;
 };

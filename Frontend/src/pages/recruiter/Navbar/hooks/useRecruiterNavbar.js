@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 
-import { getRecruiterUnreadNotificationCount } from "../../../../services/recuriter/recruiter-notification";
+import { getRecruiterUnreadNotificationCount } from "../../../../services/recruiter/recruiter-notification";
 import { useUnreadNotificationCount } from "../../../../hooks/useUnreadCount";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import { useLogout } from "../../../../hooks/useLogout";

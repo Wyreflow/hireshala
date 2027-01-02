@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import toast from "react-hot-toast";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
+import { INDIAN_STATES as statesList } from "../../../constants/indianStates";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 // import {
 //   INITIAL_COLLEGE_STATS,
@@ -9,10 +11,20 @@ import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 import CollegeStatsCards from "./components/CollegeStatsCards";
 import CollegeEnquiriesTable from "./components/CollegeEnquiriesTable";
 import CollegeDetailModal from "./components/CollegeDetailModal";
-import CollegeEnquiryModal from "../../../services/admin/CollegeEnquiryModal";
+import CollegeEnquiryModal from "./components/CollegeEnquiryModal";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
+import {
+  applyEnquiryStatusChange,
+  calculatePendingDays,
+  COLLEGE_TPO_TERMINAL_STATUSES,
+  formatPendingDays,
+  PENDING_DAYS_SORT_VALUES,
+  sortByPendingDays,
+} from "../../../utils/helper/enquiryPendingDays";
 import {
   getAllCollegeEnquiries,
   updateCollegeEnquiry,
+  deleteCollegeEnquiry,
 } from "../../../services/college/collegeEnquiry";
 
 const ENQUIRY_STATUS_LABELS = {
@@ -37,34 +49,42 @@ const normalizeEnquiryStatus = (status) => {
   return ENQUIRY_STATUS_LABELS[statusKey] ?? status;
 };
 
-const normalizeCollegeEnquiry = (item) => ({
-  ...item,
-  id: item.id ?? item._id,
-  status: normalizeEnquiryStatus(item.status),
-  notes: item.internalNotes ?? item.notes ?? "",
+const normalizeCollegeEnquiry = (item) => {
+  const status = normalizeEnquiryStatus(item.status);
+  return {
+    ...item,
+    id: item.id ?? item._id,
+    status,
+    resolvedAt: item.resolvedAt || null,
+    pendingDays: calculatePendingDays(
+      { ...item, status },
+      { terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES }
+    ),
+    notes: item.internalNotes ?? item.notes ?? "",
 
-  // Contact numbers
-  collegeContact:
-    item.collegeContactNumber ?? item.collegeContact ?? "",
+    // Contact numbers
+    collegeContact:
+      item.collegeContactNumber ?? item.collegeContact ?? "",
 
-  tpoContact:
-    item.tpoContactNumber ?? item.tpoContact ?? "",
+    tpoContact:
+      item.tpoContactNumber ?? item.tpoContact ?? "",
 
-  coordinatorContact:
-    item.coordinatorContactNumber ?? item.coordinatorContact ?? "",
+    coordinatorContact:
+      item.coordinatorContactNumber ?? item.coordinatorContact ?? "",
 
-  // Student counts
-  placementStrength:
-    item.studentsReadyForPlacement ?? item.placementStrength ?? "",
+    // Student counts
+    placementStrength:
+      item.studentsReadyForPlacement ?? item.placementStrength ?? "",
 
-  internshipStrength:
-    item.studentsReadyForInternship ?? item.internshipStrength ?? "",
+    internshipStrength:
+      item.studentsReadyForInternship ?? item.internshipStrength ?? "",
 
-  // Ensure requirements are always an array
-  requirements: Array.isArray(item.requirements)
-    ? item.requirements
-    : [],
-});
+    // Ensure requirements are always an array
+    requirements: Array.isArray(item.requirements)
+      ? item.requirements
+      : [],
+  };
+};
 
 const extractEnquiriesPayload = (data) => {
   const result = data?.data?.enquiries || data?.enquiries || data?.data || [];
@@ -79,6 +99,8 @@ export default function CollegeEnquiries() {
   const [totalCount, setTotalCount] = useState(0);
   const [enquiries, setEnquiries] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [pendingDeleteEnquiry, setPendingDeleteEnquiry] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
     const fetchEnquiries = useCallback(async () => {
       try {
@@ -138,48 +160,11 @@ export default function CollegeEnquiries() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [requirementFilter, setRequirementFilter] = useState("All");
   const [stateFilter, setStateFilter] = useState("All");
+  const [pendingDaysSort, setPendingDaysSort] = useState(
+    PENDING_DAYS_SORT_VALUES.DEFAULT
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(5);
-
-  const [statesList] = useState([
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chhattisgarh",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  // Union Territories
-  "Andaman and Nicobar Islands",
-  "Chandigarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Jammu and Kashmir",
-  "Ladakh",
-  "Lakshadweep",
-  "Puducherry",
-]);
   const requirementsList = useMemo(
     () =>
       [
@@ -195,11 +180,12 @@ export default function CollegeEnquiries() {
 
   // Modals state
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("college-tpo-enquiries");
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Filtered enquiries
   const filteredEnquiries = useMemo(() => {
-    return enquiries.filter((item) => {
+    const filtered = enquiries.filter((item) => {
       if (search.trim()) {
         const query = search.trim().toLowerCase();
         const searchableValues = [
@@ -246,18 +232,34 @@ export default function CollegeEnquiries() {
 
       return true;
     });
-  }, [enquiries, search, statusFilter, requirementFilter, stateFilter]);
+
+    return sortByPendingDays(filtered, pendingDaysSort, {
+      terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES,
+    });
+  }, [enquiries, search, statusFilter, requirementFilter, stateFilter, pendingDaysSort]);
 
   // Handlers
   const handleOpenDetailModal = useCallback((enquiry) => {
     setSelectedEnquiry(enquiry);
     setIsDetailModalOpen(true);
-  }, []);
+    openRouteId(enquiry?.id);
+  }, [openRouteId]);
 
   const handleCloseDetailModal = useCallback(() => {
     setIsDetailModalOpen(false);
     setSelectedEnquiry(null);
-  }, []);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const routeMatchedEnquiry = useMemo(
+    () =>
+      routeId
+        ? enquiries.find((e) => String(e.id) === String(routeId)) || null
+        : null,
+    [routeId, enquiries]
+  );
+  const activeEnquiry = selectedEnquiry || routeMatchedEnquiry;
+  const effectiveDetailOpen = isDetailModalOpen || Boolean(routeMatchedEnquiry);
 
   const handleUpdateStatus = useCallback(async (id, newStatus, newNotes) => {
     const status = ENQUIRY_STATUS_VALUES[newStatus];
@@ -277,15 +279,16 @@ export default function CollegeEnquiries() {
     }
 
     setEnquiries((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-            ...item,
-            status: normalizeEnquiryStatus(updatedEnquiry.status),
-            notes: updatedEnquiry.internalNotes ?? item.notes,
-          }
-          : item
-      )
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextStatus = normalizeEnquiryStatus(updatedEnquiry.status);
+        return {
+          ...applyEnquiryStatusChange(item, nextStatus, updatedEnquiry, {
+            terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES,
+          }),
+          notes: updatedEnquiry.internalNotes ?? item.notes,
+        };
+      })
     );
   }, []);
 
@@ -307,6 +310,11 @@ const handleRequirementFilterChange = useCallback((value) => {
 
 const handleStateFilterChange = useCallback((value) => {
   setStateFilter(value);
+  setCurrentPage(1);
+}, []);
+
+const handlePendingDaysSortChange = useCallback((value) => {
+  setPendingDaysSort(value);
   setCurrentPage(1);
 }, []);
 
@@ -337,6 +345,7 @@ const handleRowsPerPageChange = useCallback((newSize) => {
       "Internship Strength",
       "Requirements",
       "Submitted Date",
+      "Pending Days",
       "Status",
       "Notes",
     ];
@@ -355,6 +364,11 @@ const handleRowsPerPageChange = useCallback((newSize) => {
       e.internshipStrength,
       e.requirements.join(", "),
       e.submittedDate,
+      formatPendingDays(
+        calculatePendingDays(e, {
+          terminalStatuses: COLLEGE_TPO_TERMINAL_STATUSES,
+        })
+      ),
       e.status,
       e.notes || "",
     ]);
@@ -374,6 +388,25 @@ const handleRowsPerPageChange = useCallback((newSize) => {
 //     console.error(err);
 //   }
 // };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDeleteEnquiry) return;
+    setIsDeleting(true);
+    try {
+      await deleteCollegeEnquiry(pendingDeleteEnquiry.id);
+      setEnquiries((prev) => prev.filter((item) => item.id !== pendingDeleteEnquiry.id));
+      setTotalCount((prev) => Math.max(0, prev - 1));
+      if (selectedEnquiry?.id === pendingDeleteEnquiry.id) {
+        handleCloseDetailModal();
+      }
+      toast.success("Enquiry deleted permanently.");
+      setPendingDeleteEnquiry(null);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to delete enquiry.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div className="w-full space-y-6 max-w-7xl mx-auto pb-10">
@@ -407,17 +440,20 @@ const handleRowsPerPageChange = useCallback((newSize) => {
         onRequirementFilterChange={handleRequirementFilterChange}
         stateFilter={stateFilter}
         onStateFilterChange={handleStateFilterChange}
+        pendingDaysSort={pendingDaysSort}
+        onPendingDaysSortChange={handlePendingDaysSortChange}
         states={statesList}
         requirements={requirementsList}
         onViewDetails={handleOpenDetailModal}
+        onDeleteEnquiry={(row) => setPendingDeleteEnquiry(row)}
         onExportCSV={handleExportCSV}
       />
 
       {/* DETAIL MODAL */}
       <CollegeDetailModal
-        isOpen={isDetailModalOpen}
+        isOpen={effectiveDetailOpen}
         onClose={handleCloseDetailModal}
-        enquiry={selectedEnquiry}
+        enquiry={activeEnquiry}
         onUpdateStatus={handleUpdateStatus}
       />
       <CollegeEnquiryModal
@@ -428,6 +464,20 @@ const handleRowsPerPageChange = useCallback((newSize) => {
           void fetchEnquiries();
         }}
         />
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteEnquiry)}
+        onClose={() => !isDeleting && setPendingDeleteEnquiry(null)}
+        onConfirm={handleConfirmDelete}
+        isLoading={isDeleting}
+        variant="danger"
+        title="Delete Resolved Enquiry"
+        message={
+          pendingDeleteEnquiry
+            ? `Are you sure you want to permanently delete "${pendingDeleteEnquiry.collegeName || "this enquiry"}"? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel={isDeleting ? "Deleting..." : "Delete Permanently"}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import {
   Route,
   Routes,
@@ -10,7 +10,6 @@ import {
 
 import CandidateLayout from "../layouts/CandidateLayout";
 import ProtectedRoute from "./ProtectedRoute";
-import Loader from "../components/Common_ui/Loader/Loader";
 
 // Lazy-loaded Student Post-Login Pages
 const StudentPostLoginDashboard = lazy(
@@ -29,6 +28,7 @@ const PlaceholderBlankPage = lazy(
 const StudentInternshipList = lazy(
   () => import("../pages/Candidate/Internships/StudentInternshipList"),
 );
+const NotFound = lazy(() => import("../components/NotFound/NotFound"));
 const ManagedHiring = lazy(
   () => import("../pages/Candidate/managedhiring/ManagedHiring"),
 );
@@ -165,9 +165,8 @@ const ExploreJobApplyRedirect = () => {
 
 export default function StudentPortalRoute() {
   return (
-    <Suspense fallback={<Loader fullscreen />}>
-      <Routes>
-        {/* Protected Candidate / Student Routes */}
+    <Routes>
+      {/* Protected Candidate / Student Routes */}
         <Route
           element={
             <ProtectedRoute
@@ -377,11 +376,10 @@ export default function StudentPortalRoute() {
               path="placeholder"
               element={<PlaceholderBlankPage pageName="placeholder" />}
             />
-            <Route path="*" element={<Navigate to="/student/dashboard" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
-      </Routes>
-    </Suspense>
+    </Routes>
   );
 }
 

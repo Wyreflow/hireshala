@@ -1,15 +1,28 @@
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-const BackButton = () => {
+const BackButton = ({
+  onClick,
+  label = "Back",
+  className = "",
+  ...props
+}) => {
   const navigate = useNavigate();
+
+  const handleClick = (e) => {
+    if (onClick) {
+      onClick(e);
+    } else {
+      navigate(-1);
+    }
+  };
 
   return (
     <button
       type="button"
-      onClick={() => navigate(-1)}
+      onClick={handleClick}
       aria-label="Go back"
-      className="
+      className={`
         group
         mt-8
         flex h-10 items-center gap-2
@@ -31,7 +44,9 @@ const BackButton = () => {
         focus:outline-none
         focus:ring-2
         focus:ring-[#0E6FFD]/20
-      "
+        ${className}
+      `}
+      {...props}
     >
       <ArrowLeft
         size={19}
@@ -43,7 +58,7 @@ const BackButton = () => {
         "
       />
 
-      <span>Back</span>
+      <span>{label}</span>
     </button>
   );
 };

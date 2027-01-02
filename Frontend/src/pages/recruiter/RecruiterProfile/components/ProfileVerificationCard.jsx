@@ -38,18 +38,22 @@ const Checkpoint = ({ label, completion, onEdit }) => {
 const ProfileVerificationCard = ({
   recruiterCompletion,
   companyCompletion,
+  accountStatus,
+  rejectionReason,
   accountStatusLabel,
   verificationLabel,
   canPostOpportunities,
   onEditRecruiter,
   onEditCompany,
+  onUpdateDetails,
 }) => {
+  const isRejected = String(accountStatus || "").toLowerCase() === "rejected";
   const isComplete = Boolean(
     recruiterCompletion?.completed && companyCompletion?.completed
   );
-  const verificationBadge = completionBadge(
-    isComplete ? { completed: true } : null
-  );
+  const verificationBadge = isRejected
+    ? { label: "REJECTED", className: "bg-red-50 text-red-700 border-red-200" }
+    : completionBadge(isComplete ? { completed: true } : null);
   const incomplete = [
     ...(recruiterCompletion?.incomplete || []).map((field) => `Profile: ${field}`),
     ...(companyCompletion?.incomplete || []).map((field) => `Company: ${field}`),
@@ -63,40 +67,74 @@ const ProfileVerificationCard = ({
         subtitle="Account verification status"
         rightBadge={
           <StatusPill
-            label={verificationLabel || accountStatusLabel || "Not available"}
+            label={
+              isRejected
+                ? "REJECTED"
+                : verificationLabel || accountStatusLabel || "Not available"
+            }
             className={
-              isComplete
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-amber-50 text-amber-700 border-amber-200"
+              isRejected
+                ? "bg-red-50 text-red-700 border-red-200"
+                : isComplete
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-amber-50 text-amber-700 border-amber-200"
             }
           />
         }
       />
 
-      <div className="bg-[#FFFDF7] border border-[#FDE8B5] rounded-xl p-4 sm:p-5">
+      <div
+        className={`${
+          isRejected
+            ? "bg-red-50/50 border-red-200"
+            : "bg-[#FFFDF7] border-[#FDE8B5]"
+        } border rounded-xl p-4 sm:p-5`}
+      >
         <div className="flex items-start gap-3">
           <div
             className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-              isComplete ? "bg-emerald-100" : "bg-amber-100"
+              isRejected
+                ? "bg-red-100"
+                : isComplete
+                  ? "bg-emerald-100"
+                  : "bg-amber-100"
             }`}
           >
-            {isComplete ? (
+            {isRejected ? (
+              <AlertCircle size={13} className="text-red-700" />
+            ) : isComplete ? (
               <CheckCircle2 size={13} className="text-emerald-700" />
             ) : (
               <Clock size={13} className="text-amber-700" />
             )}
           </div>
-          <div>
+          <div className="flex-1">
             <h3 className="text-sm font-semibold text-slate-900 leading-snug">
-              {isComplete
-                ? "Your profiles are complete"
-                : "Complete your profiles to post opportunities"}
+              {isRejected
+                ? "Profile Rejected"
+                : isComplete
+                  ? "Your profiles are complete"
+                  : "Complete your profiles to post opportunities"}
             </h3>
             <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-              {canPostOpportunities
-                ? "You can post jobs and internships. The Hireshala team reviews verification separately."
-                : "Posting is enabled after both your recruiter profile and company profile are complete."}
+              {isRejected
+                ? rejectionReason
+                  ? `Reason: ${rejectionReason}`
+                  : "Your recruiter profile was rejected. Please update your details and resubmit for verification."
+                : canPostOpportunities
+                  ? "You can post jobs and internships. The Hireshala team reviews verification separately."
+                  : "Posting is enabled after both your recruiter profile and company profile are complete."}
             </p>
+            {isRejected && onUpdateDetails && (
+              <button
+                type="button"
+                onClick={onUpdateDetails}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3.5 py-1.5 transition cursor-pointer"
+              >
+                <span>Update Details</span>
+                <ArrowUpRight size={13} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -114,7 +152,11 @@ const ProfileVerificationCard = ({
           <div className="flex items-center justify-between text-xs py-1">
             <span className="font-medium text-slate-700">Verification review</span>
             <StatusPill
-              label={verificationLabel || accountStatusLabel || "Not available"}
+              label={
+                isRejected
+                  ? "REJECTED"
+                  : verificationLabel || accountStatusLabel || "Not available"
+              }
               className={verificationBadge.className}
             />
           </div>

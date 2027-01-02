@@ -6,21 +6,21 @@ import {
   getRecruiterPostedJobs,
   updateJob,
   deleteJob,
-} from "../../../../services/recuriter/recruiter-job";
+} from "../../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternships,
   updateInternship,
   deleteInternship,
-} from "../../../../services/recuriter/recruiter-internship";
+} from "../../../../services/recruiter/recruiter-internship";
 import toast from "react-hot-toast";
 
-vi.mock("../../../../services/recuriter/recruiter-job", () => ({
+vi.mock("../../../../services/recruiter/recruiter-job", () => ({
   getRecruiterPostedJobs: vi.fn(),
   updateJob: vi.fn(),
   deleteJob: vi.fn(),
 }));
 
-vi.mock("../../../../services/recuriter/recruiter-internship", () => ({
+vi.mock("../../../../services/recruiter/recruiter-internship", () => ({
   getRecruiterPostedInternships: vi.fn(),
   updateInternship: vi.fn(),
   deleteInternship: vi.fn(),
@@ -39,10 +39,22 @@ vi.mock("../ListingsTable", () => ({
   },
 }));
 
+vi.mock("../../Applications/Applications", () => ({
+  default: ({ jobId, postTitle, onBack, backLabel }) => (
+    <div data-testid="inline-applications">
+      <span>{`${jobId}:${postTitle}`}</span>
+      <button type="button" onClick={onBack}>
+        {backLabel}
+      </button>
+    </div>
+  ),
+}));
+
 const ok = (data) => ({ success: true, data });
 
 const job = (overrides = {}) => ({
   _id: "job1",
+  jobId: "HSPJ101",
   title: "Backend Developer",
   status: "PUBLISHED",
   workMode: "REMOTE",
@@ -56,6 +68,7 @@ const job = (overrides = {}) => ({
 
 const internship = (overrides = {}) => ({
   _id: "int1",
+  internshipId: "HSPI202",
   title: "Design Intern",
   status: "UNDER_REVIEW",
   numberOfOpenings: 2,
@@ -92,6 +105,7 @@ describe("PostOpportunity (recruiter listings)", () => {
     it("uses real openings and application counts", async () => {
       await renderPage();
       const row = tableProps.listings.find((l) => !l.isInternship);
+      expect(row.jobId).toBe("HSPJ101");
       expect(row.openings).toBe(5);
       expect(row.applicationsCount).toBe(7);
       expect(row.views).toBe(12);
@@ -103,6 +117,7 @@ describe("PostOpportunity (recruiter listings)", () => {
     it("maps internships and their review status", async () => {
       await renderPage();
       const row = tableProps.listings.find((l) => l.isInternship);
+      expect(row.internshipId).toBe("HSPI202");
       expect(row.jobTitle).toBe("Design Intern");
       expect(row.applicationsCount).toBe(3);
       expect(row.status).toBe("Under Review");
@@ -132,6 +147,14 @@ describe("PostOpportunity (recruiter listings)", () => {
       expect(tableProps.listings[0].status).toBe("Closed");
     });
 
+    it("keeps UNDER_REVIEW listings as Under Review even if their deadline has passed", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({ data: { jobs: [job({ status: "UNDER_REVIEW", applicationDeadline: "2020-01-01" })] } })
+      );
+      await renderPage({ listType: "jobs" });
+      expect(tableProps.listings[0].status).toBe("Under Review");
+    });
+
     it("maps the Rejected status", async () => {
       getRecruiterPostedJobs.mockResolvedValue(
         ok({ data: { jobs: [job({ status: "REJECTED" })] } })
@@ -151,6 +174,30 @@ describe("PostOpportunity (recruiter listings)", () => {
       await renderPage({ listType: "jobs" });
       expect(tableProps.listings[0].status).toBe("Recheck");
       expect(tableProps.listings[0].recheckReason).toBe("Need clearer skills list");
+    });
+
+    it("maps DELETED records by recruiter vs admin without showing Active", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [
+              job({ _id: "del-rec", status: "DELETED", deletedBy: { role: "recruiter" } }),
+              job({
+                _id: "del-adm",
+                status: "DELETED",
+                deletedBy: { role: "admin" },
+                deletionReason: "Policy violation",
+              }),
+            ],
+          },
+        })
+      );
+      await renderPage({ listType: "jobs" });
+      expect(tableProps.listings[0].status).toBe("Deleted");
+      expect(tableProps.listings[0].isDeletedByAdmin).toBe(false);
+      expect(tableProps.listings[1].status).toBe("Deleted by Admin");
+      expect(tableProps.listings[1].isDeletedByAdmin).toBe(true);
+      expect(tableProps.listings[1].deletionReason).toBe("Policy violation");
     });
 
     it("reads a plain array response", async () => {
@@ -195,13 +242,79 @@ describe("PostOpportunity (recruiter listings)", () => {
       );
     });
 
-    it("does not send a status for client-side filters", async () => {
+    it("maps status and opportunity type filters independently and together to backend API queries", async () => {
       await renderPage();
-      await act(async () => {
-        tableProps.onStatusChange("Active");
-      });
-      await waitFor(() => expect(getRecruiterPostedJobs).toHaveBeenCalledTimes(2));
-      expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 });
+
+      const statusFilterExpectations = [
+        ["Active", "PUBLISHED"],
+        ["Closed", "CLOSED"],
+        ["Draft", "DRAFT"],
+        ["Deleted", "DELETED_BY_RECRUITER"],
+        ["Deleted by Admin", "DELETED_BY_ADMIN"],
+        ["Rejected", "REJECTED"],
+        ["Recheck", "RECHECK"],
+      ];
+
+      for (const [filterLabel, expectedStatus] of statusFilterExpectations) {
+        await act(async () => { tableProps.onStatusChange(filterLabel); });
+        await waitFor(() =>
+          expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({
+            page: 1,
+            limit: 50,
+            status: expectedStatus,
+          })
+        );
+        await waitFor(() =>
+          expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({
+            page: 1,
+            limit: 50,
+            status: expectedStatus,
+          })
+        );
+      }
+
+      // Resetting status to All restores unfiltered fetch
+      await act(async () => { tableProps.onStatusChange("All"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 })
+      );
+
+      // Selecting Jobs fetches only jobs; combining with Draft preserves Jobs filter
+      const intCallsBeforeJobs = getRecruiterPostedInternships.mock.calls.length;
+      await act(async () => { tableProps.onOpportunityTypeChange("Jobs"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({ page: 1, limit: 50 })
+      );
+      expect(getRecruiterPostedInternships).toHaveBeenCalledTimes(intCallsBeforeJobs);
+
+      await act(async () => { tableProps.onStatusChange("Draft"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedJobs).toHaveBeenLastCalledWith({
+          page: 1,
+          limit: 50,
+          status: "DRAFT",
+        })
+      );
+      expect(getRecruiterPostedInternships).toHaveBeenCalledTimes(intCallsBeforeJobs);
+
+      // Switching to Internships preserves Draft status and queries only internships
+      const jobCallsBeforeInts = getRecruiterPostedJobs.mock.calls.length;
+      await act(async () => { tableProps.onOpportunityTypeChange("Internships"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({
+          page: 1,
+          limit: 50,
+          status: "DRAFT",
+        })
+      );
+      expect(getRecruiterPostedJobs).toHaveBeenCalledTimes(jobCallsBeforeInts);
+
+      // Resetting status to All keeps Internships active
+      await act(async () => { tableProps.onStatusChange("All"); });
+      await waitFor(() =>
+        expect(getRecruiterPostedInternships).toHaveBeenLastCalledWith({ page: 1, limit: 50 })
+      );
+      expect(getRecruiterPostedJobs).toHaveBeenCalledTimes(jobCallsBeforeInts);
     });
 
     it("shows an error toast and an empty list when loading fails", async () => {
@@ -288,7 +401,7 @@ describe("PostOpportunity (recruiter listings)", () => {
       expect(toast.error).toHaveBeenCalledWith("Failed to delete item.");
     });
 
-    it("hides recruiter self-deleted items while keeping admin-deleted items labeled Deleted by Admin", async () => {
+    it("labels recruiter self-deleted items as Deleted and admin-deleted items as Deleted by Admin", async () => {
       getRecruiterPostedJobs.mockResolvedValue(
         ok({
           data: {
@@ -311,10 +424,45 @@ describe("PostOpportunity (recruiter listings)", () => {
       );
 
       await renderPage();
-      expect(tableProps.listings.find((l) => l.id === "rec-del")).toBeUndefined();
+      const recRow = tableProps.listings.find((l) => l.id === "rec-del");
+      expect(recRow).toBeDefined();
+      expect(recRow.status).toBe("Deleted");
+      expect(recRow.isDeletedByAdmin).toBe(false);
       const adminRow = tableProps.listings.find((l) => l.id === "adm-del");
       expect(adminRow).toBeDefined();
       expect(adminRow.status).toBe("Deleted by Admin");
+      expect(adminRow.isDeletedByAdmin).toBe(true);
+    });
+
+    it("opens inline job-scoped Applications with a Back button in standard recruiter portal", async () => {
+      getRecruiterPostedJobs.mockResolvedValue(
+        ok({
+          data: {
+            jobs: [job({ _id: "job-42", title: "Frontend Engineer" })],
+            pagination: { totalJobs: 1, totalPages: 1 },
+          },
+        })
+      );
+      getRecruiterPostedInternships.mockResolvedValue(
+        ok({ data: { internships: [], pagination: { totalInternships: 0, totalPages: 1 } } })
+      );
+
+      await renderPage();
+      expect(typeof tableProps.onViewApplications).toBe("function");
+
+      act(() => {
+        tableProps.onViewApplications(tableProps.listings[0]);
+      });
+
+      expect(screen.getByTestId("inline-applications")).toHaveTextContent("job-42:Frontend Engineer");
+      expect(screen.queryByTestId("listings-table")).not.toBeInTheDocument();
+
+      act(() => {
+        screen.getByRole("button", { name: "Back to Jobs & Internships" }).click();
+      });
+
+      expect(screen.getByTestId("listings-table")).toBeInTheDocument();
+      expect(screen.queryByTestId("inline-applications")).not.toBeInTheDocument();
     });
   });
 });

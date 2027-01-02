@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { Eye, EyeOff, KeyRound, ShieldCheck, Copy, Check } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -6,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { changePassword } from "../../../../services/candidate/candidate-auth/candidate-change";
 import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 import toast from "react-hot-toast";
+import ConfirmModal from "../../../../components/Common_ui/Modal/ConfirmModal";
 
 const passwordSchema = z
   .object({
@@ -47,6 +49,7 @@ const passwordSchema = z
   );
 
 const AccountCredentials = () => {
+  const scheduleTimeout = useSafeTimeout();
   const [copied, setCopied] = useState(false);
   const recruiterInfo = tokenStorage.getRecruiterSignupInfo();
   const recruiterId = tokenStorage.getRecruiterUniqueId();
@@ -59,7 +62,7 @@ const AccountCredentials = () => {
     if (recruiterId) {
       void navigator.clipboard.writeText(recruiterId);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      scheduleTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -91,32 +94,44 @@ const AccountCredentials = () => {
     }));
   };
 
-const onSubmit = async (data) => {
-  try {
-    const response = await changePassword(data);
+  const [pendingPasswordData, setPendingPasswordData] = useState(null);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
-    if (!response.success) {
-      toast.error(response.message || "Failed to change password");
-      return;
+  const onSubmit = (data) => {
+    setPendingPasswordData(data);
+  };
+
+  const handleConfirmPasswordChange = async () => {
+    if (!pendingPasswordData) return;
+    setIsUpdatingPassword(true);
+    try {
+      const response = await changePassword(pendingPasswordData);
+
+      if (!response.success) {
+        toast.error(response.message || "Failed to change password");
+        return;
+      }
+
+      reset();
+      setPendingPasswordData(null);
+
+      setShowPassword({
+        current: false,
+        new: false,
+        confirm: false,
+      });
+
+      toast.success("Password changed successfully!");
+    } catch (error) {
+      console.error("Failed to change password:", error);
+
+      toast.error(
+        error?.message || "Something went wrong while changing password"
+      );
+    } finally {
+      setIsUpdatingPassword(false);
     }
-
-    reset();
-
-    setShowPassword({
-      current: false,
-      new: false,
-      confirm: false,
-    });
-
-    toast.success("Password changed successfully!");
-  } catch (error) {
-    console.error("Failed to change password:", error);
-
-    toast.error(
-      error?.message || "Something went wrong while changing password"
-    );
-  }
-};
+  };
   return (
     <section className="w-full flex flex-col gap-5">
       {/* Heading */}
@@ -253,6 +268,16 @@ const onSubmit = async (data) => {
           </div>
         </form>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(pendingPasswordData)}
+        onClose={() => setPendingPasswordData(null)}
+        onConfirm={handleConfirmPasswordChange}
+        isLoading={isUpdatingPassword}
+        title="Confirm Password Change"
+        message="Are you sure you want to update your account password?"
+        confirmLabel="Yes, Change Password"
+      />
     </section>
   );
 };

@@ -9,7 +9,7 @@ export default function EnrollTableToolbar({
   startDate = "",
   endDate = "",
   onDateChange,
-  timeCycle = "Oldest",
+  timeCycle = "Newest",
   onTimeCycleChange,
   onExport,
   onReset,
@@ -32,14 +32,14 @@ export default function EnrollTableToolbar({
   return (
     <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-5 font-['Inter',sans-serif]">
       {/* SEARCH INPUT */}
-      <div className="flex-1 min-w-[240px] max-w-full lg:max-w-md">
+      <div className="flex-1 min-w-[240px]">
         <div className="relative flex items-center h-9 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs focus-within:ring-2 focus-within:ring-[#005DF6]/15 focus-within:border-[#005DF6] transition-all">
           <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-3 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by name, unique ID, email ID or mobile no..."
+            placeholder="Search name, enrollment ID, student ID, email or mobile"
             className="w-full h-full bg-transparent border-none outline-none pl-2.5 pr-8 text-xs text-slate-700 placeholder-slate-400 font-normal"
           />
           {search ? (
@@ -75,9 +75,9 @@ export default function EnrollTableToolbar({
           <button
             type="button"
             onClick={() => setIsTimeCycleOpen((prev) => !prev)}
-            className="h-9 px-3 min-w-[110px] rounded-xl border border-slate-200/90 bg-white text-xs text-slate-600 font-normal flex items-center justify-between gap-2 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
+            className="h-9 px-3 min-w-[145px] rounded-xl border border-slate-200/90 bg-white text-xs text-slate-700 font-medium flex items-center justify-between gap-2 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
           >
-            <span>{timeCycle}</span>
+            <span>{timeCycle === "Oldest" ? "Oldest enrollment" : "Newest enrollment"}</span>
             <ChevronDown
               size={13}
               className={`text-slate-400 transition-transform ${isTimeCycleOpen ? "rotate-180 text-[#005DF6]" : ""}`}
@@ -85,7 +85,7 @@ export default function EnrollTableToolbar({
           </button>
 
           {isTimeCycleOpen && (
-            <div className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200/90 rounded-xl shadow-lg py-1 w-32 overflow-hidden">
+            <div className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200/90 rounded-xl shadow-lg py-1 w-40 overflow-hidden">
               {timeCycleOptions.map((opt) => (
                 <button
                   key={opt}
@@ -100,7 +100,7 @@ export default function EnrollTableToolbar({
                       : "text-slate-600 hover:bg-slate-50 font-normal"
                   }`}
                 >
-                  {opt}
+                  {opt === "Oldest" ? "Oldest enrollment" : "Newest enrollment"}
                 </button>
               ))}
             </div>
@@ -112,7 +112,7 @@ export default function EnrollTableToolbar({
           <button
             type="button"
             onClick={onReset}
-            className="h-9 px-3 rounded-xl border border-slate-200/90 hover:bg-slate-50 text-slate-600 text-xs font-normal flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+            className="h-9 px-3 rounded-xl border border-slate-200/90 hover:bg-slate-50 text-slate-600 text-xs font-medium flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
             title="Reset Filters"
           >
             <RotateCcw size={13} className="text-slate-400" />
@@ -123,7 +123,7 @@ export default function EnrollTableToolbar({
         {/* EXPORT BUTTON */}
         <ExportButton
           onClick={onExport}
-          label="Export"
+          label="Export CSV"
           variant="primary"
         />
       </div>

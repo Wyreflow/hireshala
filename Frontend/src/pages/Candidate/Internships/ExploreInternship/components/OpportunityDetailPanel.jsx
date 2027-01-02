@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
+import { sanitizeHtml } from "../../../../../utils/helper/sanitizeHtml";
+import { hasDistinctResponsibilitiesContent } from "../../../../../components/Common_ui/richTextUtils";
 import {
-  BadgeCheck,
   MapPin,
-  Calendar,
   Clock,
   ArrowRight,
   ArrowLeft,
@@ -11,51 +11,47 @@ import {
   FileText,
   Check,
   Gift,
-  Award,
   Sparkles,
   Info,
   CalendarDays,
   Banknote,
   Timer,
   Users,
-  Compass,
   CheckCircle2,
   Crown,
   Loader2,
 } from "lucide-react";
 import LogoAvatar from "./LogoAvatar";
-import { safeExternalUrl } from "../../../../../utils/security/safeExternalUrl";
-import ShareApplyModal from "../../../../../components/Common_ui/Modal/ShareApplyModal";
-import ConfirmManagedHiringModal from "../../../../../components/Common_ui/Modal/ConfirmManagedHiringModal";
 import PremiumOpportunityBanner from "../../../../../components/cards/OpportunityCard/PremiumOpportunityBanner";
+
+const ShareApplyModal = lazy(() =>
+  import("../../../../../components/Common_ui/Modal/ShareApplyModal"),
+);
+const ConfirmManagedHiringModal = lazy(() =>
+  import("../../../../../components/Common_ui/Modal/ConfirmManagedHiringModal"),
+);
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getCandidateApplications } from "../../../../../services/candidate/applicationServices";
 import {
   isDeadlineExpired,
   formatLocation,
+  formatWorkMode,
   isManagedOpportunity,
   isJobOpportunity,
   formatStipendOrSalary,
 } from "../../../../../utils/helper/opportunityFormatter";
 import { formatPostedTime } from "../../../../../utils/helper/formatPostedTime";
+import usePremiumOpportunityPrice from "../../../../../hooks/usePremiumOpportunityPrice";
+import useCooldownClock from "../../../../../hooks/useCooldownClock";
+import {
+  evaluatePremiumReapplyState,
+  formatReapplyCooldownLabel,
+  formatReapplyCooldownShortUnit,
+  getCooldownUnlockTimestampMs,
+} from "../../../../../utils/helper/reapplyCooldown";
 
-const formatWorkModeDisplay = (mode) => {
-  if (!mode) return "";
-  const m = String(mode).toUpperCase();
-  if (m === "REMOTE") return "Remote";
-  if (m === "HYBRID") return "Hybrid";
-  if (m === "OPEN_TO_ALL" || mode === "Open to all") return "Open to all";
-  if (
-    m === "ONSITE" ||
-    m === "WORK_FROM_OFFICE" ||
-    m.includes("OFFICE") ||
-    mode === "Work From Office" ||
-    mode === "Work from office"
-  ) {
-    return "On-site";
-  }
-  return mode;
-};
+const formatWorkModeDisplay = (mode) =>
+  formatWorkMode(mode, null, { preserveOpenToAll: true });
 
 const formatDisplayDate = (val, fallback = "-") => {
   if (!val) return fallback;
@@ -185,12 +181,14 @@ const getBenefitsList = (item) => {
   return [];
 };
 
-export default function OpportunityDetailPanel({ item, type = "internship", onBack }) {
+export default function OpportunityDetailPanel({ item, type = "internship", onBack, isEmpty = false }) {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const [isConfirmManagedOpen, setIsConfirmManagedOpen] = useState(false);
   const [appliedIds, setAppliedIds] = useState(() => new Set());
+  const [applicationsByOppId, setApplicationsByOppId] = useState(() => new Map());
+  const { reapplyCooldownValue, reapplyCooldownUnit } = usePremiumOpportunityPrice();
 
   useEffect(() => {
     void getCandidateApplications().then((res) => {
@@ -198,19 +196,77 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       const d = res.data?.data || res.data || {};
       const appsList = Array.isArray(d) ? d : d.applications || d.data?.applications || [];
       const ids = new Set();
+      const byOpp = new Map();
       appsList.forEach((app) => {
         const jId = app.jobId?._id || app.jobId;
         const iId = app.internshipId?._id || app.internshipId;
-        if (jId) ids.add(String(jId));
-        if (iId) ids.add(String(iId));
+        if (jId) {
+          ids.add(String(jId));
+          byOpp.set(String(jId), app);
+        }
+        if (iId) {
+          ids.add(String(iId));
+          byOpp.set(String(iId), app);
+        }
       });
       setAppliedIds(ids);
+      setApplicationsByOppId(byOpp);
     });
   }, []);
 
+  const previewId = item ? String(item._id || item.id || item.slug || "") : "";
+  const previewWorkModeStr = String(item?.workMode || item?.mode || "").toLowerCase();
+  const previewIsManagedRole = Boolean(
+    item &&
+      (isManagedOpportunity(item) ||
+        previewWorkModeStr.includes("managed") ||
+        Boolean(item?.isManaged) ||
+        String(item?.badge || "").toLowerCase().includes("managed") ||
+        location?.pathname?.includes("premium-opportunities") ||
+        location?.pathname?.includes("managed"))
+  );
+  const previewApplication = previewId ? applicationsByOppId.get(previewId) : null;
+  const previewUnlockMs =
+    previewIsManagedRole && previewApplication
+      ? getCooldownUnlockTimestampMs(previewApplication, {
+          value: reapplyCooldownValue,
+          unit: reapplyCooldownUnit,
+        })
+      : null;
+  const nowMs = useCooldownClock(
+    previewUnlockMs,
+    `${reapplyCooldownValue}:${reapplyCooldownUnit}`
+  );
+
   if (!item) {
+    if (isEmpty) {
+      return (
+        <div className="min-h-[320px] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="lg:hidden mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0046BD] py-1.5 px-3 rounded-lg bg-blue-50/80 hover:bg-blue-100 transition-colors cursor-pointer border border-blue-100"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to list</span>
+            </button>
+          )}
+          <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+            <Briefcase className="w-6 h-6 text-slate-400" />
+          </div>
+          <h3 className="text-base font-bold text-slate-800 mb-1">
+            No matching opportunities
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-xs leading-relaxed">
+            Try adjusting your filters or search keywords to view {type === "job" ? "job" : "internship"} details.
+          </p>
+        </div>
+      );
+    }
+
     return (
-      <div className="h-[calc(100vh-140px)] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
+      <div className="min-h-[320px] lg:h-full min-h-0 w-full min-w-0 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs">
         <Loader2 className="w-8 h-8 text-[#0046BD] animate-spin mb-3 stroke-[2.2]" />
         <h3 className="text-base font-bold text-slate-800 mb-1">
           {type === "job" ? "Loading Job Details..." : "Loading Internship Details..."}
@@ -254,11 +310,29 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     : `${baseSection}/${targetRouteType}/apply`;
   const shareLabel = isJob ? "Share job" : "Share internship";
 
-  const isApplied = Boolean(
-    item.isApplied ||
-    item.hasApplied ||
-    (appliedIds instanceof Set && currentId && appliedIds.has(currentId))
+  const matchedApplication = currentId ? applicationsByOppId.get(currentId) : null;
+  const reapplyState =
+    isManagedRole && matchedApplication
+      ? evaluatePremiumReapplyState(matchedApplication, new Date(nowMs), {
+          value: reapplyCooldownValue,
+          unit: reapplyCooldownUnit,
+        })
+      : null;
+  const isInReapplyCooldown = Boolean(
+    reapplyState?.isRejected && reapplyState.inCooldown
   );
+  const canReapplyManaged = Boolean(
+    reapplyState?.isRejected && reapplyState.canReapply
+  );
+
+  const isApplied =
+    !isInReapplyCooldown &&
+    !canReapplyManaged &&
+    Boolean(
+      item.isApplied ||
+      item.hasApplied ||
+      (appliedIds instanceof Set && currentId && appliedIds.has(currentId))
+    );
   const isExpired = isDeadlineExpired(item);
 
   // Formatted Displays
@@ -276,14 +350,16 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     isJob ? "" : "mo"
   );
 
-  const deadlineDisplay = formatDisplayDate(
-    item.deadline || item.applicationDeadline || item.applicationEndDate,
-    "Not specified by company"
-  );
+  const rawDeadlineVal =
+    item.deadline || item.applicationDeadline || item.applicationEndDate;
+  const deadlineDisplay =
+    rawDeadlineVal && rawDeadlineVal !== "N/A"
+      ? formatDisplayDate(rawDeadlineVal, "")
+      : "";
   const openingsDisplay = String(
     item.openings ?? item.numberOfOpenings ?? item.vacancies ?? "Not specified by company"
   );
-  const postedTime = isJob ? formatPostedTime(item.postedAt) : "";
+  const postedTime = isJob && !isManagedRole ? formatPostedTime(item.postedAt) : "";
 
   // Parsed sections
   const aboutText = item.about || item.aboutTheRole || item.description || "";
@@ -293,26 +369,24 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
     item.rolesAndResponsibilities ||
     item.keyResponsibilities
   );
-  const requirements = parseListItems(item.requirements);
-  const preferred = parseListItems(item.preferred || item.preferredQualifications);
-  const eligibility = parseListItems(item.eligibility);
+  const preferred = parseListItems(
+    item.preferredQualification ??
+    item.preferredQualifications ??
+    item.preferred ??
+    [],
+  );
   const benefits = getBenefitsList(item);
   const skills = parseListItems(item.skills || item.tags || item.requiredSkills || item.keySkills);
   const highlights = parseListItems(item.hiringHighlights);
-  const companyDescription = item.companyDescription || item.companyId?.companyDescription || "";
-  const companyWebsite = safeExternalUrl(item.companyWebsite || item.companyId?.website);
-  const companyLocation = item.companyLocation || item.companyId?.location || "";
   const missingDetailLabels = [
-    !responsibilities.length && "Responsibilities",
-    !skills.length && "Skills required",
-    !requirements.length && "Requirements & qualifications",
-    !eligibility.length && "Eligibility",
+    !aboutText && !responsibilities.length && "Description",
+    !skills.length && !preferred.length && "Preferred Qualifications & Required Skills",
   ].filter(Boolean);
 
   return (
-    <div className={`h-[calc(100vh-140px)] lg:h-full overflow-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
-      ? "border-blue-200/90 shadow-[0_8px_30px_rgba(0,70,189,0.08)] ring-1 ring-blue-500/10"
-      : "border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.04)]"
+    <div className={`h-auto lg:h-full lg:overflow-y-auto overflow-x-hidden w-full min-w-0 bg-white rounded-2xl border font-sans flex flex-col ${isManagedRole
+      ? "border-blue-200/80 shadow-[0_10px_32px_-8px_rgba(0,70,189,0.12)] ring-1 ring-blue-500/10"
+      : "border-slate-200/80 shadow-[0_6px_28px_-8px_rgba(15,23,42,0.08)]"
       }`}>
       {/* Subtle Top Accent Line for Premium Role */}
       {isManagedRole && (
@@ -320,22 +394,22 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       )}
 
       {/* ================= FIXED HEADER SECTION (UNIFIED BRAND BLUE + CLEAN NEUTRALS) ================= */}
-      <div className="shrink-0 p-4 sm:p-6 pb-4 sm:pb-5 border-b border-slate-200/80 bg-white z-10 flex flex-col gap-3.5">
+      <div className="shrink-0 p-4 sm:p-6 pb-4 sm:pb-5 border-b border-slate-100 bg-gradient-to-b from-slate-50/75 via-white to-white z-10 flex flex-col gap-3.5">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-[#0046BD] py-1.5 px-3 rounded-lg bg-blue-50/80 hover:bg-blue-100 transition-colors w-fit cursor-pointer border border-blue-100"
+            className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-[#0046BD] py-1.5 px-3 rounded-xl bg-blue-50/90 hover:bg-blue-100 transition-colors w-fit cursor-pointer border border-blue-100"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to list</span>
           </button>
         )}
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5 sm:gap-4.5 min-w-0">
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start sm:items-center lg:items-start xl:items-center justify-between gap-4 min-w-0">
+          <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1 w-full">
             <div className="relative shrink-0">
-              <LogoAvatar item={item} size={54} className={`md:!w-[58px] md:!h-[58px] shadow-xs ${isManagedRole ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200"}`} />
+              <LogoAvatar item={item} size={54} className={`md:!w-[58px] md:!h-[58px] rounded-2xl shadow-xs ${isManagedRole ? "border-amber-300 ring-2 ring-amber-100" : "border-slate-200/90 ring-1 ring-slate-100"}`} />
               {isManagedRole && (
                 <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5" title="Premium Opportunity by Hireshala">
                   <span className="relative inline-flex rounded-full h-4.5 w-4.5 bg-gradient-to-br from-amber-400 to-amber-500 items-center justify-center text-[10px] text-white font-black shadow-xs">
@@ -345,9 +419,18 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               )}
             </div>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-bold text-base sm:text-lg text-slate-800 leading-snug break-words capitalize">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap mt-0.5 min-w-0">
+                <h1 className="font-bold text-xl sm:text-[22px] text-slate-900 leading-snug tracking-tight wrap-anywhere">
+                  {positionTitle}
+                </h1>
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-[#0046BD] bg-blue-50/90 border border-blue-200/80 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
+                  <Briefcase className="w-3 h-3 shrink-0" strokeWidth={2.2} />
+                  <span>{isJob ? "Job" : "Internship"}</span>
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap min-w-0 mt-0.5">
+                <h2 className="font-semibold text-sm sm:text-base text-slate-600 leading-snug wrap-anywhere min-w-0 capitalize">
                   {item.company || item.companyId?.organizationName || item.companyId?.companyName || item.recruiterId?.companyName || "HireShala"}
                 </h2>
                 {isManagedRole && (
@@ -356,59 +439,32 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                     <span>HireShala Verified</span>
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 mt-2.5 text-xs text-slate-600 min-w-0">
+                {/* Actively Hiring */}
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 px-2.5 py-0.5 rounded-full whitespace-nowrap">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   <span>Actively Hiring</span>
                 </span>
-              </div>
 
-              <h1 className="font-bold text-xl sm:text-2xl text-slate-950 mt-1 leading-snug tracking-tight break-words">
-                {positionTitle}
-              </h1>
-
-              <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-2.5 text-xs text-slate-600">
-                {/* Work Mode */}
-                {workModeDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                    <Compass className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span>{workModeDisplay}</span>
+                {/* Compensation / Stipend */}
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 whitespace-nowrap max-w-full min-w-0">
+                  <Banknote
+                    className="h-3.5 w-3.5 shrink-0 text-emerald-600"
+                    strokeWidth={1.9}
+                  />
+                  <span
+                    className="text-xs font-bold text-emerald-700 truncate"
+                    title={stipendDisplay}
+                  >
+                    {stipendDisplay || "Not specified"}
                   </span>
-                )}
+                </span>
 
-                {/* Location */}
-                {locationDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span>{locationDisplay}</span>
-                  </span>
-                )}
-
-                {/* Duration / Experience */}
-                {durationOrExperienceDisplay && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                    {isJob ? (
-                      <Briefcase className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    ) : (
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    )}
-                    <span>{durationOrExperienceDisplay}</span>
-                  </span>
-                )}
-
-                {/* Openings */}
-                {openingsDisplay && openingsDisplay !== "-" && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                    <Users className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
-                    <span>
-                      {Number.isNaN(Number(openingsDisplay))
-                        ? openingsDisplay
-                        : Number(openingsDisplay).toLocaleString()}
-                    </span>
-                  </span>
-                )}
-
+                {/* Posted Time */}
                 {postedTime && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                  <span className="inline-flex items-center gap-1 font-medium text-slate-500 whitespace-nowrap">
                     <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.8} />
                     <span>{postedTime}</span>
                   </span>
@@ -418,7 +474,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-row sm:flex-col items-center sm:items-stretch gap-2 w-full sm:w-40 shrink-0 mt-2 sm:mt-0">
+          <div className="flex flex-row sm:flex-col lg:flex-row xl:flex-col items-center sm:items-stretch lg:items-center xl:items-stretch gap-2 w-full sm:w-44 lg:w-full xl:w-44 shrink-0 mt-2 sm:mt-0 lg:mt-1 xl:mt-0">
             {isExpired ? (
               <button
                 disabled
@@ -427,6 +483,30 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               >
                 Closed
               </button>
+            ) : isInReapplyCooldown ? (
+              <button
+                disabled
+                type="button"
+                title={formatReapplyCooldownLabel(reapplyState)}
+                className="flex-1 sm:w-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center text-center cursor-not-allowed shadow-2xs"
+              >
+                Re-apply in {formatReapplyCooldownShortUnit(reapplyState)}
+              </button>
+            ) : canReapplyManaged ? (
+              <Link
+                to={applyPath}
+                state={{
+                  selectedSlug: item.slug || item._id || item.id,
+                  jobData: item,
+                  internshipData: item,
+                  isReapply: true,
+                }}
+                className="flex-1 sm:w-full bg-[#0046BD] hover:bg-[#003796] active:scale-[0.99] text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(0,70,189,0.25)] hover:shadow-[0_6px_20px_rgba(0,70,189,0.35)] transition-all cursor-pointer border border-blue-400/30"
+              >
+                <Crown className="w-3.5 h-3.5 text-amber-300 fill-amber-300 shrink-0" />
+                <span>Re-Apply</span>
+                <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+              </Link>
             ) : isApplied ? (
               <button
                 disabled
@@ -450,7 +530,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
               <Link
                 to={applyPath}
                 state={{ selectedSlug: item.slug || item._id || item.id, jobData: item }}
-                className="flex-1 sm:w-full bg-[#0046BD] hover:bg-[#003796] active:scale-[0.99] text-white font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-[0_2px_8px_rgba(0,70,189,0.22)] hover:shadow-[0_4px_12px_rgba(0,70,189,0.32)] transition-all"
+                className="flex-1 sm:w-full bg-gradient-to-r from-[#0046BD] to-[#1D5ED6] hover:from-[#003AA0] hover:to-[#0046BD] active:scale-[0.99] text-white font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-[0_6px_16px_-4px_rgba(0,70,189,0.36)] hover:shadow-[0_8px_20px_-4px_rgba(0,70,189,0.44)] transition-all"
               >
                 <span>Apply Now</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -471,7 +551,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
       </div>
 
       {/* ================= SCROLLABLE BODY ================= */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-7 space-y-6">
+      <div className="min-w-0 p-4 sm:p-6 md:p-7 space-y-6">
 
         {/* HireShala Managed Highlights Card (Clean, High-Trust, Professional) */}
 
@@ -479,7 +559,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
 
 
         {/* ================= KEY SPECIFICATIONS STRIP ================= */}
-        <div className="bg-white border border-slate-200/85 rounded-2xl p-4 sm:p-5 shadow-2xs">
+        <div className="bg-gradient-to-br from-slate-50/80 via-white to-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.04)]">
           <div className="grid grid-cols-2 gap-y-4 gap-x-4 sm:grid-cols-3 sm:gap-y-5 sm:gap-x-6">
 
             {/* 1. Duration / Experience */}
@@ -500,40 +580,26 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 </p>
               </div>
             </div>
-
-            {/* 3. Stipend / Salary */}
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100/80">
-                <Banknote className="h-4 w-4" strokeWidth={1.8} />
+            {/* 4. Deadline */}
+            {deadlineDisplay && (
+              <div className="flex items-center gap-3">
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${isExpired
+                  ? "bg-red-50 text-red-600 border-red-200"
+                  : "bg-amber-50 text-amber-600 border-amber-100/80"
+                  }`}>
+                  <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Application Deadline
+                  </p>
+                  <p className={`mt-0.5 text-xs sm:text-sm font-bold truncate ${isExpired ? "text-red-600" : "text-slate-900"
+                    }`} title={deadlineDisplay}>
+                    {deadlineDisplay}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  {isJob ? "Salary" : "Stipend"}
-                </p>
-                <p className="mt-0.5 text-xs sm:text-sm font-extrabold text-emerald-700 truncate" title={stipendDisplay}>
-                  {stipendDisplay || "-"}
-                </p>
-              </div>
-            </div>
-
-            {/* 4. Apply By / Deadline */}
-            <div className="flex items-center gap-3">
-              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${isExpired
-                ? "bg-red-50 text-red-600 border-red-200"
-                : "bg-amber-50 text-amber-600 border-amber-100/80"
-                }`}>
-                <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Apply By
-                </p>
-                <p className={`mt-0.5 text-xs sm:text-sm font-bold truncate ${isExpired ? "text-red-600" : "text-slate-900"
-                  }`} title={deadlineDisplay}>
-                  {deadlineDisplay || "Open"}
-                </p>
-              </div>
-            </div>
+            )}
 
             {/* 5. Openings */}
             <div className="flex items-center gap-3">
@@ -561,7 +627,7 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
                 <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Work Mode
                 </p>
-                <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate" title={`${workModeDisplay} • ${locationDisplay}`}>
+                <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 break-words sm:truncate" title={`${workModeDisplay} • ${locationDisplay}`}>
                   {workModeDisplay}{locationDisplay ? ` • ${locationDisplay}` : ""}
                 </p>
               </div>
@@ -574,318 +640,233 @@ export default function OpportunityDetailPanel({ item, type = "internship", onBa
           <PremiumOpportunityBanner variant="mini" />
         )}
 
-        {/* ================= ABOUT THE ROLE ================= */}
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-              <FileText className="w-4 h-4 stroke-[2]" />
-            </div>
-            <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Role</h3>
-          </div>
+        {/* ================= UNIFIED JOB DESCRIPTION SECTIONS ================= */}
+        <div className="divide-y divide-slate-100 min-w-0">
 
-          {
-            aboutText ? (
-              <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal whitespace-pre-line">
-                {cleanHtmlText(aboutText)}
+          {/* ================= ABOUT THE ROLE ================= */}
+          <section className="pb-6 min-w-0">
+            <div className="flex items-center gap-2.5 mb-3">
+              <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+                <FileText className="w-3.5 h-3.5 stroke-[2]" />
               </div>
-            ) : (
-              <p className="text-xs sm:text-sm text-slate-400 italic">Not specified by company.</p>
-            )
-          }
-        </div>
-
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-          <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-              <Info className="w-4 h-4 stroke-[2]" />
+              <h3 className="font-bold text-base sm:text-lg text-slate-900">
+                {isJob ? "About the Role" : "About the Internship"}
+              </h3>
             </div>
-            <h3 className="font-bold text-base sm:text-lg text-slate-900">About the Company</h3>
-          </div>
-          <div className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
-            <p>{companyDescription || "Not specified by company."}</p>
-            <p><span className="font-semibold">Location: </span>{companyLocation || "Not specified by company"}</p>
-            <p>
-              <span className="font-semibold">Website: </span>
-              {(() => {
-                const safeWebsite = safeExternalUrl(companyWebsite);
-                return safeWebsite ? (
-                  <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="text-[#0046BD] hover:underline break-all">{companyWebsite}</a>
+
+            {
+              aboutText ? (
+                /<[a-z][^>]*>/i.test(String(aboutText)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal min-w-0 wrap-anywhere [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_b]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(String(aboutText)) }}
+                  />
                 ) : (
-                  companyWebsite || "Not specified by company"
-                );
-              })()}
-            </p>
-          </div>
-        </div>
-
-        {missingDetailLabels.length > 0 && (
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-600">
-            <span className="font-semibold text-slate-800">Not specified by company: </span>
-            {missingDetailLabels.join(", ")}
-          </div>
-        )}
-
-        {/* ================= HIRING HIGHLIGHTS ================= */}
-        {
-          highlights.length > 0 && (
-            <div className="bg-[#F8FAFD] border border-blue-150 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[#0046BD] text-white flex items-center justify-center shadow-xs">
-                  <Sparkles className="w-4 h-4 stroke-[2]" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Hiring Highlights</h3>
-                  <p className="text-[11px] text-slate-500">Key reasons to apply for this opportunity</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {highlights.map((h, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 bg-white border border-blue-100/70 rounded-xl p-3 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs">
-                    <CheckCircle2 className="w-4 h-4 text-[#0046BD] shrink-0 mt-0.5" />
-                    <span className="font-medium">{h}</span>
+                  <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal whitespace-pre-line min-w-0 wrap-anywhere">
+                    {aboutText}
                   </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
+                )
+              ) : !hasDistinctResponsibilitiesContent(responsibilities, aboutText) ? (
+                <p className="text-xs sm:text-sm text-slate-400 italic">Not specified by company.</p>
+              ) : null
+            }
 
-        {/* ================= SKILLS REQUIRED ================= */}
-        {
-          skills.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-                  <Award className="w-4 h-4 stroke-[2]" />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Skills Required</h3>
-              </div>
-              <div className="flex flex-wrap gap-2 sm:gap-2.5">
-                {skills.map((s, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 bg-[#F0F5FF] text-[#0046BD] border border-[#D6E4FF] rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold hover:bg-blue-100/70 transition-all shadow-2xs"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#0046BD]" />
-                    <span>{s}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )
-        }
-
-        {/* ================= ROLE RESPONSIBILITIES ================= */}
-        {
-          responsibilities.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-                  <Briefcase className="w-4 h-4 stroke-[2]" />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Role Responsibilities</h3>
-              </div>
-              <div className="space-y-2.5">
+            {hasDistinctResponsibilitiesContent(responsibilities, aboutText) && (
+              <div className="space-y-1.5 mt-3 min-w-0">
                 {responsibilities.map((resp, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50/80 transition-colors">
+                  <div key={idx} className="flex items-start gap-2.5 py-0.5 min-w-0">
                     <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal">
+                    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal min-w-0 flex-1 wrap-anywhere">
                       {resp}
                     </span>
                   </div>
                 ))}
               </div>
-            </div>
-          )
-        }
+            )}
 
-        {/* ================= REQUIREMENTS ================= */}
-        {
-          requirements.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-                  <BadgeCheck className="w-4 h-4 stroke-[2]" />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Requirements & Qualifications</h3>
+            {missingDetailLabels.length > 0 && (
+              <div className="mt-4 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs text-slate-600">
+                <span className="font-semibold text-slate-800">Not specified by company: </span>
+                {missingDetailLabels.join(", ")}
               </div>
-              <div className="space-y-2.5">
-                {requirements.map((req, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed">
-                    <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                    <span>{req}</span>
+            )}
+          </section>
+
+          {/* ================= HIRING HIGHLIGHTS ================= */}
+          {
+            highlights.length > 0 && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2.5 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#0046BD] text-white flex items-center justify-center shadow-xs shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 stroke-[2]" />
                   </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
-
-        {/* ================= PREFERRED QUALIFICATIONS ================= */}
-        {
-          preferred.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-                  <Sparkles className="w-4 h-4 stroke-[2]" />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications</h3>
-              </div>
-              <div className="space-y-2.5">
-                {preferred.map((pref, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed">
-                    <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                    <span>{pref}</span>
+                  <div>
+                    <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Hiring Highlights</h3>
+                    <p className="text-[11px] text-slate-500">Key reasons to apply for this opportunity</p>
                   </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
-
-        {/* ================= ELIGIBILITY ================= */}
-        {
-          eligibility.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-                  <CheckCircle2 className="w-4 h-4 stroke-[2]" />
                 </div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900">Who Can Apply</h3>
-              </div>
-              <div className="space-y-2.5">
-                {eligibility.map((el, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors text-xs sm:text-sm text-slate-700 leading-relaxed">
-                    <div className="w-5 h-5 rounded-full bg-blue-50 border border-blue-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3 h-3 stroke-[3]" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                  {highlights.map((h, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-[#0046BD] shrink-0 mt-0.5" />
+                      <span className="font-medium min-w-0 flex-1 wrap-anywhere">{h}</span>
                     </div>
-                    <span>{el}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
+                  ))}
+                </div>
+              </section>
+            )
+          }
 
-        {/* ================= BENEFITS & PERKS ================= */}
-        {
-          benefits.length > 0 && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 mb-3.5 pb-3 border-b border-slate-100">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD]">
-                  <Gift className="w-4 h-4 stroke-[2]" />
+          {/* ================= PREFERRED QUALIFICATIONS & REQUIRED SKILLS ================= */}
+          {
+            (preferred.length > 0 || skills.length > 0) && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2.5 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 stroke-[2]" />
+                  </div>
+                  <h3 className="font-bold text-base sm:text-lg text-slate-900">Preferred Qualifications &amp; Required Skills</h3>
                 </div>
-                <div>
-                  <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Benefits & Perks</h3>
-                  <p className="text-[11px] text-slate-500">Perks offered along with this opportunity</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {benefits.map((b, idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 hover:border-blue-200 hover:bg-[#F0F5FF]/40 transition-all">
-                    <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-150 text-[#0046BD] flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                <div className="space-y-1.5 min-w-0">
+                  {(preferred.length > 0 ? preferred : skills).map((pref, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5 py-0.5 text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0">
+                      <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 text-[#0046BD] flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </div>
+                      <span className="min-w-0 flex-1 wrap-anywhere">{pref}</span>
                     </div>
-                    <span className="font-semibold text-xs sm:text-sm text-slate-800">{formatPerkLabel(b)}</span>
+                  ))}
+                </div>
+              </section>
+            )
+          }
+
+          {/* ================= BENEFITS & PERKS ================= */}
+          {
+            benefits.length > 0 && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2.5 mb-3">
+                  <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0046BD] shrink-0">
+                    <Gift className="w-3.5 h-3.5 stroke-[2]" />
                   </div>
-                ))}
-              </div>
-            </div>
-          )
-        }
+                  <div>
+                    <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">Perks and Benefits</h3>
+                    <p className="text-[11px] text-slate-500">Perks offered along with this opportunity</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                  {benefits.map((b, idx) => (
+                    <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/75 hover:border-blue-200 hover:bg-[#F0F5FF]/40 transition-all min-w-0">
+                      <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-150 text-[#0046BD] flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </div>
+                      <span className="font-semibold text-xs sm:text-sm text-slate-800 min-w-0 flex-1 wrap-anywhere">{formatPerkLabel(b)}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
+          }
 
-        {/* ================= ADDITIONAL COMPENSATION ================= */}
-        {
-          item.additionalCompensation && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <h3 className="font-bold text-base text-slate-900 mb-2">Additional Compensation</h3>
-              {/<[a-z][^>]*>/i.test(String(item.additionalCompensation)) ? (
-                <div
-                  className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: item.additionalCompensation }}
-                />
-              ) : (
-                <p className="text-xs sm:text-sm text-slate-700">{item.additionalCompensation}</p>
-              )}
-            </div>
-          )
-        }
+          {/* ================= ADDITIONAL COMPENSATION ================= */}
+          {
+            item.additionalCompensation && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <h3 className="font-bold text-base text-slate-900 mb-2">Additional Compensation</h3>
+                {/<[a-z][^>]*>/i.test(String(item.additionalCompensation)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalCompensation) }}
+                  />
+                ) : (
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere">{item.additionalCompensation}</p>
+                )}
+              </section>
+            )
+          }
 
-        {/* ================= ADDITIONAL EMPLOYEE BENEFITS ================= */}
-        {
-          item.additionalEmployeeBenefits && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <h3 className="font-bold text-base text-slate-900 mb-2">Additional Employee Benefits</h3>
-              {/<[a-z][^>]*>/i.test(String(item.additionalEmployeeBenefits)) ? (
-                <div
-                  className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: item.additionalEmployeeBenefits }}
-                />
-              ) : (
-                <p className="text-xs sm:text-sm text-slate-700">{item.additionalEmployeeBenefits}</p>
-              )}
-            </div>
-          )
-        }
+          {/* ================= ADDITIONAL EMPLOYEE BENEFITS ================= */}
+          {
+            item.additionalEmployeeBenefits && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <h3 className="font-bold text-base text-slate-900 mb-2">Additional Employee Benefits</h3>
+                {/<[a-z][^>]*>/i.test(String(item.additionalEmployeeBenefits)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalEmployeeBenefits) }}
+                  />
+                ) : (
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere">{item.additionalEmployeeBenefits}</p>
+                )}
+              </section>
+            )
+          }
 
-        {/* ================= ADDITIONAL INFORMATION ================= */}
-        {
-          item.additionalInfo && (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
-              <div className="flex items-center gap-2 mb-2">
-                <Info className="w-4 h-4 text-[#0046BD]" />
-                <h3 className="font-bold text-base text-slate-900">Additional Information</h3>
-              </div>
-              {/<[a-z][^>]*>/i.test(String(item.additionalInfo)) ? (
-                <div
-                  className="text-xs sm:text-sm text-slate-700 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: item.additionalInfo }}
-                />
-              ) : (
-                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line">{item.additionalInfo}</p>
-              )}
-            </div>
-          )
-        }
+          {/* ================= ADDITIONAL INFORMATION ================= */}
+          {
+            item.additionalInfo && (
+              <section className="py-6 last:pb-0 min-w-0">
+                <div className="flex items-center gap-2 mb-2">
+                  <Info className="w-4 h-4 text-[#0046BD] shrink-0" />
+                  <h3 className="font-bold text-base text-slate-900">Additional Information</h3>
+                </div>
+                {/<[a-z][^>]*>/i.test(String(item.additionalInfo)) ? (
+                  <div
+                    className="text-xs sm:text-sm text-slate-700 leading-relaxed min-w-0 wrap-anywhere [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.additionalInfo) }}
+                  />
+                ) : (
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line min-w-0 wrap-anywhere">{item.additionalInfo}</p>
+                )}
+              </section>
+            )
+          }
+
+        </div>
+
       </div >
 
       {/* Modals */}
-      <ShareApplyModal
-        item={item}
-        title={positionTitle}
-        company={item?.company || item?.companyId?.companyName || item?.companyName}
-        logo={item?.logo || item?.companyLogo}
-        badge={isManagedRole ? "Managed by HireShala" : (item?.badge || "Posted Directly by Company")}
-        shareUrl={
-          typeof window !== "undefined" && currentId
-            ? `${window.location.origin}${shareBasePath}/${currentId}`
-            : (typeof window !== "undefined" ? window.location.href : "")
-        }
-        isOpen={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
-      />
+      {isShareModalOpen && (
+        <Suspense fallback={null}>
+          <ShareApplyModal
+            item={item}
+            title={positionTitle}
+            company={item?.company || item?.companyId?.companyName || item?.companyName}
+            logo={item?.logo || item?.companyLogo}
+            badge={isManagedRole ? "Managed by HireShala" : (item?.badge || "Posted Directly by Company")}
+            shareUrl={
+              typeof window !== "undefined" && currentId
+                ? `${window.location.origin}${shareBasePath}/${currentId}`
+                : (typeof window !== "undefined" ? window.location.href : "")
+            }
+            isOpen={isShareModalOpen}
+            onClose={() => setIsShareModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      < ConfirmManagedHiringModal
-        isOpen={isConfirmManagedOpen}
-        onClose={() => setIsConfirmManagedOpen(false)}
-        opportunity={item}
-        opportunityType={isJob ? "JOB" : "INTERNSHIP"}
-        onConfirmSuccess={(oppItem) => {
-          navigate(applyPath, {
-            state: {
-              selectedSlug: oppItem?.slug || oppItem?._id || oppItem?.id,
-              jobData: oppItem,
-              internshipData: oppItem,
-            },
-          });
-        }}
-      />
+      {isConfirmManagedOpen && (
+        <Suspense fallback={null}>
+          <ConfirmManagedHiringModal
+            isOpen={isConfirmManagedOpen}
+            onClose={() => setIsConfirmManagedOpen(false)}
+            opportunity={item}
+            opportunityType={isJob ? "JOB" : "INTERNSHIP"}
+            onConfirmSuccess={(oppItem) => {
+              navigate(applyPath, {
+                state: {
+                  selectedSlug: oppItem?.slug || oppItem?._id || oppItem?.id,
+                  jobData: oppItem,
+                  internshipData: oppItem,
+                },
+              });
+            }}
+          />
+        </Suspense>
+      )}
     </div >
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 
 /**
  * JobHeader Component
@@ -16,20 +16,33 @@ const JobHeader = ({
   status = "Active",
   isClosed = false,
   onBack = () => {},
+  onEdit,
+  editLabel = "Edit Job",
   onDelete = () => {},
   deleteLabel = "Delete Job",
+  planLabel = "",
+  isPaidPlan = false,
+  applicationLimitLabel = "",
 }) => {
   const displayTitle = title || "AI Full Stack Developer";
   const displayMode = mode || "Remote";
   const displayCompany = company || "edunova";
   const displayLocation = location || "";
 
-  const normalizedStatus = String(status).toUpperCase();
+  const normalizedStatus = String(status || "").toUpperCase();
   const isDeleted = normalizedStatus === "DELETED";
   const isRecheck = normalizedStatus === "RECHECK" || normalizedStatus.includes("RECHECK");
   const isRejected = normalizedStatus === "REJECTED";
   const isUnderReview = normalizedStatus.includes("REVIEW");
-  const isCurrentlyClosed = isClosed || isDeleted || isRejected || isRecheck || normalizedStatus === "CLOSED";
+  const isDraft = normalizedStatus === "DRAFT";
+  const isCurrentlyClosed =
+    isClosed ||
+    isDeleted ||
+    isRejected ||
+    isRecheck ||
+    normalizedStatus === "CLOSED" ||
+    normalizedStatus === "EXPIRED";
+  const isStatusLoading = !normalizedStatus && !isClosed;
 
   return (
     <div className="w-full">
@@ -44,22 +57,22 @@ const JobHeader = ({
       </button>
 
       {/* Main Header Card */}
-      <div className="w-full bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="w-full bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
         {/* Left Side: Title, Subtitle, Badges */}
-        <div>
-          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight wrap-anywhere">
             {displayTitle}
           </h1>
 
           {/* Subtitle: company · mode · location */}
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500 font-normal mt-1.5">
-            <span>{displayCompany}</span>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500 font-normal mt-1.5 min-w-0">
+            <span className="min-w-0 wrap-anywhere">{displayCompany}</span>
             <span className="text-slate-400">·</span>
-            <span>{displayMode}</span>
+            <span className="min-w-0 wrap-anywhere">{displayMode}</span>
             {displayLocation && (
               <>
                 <span className="text-slate-400">·</span>
-                <span>{displayLocation}</span>
+                <span className="min-w-0 wrap-anywhere">{displayLocation}</span>
               </>
             )}
           </div>
@@ -72,7 +85,7 @@ const JobHeader = ({
               </span>
             ) : isRecheck ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-[#FEF3C7] text-[#92400E] border-amber-200">
-                Recheck
+                RECHECK REQUIRED
               </span>
             ) : isRejected ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">
@@ -81,6 +94,14 @@ const JobHeader = ({
             ) : isUnderReview ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200">
                 Under Review
+              </span>
+            ) : isDraft ? (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-slate-100 text-slate-700 border-slate-200">
+                Draft
+              </span>
+            ) : isStatusLoading ? (
+              <span className="px-3 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-500 border-slate-200 animate-pulse">
+                Loading...
               </span>
             ) : isCurrentlyClosed ? (
               <span className="px-3 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200">
@@ -95,11 +116,40 @@ const JobHeader = ({
                 <span>Active</span>
               </span>
             )}
+
+            {planLabel && (
+              <span
+                className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${
+                  isPaidPlan
+                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                    : "bg-slate-100 text-slate-700 border-slate-200"
+                }`}
+              >
+                {planLabel}
+              </span>
+            )}
+
+            {applicationLimitLabel && (
+              <span className="px-3 py-0.5 rounded-full text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200">
+                Application Limit: {applicationLimitLabel}
+              </span>
+            )}
+
           </div>
         </div>
 
-        {/* Right Side: Delete Action */}
-        <div className="flex items-center self-start sm:self-center shrink-0">
+        {/* Right Side: Edit & Delete Actions */}
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center shrink-0">
+          {typeof onEdit === "function" && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[#155EEF] hover:text-blue-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 shrink-0" />
+              <span>{editLabel}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onDelete}

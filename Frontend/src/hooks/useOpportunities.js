@@ -1,6 +1,13 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { getPublicJobs } from "../services/jobs/publicJobService";
-import { formatStipendOrSalary, isDeadlineExpired, getOpportunityDeadline, isManagedOpportunity } from "../utils/helper/opportunityFormatter";
+import {
+  formatStipendOrSalary,
+  formatWorkMode,
+  isDeadlineExpired,
+  getOpportunityDeadline,
+  isManagedOpportunity,
+  matchesWorkModeFilter,
+} from "../utils/helper/opportunityFormatter";
 import { subscribeLiveSync } from "../utils/opportunityEvents";
 export { isManagedOpportunity };
 
@@ -17,33 +24,10 @@ function isPublishedStatus(j) {
   return true;
 }
 
-const DEFAULT_SKILLS = ["React.js", "JavaScript", "Node.js", "AWS"];
-const DEFAULT_RESPONSIBILITIES = [
-  "Design, develop, and maintain scalable web applications.",
-  "Collaborate with cross-functional teams to define and ship new features.",
-  "Write clean, maintainable code and participate in code reviews.",
-];
-const DEFAULT_REQUIREMENTS = [
-  "Bachelor's degree in Computer Science or related field.",
-  "Familiarity with JavaScript, React and Node.js.",
-];
-const DEFAULT_PREFERRED = [
-  "Internship or project experience building web apps.",
-];
-const DEFAULT_ELIGIBILITY = [
-  "Open to freshers and early-career engineers.",
-];
-const DEFAULT_BENEFITS = [
-  "Health Insurance",
-  "Flexible Work Hours",
-  "Certificate",
-];
 const DEFAULT_GAINS = [];
 
-function formatOpportunityWorkMode(workMode) {
-  if (workMode === "REMOTE") return "Remote";
-  if (workMode === "HYBRID") return "Hybrid";
-  return "On-site";
+function formatOpportunityWorkMode(workMode, workModes) {
+  return formatWorkMode(workMode, workModes) || "On-site";
 }
 
 function formatOpportunitySalary(j, isInternship) {
@@ -122,7 +106,7 @@ function formatLocationString(location) {
 function resolveBenefits(perks, employeeBenefits) {
   if (Array.isArray(perks) && perks.length > 0) return perks;
   if (Array.isArray(employeeBenefits) && employeeBenefits.length > 0) return employeeBenefits;
-  return DEFAULT_BENEFITS;
+  return [];
 }
 
 function resolveDisplayType(isInternship, employmentType) {
@@ -190,22 +174,18 @@ function resolveCompanyDetails(j) {
 }
 
 function resolveLists(j) {
-  const skls = resolveArrayField(j.skills, DEFAULT_SKILLS);
-  const resp = resolveListField(j.rolesAndResponsibilities || j.roleResponsibilities, DEFAULT_RESPONSIBILITIES);
-  const reqs = resolveListField(j.requirements, DEFAULT_REQUIREMENTS);
-  const pref = resolveListField(j.preferredQualification || j.preferredQualifications, DEFAULT_PREFERRED);
-  const elig = resolveListField(j.eligibility, DEFAULT_ELIGIBILITY);
+  const skls = resolveArrayField(j.skills, []);
+  const resp = resolveListField(j.rolesAndResponsibilities || j.roleResponsibilities, []);
+  const reqs = resolveListField(j.requirements, []);
+  const pref = resolveListField(j.preferredQualification || j.preferredQualifications, []);
+  const elig = resolveListField(j.eligibility, []);
   const bnft = resolveBenefits(j.perks, j.employeeBenefits);
   const gns = resolveArrayField(j.gains, DEFAULT_GAINS);
   return { skls, resp, reqs, pref, elig, bnft, gns };
 }
 
-function resolveAboutRole(j, isInternship) {
-  if (j.aboutRole) return j.aboutRole;
-  if (j.aboutTheRole) return j.aboutTheRole;
-  return isInternship
-    ? "Join our team for an exciting internship experience."
-    : "Join our team to build scalable, high-quality software products.";
+function resolveAboutRole(j) {
+  return j.aboutRole || j.aboutTheRole || "";
 }
 
 function resolveDatesAndTerms(j, isInternship) {
@@ -230,12 +210,12 @@ function resolveDatesAndTerms(j, isInternship) {
 
 function formatRawOpportunity(j, fetchFn, opportunityType) {
   const isInternship = checkIsInternship(j, fetchFn, opportunityType);
-  const wm = formatOpportunityWorkMode(j.workMode);
+  const wm = formatOpportunityWorkMode(j.workMode, j.workModes);
   const sal = formatOpportunitySalary(j, isInternship);
   const loc = formatLocationString(j.location);
   const { company, isManaged, badge } = resolveCompanyDetails(j);
   const { skls, resp, reqs, pref, elig, bnft, gns } = resolveLists(j);
-  const roleAbout = resolveAboutRole(j, isInternship);
+  const roleAbout = resolveAboutRole(j);
   const displayType = resolveDisplayType(isInternship, j.employmentType);
   const { postedDate, postDate, deadline, duration, experience } = resolveDatesAndTerms(j, isInternship);
 
@@ -296,21 +276,12 @@ function formatRawOpportunity(j, fetchFn, opportunityType) {
 
 
 
-function isWorkModeOnsite(itemMode) {
-  return itemMode === "onsite" || itemMode === "work from office" || itemMode === "on-site";
-}
-
 function matchesWorkMode(item, workMode) {
   if (workMode === "All") return true;
   if (workMode === "Premium Opportunities" || workMode === "MANAGED") {
     return isManagedOpportunity(item);
   }
-  const itemMode = (item.workMode || "").toLowerCase();
-  const filterMode = workMode.toLowerCase();
-  if (filterMode === "onsite") {
-    return isWorkModeOnsite(itemMode);
-  }
-  return itemMode === filterMode;
+  return matchesWorkModeFilter(item.workMode, workMode, item.rawJob?.workModes);
 }
 
 function isNormalizedOnsite(mode) {

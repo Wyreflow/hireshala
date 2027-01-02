@@ -3,11 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 
-import LeftPanel from "../CandidateLogin/components/LeftPanel";
+import { CandidateAuthLayout } from "../components/AuthSplitLayout";
+import CandidateOtpVerificationPanel from "../components/CandidateOtpVerificationPanel";
 import AuthInput from "../CandidateLogin/components/AuthInput";
 import GoogleButton from "../CandidateLogin/components/GoogleButton";
 import AuthDivider from "../CandidateLogin/components/AuthDivider";
-import BackButton from "../CandidateLogin/components/BackButton";
 import PrimaryButton from "../CandidateLogin/components/PrimaryButton";
 import {
   validateEmail,
@@ -16,7 +16,7 @@ import {
   validateName,
   setAuthMeta,
 } from "../utils/authValidators";
-import { sendOtpHandler } from "../../../services/constants/constantServices";
+import { candidateSignup } from "../../../services/candidate/candidate-auth/candidate-authentication";
 import { tokenStorage } from "../../../utils/helper/tokenStorage";
 
 const NAME_MAX = 50;
@@ -41,6 +41,7 @@ export default function CandidateSignup() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
 
   const [errors, setErrors] = useState({
     firstName: "",
@@ -109,11 +110,17 @@ export default function CandidateSignup() {
     const trimmedLastName = lastName.trim();
 
     try {
-      // Step 1: Send OTP before signup
-      const otpResult = await sendOtpHandler(normalizedEmail, "REGISTER");
+      // Step 1: Create unverified account on the server (server hashes password and sends OTP)
+      const signupResult = await candidateSignup({
+        firstName: trimmedFirstName,
+        lastName: trimmedLastName,
+        email: normalizedEmail,
+        password,
+        confirmPassword,
+      });
 
-      if (!otpResult.success) {
-        const errorMessage = otpResult.message || "Failed to send verification code";
+      if (!signupResult.success) {
+        const errorMessage = signupResult.message || "Failed to create account";
         
         // Show email-specific error if it's about duplicate/existing email
         if (errorMessage.toLowerCase().includes("already") || 
@@ -126,20 +133,11 @@ export default function CandidateSignup() {
         return;
       }
 
-      // Store signup info for UI purposes
+      // Store only non-secret signup info for UI purposes (never store passwords in web storage)
       tokenStorage.setCandidateSignupInfo(trimmedFirstName, trimmedLastName, normalizedEmail);
 
-      // Store complete signup payload for verification page
-      sessionStorage.setItem('pendingCandidateSignup', JSON.stringify({
-        firstName: trimmedFirstName,
-        lastName: trimmedLastName,
-        email: normalizedEmail,
-        password,
-        confirmPassword,
-      }));
-      
       toast.success("Verification code sent! Please check your email.");
-      await navigate("/student-signup/verify", { state: { email: normalizedEmail, fromSignup: true } });
+      setVerificationEmail(normalizedEmail);
       
     } catch (error) {
       console.error("❌ [CANDIDATE SIGNUP] Error:", error);
@@ -161,27 +159,27 @@ export default function CandidateSignup() {
   };
 
   return (
-    <div className="flex min-h-dvh min-h-screen lg:h-screen lg:max-h-screen w-full flex-col bg-white lg:flex-row overflow-x-hidden lg:overflow-hidden">
-      <LeftPanel widthClassName="w-full lg:w-1/2 min-h-[550px] sm:min-h-[650px] lg:min-h-screen" />
-
-      <main className="relative z-10 flex w-full justify-center bg-white px-5 py-9 lg:w-1/2 lg:px-12 lg:py-10 lg:h-screen lg:overflow-y-auto rounded-t-[24px] lg:rounded-none -mt-[40px] lg:mt-0 border-t-[3px] border-t-[#0070FF] lg:border-t-0 shadow-[0_-8px_20px_rgba(0,0,0,0.1)] lg:shadow-none">
-        <BackButton
-          onClick={() => navigate(-1)}
-          className="left-5 top-5 lg:left-12 lg:top-9"
+    <CandidateAuthLayout
+      onBack={() => (verificationEmail ? setVerificationEmail("") : navigate(-1))}
+    >
+      {verificationEmail ? (
+        <CandidateOtpVerificationPanel
+          email={verificationEmail}
+          onBack={() => setVerificationEmail("")}
         />
-
-        <div className="w-full max-w-lg xl:max-w-[520px] mt-8 lg:mt-12 xl:mt-20">
-          <h2 className="mb-2 text-2xl font-semibold text-slate-900 lg:text-3xl xl:text-4xl lg:mb-3">
+      ) : (
+        <>
+          <h2 className="mb-1 text-[25px] font-semibold leading-tight text-[#101828] sm:text-[28px]">
             Create Candidate Account
           </h2>
-          <p className="mb-5 text-sm leading-relaxed text-slate-500 lg:text-base lg:mb-7">
+          <p className="mb-4 text-[14px] leading-5 text-[#667085] sm:text-[15px]">
             Start Exploring Opportunities - It&apos;s Free
-            <br />
+            <br className="hidden sm:block" />
             Join the community and start your professional journey today.
           </p>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4 lg:gap-5">
-            <div className="grid grid-cols-1 gap-4 lg:gap-5 lg:grid-cols-2">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <AuthInput
                 id="firstName"
                 label="FIRST NAME"
@@ -194,7 +192,8 @@ export default function CandidateSignup() {
                 onBlur={() => handleBlur("firstName")}
                 error={errors.firstName}
                 placeholder="Enter First Name"
-                roundedClassName="rounded-xl"
+                roundedClassName="rounded-[12px]"
+                containerClassName="h-[50px] sm:h-[52px]"
                 maxLength={NAME_MAX}
               />
               <AuthInput
@@ -209,7 +208,8 @@ export default function CandidateSignup() {
                 onBlur={() => handleBlur("lastName")}
                 error={errors.lastName}
                 placeholder="Enter Last Name"
-                roundedClassName="rounded-xl"
+                roundedClassName="rounded-[12px]"
+                containerClassName="h-[50px] sm:h-[52px]"
                 maxLength={NAME_MAX}
               />
             </div>
@@ -228,11 +228,12 @@ export default function CandidateSignup() {
               onBlur={() => handleBlur("email")}
               error={errors.email}
               placeholder="Enter Your Email"
-              roundedClassName="rounded-xl"
+              roundedClassName="rounded-[12px]"
+              containerClassName="h-[50px] sm:h-[52px]"
               maxLength={EMAIL_MAX}
             />
 
-            <div className="grid grid-cols-1 gap-4 lg:gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <AuthInput
                 id="password"
                 label="PASSWORD"
@@ -247,7 +248,8 @@ export default function CandidateSignup() {
                 onBlur={() => handleBlur("password")}
                 error={errors.password}
                 placeholder="Enter Your Password"
-                roundedClassName="rounded-xl"
+                roundedClassName="rounded-[12px]"
+                containerClassName="h-[50px] sm:h-[52px]"
                 maxLength={PASSWORD_MAX}
                 rightElement={
                   <button
@@ -276,7 +278,8 @@ export default function CandidateSignup() {
                 onBlur={() => handleBlur("confirmPassword")}
                 error={errors.confirmPassword}
                 placeholder="Confirm Your Password"
-                roundedClassName="rounded-xl"
+                roundedClassName="rounded-[12px]"
+                containerClassName="h-[50px] sm:h-[52px]"
                 maxLength={PASSWORD_MAX}
                 rightElement={
                   <button
@@ -292,7 +295,9 @@ export default function CandidateSignup() {
             </div>
 
             <PrimaryButton
-              className="mt-3 lg:mt-4"
+              heightClassName="h-[50px] sm:h-[54px]"
+              shadowClassName="shadow-[0_4px_12px_rgba(0,74,198,0.16)]"
+              className="mt-1 rounded-[10px] text-[15px]"
               gradientClassName="bg-[linear-gradient(180deg,#003996_0%,#005DF6_100%)]"
               disabled={isSubmitting}
               loading={isSubmitting}
@@ -301,11 +306,14 @@ export default function CandidateSignup() {
             </PrimaryButton>
           </form>
 
-          <AuthDivider text="OR " className="my-7" />
+          <AuthDivider text="OR" className="my-2 sm:my-3" />
 
-          <GoogleButton />
+          <GoogleButton
+            buttonClassName="h-[50px] sm:h-[54px]"
+            shadowClassName="shadow-none hover:shadow-sm"
+          />
 
-          <p className="mt-5 pb-2 text-center text-sm lg:text-base text-slate-500">
+          <p className="mt-3 text-center text-[13px] text-[#667085] sm:text-[14px]">
             Already have an account?
             <Link
               to="/candidate-login"
@@ -314,8 +322,8 @@ export default function CandidateSignup() {
               Log In
             </Link>
           </p>
-        </div>
-      </main>
-    </div>
+        </>
+      )}
+    </CandidateAuthLayout>
   );
 }

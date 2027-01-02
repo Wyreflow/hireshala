@@ -45,26 +45,20 @@ describe("AccountSecurityCard and formatLastLogin", () => {
         expect(formatLastLogin("invalid-date", null, now)).toBe("Not recorded");
     });
 
-    it("renders actual last login from user data and never uses hardcoded sample values", () => {
-        const now = new Date();
-        const actualIso = now.toISOString();
-        localStorage.setItem(
-            "user",
-            JSON.stringify({
-                lastLogin: actualIso,
-                lastLoginIp: "203.0.113.44",
-            })
-        );
-
-        render(<AccountSecurityCard />);
-
-        expect(screen.getByText(/Today, .* from 203\.0\.113\.44/)).toBeInTheDocument();
+    it("renders Email Verification status from profile prop and never uses hardcoded sample values", () => {
+        const { rerender } = render(<AccountSecurityCard profile={{ isEmailVerified: true }} />);
+        expect(screen.getByText("Verified")).toBeInTheDocument();
         expect(screen.queryByText(/192\.168\.1\.1/)).not.toBeInTheDocument();
         expect(screen.queryByText(/08:45 AM/)).not.toBeInTheDocument();
+
+        rerender(<AccountSecurityCard profile={{ isEmailVerified: false }} />);
+        expect(screen.getByText("Not verified")).toBeInTheDocument();
+
+        rerender(<AccountSecurityCard profile={{}} />);
+        expect(screen.getByText("Not available")).toBeInTheDocument();
     });
 
-    it("syncs fresh /auth/me lastLogin and personal info inside MyProfile", async () => {
-        const freshLastLogin = new Date().toISOString();
+    it("syncs fresh /auth/me email verification and personal info inside MyProfile", async () => {
         localStorage.setItem(
             "user",
             JSON.stringify({
@@ -79,8 +73,7 @@ describe("AccountSecurityCard and formatLastLogin", () => {
                     fullName: "Sub Admin Fresh",
                     email: "sub@hireshala.com",
                     role: "subadmin",
-                    lastLogin: freshLastLogin,
-                    lastLoginIp: "198.51.100.7",
+                    isEmailVerified: true,
                 },
             },
         });
@@ -90,6 +83,6 @@ describe("AccountSecurityCard and formatLastLogin", () => {
         await waitFor(() => {
             expect(screen.getByText("Sub Admin Fresh")).toBeInTheDocument();
         });
-        expect(screen.getByText(/Today, .* from 198\.51\.100\.7/)).toBeInTheDocument();
+        expect(screen.getByText("Verified")).toBeInTheDocument();
     });
 });

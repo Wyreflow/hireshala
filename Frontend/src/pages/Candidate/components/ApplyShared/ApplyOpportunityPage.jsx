@@ -1,16 +1,19 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, lazy, Suspense } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import ResumeUpload from "./ResumeUpload";
 import { sanitizeAndValidateUrl } from "../../../../utils/helper/resumeUrlValidator";
 import ConfirmationCheckboxes from "./ConfirmationCheckboxes";
 import ActionButtons from "./ActionButtons";
 import ApplicationSuccessModal from "./ApplicationSuccessModal";
+import PremiumOpportunityApplyBanner from "./PremiumOpportunityApplyBanner";
 import { createApplication } from "../../../../services/candidate/applicationServices";
 import { getCandidateProfile } from "../../../../services/candidate/candidateServices";
 import { rememberSubmittedApplicationSnapshot } from "../../Applications/utils/applicationStatus";
 
-import ConfirmManagedHiringModal from "../../../../components/Common_ui/Modal/ConfirmManagedHiringModal";
+const ConfirmManagedHiringModal = lazy(() =>
+  import("../../../../components/Common_ui/Modal/ConfirmManagedHiringModal"),
+);
 
 const isMongoId = (id) => Boolean(id && /^[0-9a-fA-F]{24}$/.test(String(id)));
 
@@ -57,6 +60,7 @@ const ApplyOpportunityPage = ({
   continuePath,
   continueButtonText,
 }) => {
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [resume, setResume] = useState(null);
@@ -170,7 +174,11 @@ const isManagedHiring =
   const handleSubmit = async () => {
     if (!canSubmit) return;
     if (profileProgress !== null && profileProgress < 100) {
-      setErrorMessage(`Your profile completion is ${profileProgress}%. You must have at least 80% profile completion to apply for opportunities.`);
+      setErrorMessage(
+        isManagedHiring
+          ? `Your profile completion is ${profileProgress}%. You must have 100% profile completion to apply for Premium Opportunities.`
+          : `Your profile completion is ${profileProgress}%. You must have at least 80% profile completion to apply for opportunities.`
+      );
       return;
     }
 
@@ -183,12 +191,16 @@ const isManagedHiring =
   };
 
   const isJob = String(type || "").toLowerCase() === "job";
-  const defaultReturnPath =
-    isManaged || isManagedHiring
-      ? "/student/premium-opportunities"
-      : isJob
-        ? "/student/opportunities/job"
-        : "/student/opportunities/internship";
+  const isManagedTarget =
+    isManaged ||
+    isManagedHiring ||
+    location.pathname.includes("premium-opportunities");
+  const showPremiumOpportunityBanner = location.pathname.includes("/premium-opportunities/");
+  const defaultReturnPath = isManagedTarget
+    ? "/student/premium-opportunities"
+    : isJob
+      ? "/student/opportunities/job"
+      : "/student/opportunities/internship";
 
   const handleCancel = () => {
     setResume(null);
@@ -254,6 +266,8 @@ const isManagedHiring =
 
         {infoCard}
 
+        {showPremiumOpportunityBanner && <PremiumOpportunityApplyBanner />}
+
         <h2 className="mt-5 sm:mt-7 mb-3 sm:mb-4 text-[15px] sm:text-[17px] font-bold text-[#0D1B3E]">
           Quick Apply with Resume
         </h2>
@@ -280,18 +294,23 @@ const isManagedHiring =
         onClose={() => setIsSubmitted(false)}
         data={data}
         type={type}
+        isManaged={isManagedTarget}
         continuePath={continuePath}
         continueButtonText={continueButtonText}
         formattedDate={formattedDate}
       />
 
-      <ConfirmManagedHiringModal
-        isOpen={isConfirmManagedOpen}
-        onClose={() => setIsConfirmManagedOpen(false)}
-        opportunity={data || infoCard}
-        opportunityType={String(type || "").toLowerCase() === "job" ? "JOB" : "INTERNSHIP"}
-        onConfirmSuccess={executeApplicationSubmission}
-      />
+      {isConfirmManagedOpen && (
+        <Suspense fallback={null}>
+          <ConfirmManagedHiringModal
+            isOpen={isConfirmManagedOpen}
+            onClose={() => setIsConfirmManagedOpen(false)}
+            opportunity={data || infoCard}
+            opportunityType={String(type || "").toLowerCase() === "job" ? "JOB" : "INTERNSHIP"}
+            onConfirmSuccess={executeApplicationSubmission}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

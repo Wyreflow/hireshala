@@ -1,7 +1,13 @@
-const HTML_TAG_RE = /<[a-z][\s\S]*>/i;
+import { sanitizeHtml } from '../../utils/helper/sanitizeHtml';
+import {
+  HTML_TAG_RE,
+  hasDistinctResponsibilitiesContent,
+  resolvePreferredOrSkills,
+  splitPlainList,
+} from './richTextUtils';
 
 const RICH_HTML_CLASSES =
-  'text-xs text-slate-600 leading-relaxed font-normal ' +
+  'text-xs text-slate-600 leading-relaxed font-normal min-w-0 max-w-full wrap-anywhere ' +
   '[&_p]:mb-1.5 [&_p:last-child]:mb-0 ' +
   '[&_h1]:text-sm [&_h1]:font-bold [&_h1]:text-slate-900 [&_h1]:mt-2.5 [&_h1]:mb-1 ' +
   '[&_h2]:text-sm [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-2.5 [&_h2]:mb-1 ' +
@@ -21,66 +27,57 @@ function toStableKeyedItems(items) {
   });
 }
 
-function splitPlainList(str) {
-  return str
-    .split(/\\n|\n/)
-    .map((item) => item.replace(/^[•\-*]\s*/, '').trim())
-    .filter(Boolean);
-}
-
-/**
- * Preserves HTML responsibility strings intact (as a single-element array so the
- * return type is always an Array) while normalizing plain-text strings/arrays
- * into clean bullet items.
- */
-export function normalizeResponsibilities(responsibilities, fallbackItems = []) {
-  if (typeof responsibilities === 'string' && HTML_TAG_RE.test(responsibilities)) {
-    return [responsibilities];
-  }
-
-  if (typeof responsibilities === 'string') {
-    return splitPlainList(responsibilities);
-  }
-
-  const rawItems = Array.isArray(responsibilities) ? responsibilities : fallbackItems;
-  return rawItems
-    .flatMap((item) => (typeof item === 'string' ? splitPlainList(item) : [item]))
-    .filter(Boolean);
-}
-
 /**
  * Shared detail sections rendered by Admin ViewJobModal and ViewInternshipModal.
  */
 export function OpportunityDetailSections({ details, ...rest }) {
-  const { about, responsibilities, whoCanApply, skills, perks, additionalInfo } = details || rest;
+  const {
+    aboutTitle = 'About the Role',
+    about,
+    responsibilities,
+    skills,
+    preferredQualifications,
+    perks,
+    additionalInfo,
+  } = details || rest;
+  const hasDistinctResponsibilities = hasDistinctResponsibilitiesContent(
+    responsibilities,
+    about,
+  );
+  const isEmptyOrNotSpecified = (val) => {
+    if (!val) return true;
+    if (Array.isArray(val)) return val.length === 0;
+    const s = String(val).trim().toLowerCase();
+    return !s || s === 'not specified';
+  };
   const sections = [
-    { title: 'About the role', content: about, wrapperClass: 'space-y-1 pt-1' },
     {
-      title: 'Roles and responsibilities',
-      content: responsibilities,
-      asList: true,
-      wrapperClass: 'space-y-1.5',
+      title: aboutTitle,
+      content: about,
+      extraResponsibilities: hasDistinctResponsibilities ? responsibilities : null,
+      wrapperClass: 'space-y-1 pt-1',
     },
-    { title: 'Who can apply', content: whoCanApply, wrapperClass: 'space-y-1' },
     {
-      title: 'Requirements and skills',
-      content: skills,
-      plainOnly: true,
+      title: 'Preferred Qualifications & Required Skills',
+      content: resolvePreferredOrSkills(preferredQualifications, skills),
       wrapperClass: 'space-y-1',
     },
-    { title: 'Perks and benefits', content: perks, wrapperClass: 'space-y-1' },
-    { title: 'Additional information', content: additionalInfo, wrapperClass: 'space-y-1' },
+    ...(!isEmptyOrNotSpecified(perks)
+      ? [{ title: 'Perks and Benefits', content: perks, wrapperClass: 'space-y-1' }]
+      : []),
+    ...(!isEmptyOrNotSpecified(additionalInfo)
+      ? [{ title: 'Additional Information', content: additionalInfo, wrapperClass: 'space-y-1' }]
+      : []),
   ];
 
   return (
     <>
-      {sections.map(({ title, content, asList, plainOnly, wrapperClass }) => (
-        <div key={title} className={wrapperClass}>
+      {sections.map(({ title, content, extraResponsibilities, wrapperClass }) => (
+        <div key={title} className={`${wrapperClass} min-w-0`}>
           <h4 className="text-sm font-bold text-slate-900 tracking-tight">{title}</h4>
-          {plainOnly ? (
-            <p className="text-xs text-slate-600 leading-relaxed font-normal">{content}</p>
-          ) : (
-            <RichTextContent content={content} asList={asList} />
+          <RichTextContent content={content} />
+          {extraResponsibilities && (
+            <RichTextContent content={extraResponsibilities} asList />
           )}
         </div>
       ))}
@@ -103,7 +100,7 @@ export default function RichTextContent({ content, asList = false, className = '
     return (
       <div
         className={`${RICH_HTML_CLASSES} ${className}`.trim()}
-        dangerouslySetInnerHTML={{ __html: rawText }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(rawText) }}
       />
     );
   }
@@ -112,11 +109,11 @@ export default function RichTextContent({ content, asList = false, className = '
     const items = Array.isArray(content) ? content : splitPlainList(rawText);
     const keyedItems = toStableKeyedItems(items);
     return (
-      <div className={`space-y-1 font-normal text-xs text-slate-600 ${className}`.trim()}>
+      <div className={`space-y-1 font-normal text-xs text-slate-600 min-w-0 ${className}`.trim()}>
         {keyedItems.map(({ key, value }) => (
-          <div key={key} className="flex items-start gap-2">
-            <span className="text-slate-400 leading-tight">•</span>
-            <span>{value}</span>
+          <div key={key} className="flex items-start gap-2 min-w-0">
+            <span className="text-slate-400 leading-tight shrink-0">•</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{value}</span>
           </div>
         ))}
       </div>
@@ -125,7 +122,7 @@ export default function RichTextContent({ content, asList = false, className = '
 
   const plainText = Array.isArray(content) ? content.join('\n') : rawText;
   return (
-    <p className={`text-xs text-slate-600 leading-relaxed font-normal whitespace-pre-line ${className}`.trim()}>
+    <p className={`text-xs text-slate-600 leading-relaxed font-normal whitespace-pre-line min-w-0 wrap-anywhere ${className}`.trim()}>
       {plainText}
     </p>
   );

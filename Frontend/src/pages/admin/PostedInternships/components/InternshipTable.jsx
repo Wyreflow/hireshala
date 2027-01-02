@@ -2,12 +2,12 @@ import { useState, useMemo } from 'react';
 import { RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ViewInternshipModal from './ViewInternshipModal';
+import { useRouteModalId } from '../../../../components/admin/common/useRouteModalId';
 import ApplicationsModal from './ApplicationsModal';
 import {
   CommonPagination,
   DateRangePickerPopover,
-  ViewButton,
-  ApplicationsCountButton,
+  OpportunityMetricsCells,
   AdminSelect,
   AdminSearchBar,
   ExportButton,
@@ -19,8 +19,11 @@ import {
   exportOpportunityCsv,
   buildOpportunityCsvHeaders,
   buildOpportunityTableColumns,
+  filterOpportunityTableColumns,
   resolveRecruiterDisplay,
+  formatLocation
 } from '../../../../utils/helper/adminMapperUtils';
+import { matchesWorkModeFilter } from '../../../../utils/helper/opportunityFormatter';
 import EmptyTableRow from '../../../../components/admin/common/EmptyTableRow';
 import OpportunityTableHead from '../../../../components/admin/common/OpportunityTableHead';
 import { OpportunityPostTypeBadge } from '../../../../components/admin/common/OpportunityStatusPill';
@@ -73,7 +76,9 @@ export default function InternshipTable({
   isLoading = false,
   statusTabs = DECIDED_STATUS_TABS,
   allowRecheck = true,
+  showApplications = true,
 }) {
+  const visibleColumns = filterOpportunityTableColumns(INTERNSHIP_TABLE_COLUMNS, showApplications);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState('All');
   const [workModeFilter, setWorkModeFilter] = useState('All work modes');
@@ -89,6 +94,7 @@ export default function InternshipTable({
 
   // Modals state
   const [selectedInternship, setSelectedInternship] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId();
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [applicationsInternship, setApplicationsInternship] = useState(null);
   const [isApplicationsModalOpen, setIsApplicationsModalOpen] = useState(false);
@@ -123,9 +129,13 @@ export default function InternshipTable({
   // Unique locations for dropdown
   const locations = useMemo(() => {
     const set = new Set();
-    internships.forEach((i) => {
-      if (i.location) set.add(i.location);
+
+    internships.forEach((item) => {
+      if (item.location) {
+        set.add(formatLocation(item.location));
+      }
     });
+
     return Array.from(set);
   }, [internships]);
 
@@ -164,7 +174,7 @@ export default function InternshipTable({
       // 3. Work Mode Filter
       if (
         workModeFilter !== 'All work modes' &&
-        item.mode?.toLowerCase() !== workModeFilter.toLowerCase()
+        !matchesWorkModeFilter(item.mode, workModeFilter)
       ) {
         return false;
       }
@@ -180,7 +190,7 @@ export default function InternshipTable({
       // 5. Location Filter
       if (
         locationFilter !== 'All locations' &&
-        item.location !== locationFilter
+        formatLocation(item.location) !== locationFilter
       ) {
         return false;
       }
@@ -273,7 +283,7 @@ export default function InternshipTable({
           item.stipend || '',
           formatOpenings(item),
           item.mode || '',
-          item.location || '',
+          item.location ? formatLocation(item.location) : '',
           item.postType || '',
           item.postedDate || '',
           item.status || '',
@@ -289,6 +299,7 @@ export default function InternshipTable({
   const handleOpenViewModal = (item) => {
     setSelectedInternship(item);
     setIsViewModalOpen(true);
+    openRouteId(item?.id || item?.internshipId);
   };
 
   const handleOpenApplicationsModal = (item) => {
@@ -519,11 +530,11 @@ export default function InternshipTable({
       {/* 4. Table Area with Crisp Clean Alignment and Light Typography */}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1790px] text-left border-collapse text-[11px]">
-          <OpportunityTableHead columns={INTERNSHIP_TABLE_COLUMNS} />
+          <OpportunityTableHead columns={visibleColumns} />
           <tbody className="divide-y divide-slate-100 bg-white text-[11px] font-normal">
             {paginatedInternships.length === 0 ? (
               <EmptyTableRow
-                colSpan={INTERNSHIP_TABLE_COLUMNS.length + 1}
+                colSpan={visibleColumns.length + 1}
                 isLoading={isLoading}
                 loadingText="Loading internship posts..."
                 emptyText="No internship posts found matching your search and filter criteria."
@@ -595,9 +606,7 @@ export default function InternshipTable({
 
                     {/* 10. LOCATION */}
                     <td className="px-3 py-2.5 text-left text-slate-600 font-normal whitespace-nowrap">
-                      {typeof item.location === 'object'
-                        ? ([item.location?.city, item.location?.state, item.location?.country].filter(Boolean).join(', ') || 'Remote')
-                        : (item.location || 'Remote')}
+                      {formatLocation(item.location)}
                     </td>
 
                     {/* 11. POST TYPE */}
@@ -615,21 +624,8 @@ export default function InternshipTable({
                       {getStatusBadge(item.status)}
                     </td>
 
-                    {/* 14. APPLICATIONS / ACTIVITY */}
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      <ApplicationsCountButton
-                        total={item.application ?? item.activity?.totalApplications ?? 0}
-                        onClick={() => handleOpenApplicationsModal(item)}
-                      />
-                    </td>
-
-                    {/* 15. ACTION */}
-                    <td className="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-                      <ViewButton
-                        onClick={() => handleOpenViewModal(item)}
-                        label="View"
-                      />
-                    </td>
+                    {/* 14. APPLICATIONS / ACTIVITY, TOTAL VIEWS & ACTION */}
+                    <OpportunityMetricsCells show={showApplications} item={item} onOpenApplications={handleOpenApplicationsModal} onView={handleOpenViewModal} />
                   </tr>
                 );
               })
@@ -655,7 +651,10 @@ export default function InternshipTable({
       {/* View Internship Details Modal (Screenshot 2) */}
       <ViewInternshipModal
         isOpen={isViewModalOpen}
-        onClose={() => setIsViewModalOpen(false)}
+        onClose={() => {
+          setIsViewModalOpen(false);
+          closeRouteId();
+        }}
         internship={
           selectedInternship
             ? internships.find((item) => item.id === selectedInternship.id) || selectedInternship

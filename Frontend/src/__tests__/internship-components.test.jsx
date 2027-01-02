@@ -16,19 +16,21 @@ import {
   fireEvent,
   waitFor,
   act,
+  within,
 } from "@testing-library/react";
 
 import { MemoryRouter } from "react-router-dom";
 
 import AssuranceBanner from "../pages/Candidate/Premium/PremiumInternshipProgram/components/AssuranceBanner";
 import EnrollmentBar from "../pages/Candidate/Premium/PremiumInternshipProgram/components/EnrollmentBar";
+import FaqSection from "../pages/Candidate/Premium/PremiumInternshipProgram/components/FaqSection";
 import HeroBanner from "../pages/Candidate/Premium/PremiumInternshipProgram/components/HeroBanner";
 import HowItWorks from "../pages/Candidate/Premium/PremiumInternshipProgram/components/HowItWorks";
 
 const data = {
   name: "Premium Internship",
   price: 10000,
-  selectionTimeline: 45,
+  selectionTimeline: 100,
   isActive: true,
   description: "Industry experience",
 };
@@ -55,6 +57,10 @@ vi.mock("../services/student/internshipProgramPayment.service", () => ({
   verifyInternshipProgramPayment: vi.fn(),
 }));
 
+vi.mock("../services/student/coupon.service", () => ({
+  validateCandidateCoupon: vi.fn(),
+}));
+
 vi.mock("react-hot-toast", () => ({
   default: Object.assign(vi.fn(), {
     success: vi.fn(),
@@ -68,6 +74,7 @@ import {
   createInternshipProgramPaymentOrder,
   verifyInternshipProgramPayment,
 } from "../services/student/internshipProgramPayment.service";
+import { validateCandidateCoupon } from "../services/student/coupon.service";
 
 import toast from "react-hot-toast";
 
@@ -82,6 +89,24 @@ const renderEnrollmentModal = (props) => {
   );
 };
 
+const fillRequiredPaymentFields = (candidateType = "Student") => {
+  fireEvent.change(screen.getByLabelText(/full name/i), {
+    target: { value: "Aarav Kumar" },
+  });
+  fireEvent.change(screen.getByLabelText(/mobile no/i), {
+    target: { value: "9876543210" },
+  });
+  fireEvent.change(screen.getByLabelText(/email id/i), {
+    target: { value: "aarav@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText(/candidate type/i), {
+    target: { value: candidateType },
+  });
+  fireEvent.change(document.getElementById("joiningAvailability"), {
+    target: { value: "Immediately" },
+  });
+};
+
 // --------------------------------------------------
 // Presentational components
 // --------------------------------------------------
@@ -94,7 +119,7 @@ describe("Internship presentational components", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /Your 45-Day Internship Assurance/i,
+        name: /Your 100-Day Internship Assurance/i,
       })
     ).toBeInTheDocument();
 
@@ -102,7 +127,7 @@ describe("Internship presentational components", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /Your 30-Day Internship Assurance/i,
+        name: /Your 100-Day Internship Assurance/i,
       })
     ).toBeInTheDocument();
   });
@@ -117,13 +142,13 @@ describe("Internship presentational components", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText(/Selection Within 45 Days/i)
+      screen.getByText(/Selection Within 100 Days/i)
     ).toBeInTheDocument();
 
     rerender(<HowItWorks />);
 
     expect(
-      screen.getByText(/Selection Within 30 Days/i)
+      screen.getByText(/Selection Within 100 Days/i)
     ).toBeInTheDocument();
   });
 
@@ -205,6 +230,54 @@ describe("Internship presentational components", () => {
     expect(
       screen.getAllByText("View Enrollment Notice").length
     ).toBeGreaterThan(0);
+  });
+
+  it("uses the exact selectionTimeline from programData without clamping values below 100", () => {
+    const customProgram = { ...data, selectionTimeline: 45 };
+
+    render(
+      <MemoryRouter>
+        <HeroBanner onEnroll={vi.fn()} onHowItWorks={vi.fn()} programData={customProgram} />
+        <HowItWorks programData={customProgram} />
+        <AssuranceBanner programData={customProgram} />
+        <FaqSection programData={customProgram} />
+        <EnrollmentModal isOpen={true} onClose={vi.fn()} programData={customProgram} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getAllByText(/45-Day Selection Guarantee/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("45-Day Guarantee")).toBeInTheDocument();
+    expect(screen.getByText(/Selection Within 45 Days/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Your 45-Day Internship Assurance/i })).toBeInTheDocument();
+    expect(screen.getByText(/What is the 45-day guarantee\?/i)).toBeInTheDocument();
+    expect(screen.queryByText(/100-Day/i)).not.toBeInTheDocument();
+  });
+
+  it("renders the four glass-effect hero feature pills instead of the descriptive paragraph", () => {
+    render(
+      <HeroBanner
+        onEnroll={vi.fn()}
+        onHowItWorks={vi.fn()}
+        programData={{ ...data, selectionTimeline: 34, description: "" }}
+      />
+    );
+
+    expect(screen.queryByText("Legacy paragraph description")).not.toBeInTheDocument();
+
+    const highlightsList = screen.getByRole("list", { name: /program key highlights/i });
+    const items = within(highlightsList).getAllByRole("listitem");
+    expect(items).toHaveLength(4);
+    expect(items.map((el) => el.textContent)).toEqual([
+      "34-Day Selection Guarantee",
+      "Direct Internship Opportunities",
+      "Personalized Support",
+      "One-on-One Mentorship",
+    ]);
+
+    items.forEach((item) => {
+      const svg = item.querySelector("svg");
+      expect(svg).toHaveAttribute("aria-hidden", "true");
+    });
   });
 });
 
@@ -382,16 +455,41 @@ describe("EnrollmentModal", () => {
 
       choose("Cloud Engineering");
       fireEvent.change(screen.getByLabelText(/candidate type/i), { target: { value: "Fresher" } });
+      fillRequiredPaymentFields("Fresher");
       fireEvent.click(screen.getByRole("checkbox"));
       fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
 
       await waitFor(() => {
         expect(createInternshipProgramPaymentOrder).toHaveBeenCalledWith({
+          fullName: "Aarav Kumar",
+          mobile: "9876543210",
+          email: "aarav@example.com",
           profile: "Cloud Engineering",
+          joiningAvailability: "Immediately",
           candidateType: "Fresher",
+          agreed: true,
         });
       });
     });
+  });
+
+  it("does not create an order until all required payment details are valid", async () => {
+    renderEnrollmentModal({
+      isOpen: true,
+      onClose: vi.fn(),
+      programData: paymentProgram,
+    });
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to pay/i }));
+
+    expect(screen.getByText("Full name is required.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Enter a valid 10-digit Indian mobile number.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(screen.getByText("Select your candidate type.")).toBeInTheDocument();
+    expect(createInternshipProgramPaymentOrder).not.toHaveBeenCalled();
   });
 
   it("handles SDK load failure", async () => {
@@ -406,6 +504,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -441,6 +540,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -480,6 +580,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -527,6 +628,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -593,6 +695,7 @@ describe("EnrollmentModal", () => {
       programData: paymentProgram,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(
@@ -647,6 +750,7 @@ describe("EnrollmentModal", () => {
       name: /proceed to pay/i,
     });
 
+    fillRequiredPaymentFields();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(payButton);
 
@@ -698,6 +802,52 @@ describe("EnrollmentModal", () => {
     fireEvent.click(termsCheckbox);
     expect(termsCheckbox).toBeChecked();
     expect(payButton).not.toBeDisabled();
+  });
+
+  it("displays itemized Program Fee Summary breakdown when applying a coupon", async () => {
+    validateCandidateCoupon.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          valid: true,
+          code: "AYUSH500",
+          name: "Doomsday Dhamaka",
+          discountAmount: 9000,
+          finalAmount: 1000,
+        },
+      },
+    });
+
+    renderEnrollmentModal({
+      isOpen: true,
+      onClose: vi.fn(),
+      programData: {
+        name: "Premium Internship",
+        price: 20000,
+        actualPrice: 20000,
+        discountedPrice: 10000,
+        discountPercentage: 50,
+        hasActiveDiscount: true,
+        discountExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        couponCelebrationEnabled: false,
+      },
+    });
+
+    expect(screen.getByText("Program Fee Summary")).toBeInTheDocument();
+    expect(screen.getByText("Program Service Charge")).toBeInTheDocument();
+    expect(screen.getByText("50% OFF")).toBeInTheDocument();
+    expect(screen.getByText("Payable Program Fee")).toBeInTheDocument();
+    expect(screen.getByText("Payable Today")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Coupon or voucher code"), {
+      target: { value: "ayush500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(await screen.findByText("Coupon Discount (AYUSH500)")).toBeInTheDocument();
+    expect(screen.getByText("− ₹9,000")).toBeInTheDocument();
+    expect(screen.getAllByText("₹10,000").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("₹1,000").length).toBeGreaterThanOrEqual(2);
   });
 });
 

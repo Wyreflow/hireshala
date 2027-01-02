@@ -1,4 +1,3 @@
-import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import OpportunityCard from "../OpportunityCard";
@@ -23,7 +22,6 @@ describe("OpportunityCard", () => {
   it("shows the listing details", () => {
     render(<OpportunityCard item={baseItem} />);
     expect(screen.getByText("Backend Developer")).toBeDefined();
-    expect(screen.getByText("Engineering")).toBeDefined();
     expect(screen.getByText("Pune, MH")).toBeDefined();
     expect(screen.getByText("Hybrid")).toBeDefined();
     expect(screen.getByText("4 Applications")).toBeDefined();

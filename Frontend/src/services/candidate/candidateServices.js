@@ -24,7 +24,9 @@ async function candidateProfile() {
 
 async function getCandidateNotifications(params = {}) {
   try {
-    const response = await PrivateApi.get("/notifications", { params });
+    const response = await PrivateApi.get("/notifications", {
+      params: { ...params, limit: 5 },
+    });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     return ApiResponseMessage.err(err);
@@ -251,15 +253,6 @@ async function getAllCandidates({ page = 1, limit = 10, search = "" } = {}) {
 async function getCandidateById(candidateId) {
   try {
     const response = await PrivateApi.get(`/candidate/${candidateId}`);
-    return ApiResponseMessage.success(response.data);
-  } catch (err) {
-    return ApiResponseMessage.err(err);
-  }
-}
-
-async function deleteCandidate(candidateId) {
-  try {
-    const response = await PrivateApi.delete(`/candidate/${candidateId}`);
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     return ApiResponseMessage.err(err);

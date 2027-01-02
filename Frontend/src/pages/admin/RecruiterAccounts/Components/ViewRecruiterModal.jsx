@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { X, Check, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import StatusConfirmationModal from './StatusConfirmationModal';
+import { maskAadhaarNumber } from '../../../../utils/helper/governmentIdValidator';
 import { safeExternalUrl } from '../../../../utils/security/safeExternalUrl';
+import { getRecruiterVerificationChecklist } from '../utils/recruiterMapper';
 
 export default function ViewRecruiterModal({
   recruiter,
@@ -75,17 +77,23 @@ export default function ViewRecruiterModal({
   ];
 
   // 2. Identity Verification (Matching Image 2)
+  const govIdType =
+    recruiter.governmentIdType ||
+    recruiter.idProofType ||
+    'Aadhaar Card';
+  const rawIdValue = recruiter.idNumber || '234565433456';
+  const displayIdValue = govIdType.toLowerCase().includes('aadhaar')
+    ? maskAadhaarNumber(rawIdValue)
+    : rawIdValue;
+
   const identityFields = [
     {
       label: 'Government ID Type',
-      value:
-        recruiter.governmentIdType ||
-        recruiter.idProofType ||
-        'Aadhaar Card',
+      value: govIdType,
     },
     {
       label: 'ID Number',
-      value: recruiter.idNumber || '234565433456',
+      value: displayIdValue,
       isMaskable: true,
     },
   ];
@@ -143,12 +151,8 @@ export default function ViewRecruiterModal({
   // 4. Business & Registration Details (Matching Image 4)
   const businessDetailsFields = [
     {
-      label: 'Registration Number',
-      value: recruiter.registrationNumber || '234565434567890',
-    },
-    {
-      label: 'CIN Number',
-      value: recruiter.cinNumber || '234567876543234567',
+      label: 'CIN/REGISTRATION NUMBER',
+      value: recruiter.registrationNumber || recruiter.cinNumber || '—',
     },
     {
       label: 'Year Founded',
@@ -253,6 +257,7 @@ export default function ViewRecruiterModal({
   const isRejected = normStatus.includes('rejected');
   const isBlacklisted = normStatus.includes('blacklist');
   const isBlocked = recruiter.accessStatus === 'Blocked' || recruiter.accessBlocked || isBlacklisted;
+  const { canApprove } = getRecruiterVerificationChecklist(recruiter);
 
   return (
     <>
@@ -459,16 +464,19 @@ export default function ViewRecruiterModal({
               {!isVerified && (
                 <button
                   type="button"
-                  onClick={() =>
+                  disabled={!canApprove}
+                  title={!canApprove ? 'Complete both recruiter and company details before approving' : undefined}
+                  onClick={() => {
+                    if (!canApprove) return;
                     triggerConfirmation(
                       isRejected ? 'reapprove' : 'approve',
                       () => {
                         onUpdateStatus?.(recruiter.id, 'Verified', 'Not blocked');
                       },
                       'Verified'
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 text-white font-semibold px-5 py-2 rounded-full text-xs shadow-sm transition-all cursor-pointer"
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 text-white font-semibold px-5 py-2 rounded-full text-xs shadow-sm transition-all cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200"
                 >
                   <Check size={14} strokeWidth={2.5} />
                   {isRejected ? 'Re-Approve' : 'Approve & Verify'}

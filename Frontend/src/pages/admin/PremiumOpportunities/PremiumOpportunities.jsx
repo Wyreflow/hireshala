@@ -1,14 +1,21 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import { Download } from "lucide-react";
 import { exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
+import { resolveAdminRecruiterId } from "../../../utils/helper/adminMapperUtils";
 import OpportunityTabs from "./components/OpportunityTabs";
 import OpportunityKpiCards from "./components/OpportunityKpiCards";
 import OpportunityFilters from "./components/OpportunityFilters";
 import OpportunityTable from "./components/OpportunityTable";
-import OpportunityDetailModal from "./components/OpportunityDetailModal";
-import { getPremiumOpportunities } from "../../../services/admin/premiumOpportunitiesService";
+import {
+  deletePremiumOpportunity,
+  getPremiumOpportunities,
+  updatePremiumOpportunityStatus,
+} from "../../../services/admin/premiumOpportunitiesService";
+
+const OpportunityDetailModal = lazy(() => import("./components/OpportunityDetailModal"));
 
 const EMPTY_STATS = {
   totalOpportunities: 0,
@@ -57,7 +64,9 @@ export default function PremiumOpportunities() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
+  const { routeId, openRouteId, closeRouteId } = useRouteModalId("premium-opportunities");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   useEffect(() => {
@@ -115,7 +124,7 @@ export default function PremiumOpportunities() {
     };
     void load();
     return () => { isActive = false; };
-  }, [activeTab, debouncedSearch, statusFilter, typeFilter, currentPage, rowsPerPage]);
+  }, [activeTab, debouncedSearch, statusFilter, typeFilter, currentPage, rowsPerPage, refreshKey]);
 
   const handleExportReport = useCallback(() => {
     if (!canCurrentUserExportCsv()) {
@@ -128,7 +137,7 @@ export default function PremiumOpportunities() {
       op.profile,
       op.type,
       op.recruiterName,
-      op.recruiterId,
+      resolveAdminRecruiterId(op, { managed: true, fallback: "" }),
       op.mobile,
       op.email,
       op.postedDate,
@@ -148,11 +157,69 @@ export default function PremiumOpportunities() {
   const handleSelectOpportunity = useCallback((opportunity) => {
     setSelectedOpportunity(opportunity);
     setIsModalOpen(true);
-  }, []);
+    openRouteId(opportunity?.id || opportunity?.jobId);
+  }, [openRouteId]);
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
     setSelectedOpportunity(null);
+    closeRouteId();
+  }, [closeRouteId]);
+
+  const handleDeletePost = useCallback(
+    async (opportunity, reason) => {
+      if (!opportunity?.id) return false;
+      const res = await deletePremiumOpportunity(opportunity.type, opportunity.id, reason);
+      if (!res?.success) {
+        toast.error(res?.message || "Failed to delete post");
+        return false;
+      }
+      setOpportunities((prev) => prev.filter((item) => item.id !== opportunity.id));
+      setRefreshKey((k) => k + 1);
+      toast.success(`${opportunity.type || "Opportunity"} post deleted successfully`);
+      return true;
+    },
+    []
+  );
+
+  const handleStatusChange = useCallback(async (opportunity, nextStatus) => {
+    if (!opportunity?.id || !nextStatus) return false;
+    const res = await updatePremiumOpportunityStatus(
+      opportunity.type,
+      opportunity.id,
+      nextStatus
+    );
+    if (!res?.success) {
+      toast.error(res?.message || "Failed to update opportunity status");
+      return false;
+    }
+
+    const updatedStatus = res.data?.data?.status || nextStatus;
+    setOpportunities((prev) =>
+      prev.map((item) =>
+        item.id === opportunity.id ? { ...item, status: updatedStatus } : item
+      )
+    );
+    setSelectedOpportunity((prev) =>
+      prev && prev.id === opportunity.id ? { ...prev, status: updatedStatus } : prev
+    );
+    setRefreshKey((k) => k + 1);
+    toast.success(
+      `${opportunity.type || "Opportunity"} status updated to "${updatedStatus}"`
+    );
+    return true;
   }, []);
+
+  const routeMatchedOpportunity = useMemo(
+    () =>
+      routeId
+        ? opportunities.find(
+            (op) => String(op.id) === String(routeId) || String(op.jobId) === String(routeId)
+          ) || null
+        : null,
+    [routeId, opportunities]
+  );
+  const activeOpportunity = selectedOpportunity || routeMatchedOpportunity;
+  const effectiveModalOpen = isModalOpen || Boolean(routeMatchedOpportunity);
 
   const hasActiveFilters = Boolean(
     debouncedSearch.trim() ||
@@ -231,14 +298,21 @@ export default function PremiumOpportunities() {
           onPageChange={handlePageChange}
           onRowsPerPageChange={handleRowsPerPageChange}
           onSelectOpportunity={handleSelectOpportunity}
+          onStatusChange={handleStatusChange}
         />
       </div>
 
-      <OpportunityDetailModal
-        isOpen={isModalOpen}
-        onClose={handleCloseModal}
-        opportunity={selectedOpportunity}
-      />
+      {effectiveModalOpen && (
+        <Suspense fallback={null}>
+          <OpportunityDetailModal
+            isOpen={effectiveModalOpen}
+            onClose={handleCloseModal}
+            opportunity={activeOpportunity}
+            onDeletePost={handleDeletePost}
+            onStatusChange={handleStatusChange}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

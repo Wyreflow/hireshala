@@ -39,6 +39,7 @@ const makeHistory = (count) => Array.from({ length: count }, (_, index) => ({
   status: "Completed",
 }));
 const activePlan = {
+  enrollmentId: "SE-2026-01",
   isActive: true,
   type: "Three Months",
   amount: "₹899",
@@ -100,6 +101,8 @@ describe("CareerSupportDashboard", () => {
     render(<CareerSupportDashboard />);
 
     expect(await screen.findByText("Plan Details")).toBeInTheDocument();
+    expect(screen.getByText("Enrollment ID")).toBeInTheDocument();
+    expect(screen.getByText("SE-2026-01")).toBeInTheDocument();
     expect(screen.getByText("50% used")).toBeInTheDocument();
     expect(screen.getByText("Ticket ID: HS-2026-0001")).toBeInTheDocument();
     expect(screen.getByText("Session topic 1")).toBeInTheDocument();
@@ -129,6 +132,27 @@ describe("CareerSupportDashboard", () => {
       summary: "Review my resume",
     }));
     expect(await screen.findByText("Ticket ID: ticket-123")).toBeInTheDocument();
+  });
+
+  it("limits ticket subject and summary input and shows live character counts", async () => {
+    render(<CareerSupportDashboard />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Raise a Ticket" }));
+    const subject = screen.getByLabelText("Subject");
+    const summary = screen.getByLabelText("Summary");
+
+    expect(subject).toHaveAttribute("maxLength", "120");
+    expect(summary).toHaveAttribute("maxLength", "500");
+    expect(screen.getByText("0 / 120")).toBeInTheDocument();
+    expect(screen.getByText("0 / 500")).toBeInTheDocument();
+
+    fireEvent.change(subject, { target: { value: "s".repeat(121) } });
+    fireEvent.change(summary, { target: { value: "d".repeat(501) } });
+
+    expect(subject).toHaveValue("s".repeat(120));
+    expect(summary).toHaveValue("d".repeat(500));
+    expect(screen.getByText("120 / 120")).toBeInTheDocument();
+    expect(screen.getByText("500 / 500")).toBeInTheDocument();
   });
 
   it("shows active ticket details without a completion action", async () => {

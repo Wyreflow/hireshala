@@ -52,12 +52,12 @@ export default function BenefitsSection({ isJob, benefits }) {
   if (items.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-3 mt-8">
+    <div className="flex flex-col gap-3 mt-8 min-w-0">
       <h2 className="text-lg font-bold text-[#0D1B3E] tracking-tight">
         {isJob ? "Employee Benefits" : "Perks & Benefits"}
       </h2>
 
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-2.5 min-w-0">
         {items.map((item, index) => {
           const rawText =
             typeof item === "string"
@@ -67,7 +67,7 @@ export default function BenefitsSection({ isJob, benefits }) {
           return (
             <span
               key={`${text}-${index}`}
-              className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none"
+              className="px-4 py-1.5 bg-[#E8F1FF] text-[#0D6EFD] border border-[#BBD9FF] text-xs font-semibold rounded-full select-none max-w-full wrap-anywhere"
             >
               {text}
             </span>

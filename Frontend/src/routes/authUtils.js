@@ -14,8 +14,11 @@ export const isTokenValid = (token) => {
 
   try {
     const { valid, expired, payload } = tokenStorage.getPayload(token);
-    if (!valid || expired || !payload) {
+    if (!valid || !payload) {
       tokenStorage.removeToken();
+      return false;
+    }
+    if (expired) {
       return false;
     }
     return true;
@@ -81,6 +84,7 @@ export const getRoleDashboard = (role) => {
     const verifiedUser = tokenStorage.getVerifiedUser();
     if (
       verifiedUser?.isManagedHiring ||
+      verifiedUser?.isManagedHiringHr ||
       verifiedUser?.isAdminManaged ||
       verifiedUser?.portalMode === "managed_hiring"
     ) {

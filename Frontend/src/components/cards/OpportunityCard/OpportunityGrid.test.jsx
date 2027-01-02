@@ -4,6 +4,7 @@ import OpportunityGrid from "./OpportunityGrid";
 
 vi.mock("react-router-dom", () => ({
   useLocation: () => ({ pathname: "/student/opportunities/internships" }),
+  useNavigate: () => vi.fn(),
 }));
 
 vi.mock("../InternshipCard/SkeletonCard", () => ({

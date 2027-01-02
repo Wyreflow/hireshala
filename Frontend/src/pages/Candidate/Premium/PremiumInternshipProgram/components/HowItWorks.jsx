@@ -1,11 +1,11 @@
 
-export default function HowItWorks({ programData }) {
-  const formattedPrice =
-    programData?.price != null
-      ? `₹${Number(programData.price).toLocaleString("en-IN")}`
-      : "₹10,000";
+import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
+import { getInternshipPricingView } from "../../../../../utils/internshipPricing";
 
-  const selectionTimeline = programData?.selectionTimeline || 30;
+export default function HowItWorks({ programData }) {
+  const { formattedPrice } = getInternshipPricingView(programData, "₹10,000");
+
+  const selectionTimeline = resolveSelectionTimelineDays(programData);
 
   const steps = [
     {

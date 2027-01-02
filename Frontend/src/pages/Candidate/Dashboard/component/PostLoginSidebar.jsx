@@ -1,4 +1,5 @@
 import React from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -9,69 +10,102 @@ import {
   FileText,
   Settings,
   ChevronDown,
-  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Crown,
   ShieldCheck,
   Copy,
   Check,
+  X,
 } from "lucide-react";
-import Logo from "../../../../assets/images/Hireshala_Logo.svg";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 import { useCandidateProfile } from "../../../../hooks/useCandidateProfile";
 
 /* --- PURE STYLE HELPERS --- */
 function getItemClass(open, isPremiumTheme, isActive) {
-  const layoutClass = open ? "w-full px-4" : "w-[48px] justify-center";
-  let themeClass = "text-[#0D2357] font-semibold hover:bg-[#F3F6FD]";
+  const layoutClass = open
+    ? "w-full gap-3 px-2.5 py-2 text-[14px]"
+    : "w-11 h-11 mx-auto justify-center px-0";
+  let themeClass;
 
   if (isPremiumTheme) {
-    themeClass = isActive ? "bg-white/20 text-white" : "text-white hover:bg-white/10";
+    themeClass = isActive
+      ? "bg-white/20 text-white font-semibold shadow-xs ring-1 ring-white/20"
+      : "text-white/90 font-medium hover:bg-white/10 hover:text-white";
+  } else if (isActive && open) {
+    themeClass =
+      "bg-gradient-to-r from-blue-50 via-blue-50/80 to-indigo-50/50 text-[#003996] font-semibold border-l-[3.5px] border-[#003996] ring-1 ring-blue-200/60 shadow-xs";
   } else if (isActive) {
-    themeClass = "bg-[#EDF3FF] text-[#1E40AF]";
+    themeClass =
+      "bg-blue-50 text-[#003996] ring-1 ring-blue-200/80 shadow-xs font-semibold";
+  } else {
+    themeClass =
+      "text-slate-600 font-medium hover:bg-slate-50/90 hover:text-[#003996]";
   }
 
-  return `flex items-center gap-3 h-[48px] rounded-[12px] font-semibold text-[15px] transition-colors ${layoutClass} ${themeClass}`;
+  return `group flex items-center rounded-xl transition-all duration-150 ${layoutClass} ${themeClass}`;
 }
 
-function getIconClass(isPremiumTheme, isActive) {
-  if (isPremiumTheme) return "text-white shrink-0";
-  if (isActive) return "text-[#1E40AF] shrink-0";
-  return "text-[#0F3E8E] shrink-0";
+function getIconBoxClass(open, isPremiumTheme, isActive, isPremiumItem = false) {
+  const sizeClass = open ? "w-8 h-8 rounded-lg" : "w-8 h-8 rounded-lg";
+  if (isPremiumTheme) {
+    if (isActive) return `${sizeClass} flex items-center justify-center shrink-0 bg-white/20 text-white transition-colors`;
+    return `${sizeClass} flex items-center justify-center shrink-0 bg-white/10 text-white/85 group-hover:bg-white/15 group-hover:text-white transition-colors`;
+  }
+  if (isPremiumItem) {
+    return isActive
+      ? `${sizeClass} flex items-center justify-center shrink-0 bg-gradient-to-br from-amber-400 to-amber-500 text-white shadow-xs transition-all`
+      : `${sizeClass} flex items-center justify-center shrink-0 bg-amber-50 text-amber-600 ring-1 ring-amber-200/70 group-hover:bg-amber-100 transition-all`;
+  }
+  if (isActive) {
+    return `${sizeClass} flex items-center justify-center shrink-0 bg-gradient-to-br from-[#003996] to-[#005DF6] text-white shadow-xs transition-all`;
+  }
+  return `${sizeClass} flex items-center justify-center shrink-0 bg-slate-100/80 text-slate-500 group-hover:bg-blue-50 group-hover:text-[#003996] transition-all`;
 }
 
 function getSubLinkClass(isPremiumTheme, isSubActive) {
-  if (isPremiumTheme && isSubActive) return "font-semibold text-[#FACC15] bg-[#FACC15]/15 md:bg-[#FACC15]/20";
-  if (isPremiumTheme) return "font-medium text-[#A87A1A] bg-transparent hover:text-[#CA8A04]";
-  if (isSubActive) return "font-semibold text-[#CA8A04] bg-transparent md:bg-[#FEF7E6]";
-  return "font-medium text-[#CA8A04B8] bg-transparent md:hover:bg-[#FEF7E6] hover:text-[#CA8A04]";
+  if (isPremiumTheme && isSubActive) return "font-semibold text-[#FACC15] bg-white/15 ring-1 ring-[#FACC15]/30";
+  if (isPremiumTheme) return "font-medium text-amber-200/80 bg-transparent hover:bg-white/10 hover:text-[#FACC15]";
+  if (isSubActive) return "font-semibold text-[#92400E] bg-amber-100/80 ring-1 ring-amber-300/60";
+  return "font-medium text-amber-800/80 bg-transparent hover:bg-amber-100/50 hover:text-[#92400E]";
 }
 
 function getGoPremiumBoxClass(open, isGoPremiumOpen) {
-  if (!open) return "w-[48px] h-[48px] items-center justify-center";
-  if (isGoPremiumOpen) return "w-full px-4 py-3";
-  return "w-full h-[48px] px-4 justify-center";
+  if (!open) return "w-11 h-11 mx-auto items-center justify-center p-0";
+  if (isGoPremiumOpen) return "w-full p-2.5";
+  return "w-full px-2.5 py-2 justify-center";
 }
 
 /* --- MODULAR SUB-COMPONENTS --- */
 
 function SidebarHeader({ open, isPremiumTheme, toggle }) {
-  const bgClass = isPremiumTheme ? "bg-[#06328A]" : "bg-[#012C95]";
-  const flexClass = open ? "px-5 justify-between gap-4" : "justify-center";
-
   return (
-    <div className={`${bgClass} h-[64px] lg:h-[80px] flex items-center ${flexClass}`}>
+    <div
+      className={`hidden h-12 items-center border-b lg:flex ${
+        open ? "justify-between px-3.5" : "justify-center"
+      } ${isPremiumTheme ? "bg-[#052973] border-[#1B3A8A]" : "bg-slate-50/70 border-slate-200/70"}`}
+    >
       {open && (
-        <Link to="/student/dashboard" className="flex-1">
-          <img src={Logo} alt="Hireshala" className="h-[38px] w-auto object-contain" />
-        </Link>
+        <span
+          className={`px-1 text-[10.5px] font-bold uppercase tracking-[0.12em] ${
+            isPremiumTheme ? "text-white/70" : "text-slate-400"
+          }`}
+        >
+          Navigation
+        </span>
       )}
       <button
         type="button"
         onClick={toggle}
-        className="text-white cursor-pointer shrink-0"
+        className={`cursor-pointer rounded-lg p-1.5 border transition-all ${
+          isPremiumTheme
+            ? "text-white border-white/15 bg-white/10 hover:bg-white/20"
+            : "text-slate-500 border-slate-200/80 bg-white shadow-2xs hover:border-blue-200 hover:bg-blue-50 hover:text-[#003996]"
+        }`}
         aria-label={open ? "Collapse Sidebar" : "Expand Sidebar"}
+        title={open ? "Collapse sidebar" : "Expand sidebar"}
       >
-        <Menu size={22} />
+        {open ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
       </button>
     </div>
   );
@@ -116,27 +150,30 @@ function PremiumProgramSection({
 
   return (
     <div
-      style={{
-        border: "2px solid #FACC15",
-        borderRadius: "16px",
-        backgroundColor: isPremiumTheme ? "#06328A" : "#FFFFFF",
-      }}
-      className={`flex flex-col transition-all shrink-0 mt-2 ${getGoPremiumBoxClass(open, isGoPremiumOpen)}`}
+      className={`flex flex-col rounded-xl border transition-all duration-150 shrink-0 mt-2 ${
+        isPremiumTheme
+          ? "bg-[#052973] border-[#FACC15]/75 shadow-sm"
+          : "bg-gradient-to-br from-amber-50/90 via-yellow-50/50 to-white border-amber-300/80 shadow-xs hover:border-amber-400"
+      } ${getGoPremiumBoxClass(open, isGoPremiumOpen)}`}
     >
       <button
         type="button"
         onClick={handleBtnClick}
         title="Premium Program"
-        className={`flex items-center bg-transparent border-0 p-0 shadow-none cursor-pointer ${open ? "justify-between w-full h-[24px]" : "justify-center"
-          }`}
+        className={`flex items-center bg-transparent border-0 p-0 shadow-none cursor-pointer ${
+          open ? "justify-between w-full" : "justify-center w-full h-full"
+        }`}
       >
         <div className="flex items-center gap-3">
-          <Crown
-            size={20}
-            className="fill-[#FACC15] text-[#CA8A04] shrink-0 !w-[20px] !h-[20px]"
-          />
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-yellow-500 text-white shadow-xs flex items-center justify-center shrink-0">
+            <Crown size={16} className="fill-white/25" />
+          </div>
           {open && (
-            <span className="font-semibold text-[16px] leading-[24px] text-[#CA8A04]">
+            <span
+              className={`font-bold text-[14px] leading-5 ${
+                isPremiumTheme ? "text-[#FACC15]" : "text-[#92400E]"
+              }`}
+            >
               Premium Program
             </span>
           )}
@@ -144,15 +181,16 @@ function PremiumProgramSection({
         {open && (
           <ChevronDown
             size={16}
-            strokeWidth={3}
-            className={`text-[#CA8A04] shrink-0 !w-[16px] !h-[16px] transition-transform duration-200 ${isGoPremiumOpen ? "rotate-180" : ""
-              }`}
+            strokeWidth={2.5}
+            className={`shrink-0 transition-transform duration-200 ${
+              isPremiumTheme ? "text-[#FACC15]" : "text-amber-700"
+            } ${isGoPremiumOpen ? "rotate-180" : ""}`}
           />
         )}
       </button>
 
       {open && isGoPremiumOpen && (
-        <div className="flex flex-col mt-3 w-full">
+        <div className="flex flex-col gap-1 mt-2.5 pt-2 border-t border-amber-200/50 w-full">
           {subLinks.map((subLink) => {
             const isSubActive =
               pathname.includes(subLink.to) ||
@@ -168,11 +206,22 @@ function PremiumProgramSection({
                 key={subLink.to}
                 to={subLink.to}
                 onClick={handleNavClick}
-                className={`flex items-center w-full pl-[30px] pr-2 py-1.5 rounded-full text-[14px] leading-[20px] transition-colors ${getSubLinkClass(
+                className={`flex items-center gap-2 w-full px-3 py-1.5 rounded-lg text-[13px] leading-5 transition-all ${getSubLinkClass(
                   isPremiumTheme,
                   isSubActive
                 )}`}
               >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    isSubActive
+                      ? isPremiumTheme
+                        ? "bg-[#FACC15]"
+                        : "bg-amber-600"
+                      : isPremiumTheme
+                        ? "bg-amber-200/50"
+                        : "bg-amber-400/70"
+                  }`}
+                />
                 {subLink.label}
               </Link>
             );
@@ -186,6 +235,7 @@ function PremiumProgramSection({
 /* --- MAIN COMPONENT --- */
 
 export default function PostLoginSidebar({ isOpen, onToggle }) {
+  const scheduleTimeout = useSafeTimeout();
   const location = useLocation();
   const path = location.pathname;
 
@@ -211,8 +261,18 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     message: ''
   });
 
+  const isPremiumNavPath = (p) =>
+    p.includes("/go-premium") ||
+    p.includes("/internship-enrollment") ||
+    p.includes("/internship-program") ||
+    p.includes("/student/premium/internship-program") ||
+    p.includes("/candidate/premium/internship-program") ||
+    p.includes("/corporate-launchpad");
+
   const [internalOpen, setInternalOpen] = React.useState(false);
-  const [isGoPremiumOpen, setIsGoPremiumOpen] = React.useState(false);
+  const [isGoPremiumOpen, setIsGoPremiumOpen] = React.useState(() =>
+    isPremiumNavPath(path)
+  );
 
   const toggle = React.useCallback(() => {
     if (onToggle) {
@@ -230,21 +290,11 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     return () => window.removeEventListener("toggle-sidebar", handleCustomToggle);
   }, [toggle]);
 
-  React.useEffect(() => {
-    const isPrem =
-      path.includes("/go-premium") ||
-      path.includes("/internship-enrollment") ||
-      path.includes("/internship-program") ||
-      path.includes("/student/premium/internship-program") ||
-      path.includes("/candidate/premium/internship-program");
-      path.includes("/candidate/premium/internship-program") ||
-      path.includes("/corporate-launchpad");
-    if (isPrem) {
-      setIsGoPremiumOpen(true);
-    } else {
-      setIsGoPremiumOpen(false);
-    }
-  }, [path]);
+  const [prevPath, setPrevPath] = React.useState(path);
+  if (path !== prevPath) {
+    setPrevPath(path);
+    setIsGoPremiumOpen(isPremiumNavPath(path));
+  }
 
   const isDashboardActive = path === "/student/dashboard" || path === "/student" || path === "/student/";
   const isManagedHiring = path.includes("/premium-opportunities");
@@ -267,12 +317,12 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     if (studentId) {
       void navigator.clipboard.writeText(studentId);
       setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 2000);
+      scheduleTimeout(() => setCopiedId(false), 2000);
     }
   };
 
   const handleNavClick = () => {
-    if (typeof window !== "undefined" && window.innerWidth < 768 && open) {
+    if (typeof window !== "undefined" && window.innerWidth < 1024 && open) {
       toggle();
     }
   };
@@ -318,9 +368,9 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     },
   ];
 
-  const asideClass = `fixed lg:sticky top-0 left-0 h-screen overflow-y-auto no-scrollbar ${isPremiumTheme ? "bg-[#06328A] border-[#1B3A8A]" : "bg-[#FFFFFF] border-[#44465366]"
-    } flex flex-col justify-between z-40 shrink-0 border-r transition-all duration-300 ${open
-      ? "translate-x-0 w-[280px] sm:w-[304px] shadow-2xl rounded-r-[24px] lg:rounded-none"
+  const asideClass = `fixed lg:static top-0 left-0 h-screen lg:h-full overflow-y-auto no-scrollbar ${isPremiumTheme ? "bg-[#06328A] border-[#1B3A8A]" : "bg-white border-slate-200/80"
+    } flex flex-col justify-between z-50 lg:z-40 shrink-0 border-r transition-all duration-300 ${open
+      ? "translate-x-0 w-[280px] max-w-[85vw] sm:w-[304px] shadow-2xl"
       : "-translate-x-full lg:translate-x-0 w-0 lg:w-[80px] opacity-0 lg:opacity-100 pointer-events-none lg:pointer-events-auto"
     }`;
 
@@ -328,17 +378,45 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
     <>
       {open && (
         <div
+          role="presentation"
           onClick={toggle}
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden transition-opacity duration-300"
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 lg:hidden transition-opacity duration-300"
           aria-hidden="true"
         />
       )}
 
       <aside className={asideClass}>
         <div className="w-full">
+          {open && (
+            <div
+              className={`px-4 py-3 flex lg:hidden items-center justify-between border-b ${
+                isPremiumTheme ? "border-[#1B3A8A] bg-[#06328A]" : "border-slate-100 bg-white"
+              }`}
+            >
+              <span
+                className={`text-xs font-bold uppercase tracking-wider ${
+                  isPremiumTheme ? "text-white/75" : "text-slate-500"
+                }`}
+              >
+                Menu
+              </span>
+              <button
+                type="button"
+                onClick={toggle}
+                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                  isPremiumTheme
+                    ? "text-white/80 hover:text-white hover:bg-white/10"
+                    : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                }`}
+                aria-label="Close navigation menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
           <SidebarHeader open={open} isPremiumTheme={isPremiumTheme} toggle={toggle} />
 
-          <nav className={`min-h-[299px] mt-[16px] flex flex-col gap-2 ${open ? "w-full px-4" : "w-full items-center"}`}>
+          <nav className={`flex flex-col gap-1.5 py-3.5 ${open ? "w-full px-2.5" : "w-full items-center px-1.5"}`}>
             {navItems.map((item) => (
               <Link
                 key={item.to}
@@ -347,12 +425,14 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
                 title={item.label}
                 className={getItemClass(open, isPremiumTheme, item.isActive)}
               >
-                <item.Icon size={20} className={getIconClass(isPremiumTheme, item.isActive)} />
+                <span className={getIconBoxClass(open, isPremiumTheme, item.isActive, item.isPremium)}>
+                  <item.Icon size={17} strokeWidth={2.1} />
+                </span>
                 {open && (
-                  <div className="flex items-center justify-between flex-1 min-w-0">
-                    <span className="h-[24px] flex items-center truncate">{item.label}</span>
+                  <div className="flex items-center justify-between flex-1 min-w-0 gap-2">
+                    <span className="truncate">{item.label}</span>
                     {item.badge && (
-                      <span className="ml-[1px] px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider bg-gradient-to-r from-amber-400 to-yellow-500 text-white shadow-xs shrink-0">
+                      <span className="px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-gradient-to-r from-amber-500 to-yellow-500 text-white shadow-xs shrink-0">
                         {item.badge}
                       </span>
                     )}
@@ -369,33 +449,58 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
               isPremiumTheme={isPremiumTheme}
               handleNavClick={handleNavClick}
               pathname={path}
-    
             />
           </nav>
         </div>
 
-        <div className={`border-t border-gray-100 ${open ? "p-4 space-y-2.5" : "p-3 flex flex-col items-center gap-2"}`}>
+        <div
+          className={`mt-auto flex flex-col gap-2 border-t ${
+            isPremiumTheme ? "border-[#1B3A8A]" : "border-slate-200/70"
+          } ${open ? "p-3" : "p-2 items-center"}`}
+        >
           <Link
             to="/student/settings"
             onClick={handleNavClick}
             title="Settings"
             className={getItemClass(open, isPremiumTheme, isSettingsActive)}
           >
-            <Settings size={20} className={getIconClass(isPremiumTheme, isSettingsActive)} />
-            {open && "Settings"}
+            <span className={getIconBoxClass(open, isPremiumTheme, isSettingsActive)}>
+              <Settings size={17} strokeWidth={2.1} />
+            </span>
+            {open && <span className="flex-1 truncate">Settings</span>}
           </Link>
 
           {open ? (
-            <div className="px-3 py-2 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50/40 border border-blue-200/70 flex items-center justify-between text-xs transition-all hover:border-blue-300 shadow-2xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center shrink-0">
-                  <ShieldCheck size={13} />
+            <div
+              className={`mt-1 px-3 py-2.5 rounded-xl border flex items-center justify-between text-xs transition-all shadow-2xs ${
+                isPremiumTheme
+                  ? "bg-white/10 border-white/15 text-white hover:border-white/30"
+                  : "bg-gradient-to-br from-slate-50 via-blue-50/60 to-indigo-50/50 border-blue-200/70 hover:border-blue-300"
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-xs ${
+                    isPremiumTheme
+                      ? "bg-white/20 text-white"
+                      : "bg-gradient-to-br from-[#003996] to-[#005DF6] text-white"
+                  }`}
+                >
+                  <ShieldCheck size={15} />
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider leading-none">
+                  <span
+                    className={`text-[9.5px] font-bold uppercase tracking-wider leading-none ${
+                      isPremiumTheme ? "text-white/70" : "text-slate-400"
+                    }`}
+                  >
                     Student ID
                   </span>
-                  <span className="font-mono font-bold text-xs text-[#003996] truncate mt-0.5">
+                  <span
+                    className={`font-mono font-bold text-xs truncate mt-1 ${
+                      isPremiumTheme ? "text-white" : "text-[#003996]"
+                    }`}
+                  >
                     {isProfileLoading ? "Loading..." : studentId || "Unavailable"}
                   </span>
                 </div>
@@ -404,10 +509,14 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
                 type="button"
                 onClick={handleCopyId}
                 disabled={isProfileLoading || !studentId}
-                className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-white transition-all cursor-pointer shrink-0"
+                className={`p-1.5 rounded-lg border transition-all cursor-pointer shrink-0 ${
+                  isPremiumTheme
+                    ? "bg-white/10 border-white/15 text-white/80 hover:text-white hover:bg-white/20"
+                    : "bg-white/90 border-slate-200/80 text-slate-400 hover:text-[#003996] hover:border-blue-200"
+                }`}
                 title={isProfileLoading ? "Loading Student ID" : "Copy Student ID"}
               >
-                {copiedId ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                {copiedId ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
               </button>
             </div>
           ) : (
@@ -420,9 +529,13 @@ export default function PostLoginSidebar({ isOpen, onToggle }) {
                   ? "Loading Student ID"
                   : `Student ID: ${studentId || "Unavailable"}`
               }
-              className="w-10 h-10 rounded-xl bg-blue-50 text-[#003996] flex items-center justify-center border border-blue-200/70 hover:bg-blue-100 transition-colors cursor-pointer"
+              className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+                isPremiumTheme
+                  ? "bg-white/10 text-white border-white/20 hover:bg-white/20"
+                  : "bg-blue-50 text-[#003996] border-blue-200/70 hover:bg-blue-100"
+              }`}
             >
-              {copiedId ? <Check size={16} className="text-emerald-600" /> : <ShieldCheck size={18} />}
+              {copiedId ? <Check size={16} className="text-emerald-500" /> : <ShieldCheck size={18} />}
             </button>
           )}
         </div>

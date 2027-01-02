@@ -1,5 +1,6 @@
 export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 export const PHONE_REGEX = /^\d{10}$/;
+export const HEADQUARTERS_LOCATION_REGEX = /^(?=.*[a-zA-Z])[a-zA-Z0-9\s,.\-/]+$/;
 
 export const INPUT_CLASS =
   "w-full h-[42px] sm:h-[44px] rounded-[8px] border bg-white px-3 sm:px-3.5 " +

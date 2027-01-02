@@ -1,4 +1,4 @@
-import { safeSetItem } from "../../../utils/helper/storageHelper";
+import { safeSetStoredUser } from "../../../utils/helper/storageHelper";
 
 export const ADMIN_PROFILE_UPDATED_EVENT = "admin-profile-updated";
 
@@ -15,7 +15,7 @@ export const getStoredProfileUser = () => {
 export const persistProfileUser = (updates = {}) => {
   const current = getStoredProfileUser();
   const merged = { ...current, ...updates };
-  safeSetItem("user", JSON.stringify(merged));
+  safeSetStoredUser(merged);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(ADMIN_PROFILE_UPDATED_EVENT, { detail: merged }));
   }

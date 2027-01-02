@@ -8,6 +8,7 @@ export const normalizeStatus = (rawStatus) => {
     new: "New",
     applied: "Applied",
     shortlisted: "Shortlisted",
+    not_shortlisted: "Not Shortlisted",
     interview_scheduled: "Interview Scheduled",
     interview: "Interview Scheduled",
     under_review: "Under Review",
@@ -42,8 +43,9 @@ export const toBackendStatus = (status) => {
     pending_interview: "PENDING_INTERVIEW",
     pending_internview: "PENDING_INTERVIEW",
     interview: "PENDING_INTERVIEW",
-    interview_scheduled: "PENDING_INTERVIEW",
+    interview_scheduled: "INTERVIEW_SCHEDULED",
     shortlisted: "SHORTLISTED",
+    not_shortlisted: "NOT_SHORTLISTED",
     selected: "ACCEPTED",
     accepted: "ACCEPTED",
     joining_pending: "JOINING_PENDING",
@@ -360,4 +362,30 @@ export const mapRecruiterApplication = (item, idx = 0, defaultStatus = "New") =>
     appliedDate: formatDateISO(item.createdAt || item.appliedDate),
     rawItem: item,
   };
+};
+
+export const matchesCandidateOpportunityId = (item, targetId) => {
+  const normalizedTarget = String(targetId || "").trim();
+  if (!normalizedTarget) return true;
+
+  const raw = item?.rawItem || {};
+  const candidateIds = [
+    raw.jobId?._id,
+    raw.jobId?.id,
+    raw.jobId?.jobId,
+    typeof raw.jobId === "string" ? raw.jobId : null,
+    raw.internshipId?._id,
+    raw.internshipId?.id,
+    raw.internshipId?.internshipId,
+    typeof raw.internshipId === "string" ? raw.internshipId : null,
+    raw.opportunityId?._id,
+    raw.opportunityId?.id,
+    typeof raw.opportunityId === "string" ? raw.opportunityId : null,
+    raw.job?._id,
+    raw.internship?._id,
+  ]
+    .filter(Boolean)
+    .map((v) => String(v));
+
+  return candidateIds.includes(normalizedTarget);
 };

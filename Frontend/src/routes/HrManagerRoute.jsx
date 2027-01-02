@@ -12,39 +12,44 @@ const ManagerDashboard = lazy(
 const ManagerOpportunityDetails = lazy(
   () => import("../pages/hrmanagerportal/ManagerOpportunityDetails")
 );
+const NotFound = lazy(() => import("../components/NotFound/NotFound"));
 
 export default function ManagedHiringPortalRoute() {
   return (
-    <Suspense fallback={<Loader />}>
-      <Routes>
+    <Routes>
+      <Route
+        element={
+          <ProtectedRoute
+            redirectTo={
+              import.meta.env.VITE_SUPER_ADMIN_ROUTE ||
+              "/hs-secure-root-9874/login"
+            }
+            allowedRoles={[
+              "admin",
+              "sub-admin",
+              "subadmin",
+              "super-admin",
+              "manager",
+              "hr-manager",
+              "hr_manager",
+              "premium-job-manager",
+              "premium_job_manager",
+            ]}
+          />
+        }
+      >
         <Route
           element={
-            <ProtectedRoute
-              redirectTo={
-                import.meta.env.VITE_SUPER_ADMIN_ROUTE ||
-                "/hs-secure-root-9874/login"
-              }
-              allowedRoles={[
-                "admin",
-                "sub-admin",
-                "subadmin",
-                "super-admin",
-                "manager",
-                "hr-manager",
-                "hr_manager",
-                "premium-job-manager",
-                "premium_job_manager",
-              ]}
-            />
+            <Suspense fallback={<Loader fullscreen />}>
+              <ManagerPortalLayout />
+            </Suspense>
           }
         >
-          <Route element={<ManagerPortalLayout />}>
-            <Route index element={<ManagerDashboard />} />
-            <Route path="opportunities/:type/:id" element={<ManagerOpportunityDetails />} />
-            <Route path="*" element={<ManagerDashboard />} />
-          </Route>
+          <Route index element={<ManagerDashboard />} />
+          <Route path="opportunities/:type/:id" element={<ManagerOpportunityDetails />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
-      </Routes>
-    </Suspense>
+      </Route>
+    </Routes>
   );
 }

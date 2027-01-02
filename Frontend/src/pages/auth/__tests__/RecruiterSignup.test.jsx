@@ -7,7 +7,7 @@ import { validateEmail } from "../utils/authValidators";
 const h = vi.hoisted(() => ({
   navigate: vi.fn(),
   getCompanyDirectory: vi.fn(),
-  sendOtpHandler: vi.fn(),
+  recruiterSignup: vi.fn(),
 }));
 
 vi.mock("react-router-dom", () => ({
@@ -19,10 +19,10 @@ vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("../../../services/recuriter/recruiter-auth", () => ({
+vi.mock("../../../services/recruiter/recruiter-auth", () => ({
   getCompanyDirectory: h.getCompanyDirectory,
-  sendOtpHandler: h.sendOtpHandler,
-  recruiterSignup: vi.fn(),
+  sendOtpHandler: vi.fn(),
+  recruiterSignup: h.recruiterSignup,
 }));
 
 vi.mock("../../../utils/helper/tokenStorage", () => ({
@@ -38,58 +38,73 @@ vi.mock("../CandidateLogin/components/BackButton", () => ({
   default: () => <button type="button">Back</button>,
 }));
 
+const fillBaseFields = ({ company, email = "name@amazon.com" } = {}) => {
+  fireEvent.change(screen.getByPlaceholderText("John"), {
+    target: { value: "Asha" },
+  });
+  fireEvent.change(screen.getByPlaceholderText("Doe"), {
+    target: { value: "Rao" },
+  });
+  if (company !== undefined) {
+    fireEvent.change(screen.getByPlaceholderText("Enter Company Name"), {
+      target: { value: company },
+    });
+  }
+  fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
+    target: { value: email },
+  });
+  const passwords = screen.getAllByPlaceholderText("••••••••");
+  fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
+  fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
+};
+
+const setupSignupTest = (companies = []) => {
+  vi.clearAllMocks();
+  sessionStorage.clear();
+  localStorage.clear();
+  h.getCompanyDirectory.mockResolvedValue({
+    success: true,
+    data: { data: { companies } },
+  });
+  h.recruiterSignup.mockResolvedValue({ success: true });
+};
+
+const assertSignupSubmitted = async (expectedPayload) => {
+  await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
+  expect(h.recruiterSignup).toHaveBeenCalledWith(
+    expect.objectContaining(expectedPayload)
+  );
+  expect(sessionStorage.getItem("pendingRecruiterSignup")).toBeNull();
+};
+
 describe("RecruiterSignup company selection", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    sessionStorage.clear();
-    localStorage.clear();
-    h.getCompanyDirectory.mockResolvedValue({
-      success: true,
-      data: {
-        data: {
-          companies: [
-            {
-              _id: "65b2a1f8c1234567890abcde",
-              organizationName: "Acme Inc",
-              companyType: "Private",
-            },
-          ],
-        },
+    setupSignupTest([
+      {
+        _id: "65b2a1f8c1234567890abcde",
+        organizationName: "Acme Inc",
+        companyType: "Private",
       },
-    });
-    h.sendOtpHandler.mockResolvedValue({ success: true });
+    ]);
   });
 
-  it("stores the selected directory company id with the pending signup", async () => {
+  it("submits the selected directory company id directly and never stores passwords in sessionStorage", async () => {
     render(<RecruiterSignup />);
-
-    fireEvent.change(screen.getByPlaceholderText("John"), {
-      target: { value: "Asha" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Doe"), {
-      target: { value: "Rao" },
-    });
 
     const companyInput = screen.getByPlaceholderText("Enter Company Name");
     fireEvent.focus(companyInput);
-    const option = await screen.findByText("Acme Inc");
-    fireEvent.mouseDown(option);
+    fireEvent.mouseDown(await screen.findByText("Acme Inc"));
 
     expect(companyInput.value).toBe("Acme Inc");
     expect(h.getCompanyDirectory).toHaveBeenCalledWith({ search: "", limit: 20 });
 
-    fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
-      target: { value: "asha@acme.com" },
-    });
-    const passwords = screen.getAllByPlaceholderText("••••••••");
-    fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
-    fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
-
+    fillBaseFields({ email: "asha@acme.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-    await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledTimes(1));
-    const pending = JSON.parse(sessionStorage.getItem("pendingRecruiterSignup"));
-    expect(pending.companyId).toBe("65b2a1f8c1234567890abcde");
+    await assertSignupSubmitted({
+      companyId: "65b2a1f8c1234567890abcde",
+      email: "asha@acme.com",
+    });
     expect(h.navigate).toHaveBeenCalledWith("/recruiter-email-verification", {
       state: { email: "asha@acme.com", fromSignup: true },
     });
@@ -104,64 +119,29 @@ describe("RecruiterSignup company selection", () => {
     fireEvent.change(companyInput, { target: { value: "Acme" } });
 
     // Submitting with an unlisted company should not carry a directory id.
-    fireEvent.change(screen.getByPlaceholderText("John"), {
-      target: { value: "Asha" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Doe"), {
-      target: { value: "Rao" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
-      target: { value: "asha@newco.com" },
-    });
-    const passwords = screen.getAllByPlaceholderText("••••••••");
-    fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
-    fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
+    fillBaseFields({ email: "asha@newco.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-    await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledTimes(1));
-    const pending = JSON.parse(sessionStorage.getItem("pendingRecruiterSignup"));
-    expect(pending.companyId).toBeNull();
+    await assertSignupSubmitted({
+      companyId: null,
+      email: "asha@newco.com",
+    });
   });
 });
 
 describe("RecruiterSignup company name and email validation", () => {
-  const fillValidBaseFields = ({ company = "Amazon", email = "name@amazon.com" } = {}) => {
-    fireEvent.change(screen.getByPlaceholderText("John"), {
-      target: { value: "Asha" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Doe"), {
-      target: { value: "Rao" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("Enter Company Name"), {
-      target: { value: company },
-    });
-    fireEvent.change(screen.getByPlaceholderText("name@company.com"), {
-      target: { value: email },
-    });
-    const passwords = screen.getAllByPlaceholderText("••••••••");
-    fireEvent.change(passwords[0], { target: { value: "Strong@123" } });
-    fireEvent.change(passwords[1], { target: { value: "Strong@123" } });
-  };
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    sessionStorage.clear();
-    localStorage.clear();
-    h.getCompanyDirectory.mockResolvedValue({
-      success: true,
-      data: { data: { companies: [] } },
-    });
-    h.sendOtpHandler.mockResolvedValue({ success: true });
+    setupSignupTest();
   });
 
   it("accepts valid alphabetic and alphanumeric company names", async () => {
     for (const company of ["Amazon", "Google123", "Acme & Co."]) {
       vi.clearAllMocks();
       const { unmount } = render(<RecruiterSignup />);
-      fillValidBaseFields({ company, email: "name@amazon.com" });
+      fillBaseFields({ company, email: "name@amazon.com" });
       fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-      await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(h.recruiterSignup).toHaveBeenCalledTimes(1));
       expect(screen.queryByText("Please enter a valid company name.")).toBeNull();
       unmount();
     }
@@ -169,11 +149,11 @@ describe("RecruiterSignup company name and email validation", () => {
 
   it("rejects numeric-only and empty company names and clears error when corrected", async () => {
     render(<RecruiterSignup />);
-    fillValidBaseFields({ company: "12345", email: "name@amazon.com" });
+    fillBaseFields({ company: "12345", email: "name@amazon.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     expect(await screen.findByText("Please enter a valid company name.")).toBeInTheDocument();
-    expect(h.sendOtpHandler).not.toHaveBeenCalled();
+    expect(h.recruiterSignup).not.toHaveBeenCalled();
 
     const companyInput = screen.getByPlaceholderText("Enter Company Name");
     fireEvent.change(companyInput, { target: { value: "" } });
@@ -202,10 +182,14 @@ describe("RecruiterSignup company name and email validation", () => {
     ]) {
       vi.clearAllMocks();
       const { unmount } = render(<RecruiterSignup />);
-      fillValidBaseFields({ company: "Amazon", email });
+      fillBaseFields({ company: "Amazon", email });
       fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
-      await waitFor(() => expect(h.sendOtpHandler).toHaveBeenCalledWith(email, "REGISTER"));
+      await waitFor(() =>
+        expect(h.recruiterSignup).toHaveBeenCalledWith(
+          expect.objectContaining({ email })
+        )
+      );
       expect(
         screen.queryByText("Please enter a valid email address (e.g. name@domain.com)")
       ).toBeNull();
@@ -225,13 +209,13 @@ describe("RecruiterSignup company name and email validation", () => {
     ];
 
     render(<RecruiterSignup />);
-    fillValidBaseFields({ company: "Amazon", email: invalidEmails[0] });
+    fillBaseFields({ company: "Amazon", email: invalidEmails[0] });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     expect(
       await screen.findByText("Please enter a valid email address (e.g. name@domain.com)")
     ).toBeInTheDocument();
-    expect(h.sendOtpHandler).not.toHaveBeenCalled();
+    expect(h.recruiterSignup).not.toHaveBeenCalled();
 
     const emailInput = screen.getByPlaceholderText("name@company.com");
     for (const invalidEmail of invalidEmails.slice(1)) {
@@ -257,18 +241,20 @@ describe("RecruiterSignup company name and email validation", () => {
     ).toBe("");
   });
 
-  it("shows 'Email already exists' and stays on signup without asking for OTP when email is already registered", async () => {
-    h.sendOtpHandler.mockResolvedValue({
+  it("shows 'Email already exists' and stays on signup without navigating when email is already registered", async () => {
+    h.recruiterSignup.mockResolvedValue({
       success: false,
       message: "Email already exists",
     });
 
     render(<RecruiterSignup />);
-    fillValidBaseFields({ company: "Amazon", email: "Existing@Amazon.com" });
+    fillBaseFields({ company: "Amazon", email: "Existing@Amazon.com" });
     fireEvent.click(screen.getByRole("button", { name: "SignUp" }));
 
     await waitFor(() =>
-      expect(h.sendOtpHandler).toHaveBeenCalledWith("existing@amazon.com", "REGISTER")
+      expect(h.recruiterSignup).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "existing@amazon.com" })
+      )
     );
     expect(await screen.findByText("Email already exists")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Email already exists");

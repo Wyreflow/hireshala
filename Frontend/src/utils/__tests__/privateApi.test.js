@@ -81,4 +81,26 @@ describe("PrivateApi redirect timer safety", () => {
     vi.stubGlobal("window", undefined);
     expect(() => vi.advanceTimersByTime(1200)).not.toThrow();
   });
+
+  it("does not clear storage or redirect to login when token refresh fails transiently", async () => {
+    const replaceMock = vi.fn();
+    localStorage.setItem("userRole", "student");
+    vi.stubGlobal("window", {
+      ...window,
+      location: { ...originalLocation, pathname: "/student/dashboard", replace: replaceMock },
+    });
+    getTokenForPrivateApi.mockResolvedValue({
+      success: false,
+      message: "Failed to refresh token",
+      error: { code: "REFRESH_FAILED", status: 503 },
+    });
+
+    await expect(PrivateApi.get("/candidate/profile")).rejects.toMatchObject({
+      code: "REFRESH_FAILED",
+    });
+
+    vi.runAllTimers();
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem("userRole")).toBe("student");
+  });
 });

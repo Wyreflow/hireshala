@@ -1,0 +1,121 @@
+/**
+ * State/UT-to-city mapping keyed by the canonical names in INDIAN_STATES.
+ * All city names use clean alphabetic characters compatible with CITY_REGEX.
+ */
+export const INDIAN_CITIES_BY_STATE = {
+  "Andaman and Nicobar Islands": ["Port Blair"],
+  "Andhra Pradesh": [
+    "Anantapur",
+    "Guntur",
+    "Kakinada",
+    "Kurnool",
+    "Nellore",
+    "Rajahmundry",
+    "Tirupati",
+    "Vijayawada",
+    "Visakhapatnam",
+  ],
+  "Arunachal Pradesh": ["Itanagar"],
+  Assam: ["Dibrugarh", "Guwahati", "Silchar"],
+  Bihar: ["Arrah", "Begusarai", "Bhagalpur", "Darbhanga", "Gaya", "Muzaffarpur", "Patna", "Purnia"],
+  Chandigarh: ["Chandigarh"],
+  Chhattisgarh: ["Bhilai", "Bilaspur", "Korba", "Raipur"],
+  "Dadra and Nagar Haveli and Daman and Diu": ["Daman", "Diu", "Silvassa"],
+  Delhi: ["Delhi", "New Delhi"],
+  Goa: ["Margao", "Panaji", "Vasco da Gama"],
+  Gujarat: ["Ahmedabad", "Anand", "Bhavnagar", "Gandhinagar", "Jamnagar", "Junagadh", "Rajkot", "Surat", "Vadodara"],
+  Haryana: ["Ambala", "Faridabad", "Gurugram", "Hisar", "Karnal", "Panchkula", "Panipat", "Rohtak", "Sonipat", "Yamunanagar"],
+  "Himachal Pradesh": ["Baddi", "Dharamsala", "Shimla", "Solan"],
+  "Jammu and Kashmir": ["Jammu", "Srinagar"],
+  Jharkhand: ["Bokaro", "Deoghar", "Dhanbad", "Hazaribagh", "Jamshedpur", "Ranchi"],
+  Karnataka: ["Ballari", "Belagavi", "Bengaluru", "Davanagere", "Hubballi-Dharwad", "Kalaburagi", "Mangaluru", "Mysuru", "Shivamogga"],
+  Kerala: ["Alappuzha", "Kannur", "Kochi", "Kollam", "Kottayam", "Kozhikode", "Thiruvananthapuram", "Thrissur"],
+  Ladakh: ["Kargil", "Leh"],
+  Lakshadweep: ["Kavaratti"],
+  "Madhya Pradesh": ["Bhopal", "Dewas", "Gwalior", "Indore", "Jabalpur", "Ratlam", "Rewa", "Sagar", "Satna", "Ujjain"],
+  Maharashtra: [
+    "Ahmednagar",
+    "Akola",
+    "Amravati",
+    "Aurangabad",
+    "Bhiwandi",
+    "Chandrapur",
+    "Dhule",
+    "Jalgaon",
+    "Kalyan-Dombivli",
+    "Kolhapur",
+    "Latur",
+    "Mumbai",
+    "Nagpur",
+    "Nanded",
+    "Nashik",
+    "Navi Mumbai",
+    "Pune",
+    "Sangli",
+    "Solapur",
+    "Thane",
+    "Vasai-Virar",
+  ],
+  Manipur: ["Imphal"],
+  Meghalaya: ["Shillong"],
+  Mizoram: ["Aizawl"],
+  Nagaland: ["Dimapur", "Kohima"],
+  Odisha: ["Balasore", "Berhampur", "Bhubaneswar", "Cuttack", "Puri", "Rourkela", "Sambalpur"],
+  Puducherry: ["Karaikal", "Puducherry"],
+  Punjab: ["Amritsar", "Bathinda", "Jalandhar", "Ludhiana", "Mohali", "Pathankot", "Patiala"],
+  Rajasthan: ["Ajmer", "Alwar", "Bharatpur", "Bhilwara", "Bikaner", "Jaipur", "Jodhpur", "Kota", "Udaipur"],
+  Sikkim: ["Gangtok"],
+  "Tamil Nadu": [
+    "Chennai",
+    "Coimbatore",
+    "Erode",
+    "Madurai",
+    "Salem",
+    "Thanjavur",
+    "Tiruchirappalli",
+    "Tirunelveli",
+    "Tiruppur",
+    "Vellore",
+  ],
+  Telangana: ["Hyderabad", "Karimnagar", "Khammam", "Nizamabad", "Warangal"],
+  Tripura: ["Agartala"],
+  "Uttar Pradesh": [
+    "Agra",
+    "Aligarh",
+    "Ayodhya",
+    "Bareilly",
+    "Firozabad",
+    "Ghaziabad",
+    "Gorakhpur",
+    "Greater Noida",
+    "Jhansi",
+    "Kanpur",
+    "Lucknow",
+    "Mathura",
+    "Meerut",
+    "Moradabad",
+    "Muzaffarnagar",
+    "Noida",
+    "Prayagraj",
+    "Saharanpur",
+    "Varanasi",
+  ],
+  Uttarakhand: ["Dehradun", "Haldwani", "Haridwar", "Rishikesh", "Roorkee"],
+  "West Bengal": ["Asansol", "Durgapur", "Kharagpur", "Kolkata", "Malda", "Siliguri"],
+};
+
+const STATE_CITIES_LOOKUP = new Map(
+  Object.entries(INDIAN_CITIES_BY_STATE).map(([state, cities]) => [
+    state.toLowerCase(),
+    cities,
+  ]),
+);
+
+/**
+ * Returns the sorted list of cities for a selected Indian State/UT, or [] when none is selected.
+ */
+export function getCitiesForState(state) {
+  const key = String(state || "").trim().toLowerCase();
+  if (!key) return [];
+  return STATE_CITIES_LOOKUP.get(key) || [];
+}

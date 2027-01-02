@@ -1,5 +1,6 @@
-import API from "../../utils/api";
+import PrivateApi from "../../utils/privateApi";
 import ApiResponseMessage from "../../utils/helper/apiResponseMessage";
+import { isRequestCanceled } from "../../utils/error/errorHandler";
 
 const MAX_PAGE_SIZE = 100;
 
@@ -11,17 +12,22 @@ const unwrapEnquiryPayload = (result) => {
   };
 };
 
-export async function getManagedHiringEnquiries(params = {}) {
+export async function getManagedHiringEnquiries(params = {}, config = {}) {
   try {
-    const response = await API.get("/managed-hiring", { params });
+    const response = await PrivateApi.get("/managed-hiring", {
+      params,
+      ...(config?.signal ? { signal: config.signal } : {}),
+    });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
-    console.error("Failed to fetch managed hiring enquiries:", err);
+    if (!isRequestCanceled(err)) {
+      console.error("Failed to fetch managed hiring enquiries:", err);
+    }
     return ApiResponseMessage.err(err);
   }
 }
 
-export async function getAllManagedHiringEnquiries(params = {}) {
+export async function getAllManagedHiringEnquiries(params = {}, config = {}) {
   const query = { ...params };
   delete query.page;
 
@@ -37,7 +43,8 @@ export async function getAllManagedHiringEnquiries(params = {}) {
   let totalPages = 1;
 
   while (page <= totalPages) {
-    const result = await getManagedHiringEnquiries({ ...query, page });
+    if (config?.signal?.aborted) break;
+    const result = await getManagedHiringEnquiries({ ...query, page }, config);
 
     if (!result.success) {
       return result;
@@ -73,7 +80,7 @@ export async function getAllManagedHiringEnquiries(params = {}) {
 
 export async function getManagedHiringEnquiryById(id) {
   try {
-    const response = await API.get(`/managed-hiring/${id}`);
+    const response = await PrivateApi.get(`/managed-hiring/${id}`);
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error("Failed to fetch managed hiring enquiry:", err);
@@ -83,10 +90,20 @@ export async function getManagedHiringEnquiryById(id) {
 
 export async function updateManagedHiringEnquiryStatus(id, status) {
   try {
-    const response = await API.patch(`/managed-hiring/${id}/status`, { status });
+    const response = await PrivateApi.patch(`/managed-hiring/${id}/status`, { status });
     return ApiResponseMessage.success(response.data);
   } catch (err) {
     console.error("Failed to update managed hiring enquiry status:", err);
+    return ApiResponseMessage.err(err);
+  }
+}
+
+export async function deleteManagedHiringEnquiry(id) {
+  try {
+    const response = await PrivateApi.delete(`/managed-hiring/${encodeURIComponent(id)}`);
+    return ApiResponseMessage.success(response.data);
+  } catch (err) {
+    console.error("Failed to delete managed hiring enquiry:", err);
     return ApiResponseMessage.err(err);
   }
 }
@@ -96,4 +113,5 @@ export default {
   getAllManagedHiringEnquiries,
   getManagedHiringEnquiryById,
   updateManagedHiringEnquiryStatus,
+  deleteManagedHiringEnquiry,
 };

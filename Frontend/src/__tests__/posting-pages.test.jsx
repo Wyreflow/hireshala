@@ -14,18 +14,18 @@ vi.mock("../hooks/useProgramPricing", () => ({
   }),
 }));
 
-vi.mock("../services/recuriter/recruiter-job", () => ({
+vi.mock("../services/recruiter/recruiter-job", () => ({
   getRecruiterJobCategories: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getJobOpportunityById: vi.fn().mockResolvedValue({ success: true, data: {} }),
   saveJobOpportunity: vi.fn().mockResolvedValue({ success: true, data: {} }),
 }));
 
-vi.mock("../services/recuriter/recruiter-internship", () => ({
+vi.mock("../services/recruiter/recruiter-internship", () => ({
   getInternshipOpportunityById: vi.fn().mockResolvedValue({ success: true, data: {} }),
   saveInternshipOpportunity: vi.fn().mockResolvedValue({ success: true, data: {} }),
 }));
 
-vi.mock("../pages/recruiter/Navbar/RecuriterNavbar", () => ({
+vi.mock("../pages/recruiter/Navbar/RecruiterNavbar", () => ({
   default: () => <div>Navbar</div>,
 }));
 

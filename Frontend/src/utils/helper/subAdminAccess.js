@@ -23,32 +23,38 @@ export const FRONTEND_TO_BACKEND_MODULE_MAP = {
   selected_students_tracker: "selected-students",
   career_support: "career-guidance",
   "Career Support Tickets": "career-guidance",
-  student_contact_us_enquiry: "premium-internship-program",
-  tpo_college_list: "premium-internship-program",
-  // Managed-hiring enquiry APIs are gated by the recruiter-management module.
-  managed_hiring_enquiry: "recruiter-account-management",
+  student_contact_us_enquiry: "student-contact-us-enquiry",
+  tpo_college_list: "tpo-college-list",
+  managed_hiring_enquiry: "managed-hiring-enquiry",
   internship_program_enquiry: "premium-internship-program",
   internship_program_enrolls: "enroll-internship-program",
-  internship_profiles: "content-management",
-  // Enquiry pages live under the premium-management router.
-  corporate_launchpad_enquiry: "premium-internship-program",
+  internship_profiles: "internship-profiles",
+  corporate_launchpad_enquiry: "corporate-launchpad-enquiry",
   corporate_launchpad_enrolls: "enroll-launchpad-program",
-  corporate_launchpad_profiles: "content-management",
+  corporate_launchpad_profiles: "launchpad-profiles",
   managed_hiring_control: "recruiter-account-management",
   manager_control: "manager-management",
-  premium_opportunity: "job-posted-list",
+  premium_opportunity: "premium-opportunities",
   recruiter_accounts_status: "recruiter-account-status",
-  recruiter_plan_management: "recruiter-account-management",
+  admin_created_recruiters: "admin-created-recruiters",
+  recruiter_plan_management: "recruiter-plan-management",
   recruiter_enquiry: "support-management",
   total_vacancies: "total-vacancies",
   jobs_posted_list: "job-posted-list",
   internships_posted_list: "internship-posted-list",
-  under_review: "job-posted-list",
+  under_review: "under-review",
   company_list: "industry-partner-management",
   payment_management: "payment-management",
   pricing_control: "content-management",
+  coupon_and_voucher: "coupon-management",
+  broker_voucher: "coupon-management",
+  affiliate_marketing: "coupon-management",
+  refer_and_earn: "coupon-management",
+  voucher_analytics: "coupon-management",
   sub_admin_control: "roles-and-permissions",
   security_logs: "audit-logs",
+  security_logs_cleared: "audit-logs",
+  bulk_emails: "bulk-emails",
   settings: "settings",
 };
 
@@ -200,4 +206,53 @@ export function canCurrentUserEditModule(moduleId, user = getStoredAuthUser()) {
   }
 
   return Boolean(permissions?.[moduleId]?.edit);
+}
+
+/**
+ * Returns true if the current user can view the given frontend module id
+ * (full admins/super-admins always can; sub-admins require "view" action).
+ */
+export function canCurrentUserViewModule(moduleId, user = getStoredAuthUser()) {
+  if (!user || typeof user !== "object") return false;
+  const rawRole = typeof user.role === "object" ? user.role?.name : user.role;
+  const normalizedRole = normalizeRole(rawRole);
+  if (!normalizedRole) return false;
+  if (normalizedRole === "admin" || normalizedRole === "superadmin") return true;
+  if (normalizedRole !== "subadmin") return false;
+  if (!moduleId || !hasKnownPermissions(user)) return false;
+
+  const permissions = user.permissions;
+  if (Array.isArray(permissions)) {
+    const backendModule = FRONTEND_TO_BACKEND_MODULE_MAP[moduleId] || moduleId;
+    return permissions.some(
+      (entry) =>
+        (entry?.module === backendModule || entry?.module === moduleId) &&
+        Array.isArray(entry.actions) &&
+        entry.actions.includes("view")
+    );
+  }
+
+  return Boolean(permissions?.[moduleId]?.view || permissions?.[moduleId]?.page);
+}
+
+/**
+ * Returns true only for full Admin / Super Admin accounts (never Sub-Admins).
+ */
+export function isFullAdminUser(user = getStoredAuthUser()) {
+  if (!user || typeof user !== "object") return false;
+  const rawRole = typeof user.role === "object" ? user.role?.name : user.role;
+  const normalizedRole = normalizeRole(rawRole);
+  return normalizedRole === "admin" || normalizedRole === "superadmin";
+}
+
+/**
+ * Returns true when user can export CSV data (full admins or sub-admins with canExportCsv).
+ */
+export function canCurrentUserExportSecurityCsv(user = getStoredAuthUser()) {
+  if (isFullAdminUser(user)) return true;
+  return (
+    isStoredSubAdmin(user) &&
+    canCurrentUserViewModule("security_logs", user) &&
+    user?.canExportCsv === true
+  );
 }

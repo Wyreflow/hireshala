@@ -50,7 +50,14 @@ const ProfessionalSummary = ({ profileData }) => {
 
   const isFresherWorkingExp =
     !workingExperience ||
-    ["fresher", "college student"].includes(String(workingExperience).trim().toLowerCase());
+    ["fresher", "college student", "student"].includes(
+      String(workingExperience).trim().toLowerCase(),
+    );
+
+  const isStudentWorkingExp = String(workingExperience || "")
+    .trim()
+    .toLowerCase()
+    .includes("student");
 
   const hasExperience =
     expObj.hasInternshipExperience ||
@@ -140,7 +147,11 @@ const ProfessionalSummary = ({ profileData }) => {
         ) : (
           <div className="p-3 sm:p-4 rounded-xl border border-slate-200 bg-[#F8FAFC]">
             <p className="text-[13px] font-semibold text-[#334155]">
-              {hasExperience ? "No experience entries added" : "Fresher (No Prior Experience)"}
+              {hasExperience
+                ? "No experience entries added"
+                : isStudentWorkingExp
+                  ? "Student (No Prior Experience)"
+                  : "Fresher (No Prior Experience)"}
             </p>
             <p className="text-[11px] sm:text-[12px] text-[#64748B] mt-0.5">
               Add your internships or job experience to stand out to employers.

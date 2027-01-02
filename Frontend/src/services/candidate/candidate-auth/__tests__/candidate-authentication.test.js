@@ -42,13 +42,17 @@ describe("candidate signup", () => {
     });
 
     expect(response.success).toBe(true);
-    expect(API.post).toHaveBeenCalledWith("/candidate/signup", {
-      firstName: "Asha",
-      lastName: "Rao",
-      email: "asha@example.com",
-      password: "Strong@123",
-      confirmPassword: "Strong@123",
-    });
+    expect(API.post).toHaveBeenCalledWith(
+      "/candidate/signup",
+      {
+        firstName: "Asha",
+        lastName: "Rao",
+        email: "asha@example.com",
+        password: "Strong@123",
+        confirmPassword: "Strong@123",
+      },
+      { suppressErrorToast: true }
+    );
     expect(localStorage.getItem("recruiter-unique-id")).toBe("keep-existing-session");
     expect(localStorage.getItem("recruiterPortalMode")).toBe("true");
     expect(localStorage.getItem("unrelated-preference")).toBe("dark");
@@ -451,5 +455,44 @@ describe("candidate signup", () => {
     );
     expect(localStorage.getItem("candidate-unique-id")).toBeNull();
     expect(sessionStorage.getItem("recruiterPortalMode")).toBeNull();
+  });
+
+  it("strips sensitive PII from localStorage user while retaining full object in tokenStorage", async () => {
+    API.post.mockResolvedValueOnce({
+      data: {
+        data: {
+          accessToken: "header.payload.signature",
+          profileCompletionPercentage: 75,
+          user: {
+            _id: "cand-pii-1",
+            role: "candidate",
+            firstName: "Asha",
+            lastName: "Rao",
+            email: "asha@example.com",
+            phone: "9876543210",
+            idNumber: "ABCDE1234F",
+            personal: {
+              currentAddress: "123 Secret Lane",
+              dob: "2000-01-01",
+            },
+          },
+        },
+      },
+    });
+
+    const response = await candidateLogin({
+      email: "asha@example.com",
+      password: "Strong@123",
+    });
+
+    expect(response.success).toBe(true);
+    const stored = JSON.parse(localStorage.getItem("user"));
+    expect(stored._id).toBe("cand-pii-1");
+    expect(stored.email).toBe("asha@example.com");
+    expect(stored.phone).toBeUndefined();
+    expect(stored.idNumber).toBeUndefined();
+    expect(stored.personal).toBeUndefined();
+    expect(tokenStorage.getVerifiedUser().phone).toBe("9876543210");
+    expect(tokenStorage.getVerifiedUser().personal.currentAddress).toBe("123 Secret Lane");
   });
 });

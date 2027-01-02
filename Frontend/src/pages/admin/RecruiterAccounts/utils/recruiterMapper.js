@@ -1,4 +1,4 @@
-import { lookup, pad, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
+import { formatRecruiterId, lookup, pad, toDateOnly } from "../../../../utils/helper/adminMapperUtils";
 
 /**
  * Backend accountStatus -> label used by the Recruiter Accounts UI.
@@ -64,6 +64,61 @@ export const toUiAccessFields = (accessState, reason, accountStatus, profileComp
 export const toBackendRecruiterStatus = (uiStatus) =>
   lookup(UI_TO_BACKEND_STATUS, String(uiStatus || "").trim().toLowerCase());
 
+const hasDetailValue = (value) =>
+  typeof value === "string" ? value.trim().length > 0 : Boolean(value);
+
+/**
+ * Computes admin Profile Verification checklist completion and whether approval is allowed.
+ * Uses backend completion flags when present, with a strict required-field fallback.
+ */
+export const getRecruiterVerificationChecklist = (recruiter) => {
+  if (!recruiter) {
+    return { recruiterInfoDone: false, companyInfoDone: false, canApprove: false };
+  }
+
+  const isManaged = Boolean(
+    recruiter.isManaged ||
+      recruiter.isManagedRecruiter ||
+      /managed/i.test(String(recruiter.accountType || ""))
+  );
+
+  const recruiterInfoDone =
+    typeof recruiter.profileCompletion?.completed === "boolean"
+      ? recruiter.profileCompletion.completed
+      : Boolean(
+          (hasDetailValue(recruiter.name) ||
+            (hasDetailValue(recruiter.firstName) && hasDetailValue(recruiter.lastName))) &&
+            (hasDetailValue(recruiter.company) || hasDetailValue(recruiter.organizationName)) &&
+            (hasDetailValue(recruiter.personalEmail) || hasDetailValue(recruiter.email)) &&
+            (hasDetailValue(recruiter.mobile) || hasDetailValue(recruiter.contactNo)) &&
+            hasDetailValue(recruiter.designation) &&
+            (isManaged ||
+              ((hasDetailValue(recruiter.whatsappNo) || hasDetailValue(recruiter.whatsappNumber)) &&
+                (hasDetailValue(recruiter.workLocation) || hasDetailValue(recruiter.location))))
+        );
+
+  const companyInfoDone =
+    typeof recruiter.companyCompletion?.completed === "boolean"
+      ? recruiter.companyCompletion.completed
+      : Boolean(
+          isManaged ||
+            ((hasDetailValue(recruiter.company) || hasDetailValue(recruiter.organizationName)) &&
+              (hasDetailValue(recruiter.officialEmail) ||
+                hasDetailValue(recruiter.officialCompanyEmail)) &&
+              hasDetailValue(recruiter.companyContactNumber) &&
+              hasDetailValue(recruiter.companySize) &&
+              (hasDetailValue(recruiter.headquarters) ||
+                hasDetailValue(recruiter.headquartersLocation)) &&
+              hasDetailValue(recruiter.fullAddress))
+        );
+
+  return {
+    recruiterInfoDone,
+    companyInfoDone,
+    canApprove: Boolean(recruiterInfoDone && companyInfoDone),
+  };
+};
+
 export const toUiRecruiterStatus = (backendStatus, profileCompleted) => {
   const mapped =
     lookup(BACKEND_TO_UI_STATUS, backendStatus) || BACKEND_TO_UI_STATUS.under_review;
@@ -77,14 +132,27 @@ export const toUiRecruiterStatus = (backendStatus, profileCompleted) => {
  * Convert one row of GET /admin/recruiters into the shape the Recruiter
  * Accounts table and detail views already read.
  */
+const isManagedRecruiterAccount = (item) =>
+  Boolean(
+    item?.isManaged ||
+      item?.isManagedRecruiter ||
+      item?.access?.isManaged ||
+      /managed/i.test(String(item?.recruiterRole || "")) ||
+      /managed/i.test(String(item?.designation || ""))
+  );
+
 export const mapBackendRecruiter = (item) => {
   const id = String(item.id || item._id);
   const company = item.companyName || "";
   const email = item.companyEmail || item.personalEmail || "";
+  const explicitRecruiterId = item.recruiterUniqueId || item.recruiterId || item.recruiterCode || item.uniqueId || "";
 
   return {
     id,
-    uniqueId: `HSR${id.slice(-6).toUpperCase()}`,
+    uniqueId: formatRecruiterId(explicitRecruiterId, {
+      managed: isManagedRecruiterAccount(item),
+      fallback: "",
+    }),
     name: item.recruiterName || "",
     company,
     companyInitials: getInitials(company),
@@ -98,6 +166,12 @@ export const mapBackendRecruiter = (item) => {
     lastLogin: toDateTime(item.lastLogin),
     accountStatus: item.accountStatus || "under_review",
     profileCompleted: item.profileCompleted,
+    profileCompletionPercentage:
+      typeof item.profileCompletionPercentage === "number"
+        ? Math.max(0, Math.min(100, Math.round(item.profileCompletionPercentage)))
+        : item.profileCompleted
+          ? 100
+          : 0,
     designation: item.designation || "",
     location: item.location || "",
     companySize: item.companySize || "",
@@ -168,6 +242,8 @@ export const mergeRecruiterOverview = (recruiter, overview) => {
   return {
     ...recruiter,
     ...(nextPlan ? { plan: nextPlan } : {}),
+    profileCompletion: overview.profileCompletion || recruiter.profileCompletion || null,
+    companyCompletion: overview.companyCompletion || recruiter.companyCompletion || null,
     firstName: profile.firstName || "",
     lastName: profile.lastName || "",
     designation: profile.designation || "",
@@ -182,6 +258,10 @@ export const mergeRecruiterOverview = (recruiter, overview) => {
     accountType: profile.accountType || "",
     accountCreationDate: toDateOnly(profile.joinedAt) || recruiter.accountCreationDate,
     company: company.name || recruiter.company,
+    isCompanyListed:
+      typeof company.isListed === "boolean"
+        ? company.isListed
+        : (recruiter.isCompanyListed ?? null),
     officialEmail: company.officialEmail || recruiter.officialEmail || "",
     companyContactNumber: company.contactNumber || "",
     companyWhatsapp: company.whatsappNumber || "",
@@ -189,7 +269,7 @@ export const mergeRecruiterOverview = (recruiter, overview) => {
     websiteUrl: company.website || recruiter.websiteUrl || "",
     linkedinCompanyPage: company.linkedin || "",
     instagramProfile: company.instagram || "",
-    registrationNumber: company.registrationNumber || "",
+    registrationNumber: company.registrationNumber || company.cinNumber || "",
     cinNumber: company.cinNumber || "",
     yearFounded: company.yearFounded || "",
     companySize: company.companySize || recruiter.companySize || "",

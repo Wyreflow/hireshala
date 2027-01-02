@@ -6,6 +6,7 @@ import AdminStatsGrid from "../../../components/admin/common/AdminStatsGrid";
 import AdminSearchBar from "../../../components/admin/common/AdminSearchBar";
 import AdminModal from "../../../components/admin/common/AdminModal";
 import EmptyTableRow from "../../../components/admin/common/EmptyTableRow";
+import ConfirmModal from "../../../components/Common_ui/Modal/ConfirmModal";
 
 const STATUS_FILTERS = [
   { value: "all", label: "All" },
@@ -22,6 +23,7 @@ const CANDIDATE_TYPES = [
 const CANDIDATE_TYPE_LABELS = { BOTH: "Both", FRESHER: "Fresher", EXPERIENCED: "Experienced" };
 
 const EMPTY_FORM = { profileName: "", locationAndWorkmode: "", description: "", candidateType: "BOTH" };
+const DESCRIPTION_MAX_LENGTH = 1500;
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
@@ -34,8 +36,11 @@ const errorText = (result, fallback) => {
   return first || result?.error?.message || fallback;
 };
 
-const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+const baseInputClass =
+  "w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:ring-2";
+const normalFieldTone = "border-slate-200 focus:border-blue-500 focus:ring-blue-100";
+const errorFieldTone = "border-rose-500 focus:border-rose-500 focus:ring-rose-100";
+const inputClass = `${baseInputClass} ${normalFieldTone}`;
 
 function ProfileFormModal({ profile, onClose, onSaved, api, config }) {
   const isEdit = Boolean(profile);
@@ -52,7 +57,9 @@ function ProfileFormModal({ profile, onClose, onSaved, api, config }) {
   const [saving, setSaving] = useState(false);
 
   const set = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
-  const canSave = form.profileName.trim().length > 0 && !saving;
+  const descriptionLength = form.description.length;
+  const isDescriptionOverLimit = descriptionLength > DESCRIPTION_MAX_LENGTH;
+  const canSave = form.profileName.trim().length > 0 && !isDescriptionOverLimit && !saving;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -150,13 +157,32 @@ function ProfileFormModal({ profile, onClose, onSaved, api, config }) {
           </label>
           <textarea
             id="ip-description"
-            className={`${inputClass} min-h-28 resize-y`}
+            className={`${baseInputClass} min-h-28 resize-y ${
+              isDescriptionOverLimit ? errorFieldTone : normalFieldTone
+            }`}
             value={form.description}
             onChange={set("description")}
-            maxLength={1000}
+            aria-invalid={isDescriptionOverLimit}
+            aria-describedby="ip-description-counter"
             placeholder="What this profile involves."
           />
-          <p className="mt-1 text-right text-[11px] text-slate-400">{form.description.length}/1000</p>
+          <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+            {isDescriptionOverLimit ? (
+              <span role="alert" className="font-medium text-rose-600">
+                Description cannot exceed {DESCRIPTION_MAX_LENGTH} characters
+              </span>
+            ) : (
+              <span />
+            )}
+            <p
+              id="ip-description-counter"
+              className={`shrink-0 text-right ${
+                isDescriptionOverLimit ? "font-semibold text-rose-600" : "text-slate-400"
+              }`}
+            >
+              {descriptionLength}/{DESCRIPTION_MAX_LENGTH}
+            </p>
+          </div>
         </div>
       </form>
     </AdminModal>
@@ -222,6 +248,8 @@ export default function ProfilesManager({ api, config }) {
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState(null); // null | "new" | profile
   const [deleting, setDeleting] = useState(null);
+  const [pendingEditProfile, setPendingEditProfile] = useState(null);
+  const [pendingToggleProfile, setPendingToggleProfile] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -264,7 +292,7 @@ export default function ProfilesManager({ api, config }) {
     ];
   }, [profiles, config.totalLabel, config.audience]);
 
-  const toggleActive = async (profile) => {
+  const executeToggleActive = async (profile) => {
     const result = await api.update(profile.id, { isActive: !profile.isActive });
     if (result?.success) {
       toast.success(profile.isActive ? "Profile set inactive" : "Profile set active");
@@ -272,6 +300,16 @@ export default function ProfilesManager({ api, config }) {
     } else {
       toast.error(errorText(result, "Could not change the status"));
     }
+  };
+
+  const toggleActive = (profile) => {
+    setPendingToggleProfile(profile);
+  };
+
+  const handleConfirmToggleActive = async () => {
+    if (!pendingToggleProfile) return;
+    await executeToggleActive(pendingToggleProfile);
+    setPendingToggleProfile(null);
   };
 
   return (
@@ -395,7 +433,7 @@ export default function ProfilesManager({ api, config }) {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setEditing(profile)}
+                          onClick={() => setPendingEditProfile(profile)}
                           aria-label={`Edit ${profile.profileName}`}
                           title="Edit"
                           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
@@ -459,6 +497,40 @@ export default function ProfilesManager({ api, config }) {
           }}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingEditProfile)}
+        onClose={() => setPendingEditProfile(null)}
+        onConfirm={() => {
+          if (!pendingEditProfile) return;
+          setEditing(pendingEditProfile);
+          setPendingEditProfile(null);
+        }}
+        variant="primary"
+        title="Edit Profile"
+        message={
+          pendingEditProfile
+            ? `Are you sure you want to edit "${pendingEditProfile.profileName}"?`
+            : ""
+        }
+        confirmLabel="Yes, Edit"
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingToggleProfile)}
+        onClose={() => setPendingToggleProfile(null)}
+        onConfirm={handleConfirmToggleActive}
+        variant={pendingToggleProfile?.isActive ? "warning" : "primary"}
+        title={pendingToggleProfile?.isActive ? "Set Profile Inactive" : "Set Profile Active"}
+        message={
+          pendingToggleProfile
+            ? `Are you sure you want to mark "${pendingToggleProfile.profileName}" as ${
+                pendingToggleProfile.isActive ? "Inactive" : "Active"
+              }?`
+            : ""
+        }
+        confirmLabel={pendingToggleProfile?.isActive ? "Set Inactive" : "Set Active"}
+      />
     </div>
   );
 }

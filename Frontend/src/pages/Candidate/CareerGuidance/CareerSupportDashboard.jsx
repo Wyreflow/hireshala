@@ -8,6 +8,9 @@ import {
   createSupportTicket,
 } from "../../../services/candidate/careerGuidanceApi";
 
+const TICKET_SUBJECT_MAX_LENGTH = 120;
+const TICKET_SUMMARY_MAX_LENGTH = 500;
+
 export default function CareerSupportDashboard() {
   const navigate = useNavigate();
 
@@ -18,6 +21,7 @@ export default function CareerSupportDashboard() {
   const [isPlanActive, setIsPlanActive] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
   const [plan, setPlan] = useState({
+    enrollmentId: "",
     type: "",
     amount: "",
     enrollmentDate: "",
@@ -66,6 +70,7 @@ export default function CareerSupportDashboard() {
           setHasActivePlan(false);
           setIsPlanActive(false);
           setPlan({
+            enrollmentId: "",
             type: "",
             amount: "",
             enrollmentDate: "",
@@ -81,6 +86,7 @@ export default function CareerSupportDashboard() {
         setHasActivePlan(true);
         setIsPlanActive(data.plan.isActive === true);
         setPlan({
+          enrollmentId: data.plan.enrollmentId || "",
           type: data.plan.type || "",
           amount: data.plan.amount || "",
           enrollmentDate: data.plan.enrollmentDate || "",
@@ -221,31 +227,40 @@ export default function CareerSupportDashboard() {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#F8FAFD] px-4 py-6 sm:px-8 sm:py-8 lg:px-12">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <div className="w-full min-h-screen bg-[#F4F7FB] px-3.5 py-5 sm:px-8 sm:py-8 lg:px-12">
+      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6">
         {/* Top Subtitle */}
-        <p className="text-xs sm:text-sm text-slate-500 font-normal -mt-2">
+        <p className="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
           Keep track of your plan, sessions and support requests.
         </p>
 
         {/* ========================================================
             ROW 1: PLAN DETAILS & SESSION USAGE
         ======================================================== */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
           {/* CARD 1: PLAN DETAILS */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">
                 Plan Details
               </h2>
-              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#005DF6]">
+              <span className="rounded-full bg-blue-50 border border-blue-100 px-3 py-1 text-xs font-semibold text-[#005DF6]">
                 {plan.type}
               </span>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-y-5 gap-x-4">
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+            <div className="mt-4 sm:mt-6 grid grid-cols-2 gap-2.5 sm:gap-y-5 sm:gap-x-4">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
+                  Enrollment ID
+                </span>
+                <p className="mt-1 text-sm font-bold text-[#005DF6] break-all">
+                  {plan.enrollmentId || "—"}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Plan Type
                 </span>
                 <p className="mt-1 text-sm font-bold text-slate-800">
@@ -253,17 +268,17 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Amount Paid
                 </span>
-                <p className="mt-1 text-xl font-bold text-slate-900 tracking-tight">
+                <p className="mt-1 text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                   {plan.amount}
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Enrollment Date
                 </span>
                 <p className="mt-1 text-sm font-bold text-slate-800">
@@ -271,8 +286,8 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="col-span-2 sm:col-span-1 rounded-xl bg-slate-50/80 border border-slate-100 p-3 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0">
+                <span className="text-[11px] sm:text-xs font-medium text-slate-400">
                   Expiry Date
                 </span>
                 <p className="mt-1 text-sm font-bold text-slate-800">
@@ -283,8 +298,8 @@ export default function CareerSupportDashboard() {
           </div>
 
           {/* CARD 2: SESSION USAGE */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">
                 Session Usage
               </h2>
@@ -293,16 +308,16 @@ export default function CareerSupportDashboard() {
               </span>
             </div>
 
-            <div className="mt-4 flex items-baseline justify-between">
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <div className="flex items-baseline gap-1.5">
                 <span className="text-2xl font-bold text-slate-900">
                   {sessionsUsed}
                 </span>
-                <span className="text-sm font-medium text-slate-500">
+                <span className="text-xs sm:text-sm font-medium text-slate-500">
                   / {plan.totalSessions} sessions used
                 </span>
               </div>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-semibold text-[#005DF6] bg-blue-50 px-2 py-0.5 rounded-full sm:bg-transparent sm:px-0 sm:py-0 sm:text-slate-500 sm:font-medium">
                 {usedPercentage}% used
               </span>
             </div>
@@ -316,9 +331,9 @@ export default function CareerSupportDashboard() {
             </div>
 
             {/* 3 Columns Stat */}
-            <div className="mt-6 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+            <div className="mt-5 sm:mt-6 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 text-center sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:text-left">
+                <span className="block text-[11px] sm:text-xs font-medium text-slate-400 leading-tight">
                   Total sessions
                 </span>
                 <p className="mt-1 text-base font-bold text-slate-900">
@@ -326,8 +341,8 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 text-center sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:text-left">
+                <span className="block text-[11px] sm:text-xs font-medium text-slate-400 leading-tight">
                   Sessions used
                 </span>
                 <p className="mt-1 text-base font-bold text-slate-900">
@@ -335,8 +350,8 @@ export default function CareerSupportDashboard() {
                 </p>
               </div>
 
-              <div>
-                <span className="text-xs font-medium text-slate-400">
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 text-center sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:text-left">
+                <span className="block text-[11px] sm:text-xs font-medium text-slate-400 leading-tight">
                   Remaining
                 </span>
                 <p className="mt-1 text-base font-bold text-slate-900">
@@ -350,8 +365,8 @@ export default function CareerSupportDashboard() {
         {/* ========================================================
             ROW 2: RAISE A TICKET SECTION
         ======================================================== */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-          <div className="flex items-center justify-between">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900">
               Raise a Ticket
             </h2>
@@ -362,7 +377,7 @@ export default function CareerSupportDashboard() {
 
           {/* Sub-header banner */}
           <div className="mt-4 flex flex-col justify-between gap-4 rounded-xl border border-slate-200/80 bg-[#FAFCFF] p-4 sm:flex-row sm:items-center sm:p-5">
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-slate-900">
                 Need help or want to discuss something?
               </h3>
@@ -377,27 +392,27 @@ export default function CareerSupportDashboard() {
 
           {/* ACTIVE TICKET (YELLOW / AMBER CARD) */}
           {activeTicket ? (
-            <div className="mt-4 rounded-2xl border border-[#FDE68A] bg-[#FFFDF5] p-5 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">
+            <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-[#FDE68A] bg-[#FFFDF5] p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700 break-all">
                   Ticket ID: {activeTicket.ticketId}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 shrink-0">
                   <span className="h-2 w-2 rounded-full bg-amber-500" />
                   {activeTicket.status}
                 </span>
               </div>
 
-              <h3 className="mt-2 text-base font-bold text-slate-900">
+              <h3 className="mt-2 text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                 {activeTicket.topic}
               </h3>
 
-              <div className="mt-1 flex flex-wrap gap-4 text-xs text-slate-500">
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                 <span>Raised: {activeTicket.raisedDate}</span>
                 <span>Availability: {activeTicket.availability}</span>
               </div>
 
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-600 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 <strong className="font-semibold text-slate-700">
                   Summary:{" "}
                 </strong>
@@ -423,8 +438,8 @@ export default function CareerSupportDashboard() {
         {/* ========================================================
             ROW 3: SESSION HISTORY
         ======================================================== */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs">
-          <div className="flex items-center justify-between">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900">
               Session History
             </h2>
@@ -441,7 +456,7 @@ export default function CareerSupportDashboard() {
                   className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                 >
                   {/* Left: Date & Time */}
-                  <div className="flex items-center gap-6 sm:w-48 shrink-0">
+                  <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 sm:rounded-none sm:bg-transparent sm:border-0 sm:p-0 sm:flex sm:items-center sm:gap-6 sm:w-48 shrink-0">
                     <div>
                       <span className="text-[11px] font-medium text-slate-400">
                         Session date
@@ -467,7 +482,7 @@ export default function CareerSupportDashboard() {
                         Ticket ID: {item.ticketId}
                       </span>
                     )}
-                    <p className="text-sm font-semibold text-slate-800">
+                    <p className="text-sm font-semibold text-slate-800 break-words [overflow-wrap:anywhere]">
                       {item.topic}
                     </p>
                   </div>
@@ -488,7 +503,7 @@ export default function CareerSupportDashboard() {
           </div>
 
           {totalHistoryItems > 0 && (
-            <div className="mt-4 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6">
+            <div className="mt-4 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6">
               <CommonPagination
                 currentPage={safeHistoryPage}
                 totalPages={totalHistoryPages}
@@ -510,17 +525,21 @@ export default function CareerSupportDashboard() {
           MODAL: RAISE A SUPPORT TICKET
       ======================================================== */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
           <button
             type="button"
             aria-label="Close modal"
             onClick={() => setShowModal(false)}
             className="fixed inset-0 bg-black/60 cursor-default border-0"
           />
-          <div className="relative z-10 w-full max-w-xl rounded-2xl bg-white p-6 sm:p-8 shadow-2xl transition-all">
+          <div className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-2xl bg-white p-6 sm:p-8 shadow-2xl transition-all min-w-0 break-words [overflow-wrap:anywhere]">
             {/* Modal Header */}
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-3 min-w-0">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-xl font-bold text-[#0F172A]">
                   Raise a Support Ticket
                 </h3>
@@ -577,13 +596,20 @@ export default function CareerSupportDashboard() {
                   id="ticket-subject"
                   type="text"
                   required
+                  maxLength={TICKET_SUBJECT_MAX_LENGTH}
                   value={ticketForm.subject}
                   onChange={(e) =>
-                    setTicketForm({ ...ticketForm, subject: e.target.value })
+                    setTicketForm({
+                      ...ticketForm,
+                      subject: e.target.value.slice(0, TICKET_SUBJECT_MAX_LENGTH),
+                    })
                   }
                   placeholder="What do you need help with?"
                   className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
                 />
+                <p className="mt-1 text-right text-xs text-slate-400" aria-live="polite">
+                  {ticketForm.subject.length} / {TICKET_SUBJECT_MAX_LENGTH}
+                </p>
               </div>
 
               {/* Row 4: Summary */}
@@ -594,13 +620,20 @@ export default function CareerSupportDashboard() {
                 <textarea
                   id="ticket-summary"
                   rows={4}
+                  maxLength={TICKET_SUMMARY_MAX_LENGTH}
                   value={ticketForm.summary}
                   onChange={(e) =>
-                    setTicketForm({ ...ticketForm, summary: e.target.value })
+                    setTicketForm({
+                      ...ticketForm,
+                      summary: e.target.value.slice(0, TICKET_SUMMARY_MAX_LENGTH),
+                    })
                   }
                   placeholder="Briefly describe your request..."
                   className="mt-1.5 w-full rounded-xl border border-slate-200 p-4 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
                 />
+                <p className="mt-1 text-right text-xs text-slate-400" aria-live="polite">
+                  {ticketForm.summary.length} / {TICKET_SUMMARY_MAX_LENGTH}
+                </p>
               </div>
 
               {/* Action Buttons */}

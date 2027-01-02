@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import {
   ViewButton,
   AdminSearchBar,
@@ -6,6 +7,12 @@ import {
   CommonPagination,
 } from "../../../../components/admin/common";
 import { formatSubmittedDate } from "../utils/enquiryDateUtils";
+import PendingDaysCell from "../../../../components/admin/enquiry/PendingDaysCell";
+import PendingDaysHeader from "../../../../components/admin/enquiry/PendingDaysHeader";
+import {
+  COLLEGE_TPO_TERMINAL_STATUSES,
+  PENDING_DAYS_SORT_VALUES,
+} from "../../../../utils/helper/enquiryPendingDays";
 
 const STATUS_OPTIONS = ["New", "In Progress", "Contacted"];
 
@@ -24,9 +31,12 @@ export default function CollegeEnquiriesTable({
   onRequirementFilterChange,
   stateFilter,
   onStateFilterChange,
+  pendingDaysSort = PENDING_DAYS_SORT_VALUES.DEFAULT,
+  onPendingDaysSortChange,
   states = [],
   requirements = [],
   onViewDetails,
+  onDeleteEnquiry,
   onExportCSV,
 }) {
 
@@ -139,97 +149,103 @@ export default function CollegeEnquiriesTable({
 
       {/* TABLE */}
       <div className="overflow-x-auto border-t border-slate-100">
-        <table className="w-full min-w-[3000px] table-fixed border-collapse text-left text-xs sm:text-sm">
+        <table className="w-full min-w-[3400px] table-fixed border-collapse text-left text-xs sm:text-sm">
           <colgroup>
-            <col className="w-[55px]" />   {/* S.No */}
-            <col className="w-[220px]" />  {/* College */}
+            <col className="w-[60px]" />   {/* S.No */}
+            <col className="w-[225px]" />  {/* College */}
             <col className="w-[150px]" />  {/* State */}
-            <col className="w-[200px]" />  {/* College Email */}
-            <col className="w-[190px]" />  {/* College Contact */}
-            <col className="w-[190px]" />  {/* TPO Name */}
-            <col className="w-[200px]" />  {/* TPO Email */}
-            <col className="w-[145px]" />  {/* TPO Contact */}
-            <col className="w-[160px]" />  {/* Coordinator Name */}
-            <col className="w-[180px]" />  {/* Coordinator Email */}
+            <col className="w-[205px]" />  {/* College Email */}
+            <col className="w-[215px]" />  {/* College Contact */}
+            <col className="w-[235px]" />  {/* TPO Name */}
+            <col className="w-[205px]" />  {/* TPO Email */}
+            <col className="w-[185px]" />  {/* TPO Contact */}
+            <col className="w-[185px]" />  {/* Coordinator Name */}
+            <col className="w-[200px]" />  {/* Coordinator Email */}
             <col className="w-[240px]" />  {/* Coordinator Contact */}
             <col className="w-[150px]" />  {/* City */}
-            <col className="w-[230px]" />  {/* Students Placement */}
-            <col className="w-[230px]" />  {/* Students Internship */}
+            <col className="w-[235px]" />  {/* Students Placement */}
+            <col className="w-[235px]" />  {/* Students Internship */}
             <col className="w-[190px]" />  {/* Requirements */}
             <col className="w-[185px]" />  {/* Submitted */}
-            <col className="w-[100px]" />  {/* Status */}
-            <col className="w-[85px]" />   {/* Action */}
+            <col className="w-[130px]" />  {/* Pending Days */}
+            <col className="w-[110px]" />  {/* Status */}
+            <col className="w-[132px]" />  {/* Action */}
           </colgroup>
                    <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80 text-[10.5px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider select-none">
-              <th className="px-3.5 py-3 text-center whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 S.No
               </th>
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 College / Institution Name
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 State
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 College Email
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 College Contact Number
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 TPO / Placement Head Name
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 TPO Email
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 TPO Contact Number
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Coordinator Name
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Coordinator Email
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Coordinator Contact Number
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 City
               </th>
 
-              <th className="px-3.5 py-3 text-center whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 Students Ready for Placement
               </th>
 
-              <th className="px-3.5 py-3 text-center whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 Students Ready for Internship
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Requirements
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 Submitted
               </th>
 
-              <th className="px-3.5 py-3 whitespace-nowrap">
+              <PendingDaysHeader
+                sortOrder={pendingDaysSort}
+                onSortChange={onPendingDaysSortChange}
+              />
+
+              <th className="px-4 py-3 whitespace-nowrap">
                 Status
               </th>
 
-              <th className="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-50 border-l border-slate-200/70 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-20">
+              <th className="px-4 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-50 border-l border-slate-200/70 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-20 min-w-[132px]">
                 Action
               </th>
             </tr>
@@ -238,7 +254,7 @@ export default function CollegeEnquiriesTable({
                {enquiries.length === 0 ? (
            <tr>
        <td
-        colSpan={18}
+        colSpan={19}
         className="py-12 text-center text-slate-400 text-xs sm:text-sm"
       >
         No college enquiries found matching your criteria.
@@ -409,6 +425,12 @@ export default function CollegeEnquiriesTable({
           );
         })()}
 
+        {/* PENDING DAYS */}
+        <PendingDaysCell
+          record={row}
+          terminalStatuses={COLLEGE_TPO_TERMINAL_STATUSES}
+        />
+
         {/* STATUS */}
         <td className="px-3 py-2.5 whitespace-nowrap">
           {getStatusBadge(row.status)}
@@ -416,10 +438,31 @@ export default function CollegeEnquiriesTable({
 
         {/* FIXED / STICKY ACTION */}
         <td className="px-3 py-2.5 text-center whitespace-nowrap sticky right-0 bg-white group-hover:bg-[#F6F9FE] border-l border-slate-100/90 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.04)] z-10 transition-colors">
-          <ViewButton
-            onClick={() => onViewDetails(row)}
-            label="View"
-          />
+          <div className="inline-flex items-center justify-center gap-1.5">
+            <ViewButton
+              onClick={() => onViewDetails(row)}
+              label="View"
+            />
+            {onDeleteEnquiry && (() => {
+              const canDelete = ["Contacted", "Completed", "Closed"].includes(row.status);
+              return (
+                <button
+                  type="button"
+                  disabled={!canDelete}
+                  onClick={() => canDelete && onDeleteEnquiry(row)}
+                  title={canDelete ? "Delete resolved enquiry" : "Only resolved enquiries can be deleted"}
+                  aria-label={`Delete enquiry ${row.collegeName || row.id || ""}`}
+                  className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors ${
+                    canDelete
+                      ? "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 cursor-pointer"
+                      : "border-slate-200 bg-slate-100 text-slate-400 opacity-50 cursor-not-allowed"
+                  }`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              );
+            })()}
+          </div>
         </td>
       </tr>
     ))

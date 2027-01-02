@@ -125,11 +125,15 @@ export default function StudentInternshipProgram() {
           className="font-hanken inline-flex items-center gap-2 bg-[#0052CC] hover:bg-[#0041a8] text-white font-bold px-5 py-3 sm:px-6 sm:py-3.5 rounded-full shadow-[0_8px_25px_rgba(0,82,204,0.35)] hover:shadow-[0_10px_30px_rgba(0,82,204,0.45)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer select-none text-xs sm:text-sm whitespace-nowrap"
         >
           <HelpCircle className="w-4 h-4 text-white" />
-          <span>Need Help?</span>
+          <span>Enquire now?</span>
         </button>
       </div>
 
-      <InternshipEnquiryModal isOpen={helpOpen} onClose={handleCloseHelp} />
+      <InternshipEnquiryModal
+        isOpen={helpOpen}
+        onClose={handleCloseHelp}
+        programData={internshipProgram}
+      />
 
       <EnrollmentModal
         isOpen={enrollmentOpen}

@@ -285,7 +285,7 @@ describe("CorporateRegistrationModal", () => {
       />
     );
 
-    expect(screen.getByText("Corporate Launchpad")).toBeInTheDocument();
+    expect(screen.getByText("Start Your Corporate Career Journey")).toBeInTheDocument();
     expect(screen.getAllByText(/₹2,000/).length).toBeGreaterThan(0);
 
     const closeBtn = screen.getByRole("button", { name: /close modal/i });
@@ -306,7 +306,11 @@ describe("CorporateRegistrationModal", () => {
       <CorporateRegistrationModal
         isOpen
         onClose={vi.fn()}
-        programData={{ price: 100000, registrationCharge: 1000 }}
+        programData={{
+          price: 100000,
+          registrationCharge: 1000,
+          profiles: [{ profileName: "Software Development", locationAndWorkmode: "Hybrid | Bengaluru" }],
+        }}
       />
     );
 
@@ -316,11 +320,20 @@ describe("CorporateRegistrationModal", () => {
     fireEvent.change(screen.getByPlaceholderText(/10-digit mobile/i), {
       target: { value: "9876543210" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/you@example.com/i), {
+    fireEvent.change(screen.getByPlaceholderText(/enter your email/i), {
       target: { value: "aditi@example.com" },
     });
     fireEvent.change(screen.getByLabelText(/candidate type/i), {
       target: { value: "Fresher" },
+    });
+    fireEvent.change(screen.getByLabelText(/qualification \/ course/i), {
+      target: { value: "B.Tech / B.E." },
+    });
+    fireEvent.change(screen.getByLabelText(/preferred career domain/i), {
+      target: { value: "Software Development" },
+    });
+    fireEvent.change(screen.getByLabelText(/when can you start/i), {
+      target: { value: "Immediately" },
     });
     fireEvent.click(screen.getByRole("checkbox"));
 

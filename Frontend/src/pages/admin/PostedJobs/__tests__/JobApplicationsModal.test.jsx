@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import toast from 'react-hot-toast';
 import JobApplicationsModal from '../components/JobApplicationsModal';
 import { getAdminJobApplicants } from '../../../../services/admin/admin-jobs';
+import * as candidateMgmt from '../../../../services/admin/candidate-management';
 import { tokenStorage } from '../../../../utils/helper/tokenStorage';
 
 vi.mock('../../../../services/admin/admin-jobs', () => ({
@@ -74,8 +75,15 @@ describe('JobApplicationsModal (live data)', () => {
             email: 'neha@example.com',
             appStatus: 'Rejected',
           }),
+          applicant({
+            id: 'a4',
+            uniqueId: 'HSDDD444',
+            name: 'Rohan Das',
+            email: 'rohan@example.com',
+            appStatus: 'Not Shortlisted',
+          }),
         ],
-        { total: 3, selected: 1, rejected: 1, pending: 1 }
+        { total: 4, selected: 1, rejected: 1, pending: 1 }
       )
     );
 
@@ -85,7 +93,9 @@ describe('JobApplicationsModal (live data)', () => {
     expect(await screen.findByText('Asha Rao')).toBeInTheDocument();
     expect(getAdminJobApplicants).toHaveBeenCalledWith('job-1');
     expect(screen.getByText('Ravi Kumar')).toBeInTheDocument();
-    expect(screen.getByText('Wipro · 3 applications')).toBeInTheDocument();
+    expect(screen.getByText('Rohan Das')).toBeInTheDocument();
+    expect(screen.getAllByText('Not Shortlisted').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Wipro · 4 applications')).toBeInTheDocument();
     expect(screen.getByText('Completed')).toBeInTheDocument();
     expect(screen.queryByText(/sample candidate records/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Aditi Sharma')).not.toBeInTheDocument();
@@ -217,6 +227,77 @@ describe('JobApplicationsModal (live data)', () => {
       expect(screen.getAllByText('asha@example.com').length).toBeGreaterThan(1)
     );
     expect(screen.queryByText('aditi@example.com')).not.toBeInTheDocument();
+  });
+
+  it('fetches full student details using resolved studentId instead of application id and surfaces errors', async () => {
+    let resolveProfile;
+    const getStudentSpy = vi
+      .spyOn(candidateMgmt, 'getStudentById')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveProfile = resolve;
+          })
+      )
+      .mockResolvedValueOnce({
+        success: false,
+        error: { message: 'Student not found' },
+      });
+
+    getAdminJobApplicants.mockResolvedValue(
+      payload(
+        [
+          applicant({
+            id: 'app-99',
+            studentId: 'cand-55',
+            createdAt: '2026-12-18T06:04:17.021Z',
+            lastLogin: '2026-12-19T09:22:28.464Z',
+          }),
+        ],
+        {
+          total: 1,
+          selected: 0,
+          rejected: 0,
+          pending: 1,
+        }
+      )
+    );
+
+    const { rerender } = render(<JobApplicationsModal isOpen onClose={vi.fn()} job={job} />);
+    fireEvent.click(await screen.findByRole('button', { name: /view/i }));
+
+    await waitFor(() => expect(getStudentSpy).toHaveBeenCalledWith('cand-55'));
+    expect(screen.getByText('Loading student profile details...')).toBeInTheDocument();
+
+    resolveProfile({
+      success: true,
+      data: {
+        data: {
+          _id: 'cand-55',
+          firstName: 'Asha',
+          lastName: 'Rao',
+          createdAt: '2026-12-16T00:00:00.000Z',
+          userId: { _id: 'u-55', lastLogin: '2026-12-19T08:00:00.000Z' },
+          personal: { contactNumber: '9123456780' },
+          academics: { higherEducation: { collegeName: 'NIT Trichy', degree: 'B.Tech' } },
+        },
+      },
+    });
+
+    expect((await screen.findAllByText('NIT Trichy')).length).toBeGreaterThan(0);
+    expect(screen.getByText('9123456780')).toBeInTheDocument();
+    expect(screen.getAllByText('2026-12-16').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/19 Dec 2026/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getAllByTitle('Close')[1]);
+    rerender(<JobApplicationsModal isOpen onClose={vi.fn()} job={{ ...job, id: 'job-2' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: /view/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to load full student details: Student not found'
+    );
+    expect(screen.getAllByText('B.Tech - CSE').length).toBeGreaterThan(1);
+    getStudentSpy.mockRestore();
   });
 
   it('exports only the loaded applicants as CSV', async () => {

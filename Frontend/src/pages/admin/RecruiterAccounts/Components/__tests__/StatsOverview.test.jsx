@@ -1,15 +1,6 @@
-﻿import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
 import StatsOverview from '../StatsOverview';
-
-vi.mock('../StatCard', () => ({
-  default: ({ title, value }) => (
-    <div>
-      <span>{title}</span>
-      <span>{value}</span>
-    </div>
-  ),
-}));
 
 describe('StatsOverview', () => {
   it('renders distinct titles and provided stats', () => {

@@ -16,6 +16,11 @@ vi.mock("../../../../services/admin/internship-program-enrollments", () => ({
   updateInternshipEnrollmentStatus: vi.fn(),
 }));
 
+vi.mock("../../../../services/admin/candidate-feedback.service", () => ({
+  getCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+  updateCandidateFeedback: vi.fn().mockResolvedValue({ success: true, data: { feedbackNotes: "" } }),
+}));
+
 vi.mock("react-hot-toast", () => ({
   default: {
     error: vi.fn(),
@@ -196,8 +201,6 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     expect(screen.getByText("Pooja Hegde")).toBeInTheDocument();
     expect(screen.getByText("HS001001")).toBeInTheDocument();
     expect(screen.getByText("HS001002")).toBeInTheDocument();
-    expect(screen.getByText("Full Stack Development")).toBeInTheDocument();
-    expect(screen.getByText("Machine Learning")).toBeInTheDocument();
   });
 
   it("2. displays actual dashboard statistics and card counts from backend stats API", async () => {
@@ -207,17 +210,20 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
       expect(enrollService.getInternshipEnrollmentStats).toHaveBeenCalledTimes(1);
     });
 
-    const totalCard = await screen.findByTestId("stat-total");
-    expect(totalCard).toHaveTextContent("150");
-
-    const todayCard = screen.getByTestId("stat-today");
-    expect(todayCard).toHaveTextContent("5");
-
-    const monthCard = screen.getByTestId("stat-month");
-    expect(monthCard).toHaveTextContent("45");
-
-    const yearCard = screen.getByTestId("stat-year");
-    expect(yearCard).toHaveTextContent("150");
+    const allTab = await screen.findByRole("button", { name: /^All/i });
+    expect(allTab).toHaveTextContent("150");
+    expect(
+      screen.getByRole("button", { name: /Accepted \/ Onboarding Pending/i })
+    ).toHaveTextContent("40");
+    expect(
+      screen.getByRole("button", { name: /Payment Completed \/ Under Review/i })
+    ).toHaveTextContent("50");
+    expect(
+      screen.getByRole("button", { name: /Ongoing Internship/i })
+    ).toHaveTextContent("15");
+    expect(
+      screen.getByRole("button", { name: /^Refunded/i })
+    ).toHaveTextContent("10");
   });
 
   it("3. handles server-side pagination correctly", async () => {
@@ -246,12 +252,12 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     });
 
     const statusMap = [
-      { tab: /Selected/i, expected: "SELECTED" },
-      { tab: /Pending/i, expected: "PENDING" },
-      { tab: /Ongoing/i, expected: "ONGOING" },
-      { tab: /Running/i, expected: "RUNNING" },
-      { tab: /Completed/i, expected: "COMPLETED" },
-      { tab: /Refund/i, expected: "REFUND" },
+      { tab: /Accepted \/ Onboarding Pending/i, expected: "SELECTED" },
+      { tab: /Payment Completed \/ Under Review/i, expected: "PENDING" },
+      { tab: /Ongoing Internship/i, expected: "ONGOING" },
+      { tab: /Internship Closed/i, expected: "COMPLETED" },
+      { tab: /Rejected \/ Refund Pending/i, expected: "REJECTED" },
+      { tab: /^Refunded/i, expected: "REFUND" },
     ];
 
     for (const { tab, expected } of statusMap) {
@@ -323,7 +329,7 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     });
 
     const rahulRow = screen.getByText("Rahul Verma").closest("tr");
-    const viewBtn = within(rahulRow).getByRole("button", { name: "View" });
+    const viewBtn = within(rahulRow).getByRole("button", { name: "View details" });
     fireEvent.click(viewBtn);
 
     await waitFor(() => {
@@ -332,9 +338,9 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
       );
     });
 
-    expect(await screen.findByRole("heading", { name: "Rahul Verma" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Rahul Verma/i })).toBeInTheDocument();
     // Verify explicit null feePaid does NOT fall back to table row's "₹10,000"
-    expect(screen.getByText(/Program Fee:/)).toHaveTextContent("Program Fee: —");
+    expect(screen.getByText("Program Fee").parentElement).toHaveTextContent("Program Fee—");
   });
 
   it("7. persists status updates through backend PATCH API and refreshes listing & stats", async () => {
@@ -355,11 +361,12 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
 
     // View Pooja (who is Pending)
     const poojaRow = screen.getByText("Pooja Hegde").closest("tr");
-    const viewBtn = within(poojaRow).getByRole("button", { name: "View" });
+    const viewBtn = within(poojaRow).getByRole("button", { name: "View details" });
     fireEvent.click(viewBtn);
 
-    const markSelectedBtn = await screen.findByRole("button", { name: "Mark as Selected" });
+    const markSelectedBtn = await screen.findByRole("button", { name: "Accept application" });
     fireEvent.click(markSelectedBtn);
+    fireEvent.click(await screen.findByRole("button", { name: "Update Status" }));
 
     await waitFor(() => {
       expect(enrollService.updateInternshipEnrollmentStatus).toHaveBeenCalledWith(
@@ -391,22 +398,23 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     });
 
     const poojaRow = screen.getByText("Pooja Hegde").closest("tr");
-    const viewBtn = within(poojaRow).getByRole("button", { name: "View" });
+    const viewBtn = within(poojaRow).getByRole("button", { name: "View details" });
     fireEvent.click(viewBtn);
 
-    const markRefundBtn = await screen.findByRole("button", { name: "Mark as Refund" });
-    fireEvent.click(markRefundBtn);
+    const markRejectBtn = await screen.findByRole("button", { name: "Reject application" });
+    fireEvent.click(markRejectBtn);
+    fireEvent.click(await screen.findByRole("button", { name: "Update Status" }));
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith("Database connection failed");
     });
 
-    // 1. Modal status restored to original "Pending"
-    const modal = screen.getByRole("heading", { name: "Pooja Hegde" }).closest(".relative");
-    expect(within(modal).getByText("Pending")).toBeInTheDocument();
+    // 1. Modal status restored to original "Payment Completed / Under Review"
+    const modal = screen.getByRole("heading", { name: /Pooja Hegde/i }).closest(".relative");
+    expect(within(modal).getAllByText("Payment Completed / Under Review").length).toBeGreaterThan(0);
 
-    // 2. Table row status restored to original "Pending"
-    expect(within(poojaRow).getByText("Pending")).toBeInTheDocument();
+    // 2. Table row status restored to original "Payment Completed / Under Review"
+    expect(within(poojaRow).getByText("Payment Completed / Under Review")).toBeInTheDocument();
   });
 
   it("9. backend date filtering: passes startDate, endDate, resets page to 1, and supports pagination on filtered results", async () => {
@@ -502,10 +510,10 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     });
 
     const poojaRow = screen.getByText("Pooja Hegde").closest("tr");
-    const viewBtn = within(poojaRow).getByRole("button", { name: "View" });
+    const viewBtn = within(poojaRow).getByRole("button", { name: "View details" });
     fireEvent.click(viewBtn);
 
-    expect(await screen.findByRole("heading", { name: "Pooja Hegde" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Pooja Hegde/i })).toBeInTheDocument();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
@@ -587,35 +595,37 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
 
     expect(await screen.findByText("Zoya Khan")).toBeInTheDocument();
     expect(screen.getByText("CustomState")).toBeInTheDocument();
-    expect(screen.getAllByText("Close").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Closed").length).toBeGreaterThanOrEqual(2);
 
-    // Column header sorting across S.No., Name, Student ID, Enrollment ID, Email ID, Mobile No., Enrollment Date, Time Cycle, Internship Profile, Status
+    // Column header sorting across the enrollment table columns.
     const tableHeaders = [
       "Name",
       "Name",
-      "Enrollment Date",
+      "Enrolled / Payment",
       "Time Cycle",
-      "S.No.",
+      "Joining Date",
+      "Internship Start Date",
+      "Internship End Date",
+      "S. No.",
       "Student ID",
       "Enrollment ID",
       "Email ID",
       "Mobile No.",
-      "Internship Profile",
       "Status",
     ];
     for (const headerLabel of tableHeaders) {
       fireEvent.click(screen.getByText(headerLabel));
     }
 
-    // Verify Time Cycle dropdown toggles to Newest and closes on outside click
-    const timeCycleButton = screen.getByRole("button", { name: "Oldest" });
+    // Verify Time Cycle dropdown toggles to Oldest and closes on outside click
+    const timeCycleButton = screen.getByRole("button", { name: "Newest enrollment" });
     fireEvent.click(timeCycleButton);
-    expect(screen.getByRole("button", { name: "Newest" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Oldest enrollment" })).toBeInTheDocument();
     fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole("button", { name: "Newest" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Oldest enrollment" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Oldest" }));
-    fireEvent.click(screen.getByRole("button", { name: "Newest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Newest enrollment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oldest enrollment" }));
 
     // Search and clear search button
     const searchInput = screen.getByPlaceholderText(/search/i);
@@ -628,7 +638,7 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     fireEvent.click(screen.getByTestId("clear-dates"));
     fireEvent.click(screen.getByRole("button", { name: /Reset/i }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Oldest" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Newest enrollment" })).toBeInTheDocument();
     });
   });
 
@@ -639,6 +649,9 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Export/i }));
     expect(exportToCsv).toHaveBeenCalledTimes(1);
+    const [, headers, rows] = exportToCsv.mock.calls[0];
+    expect(headers).not.toContain("Internship Profile");
+    expect(rows[0]).not.toContain("Full Stack Development");
     expect(toast.success).toHaveBeenCalledWith("Enrollments exported successfully");
 
     // Empty state export shows error toast
@@ -647,7 +660,7 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
       message: "Empty",
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Selected/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Accepted \/ Onboarding Pending/i }));
 
     expect(
       await screen.findByText("No enrolled candidates found matching your criteria.")
@@ -674,13 +687,13 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     });
     enrollService.getInternshipEnrollmentProfile.mockRejectedValueOnce(new Error("Profile failed"));
 
-    fireEvent.click(screen.getByRole("button", { name: /Pending/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Payment Completed \/ Under Review/i }));
     expect(await screen.findByText("Rahul Verma")).toBeInTheDocument();
 
     const rahulRow = screen.getByText("Rahul Verma").closest("tr");
-    fireEvent.click(within(rahulRow).getByRole("button", { name: "View" }));
+    fireEvent.click(within(rahulRow).getByRole("button", { name: "View details" }));
 
-    const heading = await screen.findByRole("heading", { name: "Rahul Verma" });
+    const heading = await screen.findByRole("heading", { name: /Rahul Verma/i });
     expect(heading).toBeInTheDocument();
 
     const modal = heading.closest(".relative");
@@ -789,9 +802,11 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     expect(screen.getByText("0 Days")).toBeInTheDocument();
     expect(screen.getByText("1 Day")).toBeInTheDocument();
     expect(screen.getByText("30 Days")).toBeInTheDocument();
-    expect(screen.getByText("Close")).toBeInTheDocument();
+    expect(screen.getByText("Closed")).toBeInTheDocument();
 
-    // Default Oldest sort puts most overdue (-5 Days) first and closed ("Selected") last
+    // Switch to Oldest sort: puts most overdue (-5 Days) first and closed ("Selected") last
+    fireEvent.click(screen.getByRole("button", { name: "Newest enrollment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oldest enrollment" }));
     const rows = screen.getAllByRole("row").slice(1);
     expect(within(rows[0]).getByText("Overdue Candidate")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Due Today Candidate")).toBeInTheDocument();
@@ -803,8 +818,8 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
     expect(screen.getByText("-5 Days").className).toContain("bg-rose-50");
 
     // Modal preserves negative Time Cycle
-    fireEvent.click(within(rows[0]).getByRole("button", { name: "View" }));
-    const heading = await screen.findByRole("heading", { name: "Overdue Candidate" });
+    fireEvent.click(within(rows[0]).getByRole("button", { name: "View details" }));
+    const heading = await screen.findByRole("heading", { name: /Overdue Candidate/i });
     const modal = heading.closest(".relative");
     expect(within(modal).getByText("-5 Days")).toBeInTheDocument();
 
@@ -819,6 +834,239 @@ describe("InternshipProgramEnrollments Page - Real Backend Integration", () => {
         expect.arrayContaining(["One Day Candidate", "1 Day"]),
         expect.arrayContaining(["Fresh Candidate", "30 Days"]),
         expect.arrayContaining(["Selected Closed Candidate", "Close"]),
+      ])
+    );
+  });
+
+  it("15. displays enrollment-specific snapshot durations (55 Days, 100 Days, 1200 Days) and safe Not recorded historical values consistently across table, modal, sorting, and CSV export", async () => {
+    const snapshotStudents = [
+      {
+        sNo: 1,
+        id: "snap_a",
+        name: "Student A 65-Day",
+        uniqueId: "HS201",
+        email: "studenta@example.com",
+        mobile: "9999910001",
+        enrollmentDate: "08 Dec 2026",
+        timeCycle: "55 Days",
+        remainingDays: 55,
+        enrolledDurationDays: 65,
+        internshipProfile: "Full Stack",
+        status: "Pending",
+      },
+      {
+        sNo: 2,
+        id: "snap_b",
+        name: "Anjali Yadav",
+        uniqueId: "HS202",
+        email: "anjali@example.com",
+        mobile: "9999910002",
+        enrollmentDate: "18 Dec 2026",
+        timeCycle: "100 Days",
+        remainingDays: 100,
+        enrolledDurationDays: 100,
+        internshipProfile: "Data Science",
+        status: "Pending",
+      },
+      {
+        sNo: 3,
+        id: "snap_hist",
+        name: "Historical Candidate",
+        uniqueId: "HS203",
+        email: "hist@example.com",
+        mobile: "9999910003",
+        enrollmentDate: "01 Nov 2026",
+        timeCycle: "Not recorded",
+        remainingDays: null,
+        enrolledDurationDays: null,
+        internshipProfile: "Cloud",
+        status: "Ongoing Internship",
+      },
+      {
+        sNo: 4,
+        id: "snap_long",
+        name: "Extended Cycle Candidate",
+        uniqueId: "HS204",
+        email: "extended@example.com",
+        mobile: "9999910004",
+        enrollmentDate: "18 Dec 2026",
+        timeCycle: "1200 Days",
+        remainingDays: 1200,
+        enrolledDurationDays: 1200,
+        internshipProfile: "AI/ML",
+        status: "Pending",
+      },
+    ];
+
+    enrollService.getInternshipEnrollments.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          students: snapshotStudents,
+          pagination: { currentPage: 1, limit: 10, totalRecords: 4, totalPages: 1 },
+        },
+      },
+    });
+    enrollService.getInternshipEnrollmentProfile.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          _id: "snap_b",
+          formatted: {
+            timeCycle: "100 Days",
+            remainingDays: 100,
+            enrolledDurationDays: 100,
+            status: "Pending",
+            feePaid: "₹10,000",
+          },
+        },
+      },
+    });
+
+    render(<EnrollInternshipProgram />);
+
+    expect(await screen.findByText("100 Days")).toBeInTheDocument();
+    expect(screen.getByText("55 Days")).toBeInTheDocument();
+    expect(screen.getByText("1200 Days")).toBeInTheDocument();
+    expect(screen.getByText("Not recorded")).toBeInTheDocument();
+
+    // Non-numeric "Not recorded" must not be styled as urgent rose
+    expect(screen.getByText("Not recorded").className).not.toContain("bg-rose-50");
+
+    // Switch to Oldest sort: orders numeric remainingDays ascending (55 < 100 < 1200) before Not recorded
+    fireEvent.click(screen.getByRole("button", { name: "Newest enrollment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oldest enrollment" }));
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(within(rows[0]).getByText("Student A 65-Day")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Anjali Yadav")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Extended Cycle Candidate")).toBeInTheDocument();
+    expect(within(rows[3]).getByText("Historical Candidate")).toBeInTheDocument();
+
+    // Opening Anjali Yadav's View modal shows the exact same "100 Days" value
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "View details" }));
+    const heading = await screen.findByRole("heading", { name: /Anjali Yadav/i });
+    const modal = heading.closest(".relative");
+    expect(within(modal).getByText("100 Days")).toBeInTheDocument();
+    expect(within(modal).getByText("100 Days").className).not.toContain("text-rose-600");
+
+    // CSV export preserves the exact same snapshot and historical values
+    fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+    expect(exportToCsv).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.arrayContaining([
+        expect.arrayContaining(["Student A 65-Day", "55 Days"]),
+        expect.arrayContaining(["Anjali Yadav", "100 Days"]),
+        expect.arrayContaining(["Extended Cycle Candidate", "1200 Days"]),
+        expect.arrayContaining(["Historical Candidate", "Not recorded"]),
+      ])
+    );
+  });
+
+  it("16. displays, sorts, and exports Amount Paid, Coupon Code Used, and Discount Applied columns", async () => {
+    const paymentStudents = [
+      {
+        id: "pay_1",
+        enrollmentId: "INT-2026-000101",
+        name: "Coupon Student",
+        uniqueId: "HS100101",
+        email: "coupon@example.com",
+        mobile: "9876500101",
+        enrollmentDate: "20 Dec 2026",
+        amountPaid: 8000,
+        couponCode: "COUPZO2",
+        discountAmount: 2000,
+        timeCycle: "90 Days",
+        status: "Pending",
+      },
+      {
+        id: "pay_2",
+        enrollmentId: "INT-2026-000102",
+        name: "No Coupon Student",
+        uniqueId: "HS100102",
+        email: "nocoupon@example.com",
+        mobile: "9876500102",
+        enrollmentDate: "21 Dec 2026",
+        amountPaid: 10000,
+        couponCode: null,
+        discountAmount: 0,
+        timeCycle: "95 Days",
+        status: "Pending",
+      },
+      {
+        id: "pay_3",
+        enrollmentId: "INT-2026-000103",
+        name: "Unpaid Student",
+        uniqueId: "HS100103",
+        email: "unpaid@example.com",
+        mobile: "9876500103",
+        enrollmentDate: "22 Dec 2026",
+        amountPaid: null,
+        couponCode: null,
+        discountAmount: null,
+        timeCycle: "Not recorded",
+        status: "Pending",
+      },
+    ];
+
+    enrollService.getInternshipEnrollments.mockResolvedValueOnce({
+      success: true,
+      data: {
+        data: {
+          students: paymentStudents,
+          pagination: { currentPage: 1, limit: 10, totalRecords: 3, totalPages: 1 },
+        },
+      },
+    });
+
+    render(<EnrollInternshipProgram />);
+
+    expect(await screen.findByText("Coupon Student")).toBeInTheDocument();
+    expect(screen.getByText("Amount Paid")).toBeInTheDocument();
+    expect(screen.getByText("Coupon Code Used")).toBeInTheDocument();
+    expect(screen.getByText("Discount Applied")).toBeInTheDocument();
+
+    const rows = screen.getAllByRole("row").slice(1);
+    // Default Newest order: Unpaid (22 Dec), No Coupon (21 Dec), Coupon (20 Dec)
+    expect(within(rows[2]).getByText("₹8,000")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("COUPZO2")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("₹2,000")).toBeInTheDocument();
+
+    expect(within(rows[1]).getByText("₹10,000")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("₹0")).toBeInTheDocument();
+
+    expect(within(rows[0]).queryByText(/₹/)).not.toBeInTheDocument();
+
+    // Sort by Amount Paid ascending: null (-1) -> 8000 -> 10000
+    fireEvent.click(screen.getByRole("columnheader", { name: /Amount Paid/i }));
+    let sortedRows = screen.getAllByRole("row").slice(1);
+    expect(within(sortedRows[0]).getByText("Unpaid Student")).toBeInTheDocument();
+    expect(within(sortedRows[1]).getByText("Coupon Student")).toBeInTheDocument();
+    expect(within(sortedRows[2]).getByText("No Coupon Student")).toBeInTheDocument();
+
+    // Sort by Discount Applied descending: 2000 -> 0 -> null (-1)
+    fireEvent.click(screen.getByRole("columnheader", { name: /Discount Applied/i }));
+    fireEvent.click(screen.getByRole("columnheader", { name: /Discount Applied/i }));
+    sortedRows = screen.getAllByRole("row").slice(1);
+    expect(within(sortedRows[0]).getByText("Coupon Student")).toBeInTheDocument();
+    expect(within(sortedRows[1]).getByText("No Coupon Student")).toBeInTheDocument();
+    expect(within(sortedRows[2]).getByText("Unpaid Student")).toBeInTheDocument();
+
+    // Sort by Coupon Code Used descending: "coupzo2" -> ""
+    fireEvent.click(screen.getByRole("columnheader", { name: /Coupon Code Used/i }));
+    fireEvent.click(screen.getByRole("columnheader", { name: /Coupon Code Used/i }));
+    sortedRows = screen.getAllByRole("row").slice(1);
+    expect(within(sortedRows[0]).getByText("Coupon Student")).toBeInTheDocument();
+
+    // CSV export includes Amount Paid, Coupon Code Used, and Discount Applied headers & values
+    fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+    expect(exportToCsv).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.arrayContaining(["Amount Paid", "Coupon Code Used", "Discount Applied"]),
+      expect.arrayContaining([
+        expect.arrayContaining(["Coupon Student", "₹8,000", "COUPZO2", "₹2,000"]),
+        expect.arrayContaining(["No Coupon Student", "₹10,000", "—", "₹0"]),
+        expect.arrayContaining(["Unpaid Student", "—", "—", "—"]),
       ])
     );
   });

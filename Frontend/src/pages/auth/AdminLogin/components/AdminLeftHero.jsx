@@ -52,8 +52,7 @@ export default function AdminLeftHero() {
           <img
             src={MainLogo}
             alt="HireShala Logo"
-            className="h-8 sm:h-9 w-auto object-contain drop-shadow-sm"
-          />
+            className="h-8 sm:h-9 w-auto object-contain drop-shadow-sm" loading="lazy" decoding="async" />
         </Link>
       </div>
 

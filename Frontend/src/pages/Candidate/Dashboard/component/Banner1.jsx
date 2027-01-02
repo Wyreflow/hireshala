@@ -3,7 +3,7 @@ import BannerCTA from "./BannerCTA";
 import useProgramPricing from "../../../../hooks/useProgramPricing";
 import ProgramDisabledModal from "../../../../components/ProgramDisabledModal";
 
-import banner1Effect from "../../../../assets/icons/banner_1_effect.svg";
+import banner1Effect from "../../../../assets/webp/banner_1_effect.webp";
 import rectangle62 from "../../../../assets/icons/Rectangle 62.svg";
 import rectangle62Mobile from "../../../../assets/icons/Rectangle 62 (1).svg";
 import rectangle63 from "../../../../assets/icons/Rectangle 63.svg";
@@ -14,9 +14,9 @@ import calendarDotsIcon from "../../../../assets/icons/CalendarDots.svg";
 import chartBarIcon from "../../../../assets/icons/ChartBar.svg";
 
 /**
- * Banner1 Component - Corporate Launchpad
+ * Banner1 Component - Corporate Launchpad (Struggling to Land Your First Job?)
  */
-const Banner1 = () => {
+const Banner1 = ({ isActive = true }) => {
   const { corporateLaunchpad } = useProgramPricing();
   const [disabledModalOpen, setDisabledModalOpen] = useState(false);
   const isAvailable = corporateLaunchpad
@@ -24,39 +24,34 @@ const Banner1 = () => {
     : true;
 
   const rawDuration = String(
-    corporateLaunchpad?.programDuration || "12-month"
-  );
-  const durationText = rawDuration.toLowerCase().includes("month")
-    ? rawDuration
-    : `${rawDuration}-month`;
-  const durationTitle = rawDuration.toLowerCase().includes("month")
-    ? rawDuration
-    : `${rawDuration} - Month`;
+    corporateLaunchpad?.programDuration || "12 - Month"
+  ).trim();
+  const durationLabel = rawDuration
+    ? rawDuration.toLowerCase().includes("month")
+      ? rawDuration
+      : `${rawDuration} - Month`
+    : "12 - Month";
 
   const highlights = [
     {
       icon: calendarDotsIcon,
-      title: durationTitle,
-      subtitle: "Career Accelerator",
-      alt: durationTitle,
+      title: `${durationLabel} Career Accelerator`,
+      alt: "Career Accelerator",
     },
     {
       icon: buildingOfficeIcon,
-      title: "Corporate Environment",
-      subtitle: "Exposure",
-      alt: "Corporate Environment",
+      title: "Real Corporate Exposure",
+      alt: "Real Corporate Exposure",
     },
     {
       icon: group201Icon,
-      title: "Practical Workspace",
-      subtitle: "Experience",
-      alt: "Practical Workspace",
+      title: "Hands-on Work Experience",
+      alt: "Hands-on Work Experience",
     },
     {
       icon: chartBarIcon,
-      title: "Career Growth &",
-      subtitle: "Professional Development",
-      alt: "Career Growth",
+      title: "Professional Skill Development",
+      alt: "Professional Skill Development",
     },
   ];
 
@@ -67,24 +62,32 @@ const Banner1 = () => {
   };
 
   return (
-    <div className="relative w-full min-h-[269px] md:min-h-[315px] rounded-[16px] overflow-hidden cursor-default shadow-xl font-inter shrink-0 select-none bg-[#010B26]">
+    <div
+      className={`relative w-full min-h-[260px] md:h-[265px] rounded-[16px] overflow-hidden cursor-default shadow-xl font-inter shrink-0 select-none bg-[#010B26] flex flex-col justify-center ${
+        isActive ? "promo-slide-active" : ""
+      }`}
+    >
       {/* Large Blue Gradient Shape (Rectangle 63) */}
-      <picture className="absolute inset-y-0 -left-6 md:left-0 z-0 pointer-events-none select-none">
+      <picture className="absolute inset-y-0 -left-4 md:left-0 z-0 pointer-events-none select-none">
         <source media="(min-width: 768px)" srcSet={rectangle63} />
         <img
           src={rectangle63Mobile}
           alt="Corporate Launchpad Background Vector"
-          className="w-[300px] sm:w-[340px] md:w-[640px] h-full object-cover object-left opacity-100"
+          className="w-[290px] sm:w-[340px] md:w-[680px] h-full object-cover object-left opacity-100"
+          loading="lazy"
+          decoding="async"
         />
       </picture>
 
       {/* Dark Blue Curved Shape (Rectangle 62) */}
-      <picture className="absolute bottom-0 right-0 z-10 pointer-events-none select-none">
+      <picture className="absolute bottom-0 right-0 z-0 md:z-10 pointer-events-none select-none">
         <source media="(min-width: 768px)" srcSet={rectangle62} />
         <img
           src={rectangle62Mobile}
           alt="Dark Blue Background Accent"
           className="w-[105px] md:w-[281px] h-[134px] md:h-[225px] opacity-100"
+          loading="lazy"
+          decoding="async"
         />
       </picture>
 
@@ -94,6 +97,8 @@ const Banner1 = () => {
         alt=""
         aria-hidden="true"
         className="hidden md:block absolute inset-y-0 right-0 h-full w-auto pointer-events-none select-none z-20"
+        loading="lazy"
+        decoding="async"
       />
 
       {/* Decorative Dot Grid Pattern */}
@@ -107,77 +112,72 @@ const Banner1 = () => {
       </div>
 
       {/* Main Content Layout Container */}
-      <div className="relative z-10 w-full h-full flex flex-col md:flex-row md:items-center md:justify-between gap-5 md:gap-6 px-4 py-5 sm:px-6 md:px-8 lg:px-10 md:py-6">
-        {/* ================= LEFT SIDE: HEADINGS, DESCRIPTION & CTA ================= */}
-        <div className="flex flex-col justify-between gap-3 md:gap-4 min-w-0 flex-1 max-w-full md:max-w-[500px] lg:max-w-[540px]">
-          <div className="flex flex-col gap-1.5 md:gap-2 min-w-0">
-            <h1 className="text-[22px] sm:text-[28px] md:text-[30px] lg:text-[40px] font-black font-inter tracking-[-0.5px] leading-[28px] sm:leading-[34px] md:leading-[36px] lg:leading-[47px] flex flex-wrap items-baseline gap-x-2 uppercase">
-              <span className="text-white">CORPORATE</span>
-              <span className="text-[#FE9A00]">LAUNCHPAD</span>
+      <div className="relative z-10 w-full h-full flex flex-col justify-between md:flex-row md:items-center md:justify-between gap-1.5 md:gap-6 px-3 py-2 sm:px-5 sm:py-3 md:px-8 lg:px-10 md:py-4">
+        {/* ================= LEFT SIDE: HEADING, SUBTITLE, DESCRIPTION & CTA ================= */}
+        <div className="flex flex-col justify-center gap-1.5 md:gap-3 min-w-0 flex-1 max-w-full md:max-w-[490px] lg:max-w-[530px]">
+          <div className="flex flex-col gap-1 md:gap-2 min-w-0">
+            <h1 className="promo-enter-up font-inter font-black text-[15.5px] sm:text-[21px] md:text-[28px] lg:text-[34px] leading-[1.12] tracking-[-0.02em] uppercase text-white">
+              STRUGGLING TO LAND YOUR FIRST JOB?
             </h1>
 
-            <h2 className="text-[17px] sm:text-[20px] md:text-[21px] lg:text-[24px] font-bold md:font-semibold font-inter leading-[24px] sm:leading-[28px] lg:leading-[34px] flex flex-col">
-              <span className="text-white">Launch Your Career.</span>
-              <span className="text-[#FE9A00]">Make Real Impact.</span>
+            <h2 className="promo-enter-up-delay font-inter font-bold text-[11.5px] sm:text-[14px] md:text-[17px] lg:text-[19px] leading-[1.25] md:leading-[1.3] text-white">
+              Don&apos;t let lack of experience{" "}
+              <span className="promo-highlight-reveal text-[#FE9A00]">
+                hold you back.
+              </span>
             </h2>
 
-            <p className="max-w-[360px] text-[11px] sm:text-[12.5px] md:text-[13px] lg:text-[14px] font-normal md:font-medium leading-[16px] md:leading-[18px] text-[#DBEAFE] md:text-white font-inter">
-              A {durationText} career acceleration journey that gives you
-              real-world experience, industry exposure, and the skills employers
-              value.
+            <p className="promo-enter-up-delay max-w-[420px] font-inter font-normal text-[10px] sm:text-[12px] md:text-[13px] lg:text-[14px] leading-[1.35] md:leading-[1.45] text-[#DBEAFE]">
+              Get real-world corporate exposure, practical experience and the
+              skills to take your career forward.
             </p>
           </div>
 
           {/* CTA Button */}
-          <div className="pt-1">
+          <div className="promo-enter-cta pt-0.5 md:pt-1">
             <BannerCTA
               to="/student/go-premium/corporate-launchpad"
               onClick={!isAvailable ? handleCtaClick : undefined}
               label={isAvailable ? "START YOUR JOURNEY" : "PROGRAM NOTICE"}
-              className="inline-flex items-center justify-between w-[176px] md:w-[205px] h-[32px] md:h-[32px] px-4 md:px-3 py-1 bg-white rounded-full md:rounded-[25px] gap-2 shadow-md md:shadow-[0px_0px_4px_4px_#EAB30840] hover:bg-slate-50 transition-all hover:scale-[1.02] active:scale-[0.98] group/btn shrink-0"
-              textClassName="font-inter font-bold md:font-extrabold text-[10px] md:text-[12.5px] leading-none text-[#1E3A8A] md:text-[#FF9900] uppercase text-center tracking-normal whitespace-nowrap"
-              iconBgClassName="w-4 h-4 md:w-5 md:h-5 rounded-full bg-transparent md:bg-[#FF9900] flex items-center justify-center group-hover/btn:translate-x-0.5 transition-transform shrink-0"
-              iconClassName="w-3.5 h-3.5 md:w-3 md:h-3 text-[#1E3A8A] md:text-white stroke-[2.5]"
+              className="inline-flex items-center justify-between w-[178px] sm:w-[195px] md:w-[215px] h-[28px] md:h-[36px] px-3.5 md:px-4 py-1 bg-white rounded-full gap-2 shadow-md md:shadow-[0px_0px_4px_4px_#EAB30840] hover:bg-slate-50 transition-all hover:scale-[1.02] active:scale-[0.98] group/btn shrink-0"
+              textClassName="font-inter font-extrabold text-[10px] md:text-[12px] leading-none text-[#FF9900] uppercase text-center tracking-normal whitespace-nowrap"
+              iconBgClassName="w-4.5 h-4.5 md:w-5.5 md:h-5.5 rounded-full bg-[#FF9900] flex items-center justify-center group-hover/btn:translate-x-0.5 transition-transform shrink-0"
+              iconClassName="w-2.5 h-2.5 md:w-3 md:h-3 text-white stroke-[2.5]"
             />
           </div>
         </div>
 
         {/* ================= RIGHT SIDE: PROGRAM HIGHLIGHTS ================= */}
-        <div className="flex flex-col items-start select-none shrink-0 w-full md:w-[245px] lg:w-[275px] xl:w-[295px] md:mr-4 lg:mr-8 xl:mr-14">
-          <div>
-            <h3 className="text-[19px] sm:text-[20px] lg:text-[24px] font-semibold leading-tight font-inter flex flex-wrap items-center gap-x-2">
-              <span className="text-white">Real Work</span>
-              <span className="text-[#FF9900]">Real Impact.</span>
-            </h3>
-            <p className="text-[15px] lg:text-[17px] font-medium leading-snug text-white font-inter mt-1">
-              Program Highlights
-            </p>
-          </div>
+        <div className="promo-enter-right flex flex-col items-start select-none shrink-0 w-full md:w-[285px] lg:w-[330px] xl:w-[355px] md:mr-4 lg:mr-8 xl:mr-14">
+          <p className="font-inter font-semibold text-[11.5px] sm:text-[13px] md:text-[15px] lg:text-[17px] leading-snug text-white">
+            Program Highlights
+          </p>
 
           <div
-            className="mt-2.5 flex flex-col justify-center rounded-[12px] backdrop-blur-md w-full md:w-[235px] lg:w-[250px] p-2.5 gap-2"
+            className="mt-1 md:mt-2.5 grid grid-cols-2 md:flex md:flex-col justify-center rounded-[10px] md:rounded-[12px] backdrop-blur-md w-full p-2 md:p-3 gap-x-2 gap-y-1.5 md:gap-2.5"
             style={{
               background: "#FFFFFF1A",
               border: "0.5px solid rgba(255, 255, 255, 0.4)",
             }}
           >
-            {highlights.map((item) => (
-              <div key={item.title} className="flex items-center gap-2.5 min-w-0">
-                <div className="w-[28px] h-[28px] lg:w-[30px] lg:h-[30px] rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
+            {highlights.map((item, idx) => (
+              <div
+                key={item.alt}
+                style={{ "--stagger": idx }}
+                className="promo-feature-item flex items-center gap-1.5 md:gap-2.5 min-w-0"
+              >
+                <div className="promo-feature-icon w-4.5 h-4.5 md:w-[28px] md:h-[28px] lg:w-[30px] lg:h-[30px] rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
                   <img
                     src={item.icon}
                     alt={item.alt}
-                    className="w-3.5 h-3.5 lg:w-4 lg:h-4 object-contain"
+                    className="w-2.5 h-2.5 md:w-3.5 md:h-3.5 lg:w-4 lg:h-4 object-contain"
+                    loading="lazy"
+                    decoding="async"
                   />
                 </div>
-                <div className="flex flex-col justify-center text-white font-inter min-w-0">
-                  <span className="font-medium text-[11px] lg:text-[12px] leading-[14px] lg:leading-[15px] text-white">
-                    {item.title}
-                  </span>
-                  <span className="font-normal text-[9.5px] lg:text-[10px] leading-[13px] lg:leading-[14px] text-white/90">
-                    {item.subtitle}
-                  </span>
-                </div>
+                <span className="font-inter font-medium text-[9.5px] sm:text-[11px] md:text-[12px] lg:text-[13px] leading-[1.2] md:leading-[1.35] text-white">
+                  {item.title}
+                </span>
               </div>
             ))}
           </div>

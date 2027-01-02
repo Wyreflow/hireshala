@@ -1,19 +1,21 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react";
 import { Plus, RotateCcw, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { AdminPageHeader, exportToCsv } from "../../../components/admin/common";
+import { useRouteModalId } from "../../../components/admin/common/useRouteModalId";
 import { canCurrentUserExportCsv } from "../../../utils/helper/roleUtils";
 
 import managerManagementService from "../../../services/admin/managerManagementService";
 import ManagerStatsCards from "./components/ManagerStatsCards";
 import ManagerAccountsTable from "./components/ManagerAccountsTable";
 import HrAccountsTable from "./components/HrAccountsTable";
-import AddManagerModal from "./components/AddManagerModal";
-import EditManagerModal from "./components/EditManagerModal";
-import ViewManagerModal from "./components/ViewManagerModal";
-import AssignManagerModal from "./components/AssignManagerModal";
-import RemoveAssignmentModal from "./components/RemoveAssignmentModal";
-import ViewHrModal from "./components/ViewHrModal";
+
+const AddManagerModal = lazy(() => import("./components/AddManagerModal"));
+const EditManagerModal = lazy(() => import("./components/EditManagerModal"));
+const ViewManagerModal = lazy(() => import("./components/ViewManagerModal"));
+const AssignManagerModal = lazy(() => import("./components/AssignManagerModal"));
+const RemoveAssignmentModal = lazy(() => import("./components/RemoveAssignmentModal"));
+const ViewHrModal = lazy(() => import("./components/ViewHrModal"));
 
 /**
  * Manager Control Page for Admin Portal
@@ -32,6 +34,7 @@ export default function ManagerControl() {
   const [assigningHr, setAssigningHr] = useState(null);
   const [removingHr, setRemovingHr] = useState(null);
   const [viewingHr, setViewingHr] = useState(null);
+  const { openRouteId, closeRouteId } = useRouteModalId("premium-job-manager-management");
 
   // Fetch real-time data from APIs
   const fetchData = useCallback(async (isSilent = false) => {
@@ -347,7 +350,10 @@ export default function ManagerControl() {
           <ManagerAccountsTable
             managers={managers}
             hrAccounts={hrAccounts}
-            onViewManager={(mgr) => setViewingManager(mgr)}
+            onViewManager={(mgr) => {
+              setViewingManager(mgr);
+              openRouteId(mgr?.id || mgr?._id || mgr?.managerID);
+            }}
             onEditManager={(mgr) => setEditingManager(mgr)}
             onExport={handleExportManagers}
           />
@@ -356,7 +362,10 @@ export default function ManagerControl() {
           <HrAccountsTable
             hrAccounts={hrAccounts}
             managers={managers}
-            onViewHr={(hr) => setViewingHr(hr)}
+            onViewHr={(hr) => {
+              setViewingHr(hr);
+              openRouteId(hr?.recruiterId || hr?.id || hr?._id);
+            }}
             onChangeManager={(hr) => setAssigningHr(hr)}
             onAssignManager={(hr) => setAssigningHr(hr)}
             onRemoveAssignment={(hr) => setRemovingHr(hr)}
@@ -367,59 +376,90 @@ export default function ManagerControl() {
 
       {/* 5. MODALS MATCHING SCREENSHOTS */}
       {/* Modal 1: Add Manager */}
-      <AddManagerModal
-        isOpen={isAddManagerOpen}
-        onClose={() => setIsAddManagerOpen(false)}
-        onAddManager={handleAddManager}
-      />
+      {isAddManagerOpen && (
+        <Suspense fallback={null}>
+          <AddManagerModal
+            isOpen={isAddManagerOpen}
+            onClose={() => setIsAddManagerOpen(false)}
+            onAddManager={handleAddManager}
+          />
+        </Suspense>
+      )}
 
       {/* Modal 2: Edit Manager Account (Screenshot 2) */}
-      <EditManagerModal
-        isOpen={Boolean(editingManager)}
-        manager={editingManager}
-        onClose={() => setEditingManager(null)}
-        onUpdateManager={handleUpdateManager}
-      />
+      {Boolean(editingManager) && (
+        <Suspense fallback={null}>
+          <EditManagerModal
+            isOpen={Boolean(editingManager)}
+            manager={editingManager}
+            onClose={() => setEditingManager(null)}
+            onUpdateManager={handleUpdateManager}
+          />
+        </Suspense>
+      )}
 
       {/* Modal 3: Manager Account Details (Screenshot 1) */}
-      <ViewManagerModal
-        isOpen={Boolean(viewingManager)}
-        manager={viewingManager}
-        hrAccounts={hrAccounts}
-        onClose={() => setViewingManager(null)}
-        onEditManager={(mgr) => setEditingManager(mgr)}
-        onBlockManager={handleBlockManager}
-        onDeleteManager={handleDeleteManager}
-        onViewHr={(hr) => {
-          setViewingManager(null);
-          setViewingHr(hr);
-        }}
-      />
+      {Boolean(viewingManager) && (
+        <Suspense fallback={null}>
+          <ViewManagerModal
+            isOpen={Boolean(viewingManager)}
+            manager={viewingManager}
+            hrAccounts={hrAccounts}
+            onClose={() => {
+              setViewingManager(null);
+              closeRouteId();
+            }}
+            onEditManager={(mgr) => setEditingManager(mgr)}
+            onBlockManager={handleBlockManager}
+            onDeleteManager={handleDeleteManager}
+            onViewHr={(hr) => {
+              setViewingManager(null);
+              setViewingHr(hr);
+              openRouteId(hr?.recruiterId || hr?.id || hr?._id);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Modal 4: Manage HR Assignment (Screenshot 5) */}
-      <AssignManagerModal
-        isOpen={Boolean(assigningHr)}
-        hrAccount={assigningHr}
-        managers={managers}
-        onClose={() => setAssigningHr(null)}
-        onSaveAssignment={handleSaveAssignment}
-      />
+      {Boolean(assigningHr) && (
+        <Suspense fallback={null}>
+          <AssignManagerModal
+            isOpen={Boolean(assigningHr)}
+            hrAccount={assigningHr}
+            managers={managers}
+            onClose={() => setAssigningHr(null)}
+            onSaveAssignment={handleSaveAssignment}
+          />
+        </Suspense>
+      )}
 
       {/* Modal 5: Remove Manager Assignment (Screenshot 4) */}
-      <RemoveAssignmentModal
-        isOpen={Boolean(removingHr)}
-        hrAccount={removingHr}
-        onClose={() => setRemovingHr(null)}
-        onConfirmRemove={handleConfirmRemoveAssignment}
-      />
+      {Boolean(removingHr) && (
+        <Suspense fallback={null}>
+          <RemoveAssignmentModal
+            isOpen={Boolean(removingHr)}
+            hrAccount={removingHr}
+            onClose={() => setRemovingHr(null)}
+            onConfirmRemove={handleConfirmRemoveAssignment}
+          />
+        </Suspense>
+      )}
 
       {/* Modal 6: Recruiter Details (Screenshot 3) */}
-      <ViewHrModal
-        isOpen={Boolean(viewingHr)}
-        hrAccount={viewingHr}
-        onClose={() => setViewingHr(null)}
-        onManageAssignment={(hr) => setAssigningHr(hr)}
-      />
+      {Boolean(viewingHr) && (
+        <Suspense fallback={null}>
+          <ViewHrModal
+            isOpen={Boolean(viewingHr)}
+            hrAccount={viewingHr}
+            onClose={() => {
+              setViewingHr(null);
+              closeRouteId();
+            }}
+            onManageAssignment={(hr) => setAssigningHr(hr)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

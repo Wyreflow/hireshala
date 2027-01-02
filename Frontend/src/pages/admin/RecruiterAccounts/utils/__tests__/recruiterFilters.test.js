@@ -133,6 +133,14 @@ describe('matchesSearch', () => {
     expect(matchesSearch(recruiter(), undefined)).toBe(true);
   });
 
+  it('matches standardized recruiter IDs used by Job Management (HSR/HSMR, normalized)', () => {
+    expect(matchesSearch(recruiter({ uniqueId: 'HSR00ABCD' }), 'HSR00ABCD')).toBe(true);
+    expect(matchesSearch(recruiter({ uniqueId: 'HSR00ABCD' }), 'hsr00abcd')).toBe(true);
+    expect(matchesSearch(recruiter({ uniqueId: 'HSMR439022' }), 'HSMR439022')).toBe(true);
+    expect(matchesSearch(recruiter({ uniqueId: 'HSMR439022' }), 'hsmr-439022')).toBe(true);
+    expect(matchesSearch(recruiter({ uniqueId: 'HSR00ABCD' }), 'HSMR00ABCD')).toBe(false);
+  });
+
   it('rejects a recruiter with no matching field', () => {
     expect(matchesSearch(recruiter(), 'zzz')).toBe(false);
     expect(matchesSearch(recruiter({ location: undefined }), 'zzz')).toBe(false);

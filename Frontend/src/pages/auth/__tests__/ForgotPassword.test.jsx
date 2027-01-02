@@ -26,6 +26,14 @@ import ForgotPassword from "../ForgotPassword/ForgotPassword";
 import API from "../../../utils/api";
 import UpdatePassword from "../UpdatePassword/UpdatePassword";
 
+const rejectPostThroughInterceptor = (serverError) => async (_url, _body, config) => {
+  const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
+  await rejectedInterceptor({
+    ...serverError,
+    config: { ...serverError.config, ...config },
+  });
+};
+
 describe("ForgotPassword Google Sign-In & single error display", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -35,8 +43,43 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
     cleanup();
   });
 
-  it("displays a clear Google Sign-In explanation only once when forgot-password fails", async () => {
+  it("shows the disabled-account message inline when forgot-password is rejected", async () => {
     const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
+    const serverError = {
+      status: 403,
+      config: { responseType: "json", suppressErrorToast: true },
+      response: {
+        data: {
+          message: "Your account has been disabled. Please contact support.",
+        },
+      },
+    };
+
+    mockPost.mockImplementation(async (_url, _body, config) => {
+      const err = { ...serverError, config: { ...serverError.config, ...config } };
+      await rejectedInterceptor(err);
+    });
+
+    render(<ForgotPassword onClose={vi.fn()} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Enter your registered email address"),
+      { target: { value: "blocked@example.com" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send Otp" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          "Your account has been disabled. Please contact support.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    expect(mockToastError).not.toHaveBeenCalled();
+  });
+
+  it("displays a clear Google Sign-In explanation only once when forgot-password fails", async () => {
     const serverError = {
       status: 400,
       config: { responseType: "json", suppressErrorToast: true },
@@ -48,10 +91,7 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
       },
     };
 
-    mockPost.mockImplementation(async (_url, _body, config) => {
-      const err = { ...serverError, config: { ...serverError.config, ...config } };
-      await rejectedInterceptor(err);
-    });
+    mockPost.mockImplementation(rejectPostThroughInterceptor(serverError));
 
     render(<ForgotPassword onClose={vi.fn()} />);
 
@@ -79,22 +119,19 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
   });
 
   it("calls toast.error only once when verify-reset-otp fails", async () => {
-    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
-
     mockPost.mockResolvedValueOnce({
       data: { message: "OTP sent successfully" },
     });
 
-    mockPost.mockImplementationOnce(async (_url, _body, config) => {
-      const err = {
+    mockPost.mockImplementationOnce(
+      rejectPostThroughInterceptor({
         status: 400,
-        config: { responseType: "json", ...config },
+        config: { responseType: "json" },
         response: {
           data: { message: "Invalid OTP" },
         },
-      };
-      await rejectedInterceptor(err);
-    });
+      }),
+    );
 
     render(<ForgotPassword onClose={vi.fn()} />);
 
@@ -143,26 +180,24 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
   });
 
   it("forwards portal context and shows inline error without closing when previous password is reused", async () => {
-    const rejectedInterceptor = API.interceptors.response.handlers[0].rejected;
     const samePasswordMsg =
       "New password cannot be the same as the previous password";
 
     mockPost
       .mockResolvedValueOnce({ data: { message: "OTP sent successfully" } })
       .mockResolvedValueOnce({ data: { message: "Email verified successfully" } })
-      .mockImplementationOnce(async (_url, _body, config) => {
-        const err = {
+      .mockImplementationOnce(
+        rejectPostThroughInterceptor({
           status: 400,
-          config: { responseType: "json", ...config },
+          config: { responseType: "json" },
           response: {
             data: {
               message: samePasswordMsg,
               code: "SAME_AS_PREVIOUS_PASSWORD",
             },
           },
-        };
-        await rejectedInterceptor(err);
-      })
+        }),
+      )
       .mockResolvedValueOnce({ data: { message: "Password reset successfully" } });
 
     const onClose = vi.fn();
@@ -240,5 +275,68 @@ describe("ForgotPassword Google Sign-In & single error display", () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("allows a Google-authenticated candidate to create a password via email OTP in ForgotPassword", async () => {
+    mockPost
+      .mockResolvedValueOnce({ data: { message: "Password reset OTP sent successfully" } })
+      .mockResolvedValueOnce({ data: { message: "OTP verified successfully" } })
+      .mockResolvedValueOnce({ data: { message: "Password reset successfully" } });
+
+    const onClose = vi.fn();
+    render(<ForgotPassword portal="candidate" onClose={onClose} />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Enter your registered email address"),
+      { target: { value: "google.candidate@gmail.com" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send Otp" }));
+
+    await waitFor(() => {
+      expect(mockPost).toHaveBeenNthCalledWith(
+        1,
+        "/auth/forgot-password",
+        { email: "google.candidate@gmail.com", portal: "candidate" },
+        { suppressErrorToast: true },
+      );
+    });
+
+    for (let i = 0; i < 6; i += 1) {
+      fireEvent.change(document.getElementById(`otp-${i}`), {
+        target: { value: String(i + 1) },
+      });
+    }
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Verified ✓" })).toBeInTheDocument();
+    });
+
+    fireEvent.change(document.getElementById("new-password"), {
+      target: { value: "GooglePass@123" },
+    });
+    fireEvent.change(document.getElementById("confirm-password"), {
+      target: { value: "GooglePass@123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Update Password" }));
+
+    await waitFor(() => {
+      expect(mockToastSuccess).toHaveBeenCalledWith("Password reset successfully");
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("blocks invalid, typo, or reserved-domain emails before calling forgot-password API", async () => {
+    render(<ForgotPassword portal="recruiter" onClose={vi.fn()} />);
+
+    for (const invalidEmail of ["user@gmial.com", "user@bad..com", "user@test.invalid"]) {
+      fireEvent.change(
+        screen.getByPlaceholderText("Enter your registered email address"),
+        { target: { value: invalidEmail } },
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Send Otp" }));
+
+      expect(await screen.findByText("Please enter a valid email address")).toBeInTheDocument();
+    }
+    expect(mockPost).not.toHaveBeenCalled();
   });
 });

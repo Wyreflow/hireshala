@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import RichTextContent, {
   OpportunityDetailSections,
-  normalizeResponsibilities,
 } from '../RichTextContent';
+import { normalizeResponsibilities } from '../richTextUtils';
 
 describe('RichTextContent', () => {
   it('returns null for empty or nullish content', () => {
@@ -83,7 +83,7 @@ describe('RichTextContent', () => {
       />
     );
 
-    expect(screen.getByText('About the role')).toBeTruthy();
+    expect(screen.getByText('About the Role')).toBeTruthy();
     expect(screen.getByText('Role overview').tagName).toBe('P');
     expect(screen.getByText('Lead team').tagName).toBe('LI');
     expect(screen.getByText('React, Node.js')).toBeTruthy();

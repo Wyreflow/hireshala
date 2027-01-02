@@ -299,47 +299,44 @@ describe('adaptSubAdminToApi', () => {
     expect(payload.confirmPassword).toBe('NewPassword@123');
   });
 
+  const buildCreateInput = (overrides = {}) => ({
+    fullName: 'Test User',
+    email: 'test@example.com',
+    roleId: 'role-1',
+    expiryDate: '2030-05-20',
+    accountStatus: 'Active',
+    permissions: { dashboard: { page: true, view: true, edit: false } },
+    ...overrides,
+  });
+
+  it('accepts today local date and rejects past local date in create mode', () => {
+    const pad = (n) => String(n).padStart(2, '0');
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayStr = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+
+    const todayPayload = adaptSubAdminToApi(buildCreateInput({ expiryDate: todayStr }), 'create');
+    expect(todayPayload.expiryDate).toBe(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString()
+    );
+
+    expect(() =>
+      adaptSubAdminToApi(buildCreateInput({ expiryDate: yesterdayStr }), 'create')
+    ).toThrow('Expiry date cannot be earlier than the current date.');
+  });
+
   it('throws validation Error on invalid expiryDate, rollover calendar date, and empty create permissions', () => {
     expect(() =>
-      adaptSubAdminToApi(
-        {
-          fullName: 'Test User',
-          email: 'test@example.com',
-          roleId: 'role-1',
-          expiryDate: 'not-a-date',
-          accountStatus: 'Active',
-          permissions: { dashboard: { page: true, view: true, edit: false } },
-        },
-        'create'
-      )
+      adaptSubAdminToApi(buildCreateInput({ expiryDate: 'not-a-date' }), 'create')
     ).toThrow('Invalid expiry date.');
 
     expect(() =>
-      adaptSubAdminToApi(
-        {
-          fullName: 'Test User',
-          email: 'test@example.com',
-          roleId: 'role-1',
-          expiryDate: '2026-02-30',
-          accountStatus: 'Active',
-          permissions: { dashboard: { page: true, view: true, edit: false } },
-        },
-        'create'
-      )
+      adaptSubAdminToApi(buildCreateInput({ expiryDate: '2026-02-30' }), 'create')
     ).toThrow('Invalid expiry date.');
 
     expect(() =>
-      adaptSubAdminToApi(
-        {
-          fullName: 'Test User',
-          email: 'test@example.com',
-          roleId: 'role-1',
-          expiryDate: '2030-05-20',
-          accountStatus: 'Active',
-          permissions: createEmptyPermissions(),
-        },
-        'create'
-      )
+      adaptSubAdminToApi(buildCreateInput({ permissions: createEmptyPermissions() }), 'create')
     ).toThrow('At least one module permission is required.');
   });
 
@@ -467,5 +464,31 @@ describe('adaptRolesFromApi', () => {
 
     expect(adaptRolesFromApi(null)).toEqual([]);
     expect(adaptRolesFromApi({})).toEqual([]);
+  });
+
+  it('keeps deselected pages unchecked on round-trip even when sibling pages remain granted', () => {
+    const permissions = createEmptyPermissions();
+    permissions.jobs_posted_list = { page: true, view: true, edit: true };
+    permissions.under_review = { page: true, view: true, edit: false };
+    permissions.premium_opportunity = { page: false, view: false, edit: false };
+    permissions.recruiter_plan_management = { page: false, view: false, edit: false };
+    permissions.managed_hiring_control = { page: true, view: true, edit: true };
+
+    const rawPermissions = [
+      { module: 'job-posted-list', actions: ['view', 'edit'] },
+      { module: 'premium-opportunities', actions: ['view', 'edit'] },
+      { module: 'under-review', actions: ['view'] },
+      { module: 'recruiter-account-management', actions: ['view', 'edit'] },
+      { module: 'recruiter-plan-management', actions: ['view'] },
+    ];
+
+    const saved = uiPermissionsToApi(permissions, rawPermissions);
+    const reloaded = apiPermissionsToUi(saved);
+
+    expect(reloaded.jobs_posted_list).toEqual({ page: true, view: true, edit: true });
+    expect(reloaded.under_review).toEqual({ page: true, view: true, edit: false });
+    expect(reloaded.premium_opportunity).toEqual({ page: false, view: false, edit: false });
+    expect(reloaded.recruiter_plan_management).toEqual({ page: false, view: false, edit: false });
+    expect(reloaded.managed_hiring_control).toEqual({ page: true, view: true, edit: true });
   });
 });

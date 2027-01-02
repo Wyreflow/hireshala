@@ -1,5 +1,5 @@
 import { User, Mail, Phone, Lock, Key } from "lucide-react";
-import HireshalaLogo from "../../../../assets/icons/Company/hireshala.svg";
+import HireshalaLogo from "../../../../assets/webp/correct_hireshala_logo.webp";
 
 const AdminProfileCard = ({ profile, onChangePassword }) => {
   return (
@@ -41,8 +41,7 @@ const AdminProfileCard = ({ profile, onChangePassword }) => {
               src={HireshalaLogo}
               alt="Hireshala Logo"
               className="w-[32px] h-[32px] sm:w-[48px] sm:h-[48px] rounded-[8px] object-cover shrink-0"
-              style={{ borderRadius: "8px" }}
-            />
+              style={{ borderRadius: "8px" }} loading="lazy" decoding="async" />
             <div>
               <div className="flex items-center gap-1 sm:gap-2.5">
                 <span

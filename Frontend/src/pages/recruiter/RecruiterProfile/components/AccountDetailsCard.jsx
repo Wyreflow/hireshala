@@ -1,11 +1,15 @@
 import { useState } from "react";
+import { useSafeTimeout } from "../../../../hooks/useSafeTimeout";
 import { UserCheck, Copy, Check } from "lucide-react";
 import { ProfileCard, CardHeader } from "./ProfileSection";
+import { tokenStorage } from "../../../../utils/helper/tokenStorage";
 
 const AccountDetailsCard = ({ data, accountStatusLabel, profileStatusLabel }) => {
+  const scheduleTimeout = useSafeTimeout();
   const [copied, setCopied] = useState(false);
   const loginEmail =
-    data?.personalEmailId ||
+    data?.loginEmail ||
+    tokenStorage.getRecruiterLoginEmail() ||
     data?.companyEmailId ||
     "Not provided";
 
@@ -15,7 +19,7 @@ const AccountDetailsCard = ({ data, accountStatusLabel, profileStatusLabel }) =>
     if (recruiterId) {
       void navigator.clipboard.writeText(recruiterId);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      scheduleTimeout(() => setCopied(false), 2000);
     }
   };
 

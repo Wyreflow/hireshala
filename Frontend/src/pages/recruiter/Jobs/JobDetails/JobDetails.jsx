@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 
 // Import local components
@@ -9,19 +9,20 @@ import JobSummary from "./Components/JobSummary";
 import { ConfirmationModal } from "../../common";
 import BannerCloseButton from "../../common/BannerCloseButton";
 import { useDismissedBanners } from "../../common/dismissedBanners";
+import ReopenOpportunityModal from "../../../../components/common/ReopenOpportunityModal";
 
 // Import API services
 import {
   getRecruiterPostedJobById,
   deleteJob,
   updateJob,
-} from "../../../../services/recuriter/recruiter-job";
+} from "../../../../services/recruiter/recruiter-job";
 import {
   getRecruiterPostedInternshipById,
   deleteInternship,
   updateInternship,
-} from "../../../../services/recuriter/recruiter-internship";
-import { getRecruiterApplications } from "../../../../services/recuriter/recruiter-candidate&interview";
+} from "../../../../services/recruiter/recruiter-internship";
+import { getRecruiterApplications } from "../../../../services/recruiter/recruiter-candidate&interview";
 
 import {
   cleanText,
@@ -36,6 +37,8 @@ import {
   extractCompanyName,
 } from "../../../../utils/helper/detailsDataHelper";
 import { subscribeOpportunityRemoved } from "../../../../utils/opportunityEvents";
+import { isDeadlineExpired } from "../../../../utils/helper/opportunityFormatter";
+import usePostingQuota from "../../../../hooks/usePostingQuota";
 
 const getAllCandidatesCount = (job) => {
   if (Array.isArray(job.applications)) return job.applications.length;
@@ -96,10 +99,16 @@ const buildJobData = (job) => {
   const allCandidatesCount = getAllCandidatesCount(job);
   const newCandidatesCount = getNewCandidatesCount(job);
 
-  const respText = formatArrayText(
-    job.rolesAndResponsibilities || job.roleResponsibilities || job.keyResponsibilities
-  );
-  const keyResponsibilities = respText;
+  const rawResponsibilities =
+    job.rolesAndResponsibilities ||
+    job.roleResponsibilities ||
+    job.keyResponsibilities ||
+    [];
+  const keyResponsibilities = Array.isArray(rawResponsibilities)
+    ? rawResponsibilities
+    : typeof rawResponsibilities === "string" && rawResponsibilities.trim()
+      ? [rawResponsibilities]
+      : [];
 
   let empTypeInput = job.employmentType || job.type;
   if (!empTypeInput && job.internshipDuration) {
@@ -137,8 +146,6 @@ const buildJobData = (job) => {
     experience: job.experience || "",
     duration: job.internshipDuration || "",
     numberOfOpenings: job.numberOfOpenings || null,
-    category: job.category || "",
-    department: job.department || "",
   };
 };
 
@@ -148,6 +155,7 @@ const buildJobData = (job) => {
 const JobDetails = ({ jobDetails }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { id: paramId } = useParams();
   const basePath = location.pathname.startsWith('/premium-hr-recruiter')
     ? '/premium-hr-recruiter'
     : location.pathname.startsWith('/recruiter-manage-hiring')
@@ -155,16 +163,27 @@ const JobDetails = ({ jobDetails }) => {
     : '/recruiter';
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showReopenModal, setShowReopenModal] = useState(false);
   const [liveJob, setLiveJob] = useState(null);
   const [jobApplications, setJobApplications] = useState([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const { dismissedKeys, dismiss } = useDismissedBanners();
+  const { quota } = usePostingQuota();
 
   const searchParams = new URLSearchParams(location.search);
   const queryId = searchParams.get("id") || searchParams.get("jobId");
   const passedData = location.state?.jobData || location.state?.internshipData || jobDetails || {};
   const targetJobId =
-    queryId || location.state?.jobId || location.state?.internshipId || passedData?._id || passedData?.id;
+    paramId || queryId || location.state?.jobId || location.state?.internshipId || passedData?._id || passedData?.id;
+
+  useEffect(() => {
+    if (!paramId && !queryId && targetJobId) {
+      const cleanPath = location.pathname.replace(/\/+$/, "");
+      if (cleanPath.endsWith("/jobs/details") || cleanPath.endsWith("/internships/details")) {
+        navigate(`${cleanPath}/${targetJobId}`, { replace: true, state: location.state });
+      }
+    }
+  }, [paramId, queryId, targetJobId, location.pathname, location.state, navigate]);
 
   useEffect(() => {
     if (!targetJobId) return;
@@ -216,18 +235,24 @@ const JobDetails = ({ jobDetails }) => {
 
   // Combine live API data with passedData / mock fallback
   const rawJobData = liveJob || passedData;
-  // Always keep listing Active by default (no automatic expired/closed override)
+  const rawStatusValue = rawJobData?.status || rawJobData?.rawStatus || "";
+  const normalizedRawStatus = String(rawStatusValue).toUpperCase();
+  const resolvedStatus =
+    normalizedRawStatus === "CLOSED" || normalizedRawStatus === "EXPIRED"
+      ? "CLOSED"
+      : rawStatusValue;
   const job = {
     ...rawJobData,
-    status: rawJobData?.status === "CLOSED" ? "CLOSED" : (rawJobData?.status || "ACTIVE"),
-    rawStatus: rawJobData?.rawStatus === "CLOSED" ? "CLOSED" : (rawJobData?.rawStatus || "ACTIVE"),
+    status: resolvedStatus,
+    rawStatus: resolvedStatus,
   };
   const data = buildJobData(job);
 
   const isIntern = Boolean(
     job?.stipend || job?.internshipDuration || location.pathname.includes("internship")
   );
-  const jobStatus = String(job?.status || job?.rawStatus || "ACTIVE").toUpperCase();
+  const jobStatus = String(job?.status || job?.rawStatus || "").toUpperCase();
+  const isDraftJob = !isIntern && jobStatus === "DRAFT";
   const isRecheck = jobStatus === "RECHECK";
   const isNoticeStatus = jobStatus === "DELETED" || jobStatus === "REJECTED" || isRecheck;
   const noticeTheme = isRecheck
@@ -237,7 +262,7 @@ const JobDetails = ({ jobDetails }) => {
         titleCls: "text-[#92400E]",
         bodyCls: "text-amber-800",
         closeCls: "text-amber-600 hover:bg-amber-100/80 hover:text-amber-900",
-        heading: `This ${isIntern ? "internship" : "job"} post needs improvement (Recheck by Admin)`,
+        heading: `RECHECK REQUIRED — This ${isIntern ? "internship" : "job"} post needs improvement`,
         label: "Improvement comment:",
         reason:
           job.recheckReason ||
@@ -366,6 +391,13 @@ const JobDetails = ({ jobDetails }) => {
     setShowDeleteModal(true);
   };
 
+  const handleEdit = () => {
+    const editId = targetJobId || liveJob?._id || job?._id || job?.id || "";
+    const editPath = `${basePath}/post-job`;
+    const targetUrl = editId ? `${editPath}?edit=${encodeURIComponent(editId)}` : editPath;
+    navigate(targetUrl, { state: { editItem: job } });
+  };
+
   const handleDeleteConfirm = async () => {
     if (targetJobId) {
       const isInternshipItem = isIntern;
@@ -397,7 +429,53 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   // Toggle Close / Reopen Job handler
+  const executeReopenWithDeadline = async (newDeadline) => {
+    if (!targetJobId) return;
+    setIsUpdatingStatus(true);
+    const payload = {
+      status: "PUBLISHED",
+      ...(isIntern
+        ? { applicationDeadline: `${newDeadline}T23:59:59` }
+        : { applicationEndDate: `${newDeadline}T23:59:59` }),
+    };
+    let res = isIntern
+      ? await updateInternship(targetJobId, payload)
+      : await updateJob(targetJobId, payload);
+
+    if (!res?.success) {
+      const altPayload = {
+        status: "PUBLISHED",
+        ...(isIntern
+          ? { applicationEndDate: `${newDeadline}T23:59:59` }
+          : { applicationDeadline: `${newDeadline}T23:59:59` }),
+      };
+      res = isIntern
+        ? await updateJob(targetJobId, altPayload)
+        : await updateInternship(targetJobId, altPayload);
+    }
+
+    setIsUpdatingStatus(false);
+    if (res?.success) {
+      toast.success(`${isIntern ? "Internship" : "Job"} reopened successfully!`);
+      setLiveJob((prev) => ({
+        ...(prev || job),
+        status: "PUBLISHED",
+        rawStatus: "PUBLISHED",
+        reopenedAt: new Date().toISOString(),
+        ...(res.data?.data || res.data || {}),
+      }));
+      setShowReopenModal(false);
+    } else {
+      toast.error(res?.message || "Failed to reopen.");
+    }
+  };
+
   const handleToggleClose = async () => {
+    const isClosedOrExpired = jobStatus === "CLOSED" || jobStatus === "EXPIRED";
+    if (isClosedOrExpired && (liveJob?.isPaid || job?.isPaid)) {
+      setShowReopenModal(true);
+      return;
+    }
     if (!targetJobId) {
       // Local state fallback if previewing
       const isCurrentlyClosed = jobStatus === "CLOSED";
@@ -463,13 +541,19 @@ const JobDetails = ({ jobDetails }) => {
   };
 
   const handleViewShortlisted = () => {
-    navigate(`${basePath}/shortlisted`, {
+    const targetUrl = targetJobId
+      ? `${basePath}/shortlisted/${targetJobId}`
+      : `${basePath}/shortlisted`;
+    navigate(targetUrl, {
       state: { jobId: targetJobId, role: data.title },
     });
   };
 
   const handleViewSelected = () => {
-    navigate(`${basePath}/selected`, {
+    const targetUrl = targetJobId
+      ? `${basePath}/selected/${targetJobId}`
+      : `${basePath}/selected`;
+    navigate(targetUrl, {
       state: { jobId: targetJobId, role: data.title },
     });
   };
@@ -479,6 +563,58 @@ const JobDetails = ({ jobDetails }) => {
       state: { filterStatus: "Rejected", jobId: targetJobId, role: data.title },
     });
   };
+
+  const planStr = String(
+    job?.postingPlan || job?.plan || job?.planType || ""
+  ).toLowerCase().trim();
+  const paymentStatusStr = String(job?.paymentStatus || "").toUpperCase().trim();
+  const isPaidPlan =
+    Boolean(job?.isPaid) ||
+    Boolean(job?.isPremium) ||
+    ["premium", "starter", "paid", "pro", "featured"].includes(planStr) ||
+    ["PAID", "COMPLETED", "SUCCESS", "PENDING_PAYMENT"].includes(paymentStatusStr) ||
+    jobStatus === "PENDING_PAYMENT";
+  const isManagedPortal =
+    basePath === "/premium-hr-recruiter" ||
+    basePath === "/recruiter-manage-hiring";
+  const planLabel = isManagedPortal
+    ? ""
+    : isPaidPlan
+      ? "Paid Plan"
+      : "Free Plan";
+
+  const rawAppLimit =
+    job?.applicationLimit ??
+    job?.appsPerPost ??
+    job?.applicationsPerPost ??
+    job?.maxApplications ??
+    job?.applicationsLimit ??
+    job?.upToApplications;
+  const resolveLimitText = (val) => {
+    if (val == null || val === "") return null;
+    if (String(val).trim().toLowerCase() === "unlimited") return "Unlimited";
+    const num = Number(val);
+    return Number.isNaN(num) ? String(val) : String(num);
+  };
+  const applicationLimitLabel = isManagedPortal
+    ? ""
+    : resolveLimitText(rawAppLimit) ??
+      (isPaidPlan ? "Unlimited" : resolveLimitText(quota?.appsPerPost) ?? "50");
+
+  const displayOpportunityId =
+    (isIntern
+      ? job?.internshipId || job?.jobId
+      : job?.jobId || job?.internshipId) ||
+    job?.displayId ||
+    "";
+
+  const isClosed = jobStatus === "CLOSED" || jobStatus === "EXPIRED";
+  const isExpiredListing =
+    normalizedRawStatus === "EXPIRED" || isDeadlineExpired(rawJobData);
+  const canReopen =
+    isManagedPortal &&
+    (jobStatus === "CLOSED" || jobStatus === "ON_HOLD") &&
+    !isExpiredListing;
 
   return (
     <div className="flex flex-col gap-6 w-full font-inter">
@@ -498,11 +634,17 @@ const JobDetails = ({ jobDetails }) => {
           mode={data.mode}
           company={data.company}
           location={data.locationStr}
-          status={job.status || "Active"}
-          isClosed={jobStatus === "CLOSED"}
+          status={job.status || ""}
+          isClosed={jobStatus === "CLOSED" || jobStatus === "EXPIRED"}
           onBack={handleBack}
+          onEdit={isDraftJob ? handleEdit : undefined}
+          editLabel="Edit Job"
           onDelete={handleDelete}
           deleteLabel={isIntern ? "Delete Internship" : "Delete Job"}
+          planLabel={planLabel}
+          isPaidPlan={isPaidPlan}
+          applicationLimitLabel={applicationLimitLabel}
+          opportunityId={displayOpportunityId}
         />
 
         {isNoticeStatus && !dismissedKeys.has(detailNoticeKey) && (
@@ -518,6 +660,20 @@ const JobDetails = ({ jobDetails }) => {
                 <span className="font-semibold">{noticeTheme.label}</span>{" "}
                 {noticeTheme.reason}
               </p>
+              {isRecheck && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      isIntern ? `${basePath}/post-internship` : `${basePath}/post-job`,
+                      { state: { editItem: job } }
+                    )
+                  }
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#92400E] hover:bg-amber-100/70 transition-colors cursor-pointer shadow-2xs"
+                >
+                  <span>Update &amp; Resubmit</span>
+                </button>
+              )}
             </div>
             <BannerCloseButton
               onClick={() => dismiss(detailNoticeKey)}
@@ -545,6 +701,7 @@ const JobDetails = ({ jobDetails }) => {
           applicationEndDate={data.applicationEndDate}
           estimatedPay={data.estimatedPay}
           employmentType={data.employmentType}
+          numberOfOpenings={data.numberOfOpenings}
           keyResponsibilities={data.keyResponsibilities}
           requirements={data.requirements}
           preferredQualifications={data.preferredQualifications}
@@ -556,11 +713,46 @@ const JobDetails = ({ jobDetails }) => {
           company={data.company}
           mode={data.mode}
           location={data.locationStr}
-          status={job.status || "Active"}
-          isClosed={jobStatus === "CLOSED"}
+          status={job.status || ""}
+          isClosed={isClosed}
+          canReopen={canReopen}
           onToggleClose={handleToggleClose}
           isUpdatingStatus={isUpdatingStatus}
+          paidMeta={
+            !location.pathname.startsWith("/recruiter-manage-hiring") &&
+            !location.pathname.startsWith("/premium-hr-recruiter") &&
+            !(liveJob?.isManaged || job?.isManaged)
+              ? {
+                  isPaid: Boolean(liveJob?.isPaid || job?.isPaid),
+                  isManaged: Boolean(liveJob?.isManaged || job?.isManaged),
+                  remainingPaidDays:
+                    liveJob?.remainingPaidDays ?? job?.remainingPaidDays ?? null,
+                  paidExpiresAt: liveJob?.paidExpiresAt || job?.paidExpiresAt || null,
+                  closedAt: liveJob?.closedAt || job?.closedAt || null,
+                  reopenedAt: liveJob?.reopenedAt || job?.reopenedAt || null,
+                  reopenHistory: Array.isArray(liveJob?.reopenHistory)
+                    ? liveJob.reopenHistory
+                    : Array.isArray(job?.reopenHistory)
+                      ? job.reopenHistory
+                      : [],
+                }
+              : null
+          }
         />
+
+        {showReopenModal && (
+          <ReopenOpportunityModal
+            isOpen
+            onClose={() => setShowReopenModal(false)}
+            title={liveJob?.title || job?.title || job?.jobTitle || "Opportunity"}
+            isPaid={Boolean(liveJob?.isPaid || job?.isPaid)}
+            isManaged={Boolean(liveJob?.isManaged || job?.isManaged)}
+            remainingPaidDays={liveJob?.remainingPaidDays ?? job?.remainingPaidDays ?? null}
+            paidExpiresAt={liveJob?.paidExpiresAt || job?.paidExpiresAt || null}
+            isSubmitting={isUpdatingStatus}
+            onConfirm={executeReopenWithDeadline}
+          />
+        )}
       </div>
     </div>
   );

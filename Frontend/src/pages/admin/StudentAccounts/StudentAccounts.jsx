@@ -1,13 +1,16 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { Users, BarChart3 } from "lucide-react";
 import { openSafeExternalUrl } from "../../../utils/security/safeExternalUrl";
+import { isRequestCanceled } from "../../../utils/error/errorHandler";
+import { useMountedRef } from "../../../hooks/useMountedRef";
 import UserManagementStats from "./components/UserManagementStats";
 import UserManagementFilters from "./components/UserManagementFilters";
 import UserManagementTable from "./components/UserManagementTable";
-import StudentAccountsAnalytics from "./components/StudentAccountsAnalytics";
-import AddUserModal from "./components/AddUserModal";
-import DeleteUserModal from "./components/DeleteUserModal";
-import BlockUserModal from "./components/BlockUserModal";
+
+const StudentAccountsAnalytics = lazy(() => import("./components/StudentAccountsAnalytics"));
+const AddUserModal = lazy(() => import("./components/AddUserModal"));
+const DeleteUserModal = lazy(() => import("./components/DeleteUserModal"));
+const BlockUserModal = lazy(() => import("./components/BlockUserModal"));
 import {
   getCandidateAccountStats,
   getCandidatesList,
@@ -100,8 +103,8 @@ const buildCandidateQueryParams = ({
   lookingFor: sanitizeFilterVal(filters.opportunities, "All Opportunities"),
   openToWork: sanitizeFilterVal(filters.openToWork, "All Options"),
   period: resolvePeriod(activeMetricFilter),
-  lastLoginStartDate: fromDate || undefined,
-  lastLoginEndDate: toDate || undefined,
+  startDate: fromDate || undefined,
+  endDate: toDate || undefined,
   profileStatus: resolveProfileStatus(activeMetricFilter, filters.status),
 });
 
@@ -150,6 +153,7 @@ const StudentAccountStatus = () => {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [createdAtOrder, setCreatedAtOrder] = useState("desc");
   const [isLoading, setIsLoading] = useState(false);
   const [listError, setListError] = useState("");
   const [totalCount, setTotalCount] = useState(0);
@@ -169,12 +173,21 @@ const StudentAccountStatus = () => {
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [userToActOn, setUserToActOn] = useState(null);
 
+  const mountedRef = useMountedRef();
+  const statsRequestIdRef = useRef(0);
+  const usersRequestIdRef = useRef(0);
+
   // Load account stats from backend in real-time
   const fetchStats = useCallback(async (periodParam) => {
+    const requestId = ++statsRequestIdRef.current;
+
     try {
       const res = await getCandidateAccountStats({
         period: periodParam || "all",
       });
+      if (!mountedRef.current || requestId !== statsRequestIdRef.current) {
+        return;
+      }
       if (res?.success && res.data) {
         const statsData = res.data.data || res.data;
         if (statsData) {
@@ -189,12 +202,17 @@ const StudentAccountStatus = () => {
         }
       }
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current) {
+        return;
+      }
       console.error("Failed to load real-time candidate stats:", err);
     }
-  }, []);
+  }, [mountedRef]);
 
   // Fetch candidate accounts from backend with modular query builders
   const fetchUsers = useCallback(async ({ silent = false } = {}) => {
+    const requestId = ++usersRequestIdRef.current;
+
     if (!silent) {
       setIsLoading(true);
       setListError("");
@@ -219,7 +237,11 @@ const StudentAccountStatus = () => {
         toDate,
       });
 
+      params.createdAtOrder = createdAtOrder;
       const res = await getCandidatesList(params);
+      if (!mountedRef.current || requestId !== usersRequestIdRef.current) {
+        return;
+      }
       if (res?.success === false) {
         setListError(res?.message || "Failed to load student accounts");
         setUsers([]);
@@ -239,6 +261,9 @@ const StudentAccountStatus = () => {
       if (needsClientRefinement) {
         const BATCH_SIZE = 5;
         for (let startPage = 2; startPage <= totalPages; startPage += BATCH_SIZE) {
+          if (!mountedRef.current || requestId !== usersRequestIdRef.current) {
+            return;
+          }
           const endPage = Math.min(totalPages, startPage + BATCH_SIZE - 1);
           const pageNumbers = Array.from(
             { length: endPage - startPage + 1 },
@@ -247,6 +272,9 @@ const StudentAccountStatus = () => {
           const batchResponses = await Promise.all(
             pageNumbers.map((pageNum) => getCandidatesList({ ...params, page: pageNum }))
           );
+          if (!mountedRef.current || requestId !== usersRequestIdRef.current) {
+            return;
+          }
           for (const extraRes of batchResponses) {
             if (extraRes?.success === false) {
               setListError(extraRes?.message || "Failed to load student accounts");
@@ -279,14 +307,19 @@ const StudentAccountStatus = () => {
       }
       setListError("");
     } catch (err) {
+      if (isRequestCanceled(err) || !mountedRef.current || requestId !== usersRequestIdRef.current) {
+        return;
+      }
       console.error("Failed to load real-time students list:", err);
       setListError(err?.message || "Failed to load student accounts");
       setUsers([]);
       setTotalCount(0);
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestId === usersRequestIdRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [currentPage, pageSize, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate]);
+  }, [currentPage, pageSize, createdAtOrder, debouncedSearch, recentLogin, filters, activeMetricFilter, fromDate, toDate, mountedRef]);
 
   useEffect(() => {
     let active = true;
@@ -354,6 +387,11 @@ const StudentAccountStatus = () => {
 
   const handleFilterChange = useCallback((key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    setCurrentPage(1);
+  }, []);
+
+  const handleCreatedAtSort = useCallback(() => {
+    setCreatedAtOrder((order) => order === "desc" ? "asc" : "desc");
     setCurrentPage(1);
   }, []);
 
@@ -539,6 +577,27 @@ const StudentAccountStatus = () => {
     [fetchUsers, fetchStats]
   );
 
+  // Derive the latest candidate record from users so Block/Unblock confirmation never reads stale status
+  const liveUserToActOn = useMemo(() => {
+    if (!userToActOn) return null;
+    const targetKeys = [
+      userToActOn.candidateId,
+      userToActOn._id,
+      userToActOn.id,
+      userToActOn.uniqueId,
+    ]
+      .filter(Boolean)
+      .map(String);
+    return (
+      users.find((u) =>
+        [u.candidateId, u._id, u.id, u.uniqueId]
+          .filter(Boolean)
+          .map(String)
+          .some((key) => targetKeys.includes(key))
+      ) || userToActOn
+    );
+  }, [users, userToActOn]);
+
   // Open Block / Unblock Modal
   const handleOpenBlock = useCallback((user) => {
     setUserToActOn(user);
@@ -551,7 +610,13 @@ const StudentAccountStatus = () => {
       const targetId = userId || fullUser?.candidateId || fullUser?.id || fullUser?._id;
       try {
         if (targetId) {
-          await apiToggleStudentStatus(targetId, { isBlocked: shouldBlock, reason });
+          const res = await apiToggleStudentStatus(targetId, { isBlocked: shouldBlock, reason });
+          if (res?.success === false) {
+            toast.error(
+              res?.error?.message || res?.message || "Failed to update candidate status"
+            );
+            return;
+          }
         }
         setUsers((prev) =>
           prev.map((u) => {
@@ -706,10 +771,12 @@ const StudentAccountStatus = () => {
 
       {/* 3. Conditional Tab Content: Interactive Analytics vs Data Table */}
       {activeTab === "analytics" ? (
-        <StudentAccountsAnalytics
-          period="all"
-          onRefreshStats={() => { void fetchStats(); }}
-        />
+        <Suspense fallback={null}>
+          <StudentAccountsAnalytics
+            period="all"
+            onRefreshStats={() => { void fetchStats(); }}
+          />
+        </Suspense>
       ) : (
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs flex flex-col">
           <UserManagementFilters
@@ -735,6 +802,8 @@ const StudentAccountStatus = () => {
             totalCount={totalCount}
             currentPage={currentPage}
             pageSize={pageSize}
+            createdAtOrder={createdAtOrder}
+            onCreatedAtSort={handleCreatedAtSort}
             onPageChange={handlePageChange}
             onPageSizeChange={handlePageSizeChange}
             isLoading={isLoading}
@@ -747,31 +816,43 @@ const StudentAccountStatus = () => {
       )}
 
       {/* Modals: Add User, Block User, Delete User */}
-      <AddUserModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onAddUser={handleAddUser}
-      />
+      {isAddModalOpen && (
+        <Suspense fallback={null}>
+          <AddUserModal
+            isOpen={isAddModalOpen}
+            onClose={() => setIsAddModalOpen(false)}
+            onAddUser={handleAddUser}
+          />
+        </Suspense>
+      )}
 
-      <BlockUserModal
-        isOpen={isBlockModalOpen}
-        user={userToActOn}
-        onClose={() => {
-          setIsBlockModalOpen(false);
-          setUserToActOn(null);
-        }}
-        onConfirm={handleConfirmBlock}
-      />
+      {isBlockModalOpen && (
+        <Suspense fallback={null}>
+          <BlockUserModal
+            isOpen={isBlockModalOpen}
+            user={liveUserToActOn}
+            onClose={() => {
+              setIsBlockModalOpen(false);
+              setUserToActOn(null);
+            }}
+            onConfirm={handleConfirmBlock}
+          />
+        </Suspense>
+      )}
 
-      <DeleteUserModal
-        isOpen={isDeleteModalOpen}
-        user={userToActOn}
-        onClose={() => {
-          setIsDeleteModalOpen(false);
-          setUserToActOn(null);
-        }}
-        onConfirm={handleConfirmDelete}
-      />
+      {isDeleteModalOpen && (
+        <Suspense fallback={null}>
+          <DeleteUserModal
+            isOpen={isDeleteModalOpen}
+            user={liveUserToActOn}
+            onClose={() => {
+              setIsDeleteModalOpen(false);
+              setUserToActOn(null);
+            }}
+            onConfirm={handleConfirmDelete}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
