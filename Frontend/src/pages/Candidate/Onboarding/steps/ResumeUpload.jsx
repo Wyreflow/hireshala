@@ -384,7 +384,9 @@ const ResumeUpload = () => {
                   }
                 }}
                 placeholder="https://drive.google.com/file/d/... or https://myportfolio.com/resume"
-                aria-invalid={Boolean(error)}
+                aria-invalid = {Boolean(
+                  error || (trimmedResumeUrl && !urlValidation.isValid)
+                )}
                 className={`w-full h-12 px-4 rounded-xl border bg-white text-sm text-[#20242A] placeholder-[#98A2B3] focus:outline-none focus:ring-2 transition ${
                   error
                     ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
