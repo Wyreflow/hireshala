@@ -43,6 +43,7 @@ import {
 import CouponApplyBox from "../../../../../components/CouponApplyBox";
 import ReferralCodeApplyBox from "../../../../../components/ReferralCodeApplyBox";
 import { formatProgramCurrency } from "../../../../../utils/internshipPricing";
+import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 
 const CANDIDATE_TYPE_OPTIONS = [
   "College Student",
@@ -198,7 +199,18 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
   });
   const [errors, setErrors] = useState({});
 
+  const lockedEmail = tokenStorage.resolveAuthenticatedEmail(profile);
+  const isEmailLocked = Boolean(lockedEmail);
+  const effectiveEmail = isEmailLocked ? lockedEmail : form.emailId;
+  const emailReadOnlyClass = isEmailLocked
+    ? "bg-slate-100 text-slate-600 cursor-not-allowed focus:bg-slate-100"
+    : "";
+  const emailErrorClass = errors.emailId ? "border-rose-500" : "";
+
   const setField = (name, value) => {
+    if (name === "emailId" && isEmailLocked) {
+      return;
+    }
     setForm((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
@@ -207,7 +219,7 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
     const next = {};
     if (form.fullName.trim().length < 2) next.fullName = "Please enter your full name (minimum 2 characters).";
     if (!/^[6-9]\d{9}$/.test(form.mobileNo)) next.mobileNo = "Please enter a valid 10-digit Indian mobile number.";
-    if (!isValidEmail(form.emailId)) next.emailId = "Please enter a valid email address.";
+    if (!isValidEmail(effectiveEmail)) next.emailId = "Please enter a valid email address.";
     if (!form.candidateType) next.candidateType = "Please select your candidate type.";
     if (!form.qualification) next.qualification = "Please select your qualification or course.";
     if (profiles.length > 0 && !profiles.some((p) => p.name === form.careerDomain)) {
@@ -622,10 +634,14 @@ export default function CorporateRegistrationModal({ isOpen, onClose, programDat
                 id="cl-emailId"
                 type="email"
                 autoComplete="email"
-                value={form.emailId}
+                value={effectiveEmail}
+                readOnly={isEmailLocked}
                 onChange={(e) => setField("emailId", e.target.value)}
+                onPaste={(e) => {
+                  if (isEmailLocked) e.preventDefault();
+                }}
                 placeholder="Enter your email"
-                className={`${inputCls} ${errors.emailId ? "border-rose-500" : ""}`}
+                className={`${inputCls} ${emailReadOnlyClass} ${emailErrorClass}`}
               />
               {errors.emailId && <p className={errCls}>{errors.emailId}</p>}
             </div>

@@ -10,6 +10,7 @@ import {
   resolvePastedInputValue,
   validateNonNumericTextField,
 } from "../../../../../utils/helper/validation";
+import { tokenStorage } from "../../../../../utils/helper/tokenStorage";
 import { resolveSelectionTimelineDays } from "../utils/selectionTimeline";
 
 const EDUCATION_OPTIONS = [
@@ -184,7 +185,8 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
     enabled: isOpen,
   });
 
-  const lockedEmail = profile?.email ? normalizeEmail(profile.email) : "";
+  const rawLockedEmail = tokenStorage.resolveAuthenticatedEmail(profile);
+  const lockedEmail = rawLockedEmail ? normalizeEmail(rawLockedEmail) : "";
   const isEmailLocked = Boolean(lockedEmail);
 
   useProfilePrefillSync({
@@ -283,7 +285,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
       newErrors.phoneNumber = "Enter a valid 10-digit Indian mobile number";
     }
 
-    const emailToValidate = isEmailLocked ? profile.email : formData.email;
+    const emailToValidate = isEmailLocked ? rawLockedEmail : formData.email;
     if (!emailToValidate.trim()) {
       newErrors.email = "Email address is required";
     } else if (!isValidEmailSyntax(emailToValidate)) {
@@ -428,7 +430,7 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
         setSubmitted(true);
         setFormData({
           ...INITIAL_FORM_DATA,
-          email: isEmailLocked ? profile.email : "",
+          email: isEmailLocked ? rawLockedEmail : "",
         });
       } else {
         const errMsg = String(res?.message || res?.error?.message || "");
@@ -734,9 +736,12 @@ export default function InternshipEnquiryModal({ isOpen, onClose, programData })
                     id="enquiry-email"
                     type="email"
                     name="email"
-                    value={isEmailLocked ? profile.email : formData.email}
+                    value={isEmailLocked ? rawLockedEmail : formData.email}
                     onChange={handleChange}
-                    disabled={isEmailLocked}
+                    onPaste={(e) => {
+                      if (isEmailLocked) e.preventDefault();
+                    }}
+                    readOnly={isEmailLocked}
                     placeholder="Enter email address"
                     className={`${fieldClass(errors.email)} ${
                       isEmailLocked
