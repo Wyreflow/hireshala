@@ -9,7 +9,30 @@ mock.module(new URL("../src/config/redis.config.js", import.meta.url).href, {
   },
 });
 
-const { consumeVerifiedOtps } = await import("../src/utils/otpRedis.util.js");
+const { consumeVerifiedOtps, storeOtp } = await import("../src/utils/otpRedis.util.js");
+
+test("storeOtp gives forgot-password OTPs ten minutes and keeps other OTPs at five", async () => {
+  const expirations = [];
+  redisClient = {
+    isOpen: true,
+    set: async (_key, _value, options) => {
+      expirations.push(options.EX);
+    },
+  };
+
+  await storeOtp({
+    email: "candidate@example.com",
+    purpose: "FORGOT_PASSWORD",
+    otpHash: "reset-hash",
+  });
+  await storeOtp({
+    email: "candidate@example.com",
+    purpose: "CHANGE_EMAIL",
+    otpHash: "change-hash",
+  });
+
+  assert.deepEqual(expirations, [600, 300]);
+});
 
 test("consumeVerifiedOtps rejects when Redis is unavailable", async () => {
   redisClient = null;

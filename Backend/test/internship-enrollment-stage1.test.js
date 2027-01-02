@@ -13,6 +13,9 @@ mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
 
 import Candidate from "../src/modules/candidate/models/candidate.model.js";
 import InternshipEnrollment from "../src/modules/admin/enrollment-management/models/internship-enrollment.model.js";
+import PricingModel, {
+  PRICING_KEYS,
+} from "../src/modules/admin/content-management/models/pricing-model.model.js";
 import paymentRepository from "../src/modules/payment/repositories/payment.repository.js";
 import paymentService from "../src/modules/payment/services/payment.service.js";
 import {
@@ -777,6 +780,139 @@ test("Correction 4 (Mocked Concurrency): Existing enrollment status remains unch
       assert.equal(res.enrollment.status, preservedStatus, `Status ${preservedStatus} must be preserved`);
     }
   } finally {
+    InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;
+  }
+});
+
+test("Time Cycle Snapshot: InternshipEnrollment validates enrolledDurationDays schema rules", () => {
+  const defaultDoc = new InternshipEnrollment({
+    candidateId: new mongoose.Types.ObjectId(),
+  });
+  assert.equal(defaultDoc.enrolledDurationDays, null, "Historical default must be null");
+  assert.equal(defaultDoc.validateSync(), undefined);
+
+  for (const validDays of [30, 65, 100, 150]) {
+    const doc = new InternshipEnrollment({
+      candidateId: new mongoose.Types.ObjectId(),
+      enrolledDurationDays: validDays,
+    });
+    assert.equal(doc.validateSync(), undefined, `${validDays} days should be valid`);
+  }
+
+  for (const invalidDays of [0, -10, 12.5]) {
+    const doc = new InternshipEnrollment({
+      candidateId: new mongoose.Types.ObjectId(),
+      enrolledDurationDays: invalidDays,
+    });
+    const err = doc.validateSync();
+    assert.ok(err?.errors?.enrolledDurationDays, `Invalid value ${invalidDays} must fail validation`);
+  }
+});
+
+test("Time Cycle Snapshot: captures configured timeline and preserves existing snapshots across pricing changes", async () => {
+  const origPricingFindOne = PricingModel.findOne;
+  const origFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
+
+  const studentA = new mongoose.Types.ObjectId();
+  const studentB = new mongoose.Types.ObjectId();
+  const appA = new mongoose.Types.ObjectId();
+  let configuredTimeline = 65;
+  const store = new Map();
+
+  try {
+    PricingModel.findOne = (filter) => ({
+      lean: async () =>
+        filter?.key === PRICING_KEYS.INTERNSHIP_PROGRAM
+          ? { key: PRICING_KEYS.INTERNSHIP_PROGRAM, selectionTimeline: configuredTimeline }
+          : null,
+    });
+
+    InternshipEnrollment.findOneAndUpdate = async (filter, update) => {
+      const cid = String(filter.candidateId);
+      if (filter.applicationId === null) {
+        const existing = store.get(cid);
+        if (existing && !existing.applicationId) {
+          existing.applicationId = update.$set.applicationId;
+          return { ...existing };
+        }
+        return null;
+      }
+
+      const existing = store.get(cid);
+      if (existing) {
+        // $setOnInsert must never mutate existing snapshot
+        return { value: { ...existing }, lastErrorObject: { updatedExisting: true } };
+      }
+
+      const created = {
+        _id: new mongoose.Types.ObjectId(),
+        candidateId: filter.candidateId,
+        ...update.$setOnInsert,
+      };
+      store.set(cid, created);
+      return { value: { ...created }, lastErrorObject: { updatedExisting: false, upserted: created._id } };
+    };
+
+    // New enrollments capture the admin-configured timeline without clamping to 100.
+    const firstResult = await ensureEnrollmentAtomic(studentA);
+    assert.equal(firstResult.linkStatus, "CREATED");
+    assert.equal(firstResult.enrollment.enrolledDurationDays, 65);
+
+    // Admin increases the configured timeline; existing enrollment snapshots stay unchanged.
+    configuredTimeline = 100;
+
+    // Repeated ensure/link for Student A preserves its 65-day snapshot.
+    const linkResult = await ensureEnrollmentAtomic(studentA, appA);
+    assert.equal(linkResult.linkStatus, "LINKED");
+    assert.equal(store.get(String(studentA)).enrolledDurationDays, 65);
+
+    // 3. New Student B enrolls after change and receives 100-day snapshot
+    const secondResult = await ensureEnrollmentAtomic(studentB);
+    assert.equal(secondResult.linkStatus, "CREATED");
+    assert.equal(secondResult.enrollment.enrolledDurationDays, 100);
+    assert.equal(store.get(String(studentA)).enrolledDurationDays, 65);
+  } finally {
+    PricingModel.findOne = origPricingFindOne;
+    InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;
+  }
+});
+
+test("Time Cycle Snapshot: missing, invalid, or failing Pricing Management timeline uses the 100-day guarantee", async () => {
+  const origPricingFindOne = PricingModel.findOne;
+  const origFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
+
+  try {
+    for (const badTimeline of [null, undefined, "", 0, -15, 45.5, "invalid", true]) {
+      PricingModel.findOne = () => ({
+        lean: async () => ({ selectionTimeline: badTimeline }),
+      });
+      InternshipEnrollment.findOneAndUpdate = async (filter, update) => ({
+        value: { _id: new mongoose.Types.ObjectId(), ...update.$setOnInsert },
+        lastErrorObject: { updatedExisting: false },
+      });
+
+      const res = await ensureEnrollmentAtomic(new mongoose.Types.ObjectId());
+      assert.equal(
+        res.enrollment.enrolledDurationDays,
+        100,
+        `Invalid timeline (${String(badTimeline)}) must use the 100-day guarantee`
+      );
+    }
+
+    // Also test DB query failure & capturePricingSnapshot: false
+    PricingModel.findOne = () => ({
+      lean: async () => {
+        throw new Error("DB error");
+      },
+    });
+    InternshipEnrollment.findOneAndUpdate = async (filter, update) => ({
+      value: { _id: new mongoose.Types.ObjectId(), ...update.$setOnInsert },
+      lastErrorObject: { updatedExisting: false },
+    });
+    const failedRes = await ensureEnrollmentAtomic(new mongoose.Types.ObjectId());
+    assert.equal(failedRes.enrollment.enrolledDurationDays, 100);
+  } finally {
+    PricingModel.findOne = origPricingFindOne;
     InternshipEnrollment.findOneAndUpdate = origFindOneAndUpdate;
   }
 });

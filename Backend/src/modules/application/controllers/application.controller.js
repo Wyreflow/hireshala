@@ -6,6 +6,8 @@ import applicationService from "../services/application.service.js";
 import Notification from "../../notification/models/notification.model.js";
 import { createNotification } from "../../notification/services/notification.service.js";
 import { NOTIFICATION_TYPES } from "../../notification/models/notification.model.js";
+import { detectOwnershipViolation } from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 /**
  * @desc    Create an application for a job or internship
@@ -88,6 +90,20 @@ export const getApplicationDetailsController = asyncHandler(
 
     const appCandidateId = application.candidateId?._id || application.candidateId;
     if (String(appCandidateId) !== String(candidateId)) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: req.user,
+            resourceType: "APPLICATION",
+            resourceId: application._id || applicationId,
+            ownerExists: Boolean(appCandidateId),
+            isCrossTenant: false,
+            decisionSource: "application.controller.getApplicationDetailsController",
+            reason: "APPLICATION_NOT_CANDIDATE_OWNER",
+            req,
+          }),
+        "application.controller.getApplicationDetails",
+      );
       throw new ApiError(403, "You are not authorized to view this application.", "FORBIDDEN");
     }
 
@@ -141,7 +157,7 @@ export const getRecruiterApplicationStatsController = asyncHandler(
   async (req, res) => {
 
     const recruiterId = req.user.id; // Assuming recruiter ID is available in req.user
-    const { jobId, internshipId, applicationType, type } = req.query || {};
+    const { jobId, internshipId, applicationType, type } = req.validatedQuery || req.query || {};
 
     const stats = await applicationService.getRecruiterApplicationStats(
       recruiterId,
@@ -302,7 +318,7 @@ export const updateApplicationStatusController = asyncHandler(
 export const getShortlistedCandidatesController = asyncHandler(
   async (req, res) => {
     const recruiterId = req.user.id;
-    const query = req.query || {};
+    const query = req.validatedQuery || req.query || {};
     const {
       applicationType,
       type,
@@ -393,7 +409,7 @@ export const shortlistCandidateController = asyncHandler(
 export const getSelectedCandidatesController = asyncHandler(
   async (req, res) => {
     const recruiterId = req.user.id;
-    const query = req.query || {};
+    const query = req.validatedQuery || req.query || {};
     const {
       applicationType,
       type,

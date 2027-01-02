@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
 import Candidate from "../../../candidate/models/candidate.model.js";
+import User from "../../../auth/models/user.model.js";
 import InternshipProgram from "../../../premium/models/premiumApplication.model.js";
 import CorporateLaunchpad from "../../../premium/models/corporateLaunchpadApplication.model.js";
 import CareerGuidance from "../../../career-guidance/models/career-guidance.model.js";
 import InternshipEnrollment from "../../enrollment-management/models/internship-enrollment.model.js";
 import LaunchpadEnrollment from "../../enrollment-management/models/launchpad-enrollment.model.js";
+import { escapeSearchTerm as escapeRegexSearchTerm } from "../../../../utils/regex.util.js";
 
 /* ACCOUNT STATISTICS */
 const getAccountStats = async (dateFilter = {}) => {
@@ -34,6 +36,13 @@ const getAccountStats = async (dateFilter = {}) => {
   const yearStart = new Date(now.getFullYear(), 0, 1);
   const yearEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
 
+  const verifiedUsers = await User.find({ isEmailVerified: true })
+    .select("_id")
+    .lean();
+  const verifiedUserIds = (verifiedUsers || []).map((u) => u._id);
+  const hasVerifiedUsers = verifiedUserIds.length > 0;
+  const verifiedCandidateScope = { userId: { $in: verifiedUserIds } };
+
   const [
     totalAccounts,
     accountsCreatedToday,
@@ -45,24 +54,44 @@ const getAccountStats = async (dateFilter = {}) => {
     corporateLaunchpad,
     careerGuidance,
   ] = await Promise.all([
-    Candidate.countDocuments(dateFilter),
-    Candidate.countDocuments({
-      createdAt: { $gte: todayStart, $lte: todayEnd },
-    }),
-    Candidate.countDocuments({
-      createdAt: { $gte: monthStart, $lte: monthEnd },
-    }),
-    Candidate.countDocuments({
-      createdAt: { $gte: yearStart, $lte: yearEnd },
-    }),
-    Candidate.countDocuments({
-      ...dateFilter,
-      profileCompleted: true,
-    }),
-    Candidate.countDocuments({
-      ...dateFilter,
-      profileCompleted: false,
-    }),
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...dateFilter,
+          ...verifiedCandidateScope,
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...verifiedCandidateScope,
+          createdAt: { $gte: todayStart, $lte: todayEnd },
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...verifiedCandidateScope,
+          createdAt: { $gte: monthStart, $lte: monthEnd },
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...verifiedCandidateScope,
+          createdAt: { $gte: yearStart, $lte: yearEnd },
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...dateFilter,
+          ...verifiedCandidateScope,
+          profileCompleted: true,
+        })
+      : 0,
+    hasVerifiedUsers
+      ? Candidate.countDocuments({
+          ...dateFilter,
+          ...verifiedCandidateScope,
+          profileCompleted: false,
+        })
+      : 0,
     InternshipProgram.countDocuments(dateFilter),
     CorporateLaunchpad.countDocuments(dateFilter),
     CareerGuidance.countDocuments(dateFilter),
@@ -98,12 +127,181 @@ const buildSafeDateMatch = (dateFilter = {}) => {
 
 const ANALYTICS_TIMEZONE = "Asia/Kolkata";
 
+const buildAnalyticsLookingForExpr = () => ({
+  $let: {
+    vars: {
+      joinedTypes: {
+        $trim: {
+          input: {
+            $reduce: {
+              input: {
+                $cond: [
+                  { $isArray: "$preferences.preferredJobTypes" },
+                  "$preferences.preferredJobTypes",
+                  {
+                    $cond: [
+                      {
+                        $in: [
+                          { $type: "$preferences.preferredJobTypes" },
+                          ["missing", "null"],
+                        ],
+                      },
+                      [],
+                      ["$preferences.preferredJobTypes"],
+                    ],
+                  },
+                ],
+              },
+              initialValue: "",
+              in: {
+                $concat: [
+                  "$$value",
+                  " ",
+                  {
+                    $toLower: {
+                      $trim: {
+                        input: {
+                          $cond: [
+                            { $in: [{ $type: "$$this" }, ["missing", "null"]] },
+                            "",
+                            { $toString: "$$this" },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+      fallbackText: {
+        $toLower: firstNonEmptyExpr(
+          ["$opportunities", "$preferredProfile", "$whichRoleLookingFor"],
+          "",
+        ),
+      },
+    },
+    in: {
+      $let: {
+        vars: {
+          combined: {
+            $cond: [
+              { $ne: ["$$joinedTypes", ""] },
+              "$$joinedTypes",
+              "$$fallbackText",
+            ],
+          },
+        },
+        in: {
+          $cond: [
+            { $eq: ["$$combined", ""] },
+            "Not Specified",
+            {
+              $let: {
+                vars: {
+                  hasBothWord: {
+                    $regexMatch: { input: "$$combined", regex: "both|\\+" },
+                  },
+                  hasIntern: {
+                    $regexMatch: { input: "$$combined", regex: "intern" },
+                  },
+                  hasJob: {
+                    $regexMatch: {
+                      input: "$$combined",
+                      regex: "(job|full[-\\s]?time|fresher|experienced)",
+                    },
+                  },
+                },
+                in: {
+                  $switch: {
+                    branches: [
+                      {
+                        case: {
+                          $or: [
+                            "$$hasBothWord",
+                            { $and: ["$$hasIntern", "$$hasJob"] },
+                          ],
+                        },
+                        then: "Both",
+                      },
+                      {
+                        case: "$$hasIntern",
+                        then: "Internship",
+                      },
+                      {
+                        case: "$$hasJob",
+                        then: "Job",
+                      },
+                    ],
+                    default: "Other",
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+});
+
 /* STUDENT ANALYTICS (BATCH AGGREGATION FOR INTERACTIVE DASHBOARD) */
 const getStudentAnalytics = async (dateFilter = {}) => {
   const safeDateFilter = buildSafeDateMatch(dateFilter);
 
   const pipeline = [
     ...(Object.keys(safeDateFilter).length > 0 ? [{ $match: safeDateFilter }] : []),
+    {
+      $lookup: {
+        from: "users",
+        localField: "userId",
+        foreignField: "_id",
+        as: "user",
+      },
+    },
+    {
+      $unwind: "$user",
+    },
+    {
+      $match: {
+        "user.isEmailVerified": true,
+      },
+    },
+    {
+      $addFields: {
+        analyticsCurrentState: firstNonEmptyExpr(
+          ["$personal.currentAddress.state", "$currentState"],
+          "Not Specified",
+        ),
+        analyticsBirthplaceState: firstNonEmptyExpr(
+          [
+            "$personal.permanentAddress.address.state",
+            "$birthplaceState",
+            "$personal.currentAddress.state",
+          ],
+          "Not Specified",
+        ),
+        analyticsCollegeState: firstNonEmptyExpr(
+          [
+            "$academics.higherEducation.collegeState",
+            "$collegeState",
+            "$academics.higherEducation.collegeLocation",
+          ],
+          "Not Specified",
+        ),
+        analyticsAcademicYear: firstNonEmptyExpr(
+          ["$academics.higherEducation.currentAcademicYear"],
+          "Not Specified",
+        ),
+        analyticsPassingYear: firstNonEmptyExpr(
+          ["$academics.higherEducation.passingYear"],
+          "Not Specified",
+        ),
+        analyticsLookingFor: buildAnalyticsLookingForExpr(),
+      },
+    },
     {
       $facet: {
         registrationsByMonth: [
@@ -155,12 +353,67 @@ const getStudentAnalytics = async (dateFilter = {}) => {
         stateDistribution: [
           {
             $group: {
-              _id: { $ifNull: ["$personal.currentAddress.state", "Other"] },
+              _id: "$analyticsCurrentState",
               count: { $sum: 1 },
             },
           },
           { $sort: { count: -1 } },
           { $limit: 8 },
+        ],
+        birthplaceStateDistribution: [
+          {
+            $group: {
+              _id: "$analyticsBirthplaceState",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
+          { $limit: 8 },
+        ],
+        collegeStateDistribution: [
+          {
+            $group: {
+              _id: "$analyticsCollegeState",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
+          { $limit: 8 },
+        ],
+        academicYearDistribution: [
+          {
+            $group: {
+              _id: "$analyticsAcademicYear",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
+        ],
+        passingYearDistribution: [
+          {
+            $group: {
+              _id: "$analyticsPassingYear",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ],
+        openToWorkBreakdown: [
+          {
+            $group: {
+              _id: { $eq: [{ $ifNull: ["$preferences.openToWork", true] }, true] },
+              count: { $sum: 1 },
+            },
+          },
+        ],
+        lookingForDistribution: [
+          {
+            $group: {
+              _id: "$analyticsLookingFor",
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1 } },
         ],
         profileCompletion: [
           {
@@ -173,7 +426,81 @@ const getStudentAnalytics = async (dateFilter = {}) => {
         experienceBreakdown: [
           {
             $group: {
-              _id: { $ifNull: ["$experience.hasExperience", false] },
+              _id: {
+                $or: [
+                  { $eq: ["$experience.hasExperience", true] },
+                  { $eq: ["$experience.hasFullTimeExperience", true] },
+                  { $eq: ["$experience.hasInternshipExperience", true] },
+                  {
+                    $gt: [
+                      { $size: { $ifNull: ["$experience.fullTimeExperiences", []] } },
+                      0,
+                    ],
+                  },
+                  {
+                    $gt: [
+                      { $size: { $ifNull: ["$experience.internshipExperiences", []] } },
+                      0,
+                    ],
+                  },
+                  {
+                    $let: {
+                      vars: {
+                        expText: {
+                          $toLower: {
+                            $trim: {
+                              input: {
+                                $toString: {
+                                  $ifNull: [
+                                    "$experience.workExperienceType",
+                                    {
+                                      $ifNull: [
+                                        "$experience.candidateType",
+                                        {
+                                          $ifNull: [
+                                            "$experience.workingExperience",
+                                            {
+                                              $ifNull: [
+                                                "$experience.totalExperience",
+                                                { $ifNull: ["$totalExp", ""] },
+                                              ],
+                                            },
+                                          ],
+                                        },
+                                      ],
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                      in: {
+                        $not: [
+                          {
+                            $in: [
+                              "$$expText",
+                              [
+                                "",
+                                "fresher",
+                                "student",
+                                "college student",
+                                "0-1 yrs",
+                                "0-1 yr",
+                                "0 yrs",
+                                "0 yr",
+                                "none",
+                                "no",
+                              ],
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                  },
+                ],
+              },
               count: { $sum: 1 },
             },
           },
@@ -189,13 +516,19 @@ const getStudentAnalytics = async (dateFilter = {}) => {
     registrationsByDay: facetResult?.registrationsByDay || [],
     degreeDistribution: facetResult?.degreeDistribution || [],
     stateDistribution: facetResult?.stateDistribution || [],
+    birthplaceStateDistribution: facetResult?.birthplaceStateDistribution || [],
+    collegeStateDistribution: facetResult?.collegeStateDistribution || [],
+    academicYearDistribution: facetResult?.academicYearDistribution || [],
+    passingYearDistribution: facetResult?.passingYearDistribution || [],
+    openToWorkBreakdown: facetResult?.openToWorkBreakdown || [],
+    lookingForDistribution: facetResult?.lookingForDistribution || [],
     profileCompletion: facetResult?.profileCompletion || [],
     experienceBreakdown: facetResult?.experienceBreakdown || [],
   };
 };
 
 const escapeSearchTerm = (term) =>
-  String(term).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  escapeRegexSearchTerm(term);
 
 const buildSearchConditions = (search) => {
   if (!search || String(search).trim() === "") return [];
@@ -483,7 +816,155 @@ const buildAcademicConditions = ({ tenthPercentage, twelfthPercentage }) => {
   return conditions;
 };
 
-const buildExperienceConditions = ({ internshipExp, fullTimeExp, totalExp, openToWork }) => {
+const WORK_EXPERIENCE_CATEGORY_MAP = new Map([
+  ["student", "Student"],
+  ["college student", "Student"],
+  ["fresher", "Fresher"],
+  ["experienced", "Experienced"],
+]);
+
+// Literal Unicode dashes (not \uXXXX escapes) because MongoDB PCRE2 rejects \u escapes in $regex
+const EXP_DASH_PATTERN = "(?:[-\u2012-\u2015\u2212]|\\bto\\b)";
+const EXP_UNIT_PATTERN = "(?:yrs?|years?)";
+
+const normalizeExpFilterKey = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2012\u2013\u2014\u2015\u2212]/g, "-")
+    .replace(/\s*-\s*/g, "-")
+    .replace(/\s*\+\s*/g, "+")
+    .replace(/\s*(?:years?|yrs?)$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+// Matches both onboarding labels (e.g. "1–2 Years") and legacy/short labels (e.g. "1-2 yrs", "1.5 years", "2 years", "6 months")
+const DURATION_BUCKET_REGEX_MAP = new Map([
+  [
+    "0-1",
+    new RegExp(
+      `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1(?:\\s*${EXP_UNIT_PATTERN})?|0(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|1(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|<\\s*1\\s*${EXP_UNIT_PATTERN}|less\\s+than\\s+1\\s*${EXP_UNIT_PATTERN}|(?:[1-9]|1[0-2])\\s*months?)$`,
+      "i",
+    ),
+  ],
+  [
+    "1-2",
+    new RegExp(
+      `^(?:1\\s*${EXP_DASH_PATTERN}\\s*2(?:\\s*${EXP_UNIT_PATTERN})?|1(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|2(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:1[2-9]|2[0-4])\\s*months?)$`,
+      "i",
+    ),
+  ],
+  [
+    "2-3",
+    new RegExp(
+      `^(?:2\\s*${EXP_DASH_PATTERN}\\s*3(?:\\s*${EXP_UNIT_PATTERN})?|2(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|3(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:2[4-9]|3[0-6])\\s*months?)$`,
+      "i",
+    ),
+  ],
+  [
+    "3-5",
+    new RegExp(
+      `^(?:(?:3|4)\\s*${EXP_DASH_PATTERN}\\s*(?:4|5)(?:\\s*${EXP_UNIT_PATTERN})?|(?:3|4)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|5(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:3[6-9]|[45]\\d|60)\\s*months?)$`,
+      "i",
+    ),
+  ],
+  [
+    "5-10",
+    new RegExp(
+      `^(?:[5-9]\\s*${EXP_DASH_PATTERN}\\s*(?:[6-9]|10)(?:\\s*${EXP_UNIT_PATTERN})?|[5-9](?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|10(?:\\.0+)?\\s*${EXP_UNIT_PATTERN}|(?:6\\d|[7-9]\\d|1[01]\\d|120)\\s*months?)$`,
+      "i",
+    ),
+  ],
+  [
+    "10+",
+    new RegExp(
+      `^(?:[1-9]\\d+(?:\\.\\d+)?\\+?(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d+\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|(?:1[2-9]\\d|[2-9]\\d{2,}|[1-9]\\d{3,})\\+?\\s*months?)$`,
+      "i",
+    ),
+  ],
+  [
+    "1+",
+    new RegExp(
+      `^(?:[1-9]\\d*\\+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|[1-9]\\d*(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:1[2-9]|[2-9]\\d|[1-9]\\d{2,})\\+?\\s*months?)$`,
+      "i",
+    ),
+  ],
+  [
+    "3+",
+    new RegExp(
+      `^(?:(?:[3-9]|[1-9]\\d+)\\+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)\\s*${EXP_DASH_PATTERN}\\s*\\d+(?:\\s*${EXP_UNIT_PATTERN})?|(?:[3-9]|[1-9]\\d+)(?:\\.\\d+)?\\s*${EXP_UNIT_PATTERN}|(?:3[6-9]|[4-9]\\d|[1-9]\\d{2,})\\+?\\s*months?)$`,
+      "i",
+    ),
+  ],
+]);
+
+const buildTotalExpCondition = (totalExp) => {
+  if (totalExp === undefined || totalExp === "" || totalExp === null) return null;
+
+  const rawExp = String(totalExp).trim();
+  if (!rawExp) return null;
+  const expStr = rawExp.toLowerCase();
+
+  const category = WORK_EXPERIENCE_CATEGORY_MAP.get(expStr);
+  if (category) {
+    return { resolvedWorkExperienceType: category };
+  }
+
+  if (totalExp === true || expStr === "true" || expStr === "yes") {
+    return {
+      $or: [
+        {
+          computedTotalExp: {
+            $not: {
+              $regex: new RegExp(
+                `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1\\s*${EXP_UNIT_PATTERN}|0\\s*${EXP_UNIT_PATTERN}|fresher|college\\s*student|student|none|no)?$`,
+                "i",
+              ),
+            },
+          },
+        },
+        { "experience.hasFullTimeExperience": true },
+        { "experience.hasInternshipExperience": true },
+        { "experience.hasExperience": true },
+      ],
+    };
+  }
+
+  if (totalExp === false || expStr === "false" || expStr === "no") {
+    return {
+      computedTotalExp: {
+        $regex: new RegExp(
+          `^(?:0\\s*${EXP_DASH_PATTERN}\\s*1\\s*${EXP_UNIT_PATTERN}|0\\s*${EXP_UNIT_PATTERN}|fresher|none|no)?$`,
+          "i",
+        ),
+      },
+    };
+  }
+
+  const bucketKey = normalizeExpFilterKey(rawExp);
+  const bucketRegex = DURATION_BUCKET_REGEX_MAP.get(bucketKey);
+  if (bucketRegex) {
+    return { computedTotalExp: { $regex: bucketRegex } };
+  }
+
+  const fallbackPattern = escapeSearchTerm(rawExp)
+    .replace(/\s*[\u2012\u2013\u2014\u2015\u2212-]\s*/g, `\\s*${EXP_DASH_PATTERN}\\s*`)
+    .replace(/\s*(?:years?|yrs?)$/i, `\\s*${EXP_UNIT_PATTERN}`)
+    .replace(/\s+/g, "\\s+");
+
+  return {
+    computedTotalExp: {
+      $regex: new RegExp(`^${fallbackPattern}$`, "i"),
+    },
+  };
+};
+
+const buildExperienceConditions = ({
+  internshipExp,
+  fullTimeExp,
+  totalExp,
+  openToWork,
+}) => {
   const conditions = [];
 
   if (internshipExp !== undefined && internshipExp !== "" && internshipExp !== null) {
@@ -526,42 +1007,9 @@ const buildExperienceConditions = ({ internshipExp, fullTimeExp, totalExp, openT
     );
   }
 
-  if (totalExp !== undefined && totalExp !== "" && totalExp !== null) {
-    const rawExp = String(totalExp).trim();
-    const expStr = rawExp.toLowerCase();
-    if (totalExp === true || expStr === "true" || expStr === "yes") {
-      conditions.push({
-        $or: [
-          {
-            computedTotalExp: {
-              $not: { $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i },
-            },
-          },
-          { "experience.hasFullTimeExperience": true },
-          { "experience.hasInternshipExperience": true },
-          { "experience.hasExperience": true },
-        ],
-      });
-    } else if (totalExp === false || expStr === "false" || expStr === "no") {
-      conditions.push({
-        computedTotalExp: {
-          $regex: /^(0-1\s*yrs?|0\s*yrs?|fresher|none|no)?$/i,
-        },
-      });
-    } else if (expStr === "1+ yrs" || expStr === "1+ yr" || expStr === "1+") {
-      conditions.push({
-        computedTotalExp: {
-          $regex: /^(1\+\s*yrs?|1-2|2-3|3\+)/i,
-        },
-      });
-    } else {
-      conditions.push({
-        computedTotalExp: {
-          $regex: `^${escapeSearchTerm(rawExp)}$`,
-          $options: "i",
-        },
-      });
-    }
+  const totalExpCondition = buildTotalExpCondition(totalExp);
+  if (totalExpCondition) {
+    conditions.push(totalExpCondition);
   }
 
   if (openToWork !== undefined && openToWork !== "" && openToWork !== null) {
@@ -584,12 +1032,13 @@ const buildStatusConditions = (profileStatus, lookingFor) => {
     conditions.push({ profileCompleted: isComplete });
   }
 
-  if (lookingFor) {
+  const escapedLookingFor = escapeSearchTerm(lookingFor);
+  if (escapedLookingFor) {
     conditions.push({
       $or: [
-        { "preferences.preferredJobTypes": { $regex: lookingFor, $options: "i" } },
-        { opportunities: { $regex: lookingFor, $options: "i" } },
-        { preferredProfile: { $regex: lookingFor, $options: "i" } },
+        { "preferences.preferredJobTypes": { $regex: escapedLookingFor, $options: "i" } },
+        { opportunities: { $regex: escapedLookingFor, $options: "i" } },
+        { preferredProfile: { $regex: escapedLookingFor, $options: "i" } },
       ],
     });
   }
@@ -637,6 +1086,9 @@ const STUDENT_PROJECTION = {
   degree: { $ifNull: ["$academics.higherEducation.degree", "N/A"] },
   college: "$academics.higherEducation.collegeName",
   collegeName: { $ifNull: ["$academics.higherEducation.collegeName", "N/A"] },
+  currentAcademicYear: {
+    $ifNull: ["$academics.higherEducation.currentAcademicYear", "N/A"],
+  },
   passingYear: "$academics.higherEducation.passingYear",
   internshipExp: {
     $cond: [
@@ -734,6 +1186,11 @@ const buildStudentPipeline = (filters = {}) => {
       },
     },
     {
+      $match: {
+        "user.isEmailVerified": true,
+      },
+    },
+    {
       $addFields: {
         fullName: {
           $trim: {
@@ -771,52 +1228,47 @@ const buildStudentPipeline = (filters = {}) => {
           ],
           "",
         ),
+        savedWorkExperienceRaw: firstNonEmptyExpr(
+          [
+            "$experience.workExperienceType",
+            "$experience.candidateType",
+            "$experience.workingExperience",
+            "$experience.totalExperience",
+            "$experience.experienceLevel",
+            "$workingExperience",
+          ],
+          "",
+        ),
         computedTotalExp: {
           $let: {
             vars: {
-              workingExp: {
-                $trim: {
-                  input: { $toString: { $ifNull: ["$experience.workingExperience", ""] } },
-                },
-              },
-              totalExpField: {
-                $trim: {
-                  input: { $toString: { $ifNull: ["$experience.totalExperience", ""] } },
-                },
-              },
-              legacyExp: {
-                $trim: {
-                  input: { $toString: { $ifNull: ["$totalExp", ""] } },
-                },
-              },
+              explicitExp: firstNonEmptyExpr(
+                [
+                  "$experience.workingExperience",
+                  "$experience.totalExperience",
+                  "$experience.experienceLevel",
+                  "$totalExp",
+                  "$workingExperience",
+                  "$totalExperience",
+                ],
+                "",
+              ),
             },
             in: {
               $cond: [
-                { $ne: ["$$workingExp", ""] },
-                "$$workingExp",
+                { $ne: ["$$explicitExp", ""] },
+                "$$explicitExp",
                 {
                   $cond: [
-                    { $ne: ["$$totalExpField", ""] },
-                    "$$totalExpField",
                     {
-                      $cond: [
-                        { $ne: ["$$legacyExp", ""] },
-                        "$$legacyExp",
-                        {
-                          $cond: [
-                            {
-                              $or: [
-                                { $eq: ["$experience.hasFullTimeExperience", true] },
-                                { $eq: ["$experience.hasInternshipExperience", true] },
-                                { $eq: ["$experience.hasExperience", true] },
-                              ],
-                            },
-                            "1+ yrs",
-                            "0-1 yrs",
-                          ],
-                        },
+                      $or: [
+                        { $eq: ["$experience.hasFullTimeExperience", true] },
+                        { $eq: ["$experience.hasInternshipExperience", true] },
+                        { $eq: ["$experience.hasExperience", true] },
                       ],
                     },
+                    "1+ yrs",
+                    "0-1 yrs",
                   ],
                 },
               ],
@@ -847,6 +1299,41 @@ const buildStudentPipeline = (filters = {}) => {
               ],
             },
           ],
+        },
+      },
+    },
+    {
+      // Separate $addFields stage because MongoDB cannot reference sibling fields
+      // ($savedWorkExperienceRaw) defined in the same $addFields stage.
+      $addFields: {
+        resolvedWorkExperienceType: {
+          $switch: {
+            branches: [
+              {
+                case: { $eq: ["$savedWorkExperienceRaw", ""] },
+                then: "",
+              },
+              {
+                case: {
+                  $in: [
+                    { $toLower: "$savedWorkExperienceRaw" },
+                    ["student", "college student"],
+                  ],
+                },
+                then: "Student",
+              },
+              {
+                case: {
+                  $in: [
+                    { $toLower: "$savedWorkExperienceRaw" },
+                    ["fresher", "0 yrs", "0 yr", "0 years", "0 year", "none", "no"],
+                  ],
+                },
+                then: "Fresher",
+              },
+            ],
+            default: "Experienced",
+          },
         },
       },
     }
@@ -905,6 +1392,7 @@ const buildStudentPipeline = (filters = {}) => {
 
 /* STUDENT LIST */
 const getStudents = async ({
+  createdAtOrder,
   dateFilter,
   search,
   gender,
@@ -929,6 +1417,7 @@ const getStudents = async ({
   limit = 10,
 }) => {
   const skip = (page - 1) * limit;
+  const direction = createdAtOrder === "asc" ? 1 : -1;
 
   const pipeline = buildStudentPipeline({
     dateFilter,
@@ -957,10 +1446,9 @@ const getStudents = async ({
     $facet: {
       students: [
         {
-          $sort: {
-            lastActivityAt: -1,
-            createdAt: -1,
-          },
+          $sort: createdAtOrder
+            ? { createdAt: direction, candidateId: direction }
+            : { lastActivityAt: -1, createdAt: -1 },
         },
         {
           $skip: skip,

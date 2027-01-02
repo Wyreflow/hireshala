@@ -92,7 +92,7 @@ const getLaunchpadEnrollments = asyncHandler(async (req, res) => {
     companyId,
     sortBy,
     sortOrder,
-  } = req.query;
+  } = req.validatedQuery || req.query;
 
   const result =
     await getLaunchpadEnrollmentsService({
@@ -308,13 +308,30 @@ export const getInternshipEnrollmentProfileController = asyncHandler(async (req,
 
 export const updateEnrollmentStatusController = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { status } = req.body;
+  const {
+    status,
+    internshipStartDate,
+    internshipEndDate,
+    refundMode,
+    refundDate,
+    transactionId,
+    refundNotes,
+    feedbackNotes,
+  } = req.body;
 
   if (!id) {
     throw new ApiError(400, "Internship enrollment ID is required.");
   }
 
-  const updatedEnrollment = await updateEnrollmentStatusService(id, status);
+  const updatedEnrollment = await updateEnrollmentStatusService(id, status, {
+    internshipStartDate,
+    internshipEndDate,
+    refundMode,
+    refundDate,
+    transactionId,
+    refundNotes,
+    feedbackNotes,
+  });
 
   return res.status(200).json(
     new ApiResponse(

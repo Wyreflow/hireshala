@@ -2,6 +2,7 @@ import express from "express";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { optionalAuthMiddleware } from "../../../middlewares/optionalAuth.middleware.js";
 import visitorId from "../../../middlewares/visitorId.middleware.js";
+import { jobEventRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 import { recordEvents, getJobPerformance } from "../controllers/jobEvents.controller.js";
 
 const router = express.Router();
@@ -59,7 +60,7 @@ const router = express.Router();
  *                   type: string
  *                   example: Invalid event type
  */
-router.post("/", visitorId, optionalAuthMiddleware, recordEvents);
+router.post("/", jobEventRateLimiter, visitorId, optionalAuthMiddleware, recordEvents);
 
 /**
  * @swagger

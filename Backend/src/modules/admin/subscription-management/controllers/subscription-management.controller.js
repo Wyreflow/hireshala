@@ -10,7 +10,7 @@ import {
 } from "../services/subscription-management.service.js";
 
 export const getAllSubscriptionsController = asyncHandler(async (req, res) => {
-  const { search, status, planName, page = 1, limit = 10 } = req.query;
+  const { search, status, planName, page = 1, limit = 10 } = req.validatedQuery || req.query;
 
   const result = await getAllSubscriptionsService({
     search: search?.trim(),
@@ -26,7 +26,7 @@ export const getAllSubscriptionsController = asyncHandler(async (req, res) => {
 });
 
 export const getSubscriptionByIdController = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const { id } = req.validatedParams || req.params;
   const subscription = await getSubscriptionByIdService(id);
   return res.status(200).json(
     new ApiResponse(200, subscription, "Subscription details fetched successfully.")
@@ -34,22 +34,22 @@ export const getSubscriptionByIdController = asyncHandler(async (req, res) => {
 });
 
 export const createSubscriptionController = asyncHandler(async (req, res) => {
-  const newSub = await createSubscriptionService(req.body);
+  const newSub = await createSubscriptionService(req.validatedBody || req.body);
   return res.status(201).json(
     new ApiResponse(201, newSub, "Subscription created successfully.")
   );
 });
 
 export const updateSubscriptionController = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const updatedSub = await updateSubscriptionService(id, req.body);
+  const { id } = req.validatedParams || req.params;
+  const updatedSub = await updateSubscriptionService(id, req.validatedBody || req.body);
   return res.status(200).json(
     new ApiResponse(200, updatedSub, "Subscription updated successfully.")
   );
 });
 
 export const deleteSubscriptionController = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const { id } = req.validatedParams || req.params;
   const deletedSub = await deleteSubscriptionService(id);
   return res.status(200).json(
     new ApiResponse(200, deletedSub, "Subscription deleted successfully.")

@@ -5,11 +5,18 @@ import {
   isDuplicateErrorForField,
 } from "../../auth/utils/student-id.util.js";
 
+import { sanitizeRecruiterGovernmentId } from "../helper/governmentId.helper.js";
+
 const RECRUITER_UNIQUE_ID_PREFIX = "HSR";
 const MAX_RECRUITER_CREATE_ATTEMPTS = 5;
 
 const omitRecruiterUniqueId = (_document, value) => {
   delete value.recruiterUniqueId;
+  delete value.idNumberHash;
+  if (value.idNumber) {
+    const sanitized = sanitizeRecruiterGovernmentId(value);
+    value.idNumber = sanitized.idNumber;
+  }
   return value;
 };
 
@@ -135,30 +142,48 @@ const recruiterSchema = new mongoose.Schema(
     workLocation: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
     },
 
     governmentIdType: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
     },
 
     idProofType: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
     },
 
     idNumber: {
       type: String,
       trim: true,
-      default: "",
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
+    },
+
+    idNumberHash: {
+      type: String,
+      trim: true,
+      default: function () {
+        return this.isManagedHiringHr || this.isAdminManaged ? undefined : "";
+      },
+      select: false,
     },
 
     companyEmail: {
       type: String,
       trim: true,
+      lowercase: true,
       default: "",
     },
 
@@ -229,6 +254,18 @@ const recruiterSchema = new mongoose.Schema(
       index: true,
     },
 
+    isAdminCreated: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    createdByAdminId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     isManagedHiringHr: {
       type: Boolean,
       default: false,
@@ -274,6 +311,12 @@ const recruiterSchema = new mongoose.Schema(
       ],
       default: "under_review",
       index: true,
+    },
+
+    rejectionReason: {
+      type: String,
+      trim: true,
+      default: "",
     },
 
     // ==========================================
@@ -354,6 +397,16 @@ const recruiterSchema = new mongoose.Schema(
 recruiterSchema.index(
   { recruiterUniqueId: 1 },
   { unique: true, sparse: true }
+);
+
+recruiterSchema.index(
+  { managedHiringHrId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      managedHiringHrId: { $type: "string", $gt: "" },
+    },
+  }
 );
 
 recruiterSchema.pre("save", assignRecruiterUniqueIdBeforeSave);

@@ -18,6 +18,8 @@ import {
   notifyManagerOpportunityPosted,
   shouldNotifyManagerOnOpportunitySubmit,
 } from "../../job/events/opportunity.events.js";
+import { invalidateJobCaches } from "../../../utils/responseCache.util.js";
+import { invalidatePublicListCache } from "../../internship/utils/internship.cache.js";
 
 /**
  * Get the dynamic Starter plan price from admin-managed pricing.
@@ -27,16 +29,9 @@ export const getStarterFee = async () => {
   let pricing;
 
   try {
-    pricing = await PricingModel.findOne({
-      key: "JOB_POSTING",
-      isActive: true,
-    }).lean();
-    if (!pricing) {
-      pricing = await PricingModel.findOne({
-        key: "PAID_JOB_POST",
-        isActive: true,
-      }).lean();
-    }
+    pricing =
+      (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+      (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
   } catch (error) {
     throw new ApiError(
       503,
@@ -45,15 +40,13 @@ export const getStarterFee = async () => {
     );
   }
 
-  if (
-    !pricing ||
-    !Number.isFinite(Number(pricing.price)) ||
-    Number(pricing.price) <= 0
-  ) {
-    // Check without isActive filter just in case
-    pricing =
-      (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
-      (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
+  if (pricing && pricing.isActive === false) {
+    throw new ApiError(
+      403,
+      pricing.disabledDescription ||
+        "Starter job posting is currently unavailable.",
+      "SERVICE_UNAVAILABLE"
+    );
   }
 
   if (
@@ -189,11 +182,87 @@ export const verifyPayment = async ({
   razorpay_payment_id,
   razorpay_signature,
 }) => {
+  if (!razorpay_order_id) {
+    throw new ApiError(
+      400,
+      "Missing required payment verification details: order_id is required.",
+      "ORDER_ID_REQUIRED"
+    );
+  }
+
   const { recruiter, opportunity, isJob } = await resolveOpportunity(
     userId,
     opportunityType,
     opportunityId
   );
+
+  const existingOrder = await paymentRepository.findPaymentByOrderId(razorpay_order_id);
+  if (!existingOrder) {
+    throw new ApiError(404, "Payment record not found.", "PAYMENT_NOT_FOUND");
+  }
+
+  if (!existingOrder.userId || String(existingOrder.userId) !== String(userId)) {
+    throw new ApiError(
+      403,
+      "This payment order does not belong to your account.",
+      "PAYMENT_OWNERSHIP_MISMATCH"
+    );
+  }
+
+  if (existingOrder.moduleType !== PAYMENT_MODULES.RECRUITER_POSTING) {
+    throw new ApiError(
+      400,
+      "This payment order is not valid for recruiter opportunity postings.",
+      "PAYMENT_MODULE_MISMATCH"
+    );
+  }
+
+  if (
+    !existingOrder.referenceId ||
+    String(existingOrder.referenceId) !== String(opportunity._id)
+  ) {
+    throw new ApiError(
+      400,
+      "This payment order does not belong to the specified opportunity.",
+      "PAYMENT_REFERENCE_MISMATCH"
+    );
+  }
+
+  if (opportunity.isPaid) {
+    if (
+      String(opportunity.paymentId || "") === String(existingOrder._id) &&
+      existingOrder.paymentStatus === PAYMENT_STATUSES.SUCCESS
+    ) {
+      return {
+        success: true,
+        alreadyVerified: true,
+        message: "Payment already verified for this opportunity.",
+        opportunityId: opportunity._id,
+        status: opportunity.status,
+        plan: opportunity.plan,
+        isPaid: opportunity.isPaid,
+      };
+    }
+
+    throw new ApiError(
+      409,
+      "This opportunity has already been paid for.",
+      "OPPORTUNITY_ALREADY_PAID"
+    );
+  }
+
+  if (
+    existingOrder.paymentStatus === PAYMENT_STATUSES.SUCCESS &&
+    existingOrder.razorpayPaymentId &&
+    razorpay_payment_id &&
+    existingOrder.razorpayPaymentId !== razorpay_payment_id
+  ) {
+    throw new ApiError(
+      409,
+      "This payment order has already been verified with another payment.",
+      "PAYMENT_REPLAY_DETECTED"
+    );
+  }
 
   const verifiedPayment = await paymentService.verifyPayment({
     razorpay_order_id,
@@ -207,16 +276,31 @@ export const verifyPayment = async ({
   );
 
   // Upgrade opportunity to Starter/Paid
+  const PricingModel = (
+    await import("../../admin/content-management/models/pricing-model.model.js")
+  ).default;
+  const {
+    resolvePaidVisibilityDays,
+    computePaidVisibilityExpiresAt,
+  } = await import("../../../helpers/opportunityExpiry.helper.js");
+  const paidPricing =
+    (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+    (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
+  const visibilityDays = resolvePaidVisibilityDays(paidPricing, opportunity);
+
   opportunity.plan = "PREMIUM";
   opportunity.postingPlan = "PREMIUM";
   opportunity.isPaid = true;
   opportunity.paymentId = verifiedPayment._id;
+  opportunity.paidVisibilityDays = visibilityDays;
 
   const previousStatus = opportunity.status;
 
   if (isAdminManaged) {
+    const publishedAt = new Date();
     opportunity.status = isJob ? JOB_STATUS.PUBLISHED : INTERNSHIP_STATUS.PUBLISHED;
-    opportunity.publishedAt = new Date();
+    opportunity.publishedAt = publishedAt;
+    opportunity.paidExpiresAt = computePaidVisibilityExpiresAt(publishedAt, visibilityDays);
     opportunity.isActive = true;
   } else {
     opportunity.status = isJob ? JOB_STATUS.UNDER_REVIEW : INTERNSHIP_STATUS.UNDER_REVIEW;
@@ -225,6 +309,12 @@ export const verifyPayment = async ({
   }
 
   await opportunity.save();
+
+  if (isJob && opportunity.status === JOB_STATUS.PUBLISHED) {
+    await invalidateJobCaches();
+  } else if (!isJob && opportunity.status === INTERNSHIP_STATUS.PUBLISHED) {
+    await invalidatePublicListCache();
+  }
 
   if (shouldNotifyManagerOnOpportunitySubmit(previousStatus, opportunity.status)) {
     await notifyManagerOpportunityPosted({

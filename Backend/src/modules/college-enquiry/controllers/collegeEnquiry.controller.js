@@ -3,6 +3,7 @@ import {
    createCollegeEnquiryService ,
    getAllCollegeEnquiriesService,
    updateCollegeEnquiryService,
+   deleteCollegeEnquiryService,
  } from "../services/collegeEnquiry.service.js";
 
 export const createCollegeEnquiryController = asyncHandler(async (req, res) => {
@@ -16,7 +17,11 @@ export const createCollegeEnquiryController = asyncHandler(async (req, res) => {
 
 export const getAllCollegeEnquiriesController = asyncHandler(
   async (req, res) => {
-    const enquiries = await getAllCollegeEnquiriesService();
+    const { sortBy, sortOrder } = req.query || {};
+    const enquiries = await getAllCollegeEnquiriesService({
+      sortBy,
+      sortOrder,
+    });
 
     res.status(200).json({
       success: true,
@@ -45,4 +50,17 @@ export const updateCollegeEnquiryController = asyncHandler(
       },
     });
   }
-)
+);
+
+export const deleteCollegeEnquiryController = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const deleted = await deleteCollegeEnquiryService(id);
+
+  res.status(200).json({
+    success: true,
+    message: "College enquiry deleted permanently.",
+    data: {
+      enquiry: deleted,
+    },
+  });
+});

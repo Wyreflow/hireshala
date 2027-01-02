@@ -33,11 +33,33 @@ const pricingModelSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // Price must be configured by the admin.
+    // Price must be configured by the admin (actual/regular amount).
     price: {
       type: Number,
       default: null,
       min: 0,
+    },
+
+    discountedPrice: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+
+    discountDurationDays: {
+      type: Number,
+      default: null,
+      min: 1,
+      validate: {
+        validator: (value) =>
+          value === null || value === undefined || Number.isInteger(value),
+        message: "Discount duration must be a whole number",
+      },
+    },
+
+    discountExpiresAt: {
+      type: Date,
+      default: null,
     },
 
     currency: {
@@ -53,6 +75,23 @@ const pricingModelSchema = new mongoose.Schema(
         validator: Number.isInteger,
         message: "Selection timeline must be a whole number",
       },
+    },
+
+    reapplyCooldownValue: {
+      type: Number,
+      default: 15,
+      min: 0,
+      validate: {
+        validator: (value) =>
+          value === null || value === undefined || Number.isInteger(value),
+        message: "Re-apply cooldown value must be a whole number",
+      },
+    },
+
+    reapplyCooldownUnit: {
+      type: String,
+      enum: ["DAYS", "HOURS", "MINUTES"],
+      default: "DAYS",
     },
 
     programDuration: {
@@ -105,6 +144,11 @@ const pricingModelSchema = new mongoose.Schema(
       index: true,
     },
 
+    couponCelebrationEnabled: {
+      type: Boolean,
+      default: true,
+    },
+
     disabledDescription: {
       type: String,
       trim: true,
@@ -150,7 +194,7 @@ const pricingModelSchema = new mongoose.Schema(
           {
             profileName: { type: String, required: true, trim: true, maxlength: 150 },
             locationAndWorkmode: { type: String, trim: true, maxlength: 400, default: "" },
-            description: { type: String, trim: true, maxlength: 1000, default: "" },
+            description: { type: String, trim: true, maxlength: 1500, default: "" },
             // Used by the Internship Profiles page; Launchpad profiles ignore them.
             candidateType: { type: String, enum: ["FRESHER", "EXPERIENCED", "BOTH"], default: "BOTH" },
             isActive: { type: Boolean, default: true },

@@ -111,16 +111,29 @@
 import asyncHandler from "../../../utils/asyncHandler.util.js";
 import ApiResponse from "../../../utils/apiResponse.util.js";
 import ApiError from "../../../utils/apiError.util.js";
+import { pickAllowedFields } from "../../../utils/validation.util.js";
 import premiumService from "../services/premium.service.js";
 import premiumEnquiryService from "../services/premiumEnquiry.service.js";
 
-
+const ALLOWED_NEED_HELP_FIELDS = [
+  "program",
+  "fullName",
+  "email",
+  "whatsappNumber",
+  "supportSubject",
+  "querySummary",
+  "messageDescription",
+];
 
 const createNeedHelpRequest = asyncHandler(async (req, res) => {
-  
-  const needHelpRequest = await premiumEnquiryService.createNeedHelpRequest({...req.body,
-    program: req.body.program ?? req.query.program,
-  });
+  const sanitizedBody = pickAllowedFields(req.body, ALLOWED_NEED_HELP_FIELDS);
+  const needHelpRequest = await premiumEnquiryService.createNeedHelpRequest(
+    {
+      ...sanitizedBody,
+      program: sanitizedBody.program ?? req.query.program,
+    },
+    req.user || null
+  );
   return res.status(201).json(
     new ApiResponse(
       201,

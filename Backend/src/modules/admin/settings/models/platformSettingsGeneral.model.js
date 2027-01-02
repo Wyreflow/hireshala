@@ -5,7 +5,7 @@ const platformSettingsSchema = new mongoose.Schema(
     key: { type: String, default: "platform_settings", unique: true, immutable: true },
 
     general: {
-      platformName: { type: String, required: true, trim: true },
+      platformName: { type: String, required: true, trim: true, default: "HireShala" },
       platformTagline: { type: String, trim: true },
       supportEmail: {
         type: String,
@@ -13,6 +13,7 @@ const platformSettingsSchema = new mongoose.Schema(
         lowercase: true,
         trim: true,
         unique: true,
+        default: "support@hireshala.com",
       },
       contactNumber: {
         type: String,
@@ -25,6 +26,7 @@ const platformSettingsSchema = new mongoose.Schema(
         lowercase: true,
         trim: true,
         unique: true,
+        default: "www.hireshala.com",
       },
       defaultPaginationLimit: { type: Number, default: 25, min: 5, max: 100 },
     },

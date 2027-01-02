@@ -18,7 +18,7 @@ const refundSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "InternshipEnrollment",
       required: true,
-      index: true,
+      unique: true,
     },
     orderId: {
       type: String,

@@ -92,16 +92,22 @@ test("makes no update when nothing is missing or nothing was typed", async () =>
   });
 });
 
-test("a recruiter joining a verified company fills its blank details", async () => {
+test("a recruiter joining a verified company creates an isolated PENDING company without mutating the verified company", async () => {
   const originals = {
     companyFindOne: Company.findOne,
+    companyCreate: Company.create,
     recruiterFindOne: Recruiter.findOne,
     recruiterUpdate: Recruiter.findByIdAndUpdate,
   };
   const verified = { _id: "g1", organizationName: "Google", verificationStatus: "VERIFIED", industry: "Technology" };
+  let createdDoc = null;
 
   Company.findOne = async (filter) => (filter.verificationStatus === "VERIFIED" ? verified : null);
-  Recruiter.findOne = async () => ({ _id: "r1" });
+  Company.create = async (doc) => {
+    createdDoc = { ...doc, _id: "pending-c1" };
+    return createdDoc;
+  };
+  Recruiter.findOne = async () => ({ _id: "r1", accountStatus: "under_review" });
   Recruiter.findByIdAndUpdate = async () => ({ _id: "r1" });
 
   try {
@@ -111,11 +117,13 @@ test("a recruiter joining a verified company fills its blank details", async () 
         "507f1f77bcf86cd799439012",
       );
 
-      assert.deepEqual(calls[0], { officialEmail: "hr@google.com", fullAddress: "Pune" });
+      assert.equal(calls.length, 0);
+      assert.equal(createdDoc.verificationStatus, "PENDING");
       assert.equal(result.officialEmail, "hr@google.com");
     });
   } finally {
     Company.findOne = originals.companyFindOne;
+    Company.create = originals.companyCreate;
     Recruiter.findOne = originals.recruiterFindOne;
     Recruiter.findByIdAndUpdate = originals.recruiterUpdate;
   }

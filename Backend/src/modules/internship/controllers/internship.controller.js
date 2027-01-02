@@ -22,6 +22,7 @@ export const getPublicInternshipByIdController = asyncHandler(
   async (req, res) => {
     const internship = await getPublicInternshipByIdService(
       req.validatedParams.id,
+      req,
     );
 
     return res

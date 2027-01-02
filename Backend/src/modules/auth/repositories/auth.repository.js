@@ -170,6 +170,8 @@ export const findOtpByEmailAndPurpose = async(
 
 export const updatePasswordAndClearToken = async (user, newPassword) => {
   user.password = newPassword;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  user.tokensRevokedAt = new Date();
   const savedUser = await user.save();
 
   const userId = savedUser?._id || user?._id;
@@ -243,15 +245,117 @@ export const updatePassword = async (userId, newPassword) => {
 };
 
 
-// Update email
- 
+// Update email and propagate across student/user records
+
+const syncUserEmailAcrossCollections = async ({ userId, oldEmail, newEmail }) => {
+    const normalizedOld = String(oldEmail || "").toLowerCase().trim();
+    const normalizedNew = String(newEmail || "").toLowerCase().trim();
+    if (!normalizedNew) return;
+
+    const [
+        { default: Candidate },
+        { default: CareerGuidance },
+        { default: Payment },
+        { default: Offer },
+        { ReferralAccount, ReferralRecord },
+        { default: Subscription },
+        { default: InternshipProgramQuery },
+        { default: LaunchpadHelpEnquiry },
+        { default: PremiumEnquiry },
+    ] = await Promise.all([
+        import("../../candidate/models/candidate.model.js"),
+        import("../../career-guidance/models/career-guidance.model.js"),
+        import("../../payment/models/payment.model.js"),
+        import("../../offer/models/offer.model.js"),
+        import("../../admin/refer-earn/referEarn.model.js"),
+        import("../../admin/subscription-management/models/subscription.model.js"),
+        import("../../premium/models/internshipProgramQuery.model.js"),
+        import("../../premium/models/launchpadHelpEnquiry.model.js"),
+        import("../../premium/models/premiumEnquiry.model.js"),
+    ]);
+
+    const candidate = await Candidate.findOne({ userId }).select("_id").lean();
+    const candidateId = candidate?._id || null;
+
+    const byOld = (field) => (normalizedOld ? [{ [field]: normalizedOld }] : []);
+
+    const updates = [
+        Payment.updateMany(
+            { $or: [{ userId }, ...byOld("payerEmail")] },
+            { $set: { payerEmail: normalizedNew } }
+        ),
+        Subscription.updateMany(
+            { $or: [{ userId }, ...byOld("userEmail")] },
+            { $set: { userEmail: normalizedNew } }
+        ),
+        ReferralAccount.updateMany(
+            {
+                $or: [
+                    { userId },
+                    ...(candidateId ? [{ candidateId }] : []),
+                    ...byOld("email"),
+                ],
+            },
+            { $set: { email: normalizedNew } }
+        ),
+        ReferralRecord.updateMany(
+            {
+                $or: [
+                    { referredUserId: userId },
+                    ...(candidateId ? [{ referredCandidateId: candidateId }] : []),
+                    ...byOld("referredEmail"),
+                ],
+            },
+            { $set: { referredEmail: normalizedNew } }
+        ),
+        InternshipProgramQuery.updateMany(
+            { $or: [{ userId }, ...byOld("email")] },
+            { $set: { email: normalizedNew } }
+        ),
+        LaunchpadHelpEnquiry.updateMany(
+            { $or: [{ userId }, ...byOld("email")] },
+            { $set: { email: normalizedNew } }
+        ),
+        PremiumEnquiry.updateMany(
+            { $or: [{ userId }, ...byOld("email")] },
+            { $set: { email: normalizedNew } }
+        ),
+    ];
+
+    if (candidateId || normalizedOld) {
+        updates.push(
+            CareerGuidance.updateMany(
+                {
+                    $or: [
+                        ...(candidateId ? [{ candidateId }] : []),
+                        ...byOld("emailAddress"),
+                    ],
+                },
+                { $set: { emailAddress: normalizedNew } }
+            ),
+            Offer.updateMany(
+                {
+                    $or: [
+                        ...(candidateId ? [{ candidateId }] : []),
+                        ...byOld("candidateEmail"),
+                    ],
+                },
+                { $set: { candidateEmail: normalizedNew } }
+            )
+        );
+    }
+
+    await Promise.all(updates);
+};
 
 export const updateEmail = async(
     userId,
     newEmail
 )=>{
+    const existing = await User.findById(userId).select("email").lean();
+    const oldEmail = existing?.email || "";
 
-    return await User.findByIdAndUpdate(
+    const updatedUser = await User.findByIdAndUpdate(
 
         userId,
 
@@ -269,6 +373,15 @@ export const updateEmail = async(
         "-password -refreshToken"
     );
 
+    if (updatedUser) {
+        await syncUserEmailAcrossCollections({
+            userId: updatedUser._id || userId,
+            oldEmail,
+            newEmail: updatedUser.email || newEmail,
+        });
+    }
+
+    return updatedUser;
 };
 
 // Find user by google id

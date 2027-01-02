@@ -20,6 +20,7 @@ import {
   validateRefundStatusUpdate,
   validateUpdateEnrollmentStatus,
   validateReconcileQuery,
+  validateLaunchpadEnrollmentsQuery,
 } from "../validations/enrollment-management.validation.js";
 import enrollmentController from "../controllers/enrollment-management.controller.js";
 import { validate } from "../../../../middlewares/validate.middleware.js";
@@ -377,6 +378,7 @@ router.get(
  */
 router.get(
   "/corporate-launchpad",
+  validateLaunchpadEnrollmentsQuery,
   enrollmentController.getLaunchpadEnrollments
 );
 

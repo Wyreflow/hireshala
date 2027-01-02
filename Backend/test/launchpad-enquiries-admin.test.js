@@ -14,6 +14,12 @@ const helpRecord = (over = {}) => ({
   fullName: "Asha",
   email: "asha@example.com",
   mobileNumber: "9876543210",
+  city: "Bengaluru",
+  college: "RV College",
+  qualification: "B.Tech / B.E.",
+  careerDomain: "Software Development",
+  contactMethod: "WhatsApp",
+  consentAccepted: true,
   topic: "REFUND_POLICY",
   question: "How does the refund work?",
   status: "NEW",
@@ -36,8 +42,9 @@ const legacyRecord = (over = {}) => ({
 });
 
 const withRepo = async (stubs, run) => {
-  const saved = Object.fromEntries(Object.keys(stubs).map((key) => [key, repository[key]]));
-  Object.assign(repository, stubs);
+  const overrides = { findStudentIdsByEmails: async () => [], ...stubs };
+  const saved = Object.fromEntries(Object.keys(overrides).map((key) => [key, repository[key]]));
+  Object.assign(repository, overrides);
   try {
     return await run();
   } finally {
@@ -131,7 +138,7 @@ test("details work for a new enquiry id and for an old enquiry id", async () => 
   await withRepo(
     {
       findLaunchpadHelpEnquiryById: async () => helpRecord(),
-      findEnquiryById: async () => legacyRecord(),
+      findEnquiryByTicketId: async () => legacyRecord(),
     },
     async () => {
       assert.equal((await service.getCorporateLaunchpadEnquiryById(NEW_ID)).fullName, "Asha");
@@ -140,7 +147,7 @@ test("details work for a new enquiry id and for an old enquiry id", async () => 
   );
 
   await withRepo(
-    { findLaunchpadHelpEnquiryById: async () => null, findEnquiryById: async () => null },
+    { findLaunchpadHelpEnquiryById: async () => null, findEnquiryByTicketId: async () => null },
     () =>
       assert.rejects(service.getCorporateLaunchpadEnquiryById(NEW_ID), (error) => error.statusCode === 404)
   );
@@ -156,7 +163,11 @@ test("the export includes both, with the mobile number and the question", async 
   );
 
   assert.match(csv, /Mobile Number/);
+  assert.match(csv, /Current City/);
+  assert.match(csv, /College \/ University/);
   assert.match(csv, /Asha/);
+  assert.match(csv, /Bengaluru/);
+  assert.match(csv, /RV College/);
   assert.match(csv, /9876543210/);
   assert.match(csv, /Ravi/);
   assert.match(csv, /Tell me more/);

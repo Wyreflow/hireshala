@@ -7,7 +7,10 @@ import Company, { COMPANY_VERIFICATION_STATUS } from "../src/modules/company/mod
 import Recruiter from "../src/modules/recruiter/models/recruiter.model.js";
 import { recruiterSignupSchema } from "../src/modules/recruiter/validations/signup.valdiation.js";
 import { updateRecruiterProfileSchema } from "../src/modules/recruiter/validations/profile.validation.js";
-import { createCompanySchema } from "../src/modules/company/validations/company.validation.js";
+import {
+  createCompanySchema,
+  updateCompanySchema,
+} from "../src/modules/company/validations/company.validation.js";
 import { createCompanyService } from "../src/modules/company/services/company.service.js";
 import { updateRecruiterProfile } from "../src/modules/recruiter/services/profile.service.js";
 
@@ -699,4 +702,51 @@ test("updateRecruiterProfileSchema rejects numeric-only workLocation and accepts
     workLocation: "Sector 62, Noida, UP",
   });
   assert.equal(validCity.success, true);
+});
+
+test("createCompanySchema and updateCompanySchema validate headquartersLocation", () => {
+  const baseCompany = {
+    organizationName: "Innovate Inc",
+    industry: "Technology",
+    officialEmail: "team@innovate.ai",
+    contactNumber: "9876543210",
+  };
+
+  for (const validLocation of [
+    "Bangalore",
+    "Bengaluru",
+    "Bangalore 560001",
+    "Sector 18, Noida",
+    "Plot 12, Phase-2",
+    "12/A, MG Road",
+    "New Delhi",
+  ]) {
+    const createRes = createCompanySchema.safeParse({
+      ...baseCompany,
+      headquartersLocation: validLocation,
+    });
+    assert.equal(createRes.success, true, `expected createCompanySchema to accept ${validLocation}`);
+
+    const updateRes = updateCompanySchema.safeParse({
+      headquartersLocation: validLocation,
+    });
+    assert.equal(updateRes.success, true, `expected updateCompanySchema to accept ${validLocation}`);
+  }
+
+  for (const invalidLocation of ["123456", "000000", "123-456"]) {
+    const createRes = createCompanySchema.safeParse({
+      ...baseCompany,
+      headquartersLocation: invalidLocation,
+    });
+    assert.equal(createRes.success, false, `expected createCompanySchema to reject ${invalidLocation}`);
+    assert.equal(
+      createRes.error.issues[0].message,
+      "Please enter a valid headquarters location containing at least one alphabetic character."
+    );
+
+    const updateRes = updateCompanySchema.safeParse({
+      headquartersLocation: invalidLocation,
+    });
+    assert.equal(updateRes.success, false, `expected updateCompanySchema to reject ${invalidLocation}`);
+  }
 });

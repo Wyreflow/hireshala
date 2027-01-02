@@ -20,6 +20,7 @@ const {
   getSelectionType,
   mapSelection,
   matchesSelectionFilters,
+  toIsoDate,
 } = await import("../src/modules/admin/selected-students/selected-students.utils.js");
 const { SELECTION_TYPE, JOINING_STATUS, SELECTION_STATUSES } = await import(
   "../src/modules/admin/selected-students/selected-students.constants.js"
@@ -88,6 +89,18 @@ test("selection date comes from the first selection status event", () => {
     ],
   });
   assert.equal(date.toISOString().slice(0, 10), "2026-02-03");
+});
+
+test("selection dates and calendar stats use the India business timezone", () => {
+  const now = new Date("2026-12-01T20:00:00Z");
+  const lateUtcSelectionDate = toIsoDate(new Date("2026-12-01T20:00:00Z"));
+  const rows = [
+    { studentId: "HS1", selectionDate: lateUtcSelectionDate },
+    { studentId: "HS2", selectionDate: "2026-12-01" },
+  ];
+
+  assert.equal(lateUtcSelectionDate, "2026-12-02");
+  assert.equal(computeStats(rows, "all", now).todayUnique, 1);
 });
 
 test("selection type distinguishes internships, jobs and premium opportunities", () => {
@@ -169,6 +182,7 @@ test("stats use the current date and unique students", () => {
       selectionDate: "2026-12-02",
       compensationAmount: 10000,
       compensationType: "Monthly stipend",
+      annualCtc: 120000,
     },
     {
       studentId: "HS1",
@@ -176,6 +190,7 @@ test("stats use the current date and unique students", () => {
       selectionDate: "2026-12-02",
       compensationAmount: 20000,
       compensationType: "Monthly stipend",
+      annualCtc: 240000,
     },
     {
       studentId: "HS2",
@@ -183,6 +198,7 @@ test("stats use the current date and unique students", () => {
       selectionDate: "2026-11-01",
       compensationAmount: 500000,
       compensationType: "Annual CTC",
+      annualCtc: 500000,
     },
   ];
 
@@ -191,7 +207,9 @@ test("stats use the current date and unique students", () => {
   assert.equal(all.todayUnique, 1);
   assert.equal(all.monthUnique, 1);
   assert.equal(all.yearUnique, 2);
-  assert.equal(all.avgOfferedAmount, 500000);
+  assert.equal(all.avgOfferedAmount, 286667);
+  assert.equal(all.avgOffersCount, 3);
+  assert.equal(all.avgOfferedBasis, "annualized");
 
   const internships = computeStats(rows, SELECTION_TYPE.INTERNSHIP, now);
   assert.equal(internships.totalUnique, 1);

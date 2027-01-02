@@ -10,6 +10,9 @@ const { getSectionStatus, calculateProfileCompletion } = await import(
 const { default: Candidate } = await import(
   "../src/modules/candidate/models/candidate.model.js"
 );
+const { personalUpdateSchema } = await import(
+  "../src/modules/candidate/validations/candidate.validation.js"
+);
 const { default: candidateRepository } = await import(
   "../src/modules/candidate/repositories/candidate.repository.js"
 );
@@ -17,6 +20,88 @@ const { default: candidateService } = await import(
   "../src/modules/candidate/services/candidate.service.js"
 );
 const { default: User } = await import("../src/modules/auth/models/user.model.js");
+test("personal address validation accepts 150 characters and rejects 151 for current and permanent payload shapes", () => {
+  const atLimit = "A".repeat(150);
+  const overLimit = "A".repeat(151);
+
+  assert.equal(
+    personalUpdateSchema.safeParse({
+      currentAddress: { addressLine1: atLimit },
+    }).success,
+    true,
+  );
+  assert.equal(
+    personalUpdateSchema.safeParse({
+      currentAddress: { addressLine1: overLimit },
+    }).success,
+    false,
+  );
+
+  for (const permanentAddress of [
+    { sameAsCurrent: false, address: { addressLine1: atLimit } },
+    { sameAsCurrent: false, addressLine1: atLimit },
+  ]) {
+    assert.equal(personalUpdateSchema.safeParse({ permanentAddress }).success, true);
+  }
+  for (const permanentAddress of [
+    { sameAsCurrent: false, address: { addressLine1: overLimit } },
+    { sameAsCurrent: false, addressLine1: overLimit },
+    { sameAsCurrent: true, address: { addressLine1: overLimit } },
+  ]) {
+    assert.equal(personalUpdateSchema.safeParse({ permanentAddress }).success, false);
+  }
+});
+
+test("personal address validation keeps addressLine1 trimmed and optional", () => {
+  assert.equal(personalUpdateSchema.safeParse({}).success, true);
+
+  const parsed = personalUpdateSchema.safeParse({
+    currentAddress: { addressLine1: "  12 MG Road  " },
+    permanentAddress: { address: {} },
+  });
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.data.currentAddress.addressLine1, "12 MG Road");
+  assert.equal(parsed.data.permanentAddress.address.addressLine1, undefined);
+
+  const blank = personalUpdateSchema.safeParse({
+    currentAddress: { addressLine1: "   " },
+  });
+  assert.equal(blank.success, true);
+  assert.equal(blank.data.currentAddress.addressLine1, "");
+});
+
+test("Mongoose addressLine1 max length applies to current and permanent addresses", async () => {
+  const createCandidate = (currentAddressLine1, permanentAddressLine1) =>
+    new Candidate({
+      userId: "507f1f77bcf86cd799439088",
+      firstName: "Asha",
+      lastName: "Rao",
+      personal: {
+        currentAddress: { addressLine1: currentAddressLine1 },
+        permanentAddress: {
+          sameAsCurrent: false,
+          address: { addressLine1: permanentAddressLine1 },
+        },
+      },
+    });
+
+  await assert.doesNotReject(
+    createCandidate("C".repeat(150), "P".repeat(150)).validate(),
+  );
+
+  const currentOverLimit = createCandidate("C".repeat(151), "P".repeat(150));
+  await assert.rejects(currentOverLimit.validate(), (error) => {
+    assert.equal(error.errors["personal.currentAddress.addressLine1"].kind, "maxlength");
+    return true;
+  });
+
+  const permanentOverLimit = createCandidate("C".repeat(150), "P".repeat(151));
+  await assert.rejects(permanentOverLimit.validate(), (error) => {
+    assert.equal(error.errors["personal.permanentAddress.address.addressLine1"].kind, "maxlength");
+    return true;
+  });
+});
+
 test("completed education credentials do not require language entries", () => {
   assert.equal(
     getSectionStatus({
@@ -823,4 +908,163 @@ test("unfilled default experience stays incomplete until fresher or role details
   });
   assert.equal(fresherSaved.status.experience, true);
   assert.equal(fresherSaved.percentage, 20);
+});
+
+test("Student and College student experience summaries mark experience complete and reach 100% completion across profile, dashboard, and PATCH", async () => {
+  const baseCompleteSections = {
+    firstName: "Riya",
+    lastName: "Verma",
+    personal: {
+      gender: "Female",
+      contactNumber: "9876543210",
+      whatsappNumber: "9876543210",
+      currentAddress: {
+        addressLine1: "MG Road",
+        city: "Pune",
+        state: "Maharashtra",
+        pincode: "411001",
+      },
+      permanentAddress: { sameAsCurrent: true },
+    },
+    academics: {
+      schoolEducation: {
+        tenth: { percentageRange: "Above 60%" },
+        twelfthOrDiploma: { type: "12th Standard", percentageRange: "Above 60%" },
+      },
+      higherEducation: {
+        collegeName: "COEP",
+        collegeLocation: "Pune",
+        degree: "B.Tech",
+        branch: "CSE",
+        passingYear: 2026,
+      },
+    },
+    preferences: {
+      preferredJobTypes: ["Internship"],
+      preferredLocations: ["Pune"],
+      preferredRoles: ["Backend Developer"],
+      workMode: "Remote",
+    },
+    resume: { url: "https://res.cloudinary.com/demo/raw/upload/v1/resume.pdf" },
+  };
+
+  for (const [workingExperience, totalExperience] of [
+    ["Student", "Student"],
+    ["College student", "College student"],
+    ["college student", ""],
+    ["", "STUDENT"],
+  ]) {
+    const completion = calculateProfileCompletion({
+      ...baseCompleteSections,
+      experience: {
+        workingExperience,
+        totalExperience,
+        hasInternshipExperience: false,
+        internshipExperiences: [],
+        hasFullTimeExperience: false,
+        fullTimeExperiences: [],
+      },
+    });
+    assert.equal(completion.status.experience, true);
+    assert.ok(completion.completed.includes("experience"));
+    assert.ok(!completion.incomplete.includes("experience"));
+    assert.equal(completion.percentage, 100);
+    assert.deepEqual(completion.incomplete, []);
+
+    const omittedFlagsCompletion = calculateProfileCompletion({
+      ...baseCompleteSections,
+      experience: { workingExperience, totalExperience },
+    });
+    assert.equal(omittedFlagsCompletion.status.experience, true);
+    assert.equal(omittedFlagsCompletion.percentage, 100);
+  }
+
+  const parsedStudent = experienceUpdateSchema.parse({
+    workingExperience: "College student",
+    totalExperience: "College student",
+    hasInternshipExperience: false,
+    hasFullTimeExperience: false,
+  });
+  assert.equal(parsedStudent.workingExperience, "College student");
+  assert.equal(parsedStudent.totalExperience, "College student");
+
+  const originalGetProfile = candidateRepository.getProfile;
+  const originalGetDashboardData = candidateRepository.getDashboardData;
+  const originalFindOne = Candidate.findOne;
+  const originalFindOneAndUpdate = Candidate.findOneAndUpdate;
+  const originalUserUpdateOne = User.updateOne;
+
+  const doc = {
+    _id: "cand-student-1",
+    userId: {
+      _id: "507f1f77bcf86cd799439088",
+      email: "riya@example.com",
+      role: "student",
+      studentId: "HS439088",
+    },
+    ...baseCompleteSections,
+    experience: {
+      workingExperience: "",
+      totalExperience: "",
+      hasInternshipExperience: false,
+      internshipExperiences: [],
+      hasFullTimeExperience: false,
+      fullTimeExperiences: [],
+    },
+    profileCompletionPercentage: 80,
+    profileCompleted: false,
+    set() {},
+    markModified() {},
+    async save() {
+      return this;
+    },
+  };
+
+  try {
+    Candidate.findOne = async () => doc;
+    Candidate.findOneAndUpdate = async (_filter, update) => ({
+      ...doc,
+      profileCompletionPercentage: update.$set.profileCompletionPercentage,
+      profileCompleted: update.$set.profileCompleted,
+    });
+    candidateRepository.getProfile = async () => doc;
+    candidateRepository.getDashboardData = async () => doc;
+    User.updateOne = async () => ({ modifiedCount: 1 });
+
+    const patched = await candidateService.updateCandidateSection(
+      "507f1f77bcf86cd799439088",
+      "experience",
+      {
+        workingExperience: "College student",
+        totalExperience: "College student",
+        hasInternshipExperience: false,
+        hasFullTimeExperience: false,
+      },
+    );
+    assert.equal(patched.profileCompletionPercentage, 100);
+    assert.equal(patched.profileCompleted, true);
+    assert.equal(patched.experience.workingExperience, "College student");
+
+    // Verify stale DB percentage/completed are recomputed on GET /candidate/profile and GET /candidate/dashboard
+    doc.profileCompletionPercentage = 80;
+    doc.profileCompleted = false;
+
+    const fetchedProfile = await candidateService.getCandidateProfile("507f1f77bcf86cd799439088");
+    assert.equal(fetchedProfile.profileCompletionPercentage, 100);
+    assert.equal(fetchedProfile.profileCompleted, true);
+    assert.ok(fetchedProfile.sections.completed.includes("experience"));
+    assert.deepEqual(fetchedProfile.sections.incomplete, []);
+
+    const dashboard = await candidateService.getCandidateDashboard("507f1f77bcf86cd799439088");
+    assert.equal(dashboard.profileCompletionPercentage, 100);
+    assert.equal(dashboard.profileCompleted, true);
+    assert.ok(dashboard.sections.completed.includes("experience"));
+    assert.deepEqual(dashboard.sections.incomplete, []);
+  } finally {
+    candidateRepository.getProfile = originalGetProfile;
+    candidateRepository.getDashboardData = originalGetDashboardData;
+    Candidate.findOne = originalFindOne;
+    Candidate.findOneAndUpdate = originalFindOneAndUpdate;
+    User.updateOne = originalUserUpdateOne;
+  }
 });

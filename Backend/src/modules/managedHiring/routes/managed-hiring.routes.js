@@ -7,6 +7,7 @@ import {
   getManagedHiringRequestsController,
   getManagedHiringRequestByIdController,
   updateManagedHiringStatusController,
+  deleteManagedHiringRequestController,
 } from "../controllers/managed-hiring.controller.js";
 
 // ======================= validations ======================= //
@@ -22,6 +23,7 @@ import {
 
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../middlewares/admin.middleware.js";
+import { publicEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = express.Router();
 
@@ -63,9 +65,9 @@ const router = express.Router();
  *               - candidateType
  *               - numberOfOpenings
  *               - jobLocation
- *               - experienceRequired
  *               - salaryRange
  *               - expectedHiringTimeline
+ *               - hiringModel
  *               - hiringRequirement
  *             properties:
  *               companyName:
@@ -111,12 +113,14 @@ const router = express.Router();
  *                   enum: [ONSITE, HYBRID, REMOTE]
  *               experienceRequired:
  *                 type: string
- *                 enum: [FRESHER, "1-2_YEARS", "2-5_YEARS", "5_PLUS_YEARS"]
  *               salaryRange:
  *                 type: string
  *               expectedHiringTimeline:
  *                 type: string
  *                 enum: [WITHIN_7_DAYS, WITHIN_15_DAYS, WITHIN_30_DAYS, MORE_THAN_30_DAYS]
+ *               hiringModel:
+ *                 type: string
+ *                 enum: [PERMANENT_RECRUITMENT, BULK_HIRING, EXECUTIVE_SEARCH, RPO]
  *               hiringRequirement:
  *                 type: string
  *     responses:
@@ -126,7 +130,7 @@ const router = express.Router();
  *         description: Validation error
  */
 // Public: submit managed hiring request
-router.post("/", validateCreateManagedHiring, submitManagedHiringRequestController);
+router.post("/", publicEnquiryRateLimiter, validateCreateManagedHiring, submitManagedHiringRequestController);
 
 /**
  * @swagger
@@ -251,6 +255,14 @@ router.patch(
   validateManagedHiringParams,
   validateManagedHiringStatus,
   updateManagedHiringStatusController,
+);
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  adminMiddleware,
+  validateManagedHiringParams,
+  deleteManagedHiringRequestController,
 );
 
 export default router;

@@ -5,8 +5,13 @@ import Application from "../../application/models/application.model.js";
 import {
   buildRecruiterStatusFilter,
   applyRecruiterStatusFilter,
+  applyDeletedByRoleFilter,
 } from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
+import {
+  applyWorkModeFilter,
+  buildWorkModeCondition,
+} from "../../../helpers/workMode.helper.js";
 
 import logger from "../../../config/logger.config.js";
 
@@ -26,6 +31,7 @@ const CandidateJobBaseSelect = `
   isManaged
   badge
   workMode
+  workModes
   experience
   location
   package
@@ -36,20 +42,13 @@ const CandidateJobDetailSelect = `
   createdAt
   employmentType
   numberOfOpenings
-  category
-  department
   applicationEndDate
   aboutTheRole
-  roleResponsibilities
-  requirements
   preferredQualifications
-  eligibility
   additionalInfo
-  skills
   additionalCompensation
   employeeBenefits
   additionalEmployeeBenefits
-  hiringHighlights
   publishedAt
 `;
 
@@ -68,36 +67,31 @@ const RecruiterJobBaseSelect = `
   isManaged
   badge
   workMode
+  workModes
   experience
   location
   package
   numberOfOpenings
   status
   views
+  uniqueViews
   createdAt
   employmentType
-  category
-  department
   applicationEndDate
   aboutTheRole
-  roleResponsibilities
-  requirements
   preferredQualifications
-  eligibility
   additionalInfo
-  skills
   additionalCompensation
   employeeBenefits
   additionalEmployeeBenefits
-  hiringHighlights
   contactEmail
-  applicationInstructions
   postingPlan
   plan
   isPaid
   deletionReason
   deletedAt
   isDeleted
+  deletedBy
   deletedByRole
   rejectionReason
   rejectedAt
@@ -109,6 +103,7 @@ const RecruiterJobDetailSelect = `
   ${CandidateJobDetailSelect}
   status
   views
+  uniqueViews
   contactEmail
   applicationInstructions
   postingPlan
@@ -117,6 +112,7 @@ const RecruiterJobDetailSelect = `
   deletionReason
   deletedAt
   isDeleted
+  deletedBy
   deletedByRole
   rejectionReason
   rejectedAt
@@ -150,6 +146,11 @@ const buildPublicJobQuery = ({
       $or: [
         { applicationEndDate: null },
         { applicationEndDate: { $gte: new Date() } },
+        { isManaged: true },
+        { postedByType: JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+        { postingPlan: "PREMIUM" },
+        { plan: "PREMIUM" },
+        { isPaid: true },
       ],
     },
   ];
@@ -169,7 +170,10 @@ const buildPublicJobQuery = ({
   }
 
   if (workMode) {
-    query.workMode = workMode;
+    const workModeCondition = buildWorkModeCondition(workMode);
+    if (workModeCondition) {
+      andConditions.push(workModeCondition);
+    }
   }
 
   if (department) {
@@ -231,7 +235,7 @@ const buildPublicJobSort = (sort, search) => {
 /*                        Build Recruiter Job Query                            */
 /* -------------------------------------------------------------------------- */
 
-const buildRecruiterJobQuery = ({
+const buildRecruiterJobQuery = async ({
   search,
   workMode,
   status,
@@ -245,16 +249,17 @@ const buildRecruiterJobQuery = ({
     query.$text = { $search: search };
   }
 
-  if (workMode) {
-    query.workMode = workMode;
-  }
-
   const statusFilter = buildRecruiterStatusFilter({
     status,
     deadlineField: "applicationEndDate",
     allStatuses: Object.values(JOB_STATUS),
   });
   applyRecruiterStatusFilter(query, statusFilter);
+  await applyDeletedByRoleFilter(query, status);
+
+  if (workMode) {
+    applyWorkModeFilter(query, workMode);
+  }
 
   if (recruiterId) {
     query.recruiterId = recruiterId;
@@ -276,10 +281,18 @@ const populateJobRelations = (query) =>
     .populate({
       path: "recruiterId",
       select: "firstName lastName userId companyName",
+    })
+    .populate({
+      path: "deletedBy",
+      select: "role",
     });
 
 const mapPublicJob = (job, { includePublishedAt = false } = {}) => {
   const { publishedAt, createdAt, ...jobFields } = job;
+
+  if (Array.isArray(jobFields.skills) && jobFields.skills.length === 0) {
+    delete jobFields.skills;
+  }
 
   return {
     ...jobFields,
@@ -546,7 +559,7 @@ export const countRecruiterPostedJobs = async (
   recruiterId,
   { search, workMode, status } = {},
 ) => {
-  const query = buildRecruiterJobQuery({
+  const query = await buildRecruiterJobQuery({
     search,
     workMode,
     status,
@@ -575,8 +588,9 @@ export const findPublicJobById = async (id) => {
 /*                              Update View                                    */
 /* -------------------------------------------------------------------------- */
 
-export const updateView = (jobId) => {
-  Job.updateOne({ _id: jobId }, { $inc: { views: 1 } }).catch((err) =>
+export const updateView = (jobId, { isUnique = false } = {}) => {
+  const inc = isUnique ? { views: 1, uniqueViews: 1 } : { views: 1 };
+  Job.updateOne({ _id: jobId }, { $inc: inc }).catch((err) =>
     logger.error(err),
   );
 };
@@ -640,7 +654,14 @@ export const findJobById = async (jobId, populateFields = []) => {
   let query = Job.findById(jobId);
 
   populateFields.forEach((field) => {
-    query = query.populate(field);
+    if (field === "recruiterId") {
+      query = query.populate({
+        path: "recruiterId",
+        populate: { path: "userId", select: "email" },
+      });
+    } else {
+      query = query.populate(field);
+    }
   });
 
   return await query;
@@ -654,7 +675,7 @@ export const findRecruiterPostedJobs = async (
   recruiterId,
   { page = 1, limit = 10, search, workMode, status } = {},
 ) => {
-  const query = buildRecruiterJobQuery({
+  const query = await buildRecruiterJobQuery({
     search,
     workMode,
     status,
@@ -753,7 +774,10 @@ export const incrementViews = async (jobId) => {
 export const getAllJobs = async (query) => {
   return await Job.find(query)
     .populate("companyId")
-    .populate("recruiterId")
+    .populate({
+      path: "recruiterId",
+      populate: { path: "userId", select: "email" },
+    })
     .sort({ createdAt: -1 });
 };
 
@@ -821,16 +845,23 @@ export const getUsersForJobNotifications = async () => {
 };
 
 export const expireJobs = async () => {
+  const now = new Date();
   return await Job.updateMany(
     {
       status: JOB_STATUS.PUBLISHED,
+      isManaged: { $ne: true },
+      postedByType: { $ne: JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+      postingPlan: { $ne: "PREMIUM" },
+      plan: { $ne: "PREMIUM" },
+      isPaid: { $ne: true },
       applicationEndDate: {
-        $lt: new Date(),
+        $lt: now,
       },
     },
     {
       $set: {
         status: JOB_STATUS.EXPIRED,
+        closedAt: now,
       },
     },
   );

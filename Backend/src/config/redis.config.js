@@ -9,6 +9,11 @@ export const isRedisEnabled = env.REDIS_ENABLED;
 
 export const createRedisClient = () => createClient({
   url: env.REDIS_URL,
+  socket: {
+    connectTimeout: 5000,
+    keepAlive: true,
+    keepAliveInitialDelay: 5000,
+  },
 });
 
 export const connectRedis = async ({ serviceLogger = logger } = {}) => {
@@ -29,10 +34,22 @@ export const connectRedis = async ({ serviceLogger = logger } = {}) => {
     });
   });
 
-  await redisClient.connect();
-  serviceLogger.info("Redis connected successfully");
-
-  return redisClient;
+  try {
+    await redisClient.connect();
+    serviceLogger.info("Redis connected successfully");
+    return redisClient;
+  } catch (error) {
+    serviceLogger.warn("Redis unavailable, continuing without Redis", {
+      message: error?.message,
+    });
+    try {
+      await redisClient.disconnect();
+    } catch {
+      // Ignore cleanup errors on failed connect
+    }
+    redisClient = null;
+    return null;
+  }
 };
 
 export const getRedisClient = () => redisClient;

@@ -27,6 +27,8 @@ const sampleJobs = [
       _id: "rec-1",
       firstName: "Asha",
       lastName: "Verma",
+      isManagedHiringHr: true,
+      recruiterUniqueId: "HSR39A5C9",
       managedHiringHrId: "HR-101",
       contactNumber: "9876543210",
       companyEmail: "asha@acme.com",
@@ -35,11 +37,13 @@ const sampleJobs = [
     location: { city: "Bengaluru", country: "India" },
     package: { minCTC: 800000, maxCTC: 1200000 },
     numberOfOpenings: 2,
-    aboutTheRole: "Build APIs",
+    aboutTheRole:
+      "<p>Build <strong>robust</strong> APIs &amp; systems</p><ul><li>Own services</li><li>Write tests</li></ul>",
   },
   {
     _id: "6b218987e9717486c8809784",
     title: "Frontend Developer",
+    postedByType: "MANAGED_BY_HIRESHALA",
     postingPlan: "PREMIUM",
     status: "CLOSED",
     createdAt: thisMonthDate,
@@ -68,6 +72,18 @@ const sampleJobs = [
     recruiterId: { _id: "rec-3", firstName: "Free", lastName: "User" },
     companyId: { organizationName: "FreeCo" },
   },
+  {
+    _id: "paid-standard-job",
+    title: "Paid Standard Job",
+    isManaged: false,
+    postedByType: "COMPANY",
+    postingPlan: "PREMIUM",
+    plan: "PREMIUM",
+    status: "PUBLISHED",
+    createdAt: thisMonthDate,
+    recruiterId: { _id: "rec-4", firstName: "Paid", lastName: "User" },
+    companyId: { organizationName: "PaidCo" },
+  },
 ];
 
 const sampleInternships = [
@@ -90,7 +106,7 @@ const sampleInternships = [
     location: "Remote",
     stipend: { min: 15000, max: 20000 },
     numberOfOpenings: 3,
-    aboutRole: "Analyze data",
+    aboutRole: "Analyze <em>data</em> &amp; report findings",
   },
 ];
 
@@ -142,6 +158,22 @@ mock.module(
         },
       ],
     },
+    namedExports: {
+      Status: {
+        APPLIED: "APPLIED",
+        UNDER_REVIEW: "UNDER_REVIEW",
+        INTERVIEW_SCHEDULED: "INTERVIEW_SCHEDULED",
+        SELECTED: "SELECTED",
+        ACCEPTED: "ACCEPTED",
+        OFFER_ACCEPTED: "OFFER_ACCEPTED",
+        JOINING_PENDING: "JOINING_PENDING",
+        JOINED: "JOINED",
+        REJECTED: "REJECTED",
+        WITHDRAWN: "WITHDRAWN",
+        OFFER_DECLINED: "OFFER_DECLINED",
+        NOT_JOINED: "NOT_JOINED",
+      },
+    },
   }
 );
 
@@ -170,6 +202,8 @@ test("assigns sequential HSPO1, HSPO2, HSPO3 IDs and returns full All stats", as
   assert.equal(result.stats.active, 2);
   assert.equal(result.stats.inactive, 1);
   assert.equal(result.stats.totalApplications, 8);
+  const ashaOpp = result.opportunities.find((o) => o.recruiterName === "Asha Verma");
+  assert.equal(ashaOpp.recruiterId, "HR-101");
 });
 
 test("Jobs tab returns only premium jobs and job-specific KPI stats", async () => {
@@ -210,4 +244,35 @@ test("supports searching by HSPO ID and filtering by status", async () => {
   assert.equal(inactiveOnly.opportunities.length, 1);
   assert.equal(inactiveOnly.opportunities[0].jobId, "HSPO3");
   assert.equal(inactiveOnly.stats.totalOpportunities, 2);
+});
+
+test("returns premium opportunity descriptions as readable plain text", async () => {
+  const result = await getPremiumOpportunitiesService({ type: "All" });
+  const job = result.opportunities.find(
+    (opportunity) => opportunity.profile === "Software Development Engineer"
+  );
+  const internship = result.opportunities.find(
+    (opportunity) => opportunity.type === "Internship"
+  );
+
+  assert.equal(
+    job.description,
+    "Build robust APIs & systems\n- Own services\n- Write tests"
+  );
+  assert.equal(internship.description, "Analyze data & report findings");
+});
+
+test("prefers canonical jobId and internshipId over fallback HSPO IDs when present", async () => {
+  sampleJobs[0].jobId = "HSPJ42";
+  sampleInternships[0].internshipId = "HSPI17";
+  try {
+    const result = await getPremiumOpportunitiesService({ type: "All" });
+    const job = result.opportunities.find((o) => o.id === sampleJobs[0]._id);
+    const internship = result.opportunities.find((o) => o.id === sampleInternships[0]._id);
+    assert.equal(job?.jobId, "HSPJ42");
+    assert.equal(internship?.jobId, "HSPI17");
+  } finally {
+    delete sampleJobs[0].jobId;
+    delete sampleInternships[0].internshipId;
+  }
 });

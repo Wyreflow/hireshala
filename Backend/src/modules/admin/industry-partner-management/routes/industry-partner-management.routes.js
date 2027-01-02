@@ -10,19 +10,25 @@ import {
 } from "../controllers/industry-partner-management.controller.js";
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import {
+  validateCreatePartner,
+  validatePartnerParams,
+  validatePartnersQuery,
+  validateUpdatePartner,
+} from "../validations/industry-partner-management.validation.js";
 
 const router = express.Router();
 
 router.use(authMiddleware, adminMiddleware);
 
 router.get("/stats", getPartnerStatsController);
-router.get("/", getAllPartnersController);
-router.post("/", createPartnerController);
-router.get("/:id", getPartnerByIdController);
-router.patch("/:id/visibility", toggleVisibilityController);
-router.put("/:id/visibility", toggleVisibilityController);
-router.patch("/:id", updatePartnerController);
-router.put("/:id", updatePartnerController);
-router.delete("/:id", deletePartnerController);
+router.get("/", validatePartnersQuery, getAllPartnersController);
+router.post("/", validateCreatePartner, createPartnerController);
+router.get("/:id", validatePartnerParams, getPartnerByIdController);
+router.patch("/:id/visibility", validatePartnerParams, toggleVisibilityController);
+router.put("/:id/visibility", validatePartnerParams, toggleVisibilityController);
+router.patch("/:id", validatePartnerParams, validateUpdatePartner, updatePartnerController);
+router.put("/:id", validatePartnerParams, validateUpdatePartner, updatePartnerController);
+router.delete("/:id", validatePartnerParams, deletePartnerController);
 
 export default router;

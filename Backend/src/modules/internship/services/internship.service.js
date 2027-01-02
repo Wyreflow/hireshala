@@ -1,8 +1,12 @@
 import ApiError from "../../../utils/apiError.util.js";
+import { detectOwnershipViolation, detectRbacViolation } from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 import Internship, {
   INTERNSHIP_STATUS,
   INTERNSHIP_POSTED_BY_TYPES,
+  INTERNSHIP_WORK_MODES,
 } from "../models/internship.model.js";
+import { syncWorkModeFields } from "../../../helpers/workMode.helper.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import {
   assertCanPostOpportunity,
@@ -41,10 +45,15 @@ import {
 } from "../repositories/internship.repository.js";
 import env from "../../../config/env.config.js";
 import logger from "../../../config/logger.config.js";
-import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import {
+  isDeadlinePassed,
+  attachPaidVisibilityMeta,
+} from "../../../helpers/opportunityExpiry.helper.js";
+import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 import {
   cached,
   publicListCacheKey,
+  publicDetailCacheKey,
   invalidatePublicListCache,
   withLock,
 } from "../utils/internship.cache.js";
@@ -156,15 +165,38 @@ export const getPublicInternships = async (filters = {}) => {
 /*                    Get Public Internship By Id                             */
 /* -------------------------------------------------------------------------- */
 
-export const getPublicInternshipByIdService = async (internshipId) => {
+export const getPublicInternshipByIdService = async (
+  internshipId,
+  viewerReq = null,
+) => {
   try {
-    const internship = await getPublicInternshipById(internshipId);
+    const loadInternship = () => getPublicInternshipById(internshipId);
+    let internship;
 
-    if (!internship) {
+    if (env.NODE_ENV !== "production" && env.AUTO_PUBLISH_INTERNSHIPS) {
+      internship = await loadInternship();
+    } else {
+      const key = await publicDetailCacheKey(internshipId);
+      internship = key
+        ? await cached(key, loadInternship, undefined, { cacheNullish: false })
+        : await loadInternship();
+    }
+
+    const isPremiumOrManagedInternship =
+      Boolean(internship?.isManaged) ||
+      internship?.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+      Boolean(internship?.isPaid) ||
+      String(internship?.postingPlan || internship?.plan || "").toUpperCase() === "PREMIUM";
+    if (!internship || (!isPremiumOrManagedInternship && internship.applicationDeadline && isDeadlinePassed(internship.applicationDeadline))) {
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    incrementInternshipViews(internship._id);
+    void recordUniqueOpportunityView({
+      targetType: "INTERNSHIP",
+      targetId: internship._id || internshipId,
+      req: viewerReq,
+      incrementFn: incrementInternshipViews,
+    });
 
     return internship;
   } catch (error) {
@@ -230,6 +262,44 @@ async function enforceFreeMonthlyInternshipQuota(recruiter) {
   });
 }
 
+const ALLOWED_INTERNSHIP_CLIENT_FIELDS = [
+  "title",
+  "workMode",
+  "workModes",
+  "numberOfOpenings",
+  "internshipDuration",
+  "department",
+  "category",
+  "location",
+  "applicationDeadline",
+  "aboutRole",
+  "rolesAndResponsibilities",
+  "requirements",
+  "preferredQualification",
+  "eligibility",
+  "additionalInfo",
+  "skills",
+  "internshipType",
+  "stipend",
+  "perks",
+  "additionalPerks",
+  "contactEmail",
+  "applicationInstructions",
+  "status",
+  "postingPlan",
+  "plan",
+];
+
+const pickAllowedInternshipFields = (source = {}) =>
+  Object.fromEntries(
+    Object.entries(source).filter(
+      ([key, value]) => ALLOWED_INTERNSHIP_CLIENT_FIELDS.includes(key) && value !== undefined,
+    ),
+  );
+
+const isPremiumPlanValue = (val) =>
+  typeof val === "string" && val.toUpperCase() === "PREMIUM";
+
 async function resolveInternshipStatus(
   internshipData,
   recruiter,
@@ -243,12 +313,18 @@ async function resolveInternshipStatus(
     : INTERNSHIP_STATUS.UNDER_REVIEW;
 
   if (isStarterPlan) {
-    if (!internshipData.isPaid) {
-      return internshipData.status === INTERNSHIP_STATUS.DRAFT
-        ? INTERNSHIP_STATUS.DRAFT
-        : INTERNSHIP_STATUS.PENDING_PAYMENT;
+    if (!isAdminManaged && internshipData.status !== INTERNSHIP_STATUS.DRAFT) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertStarterServiceAvailable } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      await assertStarterServiceAvailable(PricingModel);
     }
-    return publishedOrReview;
+    return internshipData.status === INTERNSHIP_STATUS.DRAFT
+      ? INTERNSHIP_STATUS.DRAFT
+      : INTERNSHIP_STATUS.PENDING_PAYMENT;
   }
 
   if (internshipData.status === INTERNSHIP_STATUS.DRAFT) {
@@ -269,6 +345,16 @@ export const createInternshipService = async (
 ) => {
   try {
     if (user.role !== "recruiter") {
+      dispatchPassiveTelemetry(
+        () =>
+          detectRbacViolation({
+            user,
+            requiredRole: "recruiter",
+            decisionSource: "internship.service.createInternshipService",
+            reason: "NON_RECRUITER_CREATE",
+          }),
+        "internship.service.createInternshipService",
+      );
       throw new ApiError(
         403,
         "Only recruiters can create internships.",
@@ -295,18 +381,37 @@ export const createInternshipService = async (
     // queue — their internships go straight to PUBLISHED immediately.
     const isAdminManaged = isManagedHiringRecruiter(recruiter, user.email);
 
+    const safeInput = syncWorkModeFields(
+      pickAllowedInternshipFields(internshipData),
+      Object.values(INTERNSHIP_WORK_MODES),
+    );
+
     const isStarterPlan =
-      String(internshipData.postingPlan || "").toUpperCase() === "PREMIUM" ||
-      String(internshipData.plan || "").toUpperCase() === "PREMIUM";
-    const isPaid = Boolean(internshipData.isPaid);
+      String(safeInput.postingPlan || "").toUpperCase() === "PREMIUM" ||
+      String(safeInput.plan || "").toUpperCase() === "PREMIUM";
+
+    if (!isAdminManaged && !isStarterPlan && safeInput.applicationDeadline) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      const freePricing = await loadFreePricingSafely(PricingModel);
+      assertFreeDeadlineWithinLimit({
+        deadline: safeInput.applicationDeadline,
+        freePricing,
+      });
+    }
+
     const resolvedStatus = await resolveInternshipStatus(
-      internshipData,
+      safeInput,
       recruiter,
       isAdminManaged
     );
 
     const payload = {
-      ...internshipData,
+      ...safeInput,
       companyId: company._id,
       recruiterId: recruiter._id,
       status: resolvedStatus,
@@ -317,7 +422,8 @@ export const createInternshipService = async (
       badge: isAdminManaged ? "Managed by Hireshala" : "Posted Directly by Company",
       plan: isStarterPlan ? "PREMIUM" : "FREE",
       postingPlan: isStarterPlan ? "PREMIUM" : "FREE",
-      isPaid,
+      isPaid: false,
+      paymentId: null,
       views: 0,
       applicationCount: 0,
       isActive: resolvedStatus === INTERNSHIP_STATUS.PUBLISHED,
@@ -357,13 +463,20 @@ export const getRecruiterInternshipsService = async (userId, filters = {}) => {
   try {
     const recruiter = await findRecruiterByUserId(userId);
 
-    const [internships, total] = await Promise.all([
+    const PricingModel = (
+      await import("../../admin/content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const [internships, total, defaultVisibilityDays] = await Promise.all([
       getRecruiterInternships(recruiter._id, { ...filters, page, limit }),
       countRecruiterInternships(recruiter._id, filters),
+      loadDefaultPaidVisibilityDays(PricingModel),
     ]);
 
     return {
-      internships,
+      internships: internships.map((i) => attachPaidVisibilityMeta(i, defaultVisibilityDays)),
       pagination: buildPagination(page, limit, total),
     };
   } catch (error) {
@@ -393,7 +506,15 @@ export const getRecruiterInternshipByIdService = async (
       throw new ApiError(404, "Internship not found.", CODES.NOT_FOUND);
     }
 
-    return internship;
+    const PricingModel = (
+      await import("../../admin/content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
+    return attachPaidVisibilityMeta(internship, defaultVisibilityDays);
   } catch (error) {
     logUnexpected("Failed to fetch recruiter internship details", error);
 
@@ -407,10 +528,11 @@ export const getRecruiterInternshipByIdService = async (
 
 export const updateInternshipService = async (
   internshipId,
-  internshipData,
+  rawInternshipData,
   userId,
 ) => {
   try {
+    const internshipData = pickAllowedInternshipFields(rawInternshipData);
     const recruiter = await findRecruiterByUserId(userId);
 
     const internship = await findInternshipById(internshipId);
@@ -420,6 +542,21 @@ export const updateInternshipService = async (
     }
 
     if (internship.recruiterId.toString() !== recruiter._id.toString()) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user: { id: userId, role: "recruiter" },
+            resourceType: "INTERNSHIP",
+            resourceId: internship._id || internshipId,
+            ownerExists: Boolean(internship.recruiterId),
+            isCrossTenant: Boolean(internship.recruiterId),
+            actorTenantId: recruiter?._id,
+            targetTenantId: internship.recruiterId,
+            decisionSource: "internship.service.updateInternshipService",
+            reason: "INTERNSHIP_NOT_OWNER",
+          }),
+        "internship.service.updateInternshipService",
+      );
       throw new ApiError(
         403,
         "You are not authorized to update this internship.",
@@ -437,14 +574,20 @@ export const updateInternshipService = async (
       );
     }
 
+    const isPremiumOrManagedInternship =
+      Boolean(internship.isManaged) ||
+      internship.postedByType === INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+      Boolean(internship.isPaid) ||
+      String(internship.postingPlan || internship.plan || "").toUpperCase() === "PREMIUM";
     const isExpiredForRecruiter =
       internship.status === INTERNSHIP_STATUS.EXPIRED ||
-      ([
-        INTERNSHIP_STATUS.PUBLISHED,
-        INTERNSHIP_STATUS.UNDER_REVIEW,
-        INTERNSHIP_STATUS.ON_HOLD,
-        INTERNSHIP_STATUS.CLOSED,
-      ].includes(internship.status) &&
+      (!isPremiumOrManagedInternship &&
+        [
+          INTERNSHIP_STATUS.PUBLISHED,
+          INTERNSHIP_STATUS.UNDER_REVIEW,
+          INTERNSHIP_STATUS.ON_HOLD,
+          INTERNSHIP_STATUS.CLOSED,
+        ].includes(internship.status) &&
         isDeadlinePassed(internship.applicationDeadline));
 
     if (
@@ -460,15 +603,68 @@ export const updateInternshipService = async (
       );
     }
 
-    const { status: newStatus, ...fields } = internshipData;
-    delete fields.internshipId;
+    const safeInput = syncWorkModeFields(
+      pickAllowedInternshipFields(internshipData),
+      Object.values(INTERNSHIP_WORK_MODES),
+    );
+    const { status: newStatus, ...fields } = safeInput;
+
+    const effectivePlan =
+      fields.postingPlan ??
+      fields.plan ??
+      internship.postingPlan ??
+      internship.plan;
+    if (
+      !isAdminManaged &&
+      !internship.isPaid &&
+      !isPremiumPlanValue(effectivePlan) &&
+      fields.applicationDeadline !== undefined &&
+      newStatus !== INTERNSHIP_STATUS.CLOSED
+    ) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      const freePricing = await loadFreePricingSafely(PricingModel);
+      assertFreeDeadlineWithinLimit({
+        deadline: fields.applicationDeadline,
+        freePricing,
+      });
+    }
+
+    const isReopeningPaidInternship =
+      !isAdminManaged &&
+      Boolean(internship.isPaid) &&
+      (internship.status === INTERNSHIP_STATUS.CLOSED || isExpiredForRecruiter) &&
+      newStatus === INTERNSHIP_STATUS.PUBLISHED;
 
     // A recruiter can only keep it as a draft or send it for review.
-    // PUBLISHED, REJECTED, CLOSED and ON_HOLD are admin decisions.
-    if (!isAdminManaged && newStatus !== undefined && !RECRUITER_SETTABLE_STATUSES.includes(newStatus)) {
+    // PUBLISHED, REJECTED, CLOSED and ON_HOLD are admin decisions (except paid reopen).
+    if (
+      !isAdminManaged &&
+      !isReopeningPaidInternship &&
+      newStatus !== undefined &&
+      !RECRUITER_SETTABLE_STATUSES.includes(newStatus)
+    ) {
       throw new ApiError(
         403,
         "Only admin can set this status.",
+        CODES.STATUS_NOT_ALLOWED,
+      );
+    }
+
+    if (
+      newStatus === INTERNSHIP_STATUS.UNDER_REVIEW &&
+      !internship.isPaid &&
+      (internship.status === INTERNSHIP_STATUS.PENDING_PAYMENT ||
+        isPremiumPlanValue(fields.postingPlan ?? internship.postingPlan) ||
+        isPremiumPlanValue(fields.plan ?? internship.plan))
+    ) {
+      throw new ApiError(
+        403,
+        "Pending payment or unpaid premium internships cannot transition to under review without verified payment.",
         CODES.STATUS_NOT_ALLOWED,
       );
     }
@@ -482,7 +678,91 @@ export const updateInternshipService = async (
     const previousStatus = internship.status;
     internship.set(fields);
 
-    if (isExpiredForRecruiter && newStatus !== INTERNSHIP_STATUS.CLOSED) {
+    const isReopeningClosedOrExpired =
+      (previousStatus === INTERNSHIP_STATUS.CLOSED || isExpiredForRecruiter) &&
+      newStatus !== INTERNSHIP_STATUS.CLOSED &&
+      newStatus !== INTERNSHIP_STATUS.DRAFT;
+
+    if (newStatus === INTERNSHIP_STATUS.CLOSED && previousStatus !== INTERNSHIP_STATUS.CLOSED) {
+      internship.closedAt = new Date();
+    }
+
+    if (isReopeningClosedOrExpired && internship.isPaid) {
+      const now = new Date();
+      const nextDeadline = internship.applicationDeadline;
+
+      if (!isAdminManaged) {
+        const PricingModel = (
+          await import("../../admin/content-management/models/pricing-model.model.js")
+        ).default;
+        const {
+          loadPaidPricingSafely,
+          assertPaidReopenDeadlineWithinWindow,
+          buildReopenHistoryEntry,
+        } = await import("../../recruiter/helper/recruiterPlan.helper.js");
+        const paidPricing = await loadPaidPricingSafely(PricingModel);
+        const { visibilityDays, paidExpiresAt, parsedDeadline } =
+          await assertPaidReopenDeadlineWithinWindow({
+            record: internship,
+            newDeadline: nextDeadline,
+            paidPricing,
+            now,
+          });
+        internship.paidVisibilityDays = internship.paidVisibilityDays || visibilityDays;
+        if (paidExpiresAt && !internship.paidExpiresAt) {
+          internship.paidExpiresAt = paidExpiresAt;
+        }
+        internship.applicationDeadline = parsedDeadline;
+        internship.reopenHistory = [
+          ...(Array.isArray(internship.reopenHistory) ? internship.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: internship,
+            newDeadline: parsedDeadline,
+            deadlineField: "applicationDeadline",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      } else {
+        if (
+          !nextDeadline ||
+          Number.isNaN(new Date(nextDeadline).getTime()) ||
+          new Date(nextDeadline).getTime() <= now.getTime()
+        ) {
+          throw new ApiError(
+            400,
+            "Please provide a future application deadline to reopen this expired internship.",
+            CODES.VALIDATION,
+          );
+        }
+        const { buildReopenHistoryEntry } = await import(
+          "../../recruiter/helper/recruiterPlan.helper.js"
+        );
+        internship.reopenHistory = [
+          ...(Array.isArray(internship.reopenHistory) ? internship.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: internship,
+            newDeadline: nextDeadline,
+            deadlineField: "applicationDeadline",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      }
+
+      internship.status = INTERNSHIP_STATUS.PUBLISHED;
+      internship.isActive = true;
+      internship.publishedAt = internship.publishedAt || now;
+      internship.reopenedAt = now;
+      internship.rejectionReason = "";
+      internship.rejectedAt = null;
+      internship.rejectedBy = null;
+      internship.recheckReason = "";
+      internship.recheckedAt = null;
+      internship.recheckedBy = null;
+    } else if (isExpiredForRecruiter && newStatus !== INTERNSHIP_STATUS.CLOSED) {
       if (
         !internship.applicationDeadline ||
         Number.isNaN(new Date(internship.applicationDeadline).getTime()) ||
@@ -538,9 +818,6 @@ export const updateInternshipService = async (
         internship.isActive = false;
       }
     }
-
-    const isPremiumPlanValue = (val) =>
-      typeof val === "string" && val.toUpperCase() === "PREMIUM";
 
     const isPublishingFreeDraft =
       !isAdminManaged &&
@@ -600,6 +877,23 @@ export const updateInternshipService = async (
     ) {
       await invalidatePublicListCache();
     }
+    if (savedInternship?.status && savedInternship.status !== previousStatus) {
+      if (
+        previousStatus === INTERNSHIP_STATUS.PUBLISHED &&
+        savedInternship.status !== INTERNSHIP_STATUS.PUBLISHED
+      ) {
+        emitOpportunityRemoved({
+          opportunityType: "INTERNSHIP",
+          id: String(savedInternship._id),
+          status: savedInternship.status,
+        });
+      }
+      emitOpportunityStatusChanged({
+        opportunityType: "INTERNSHIP",
+        id: String(savedInternship._id),
+        status: savedInternship.status,
+      });
+    }
     if (shouldNotifyManagerOnOpportunitySubmit(previousStatus, savedInternship.status)) {
       await notifyManagerOpportunityPosted({
         recruiter,
@@ -634,6 +928,21 @@ export const deleteInternshipService = async (internshipId, user) => {
         internship &&
         internship.recruiterId.toString() !== recruiter._id.toString()
       ) {
+        dispatchPassiveTelemetry(
+          () =>
+            detectOwnershipViolation({
+              user,
+              resourceType: "INTERNSHIP",
+              resourceId: internship._id || internshipId,
+              ownerExists: Boolean(internship.recruiterId),
+              isCrossTenant: Boolean(internship.recruiterId),
+              actorTenantId: recruiter?._id,
+              targetTenantId: internship.recruiterId,
+              decisionSource: "internship.service.deleteInternshipService",
+              reason: "INTERNSHIP_NOT_OWNER",
+            }),
+          "internship.service.deleteInternshipService",
+        );
         throw new ApiError(
           403,
           "You are not authorized to delete this internship.",
@@ -740,6 +1049,17 @@ export const closeExpiredInternshipsService = async () => {
     if (!ran) {
       logger.info("Expired internships job skipped: another server is running it");
       return null;
+    }
+
+    if (result?.modifiedCount > 0) {
+      try {
+        await invalidatePublicListCache();
+      } catch (cacheError) {
+        logger.warn("Failed to invalidate public internship cache after closing expired", {
+          modifiedCount: result.modifiedCount,
+          message: cacheError.message,
+        });
+      }
     }
 
     logger.info("Expired internships closed", {

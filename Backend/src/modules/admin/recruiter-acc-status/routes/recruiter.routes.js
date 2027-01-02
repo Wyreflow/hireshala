@@ -7,6 +7,7 @@ import {
 
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
+import { validateGetRecruitersQuery } from "../validations/recruiter.validation.js";
 
 const router = express.Router();
 
@@ -165,6 +166,7 @@ router.get(
   "/",
   authMiddleware,
   // adminMiddleware,
+  validateGetRecruitersQuery,
   getRecruitersController
 );
 

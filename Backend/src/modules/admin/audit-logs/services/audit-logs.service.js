@@ -5,6 +5,23 @@ import {
   getAuditLogStats,
 } from "../repositories/audit-logs.repository.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { pickAllowedFields } from "../../../../utils/validation.util.js";
+
+const ALLOWED_AUDIT_LOG_FIELDS = [
+  "userId",
+  "userName",
+  "userRole",
+  "userEmail",
+  "action",
+  "module",
+  "description",
+  "targetId",
+  "targetType",
+  "changes",
+  "ipAddress",
+  "userAgent",
+  "status",
+];
 
 export const getAuditLogsService = async (params) => {
   const { page = 1, limit = 10 } = params;
@@ -31,7 +48,8 @@ export const getAuditLogByIdService = async (id) => {
 };
 
 export const createAuditLogService = async (data) => {
-  return await createAuditLog(data);
+  const sanitized = pickAllowedFields(data, ALLOWED_AUDIT_LOG_FIELDS);
+  return await createAuditLog(sanitized);
 };
 
 export const getAuditLogStatsService = async () => {

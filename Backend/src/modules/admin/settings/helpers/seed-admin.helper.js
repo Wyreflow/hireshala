@@ -9,11 +9,11 @@ import AdminProfile from "../models/adminProfile.model.js";
  */
 export const saveAdmin = async (overrides = {}) => {
   try {
-    const email = (
-      overrides.email ||
-      process.env.SEED_ADMIN_EMAIL ||
-      process.env.ADMIN_EMAIL ||
-      "hireshala@gmail.com"
+    const email = String(
+      overrides.email ??
+        process.env.SEED_ADMIN_EMAIL ??
+        process.env.ADMIN_EMAIL ??
+        ""
     )
       .toLowerCase()
       .trim();
@@ -23,11 +23,24 @@ export const saveAdmin = async (overrides = {}) => {
       logger.info(`saveAdmin skipped: ${existingAdminUserCount} admin user(s) already exist`);
       return { created: false, reason: "Admin user already exists" };
     }
-    const password =
-      overrides.password ||
-      process.env.SEED_ADMIN_PASSWORD ||
-      process.env.ADMIN_PASSWORD ||
-      "admin@123";
+
+    const rawPassword =
+      overrides.password ??
+      process.env.SEED_ADMIN_PASSWORD ??
+      process.env.ADMIN_PASSWORD;
+    const password = rawPassword === undefined || rawPassword === null ? "" : String(rawPassword);
+
+    if (!email || !password.trim()) {
+      logger.warn(
+        "saveAdmin skipped: SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (or ADMIN_EMAIL / ADMIN_PASSWORD) must be explicitly configured."
+      );
+      return { created: false, reason: "Admin seed credentials not configured" };
+    }
+
+    if (password.trim().length < 8) {
+      logger.warn("saveAdmin skipped: Admin seed password must be at least 8 characters.");
+      return { created: false, reason: "Admin seed password must be at least 8 characters" };
+    }
     const name = (overrides.name || process.env.ADMIN_NAME || "Admin User").trim();
     const phone = (overrides.phone || process.env.ADMIN_PHONE || "+919999999999").trim();
     const designation = (process.env.ADMIN_DESIGNATION || "Super Admin").trim();

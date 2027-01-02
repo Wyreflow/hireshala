@@ -1,12 +1,26 @@
 import mongoose from "mongoose";
+import { isValidEmailSyntax } from "../../../utils/validation.util.js";
 
 const premiumEnquirySchema = new mongoose.Schema(
   {
+    ticketId: {
+      type: String,
+      trim: true,
+      required: true,
+    },
+
     enquiryId: {
       type: String,
       unique: true,
       index: true,
       immutable: true,
+    },
+
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
     },
 
     fullName: {
@@ -22,6 +36,11 @@ const premiumEnquirySchema = new mongoose.Schema(
       required: [true, "Email address is required"],
       lowercase: true,
       trim: true,
+      maxlength: [254, "Email address cannot exceed 254 characters"],
+      validate: {
+        validator: isValidEmailSyntax,
+        message: "Invalid email format",
+      },
     },
 
     whatsappNumber: {
@@ -80,6 +99,11 @@ const premiumEnquirySchema = new mongoose.Schema(
       default: "PENDING",
       index: true,
     },
+
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -105,6 +129,11 @@ premiumEnquirySchema.index({
   status: 1,
   createdAt: -1,
 });
+
+premiumEnquirySchema.index(
+  { ticketId: 1 },
+  { unique: true, sparse: true }
+);
 
 
 const PremiumEnquiry = mongoose.model(

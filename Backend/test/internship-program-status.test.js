@@ -102,7 +102,7 @@ const setupMocks = ({
   candidate = { _id: CANDIDATE_ID, userId: USER_ID },
   payment = makeSuccessPayment(),
   enrollment = makeEnrollment(),
-  pricing = { name: "Premium Internship Program", price: 10000, currency: "INR", selectionTimeline: 30 },
+  pricing = { name: "Premium Internship Program", price: 12000, currency: "INR", selectionTimeline: 100 },
 } = {}) => {
   Candidate.findOne = () => thenable(candidate);
   paymentRepository.findSuccessfulPayment = async () => payment;
@@ -143,7 +143,10 @@ test("status: successful payment with missing enrollment self-heals without crea
   setupMocks();
   InternshipEnrollment.findOneAndUpdate = async () => {
     upsertCalls += 1;
-    return { value: makeEnrollment(), lastErrorObject: { upserted: CANDIDATE_ID } };
+    return {
+      value: makeEnrollment({ enrolledDurationDays: 30 }),
+      lastErrorObject: { upserted: CANDIDATE_ID },
+    };
   };
   paymentService.createPaymentOrder = async () => {
     createOrderCalls += 1;
@@ -156,37 +159,43 @@ test("status: successful payment with missing enrollment self-heals without crea
   assert.equal(upsertCalls, 1);
   assert.equal(createOrderCalls, 0);
   assert.equal(res.enrolled, true);
-  assert.equal(res.enrollmentId, "HS-INT-2026-0000E1");
+  assert.equal(res.enrollmentId, "INT-2026-0000E1");
   assert.equal(res.selectedRole, "Full-Stack Developer");
   assert.equal(res.selectedCandidateType, "Student");
   assert.equal(res.daysPassed, 5);
   assert.equal(res.remainingDays, 25);
+  assert.equal(res.currentProgramFee, 12000);
+  assert.equal(res.amount, 10000);
   assert.equal(res.isExpired, false);
 });
 
-test("status: different payment dates and selection timelines (30 vs 45 days)", async (t) => {
+test("status: existing enrollments preserve their configured commitment timeline", async (t) => {
   t.after(restore);
   const now = new Date("2026-12-15T00:00:00.000Z");
 
   setupMocks({
+    enrollment: makeEnrollment({ enrolledDurationDays: 30 }),
     payment: makeSuccessPayment({ paymentDate: new Date("2026-12-10T00:00:00.000Z") }),
     pricing: { name: "Premium Internship Program", selectionTimeline: 30 },
   });
-  const thirty = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
-  assert.equal(thirty.commitmentDays, 30);
-  assert.equal(thirty.daysPassed, 5);
-  assert.equal(thirty.remainingDays, 25);
-  assert.equal(thirty.selectionDeadline, "2027-01-09T00:00:00.000Z");
+  const existingThirtyDayEnrollment =
+    await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
+  assert.equal(existingThirtyDayEnrollment.commitmentDays, 30);
+  assert.equal(existingThirtyDayEnrollment.daysPassed, 5);
+  assert.equal(existingThirtyDayEnrollment.remainingDays, 25);
+  assert.equal(existingThirtyDayEnrollment.selectionDeadline, "2027-01-09T00:00:00.000Z");
 
   setupMocks({
+    enrollment: makeEnrollment({ enrolledDurationDays: 45 }),
     payment: makeSuccessPayment({ paymentDate: new Date("2026-11-20T00:00:00.000Z") }),
     pricing: { name: "Premium Internship Program", selectionTimeline: 45 },
   });
-  const fortyFive = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
-  assert.equal(fortyFive.commitmentDays, 45);
-  assert.equal(fortyFive.daysPassed, 25);
-  assert.equal(fortyFive.remainingDays, 20);
-  assert.equal(fortyFive.selectionDeadline, "2027-01-04T00:00:00.000Z");
+  const existingFortyFiveDayEnrollment =
+    await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
+  assert.equal(existingFortyFiveDayEnrollment.commitmentDays, 45);
+  assert.equal(existingFortyFiveDayEnrollment.daysPassed, 25);
+  assert.equal(existingFortyFiveDayEnrollment.remainingDays, 20);
+  assert.equal(existingFortyFiveDayEnrollment.selectionDeadline, "2027-01-04T00:00:00.000Z");
 });
 
 test("status: supports all enrollment statuses and expired timeline handling", async (t) => {
@@ -204,7 +213,7 @@ test("status: supports all enrollment statuses and expired timeline handling", a
 
   for (const [status, label] of Object.entries(expectedLabels)) {
     setupMocks({
-      enrollment: makeEnrollment({ status }),
+      enrollment: makeEnrollment({ status, enrolledDurationDays: 30 }),
       payment: makeSuccessPayment({ paymentDate: new Date("2026-12-01T00:00:00.000Z") }),
     });
     const res = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
@@ -234,7 +243,37 @@ test("status: repeated status requests are deterministic and handle duplicate ke
   const second = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
 
   assert.deepEqual(first, second);
-  assert.equal(first.enrollmentId, "HS-INT-2026-0000E1");
+  assert.equal(first.enrollmentId, "INT-2026-0000E1");
+});
+
+test("status: preserves recorded timelines and falls back to pricing timeline for legacy enrollments", async (t) => {
+  t.after(restore);
+  const now = new Date("2026-12-11T00:00:00.000Z");
+
+  // Existing snapshots shorter than 100 days are preserved without clamping.
+  setupMocks({
+    enrollment: makeEnrollment({ enrolledDurationDays: 65 }),
+    payment: makeSuccessPayment({ paymentDate: new Date("2026-12-01T00:00:00.000Z") }),
+    pricing: { name: "Premium Internship Program", selectionTimeline: 100 },
+  });
+  const preserved = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
+  assert.equal(preserved.commitmentDays, 65);
+  assert.equal(preserved.daysPassed, 10);
+  assert.equal(preserved.remainingDays, 55);
+
+  // Legacy enrollments without a duration snapshot fall back to Pricing Management selectionTimeline.
+  setupMocks({
+    enrollment: makeEnrollment({ enrolledDurationDays: null }),
+    payment: makeSuccessPayment({ paymentDate: new Date("2026-12-01T00:00:00.000Z") }),
+    pricing: { name: "Premium Internship Program", selectionTimeline: 45 },
+  });
+  const legacy = await internshipProgramPaymentService.getInternshipProgramStatus(USER_ID, now);
+  assert.equal(legacy.enrolled, true);
+  assert.equal(legacy.commitmentDays, 45);
+  assert.equal(legacy.daysPassed, 10);
+  assert.equal(legacy.remainingDays, 35);
+  assert.equal(legacy.selectionDeadline, "2027-01-15T00:00:00.000Z");
+  assert.equal(legacy.isExpired, false);
 });
 
 test("verifyPayment: fails with 500 ENROLLMENT_CREATION_FAILED if enrollment persistence fails, then recovers on retry", async (t) => {

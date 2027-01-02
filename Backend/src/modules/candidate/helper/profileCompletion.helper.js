@@ -51,37 +51,59 @@ const isAcademicsComplete = (academics) => {
   return Boolean( schoolComplete && higherEducationComplete);
 };
 
+const ENTRY_LEVEL_EXPERIENCE_LABELS = new Set([
+  "fresher",
+  "student",
+  "college student",
+]);
+
+const getSummaryExperienceLabel = (experience) => {
+  const working =
+    typeof experience?.workingExperience === "string"
+      ? experience.workingExperience.trim()
+      : "";
+  const total =
+    typeof experience?.totalExperience === "string"
+      ? experience.totalExperience.trim()
+      : "";
+  return working || total;
+};
+
+const isEntryLevelExperience = (summaryLabel) =>
+  ENTRY_LEVEL_EXPERIENCE_LABELS.has(summaryLabel.trim().toLowerCase());
+
 const isExperienceComplete = (experience) => {
   if (!experience) return false;
 
+  const summaryLabel = getSummaryExperienceLabel(experience);
+  const hasSummaryExperience = Boolean(summaryLabel);
+  const hasInternshipFlag = experience.hasInternshipExperience === true;
+  const hasFullTimeFlag = experience.hasFullTimeExperience === true;
+
+  if (!hasInternshipFlag && !hasFullTimeFlag && isEntryLevelExperience(summaryLabel)) {
+    return true;
+  }
+
   // Handle new format (multiple experience types)
   if (experience.hasInternshipExperience !== undefined || experience.hasFullTimeExperience !== undefined) {
-    // Both false flags represent a completed section only when the candidate explicitly saved experience summary (e.g. Fresher).
-    const hasSummaryExperience = Boolean(
-      (typeof experience.workingExperience === "string" && experience.workingExperience.trim()) ||
-      (typeof experience.totalExperience === "string" && experience.totalExperience.trim())
-    );
-
-    if (
-      experience.hasInternshipExperience === false &&
-      experience.hasFullTimeExperience === false
-    ) {
+    // Both non-true flags represent a completed section only when the candidate explicitly saved experience summary (e.g. Fresher/Student).
+    if (!hasInternshipFlag && !hasFullTimeFlag) {
       return hasSummaryExperience;
     }
 
-    const hasInternship = experience.hasInternshipExperience === true && 
-      Array.isArray(experience.internshipExperiences) && 
+    const hasInternship = hasInternshipFlag &&
+      Array.isArray(experience.internshipExperiences) &&
       experience.internshipExperiences.length > 0;
-    
-    const hasFullTime = experience.hasFullTimeExperience === true && 
-      Array.isArray(experience.fullTimeExperiences) && 
+
+    const hasFullTime = hasFullTimeFlag &&
+      Array.isArray(experience.fullTimeExperiences) &&
       experience.fullTimeExperiences.length > 0;
 
-    // Complete if at least one type is filled (or both are marked as false/no experience)
+    // Complete if all selected experience types have at least one entry
     return (
-      (experience.hasInternshipExperience === false || hasInternship) &&
-      (experience.hasFullTimeExperience === false || hasFullTime) &&
-      (experience.hasInternshipExperience === true || experience.hasFullTimeExperience === true)
+      (!hasInternshipFlag || hasInternship) &&
+      (!hasFullTimeFlag || hasFullTime) &&
+      (hasInternshipFlag || hasFullTimeFlag)
     );
   }
 

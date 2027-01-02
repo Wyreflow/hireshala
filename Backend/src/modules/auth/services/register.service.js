@@ -1,6 +1,8 @@
 
 //only PUBLIC_ROLE 
-import { PUBLIC_ROLES } from "../../../constants/roles.constant.js";
+import { ROLES, PUBLIC_ROLES, STUDENT_ROLES } from "../../../constants/roles.constant.js";
+import Candidate from "../../candidate/models/candidate.model.js";
+import Recruiter from "../../recruiter/models/recruiter.model.js";
  
  
 
@@ -98,6 +100,17 @@ const registerService = async(userData)=>{
                 personalEmail: String(email || "").toLowerCase().trim(),
                 accountStatus: "under_review",
                 profileCompleted: false,
+            });
+        }
+    } else if (STUDENT_ROLES.includes(user.role)) {
+        const existingCandidate = await Candidate.findOne({ userId: user._id }).lean();
+        if (!existingCandidate) {
+            const safeFirst = String(firstName || "").trim().length >= 2 ? String(firstName).trim() : "Student";
+            const safeLast = String(lastName || "").trim().length >= 2 ? String(lastName).trim() : "Account";
+            await Candidate.create({
+                userId: user._id,
+                firstName: safeFirst,
+                lastName: safeLast,
             });
         }
     }

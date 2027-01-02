@@ -111,7 +111,7 @@ router.use(authMiddleware);
  *           minimum: 1
  *           maximum: 100
  *           default: 20
- *         description: Number of notifications per page
+ *         description: Number of notifications per page. Student and candidate accounts are capped at the five newest notifications.
  *       - in: query
  *         name: isRead
  *         schema:

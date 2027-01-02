@@ -1,5 +1,6 @@
 // TODO: Implement
 import { z } from "zod";
+import { isStrictEmailSyntax } from "../../../utils/emailValidation.util.js";
 
 
 export const candidateSignupSchema = z.object({
@@ -20,9 +21,12 @@ export const candidateSignupSchema = z.object({
 
     email: z
         .string()
-        .email("Invalid email format")
         .trim()
-        .toLowerCase(),
+        .toLowerCase()
+        .max(100, "Email address cannot exceed 100 characters")
+        .refine((email) => isStrictEmailSyntax(email, { maxLength: 100 }), {
+            message: "Invalid email format",
+        }),
 
 
     password: z
@@ -44,7 +48,7 @@ export const candidateSignupSchema = z.object({
 
 
 const addressSchema = z.object({
-  addressLine1: z.string().trim().optional(),
+  addressLine1: z.string().trim().max(150).optional(),
 
   addressLine2: z.string().trim().optional(),
 
@@ -89,14 +93,11 @@ export const personalUpdateSchema = z.preprocess(
       whatsappNumber: z.string().regex(/^[6-9]\d{9}$/, "Invalid WhatsApp number").optional(),
       dateOfBirth: z.union([z.string(), z.date()]).optional(),
       currentAddress: addressSchema.optional(),
-      permanentAddress: z
-        .union([
-          z.object({
-            sameAsCurrent: z.boolean().optional(),
-            address: addressSchema.optional(),
-          }),
-          addressSchema.extend({ sameAsCurrent: z.boolean().optional() }),
-        ])
+      permanentAddress: addressSchema
+        .extend({
+          sameAsCurrent: z.boolean().optional(),
+          address: addressSchema.optional(),
+        })
         .optional(),
     })
     .passthrough()
@@ -132,6 +133,7 @@ export const academicsUpdateSchema = z
         collegeState: z.string().optional(),
         degree: z.string().optional(),
         branch: z.string().optional(),
+        currentAcademicYear: z.string().optional(),
         passingYear: z.union([z.number(), z.string().transform((v) => Number(v) || undefined)]).optional(),
       })
       .partial()

@@ -3,6 +3,7 @@ import User from "../../../auth/models/user.model.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
 import { findDeletedRecruiterIds } from "../../recruiter-management/repositories/recruiter-access.repository.js";
 import { KNOWN_MANAGED_HIRING_EMAILS } from "../../../recruiter/services/managedHiringLimits.service.js";
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 
 // Managed hiring HRs are listed under Premium Jobs Controls, not Recruiter Accounts.
 // Mirrors isManagedHiringRecruiter(): the DB flags plus the legacy emails.
@@ -17,20 +18,24 @@ const NOT_MANAGED_HIRING = {
 };
 
 export const ensureRecruiterProfilesForUsers = async () => {
-  const recruiterUsers = await User.find({ role: ROLES.RECRUITER })
+  const recruiterUsers = await User.find({
+    role: ROLES.RECRUITER,
+    isEmailVerified: true,
+  })
     .select("_id email firstName lastName")
     .lean();
-  if (!recruiterUsers.length) return;
+  if (!recruiterUsers.length) return [];
 
+  const verifiedUserIds = recruiterUsers.map((u) => u._id);
   const existingUserIds = new Set(
-    (await Recruiter.find({ userId: { $in: recruiterUsers.map((u) => u._id) } })
+    (await Recruiter.find({ userId: { $in: verifiedUserIds } })
       .select("userId")
       .lean()
     ).map((r) => String(r.userId))
   );
 
   const missingUsers = recruiterUsers.filter((u) => !existingUserIds.has(String(u._id)));
-  if (!missingUsers.length) return;
+  if (!missingUsers.length) return verifiedUserIds;
 
   const docs = missingUsers.map((u) => {
     const emailPrefix = String(u.email || "").split("@")[0] || "Recruiter";
@@ -52,14 +57,20 @@ export const ensureRecruiterProfilesForUsers = async () => {
   });
 
   await Recruiter.insertMany(docs, { ordered: false }).catch(() => {});
+  return verifiedUserIds;
 };
 
 export const getRecruiterStats = async () => {
-  await ensureRecruiterProfilesForUsers();
+  const verifiedUserIds = await ensureRecruiterProfilesForUsers();
   const deletedIds = await findDeletedRecruiterIds();
+  const baseMatch = {
+    _id: { $nin: deletedIds },
+    userId: { $in: verifiedUserIds },
+    ...NOT_MANAGED_HIRING,
+  };
 
   const stats = await Recruiter.aggregate([
-    { $match: { _id: { $nin: deletedIds }, ...NOT_MANAGED_HIRING } },
+    { $match: baseMatch },
     {
       $group: {
         _id: "$accountStatus",
@@ -96,10 +107,7 @@ export const getRecruiterStats = async () => {
     }
   });
 
-  result.total = await Recruiter.countDocuments({
-    _id: { $nin: deletedIds },
-    ...NOT_MANAGED_HIRING,
-  });
+  result.total = await Recruiter.countDocuments(baseMatch);
 
   return result;
 };
@@ -111,32 +119,34 @@ export const findRecruiters = async ({
   page = 1,
   limit = 10,
 }) => {
-  await ensureRecruiterProfilesForUsers();
+  const verifiedUserIds = await ensureRecruiterProfilesForUsers();
   const skip = (page - 1) * limit;
 
   const query = {
     _id: { $nin: await findDeletedRecruiterIds() },
+    userId: { $in: verifiedUserIds },
     ...NOT_MANAGED_HIRING,
   };
 
   // Search recruiter name or company name
-  if (search) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     query.$or = [
       {
         firstName: {
-          $regex: search,
+          $regex: escapedSearch,
           $options: "i",
         },
       },
       {
         lastName: {
-          $regex: search,
+          $regex: escapedSearch,
           $options: "i",
         },
       },
       {
         companyName: {
-          $regex: search,
+          $regex: escapedSearch,
           $options: "i",
         },
       },
@@ -160,15 +170,21 @@ if (dateRange === "30") {
   };
 }
 
+  const recruiterFindQuery = Recruiter.find(query);
+  if (typeof recruiterFindQuery.select === "function") {
+    recruiterFindQuery.select("+recruiterUniqueId");
+  }
+
   const [recruiters, totalRecords] = await Promise.all([
-    Recruiter.find(query)
+    recruiterFindQuery
       .populate({
         path: "userId",
         select: "email lastLogin",
       })
       .populate({
         path: "companyId",
-        select: "industry companySize website location headquartersLocation",
+        select:
+          "organizationName officialEmail contactNumber industry companySize website location headquartersLocation fullAddress createdBy createdByModel verificationStatus",
       })
       .sort({ createdAt: -1 })
       .skip(skip)

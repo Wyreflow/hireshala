@@ -7,6 +7,7 @@ export const Status = Object.freeze({
   "REJECTED": "REJECTED",
   APPLIED: "APPLIED",
   SHORTLISTED: "SHORTLISTED",
+  NOT_SHORTLISTED: "NOT_SHORTLISTED",
   INTERVIEW_SCHEDULED: "INTERVIEW_SCHEDULED",
   SELECTED: "SELECTED",
   WITHDRAWN: "WITHDRAWN",
@@ -176,6 +177,11 @@ applicationSchema.index({
   candidateId: 1,
   createdAt: -1,
 });
+
+// Recruiter, admin & status-based application queries
+applicationSchema.index({ jobId: 1, status: 1, createdAt: -1 });
+applicationSchema.index({ internshipId: 1, status: 1, createdAt: -1 });
+applicationSchema.index({ status: 1, createdAt: -1 });
 
 applicationSchema.index(
   { applicationCode: 1 },

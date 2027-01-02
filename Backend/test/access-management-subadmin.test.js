@@ -14,6 +14,8 @@ const resetState = () => {
   state.userByEmail = null;
   state.actorProfile = null;
   state.sessionRevocations = [];
+  state.deletedProfileIds = [];
+  state.deletedUserIds = [];
 };
 
 resetState();
@@ -47,7 +49,9 @@ mock.module(
         state.userUpdates.push({ id: String(id), payload });
         return { _id: id, ...payload };
       },
-      deleteUserById: async () => {},
+      deleteUserById: async (id) => {
+        state.deletedUserIds.push(String(id));
+      },
       createProfile: async (payload) => {
         state.createdProfile = payload;
         const stored = {
@@ -71,7 +75,9 @@ mock.module(
         const base = state.profilesById.get(String(id)) || { _id: id };
         return { ...base, ...payload };
       },
-      deleteProfileById: async () => {},
+      deleteProfileById: async (id) => {
+        state.deletedProfileIds.push(String(id));
+      },
       findProfiles: async () => ({ profiles: [], total: 0 }),
       updateProfilesPermissionsByRole: async () => ({ modifiedCount: 0 }),
     },
@@ -93,7 +99,7 @@ mock.module(
   }
 );
 
-const { addSubAdmin, addRole, editSubAdmin } = await import(
+const { addSubAdmin, addRole, editSubAdmin, setSubAdminStatus, removeSubAdmin } = await import(
   "../src/modules/admin/access-management/services/access-management.service.js"
 );
 
@@ -324,4 +330,105 @@ test("a sub-admin cannot edit or disable their own account", async () => {
     { statusCode: 400, message: "You cannot modify your own sub-admin account" }
   );
   assert.equal(state.userUpdates.length, 0);
+});
+
+test("a sub-admin cannot edit credentials, disable, or delete a higher-privileged sub-admin", async () => {
+  state.actorProfile = {
+    permissions: [{ module: "roles-and-permissions", actions: ["view", "edit", "delete"] }],
+    canExportCsv: false,
+  };
+  state.profilesById.set("profile-high", {
+    _id: "profile-high",
+    fullName: "Finance Lead",
+    user: { _id: "user-high", email: "finance@example.com" },
+    role: { _id: "role-1", name: "Finance Admin" },
+    permissions: [{ module: "payment-management", actions: ["view", "edit"] }],
+    permissionsOverridden: false,
+    canExportCsv: false,
+    isActive: true,
+  });
+
+  await assert.rejects(
+    () =>
+      editSubAdmin(
+        "profile-high",
+        { email: "attacker@example.com", password: "NewPassword123" },
+        "subadmin-actor"
+      ),
+    { statusCode: 403, message: "You cannot grant permissions you do not have" }
+  );
+  await assert.rejects(
+    () => setSubAdminStatus("profile-high", false, "subadmin-actor"),
+    { statusCode: 403, message: "You cannot grant permissions you do not have" }
+  );
+  await assert.rejects(
+    () => removeSubAdmin("profile-high", "subadmin-actor"),
+    { statusCode: 403, message: "You cannot grant permissions you do not have" }
+  );
+
+  assert.equal(state.userUpdates.length, 0);
+  assert.equal(state.profileUpdates.length, 0);
+  assert.equal(state.sessionRevocations.length, 0);
+  assert.equal(state.deletedProfileIds.length, 0);
+  assert.equal(state.deletedUserIds.length, 0);
+});
+
+test("a sub-admin without canExportCsv cannot edit, disable, or delete a sub-admin with canExportCsv", async () => {
+  state.actorProfile = {
+    permissions: [{ module: "dashboard", actions: ["view"] }],
+    canExportCsv: false,
+  };
+  state.profilesById.set("profile-csv", {
+    _id: "profile-csv",
+    fullName: "Export Admin",
+    user: { _id: "user-csv", email: "export@example.com" },
+    role: { _id: "role-1", name: "Operations Admin" },
+    permissions: [{ module: "dashboard", actions: ["view"] }],
+    permissionsOverridden: false,
+    canExportCsv: true,
+    isActive: true,
+  });
+
+  await assert.rejects(
+    () => editSubAdmin("profile-csv", { password: "NewPassword123" }, "subadmin-actor"),
+    { statusCode: 403, message: "You cannot grant CSV export access you do not have" }
+  );
+  await assert.rejects(
+    () => setSubAdminStatus("profile-csv", false, "subadmin-actor"),
+    { statusCode: 403, message: "You cannot grant CSV export access you do not have" }
+  );
+  await assert.rejects(
+    () => removeSubAdmin("profile-csv", "subadmin-actor"),
+    { statusCode: 403, message: "You cannot grant CSV export access you do not have" }
+  );
+});
+
+test("a sub-admin can edit, disable, and delete a sub-admin within their own privileges", async () => {
+  state.actorProfile = {
+    permissions: [
+      { module: "roles-and-permissions", actions: ["view", "edit", "delete"] },
+      { module: "dashboard", actions: ["view"] },
+    ],
+    canExportCsv: true,
+  };
+  state.profilesById.set("profile-peer", {
+    _id: "profile-peer",
+    fullName: "Junior Admin",
+    user: { _id: "user-peer", email: "junior@example.com" },
+    role: { _id: "role-1", name: "Operations Admin" },
+    permissions: [{ module: "dashboard", actions: ["view"] }],
+    permissionsOverridden: false,
+    canExportCsv: true,
+    isActive: true,
+  });
+
+  await editSubAdmin("profile-peer", { fullName: "Junior Admin Updated" }, "subadmin-actor");
+  assert.equal(state.profileUpdates.at(-1).fullName, "Junior Admin Updated");
+
+  await setSubAdminStatus("profile-peer", false, "subadmin-actor");
+  assert.equal(state.userUpdates.at(-1).payload.isActive, false);
+
+  await removeSubAdmin("profile-peer", "subadmin-actor");
+  assert.deepEqual(state.deletedProfileIds, ["profile-peer"]);
+  assert.deepEqual(state.deletedUserIds, ["user-peer"]);
 });

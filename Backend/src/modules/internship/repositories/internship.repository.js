@@ -14,8 +14,10 @@ import logger from "../../../config/logger.config.js";
 import {
   buildRecruiterStatusFilter,
   applyRecruiterStatusFilter,
+  applyDeletedByRoleFilter,
 } from "../../../helpers/recruiterListingQuery.helper.js";
 import { buildManagedOpportunityCondition } from "../../../utils/managedOpportunity.util.js";
+import { applyWorkModeFilter } from "../../../helpers/workMode.helper.js";
 
 /* -------------------------------------------------------------------------- */
 /*                               Select Fields                                */
@@ -23,17 +25,14 @@ import { buildManagedOpportunityCondition } from "../../../utils/managedOpportun
 
 // Public responses never include the recruiter (no personal data).
 export const publicInternshipBaseSelect =
-  "internshipId title companyId department category postedByType isManaged badge workMode location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
+  "internshipId title companyId department category postedByType isManaged badge workMode workModes location internshipType internshipDuration skills stipend numberOfOpenings applicationDeadline status createdAt";
 
 // The owner's own views also carry the recruiter reference.
-const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt isDeleted deletedByRole rejectionReason rejectedAt recheckReason recheckedAt`;
+const recruiterInternshipBaseSelect = `${publicInternshipBaseSelect} recruiterId views deletionReason deletedAt isDeleted deletedBy deletedByRole rejectionReason rejectedAt recheckReason recheckedAt`;
 
 const detailFields = `
   aboutRole
-  rolesAndResponsibilities
-  requirements
   preferredQualification
-  eligibility
   additionalInfo
   skills
   perks
@@ -44,6 +43,7 @@ const detailFields = `
   plan
   isPaid
   views
+  uniqueViews
   applicationCount
   updatedAt`;
 
@@ -95,14 +95,26 @@ export const buildPublicInternshipQuery = async ({
   const query = {
     isActive: true,
     status: INTERNSHIP_STATUS.PUBLISHED,
-    // Hide a listing as soon as its deadline passes (the cron closes it later).
-    applicationDeadline: { $gte: new Date() },
+    // Hide a listing as soon as its deadline passes (null = no deadline, managed/premium = manual close/delete only).
+    $and: [
+      {
+        $or: [
+          { applicationDeadline: null },
+          { applicationDeadline: { $gte: new Date() } },
+          { isManaged: true },
+          { postedByType: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+          { postingPlan: "PREMIUM" },
+          { plan: "PREMIUM" },
+          { isPaid: true },
+        ],
+      },
+    ],
   };
 
   await applySearch(query, search);
 
   if (workMode) {
-    query.workMode = workMode;
+    applyWorkModeFilter(query, workMode);
   }
 
   if (department) {
@@ -163,10 +175,6 @@ const buildRecruiterInternshipQuery = async ({
     deletedByRole: { $ne: "RECRUITER" },
   };
 
-  if (workMode) {
-    query.workMode = workMode;
-  }
-
   await applySearch(query, search);
 
   const statusFilter = buildRecruiterStatusFilter({
@@ -175,6 +183,11 @@ const buildRecruiterInternshipQuery = async ({
     allStatuses: Object.values(INTERNSHIP_STATUS),
   });
   applyRecruiterStatusFilter(query, statusFilter);
+  await applyDeletedByRoleFilter(query, status);
+
+  if (workMode) {
+    applyWorkModeFilter(query, workMode);
+  }
 
   return query;
 };
@@ -190,10 +203,15 @@ export const populateCompany = (query) =>
   });
 
 const populateInternshipRelations = (query) =>
-  populateCompany(query).populate({
-    path: "recruiterId",
-    select: "firstName lastName userId companyName",
-  });
+  populateCompany(query)
+    .populate({
+      path: "recruiterId",
+      select: "firstName lastName userId companyName",
+    })
+    .populate({
+      path: "deletedBy",
+      select: "role",
+    });
 
 /* -------------------------------------------------------------------------- */
 /*                          Public Internship List                            */
@@ -290,14 +308,31 @@ export const getPublicInternshipsCount = async ({
 /* -------------------------------------------------------------------------- */
 
 export const getPublicInternshipById = async (id) => {
-  return await populateCompany(
+  const internship = await populateCompany(
     Internship.findOne({
       _id: id,
       status: INTERNSHIP_STATUS.PUBLISHED,
       isActive: true,
-      applicationDeadline: { $gte: new Date() },
+      $or: [
+        { applicationDeadline: null },
+        { applicationDeadline: { $gte: new Date() } },
+        { isManaged: true },
+        { postedByType: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+        { postingPlan: "PREMIUM" },
+        { plan: "PREMIUM" },
+        { isPaid: true },
+      ],
     }).select(publicInternshipDetailSelect),
   ).lean();
+
+  if (!internship) return null;
+
+  const cleaned = { ...internship };
+  if (Array.isArray(cleaned.skills) && cleaned.skills.length === 0) {
+    delete cleaned.skills;
+  }
+
+  return cleaned;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -309,8 +344,9 @@ export const incrementApplicationCount = async (id) => {
 };
 
 // Fire and forget: a failed counter must never break the page.
-export const incrementInternshipViews = (id) => {
-  Internship.updateOne({ _id: id }, { $inc: { views: 1 } }).catch((error) =>
+export const incrementInternshipViews = (id, { isUnique = false } = {}) => {
+  const inc = isUnique ? { views: 1, uniqueViews: 1 } : { views: 1 };
+  Internship.updateOne({ _id: id }, { $inc: inc }).catch((error) =>
     logger.error("Failed to increment internship views", {
       message: error.message,
     }),
@@ -510,15 +546,22 @@ export const saveInternship = async (internship) => {
 };
 
 export const closeExpiredInternships = async () => {
+  const now = new Date();
   return await Internship.updateMany(
     {
       status: INTERNSHIP_STATUS.PUBLISHED,
-      applicationDeadline: { $lt: new Date() },
+      isManaged: { $ne: true },
+      postedByType: { $ne: INTERNSHIP_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA },
+      postingPlan: { $ne: "PREMIUM" },
+      plan: { $ne: "PREMIUM" },
+      isPaid: { $ne: true },
+      applicationDeadline: { $lt: now },
     },
     {
       $set: {
         status: INTERNSHIP_STATUS.CLOSED,
         isActive: false,
+        closedAt: now,
       },
     }
   );

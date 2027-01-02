@@ -49,6 +49,77 @@ test("sub-admin create payload validates roles and module permissions", () => {
   assert.equal(mismatchedPasswords.success, false);
 });
 
+test("createSubAdminSchema accepts today and future expiryDate and rejects past or invalid dates", () => {
+  const pad = (n) => String(n).padStart(2, "0");
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const todayEndOfDayIso = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    23,
+    59,
+    59,
+    999
+  ).toISOString();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterdayStr = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+  const yesterdayEndOfDayIso = new Date(
+    yesterday.getFullYear(),
+    yesterday.getMonth(),
+    yesterday.getDate(),
+    23,
+    59,
+    59,
+    999
+  ).toISOString();
+  const future = new Date(now.getFullYear() + 1, 0, 15);
+  const futureStr = `${future.getFullYear()}-01-15`;
+
+  const basePayload = {
+    fullName: "Asha Sharma",
+    email: "asha@example.com",
+    password: "secure-password",
+    confirmPassword: "secure-password",
+    roleId: "507f1f77bcf86cd799439011",
+  };
+
+  assert.equal(
+    createSubAdminSchema.safeParse({ ...basePayload, expiryDate: todayStr }).success,
+    true
+  );
+  assert.equal(
+    createSubAdminSchema.safeParse({ ...basePayload, expiryDate: todayEndOfDayIso }).success,
+    true
+  );
+  assert.equal(
+    createSubAdminSchema.safeParse({ ...basePayload, expiryDate: futureStr }).success,
+    true
+  );
+
+  const pastDateOnly = createSubAdminSchema.safeParse({
+    ...basePayload,
+    expiryDate: yesterdayStr,
+  });
+  assert.equal(pastDateOnly.success, false);
+  assert.equal(
+    pastDateOnly.error.issues[0].message,
+    "Expiry date cannot be earlier than the current date."
+  );
+
+  const pastIso = createSubAdminSchema.safeParse({
+    ...basePayload,
+    expiryDate: yesterdayEndOfDayIso,
+  });
+  assert.equal(pastIso.success, false);
+
+  const invalidRollover = createSubAdminSchema.safeParse({
+    ...basePayload,
+    expiryDate: "2026-02-30",
+  });
+  assert.equal(invalidRollover.success, false);
+});
+
 test("sub-admin create and update payloads preserve the canExportCsv permission", () => {
   const created = createSubAdminSchema.safeParse({
     fullName: "Asha Sharma",
@@ -96,9 +167,9 @@ test("admin middleware maps sidebar section routers to their permission modules"
     // Path-scoped router.use keeps the scoped segment in req.baseUrl.
     ["/api/v1/admin/recruiter-management/managed-hr", "recruiter-account-management"],
     ["/api/v1/college-enquiries", "premium-internship-program"],
-    ["/api/v1/admin/internship-profiles", "content-management"],
-    ["/api/v1/admin/launchpad-profiles", "content-management"],
-    ["/api/v1/admin/premium-opportunities", "job-posted-list"],
+    ["/api/v1/admin/internship-profiles", "internship-profiles"],
+    ["/api/v1/admin/launchpad-profiles", "launchpad-profiles"],
+    ["/api/v1/admin/premium-opportunities", "premium-opportunities"],
     ["/api/v1/admin/student-accounts", "student-account-status"],
     ["/api/v1/admin/student-management", "student-account-status"],
     ["/api/v1/admin/user-management", "student-account-status"],
@@ -194,7 +265,7 @@ test("sub-admin update payload accepts a status-only hold or activate request", 
 test("sub-admin authorization rejects inactive and expired accounts", () => {
   assert.throws(
     () => assertSubAdminAccessState({ isActive: false, permissions: [] }),
-    { statusCode: 403, message: "Sub-admin account is disabled" },
+    { statusCode: 403, message: "Sub-admin account is inactive" },
   );
   assert.throws(
     () => assertSubAdminAccessState({ isActive: true, expiryDate: new Date("2020-01-01"), permissions: [] }),

@@ -5,13 +5,21 @@ import accessManagementRoutes from "./access-management/index.js";
 import settingsRouter from "./settings/routes/settings.routes.js";
 import profileRouter from "./settings/routes/profile.routes.js";
 import recruiterManagementRoutes from "./recruiter-management/index.js";
+import adminCreatedRecruitersRoutes from "./recruiter-management/routes/admin-created-recruiter.routes.js";
 import enrollmentManagementRoutes from "./enrollment-management/index.js";
 
 import { signupAdminController } from "./controllers/signup.controller.js";
 import { adminSignupSchema } from "./validations/signup.validation.js";
 import { validate } from "../../middlewares/validate.middleware.js";
+import { signupRateLimiter } from "../../middlewares/rateLimiter.middleware.js";
 import { ROLES } from "../../constants/roles.constant.js";
-import { requireAdminModulePermission, adminMiddleware } from "../../middlewares/admin.middleware.js";
+import {
+  requireAdminModulePermission,
+  requireAnyAdminModulePermission,
+  adminMiddleware,
+  viewOrEditForMethod,
+  MULTI_MODULE_ALIASES,
+} from "../../middlewares/admin.middleware.js";
 import CareerGuidanceManagementRouter from "./career-guidance-management/routes/career-guidance-management.routes.js";
 import JobManagementRouter from "./job-management/routes/job-management.routes.js";
 import ContentManagementRouter from "./content-management/routes/content-management.routes.js";
@@ -21,20 +29,26 @@ import internshipListRoutes from "./internship-list/index.js";
 import premiumManagementRoutes from "./premium-management/index.js";
 import candidateManagementRoutes from "./candidate-management/index.js";
 import { authMiddleware } from "../../middlewares/auth.middleware.js";
+import { passiveAdminAccountabilityMiddleware } from "../security/services/adminAccountability.service.js";
 // import { autoAuditLogMiddleware } from "../../middlewares/audit-log.middleware.js";
 import dashboardRouter from "./dashboard/routes/dashboard.routes.js";
 
 // Newly implemented modules
 import auditLogsRouter from "./audit-logs/index.js";
+import securityDashboardRouter from "../security/routes/securityDashboard.routes.js";
 import reportsRouter from "./reports/index.js";
 import supportManagementRouter from "./support-management/index.js";
 import interviewManagementRouter from "./interview-management/index.js";
 import industryPartnerRouter from "./industry-partner-management/index.js";
 import subscriptionManagementRouter from "./subscription-management/index.js";
-import managerRoutes from "./hrmanager-management/routes/manager.routes.js";
+import managerRoutes, { allowAdminOrManager } from "./hrmanager-management/routes/manager.routes.js";
 import premiumOpportunitiesRoutes from "./premium-opportunities/premium-opportunities.routes.js";
 import vacanciesRoutes from "./vacancies/routes/vacancies.routes.js";
 import selectedStudentsRoutes from "./selected-students/selected-students.routes.js";
+import couponManagementRoutes from "./coupon-management/coupon.routes.js";
+import brokerVoucherRoutes from "./coupon-management/brokerVoucher.routes.js";
+import affiliateVoucherRoutes from "./coupon-management/affiliateVoucher.routes.js";
+import referEarnRoutes from "./refer-earn/referEarn.routes.js";
 
 const router = express.Router();
 
@@ -43,6 +57,7 @@ const router = express.Router();
    ========================================================================= */
 
 router.post("/signup", 
+  signupRateLimiter,
   validate(adminSignupSchema), 
   signupAdminController
 );
@@ -53,6 +68,9 @@ router.post("/signup",
 
 // Auto-record audit logs for all successful mutating admin requests
 // router.use(autoAuditLogMiddleware);
+
+// Passive security accountability for sensitive administrative actions (preserves existing AuditLog)
+router.use(passiveAdminAccountabilityMiddleware);
 
 router.use("/profile", 
   authMiddleware, 
@@ -73,17 +91,17 @@ router.use("/settings",
 
 router.use("/dashboard", 
   authMiddleware,
-  requireAdminModulePermission("dashboard"), 
+  requireAdminModulePermission("dashboard", viewOrEditForMethod), 
   dashboardRouter
 );
 
 router.use("/jobs",
   authMiddleware,
-  requireAdminModulePermission("job-posted-list"),
+  requireAnyAdminModulePermission(MULTI_MODULE_ALIASES.jobs),
   JobManagementRouter
 );
 
-router.use("/internship-list",
+router.use(["/internship-list", "/internships"],
   authMiddleware,
   requireAdminModulePermission("internship-posted-list"),
   internshipListRoutes
@@ -96,9 +114,15 @@ router.use("/recruiters",
 );
 
 router.use(
+  "/admin-created-recruiters",
+  authMiddleware,
+  adminCreatedRecruitersRoutes
+);
+
+router.use(
   "/recruiter-management",
   authMiddleware,
-  requireAdminModulePermission("recruiter-account-management"),
+  requireAnyAdminModulePermission(MULTI_MODULE_ALIASES["recruiter-management"]),
   recruiterManagementRoutes
 );
 
@@ -128,13 +152,13 @@ router.use("/content-management",
 
 router.use("/internship-profiles",
   authMiddleware,
-  requireAdminModulePermission("content-management"),
+  requireAdminModulePermission("internship-profiles"),
   InternshipProfilesRouter
 );
 
 router.use("/launchpad-profiles",
   authMiddleware,
-  requireAdminModulePermission("content-management"),
+  requireAdminModulePermission("launchpad-profiles"),
   LaunchpadProfilesRouter
 );
 
@@ -146,7 +170,7 @@ router.use("/content",
 
 router.use("/premium-management",
   authMiddleware,
-  requireAdminModulePermission("premium-internship-program"),
+  requireAnyAdminModulePermission(MULTI_MODULE_ALIASES["premium-management"]),
   premiumManagementRoutes
 );
 
@@ -172,6 +196,8 @@ router.use("/audit-logs",
   requireAdminModulePermission("audit-logs"),
   auditLogsRouter
 );
+
+router.use("/security", securityDashboardRouter);
 
 router.use("/reports",
   authMiddleware,
@@ -205,12 +231,14 @@ router.use(["/subscriptions", "/subscription-management"],
 );
 
 router.use(["/managers", "/manager-management", "/hrmanager-management"],
+  authMiddleware,
+  allowAdminOrManager,
   managerRoutes
 );
 
 router.use("/premium-opportunities",
   authMiddleware,
-  requireAdminModulePermission("job-posted-list"),
+  requireAdminModulePermission("premium-opportunities"),
   premiumOpportunitiesRoutes
 );
 
@@ -224,6 +252,32 @@ router.use("/selected-students",
   authMiddleware,
   requireAdminModulePermission("selected-students"),
   selectedStudentsRoutes
+);
+
+router.use(["/coupons", "/coupon-management"],
+  authMiddleware,
+  couponManagementRoutes
+);
+
+router.use(["/broker-vouchers", "/coupon-management/broker-vouchers"],
+  authMiddleware,
+  brokerVoucherRoutes
+);
+
+router.use(
+  [
+    "/affiliate-vouchers",
+    "/affiliate-marketing",
+    "/coupon-management/affiliate-vouchers",
+    "/coupon-management/affiliate-marketing",
+  ],
+  authMiddleware,
+  affiliateVoucherRoutes
+);
+
+router.use("/refer-and-earn",
+  authMiddleware,
+  referEarnRoutes
 );
 
 export default router;

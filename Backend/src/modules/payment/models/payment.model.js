@@ -110,6 +110,61 @@ const paymentSchema = new mongoose.Schema(
       maxlength: 50,
       default: null,
     },
+    selectedQualification: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
+    },
+    selectedCareerDomain: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+      default: null,
+    },
+    selectedJoiningAvailability: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: null,
+    },
+    couponCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 40,
+      default: null,
+    },
+    discountAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    originalAmount: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+    couponRedeemed: {
+      type: Boolean,
+      default: false,
+    },
+    brokerCommissionEarned: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    brokerCommissionGranted: {
+      type: Boolean,
+      default: false,
+    },
+    referralCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 40,
+      default: null,
+    },
   },
   {
     timestamps: true,

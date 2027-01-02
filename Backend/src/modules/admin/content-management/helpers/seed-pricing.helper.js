@@ -1,6 +1,9 @@
 
 import PricingModel, { PRICING_KEYS } from "../models/pricing-model.model.js";
+import InternshipEnrollment from "../../enrollment-management/models/internship-enrollment.model.js";
 import logger from "../../../../config/logger.config.js";
+
+const DEFAULT_SELECTION_TIMELINE_DAYS = 100;
 
 const defaultPricingModels = [
   {
@@ -9,6 +12,7 @@ const defaultPricingModels = [
     description:
       "Guaranteed 8-week structured internship with live industry projects.",
     currency: "INR",
+    selectionTimeline: DEFAULT_SELECTION_TIMELINE_DAYS,
     isActive: true,
     disabledDescription: "Internship program applications are currently closed. New batches will open soon.",
   },
@@ -237,6 +241,31 @@ const backfillLaunchpadProfiles = async () => {
   );
 };
 
+const backfillInternshipGuarantee = async () => {
+  await PricingModel.updateOne(
+    {
+      key: PRICING_KEYS.INTERNSHIP_PROGRAM,
+      $or: [
+        { selectionTimeline: { $exists: false } },
+        { selectionTimeline: null },
+        { selectionTimeline: { $lte: 0 } },
+      ],
+    },
+    { $set: { selectionTimeline: DEFAULT_SELECTION_TIMELINE_DAYS } }
+  );
+
+  await InternshipEnrollment.updateMany(
+    {
+      $or: [
+        { enrolledDurationDays: null },
+        { enrolledDurationDays: { $exists: false } },
+        { enrolledDurationDays: { $lte: 0 } },
+      ],
+    },
+    { $set: { enrolledDurationDays: DEFAULT_SELECTION_TIMELINE_DAYS } }
+  );
+};
+
 export const seedPricingModels = async () => {
   try {
     const count = await PricingModel.countDocuments();
@@ -249,6 +278,7 @@ export const seedPricingModels = async () => {
       await PricingModel.insertMany(defaultPricingModels);
       await backfillLaunchpadProfiles();
       await backfillInternshipProfiles();
+      await backfillInternshipGuarantee();
 
       logger.info("Default pricing models seeded successfully.");
       return;
@@ -278,6 +308,7 @@ export const seedPricingModels = async () => {
 
     await backfillLaunchpadProfiles();
     await backfillInternshipProfiles();
+    await backfillInternshipGuarantee();
   } catch (error) {
     logger.error("Error seeding default pricing models:", error);
   }

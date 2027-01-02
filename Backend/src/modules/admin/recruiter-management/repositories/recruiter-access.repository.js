@@ -3,6 +3,8 @@ import User from "../../../auth/models/user.model.js";
 import Job, { JOB_STATUS } from "../../../job/models/job.model.js";
 import Internship, { INTERNSHIP_STATUS } from "../../../internship/models/internship.model.js";
 import RecruiterAccessAction, { ACCESS_STATUS } from "../models/recruiter-access-action.model.js";
+import { invalidateJobCaches } from "../../../../utils/responseCache.util.js";
+import { invalidatePublicListCache } from "../../../internship/utils/internship.cache.js";
 
 const ACCESS_STATUSES = Object.values(ACCESS_STATUS);
 
@@ -78,17 +80,25 @@ export const moveJobsAndInternships = async ({ jobIds, internshipIds }, from, to
       { $set: { status: to.internship } }
     ),
   ]);
+  await Promise.all([
+    jobIds.length ? invalidateJobCaches() : Promise.resolve(),
+    internshipIds.length ? invalidatePublicListCache() : Promise.resolve(),
+  ]);
 };
 
 export const closeLivePosts = async (recruiterId) => {
   const live = [JOB_STATUS.PUBLISHED, JOB_STATUS.ON_HOLD];
 
-  await Promise.all([
+  const [jobRes, intRes] = await Promise.all([
     Job.updateMany({ recruiterId, status: { $in: live } }, { $set: { status: JOB_STATUS.CLOSED } }),
     Internship.updateMany(
       { recruiterId, status: { $in: live } },
       { $set: { status: INTERNSHIP_STATUS.CLOSED } }
     ),
+  ]);
+  await Promise.all([
+    jobRes?.modifiedCount ? invalidateJobCaches() : Promise.resolve(),
+    intRes?.modifiedCount ? invalidatePublicListCache() : Promise.resolve(),
   ]);
 };
 

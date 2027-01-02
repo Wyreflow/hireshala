@@ -7,6 +7,7 @@ const enquiryCounterSchema = new mongoose.Schema(
       enum: [
         "PREMIUM_INTERNSHIP",
         "CORPORATE_LAUNCHPAD",
+        "GENERAL",
       ],
       required: true,
     },

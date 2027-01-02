@@ -1,11 +1,13 @@
+ import mongoose from "mongoose";
  import ApiError from "../../../utils/apiError.util.js";
+ import User from "../models/user.model.js";
 
 import {
   findUserById,
 } from "../repositories/auth.repository.js";
 
 import {
-  deleteRefreshToken,
+  revokeUserRefreshTokens,
 } from "../../../utils/refreshTokenRedis.util.js";
 
 import ROLES from "../../../constants/roles.constant.js";
@@ -47,22 +49,36 @@ export const logoutUser = async (userId) => {
   //
   // ==========================================
 
+  const revokePersistedTokens = async () => {
+    const canUpdateUser =
+      mongoose.connection.readyState === 1 ||
+      User.updateOne !== mongoose.Model.updateOne;
+    if (!canUpdateUser || typeof User.updateOne !== "function") return;
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { tokensRevokedAt: new Date() }, $inc: { tokenVersion: 1 } }
+    );
+  };
+
   if (
     user.role === ROLES.ADMIN ||
     user.role === ROLES.SUB_ADMIN
   ) {
-    await Session.updateMany(
-      {
-        userId: user._id,
-        isActive: true,
-      },
-      {
-        $set: {
-          isActive: false,
-          loggedOutAt: new Date(),
+    await Promise.all([
+      Session.updateMany(
+        {
+          userId: user._id,
+          isActive: true,
         },
-      },
-    );
+        {
+          $set: {
+            isActive: false,
+            loggedOutAt: new Date(),
+          },
+        },
+      ),
+      revokePersistedTokens(),
+    ]);
 
     return true;
   }
@@ -72,13 +88,15 @@ export const logoutUser = async (userId) => {
   // ==========================================
   //
   // Recruiter / Candidate / Student
-  // refresh tokens are stored in Redis.
+  // refresh tokens are stored in Redis, and tokenVersion
+  // revokes active access tokens across restarts.
   //
   // ==========================================
 
-  await deleteRefreshToken(
-    user._id.toString(),
-  );
+  await Promise.all([
+    revokeUserRefreshTokens(user._id.toString()),
+    revokePersistedTokens(),
+  ]);
 
   return true;
 };

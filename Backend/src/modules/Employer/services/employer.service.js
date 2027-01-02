@@ -9,6 +9,7 @@ import {
   getEmployerStatsRepository,
 } from "../repositories/employer.repository.js";
 import { EMPLOYER_STATUS } from "../models/employer.model.js";
+import { buildSafeRegex } from "../../../utils/regex.util.js";
 
 /**
  * Service to create a new Employer
@@ -64,19 +65,24 @@ export const getEmployersService = async (queryParams = {}) => {
 
   // Text search on companyName, companyEmail, industry, contactPerson.fullName, address.city
   if (search && search.trim() !== "") {
-    const searchRegex = new RegExp(search.trim(), "i");
-    filter.$or = [
-      { companyName: searchRegex },
-      { companyEmail: searchRegex },
-      { industry: searchRegex },
-      { "contactPerson.fullName": searchRegex },
-      { "contactPerson.workEmail": searchRegex },
-      { "address.city": searchRegex },
-    ];
+    const searchRegex = buildSafeRegex(search);
+    if (searchRegex) {
+      filter.$or = [
+        { companyName: searchRegex },
+        { companyEmail: searchRegex },
+        { industry: searchRegex },
+        { "contactPerson.fullName": searchRegex },
+        { "contactPerson.workEmail": searchRegex },
+        { "address.city": searchRegex },
+      ];
+    }
   }
 
   if (industry) {
-    filter.industry = new RegExp(`^${industry.trim()}$`, "i");
+    const industryRegex = buildSafeRegex(industry, { exact: true });
+    if (industryRegex) {
+      filter.industry = industryRegex;
+    }
   }
 
   if (companySize) {
@@ -196,17 +202,22 @@ export const exportEmployersService = async (queryParams = {}) => {
   const filter = {};
 
   if (search && search.trim() !== "") {
-    const searchRegex = new RegExp(search.trim(), "i");
-    filter.$or = [
-      { companyName: searchRegex },
-      { companyEmail: searchRegex },
-      { industry: searchRegex },
-      { "contactPerson.fullName": searchRegex },
-    ];
+    const searchRegex = buildSafeRegex(search);
+    if (searchRegex) {
+      filter.$or = [
+        { companyName: searchRegex },
+        { companyEmail: searchRegex },
+        { industry: searchRegex },
+        { "contactPerson.fullName": searchRegex },
+      ];
+    }
   }
 
   if (industry) {
-    filter.industry = new RegExp(`^${industry.trim()}$`, "i");
+    const industryRegex = buildSafeRegex(industry, { exact: true });
+    if (industryRegex) {
+      filter.industry = industryRegex;
+    }
   }
 
   if (status) {

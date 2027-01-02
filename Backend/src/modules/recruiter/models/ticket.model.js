@@ -12,6 +12,13 @@ const ticketSchema = new mongoose.Schema(
       index: true,
     },
 
+    customCategory: {
+      type: String,
+      trim: true,
+      maxlength: [100, "Custom category cannot exceed 100 characters"],
+      default: "",
+    },
+
     // ==========================================
     // TICKET IDENTIFIER
     // Example: TKT-9204
@@ -39,6 +46,13 @@ const ticketSchema = new mongoose.Schema(
       ],
       required: true,
       index: true,
+    },
+
+    customCategory: {
+      type: String,
+      trim: true,
+      maxlength: [100, "Custom category cannot exceed 100 characters"],
+      default: "",
     },
 
     // ==========================================
@@ -80,6 +94,11 @@ const ticketSchema = new mongoose.Schema(
       ],
       default: "OPEN",
       index: true,
+    },
+
+    resolvedAt: {
+      type: Date,
+      default: null,
     },
 // ==========================================
 // TICKET ACTIVITY LOGS

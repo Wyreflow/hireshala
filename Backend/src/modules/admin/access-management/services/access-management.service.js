@@ -2,6 +2,8 @@ import ApiError from "../../../../utils/apiError.util.js";
 import { ROLES } from "../../../../constants/roles.constant.js";
 import * as repository from "../repositories/access-management.repository.js";
 import Session from "../../settings/models/session.model.js";
+import { detectRbacViolation } from "../../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../../security/utils/passiveTelemetry.util.js";
 
 export const ACCESS_MODULES = [
   ["dashboard", "Dashboard"],
@@ -9,16 +11,26 @@ export const ACCESS_MODULES = [
   ["content-management", "Content Management"],
   ["career-guidance", "Career Guidance"],
   ["recruiter-account-status", "Recruiter Account Status"],
+  ["admin-created-recruiters", "Admin Created Recruiters"],
   ["internship-posted-list", "Internship Posted List"],
   ["job-posted-list", "Job Posted List"],
+  ["under-review", "Under Review"],
+  ["premium-opportunities", "Premium Opportunities"],
   ["premium-internship-program", "Premium Internship Program"],
+  ["corporate-launchpad-enquiry", "Corporate Launchpad Enquiries"],
+  ["student-contact-us-enquiry", "Student Contact Us Enquiry"],
+  ["tpo-college-list", "TPO / College List"],
   ["enroll-internship-program", "Enroll Internship Program"],
   ["corporate-launchpad-program", "Corporate Launchpad Program"],
   ["enroll-launchpad-program", "Enroll Launchpad Program"],
+  ["internship-profiles", "Internship Profiles"],
+  ["launchpad-profiles", "Corporate Launchpad Profiles"],
   ["student-account-status", "Account Status (Student)"],
   ["selected-students", "Selected Students"],
   ["payment-management", "Payment Management"],
   ["recruiter-account-management", "Recruiter Account Management"],
+  ["managed-hiring-enquiry", "Managed Hiring Enquiry"],
+  ["recruiter-plan-management", "Recruiter Plan Management"],
   ["roles-and-permissions", "Roles and Permission"],
   ["settings", "Settings"],
   ["audit-logs", "Audit Logs"],
@@ -29,6 +41,7 @@ export const ACCESS_MODULES = [
   ["subscription-management", "Subscription Management"],
   ["manager-management", "Manager Management"],
   ["total-vacancies", "Total Vacancies"],
+  ["coupon-management", "Coupon Management"],
 ].map(([key, label]) => (
   {
     key, label,
@@ -43,8 +56,8 @@ const rolePermission = (module) => ({
 // Reusable access templates used when the administrator creates a sub-admin.
 // The account may still be narrowed by supplying an explicit permissions list.
 const DEFAULT_ROLE_TEMPLATES = {
-  "Operations Admin": ["dashboard", "industry-partners", "content-management", "recruiter-account-status", "internship-posted-list", "job-posted-list", "enroll-internship-program", "student-account-status", "recruiter-account-management"],
-  "Recruiter Admin": ["dashboard", "industry-partners", "recruiter-account-status", "internship-posted-list", "job-posted-list", "recruiter-account-management"],
+  "Operations Admin": ["dashboard", "industry-partners", "content-management", "recruiter-account-status", "admin-created-recruiters", "internship-posted-list", "job-posted-list", "enroll-internship-program", "student-account-status", "recruiter-account-management"],
+  "Recruiter Admin": ["dashboard", "industry-partners", "recruiter-account-status", "admin-created-recruiters", "internship-posted-list", "job-posted-list", "recruiter-account-management"],
   "Candidate Support Admin": ["dashboard", "career-guidance", "enroll-internship-program", "enroll-launchpad-program", "student-account-status"],
   "Finance Admin": ["dashboard", "payment-management"],
   "Program Admin": ["dashboard", "career-guidance", "internship-posted-list", "premium-internship-program", "enroll-internship-program", "corporate-launchpad-program", "enroll-launchpad-program"],
@@ -133,7 +146,7 @@ const formatProfile = (profile) => ({
 export const getAccessModules = () => ACCESS_MODULES;
 export const assertSubAdminAccessState = (profile) => {
   if (!profile?.isActive) {
-    throw new ApiError(403, "Sub-admin account is disabled");
+    throw new ApiError(403, "Sub-admin account is inactive");
   }
 
   if (profile.expiryDate && new Date(profile.expiryDate) <= new Date()) {
@@ -195,9 +208,31 @@ const assertCanGrantAccess = async (actorId, permissions, canExportCsv) => {
     (actions || []).some((action) => !owned.has(`${module}:${action}`))
   );
   if (denied) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRbacViolation({
+          user: { id: actorId, role: ROLES.SUB_ADMIN },
+          requiredModule: "roles-and-permissions",
+          requiredAction: "grant",
+          decisionSource: "assertCanGrantAccess",
+          reason: "PRIVILEGE_ESCALATION_ATTEMPT",
+        }),
+      "assertCanGrantAccess.grant",
+    );
     throw new ApiError(403, "You cannot grant permissions you do not have");
   }
   if (canExportCsv === true && !actorProfile.canExportCsv) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRbacViolation({
+          user: { id: actorId, role: ROLES.SUB_ADMIN },
+          requiredModule: "roles-and-permissions",
+          requiredAction: "grant_export_csv",
+          decisionSource: "assertCanGrantAccess",
+          reason: "PRIVILEGE_ESCALATION_ATTEMPT",
+        }),
+      "assertCanGrantAccess.grant_export_csv",
+    );
     throw new ApiError(403, "You cannot grant CSV export access you do not have");
   }
 };
@@ -228,7 +263,8 @@ export const addRole = async (payload, actorId) => {
 };
 
 export const editRole = async (id, payload, actorId) => {
-  await ensureRole(id);
+  const targetRole = await ensureRole(id);
+  await assertCanGrantAccess(actorId, targetRole.permissions || []);
   const existing = payload.name && await repository.findRoleByName(payload.name);
   if (existing && existing._id.toString() !== id)
     throw new ApiError(409, "A role with this name already exists");
@@ -350,6 +386,7 @@ export const editSubAdmin = async (id, payload, actorId) => {
   if (!profile)
     throw new ApiError(404, "Sub-admin not found");
   assertNotSelf(profile, actorId);
+  await assertCanGrantAccess(actorId, profile.permissions || [], Boolean(profile.canExportCsv));
   const nextRole = payload.roleId ? await ensureRole(payload.roleId) : null;
 
   // Work out the permissions this account will end up with before writing
@@ -425,6 +462,7 @@ export const removeSubAdmin = async (id, actorId) => {
   const profile = await repository.findProfileById(id);
   if (!profile) throw new ApiError(404, "Sub-admin not found");
   assertNotSelf(profile, actorId);
+  await assertCanGrantAccess(actorId, profile.permissions || [], Boolean(profile.canExportCsv));
 
   const userId = profile.user?._id || profile.user;
   if (userId) await revokeUserSessions(userId);

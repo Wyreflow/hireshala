@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
-const { createAdminCompanyService, findExistingCompanyByName } = await import(
+const { createAdminCompanyService, findExistingCompanyByName, promoteCompanyService } = await import(
   "../src/modules/company/services/company.service.js"
 );
 const { default: Company } = await import("../src/modules/company/models/company.model.js");
+const { default: Recruiter } = await import("../src/modules/recruiter/models/recruiter.model.js");
 
 const withCompanyStubs = async ({ stored = [] }, run) => {
   const originals = {
@@ -105,4 +106,64 @@ test("admin add company still creates a company when the name is new", async () 
     assert.equal(calls.created.length, 1);
     assert.equal(calls.created[0].createdByModel, "Admin");
   });
+});
+
+test("admin-created directory company validates without officialEmail or contactNumber", async () => {
+  const doc = new Company({
+    organizationName: "Dropdown Partner Co",
+    website: "https://dropdown.example.com",
+    companyType: "MNC",
+    verificationStatus: "VERIFIED",
+    createdBy: "507f1f77bcf86cd799439011",
+    createdByModel: "Admin",
+    showInDirectory: true,
+  });
+
+  await doc.validate();
+});
+
+test("promoteCompanyService allows editing an already-verified company with the same name", async () => {
+  const targetId = "507f1f77bcf86cd799439055";
+  const originals = {
+    findById: Company.findById,
+    findOne: Company.findOne,
+    findByIdAndUpdate: Company.findByIdAndUpdate,
+    recruiterUpdateMany: Recruiter.updateMany,
+  };
+
+  let findOneCalled = false;
+  Company.findById = async () => ({
+    _id: targetId,
+    organizationName: "HireShala Managed Hiring",
+    website: "https://hireshala.com",
+    companyType: "MNC",
+    logo: "",
+    industry: "Technology",
+    location: "India",
+    verificationStatus: "VERIFIED",
+  });
+  Company.findOne = async () => {
+    findOneCalled = true;
+    return { _id: "507f1f77bcf86cd799439066", organizationName: "HireShala Managed Hiring" };
+  };
+  Company.findByIdAndUpdate = async (_id, update) => ({
+    _id,
+    ...update.$set,
+  });
+  Recruiter.updateMany = async () => ({ modifiedCount: 0 });
+
+  try {
+    const updated = await promoteCompanyService(
+      targetId,
+      { organizationName: "HireShala Managed Hiring", companyType: "Enterprise" },
+      "507f1f77bcf86cd799439011",
+    );
+    assert.equal(findOneCalled, false);
+    assert.equal(updated.companyType, "Enterprise");
+  } finally {
+    Company.findById = originals.findById;
+    Company.findOne = originals.findOne;
+    Company.findByIdAndUpdate = originals.findByIdAndUpdate;
+    Recruiter.updateMany = originals.recruiterUpdateMany;
+  }
 });

@@ -10,7 +10,7 @@ const companySchema = new mongoose.Schema(
       type: String,
       required: [true, "Organization name is required"],
       trim: true,
-      minlength: 3,
+      minlength: 2,
       maxlength: 100,
     },
     industry: {
@@ -25,7 +25,7 @@ const companySchema = new mongoose.Schema(
     officialEmail: {
       type: String,
       required: function () {
-        return !this.isWebsiteLogo;
+        return !this.isWebsiteLogo && this.createdByModel !== "Admin";
       },
       lowercase: true,
       trim: true,
@@ -43,7 +43,7 @@ const companySchema = new mongoose.Schema(
     contactNumber: {
       type: String,
       required: function () {
-        return !this.isWebsiteLogo;
+        return !this.isWebsiteLogo && this.createdByModel !== "Admin";
       },
       trim: true,
       default: "",

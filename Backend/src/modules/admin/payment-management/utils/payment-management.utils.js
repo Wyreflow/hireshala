@@ -72,20 +72,25 @@ export const formatPaymentDateDisplay = (date, { dateOnly = false } = {}) => {
   const d = validDateOrNull(date);
   if (!d) return "—";
 
-  const day = pad2(d.getDate());
-  const month = SHORT_MONTHS[d.getMonth()];
-  const year = d.getFullYear();
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    ...(dateOnly ? {} : {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }),
+  }).formatToParts(d);
+
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
 
   if (dateOnly) {
-    return `${day} ${month} ${year}`;
+    return `${values.day} ${values.month} ${values.year}`;
   }
 
-  let hours = d.getHours();
-  const minutes = pad2(d.getMinutes());
-  const ampm = hours >= 12 ? "PM" : "AM";
-  hours = hours % 12 || 12;
-
-  return `${day} ${month} ${year} ${pad2(hours)}:${minutes} ${ampm}`;
+  return `${values.day} ${values.month} ${values.year} ${values.hour}:${values.minute} ${values.dayPeriod}`;
 };
 
 /**
@@ -254,6 +259,26 @@ export const resolveServiceExpiry = ({ moduleType, paidAt, careerGuidance, launc
   return "—";
 };
 
+const resolvePaymentJobRole = (payment, { opportunity } = {}) => {
+  if (
+    payment?.moduleType === PAYMENT_MODULES.CORPORATE_LAUNCHPAD ||
+    payment?.moduleType === PAYMENT_MODULES.INTERNSHIP_PROGRAM
+  ) {
+    return pickFirstNonEmpty(payment.selectedProfile) || "—";
+  }
+
+  if (
+    payment?.moduleType === PAYMENT_MODULES.JOB ||
+    payment?.moduleType === PAYMENT_MODULES.INTERNSHIP ||
+    payment?.moduleType === PAYMENT_MODULES.PREMIUM_OPPORTUNITY ||
+    payment?.moduleType === PAYMENT_MODULES.RECRUITER_POSTING
+  ) {
+    return pickFirstNonEmpty(payment.selectedProfile, opportunity?.title) || "—";
+  }
+
+  return "—";
+};
+
 /**
  * Normalizes a Payment collection record with enriched User/Candidate/Recruiter/Service metadata.
  */
@@ -282,6 +307,10 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
   const serviceName = resolveServiceName(payment.enrollmentType || payment.moduleType);
   const rawStatus = normalizePaymentStatus(payment.paymentStatus);
   const amount = Number(payment.amount) || 0;
+  const discountAmount = Number(payment.discountAmount) || 0;
+  const discountVoucherName = pickFirstNonEmpty(payment.couponCode) || "NA";
+  const formattedDiscountAmount =
+    discountAmount > 0 ? formatInrCurrency(discountAmount) : "NA";
   const hsUniqueId = resolveHsUniqueId({
     explicitUniqueId: payment.uniqueId || user?.uniqueId || candidate?.uniqueId,
     enrollmentId: launchpadEnrollment?.enrollmentId,
@@ -322,10 +351,14 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
     transactionId:
       pickFirstNonEmpty(payment.transactionId, payment.razorpayPaymentId, payment.razorpayOrderId) || "—",
     serviceName,
+    jobRole: resolvePaymentJobRole(payment, { opportunity }),
     enrollmentType: serviceName,
     moduleType: payment.moduleType,
     amount,
     formattedAmount: formatInrCurrency(amount),
+    discountAmount,
+    formattedDiscountAmount,
+    discountVoucherName,
     currency: payment.currency || "INR",
     paymentMethod,
     transactionMode: paymentMethod,
@@ -354,6 +387,9 @@ export const normalizeOnlinePayment = (payment, lookups = {}) => {
 export const normalizeOfflineLaunchpadEntry = (enrollment, entry, lookups = {}) => {
   const candidate = lookups.candidatesById?.get(String(enrollment.candidateId || ""));
   const user = candidate ? lookups.usersById?.get(String(candidate.userId || "")) : null;
+  const launchpadApp = enrollment?.applicationId
+    ? lookups.launchpadAppsById?.get(String(enrollment.applicationId))
+    : null;
   const paidAt = validDateOrNull(entry.date) || validDateOrNull(entry.createdAt) || validDateOrNull(enrollment.createdAt);
   const rawStatus = normalizePaymentStatus(entry.verification || PAYMENT_STATUSES.SUCCESS);
   const amount = Number(entry.amount) || 0;
@@ -377,10 +413,18 @@ export const normalizeOfflineLaunchpadEntry = (enrollment, entry, lookups = {}) 
       ) || "—",
     transactionId: pickFirstNonEmpty(entry.reference) || "—",
     serviceName: "Corporate Launchpad",
+    jobRole:
+      pickFirstNonEmpty(
+        launchpadApp?.selectedProfile,
+        launchpadApp?.careerPreferences?.preferredJobRole
+      ) || "—",
     enrollmentType: "Corporate Launchpad",
     moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
     amount,
     formattedAmount: formatInrCurrency(amount),
+    discountAmount: 0,
+    formattedDiscountAmount: "NA",
+    discountVoucherName: "NA",
     currency: "INR",
     paymentMethod: pickFirstNonEmpty(entry.mode) || "Offline",
     transactionMode: pickFirstNonEmpty(entry.mode) || "Offline",
@@ -438,6 +482,8 @@ export const matchesPaymentFilters = (record, { search, status, service, moduleT
       record.serviceName,
       record.amount,
       record.formattedAmount,
+      record.formattedDiscountAmount,
+      record.discountVoucherName,
       record.paymentMethod,
       record.utrNo,
       record.paymentDate,

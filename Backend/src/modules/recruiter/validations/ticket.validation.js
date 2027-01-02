@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  parseRequestPart,
+  strictQueryString,
+  strictIntQuery,
+} from "../../../utils/validation.util.js";
 
 const validCategories = [
   "JOB_POSTING",
@@ -35,6 +40,12 @@ export const createTicketSchema = z
       z.enum(validCategories, { message: "Invalid ticket category" }),
     ),
 
+    customCategory: z
+      .string()
+      .trim()
+      .max(100, "Custom category cannot exceed 100 characters")
+      .optional(),
+
     subject: z
       .string()
       .trim()
@@ -61,9 +72,28 @@ export const createTicketSchema = z
   })
   .transform((data) => {
     const finalDescription = data.description || data.message || "Support Request";
+    const finalCustomCategory =
+      data.category === "OTHER" && data.customCategory
+        ? data.customCategory.trim()
+        : "";
     return {
       ...data,
+      customCategory: finalCustomCategory,
       description: finalDescription,
       message: finalDescription,
     };
   });
+
+export const getRecruiterTicketsQuerySchema = z
+  .object({
+    search: strictQueryString("Search", 100),
+    status: strictQueryString("Status", 50),
+    page: strictIntQuery("Page", { defaultValue: 1, min: 1, max: 100000 }),
+    limit: strictIntQuery("Limit", { defaultValue: 10, min: 1, max: 100 }),
+  })
+  .strict();
+
+export const validateRecruiterTicketsQuery = parseRequestPart(
+  getRecruiterTicketsQuerySchema,
+  "query",
+);

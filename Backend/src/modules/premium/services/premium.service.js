@@ -7,6 +7,52 @@ import { PAYMENT_MODULES } from "../../payment/models/payment.model.js";
 import { ensureEnrollmentAtomic } from "./internshipProgramPayment.service.js";
 import logger from "../../../config/logger.config.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
+import { pickAllowedFields } from "../../../utils/validation.util.js";
+
+const ALLOWED_SELECTION_FIELDS = [
+  "internshipProgram",
+  "preferredDomain",
+  "preferredBatch",
+  "joiningAvailability",
+  "preferredWorkMode",
+];
+const ALLOWED_ROLE_READINESS_FIELDS = [
+  "skillProficiencies",
+  "projectExperience",
+  "previousInternshipExperience",
+  "portfolio",
+  "github",
+  "linkedin",
+  "motivationStatement",
+];
+const ALLOWED_DECLARATION_FIELDS = [
+  "informationAccurate",
+  "agreeToTermsAndConditions",
+  "consentToPrivacyPolicy",
+];
+
+const sanitizeApplicationPayload = (data = {}) => {
+  const sanitized = {};
+  if (data.internshipProgramSelection && typeof data.internshipProgramSelection === "object") {
+    sanitized.internshipProgramSelection = pickAllowedFields(
+      data.internshipProgramSelection,
+      ALLOWED_SELECTION_FIELDS,
+    );
+  }
+  if (data.roleReadiness && typeof data.roleReadiness === "object") {
+    const roleReadiness = pickAllowedFields(data.roleReadiness, ALLOWED_ROLE_READINESS_FIELDS);
+    if (Array.isArray(roleReadiness.skillProficiencies)) {
+      roleReadiness.skillProficiencies = roleReadiness.skillProficiencies.map((item) =>
+        pickAllowedFields(item, ["skill", "proficiency"]),
+      );
+    }
+    sanitized.roleReadiness = roleReadiness;
+  }
+  if (data.declaration && typeof data.declaration === "object") {
+    sanitized.declaration = pickAllowedFields(data.declaration, ALLOWED_DECLARATION_FIELDS);
+  }
+  return sanitized;
+};
 
 const buildInternshipEnrollmentId = (userId, date = new Date()) => {
   const parsedDate =
@@ -95,9 +141,11 @@ const updatePremiumApplication = async (userId, action, data) => {
   /*                              SAVE DRAFT                                  */
   /* ------------------------------------------------------------------------ */
 
+  const sanitizedData = sanitizeApplicationPayload(data);
+
   if (action === "SAVE_DRAFT") {
     const updateData = {
-      ...data,
+      ...sanitizedData,
       applicationStatus: "DRAFT",
     };
 
@@ -113,15 +161,15 @@ const updatePremiumApplication = async (userId, action, data) => {
 
   const applicationData = {
     internshipProgramSelection:
-      data.internshipProgramSelection ??
+      sanitizedData.internshipProgramSelection ??
       existingApplication?.internshipProgramSelection,
 
     roleReadiness:
-      data.roleReadiness ??
+      sanitizedData.roleReadiness ??
       existingApplication?.roleReadiness,
 
     declaration:
-      data.declaration ??
+      sanitizedData.declaration ??
       existingApplication?.declaration,
   };
 

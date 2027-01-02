@@ -14,6 +14,9 @@ import Payment, {
   PAYMENT_STATUSES,
 } from "../src/modules/payment/models/payment.model.js";
 import PremiumApplication from "../src/modules/premium/models/premiumApplication.model.js";
+import PricingModel, {
+  PRICING_KEYS,
+} from "../src/modules/admin/content-management/models/pricing-model.model.js";
 import {
   getEnrollmentStatsService,
   getEnrollmentsService,
@@ -88,7 +91,8 @@ test("Stage 2: Listing & pagination returns enriched records and verified feePai
         },
         status: "SELECTED",
         timeCycle: 25,
-        createdAt: new Date("2026-04-15"),
+        enrolledDurationDays: 100,
+        createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
       },
     ];
 
@@ -139,6 +143,10 @@ test("Stage 2: Listing & pagination returns enriched records and verified feePai
     // Assert student formatting
     assert.equal(student.sNo, 1);
     assert.equal(String(student.id), String(enrollmentId));
+    assert.equal(
+      student.enrollmentId,
+      `INT-2026-${String(enrollmentId).slice(-6).toUpperCase()}`
+    );
     assert.equal(student.name, "John Doe");
     assert.equal(student.email, "john@example.com");
     assert.equal(student.phone, "9876543210");
@@ -146,7 +154,7 @@ test("Stage 2: Listing & pagination returns enriched records and verified feePai
     assert.ok(student.uniqueId.startsWith("HS"));
     assert.equal(student.status, "Selected");
     assert.equal(student.rawStatus, "SELECTED");
-    assert.equal(student.timeCycle, "25 Days");
+    assert.equal(student.timeCycle, "90 Days");
     assert.equal(student.internshipProfile, "Full Stack Development");
     assert.equal(student.college, "IIT Delhi");
     assert.equal(student.branch, "Computer Science");
@@ -440,6 +448,16 @@ test("Stage 2: updateEnrollmentStatusService validates ID, status, and persists 
     );
 
     // 4. Successful update persists with runValidators and returns updated doc
+    await assert.rejects(
+      async () => {
+        await updateEnrollmentStatusService(enrollmentId.toString(), "ONGOING");
+      },
+      (err) => {
+        assert.equal(err.statusCode, 400);
+        return true;
+      }
+    );
+
     const allSix = ["PENDING", "SELECTED", "REFUND", "ONGOING", "RUNNING", "COMPLETED"];
     for (const nextStatus of allSix) {
       InternshipEnrollment.findByIdAndUpdate = async (id, update, options) => {
@@ -453,7 +471,15 @@ test("Stage 2: updateEnrollmentStatusService validates ID, status, and persists 
         };
       };
 
-      const updated = await updateEnrollmentStatusService(enrollmentId.toString(), nextStatus);
+      const extra =
+        nextStatus === "ONGOING" || nextStatus === "RUNNING"
+          ? { internshipStartDate: "2026-06-01", internshipEndDate: "2026-08-01" }
+          : undefined;
+      const updated = await updateEnrollmentStatusService(
+        enrollmentId.toString(),
+        nextStatus,
+        extra
+      );
       assert.equal(updated.status, nextStatus);
     }
   } finally {
@@ -1160,25 +1186,25 @@ test("Stage 2: Safe exclusive upper boundary ($lt next day UTC) includes entire 
     assert.ok(capturedQuery.createdAt.$gte instanceof Date, "$gte must be a Date object");
     assert.ok(capturedQuery.createdAt.$lt instanceof Date, "$lt must be a Date object");
 
-    // $gte must be 2026-11-01T00:00:00.000Z
+    // $gte must be 2026-10-31T18:30:00.000Z (2026-11-01 00:00:00.000 IST)
     assert.equal(
       capturedQuery.createdAt.$gte.toISOString(),
-      "2026-11-01T00:00:00.000Z",
-      "startDate must start at 00:00:00.000 UTC"
+      "2026-10-31T18:30:00.000Z",
+      "startDate must start at 00:00:00.000 IST"
     );
 
-    // Safe exclusive upper boundary: $lt must be exactly 2026-12-01T00:00:00.000Z (start of next day UTC)
+    // Safe exclusive upper boundary: $lt must be 2026-11-30T18:30:00.000Z (2026-12-01 00:00:00.000 IST)
     assert.equal(
       capturedQuery.createdAt.$lt.toISOString(),
-      "2026-12-01T00:00:00.000Z",
-      "endDate upper boundary must be start of next day UTC ($lt 2026-12-01T00:00:00.000Z)"
+      "2026-11-30T18:30:00.000Z",
+      "endDate upper boundary must be start of next day IST ($lt 2026-11-30T18:30:00.000Z)"
     );
 
-    // Verify boundary conditions on records:
-    const recordEarly = new Date("2026-11-30T00:00:00.000Z");      // Beginning of end date
-    const recordLate = new Date("2026-11-30T23:59:59.999Z");       // Late on end date (11:59:59.999 PM)
-    const recordNextDay = new Date("2026-12-01T00:00:00.000Z");    // Midnight on following date
-    const recordPrior = new Date("2026-10-31T23:59:59.999Z");      // Prior to startDate
+    // Verify boundary conditions on records (IST):
+    const recordEarly = new Date("2026-11-29T18:30:00.000Z");      // 2026-11-30 00:00:00 IST
+    const recordLate = new Date("2026-11-30T18:29:59.999Z");       // 2026-11-30 23:59:59.999 IST
+    const recordNextDay = new Date("2026-11-30T18:30:00.000Z");    // 2026-12-01 00:00:00 IST
+    const recordPrior = new Date("2026-10-31T18:29:59.999Z");      // 2026-10-31 23:59:59.999 IST
 
     const matchesFilter = (docDate, filter) => {
       const gte = filter.createdAt.$gte ? docDate >= filter.createdAt.$gte : true;
@@ -1189,36 +1215,36 @@ test("Stage 2: Safe exclusive upper boundary ($lt next day UTC) includes entire 
     assert.equal(
       matchesFilter(recordEarly, capturedQuery),
       true,
-      "Record created at beginning of end date (2026-11-30T00:00:00.000Z) MUST be included"
+      "Record created at beginning of end date IST MUST be included"
     );
     assert.equal(
       matchesFilter(recordLate, capturedQuery),
       true,
-      "Record created late on end date (2026-11-30T23:59:59.999Z) MUST be included"
+      "Record created late on end date IST MUST be included"
     );
     assert.equal(
       matchesFilter(recordNextDay, capturedQuery),
       false,
-      "Record created on following date (2026-12-01T00:00:00.000Z) MUST be excluded"
+      "Record created on following date IST MUST be excluded"
     );
     assert.equal(
       matchesFilter(recordPrior, capturedQuery),
       false,
-      "Record created before startDate MUST be excluded"
+      "Record created before startDate IST MUST be excluded"
     );
 
     // Test with only endDate provided
     capturedQuery = null;
     await findEnrollments({ endDate: "2026-11-30" });
     assert.equal(capturedQuery.createdAt.$gte, undefined, "$gte should be undefined when startDate is omitted");
-    assert.equal(capturedQuery.createdAt.$lt.toISOString(), "2026-12-01T00:00:00.000Z");
+    assert.equal(capturedQuery.createdAt.$lt.toISOString(), "2026-11-30T18:30:00.000Z");
     assert.equal(matchesFilter(recordLate, capturedQuery), true, "Late record on endDate is included");
     assert.equal(matchesFilter(recordNextDay, capturedQuery), false, "Next day record is excluded");
 
     // Test with only startDate provided
     capturedQuery = null;
     await findEnrollments({ startDate: "2026-11-01" });
-    assert.equal(capturedQuery.createdAt.$gte.toISOString(), "2026-11-01T00:00:00.000Z");
+    assert.equal(capturedQuery.createdAt.$gte.toISOString(), "2026-10-31T18:30:00.000Z");
     assert.equal(capturedQuery.createdAt.$lt, undefined, "$lt should be undefined when endDate is omitted");
     assert.equal(matchesFilter(recordPrior, capturedQuery), false, "Prior record is excluded");
     assert.equal(matchesFilter(recordEarly, capturedQuery), true, "Record after startDate is included");
@@ -1237,7 +1263,7 @@ test("Stage 2: Safe exclusive upper boundary ($lt next day UTC) includes entire 
 /*                    6. TIME CYCLE COUNTDOWN (IST)                           */
 /* -------------------------------------------------------------------------- */
 
-test("Time Cycle: calculateInternshipTimeCycle computes expected values from Day 0 to Day 35 without clamping", () => {
+test("Time Cycle: calculateInternshipTimeCycle computes expected non-negative countdown from Day 0 through overdue", () => {
   const paidAt = new Date("2026-11-01T04:30:00.000Z"); // 2026-11-01 10:00 IST
   const cases = [
     [0, 30, "30 Days"],
@@ -1246,17 +1272,31 @@ test("Time Cycle: calculateInternshipTimeCycle computes expected values from Day
     [15, 15, "15 Days"],
     [29, 1, "1 Day"],
     [30, 0, "0 Days"],
-    [31, -1, "-1 Days"],
-    [35, -5, "-5 Days"],
+    [31, 0, "0 Days"],
+    [35, 0, "0 Days"],
   ];
 
   for (const [elapsed, expectedRemaining, expectedLabel] of cases) {
     const now = new Date(paidAt.getTime() + elapsed * 24 * 60 * 60 * 1000);
-    const result = calculateInternshipTimeCycle(paidAt, now);
+    const result = calculateInternshipTimeCycle(paidAt, now, 30);
     assert.equal(result.elapsedDays, elapsed, `Elapsed mismatch at day ${elapsed}`);
     assert.equal(result.remainingDays, expectedRemaining, `Remaining mismatch at day ${elapsed}`);
     assert.equal(result.timeCycle, expectedLabel, `Label mismatch at day ${elapsed}`);
   }
+
+  // Missing or invalid durationDays never invents a 30-day fallback
+  assert.equal(calculateInternshipTimeCycle(paidAt, paidAt), null);
+  assert.equal(calculateInternshipTimeCycle(paidAt, paidAt, 0), null);
+  assert.equal(calculateInternshipTimeCycle(paidAt, paidAt, -10), null);
+  assert.equal(calculateInternshipTimeCycle(paidAt, paidAt, 12.5), null);
+  assert.equal(calculateInternshipTimeCycle(paidAt, paidAt, "invalid"), null);
+
+  // Clock skew / referenceNow earlier than enrollment still stays bounded to [0, duration]
+  const earlierNow = new Date(paidAt.getTime() - 2 * 24 * 60 * 60 * 1000);
+  const bounded = calculateInternshipTimeCycle(paidAt, earlierNow, 65);
+  assert.equal(bounded.elapsedDays, 0);
+  assert.equal(bounded.remainingDays, 65);
+  assert.equal(bounded.timeCycle, "65 Days");
 });
 
 test("Time Cycle: IST midnight boundaries determine calendar-day elapsed count accurately", () => {
@@ -1268,16 +1308,23 @@ test("Time Cycle: IST midnight boundaries determine calendar-day elapsed count a
   const beforeNextISTMidnight = new Date("2026-12-02T18:29:59.999Z");
 
   // Across IST midnight (only 1ms elapsed in real time, but 1 IST calendar day difference)
-  const crossMidnight = calculateInternshipTimeCycle(paidBeforeISTMidnight, atISTMidnight);
+  const crossMidnight = calculateInternshipTimeCycle(paidBeforeISTMidnight, atISTMidnight, 30);
   assert.equal(crossMidnight.elapsedDays, 1);
   assert.equal(crossMidnight.remainingDays, 29);
   assert.equal(crossMidnight.timeCycle, "29 Days");
 
   // Same IST calendar day (2026-12-02 00:00 IST -> 2026-12-02 23:59:59 IST)
-  const sameISTDay = calculateInternshipTimeCycle(atISTMidnight, beforeNextISTMidnight);
+  const sameISTDay = calculateInternshipTimeCycle(atISTMidnight, beforeNextISTMidnight, 30);
   assert.equal(sameISTDay.elapsedDays, 0);
   assert.equal(sameISTDay.remainingDays, 30);
   assert.equal(sameISTDay.timeCycle, "30 Days");
+
+  // 100-day snapshot enrolled at 18 Dec 2026 00:05 IST (17 Dec 18:35 UTC — different UTC date!)
+  const enrolledDec18IST = new Date("2026-12-17T18:35:00.000Z");
+  const sameDayDec18ISTNight = new Date("2026-12-18T18:29:59.000Z");
+  const tenDaysLaterDec28IST = new Date("2026-12-28T06:00:00.000Z");
+  assert.equal(calculateInternshipTimeCycle(enrolledDec18IST, sameDayDec18ISTNight, 100).remainingDays, 100);
+  assert.equal(calculateInternshipTimeCycle(enrolledDec18IST, tenDaysLaterDec28IST, 100).remainingDays, 90);
 });
 
 test("Time Cycle: getSuccessfulPaymentTimestamp validates paymentDate and falls back to createdAt", () => {
@@ -1324,12 +1371,12 @@ test("Time Cycle: getSuccessfulPaymentTimestamp validates paymentDate and falls 
   });
   assert.equal(fromEpochZeroCreatedAt?.getTime(), 0);
 
-  const epochSameDayCycle = calculateInternshipTimeCycle(0, 0);
+  const epochSameDayCycle = calculateInternshipTimeCycle(0, 0, 30);
   assert.equal(epochSameDayCycle?.elapsedDays, 0);
   assert.equal(epochSameDayCycle?.remainingDays, 30);
   assert.equal(epochSameDayCycle?.timeCycle, "30 Days");
 
-  const epochNextDayCycle = calculateInternshipTimeCycle(0, 24 * 60 * 60 * 1000);
+  const epochNextDayCycle = calculateInternshipTimeCycle(0, 24 * 60 * 60 * 1000, 30);
   assert.equal(epochNextDayCycle?.elapsedDays, 1);
   assert.equal(epochNextDayCycle?.remainingDays, 29);
   assert.equal(epochNextDayCycle?.timeCycle, "29 Days");
@@ -1387,6 +1434,7 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
         },
         status: "PENDING",
         timeCycle: 0,
+        enrolledDurationDays: 30,
         createdAt: today,
       },
       {
@@ -1405,6 +1453,7 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
         },
         status: "ONGOING",
         timeCycle: 0,
+        enrolledDurationDays: 30,
         createdAt: today,
       },
       {
@@ -1423,6 +1472,7 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
         },
         status: "PENDING",
         timeCycle: 0,
+        enrolledDurationDays: 30,
         createdAt: today,
       },
     ];
@@ -1509,8 +1559,8 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
     assert.equal(listResult.students.length, 3);
 
     const rowA = listResult.students[0];
-    assert.equal(rowA.timeCycle, "-1 Days");
-    assert.equal(rowA.remainingDays, -1);
+    assert.equal(rowA.timeCycle, "0 Days");
+    assert.equal(rowA.remainingDays, 0);
     assert.equal(rowA.paymentDate, legacyPaid31DaysAgo.toISOString());
 
     const rowB = listResult.students[1];
@@ -1570,13 +1620,236 @@ test("Time Cycle: listing, profile, and CSV export select the exact same earlies
 
     // CSV export consistency across all 3 candidates
     const csv = await exportEnrollmentsCsvService({});
-    assert.ok(csv.includes('"-1 Days"'), "CSV export must include -1 Days for candidate A");
-    assert.ok(csv.includes('"1 Day"'), "CSV export must include 1 Day for candidate B");
-    assert.ok(csv.includes('"15 Days"'), "CSV export must include 15 Days for candidate C");
+    assert.ok(csv.includes('"0 Days"'), "CSV export must include remaining days for candidate A");
+    assert.ok(csv.includes('"1 Day"'), "CSV export must include remaining days for candidate B");
+    assert.ok(csv.includes('"15 Days"'), "CSV export must include remaining days for candidate C");
   } finally {
     InternshipEnrollment.find = origFind;
     InternshipEnrollment.countDocuments = origCount;
     InternshipEnrollment.findById = origFindById;
     Payment.find = origPaymentFind;
+  }
+});
+
+test("Time Cycle Snapshot: enforces the 100-day guarantee and keeps View/list/CSV consistent", async () => {
+  const origFind = InternshipEnrollment.find;
+  const origCount = InternshipEnrollment.countDocuments;
+  const origFindById = InternshipEnrollment.findById;
+  const origPaymentFind = Payment.find;
+  const origPricingFindOne = PricingModel.findOne;
+
+  const candA = new mongoose.Types.ObjectId();
+  const candB = new mongoose.Types.ObjectId();
+  const candLegacy = new mongoose.Types.ObjectId();
+  const candOverdue = new mongoose.Types.ObjectId();
+  const enrIdA = new mongoose.Types.ObjectId();
+  const enrIdB = new mongoose.Types.ObjectId();
+  const enrIdLegacy = new mongoose.Types.ObjectId();
+  const enrIdOverdue = new mongoose.Types.ObjectId();
+
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const tenDaysAgo = new Date(now - 10 * msPerDay);
+  const today = new Date(now);
+  const overdue120DaysAgo = new Date(now - 120 * msPerDay);
+
+  try {
+    // The global timeline cannot reduce or replace the 100-day minimum for enrolled students.
+    PricingModel.findOne = () => ({
+      lean: async () => ({ key: PRICING_KEYS.INTERNSHIP_PROGRAM, selectionTimeline: 150 }),
+    });
+
+    const docs = [
+      {
+        _id: enrIdA,
+        candidateId: { _id: candA, firstName: "Student", lastName: "Alpha", userId: { email: "alpha@example.com" } },
+        status: "PENDING",
+        timeCycle: 0,
+        enrolledDurationDays: 65,
+        createdAt: tenDaysAgo,
+      },
+      {
+        _id: enrIdB,
+        candidateId: { _id: candB, firstName: "Anjali", lastName: "Yadav", userId: { email: "anjali@example.com" } },
+        status: "PENDING",
+        timeCycle: 0,
+        enrolledDurationDays: 100,
+        createdAt: today,
+      },
+      {
+        _id: enrIdLegacy,
+        candidateId: { _id: candLegacy, firstName: "Historical", lastName: "Record", userId: { email: "hist@example.com" } },
+        status: "ONGOING",
+        timeCycle: 0,
+        enrolledDurationDays: null,
+        createdAt: tenDaysAgo,
+      },
+      {
+        _id: enrIdOverdue,
+        candidateId: { _id: candOverdue, firstName: "Overdue", lastName: "Clamp", userId: { email: "overdue@example.com" } },
+        status: "RUNNING",
+        timeCycle: 0,
+        enrolledDurationDays: 100,
+        createdAt: overdue120DaysAgo,
+      },
+    ];
+
+    InternshipEnrollment.find = () => ({
+      populate: () => ({
+        populate: () => ({
+          populate: () => ({
+            populate: () => ({
+              sort: () => ({
+                skip: () => ({ limit: () => ({ lean: () => Promise.resolve(docs) }) }),
+                lean: () => Promise.resolve(docs),
+              }),
+            }),
+          }),
+        }),
+      }),
+    });
+    InternshipEnrollment.countDocuments = async () => docs.length;
+
+    // Student B has no Payment row returned here -> falls back to enrollment.createdAt (today => 100 Days)
+    Payment.find = () => ({
+      lean: () =>
+        Promise.resolve([
+          {
+            referenceId: candA,
+            moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+            paymentStatus: PAYMENT_STATUSES.SUCCESS,
+            paymentDate: tenDaysAgo,
+            amount: 10000,
+          },
+          {
+            referenceId: candLegacy,
+            moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+            paymentStatus: PAYMENT_STATUSES.SUCCESS,
+            paymentDate: tenDaysAgo,
+            amount: 10000,
+          },
+          {
+            referenceId: candOverdue,
+            moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+            paymentStatus: PAYMENT_STATUSES.SUCCESS,
+            paymentDate: overdue120DaysAgo,
+            amount: 10000,
+          },
+        ]),
+    });
+
+    const listRes = await getEnrollmentsService({ page: 1, limit: 10 });
+    const [rowA, rowB, rowLegacy, rowOverdue] = listRes.students;
+
+    assert.equal(rowA.enrolledDurationDays, 65);
+    assert.equal(rowA.remainingDays, 55);
+    assert.equal(rowA.timeCycle, "55 Days");
+
+    assert.equal(rowB.enrolledDurationDays, 100);
+    assert.equal(rowB.remainingDays, 100);
+    assert.equal(rowB.timeCycle, "100 Days");
+
+    assert.equal(rowLegacy.enrolledDurationDays, 100);
+    assert.equal(rowLegacy.remainingDays, 90);
+    assert.equal(rowLegacy.timeCycle, "90 Days");
+
+    assert.equal(rowOverdue.enrolledDurationDays, 100);
+    assert.equal(rowOverdue.remainingDays, 0);
+    assert.equal(rowOverdue.timeCycle, "0 Days");
+
+    // View modal (profile endpoint) matches listing identically for every case
+    for (const [idx, expectedRow] of [rowA, rowB, rowLegacy, rowOverdue].entries()) {
+      InternshipEnrollment.findById = () => ({
+        populate: () => ({
+          populate: () => ({
+            populate: () => ({
+              populate: () => ({ lean: () => Promise.resolve(docs[idx]) }),
+            }),
+          }),
+        }),
+      });
+      const profile = await getInternshipEnrollmentProfileService(String(docs[idx]._id));
+      assert.equal(profile.formatted.timeCycle, expectedRow.timeCycle);
+      assert.equal(profile.formatted.remainingDays, expectedRow.remainingDays);
+      assert.equal(profile.formatted.enrolledDurationDays, expectedRow.enrolledDurationDays);
+    }
+
+    const csv = await exportEnrollmentsCsvService({});
+    assert.ok(csv.includes('"55 Days"'));
+    assert.ok(csv.includes('"90 Days"'));
+    assert.ok(csv.includes('"100 Days"'));
+    assert.ok(csv.includes('"0 Days"'));
+  } finally {
+    InternshipEnrollment.find = origFind;
+    InternshipEnrollment.countDocuments = origCount;
+    InternshipEnrollment.findById = origFindById;
+    Payment.find = origPaymentFind;
+    PricingModel.findOne = origPricingFindOne;
+  }
+});
+
+test("Time Cycle Snapshot: reconcileEnrollmentsService applies the 100-day guarantee to recovered enrollments", async () => {
+  const origPaymentFind = Payment.find;
+  const origCandFindOne = Candidate.findOne;
+  const origUserFindOne = User.findOne;
+  const origAppFindOne = PremiumApplication.findOne;
+  const origEnrFindOneAndUpdate = InternshipEnrollment.findOneAndUpdate;
+  const origPricingFindOne = PricingModel.findOne;
+
+  const candId = new mongoose.Types.ObjectId();
+  const userId = new mongoose.Types.ObjectId();
+  let capturedInsert = null;
+
+  try {
+    PricingModel.findOne = () => ({
+      lean: async () => ({ key: PRICING_KEYS.INTERNSHIP_PROGRAM, selectionTimeline: 150 }),
+    });
+    Payment.find = () => ({
+      batchSize: () => ({
+        cursor: () => ({
+          [Symbol.asyncIterator]: () => {
+            let done = false;
+            return {
+              next: async () => {
+                if (done) return { done: true };
+                done = true;
+                return {
+                  done: false,
+                  value: {
+                    _id: new mongoose.Types.ObjectId(),
+                    userId,
+                    referenceId: candId,
+                    moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
+                    paymentStatus: PAYMENT_STATUSES.SUCCESS,
+                    razorpayOrderId: "order_hist_1",
+                  },
+                };
+              },
+            };
+          },
+        }),
+      }),
+    });
+    Candidate.findOne = () => ({ select: () => ({ lean: async () => ({ _id: candId, userId }) }) });
+    User.findOne = () => ({ select: () => ({ lean: async () => ({ _id: userId }) }) });
+    PremiumApplication.findOne = () => ({ select: () => ({ lean: async () => null }) });
+    InternshipEnrollment.findOneAndUpdate = async (filter, update) => {
+      capturedInsert = update.$setOnInsert;
+      return {
+        value: { _id: new mongoose.Types.ObjectId(), ...update.$setOnInsert },
+        lastErrorObject: { updatedExisting: false, upserted: candId },
+      };
+    };
+
+    const summary = await reconcileEnrollmentsService({ dryRun: false });
+    assert.equal(summary.enrollmentsCreated, 1);
+    assert.equal(capturedInsert.enrolledDurationDays, 150);
+  } finally {
+    Payment.find = origPaymentFind;
+    Candidate.findOne = origCandFindOne;
+    User.findOne = origUserFindOne;
+    PremiumApplication.findOne = origAppFindOne;
+    InternshipEnrollment.findOneAndUpdate = origEnrFindOneAndUpdate;
+    PricingModel.findOne = origPricingFindOne;
   }
 });

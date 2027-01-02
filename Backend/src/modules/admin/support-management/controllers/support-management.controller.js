@@ -6,10 +6,12 @@ import {
   replyToTicketService,
   updateTicketStatusService,
   getSupportStatsService,
+  deleteTicketService,
 } from "../services/support-management.service.js";
 
 export const getTicketsController = asyncHandler(async (req, res) => {
-  const { search, status, category, page = 1, limit = 10 } = req.query;
+  const { search, status, category, page = 1, limit = 10, sortBy, sortOrder } =
+    req.validatedQuery || req.query;
 
   const result = await getTicketsService({
     search: search?.trim(),
@@ -17,6 +19,8 @@ export const getTicketsController = asyncHandler(async (req, res) => {
     category: category?.trim(),
     page: Number(page),
     limit: Number(limit),
+    sortBy: sortBy?.trim(),
+    sortOrder: sortOrder?.trim(),
   });
 
   return res.status(200).json(
@@ -58,5 +62,13 @@ export const getSupportStatsController = asyncHandler(async (req, res) => {
   const stats = await getSupportStatsService();
   return res.status(200).json(
     new ApiResponse(200, stats, "Support stats fetched successfully.")
+  );
+});
+
+export const deleteTicketController = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const deleted = await deleteTicketService(id);
+  return res.status(200).json(
+    new ApiResponse(200, deleted, "Support ticket deleted permanently.")
   );
 });

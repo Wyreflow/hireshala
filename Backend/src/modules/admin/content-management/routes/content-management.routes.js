@@ -28,6 +28,7 @@ import {
   validateCreateComm,
   validateUpdateComm,
   validatePricingParams,
+  validateCreatePricing,
   validateUpdatePricing,
 } from "../validations/content-management.validation.js";
 
@@ -446,14 +447,14 @@ router.delete("/communications/:commId", validateCommParams, deleteCommunication
  *         description: Pricing models fetched successfully.
  */
 router.get("/pricing-models", getAllPricingModelsController);
-router.post("/pricing-models", createPricingModelController);
+router.post("/pricing-models", validateCreatePricing, createPricingModelController);
 router.get("/pricing-models/:pricingId", validatePricingParams, getPricingModelByIdController);
 router.patch("/pricing-models/:pricingId", validatePricingParams, validateUpdatePricing, updatePricingModelController);
 router.put("/pricing-models/:pricingId", validatePricingParams, validateUpdatePricing, updatePricingModelController);
 
 // Aliases for /pricing and /platform-communication
 router.get("/pricing", getAllPricingModelsController);
-router.post("/pricing", createPricingModelController);
+router.post("/pricing", validateCreatePricing, createPricingModelController);
 router.get("/pricing/:pricingId", validatePricingParams, getPricingModelByIdController);
 router.patch("/pricing/:pricingId", validatePricingParams, validateUpdatePricing, updatePricingModelController);
 router.put("/pricing/:pricingId", validatePricingParams, validateUpdatePricing, updatePricingModelController);

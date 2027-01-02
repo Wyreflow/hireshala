@@ -4,6 +4,11 @@ import mongoose from "mongoose";
 import env from "../../../../config/env.config.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import LaunchpadEnrollmentCounter from "../models/launchpadEnrollmentCounter.model.js";
+import {
+  LAUNCHPAD_TIME_CYCLE_MODES,
+  resolveLaunchpadCommitmentDays,
+  resolveLaunchpadRegistrationStartDate,
+} from "../models/launchpad-enrollment.model.js";
 import enrollmentRepository from "../repositories/enrollment-management.repository.js";
 import { Parser } from "json2csv";
 import {
@@ -13,7 +18,9 @@ import {
   findEnrollmentByIdWithDetails,
 } from "../repositories/enrollment-management.repository.js";
 import Refund from "../models/refund.model.js";
-import InternshipEnrollment from "../models/internship-enrollment.model.js";
+import InternshipEnrollment, {
+  parseValidDurationDays,
+} from "../models/internship-enrollment.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import User from "../../../auth/models/user.model.js";
 import Payment, {
@@ -23,7 +30,121 @@ import Payment, {
 import PremiumApplication from "../../../premium/models/premiumApplication.model.js";
 import { ensureEnrollmentAtomic } from "../../../premium/services/internshipProgramPayment.service.js";
 import PricingModel, { PRICING_KEYS } from "../../content-management/models/pricing-model.model.js";
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 import logger from "../../../../config/logger.config.js";
+import formatInternshipEnrollmentId from "../utils/internshipEnrollmentId.util.js";
+import { createNotification } from "../../../notification/services/notification.service.js";
+import { NOTIFICATION_TYPES } from "../../../notification/models/notification.model.js";
+import { syncBrokerCommissionForLaunchpadCandidate } from "../../coupon-management/coupon.service.js";
+
+const LAUNCHPAD_NOTIFICATION_ROUTE = "/student/corporate-launchpad";
+
+const buildLaunchpadNotificationPayload = ({
+  status,
+  rejectionReason = "",
+  enrollmentId = null,
+  selectedProfile = null,
+}) => {
+  const cleanReason = String(rejectionReason || "").trim();
+  const metadata = {
+    enrollmentId,
+    status,
+    selectedProfile,
+    actionUrl: LAUNCHPAD_NOTIFICATION_ROUTE,
+    ...(cleanReason ? { rejectionReason: cleanReason } : {}),
+  };
+
+  if (status === "REJECTED") {
+    return {
+      title: "Corporate Launchpad Application Not Approved",
+      message: cleanReason
+        ? `Your Corporate Launchpad registration was not approved. Reason: ${cleanReason}`.slice(0, 500)
+        : "Your Corporate Launchpad registration was not approved. You can reach out through Help & Enquiry.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_REJECTED,
+      metadata,
+    };
+  }
+
+  if (status === "ACCEPTED" || status === "ONGOING") {
+    return {
+      title: "Corporate Launchpad Registration Approved",
+      message: "Your Corporate Launchpad registration has been approved and your enrollment is now active.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_APPROVED,
+      metadata,
+    };
+  }
+
+  if (status === "COMPLETED") {
+    return {
+      title: "Corporate Launchpad Payment Completed",
+      message: "Your Corporate Launchpad program payment is complete.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  if (status === "ONBOARDED") {
+    return {
+      title: "Corporate Launchpad Enrollment Updated",
+      message: "Your Corporate Launchpad enrollment has been marked as onboarded.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  if (status === "CLOSED") {
+    return {
+      title: "Corporate Launchpad Enrollment Closed",
+      message: "Your Corporate Launchpad enrollment has been closed.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  if (status === "REFUND") {
+    return {
+      title: "Corporate Launchpad Enrollment Refunded",
+      message: "Your Corporate Launchpad registration refund has been processed.",
+      type: NOTIFICATION_TYPES.LAUNCHPAD_STATUS_UPDATED,
+      metadata,
+    };
+  }
+
+  return null;
+};
+
+const notifyLaunchpadStudent = async ({
+  candidateId,
+  status,
+  rejectionReason = "",
+  enrollmentId = null,
+  selectedProfile = null,
+}) => {
+  if (!candidateId) return;
+  const payload = buildLaunchpadNotificationPayload({
+    status,
+    rejectionReason,
+    enrollmentId,
+    selectedProfile,
+  });
+  if (!payload) return;
+
+  try {
+    const candidate = await Candidate.findById(candidateId).select("userId").lean();
+    if (!candidate?.userId) return;
+
+    await createNotification({
+      recipient: candidate.userId,
+      ...payload,
+    });
+  } catch (error) {
+    logger.warn("Corporate Launchpad student notification failed", {
+      candidateId: String(candidateId),
+      status,
+      message: error.message,
+    });
+  }
+};
 
 const isRazorpayConfigured = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
@@ -112,8 +233,9 @@ export const createLaunchpadEnrollment = async (applicationId) => {
   const enrollmentId = await generateEnrollmentId();
 
   let totalFee;
+  let pricing = null;
   try {
-    const pricing = await PricingModel.findOne({
+    pricing = await PricingModel.findOne({
       key: PRICING_KEYS.CAREER_LAUNCHPAD,
     }).lean();
     if (Number.isFinite(Number(pricing?.price)) && Number(pricing.price) > 0) {
@@ -121,6 +243,25 @@ export const createLaunchpadEnrollment = async (applicationId) => {
     }
   } catch (_) {}
 
+  let payment = null;
+  try {
+    payment = await Payment.findOne({
+      referenceId: application.candidateId,
+      moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    })
+      .sort({ paymentDate: 1, createdAt: 1 })
+      .lean();
+  } catch (_) {}
+
+  if (totalFee !== undefined && Number(payment?.discountAmount || 0) > 0) {
+    totalFee = Math.max(
+      Number(payment?.amount || 0),
+      totalFee - Number(payment.discountAmount)
+    );
+  }
+
+  const createdAt = new Date();
   const enrollmentData = {
     enrollmentId,
     candidateId: application.candidateId,
@@ -129,6 +270,13 @@ export const createLaunchpadEnrollment = async (applicationId) => {
     status: "PENDING",
     startDate: null,
     completedAt: null,
+    deploymentCommitmentDays: resolveLaunchpadCommitmentDays(pricing),
+    registrationStartDate: resolveLaunchpadRegistrationStartDate({
+      paymentDate: payment?.paymentDate,
+      createdAt,
+    }),
+    timeCycleMode: LAUNCHPAD_TIME_CYCLE_MODES.SNAPSHOT,
+    ...(!payment?.paymentDate ? { createdAt } : {}),
     ...(totalFee !== undefined ? { totalFee } : {}),
   };
 
@@ -296,26 +444,52 @@ export const updateLaunchpadApplicationReviewStatus = async (
       reviewStatus
     );
 
+  let resolvedEnrollmentId = null;
   if (reviewStatus === "ACCEPTED") {
     // If enrollment already exists (created on payment), just activate it
     const existingEnrollment =
       await enrollmentRepository.findEnrollmentByApplicationId(applicationId);
 
     if (existingEnrollment) {
-      // Start the 60-day countdown from approval
+      // Set Approved Date upon approval without touching any saved registration snapshot
       await enrollmentRepository.activateLaunchpadEnrollment(existingEnrollment._id);
+      resolvedEnrollmentId = existingEnrollment.enrollmentId || null;
     } else {
       // Legacy flow: create enrollment now
-      await createLaunchpadEnrollment(applicationId);
+      const created = await createLaunchpadEnrollment(applicationId);
+      resolvedEnrollmentId = created?.enrollmentId || null;
     }
   } else if (reviewStatus === "REJECTED") {
-    await enrollmentRepository.updateLaunchpadEnrollmentStatusByApplicationId(
-      applicationId,
-      {
-        status: "REJECTED",
-        rejectionReason: rejectionReason || "",
-      }
+    const updatedEnrollment =
+      await enrollmentRepository.updateLaunchpadEnrollmentStatusByApplicationId(
+        applicationId,
+        {
+          status: "REJECTED",
+          rejectionReason: rejectionReason || "",
+        }
+      );
+    resolvedEnrollmentId = updatedEnrollment?.enrollmentId || null;
+  }
+
+  await notifyLaunchpadStudent({
+    candidateId: application.candidateId,
+    status: reviewStatus,
+    rejectionReason,
+    enrollmentId: resolvedEnrollmentId,
+    selectedProfile: application.selectedProfile || null,
+  });
+
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
     );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: application.candidateId,
+      status: reviewStatus === "ACCEPTED" ? "ONGOING" : "REJECTED",
+      enrollmentId: resolvedEnrollmentId || "",
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn launchpad review hook failed:", refErr?.message);
   }
 
   return updatedApplication;
@@ -362,7 +536,9 @@ export const getLaunchpadEnrollments = async ({
     "ONGOING",
     "COMPLETED",
     "ONBOARDED",
+    "CLOSED",
     "REJECTED",
+    "REFUND",
   ];
 
   if (status && !allowedStatuses.includes(status)) {
@@ -501,7 +677,13 @@ const validateAndParseOfflinePayment = (
 
 export const updateLaunchpadEnrollmentStatus = async (
   enrollmentId,
-  { status, rejectionReason = "" }
+  {
+    status,
+    rejectionReason = "",
+    onboardingStartDate,
+    onboardingEndDate,
+    onboardingCompanyName,
+  }
 ) => {
   const doc = await requireLaunchpadDoc(enrollmentId);
   const updateSet = { status };
@@ -517,18 +699,67 @@ export const updateLaunchpadEnrollmentStatus = async (
     }
   } else if (status === "REJECTED") {
     updateSet.rejectionReason = rejectionReason || "";
+    updateSet.rejectedAt = doc.rejectedAt || new Date();
     if (doc.applicationId) {
       await enrollmentRepository.updateApplicationReviewStatus(
         doc.applicationId,
         "REJECTED"
       );
     }
-  } else if (status === "COMPLETED" || status === "ONBOARDED") {
+  } else if (status === "CLOSED") {
+    updateSet.closedAt = doc.closedAt || new Date();
+  } else if (status === "REFUND") {
+    updateSet.refundedAt = doc.refundedAt || new Date();
+  } else if (status === "ONBOARDED") {
+    let parsedStart = doc.onboardingStartDate || null;
+    let parsedEnd = doc.onboardingEndDate || null;
+    if (onboardingStartDate) {
+      parsedStart = new Date(onboardingStartDate);
+      if (Number.isNaN(parsedStart.getTime())) {
+        throw new ApiError(400, "Invalid onboarding start date.");
+      }
+    }
+    if (onboardingEndDate) {
+      parsedEnd = new Date(onboardingEndDate);
+      if (Number.isNaN(parsedEnd.getTime())) {
+        throw new ApiError(400, "Invalid onboarding end date.");
+      }
+    }
+    if (parsedStart && parsedEnd && parsedEnd < parsedStart) {
+      throw new ApiError(
+        400,
+        "Onboarding end date cannot be before start date."
+      );
+    }
+    updateSet.completedAt = doc.completedAt || new Date();
+    updateSet.onboardedAt = doc.onboardedAt || new Date();
+    if (parsedStart) updateSet.onboardingStartDate = parsedStart;
+    if (parsedEnd) updateSet.onboardingEndDate = parsedEnd;
+    if (typeof onboardingCompanyName === "string" && onboardingCompanyName.trim()) {
+      updateSet.onboardingCompanyName = onboardingCompanyName.trim();
+    }
+  } else if (status === "COMPLETED") {
+    const profile = await getLaunchpadEnrollmentProfile(
+      doc.enrollmentId || enrollmentId.trim()
+    );
+    if (profile.remainingDue > 0) {
+      throw new ApiError(
+        400,
+        "Payment cannot be marked completed while Remaining Due is greater than 0."
+      );
+    }
     updateSet.completedAt = doc.completedAt || new Date();
   } else if (status === "PENDING") {
     updateSet.rejectionReason = "";
     updateSet.startDate = null;
     updateSet.completedAt = null;
+    updateSet.onboardedAt = null;
+    updateSet.onboardingStartDate = null;
+    updateSet.onboardingEndDate = null;
+    updateSet.onboardingCompanyName = "";
+    updateSet.rejectedAt = null;
+    updateSet.refundedAt = null;
+    updateSet.closedAt = null;
     if (doc.applicationId) {
       await enrollmentRepository.updateApplicationReviewStatus(
         doc.applicationId,
@@ -538,6 +769,29 @@ export const updateLaunchpadEnrollmentStatus = async (
   }
 
   await enrollmentRepository.updateLaunchpadEnrollmentById(doc._id, updateSet);
+
+  if (doc.status !== status || (status === "REJECTED" && rejectionReason && doc.rejectionReason !== rejectionReason)) {
+    await notifyLaunchpadStudent({
+      candidateId: doc.candidateId,
+      status,
+      rejectionReason,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+    });
+  }
+
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: doc.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn launchpad status hook failed:", refErr?.message);
+  }
 
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
@@ -551,7 +805,13 @@ const syncEnrollmentStatusAfterPaymentChange = (
   if (totalPaid >= totalFee) {
     if (doc.status === "ONGOING") {
       doc.status = "COMPLETED";
-      doc.completedAt = doc.completedAt || paymentDate || new Date();
+      const minDate = doc.startDate || doc.registrationStartDate || doc.createdAt;
+      const candidateDate = paymentDate || new Date();
+      doc.completedAt =
+        doc.completedAt ||
+        (minDate && new Date(candidateDate) < new Date(minDate)
+          ? new Date()
+          : candidateDate);
     }
   } else if (doc.status === "COMPLETED") {
     doc.status = "ONGOING";
@@ -606,6 +866,34 @@ export const recordLaunchpadOfflinePayment = async (
 
   await doc.save();
 
+  try {
+    await syncBrokerCommissionForLaunchpadCandidate({
+      candidateId: doc.candidateId,
+      totalPaid: newTotalPaid,
+      totalFee: profile.totalFee,
+      enrollmentStatus: doc.status,
+    });
+  } catch (commissionErr) {
+    logger.warn("Broker commission sync failed after recording payment", {
+      enrollmentId: doc.enrollmentId,
+      message: commissionErr.message,
+    });
+  }
+
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status: doc.status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: profile.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn offline payment hook failed:", refErr?.message);
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -649,6 +937,34 @@ export const updateLaunchpadOfflinePayment = async (
 
   await doc.save();
 
+  try {
+    await syncBrokerCommissionForLaunchpadCandidate({
+      candidateId: doc.candidateId,
+      totalPaid: newTotalPaid,
+      totalFee: profile.totalFee,
+      enrollmentStatus: doc.status,
+    });
+  } catch (commissionErr) {
+    logger.warn("Broker commission sync failed after updating payment", {
+      enrollmentId: doc.enrollmentId,
+      message: commissionErr.message,
+    });
+  }
+
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status: doc.status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: profile.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn offline payment update hook failed:", refErr?.message);
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -678,6 +994,34 @@ export const deleteLaunchpadOfflinePayment = async (
 
   await doc.save();
 
+  try {
+    await syncBrokerCommissionForLaunchpadCandidate({
+      candidateId: doc.candidateId,
+      totalPaid: newTotalPaid,
+      totalFee: profile.totalFee,
+      enrollmentStatus: doc.status,
+    });
+  } catch (commissionErr) {
+    logger.warn("Broker commission sync failed after deleting payment", {
+      enrollmentId: doc.enrollmentId,
+      message: commissionErr.message,
+    });
+  }
+
+  try {
+    const { handleLaunchpadStatusOrPaymentChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleLaunchpadStatusOrPaymentChange({
+      candidateId: doc.candidateId,
+      status: doc.status,
+      enrollmentId: doc.enrollmentId || enrollmentId.trim(),
+      totalFee: profile.totalFee,
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn offline payment delete hook failed:", refErr?.message);
+  }
+
   return getLaunchpadEnrollmentProfile(doc.enrollmentId || enrollmentId.trim());
 };
 
@@ -685,7 +1029,7 @@ export const deleteLaunchpadOfflinePayment = async (
 // internship
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const INTERNSHIP_CYCLE_DAYS = 30;
+const DEFAULT_SELECTION_TIMELINE_DAYS = 100;
 const IST_TIMEZONE = "Asia/Kolkata";
 const istDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: IST_TIMEZONE,
@@ -729,24 +1073,32 @@ export const formatTimeCycleLabel = (remainingDays) =>
   remainingDays === 1 ? "1 Day" : `${remainingDays} Days`;
 
 /**
- * Computes 30-day internship countdown from a successful payment timestamp
- * using Asia/Kolkata (IST) calendar dates without clamping overdue values.
+ * Computes remaining internship time-cycle countdown from the enrollment start
+ * timestamp and saved duration snapshot using Asia/Kolkata (IST) calendar dates.
+ * The 100-day guarantee also applies to legacy records with shorter or missing snapshots.
  */
 export const calculateInternshipTimeCycle = (
-  paymentTimestamp,
-  referenceNow = new Date()
+  enrollmentTimestamp,
+  referenceNow = new Date(),
+  durationDays = null
 ) => {
-  const paidDay = toISTDayNumber(paymentTimestamp);
-  const currentDay = toISTDayNumber(referenceNow);
-  if (paidDay === null || currentDay === null) {
+  const parsedDuration = parseValidDurationDays(durationDays);
+  if (parsedDuration === null) {
     return null;
   }
 
-  const elapsedDays = currentDay - paidDay;
-  const remainingDays = INTERNSHIP_CYCLE_DAYS - elapsedDays;
+  const startDay = toISTDayNumber(enrollmentTimestamp);
+  const currentDay = toISTDayNumber(referenceNow);
+  if (startDay === null || currentDay === null) {
+    return null;
+  }
+
+  const elapsedDays = Math.max(0, currentDay - startDay);
+  const remainingDays = Math.max(0, parsedDuration - elapsedDays);
   return {
     elapsedDays,
     remainingDays,
+    enrolledDurationDays: parsedDuration,
     timeCycle: formatTimeCycleLabel(remainingDays),
   };
 };
@@ -787,6 +1139,29 @@ const buildInternshipPaymentMap = async (candidateIds) => {
   return paymentMap;
 };
 
+const resolveTimeCycleFields = (enrollment, paymentTimestamp, referenceNow) => {
+  const recordedDurationDays = parseValidDurationDays(
+    enrollment?.enrolledDurationDays
+  );
+  const enrolledDurationDays =
+    recordedDurationDays || DEFAULT_SELECTION_TIMELINE_DAYS;
+  const startTimestamp =
+    paymentTimestamp ?? parseValidDate(enrollment?.createdAt);
+  const computedCycle = startTimestamp
+    ? calculateInternshipTimeCycle(
+        startTimestamp,
+        referenceNow,
+        enrolledDurationDays
+      )
+    : null;
+
+  return {
+    enrolledDurationDays,
+    remainingDays: computedCycle ? computedCycle.remainingDays : null,
+    timeCycle: computedCycle ? computedCycle.timeCycle : "Not recorded",
+  };
+};
+
 const formatEnrollmentFields = (
   enrollment,
   payment = null,
@@ -809,34 +1184,44 @@ const formatEnrollmentFields = (
   else if (displayStatus === "RUNNING") displayStatus = "Running Internship";
   else if (displayStatus === "PENDING") displayStatus = "Pending";
   else if (displayStatus === "SELECTED") displayStatus = "Selected";
+  else if (displayStatus === "REJECTED") displayStatus = "Rejected";
   else if (displayStatus === "REFUND") displayStatus = "Refund";
   else if (displayStatus === "COMPLETED") displayStatus = "Completed";
 
-  const paymentTimestamp = getSuccessfulPaymentTimestamp(payment);
-  const computedCycle = paymentTimestamp
-    ? calculateInternshipTimeCycle(paymentTimestamp, referenceNow)
-    : null;
+  const formatIsoDateOnly = (val) => {
+    const parsed = parseValidDate(val);
+    return parsed ? parsed.toISOString().slice(0, 10) : null;
+  };
+  const formatIsoTimestamp = (val) => {
+    const parsed = parseValidDate(val);
+    return parsed ? parsed.toISOString() : null;
+  };
 
-  let remainingDays;
-  let timeCycle;
-  if (computedCycle) {
-    remainingDays = computedCycle.remainingDays;
-    timeCycle = computedCycle.timeCycle;
-  } else {
-    const fallbackDays = Number.isFinite(Number(enrollment?.timeCycle))
-      ? Number(enrollment.timeCycle)
-      : 0;
-    remainingDays = fallbackDays;
-    timeCycle = `${fallbackDays.toString().padStart(2, "0")} Days`;
-  }
+  const paymentTimestamp = getSuccessfulPaymentTimestamp(payment);
+  const { enrolledDurationDays, remainingDays, timeCycle } =
+    resolveTimeCycleFields(enrollment, paymentTimestamp, referenceNow);
 
   const feePaid = payment?.amount != null ? `₹${payment.amount.toLocaleString("en-IN")}` : null;
+  const amountPaid = payment?.amount != null ? Number(payment.amount) : null;
+  const couponCode = payment
+    ? typeof payment.couponCode === "string" && payment.couponCode.trim()
+      ? payment.couponCode.trim()
+      : null
+    : null;
+  const discountAmount = payment
+    ? payment.discountAmount != null && Number.isFinite(Number(payment.discountAmount))
+      ? Number(payment.discountAmount)
+      : 0
+    : null;
   const internshipProfile =
     enrollment.applicationId?.internshipProgramSelection?.internshipProgram ||
     enrollment.internshipId?.title ||
     "Internship Program";
+  const enrollmentDateSource =
+    parseValidDate(enrollment?.createdAt) ?? paymentTimestamp;
 
   return {
+    enrollmentId: formatInternshipEnrollmentId(enrollment),
     name,
     email,
     phone,
@@ -846,8 +1231,20 @@ const formatEnrollmentFields = (
     rawStatus: enrollment.status || "PENDING",
     timeCycle,
     remainingDays,
+    enrolledDurationDays,
     paymentDate: paymentTimestamp ? paymentTimestamp.toISOString() : null,
+    paymentCompletedDate: paymentTimestamp
+      ? paymentTimestamp.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          timeZone: IST_TIMEZONE,
+        })
+      : null,
     feePaid,
+    amountPaid,
+    couponCode,
+    discountAmount,
     internshipProfile,
     // The profile (role) the student picked in the enrollment form; null for
     // enrollments made before students could choose one.
@@ -855,16 +1252,31 @@ const formatEnrollmentFields = (
     college: candidate?.academics?.higherEducation?.collegeName || null,
     branch: candidate?.academics?.higherEducation?.stream || null,
     degree: candidate?.academics?.higherEducation?.degree || null,
+    qualification: candidate?.academics?.higherEducation?.degree || null,
     yearOfPassing: candidate?.academics?.higherEducation?.passingYear || null,
-    enrollmentDate: enrollment.createdAt
-      ? new Date(enrollment.createdAt).toLocaleDateString("en-GB", {
+    createdAt: formatIsoTimestamp(enrollmentDateSource),
+    enrollmentDate: enrollmentDateSource
+      ? enrollmentDateSource.toLocaleDateString("en-GB", {
           day: "2-digit",
           month: "short",
           year: "numeric",
+          timeZone: IST_TIMEZONE,
         })
       : null,
     applicationId: enrollment.applicationId?._id || enrollment.applicationId || null,
     candidateId: candidate?._id || null,
+    internshipStartDate: formatIsoDateOnly(enrollment.internshipStartDate),
+    internshipEndDate: formatIsoDateOnly(enrollment.internshipEndDate),
+    refundMode: enrollment.refundMode || "",
+    refundDate: formatIsoDateOnly(enrollment.refundDate),
+    transactionId: enrollment.transactionId || "",
+    refundNotes: enrollment.refundNotes || "",
+    feedbackNotes: enrollment.feedbackNotes || candidate?.adminFeedback || "",
+    acceptedAt: formatIsoTimestamp(enrollment.acceptedAt),
+    startedAt: formatIsoTimestamp(enrollment.startedAt),
+    rejectedAt: formatIsoTimestamp(enrollment.rejectedAt),
+    refundedAt: formatIsoTimestamp(enrollment.refundedAt),
+    completedAt: formatIsoTimestamp(enrollment.completedAt),
   };
 };
 
@@ -955,51 +1367,94 @@ export const exportEnrollmentsCsvService = async ({ search, status, startDate, e
   return parser.parse(flatData);
 };
 
+const isDuplicateWriteError = (writeErr) =>
+  writeErr?.code === 11000 || writeErr?.err?.code === 11000;
+
+const isOnlyDuplicateKeyError = (err) => {
+  if (Array.isArray(err?.writeErrors) && err.writeErrors.length > 0) {
+    return err.writeErrors.every(isDuplicateWriteError);
+  }
+  return err?.code === 11000;
+};
+
 export const syncRefundRequests = async () => {
   const eligibleEnrollments = await InternshipEnrollment.find({
     timeCycle: { $gte: 30 },
-  }).populate("candidateId");
+  })
+    .select("_id candidateId")
+    .populate("candidateId", "_id userId")
+    .lean();
 
-  for (const enrollment of eligibleEnrollments) {
-    if (!enrollment.candidateId) continue;
+  if (!eligibleEnrollments.length) return;
 
-    const existingRefund = await Refund.findOne({ enrollmentId: enrollment._id });
-    if (existingRefund) continue;
+  const validEnrollments = eligibleEnrollments.filter(
+    (enrollment) => enrollment.candidateId && enrollment.candidateId.userId
+  );
+  if (!validEnrollments.length) return;
 
-    const candidateUserId = enrollment.candidateId.userId;
-    if (!candidateUserId) continue;
+  const enrollmentIds = validEnrollments.map((e) => e._id);
+  const candidateUserIds = [
+    ...new Set(validEnrollments.map((e) => String(e.candidateId.userId))),
+  ];
 
-    const payment = await Payment.findOne({
-      userId: candidateUserId,
+  const [existingRefunds, payments] = await Promise.all([
+    Refund.find({ enrollmentId: { $in: enrollmentIds } })
+      .select("enrollmentId")
+      .lean(),
+    Payment.find({
+      userId: { $in: candidateUserIds },
       moduleType: "InternshipProgram",
       paymentStatus: "SUCCESS",
-    });
+    })
+      .select("userId amount razorpayOrderId")
+      .lean(),
+  ]);
 
-    if (!payment || !payment.razorpayOrderId) {
-      continue;
+  const existingEnrollmentIds = new Set(
+    existingRefunds.map((refund) => String(refund.enrollmentId))
+  );
+
+  const paymentByUserId = new Map();
+  for (const payment of payments) {
+    const uid = String(payment.userId);
+    if (!paymentByUserId.has(uid) && payment.razorpayOrderId) {
+      paymentByUserId.set(uid, payment);
     }
+  }
 
-    const amount = payment.amount;
-    const orderId = payment.razorpayOrderId;
-    const count = await Refund.countDocuments();
-    const requestId = `REF${String(count + 10001)}_${Date.now().toString().slice(-4)}`;
+  const now = new Date();
+  const docsToInsert = [];
 
-    try {
-      await Refund.create({
-        requestId,
-        candidateId: enrollment.candidateId._id,
-        enrollmentId: enrollment._id,
-        orderId,
-        programName: "Premium Internship Program",
-        amount,
-        reason: "30 days cycle completed",
-        status: "PENDING",
-        requestedOn: new Date(),
-      });
-    } catch (err) {
-      if (err.code !== 11000) {
-        console.error("Error creating refund request during sync:", err);
-      }
+  for (const enrollment of validEnrollments) {
+    const enrollmentIdStr = String(enrollment._id);
+    if (existingEnrollmentIds.has(enrollmentIdStr)) continue;
+
+    const payment = paymentByUserId.get(String(enrollment.candidateId.userId));
+    if (!payment) continue;
+
+    existingEnrollmentIds.add(enrollmentIdStr);
+    docsToInsert.push({
+      // Deterministic per-enrollment idempotency key prevents cross-call requestId collisions.
+      requestId: `REF-${enrollmentIdStr.toUpperCase()}`,
+      candidateId: enrollment.candidateId._id,
+      enrollmentId: enrollment._id,
+      orderId: payment.razorpayOrderId,
+      programName: "Premium Internship Program",
+      amount: payment.amount,
+      reason: "30 days cycle completed",
+      status: "PENDING",
+      requestedOn: now,
+    });
+  }
+
+  if (!docsToInsert.length) return;
+
+  try {
+    await Refund.insertMany(docsToInsert, { ordered: false });
+  } catch (err) {
+    if (!isOnlyDuplicateKeyError(err)) {
+      console.error("Error creating refund request during sync:", err);
+      throw err;
     }
   }
 };
@@ -1016,8 +1471,8 @@ export const getRefundsService = async ({
     query.status = status.toUpperCase();
   }
 
-  if (search) {
-    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     const candidates = await Candidate.find({
       $or: [
         { firstName: { $regex: escapedSearch, $options: "i" } },
@@ -1222,7 +1677,11 @@ export const getInternshipEnrollmentProfileService = async (enrollmentId) => {
   };
 };
 
-export const updateEnrollmentStatusService = async (enrollmentId, status) => {
+export const updateEnrollmentStatusService = async (
+  enrollmentId,
+  status,
+  extraData = {}
+) => {
   if (!enrollmentId || !mongoose.Types.ObjectId.isValid(enrollmentId)) {
     throw new ApiError(400, "Invalid internship enrollment ID format.");
   }
@@ -1230,6 +1689,7 @@ export const updateEnrollmentStatusService = async (enrollmentId, status) => {
   const allowedStatuses = [
     "PENDING",
     "SELECTED",
+    "REJECTED",
     "REFUND",
     "ONGOING",
     "RUNNING",
@@ -1246,13 +1706,100 @@ export const updateEnrollmentStatusService = async (enrollmentId, status) => {
     );
   }
 
+  const updateFields = {};
+  const now = new Date();
+
+  if (extraData && typeof extraData === "object") {
+    if (extraData.internshipStartDate !== undefined) {
+      const parsed = parseValidDate(extraData.internshipStartDate);
+      if (extraData.internshipStartDate && !parsed) {
+        throw new ApiError(400, "Invalid internship start date.");
+      }
+      updateFields.internshipStartDate = parsed || null;
+    }
+    if (extraData.internshipEndDate !== undefined) {
+      const parsed = parseValidDate(extraData.internshipEndDate);
+      if (extraData.internshipEndDate && !parsed) {
+        throw new ApiError(400, "Invalid internship end date.");
+      }
+      updateFields.internshipEndDate = parsed || null;
+    }
+    if (extraData.refundDate !== undefined) {
+      const parsed = parseValidDate(extraData.refundDate);
+      if (extraData.refundDate && !parsed) {
+        throw new ApiError(400, "Invalid refund date.");
+      }
+      updateFields.refundDate = parsed || null;
+    }
+    if (typeof extraData.refundMode === "string") {
+      updateFields.refundMode = extraData.refundMode.trim();
+    }
+    if (typeof extraData.transactionId === "string") {
+      updateFields.transactionId = extraData.transactionId.trim();
+    }
+    if (typeof extraData.refundNotes === "string") {
+      updateFields.refundNotes = extraData.refundNotes.trim();
+    }
+    if (typeof extraData.feedbackNotes === "string") {
+      updateFields.feedbackNotes = extraData.feedbackNotes.trim();
+    }
+  }
+
+  if (normalizedStatus === "ONGOING" || normalizedStatus === "RUNNING") {
+    if (!updateFields.internshipStartDate || !updateFields.internshipEndDate) {
+      throw new ApiError(
+        400,
+        "Internship start date and end date are required for ongoing status."
+      );
+    }
+    if (updateFields.internshipEndDate < updateFields.internshipStartDate) {
+      throw new ApiError(
+        400,
+        "Internship end date cannot be before start date."
+      );
+    }
+  }
+
+  if (normalizedStatus === "SELECTED") updateFields.acceptedAt = now;
+  else if (normalizedStatus === "ONGOING" || normalizedStatus === "RUNNING") {
+    updateFields.startedAt = now;
+  } else if (normalizedStatus === "REJECTED") updateFields.rejectedAt = now;
+  else if (normalizedStatus === "REFUND") updateFields.refundedAt = now;
+  else if (normalizedStatus === "COMPLETED") updateFields.completedAt = now;
+
   const updatedEnrollment = await updateEnrollmentStatus(
     enrollmentId,
-    normalizedStatus
+    normalizedStatus,
+    updateFields
   );
 
   if (!updatedEnrollment) {
     throw new ApiError(404, "Internship enrollment not found.");
+  }
+
+  if (
+    typeof updateFields.feedbackNotes === "string" &&
+    updatedEnrollment.candidateId
+  ) {
+    await Candidate.findByIdAndUpdate(updatedEnrollment.candidateId, {
+      $set: {
+        adminFeedback: updateFields.feedbackNotes,
+        adminFeedbackUpdatedAt: now,
+      },
+    });
+  }
+
+  try {
+    const { handleInternshipStatusChange } = await import(
+      "../../refer-earn/referEarn.service.js"
+    );
+    await handleInternshipStatusChange({
+      candidateId: updatedEnrollment.candidateId,
+      status: normalizedStatus,
+      enrollmentId: String(updatedEnrollment._id),
+    });
+  } catch (refErr) {
+    console.warn("Refer & Earn internship status hook failed:", refErr?.message);
   }
 
   return updatedEnrollment;

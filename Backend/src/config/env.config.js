@@ -12,8 +12,11 @@ const toArray = (value, fallback = []) => {
     .filter(Boolean);
 };
 
+const nodeEnv = process.env.NODE_ENV || "production";
+const isProduction = nodeEnv === "production";
+
 const env = {
-  NODE_ENV: process.env.NODE_ENV || "development",
+  NODE_ENV: nodeEnv,
   APP_NAME: process.env.APP_NAME || "HireShala API",
   PORT: process.env.PORT || 5000,
   API_BASE_URL: process.env.API_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 5000}`,
@@ -23,8 +26,12 @@ const env = {
   SKIP_DB_CONNECTION: process.env.SKIP_DB_CONNECTION === "true",
 
   JWT_SECRET: process.env.JWT_SECRET,
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   JWT_ACCESS_EXPIRY: process.env.JWT_ACCESS_EXPIRY || "15m",
   JWT_REFRESH_EXPIRY: process.env.JWT_REFRESH_EXPIRY || "7d",
+  AUDIT_CHECKPOINT_HMAC_SECRET: process.env.AUDIT_CHECKPOINT_HMAC_SECRET,
+  SECURITY_CHECKPOINT_SINK_URL: process.env.SECURITY_CHECKPOINT_SINK_URL,
+  SECURITY_DEVICE_FINGERPRINT_SECRET: process.env.SECURITY_DEVICE_FINGERPRINT_SECRET,
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
 
@@ -51,7 +58,9 @@ const env = {
   HTML_EMAIL_TEMPLATES_ENABLED: process.env.HTML_EMAIL_TEMPLATES_ENABLED !== "false",
   ADMIN_EMAIL: process.env.ADMIN_EMAIL,
 
-  SWAGGER_ENABLED: process.env.SWAGGER_ENABLED !== "false",
+  SWAGGER_ENABLED: isProduction
+    ? process.env.SWAGGER_ENABLED === "true"
+    : process.env.SWAGGER_ENABLED !== "false",
   SWAGGER_PATH: process.env.SWAGGER_PATH || "/api-docs",
 
   WHATSAPP_ENABLED: process.env.WHATSAPP_ENABLED === "true",
@@ -84,8 +93,47 @@ if (!env.MONGODB_URI && !env.SKIP_DB_CONNECTION) {
   logger.warn("MONGODB_URI is not defined. Set SKIP_DB_CONNECTION=true only for integration-only local work.");
 }
 
-if (!env.JWT_SECRET) {
+const trimmedJwtSecret = typeof env.JWT_SECRET === "string" ? env.JWT_SECRET.trim() : "";
+const isStrictProdStartup =
+  env.NODE_ENV === "production" &&
+  !env.SKIP_DB_CONNECTION &&
+  process.env.NODE_ENV !== "test";
+
+if (!trimmedJwtSecret) {
+  if (isStrictProdStartup) {
+    logger.error("Fatal: JWT_SECRET is required in production.");
+    throw new Error("JWT_SECRET must be defined and non-empty in production.");
+  }
   logger.warn("JWT_SECRET is not defined. Auth-protected flows will not work until it is set.");
+}
+
+const trimmedGoogleClientId =
+  typeof env.GOOGLE_CLIENT_ID === "string" ? env.GOOGLE_CLIENT_ID.trim() : "";
+if (!trimmedGoogleClientId) {
+  if (isStrictProdStartup) {
+    logger.error("Fatal: GOOGLE_CLIENT_ID is required in production.");
+    throw new Error("GOOGLE_CLIENT_ID must be defined and non-empty in production.");
+  }
+  if (!env.SKIP_DB_CONNECTION) {
+    logger.warn("GOOGLE_CLIENT_ID is not defined. Google OAuth will reject login requests until it is set.");
+  }
+}
+
+const trimmedDeviceSecret =
+  typeof env.SECURITY_DEVICE_FINGERPRINT_SECRET === "string"
+    ? env.SECURITY_DEVICE_FINGERPRINT_SECRET.trim()
+    : "";
+const trimmedCheckpointSecret =
+  typeof env.AUDIT_CHECKPOINT_HMAC_SECRET === "string"
+    ? env.AUDIT_CHECKPOINT_HMAC_SECRET.trim()
+    : "";
+
+if (trimmedDeviceSecret && trimmedJwtSecret && trimmedDeviceSecret === trimmedJwtSecret) {
+  logger.warn("SECURITY_DEVICE_FINGERPRINT_SECRET must be distinct from JWT_SECRET; ignoring reused secret.");
+} else if (isStrictProdStartup && !trimmedDeviceSecret && !trimmedCheckpointSecret) {
+  logger.warn(
+    "SECURITY_DEVICE_FINGERPRINT_SECRET is not configured in production; device profile fingerprinting will stay disabled rather than using an ephemeral key.",
+  );
 }
 
 export default env;

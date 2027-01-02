@@ -1,4 +1,5 @@
 
+import mongoose from "mongoose";
 import env from "../../../config/env.config.js";
 import paymentService from "../../payment/services/payment.service.js";
 import paymentRepository from "../../payment/repositories/payment.repository.js";
@@ -9,12 +10,21 @@ import {
 import PricingModel, {
   PRICING_KEYS,
 } from "../../admin/content-management/models/pricing-model.model.js";
+import { resolveEffectiveProgramPricing } from "../../admin/content-management/helpers/program-pricing.util.js";
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
-import InternshipEnrollment from "../../admin/enrollment-management/models/internship-enrollment.model.js";
+import InternshipEnrollment, {
+  parseValidDurationDays,
+} from "../../admin/enrollment-management/models/internship-enrollment.model.js";
+import formatInternshipEnrollmentId from "../../admin/enrollment-management/utils/internshipEnrollmentId.util.js";
 import logger from "../../../config/logger.config.js";
-import Payment from "../../payment/models/payment.model.js";
 import enrollmentEmailService from "../../../services/enrollment-email.service.js";
+import Payment from "../../payment/models/payment.model.js";
+import {
+  redeemCouponForVerifiedPayment,
+  validateCouponForProgram,
+} from "../../admin/coupon-management/coupon.service.js";
+import { COUPON_PROGRAMS } from "../../admin/coupon-management/coupon.model.js";
 
 const buildInternshipEnrollmentId = (userId, date = new Date()) => {
   const parsedDate =
@@ -28,6 +38,7 @@ const buildInternshipEnrollmentId = (userId, date = new Date()) => {
 };
 
 const DAY_MS = 86_400_000;
+const DEFAULT_SELECTION_TIMELINE_DAYS = 100;
 
 const STATUS_LABELS = Object.freeze({
   PENDING: "Waiting List",
@@ -37,16 +48,6 @@ const STATUS_LABELS = Object.freeze({
   RUNNING: "Running",
   COMPLETED: "Completed",
 });
-
-const formatEnrollmentId = (enrollment, enrollmentDate) => {
-  const year = new Date(
-    enrollmentDate || enrollment?.createdAt || Date.now()
-  ).getUTCFullYear();
-  const suffix = String(enrollment?._id || "")
-    .slice(-6)
-    .toUpperCase();
-  return `HS-INT-${year}-${suffix || "000000"}`;
-};
 
 const ensureCandidateEnrollmentOrThrow = async (userId, orderId) => {
   const candidate = await findCandidateByUserId(userId);
@@ -74,18 +75,105 @@ const ensureCandidateEnrollmentOrThrow = async (userId, orderId) => {
   }
 };
 
-/**
- * Clean what the enrollment form sent about the candidate's choice.
- * Anything that is not plain text becomes null, and it never blocks a payment.
- */
-export const cleanInternshipSelection = (input = {}) => {
-  const text = (value, max) =>
-    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+const requiredText = (value, field, maxLength) => {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new ApiError(400, `${field} is required.`, "ENROLLMENT_DETAILS_REQUIRED");
+  }
+
+  const cleanValue = value.trim();
+  if (cleanValue.length > maxLength) {
+    throw new ApiError(400, `${field} is too long.`, "INVALID_ENROLLMENT_DETAILS");
+  }
+
+  return cleanValue;
+};
+
+export const cleanInternshipSelection = (input = {}, activeProfiles = []) => {
+  if (input?.agreed !== true) {
+    throw new ApiError(
+      400,
+      "Accept the Internship Program terms before payment.",
+      "TERMS_NOT_ACCEPTED"
+    );
+  }
+
+  const payerName = requiredText(input?.fullName, "Full name", 120);
+  const payerEmail = requiredText(input?.email, "Email address", 254).toLowerCase();
+  if (!/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]+$/.test(payerEmail)) {
+    throw new ApiError(400, "Enter a valid email address.", "INVALID_ENROLLMENT_DETAILS");
+  }
+
+  const phoneDigits = String(input?.mobile || "").replace(/\D/g, "");
+  const payerMobile =
+    phoneDigits.length === 12 && phoneDigits.startsWith("91")
+      ? phoneDigits.slice(2)
+      : phoneDigits;
+  if (!/^[6-9]\d{9}$/.test(payerMobile)) {
+    throw new ApiError(
+      400,
+      "Enter a valid 10-digit Indian mobile number.",
+      "INVALID_ENROLLMENT_DETAILS"
+    );
+  }
+
+  const candidateType = requiredText(input?.candidateType, "Candidate type", 50);
+  const candidateTypes = {
+    student: "Student",
+    fresher: "Fresher",
+    "college student": "College Student",
+    "recent graduate": "Recent Graduate",
+    "working professional": "Working Professional",
+  };
+  const selectedCandidateType = candidateTypes[candidateType.toLowerCase()];
+  if (!selectedCandidateType) {
+    throw new ApiError(400, "Select a valid candidate type.", "INVALID_ENROLLMENT_DETAILS");
+  }
+
+  const selectedProfile =
+    activeProfiles.length > 0
+      ? requiredText(input?.profile, "Internship profile", 150)
+      : null;
+  if (selectedProfile && !activeProfiles.includes(selectedProfile)) {
+    throw new ApiError(
+      400,
+      "Select an active internship profile.",
+      "INVALID_ENROLLMENT_DETAILS"
+    );
+  }
 
   return {
-    selectedProfile: text(input?.profile, 150),
-    selectedCandidateType: text(input?.candidateType, 50),
+    payerName,
+    payerEmail,
+    payerMobile,
+    selectedProfile,
+    selectedCandidateType,
   };
+};
+
+const resolveSnapshotDurationDays = async (options = {}) => {
+  if (Object.prototype.hasOwnProperty.call(options, "enrolledDurationDays")) {
+    return parseValidDurationDays(options.enrolledDurationDays);
+  }
+  if (options.capturePricingSnapshot === false) {
+    return null;
+  }
+
+  const canQueryPricing =
+    mongoose.connection.readyState === 1 ||
+    PricingModel.findOne !== mongoose.Model.findOne;
+  if (!canQueryPricing) {
+    return null;
+  }
+
+  try {
+    const pricing = await PricingModel.findOne({
+      key: PRICING_KEYS.INTERNSHIP_PROGRAM,
+    }).lean();
+    const configuredDays = parseValidDurationDays(pricing?.selectionTimeline);
+    return configuredDays || DEFAULT_SELECTION_TIMELINE_DAYS;
+  } catch {
+    return DEFAULT_SELECTION_TIMELINE_DAYS;
+  }
 };
 
 /**
@@ -94,11 +182,17 @@ export const cleanInternshipSelection = (input = {}) => {
  *
  * @param {import("mongoose").Types.ObjectId|string} candidateId - Candidate ObjectId
  * @param {import("mongoose").Types.ObjectId|string|null} [applicationId=null] - PremiumApplication ObjectId
+ * @param {{ enrolledDurationDays?: number|null, capturePricingSnapshot?: boolean }} [options] - Optional snapshot controls
  * @returns {Promise<{ enrollment: import("mongoose").Document, linkStatus: "CREATED"|"LINKED"|"IDEMPOTENT"|"CONFLICT" }>}
  */
-export const ensureEnrollmentAtomic = async (candidateId, applicationId = null) => {
+export const ensureEnrollmentAtomic = async (
+  candidateId,
+  applicationId = null,
+  options = {}
+) => {
   let enrollment;
   let wasNewlyCreated = false;
+  const enrolledDurationDays = await resolveSnapshotDurationDays(options);
 
   try {
     const rawResult = await InternshipEnrollment.findOneAndUpdate(
@@ -108,6 +202,7 @@ export const ensureEnrollmentAtomic = async (candidateId, applicationId = null) 
           candidateId,
           status: "PENDING",
           timeCycle: 0,
+          enrolledDurationDays,
           internshipId: null,
           companyId: null,
           applicationId: applicationId || null,
@@ -241,10 +336,13 @@ const getInternshipProgramFee = async () => {
     );
   }
 
+  const resolved = resolveEffectiveProgramPricing(pricing);
+  const effectiveAmount = resolved?.effectivePrice;
+
   if (
     !pricing ||
-    !Number.isFinite(Number(pricing.price)) ||
-    Number(pricing.price) <= 0
+    !Number.isFinite(Number(effectiveAmount)) ||
+    Number(effectiveAmount) <= 0
   ) {
     throw new ApiError(
       503,
@@ -254,8 +352,16 @@ const getInternshipProgramFee = async () => {
   }
 
   return {
-    amount: Number(pricing.price),
+    amount: Number(effectiveAmount),
+    actualAmount: resolved.actualPrice,
+    hasActiveDiscount: resolved.hasActiveDiscount,
     currency: pricing.currency || "INR",
+    activeProfiles: Array.isArray(pricing.profiles)
+      ? pricing.profiles
+          .filter((profile) => profile?.isActive !== false)
+          .map((profile) => String(profile?.profileName || "").trim())
+          .filter(Boolean)
+      : [],
   };
 };
 
@@ -307,23 +413,34 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
     pricing = null;
   }
 
+  const recordedCommitmentDays = parseValidDurationDays(
+    enrollment?.enrolledDurationDays
+  );
+  const configuredTimelineDays = parseValidDurationDays(
+    pricing?.selectionTimeline
+  );
   const commitmentDays =
-    Number.isInteger(Number(pricing?.selectionTimeline)) &&
-    Number(pricing.selectionTimeline) > 0
-      ? Number(pricing.selectionTimeline)
-      : 30;
+    recordedCommitmentDays ||
+    configuredTimelineDays ||
+    DEFAULT_SELECTION_TIMELINE_DAYS;
 
   const rawDate =
     payment.paymentDate || enrollment.createdAt || payment.createdAt || now;
   const enrollmentDate = new Date(rawDate);
-  const selectionDeadline = new Date(
-    enrollmentDate.getTime() + commitmentDays * DAY_MS
-  );
+  const selectionDeadline =
+    commitmentDays !== null
+      ? new Date(enrollmentDate.getTime() + commitmentDays * DAY_MS)
+      : null;
 
   const nowMs = new Date(now).getTime();
-  const elapsedDays = Math.floor((nowMs - enrollmentDate.getTime()) / DAY_MS);
-  const daysPassed = Math.min(commitmentDays, Math.max(0, elapsedDays));
-  const remainingDays = Math.max(0, commitmentDays - daysPassed);
+  const elapsedDays = Math.max(
+    0,
+    Math.floor((nowMs - enrollmentDate.getTime()) / DAY_MS)
+  );
+  const daysPassed =
+    commitmentDays !== null ? Math.min(commitmentDays, elapsedDays) : null;
+  const remainingDays =
+    commitmentDays !== null ? Math.max(0, commitmentDays - daysPassed) : null;
   const status = enrollment.status || "PENDING";
   const isExpired =
     remainingDays === 0 &&
@@ -331,20 +448,29 @@ const getInternshipProgramStatus = async (userId, now = new Date()) => {
 
   return {
     enrolled: true,
-    enrollmentId: formatEnrollmentId(enrollment, enrollmentDate),
+    enrollmentId: formatInternshipEnrollmentId(enrollment),
     programName: pricing?.name || "Premium Internship Program",
     selectedRole: payment.selectedProfile || null,
     selectedCandidateType: payment.selectedCandidateType || null,
     status,
     statusLabel: STATUS_LABELS[status] || status,
     enrollmentDate: enrollmentDate.toISOString(),
-    selectionDeadline: selectionDeadline.toISOString(),
+    selectionDeadline: selectionDeadline
+      ? selectionDeadline.toISOString()
+      : null,
     commitmentDays,
     daysPassed,
     remainingDays,
     isExpired,
     amount: Number(payment.amount),
     currency: payment.currency || "INR",
+    currentProgramFee: (() => {
+      const resolvedFee = resolveEffectiveProgramPricing(pricing, now)?.effectivePrice;
+      return Number.isFinite(Number(resolvedFee)) && Number(resolvedFee) > 0
+        ? Number(resolvedFee)
+        : null;
+    })(),
+    currentProgramCurrency: pricing?.currency || "INR",
     paymentStatus: payment.paymentStatus,
     razorpayPaymentId: payment.razorpayPaymentId || null,
   };
@@ -386,7 +512,7 @@ const getPaymentQuote = async (userId) => {
 /**
  * Create Razorpay order for Internship Program enrollment.
  */
-const createOrder = async (userId, selection = {}) => {
+const createOrder = async (userId, enrollmentDetails = {}) => {
   const candidate = await findCandidateByUserId(userId);
 
   if (!candidate) {
@@ -414,18 +540,62 @@ const createOrder = async (userId, selection = {}) => {
     );
   }
 
-  const { amount, currency } =
+  const { amount: baseAmount, currency, activeProfiles } =
     await getInternshipProgramFee();
+  const paymentDetails = cleanInternshipSelection(
+    enrollmentDetails,
+    activeProfiles
+  );
+
+  let finalAmount = baseAmount;
+  let couponDetails = null;
+  const rawCouponCode =
+    typeof enrollmentDetails?.couponCode === "string"
+      ? enrollmentDetails.couponCode.trim()
+      : "";
+  if (rawCouponCode) {
+    couponDetails = await validateCouponForProgram({
+      code: rawCouponCode,
+      program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+      baseAmount,
+    });
+    finalAmount = couponDetails.finalAmount;
+  }
+
+  let referralDetails = null;
+  const rawReferralCode =
+    typeof enrollmentDetails?.referralCode === "string"
+      ? enrollmentDetails.referralCode.trim().toUpperCase()
+      : "";
+  if (rawReferralCode) {
+    const { validateReferralCodeForCheckout } = await import(
+      "../../admin/refer-earn/referEarn.service.js"
+    );
+    referralDetails = await validateReferralCodeForCheckout({
+      code: rawReferralCode,
+      currentUserId: userId,
+      program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+    });
+  }
 
   let order;
 
   try {
     order = await paymentService.createPaymentOrder({
       userId,
-      amount,
+      amount: finalAmount,
       currency,
       moduleType: PAYMENT_MODULES.INTERNSHIP_PROGRAM,
       referenceId: candidate._id,
+      ...paymentDetails,
+      ...(couponDetails
+        ? {
+            couponCode: couponDetails.code,
+            discountAmount: couponDetails.discountAmount,
+            originalAmount: baseAmount,
+          }
+        : {}),
+      ...(referralDetails ? { referralCode: referralDetails.code } : {}),
     });
   } catch (error) {
     const message =
@@ -444,28 +614,18 @@ const createOrder = async (userId, selection = {}) => {
     );
   }
 
-  /*
-   * Remember the profile and candidate type the candidate chose, so the admin
-   * enrollments table can show them. This never changes the price or the order,
-   * and a failure here must not stop the payment.
-   */
-  const { selectedProfile, selectedCandidateType } = cleanInternshipSelection(selection);
-  if (selectedProfile || selectedCandidateType) {
-    try {
-      await Payment.updateOne(
-        { razorpayOrderId: order.id, userId },
-        { $set: { selectedProfile, selectedCandidateType } }
-      );
-    } catch (error) {
-      logger.warn(`Could not save the Internship Program profile choice: ${error?.message}`);
-    }
-  }
-
   return {
     id: order.id,
     amount: order.amount,
     currency: order.currency,
-    amountInRupees: amount,
+    amountInRupees: finalAmount,
+    ...(couponDetails
+      ? {
+          couponCode: couponDetails.code,
+          discountAmount: couponDetails.discountAmount,
+          originalAmount: baseAmount,
+        }
+      : {}),
 
     /*
      * Razorpay public key.
@@ -558,6 +718,25 @@ const verifyPayment = async (
             stack: enrollErr?.stack || enrollErr?.message,
           });
         }
+        if (existing?.referralCode) {
+          try {
+            const { recordReferralForVerifiedPayment } = await import(
+              "../../admin/refer-earn/referEarn.service.js"
+            );
+            await recordReferralForVerifiedPayment({
+              payment: existing,
+              candidate: candidateForExisting,
+              program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+              fullProgramAmount: Number(existing.amount || 0),
+              isFullPaymentComplete: true,
+            });
+          } catch (refErr) {
+            logger.warn("Failed to record internship referral on retry:", {
+              orderId: payload.razorpay_order_id,
+              message: refErr?.message,
+            });
+          }
+        }
       }
 
       return {
@@ -598,6 +777,18 @@ const verifyPayment = async (
     );
   }
 
+  // Record coupon redemption once the payment is verified
+  if (payment?.couponCode) {
+    try {
+      await redeemCouponForVerifiedPayment(payment, Payment);
+    } catch (couponErr) {
+      logger.warn("Failed to record internship coupon redemption:", {
+        orderId: payload.razorpay_order_id,
+        message: couponErr?.message,
+      });
+    }
+  }
+
   // After payment is confirmed SUCCESS, ensure an enrollment exists
   const candidate = await findCandidateByUserId(userId);
   if (candidate) {
@@ -621,6 +812,26 @@ const verifyPayment = async (
       });
       // Do not reverse or invalidate a successful payment because enrollment creation failed
     }
+
+    if (payment?.referralCode) {
+      try {
+        const { recordReferralForVerifiedPayment } = await import(
+          "../../admin/refer-earn/referEarn.service.js"
+        );
+        await recordReferralForVerifiedPayment({
+          payment,
+          candidate,
+          program: COUPON_PROGRAMS.INTERNSHIP_PROGRAM,
+          fullProgramAmount: Number(payment.amount || 0),
+          isFullPaymentComplete: true,
+        });
+      } catch (refErr) {
+        logger.warn("Failed to record internship referral:", {
+          orderId: payload.razorpay_order_id,
+          message: refErr?.message,
+        });
+      }
+    }
   }
 
   return {
@@ -633,6 +844,7 @@ const verifyPayment = async (
 };
 
 export default {
+  getInternshipProgramFee,
   getInternshipProgramStatus,
   getPaymentQuote,
   createOrder,

@@ -29,7 +29,7 @@ const assertValidPaymentId = (id) => {
  * GET /api/v1/admin/payments/stats
  */
 export const getStats = asyncHandler(async (req, res) => {
-  const { service, moduleType } = req.query;
+  const { service, moduleType } = req.validatedQuery || req.query;
   const stats = await getStatsService({
     service: service?.trim(),
     moduleType: moduleType?.trim(),
@@ -53,7 +53,7 @@ export const getPaymentSummaryController = asyncHandler(async (req, res) => {
  * GET /api/v1/admin/payments/trends
  */
 export const getPaymentTrendsController = asyncHandler(async (req, res) => {
-  const { period = "week", service, moduleType } = req.query;
+  const { period = "week", service, moduleType } = req.validatedQuery || req.query;
   const trends = await getPaymentTrendsService({
     period: period?.trim(),
     service: service?.trim(),
@@ -73,7 +73,7 @@ export const getPaymentAnalyticsController = asyncHandler(async (req, res) => {
     revenuePeriod = "year",
     service,
     moduleType,
-  } = req.query;
+  } = req.validatedQuery || req.query;
 
   const analytics = await getPaymentAnalyticsService({
     trendPeriod: trendPeriod?.trim(),
@@ -100,7 +100,7 @@ export const getPaymentsController = asyncHandler(async (req, res) => {
     endDate,
     page = 1,
     limit = 10,
-  } = req.query;
+  } = req.validatedQuery || req.query;
 
   page = Number(page);
   limit = Number(limit);
@@ -155,7 +155,8 @@ export const getPaymentByIdController = asyncHandler(async (req, res) => {
  * GET /api/v1/admin/payments/export
  */
 export const exportPaymentsController = asyncHandler(async (req, res) => {
-  const { search, status, service, moduleType, startDate, endDate } = req.query;
+  const { search, status, service, moduleType, startDate, endDate } =
+    req.validatedQuery || req.query;
 
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader(

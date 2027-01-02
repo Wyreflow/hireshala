@@ -11,7 +11,7 @@ export const createManager = asyncHandler(async (req, res) => {
 });
 
 export const getAllManagers = asyncHandler(async (req, res) => {
-  const { search, status } = req.query;
+  const { search, status } = req.validatedQuery || req.query;
   const managers = await managerService.getAllManagers({ search, status });
   return res.status(200).json(
     new ApiResponse(200, managers, "Managers fetched successfully")
@@ -77,7 +77,7 @@ export const unassignHr = asyncHandler(async (req, res) => {
 
 export const getManagerPortalDashboard = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { period, managerId, from, to } = req.query;
+  const { period, managerId, from, to } = req.validatedQuery || req.query;
   const isManagerUser = req.user?.role === ROLES.MANAGER;
   const targetId = isManagerUser
     ? req.user.id
@@ -104,7 +104,7 @@ export const setHrTarget = asyncHandler(async (req, res) => {
 });
 
 export const getTargetHistory = asyncHandler(async (req, res) => {
-  const { managerId, limit } = req.query;
+  const { managerId, limit } = req.validatedQuery || req.query;
   const isManagerUser = req.user?.role === ROLES.MANAGER;
   const scopedManagerId = isManagerUser ? req.user.id : managerId;
   const history = await managerService.getTargetHistory({

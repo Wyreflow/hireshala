@@ -179,6 +179,8 @@ export const adminInternshipStatusUpdateSchema = z
     reason: optionalReasonSchema,
     rejectionReason: optionalReasonSchema,
     comment: optionalReasonSchema,
+    applicationDeadline: z.coerce.date().optional(),
+    deadline: z.coerce.date().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.status === INTERNSHIP_STATUS.REJECTED) {

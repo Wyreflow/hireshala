@@ -60,7 +60,7 @@ const parseRequestPart = (schema, key) => (req, res, next) =>
   if (!result.success) 
     {
     const errors = result.error.issues.map((issue) => issue.message);
-    return next(new ApiError(400, "Validation failed", errors));
+    return next(new ApiError(400, "Validation failed", "VALIDATION_ERROR", errors));
   }
 
   if (key === "query") req.validatedQuery = result.data;

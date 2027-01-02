@@ -8,6 +8,7 @@ import Job, { JOB_STATUS } from "../../job/models/job.model.js";
 import Internship, {
   INTERNSHIP_STATUS,
 } from "../../internship/models/internship.model.js";
+import { escapeRegExp, escapeSearchTerm } from "../../../utils/regex.util.js";
 
 /* ========================================================================== */
 /*                         RECRUITER COMPANY APIs                             */
@@ -170,6 +171,7 @@ export const findCompanyByRecruiterId = async (recruiterIdOrUserId) => {
             headquartersLocation: "India",
             fullAddress: "India",
             verificationStatus: "VERIFIED",
+            showInDirectory: false,
             createdBy: rec._id,
             createdByModel: "Recruiter",
             recruiterId: rec._id,
@@ -194,7 +196,7 @@ export const findCompanyByRecruiterId = async (recruiterIdOrUserId) => {
  * over a pending one; rejected companies are never matched. Read-only.
  */
 const escapeNameForRegex = (value) =>
-  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  escapeRegExp(String(value || "").slice(0, 200));
 
 const findCompanyByRecruiterCompanyName = async (recruiterIdOrUserId) => {
   try {
@@ -462,9 +464,10 @@ export const getAdminCompanies = async ({
   /* Search Filter                                                            */
   /* ------------------------------------------------------------------------ */
 
-  if (search) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     matchStage.organizationName = {
-      $regex: search,
+      $regex: escapedSearch,
       $options: "i",
     };
   }
@@ -744,9 +747,10 @@ export const getAdminCompaniesCount = async ({
   /* Search Filter                                                            */
   /* ------------------------------------------------------------------------ */
 
-  if (search) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     matchStage.organizationName = {
-      $regex: search,
+      $regex: escapedSearch,
       $options: "i",
     };
   }
@@ -1122,9 +1126,10 @@ export const getCompaniesForExport = async ({
   /* Search Filter                                                            */
   /* ------------------------------------------------------------------------ */
 
-  if (search) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     matchStage.organizationName = {
-      $regex: search,
+      $regex: escapedSearch,
       $options: "i",
     };
   }
@@ -1216,29 +1221,35 @@ export const getDirectoryCompanies = async ({
     showInDirectory: { $ne: false },
   };
 
-  if (search && search.trim()) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     matchStage.organizationName = {
-      $regex: search.trim(),
+      $regex: escapedSearch,
       $options: "i",
     };
   }
 
-  if (companyType && companyType.trim() && companyType.toLowerCase() !== "all") {
+  const escapedCompanyType = escapeSearchTerm(companyType);
+  if (escapedCompanyType && companyType.trim().toLowerCase() !== "all") {
     matchStage.companyType = {
-      $regex: `^${companyType.trim()}$`,
+      $regex: `^${escapedCompanyType}$`,
       $options: "i",
     };
   }
 
-  if (industry && industry.trim() && industry.toLowerCase() !== "all") {
+  const escapedIndustry = escapeSearchTerm(industry);
+  if (escapedIndustry && industry.trim().toLowerCase() !== "all") {
     matchStage.industry = {
-      $regex: `^${industry.trim()}$`,
+      $regex: `^${escapedIndustry}$`,
       $options: "i",
     };
   }
 
   const pipeline = [
     { $match: matchStage },
+    { $sort: { organizationName: 1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
 
     // Calculate totalRecruiters
     {
@@ -1356,11 +1367,7 @@ export const getDirectoryCompanies = async ({
       },
     },
 
-    { $sort: { organizationName: 1 } },
-    { $skip: (page - 1) * limit },
-    { $limit: limit },
-
-    // Project public fields
+    // Project public fields (alias companyIcon in JS to avoid transferring $logo twice in BSON)
     {
       $project: {
         _id: 1,
@@ -1368,7 +1375,6 @@ export const getDirectoryCompanies = async ({
         organizationName: 1,
         companyName: "$organizationName",
         logo: { $ifNull: ["$logo", ""] },
-        companyIcon: { $ifNull: ["$logo", ""] },
         website: { $ifNull: ["$website", ""] },
         companyWebsite: { $ifNull: ["$website", ""] },
         officialEmail: { $ifNull: ["$officialEmail", ""] },
@@ -1388,7 +1394,11 @@ export const getDirectoryCompanies = async ({
     },
   ];
 
-  return await Company.aggregate(pipeline);
+  const rows = await Company.aggregate(pipeline);
+  return rows.map((row) => ({
+    ...row,
+    companyIcon: row.logo ?? "",
+  }));
 };
 
 /* -------------------------------------------------------------------------- */
@@ -1405,23 +1415,26 @@ export const getDirectoryCompaniesCount = async ({
     showInDirectory: { $ne: false },
   };
 
-  if (search && search.trim()) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     matchStage.organizationName = {
-      $regex: search.trim(),
+      $regex: escapedSearch,
       $options: "i",
     };
   }
 
-  if (companyType && companyType.trim() && companyType.toLowerCase() !== "all") {
+  const escapedCompanyType = escapeSearchTerm(companyType);
+  if (escapedCompanyType && companyType.trim().toLowerCase() !== "all") {
     matchStage.companyType = {
-      $regex: `^${companyType.trim()}$`,
+      $regex: `^${escapedCompanyType}$`,
       $options: "i",
     };
   }
 
-  if (industry && industry.trim() && industry.toLowerCase() !== "all") {
+  const escapedIndustry = escapeSearchTerm(industry);
+  if (escapedIndustry && industry.trim().toLowerCase() !== "all") {
     matchStage.industry = {
-      $regex: `^${industry.trim()}$`,
+      $regex: `^${escapedIndustry}$`,
       $options: "i",
     };
   }
@@ -1443,15 +1456,19 @@ export const getNotListedCompanies = async ({
     showInDirectory: { $ne: false },
   };
 
-  if (search && search.trim()) {
+  const escapedNotListedSearch = escapeSearchTerm(search);
+  if (escapedNotListedSearch) {
     matchStage.organizationName = {
-      $regex: search.trim(),
+      $regex: escapedNotListedSearch,
       $options: "i",
     };
   }
 
   const pipeline = [
     { $match: matchStage },
+    { $sort: { createdAt: -1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
 
     // Lookup recruiter submitter
     {
@@ -1481,10 +1498,6 @@ export const getNotListedCompanies = async ({
         recruiter: { $arrayElemAt: ["$recruiterDoc", 0] },
       },
     },
-
-    { $sort: { createdAt: -1 } },
-    { $skip: (page - 1) * limit },
-    { $limit: limit },
 
     {
       $project: {
@@ -1528,7 +1541,6 @@ export const getNotListedCompanies = async ({
         location: { $ifNull: ["$location", ""] },
         industry: { $ifNull: ["$industry", ""] },
         logo: { $ifNull: ["$logo", ""] },
-        companyIcon: { $ifNull: ["$logo", ""] },
         status: { $literal: "Pending Approval" },
         verificationStatus: 1,
         requestedAt: "$createdAt",
@@ -1540,7 +1552,11 @@ export const getNotListedCompanies = async ({
     },
   ];
 
-  return await Company.aggregate(pipeline);
+  const rows = await Company.aggregate(pipeline);
+  return rows.map((row) => ({
+    ...row,
+    companyIcon: row.logo ?? "",
+  }));
 };
 
 /* -------------------------------------------------------------------------- */
@@ -1553,9 +1569,10 @@ export const getNotListedCompaniesCount = async ({ search } = {}) => {
     showInDirectory: { $ne: false },
   };
 
-  if (search && search.trim()) {
+  const escapedSearch = escapeSearchTerm(search);
+  if (escapedSearch) {
     matchStage.organizationName = {
-      $regex: search.trim(),
+      $regex: escapedSearch,
       $options: "i",
     };
   }

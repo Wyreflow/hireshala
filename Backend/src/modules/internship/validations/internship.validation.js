@@ -22,6 +22,10 @@ import {
   optionalBooleanSchema,
   optionalAllableEnumSchema,
 } from "../../../utils/validation.util.js";
+import {
+  extractWorkModeTokens,
+  preprocessWorkModeBody,
+} from "../../../helpers/workMode.helper.js";
 
 /* Input limits */
 const MAX_OPENINGS = 1000;
@@ -30,13 +34,21 @@ const MAX_SKILLS = 20;
 const MAX_PERKS = 20;
 const MAX_PAGE = 10000;
 
-const deadlineSchema = z.coerce
-  .date()
-  .transform(normalizeInternshipDeadline)
-  .refine(
-    (value) => value.getTime() > Date.now(),
-    "Application deadline must be in the future",
-  );
+const deadlineSchema = z.preprocess(
+  (val) => (val === null || val === undefined || val === "" ? null : val),
+  z
+    .union([
+      z.null(),
+      z.coerce
+        .date()
+        .transform(normalizeInternshipDeadline)
+        .refine(
+          (value) => value.getTime() > Date.now(),
+          "Application deadline must be in the future",
+        ),
+    ])
+    .optional(),
+);
 
 /* -------------------------------------------------------------------------- */
 /*                               Common Schemas                               */
@@ -90,6 +102,17 @@ export const internshipIdParamSchema = z.object({
 /*                              Base Schema                                   */
 /* -------------------------------------------------------------------------- */
 
+const preferredQualificationSchema = z.preprocess(
+  (val) =>
+    Array.isArray(val)
+      ? val
+          .map((item) => (typeof item === "string" ? item.trim() : ""))
+          .filter(Boolean)
+          .join("\n")
+      : val,
+  z.string().trim().max(4000).optional(),
+);
+
 const internshipBaseSchema = z
   .object({
     title: z
@@ -99,9 +122,31 @@ const internshipBaseSchema = z
       .max(120, "Title cannot exceed 120 characters"),
 
     workMode: z.preprocess(
-      normalizeWorkMode,
-      z.enum(Object.values(INTERNSHIP_WORK_MODES)),
+      (value) => {
+        const tokens = extractWorkModeTokens(value);
+        return Array.isArray(tokens) ? tokens.join(", ") : value;
+      },
+      z
+        .string({ error: "Work mode is required" })
+        .trim()
+        .min(1, "Work mode is required")
+        .refine(
+          (value) => {
+            const tokens = extractWorkModeTokens(value);
+            const allowed = Object.values(INTERNSHIP_WORK_MODES);
+            return (
+              Array.isArray(tokens) &&
+              tokens.length > 0 &&
+              tokens.every((token) => allowed.includes(token))
+            );
+          },
+          { message: "Invalid work mode" },
+        ),
     ),
+
+    workModes: z
+      .array(z.enum(Object.values(INTERNSHIP_WORK_MODES)))
+      .optional(),
 
     numberOfOpenings: z.coerce
       .number()
@@ -127,27 +172,30 @@ const internshipBaseSchema = z
       .string()
       .trim()
       .min(3, "About role must be at least 3 characters")
-      .max(4000),
+      .max(5000),
 
     rolesAndResponsibilities: z
       .string()
       .trim()
-      .min(3, "Roles and responsibilities must be at least 3 characters")
-      .max(4000),
+      .max(5000)
+      .optional()
+      .default(""),
 
     requirements: z
       .string()
       .trim()
-      .min(3, "Requirements must be at least 3 characters")
-      .max(4000),
+      .max(4000)
+      .optional()
+      .default(""),
 
-    preferredQualification: z.string().trim().max(4000).optional().default(""),
+    preferredQualification: preferredQualificationSchema.default(""),
 
     eligibility: z
       .string()
       .trim()
-      .min(3, "Eligibility must be at least 3 characters")
-      .max(4000),
+      .max(4000)
+      .optional()
+      .default(""),
 
     additionalInfo: z.string().trim().max(4000).optional(),
 
@@ -155,8 +203,9 @@ const internshipBaseSchema = z
       .array(
         z.string().trim().min(1, "Skill cannot be empty").max(50, "Skill is too long"),
       )
-      .min(1, "At least one skill is required")
-      .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`),
+      .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`)
+      .optional()
+      .default([]),
 
     internshipType: z
       .string()
@@ -186,8 +235,6 @@ const internshipBaseSchema = z
     status: z.enum(Object.values(INTERNSHIP_STATUS)).optional(),
     postingPlan: z.string().trim().optional(),
     plan: z.string().trim().optional(),
-    isPaid: z.boolean().optional(),
-    paymentId: z.string().trim().optional(),
   });
 // Unknown keys (companyId, recruiterId, views, isActive, plan, ...) are
 // stripped on purpose: only the fields above may come from the client.
@@ -201,14 +248,15 @@ const draftInternshipObject = internshipBaseSchema.partial().extend({
   internshipType: z.string().trim().max(50).optional(),
   applicationDeadline: z.preprocess(
     (val) => (val === null || val === undefined || val === "" ? null : val),
-    z.coerce
-      .date()
-      .transform(normalizeInternshipDeadline)
-      .nullable()
+    z
+      .union([
+        z.null(),
+        z.coerce.date().transform(normalizeInternshipDeadline),
+      ])
       .optional(),
   ),
-  aboutRole: z.string().trim().max(4000).optional(),
-  rolesAndResponsibilities: z.string().trim().max(4000).optional(),
+  aboutRole: z.string().trim().max(5000).optional(),
+  rolesAndResponsibilities: z.string().trim().max(5000).optional(),
   requirements: z.string().trim().max(4000).optional(),
   eligibility: z.string().trim().max(4000).optional(),
   skills: z
@@ -224,29 +272,30 @@ const draftInternshipObject = internshipBaseSchema.partial().extend({
 export const createInternshipSchema = z
   .preprocess(
     (data) => {
-      if (data && typeof data === "object") {
+      const normalized = preprocessWorkModeBody(data);
+      if (normalized && typeof normalized === "object") {
         // Default status = DRAFT
         if (
-          data.status === undefined ||
-          data.status === null ||
-          data.status === ""
+          normalized.status === undefined ||
+          normalized.status === null ||
+          normalized.status === ""
         ) {
           return {
-            ...data,
+            ...normalized,
             status: INTERNSHIP_STATUS.DRAFT,
           };
         }
 
         // Normalize status
-        if (typeof data.status === "string") {
+        if (typeof normalized.status === "string") {
           return {
-            ...data,
-            status: data.status.trim().toUpperCase(),
+            ...normalized,
+            status: normalized.status.trim().toUpperCase(),
           };
         }
       }
 
-      return data;
+      return normalized;
     },
 
     z.discriminatedUnion("status", [
@@ -263,12 +312,12 @@ export const createInternshipSchema = z
       // Pending_Payment → all fields required
       internshipBaseSchema.extend({
         status: z.literal(INTERNSHIP_STATUS.PENDING_PAYMENT),
-      }).passthrough(),
+      }),
 
       // Published → for premium / direct managed hiring posting
       internshipBaseSchema.extend({
         status: z.literal(INTERNSHIP_STATUS.PUBLISHED),
-      }).passthrough()
+      })
     ]),
   )
   .refine(
@@ -397,13 +446,32 @@ export const recruiterInternshipQuerySchema = internshipQueryObject
 
 export const updateInternshipSchema = z
   .preprocess((data) => {
-    if (data && typeof data === "object" && typeof data.status === "string") {
-      return { ...data, status: data.status.trim().toUpperCase() };
+    const normalized = preprocessWorkModeBody(data);
+    if (normalized && typeof normalized === "object" && typeof normalized.status === "string") {
+      return { ...normalized, status: normalized.status.trim().toUpperCase() };
     }
-    return data;
+    return normalized;
   }, z.union([
-    draftInternshipObject.partial().extend({ status: z.literal(INTERNSHIP_STATUS.DRAFT) }),
-    internshipBaseSchema.partial(),
+    draftInternshipObject
+      .partial()
+      .extend({
+        status: z.literal(INTERNSHIP_STATUS.DRAFT),
+        preferredQualification: preferredQualificationSchema,
+      }),
+    internshipBaseSchema
+      .partial()
+      .extend({
+        rolesAndResponsibilities: z.string().trim().max(5000).optional(),
+        requirements: z.string().trim().max(4000).optional(),
+        eligibility: z.string().trim().max(4000).optional(),
+        skills: z
+          .array(
+            z.string().trim().min(1, "Skill cannot be empty").max(50, "Skill is too long"),
+          )
+          .max(MAX_SKILLS, `You can add at most ${MAX_SKILLS} skills`)
+          .optional(),
+        preferredQualification: preferredQualificationSchema,
+      }),
   ]))
   .refine(
     (data) => {

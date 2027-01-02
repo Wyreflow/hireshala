@@ -1,6 +1,7 @@
 
 import { z } from "zod";
 import { MAX_PLAN_SESSIONS, normalizePlanSessions } from "../../../career-guidance/career-guidance-plans.util.js";
+import { PRICING_KEYS } from "../models/pricing-model.model.js";
 import { PORTALS, BANNER_TYPES, BANNER_STATUS } from "../models/banner.model.js";
 import {
   COMMUNICATION_TYPES,
@@ -190,18 +191,31 @@ const pricingParamsSchema = z.object({
   pricingId: objectIdSchema,
 });
 
-const updatePricingSchema = z.object({
+const pricingEditableFields = {
   name: optionalText("Program name", 150),
 
   description: optionalText("Description", 1000),
 
   price: z.number().min(0, "Price cannot be negative").optional(),
 
+  discountedPrice: z
+    .number()
+    .min(0, "Discounted amount cannot be negative")
+    .nullable()
+    .optional(),
+
+  discountDurationDays: z
+    .number()
+    .int("Discount duration must be a whole number")
+    .positive("Discount duration must be greater than zero")
+    .nullable()
+    .optional(),
+
   currency: optionalText("Currency", 10),
 
   selectionTimeline: z.number()
     .int("Selection timeline must be a whole number")
-    .min(1, "Selection timeline must be at least 1 day")
+    .positive("Selection timeline must be greater than zero")
     .optional(),
 
   programDuration: z.number()
@@ -234,6 +248,8 @@ const updatePricingSchema = z.object({
 
   isActive: z.boolean().optional(),
 
+  couponCelebrationEnabled: z.boolean().optional(),
+
   disabledDescription: optionalText("Disabled description", 500),
 
   jobPostsPerMonth: z.number().int("Job posts per month must be an integer").min(0).optional(),
@@ -244,7 +260,18 @@ const updatePricingSchema = z.object({
 
   visibilityDuration: z.number().int("Visibility duration must be an integer").min(0).optional(),
 
-  applicationCapacity: z.string().trim().optional(),
+  reapplyCooldownValue: z
+    .number()
+    .int("Re-apply cooldown value must be a whole number")
+    .min(0, "Re-apply cooldown cannot be negative")
+    .max(10000, "Re-apply cooldown cannot exceed 10000")
+    .optional(),
+
+  reapplyCooldownUnit: z
+    .preprocess(normalizeEnum, z.enum(["DAYS", "HOURS", "MINUTES"]))
+    .optional(),
+
+  applicationCapacity: z.string().trim().max(100, "Application capacity cannot exceed 100 characters").optional(),
 
   plans: z
     .record(z.any())
@@ -282,18 +309,77 @@ const updatePricingSchema = z.object({
         description: z
           .string()
           .trim()
-          .max(1000, "Profile description cannot exceed 1000 characters")
+          .max(1500, "Profile description cannot exceed 1500 characters")
           .optional()
           .default(""),
+        candidateType: z.enum(["FRESHER", "EXPERIENCED", "BOTH"]).optional(),
+        isActive: z.boolean().optional(),
       })
     )
     .max(30, "Maximum 30 profiles are allowed")
     .optional(),
-});
+};
+
+const createPricingSchema = z
+  .object({
+    ...pricingEditableFields,
+    key: z.preprocess(
+      normalizeEnum,
+      z.enum(Object.values(PRICING_KEYS), {
+        error: "Valid pricing model key is required",
+      })
+    ),
+    name: requiredText("Pricing model name", 150),
+    description: requiredText("Pricing model description", 1000),
+    price: z.number().min(0, "Price cannot be negative").nullable().optional(),
+  })
+  .strict();
+
+const updatePricingSchema = z
+  .object(pricingEditableFields)
+  .superRefine((data, ctx) => {
+    if (data.discountedPrice !== undefined && data.discountedPrice !== null) {
+      if (data.discountedPrice <= 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["discountedPrice"],
+          message: "Discounted amount must be greater than zero",
+        });
+      }
+      if (
+        data.price !== undefined &&
+        data.price !== null &&
+        data.discountedPrice >= data.price
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["discountedPrice"],
+          message: "Discounted amount must be less than actual amount",
+        });
+      }
+    }
+
+    if (
+      data.discountedPrice === null &&
+      data.discountDurationDays !== undefined &&
+      data.discountDurationDays !== null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["discountDurationDays"],
+        message: "Enter a discounted amount before setting discount duration",
+      });
+    }
+  });
 
 export const validatePricingParams = parseRequestPart(
   pricingParamsSchema,
   "params"
+);
+
+export const validateCreatePricing = parseRequestPart(
+  createPricingSchema,
+  "body"
 );
 
 export const validateUpdatePricing = parseRequestPart(

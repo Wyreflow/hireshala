@@ -50,7 +50,8 @@ export const updateRecruiterStatusController = asyncHandler(
     const recruiter =
       await updateRecruiterStatusService(
         recruiterId,
-        status
+        status,
+        reason
       );
 
     if (!recruiter) {
@@ -177,7 +178,7 @@ export const exportRecruitersController = asyncHandler(
       search,
       status,
       dateRange,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const allowedStatuses = [
       "under_review",

@@ -1,8 +1,13 @@
- import {
+import {
   getRecruiterStats,
   findRecruiters
 } from "../repositories/recruiter.repository.js";
 import { getAccessSummaries } from "../../recruiter-management/services/recruiter-access.service.js";
+import {
+  calculateRecruiterCompletion,
+  calculateCompanyCompletion,
+} from "../../../recruiter/helper/profileCompletion.helper.js";
+import { buildPrefixedId } from "../../../auth/utils/student-id.util.js";
 
 export const getRecruiterStatsService = async () => {
   return await getRecruiterStats();
@@ -28,6 +33,39 @@ export const toListProfile = (recruiter) => {
   };
 };
 
+export const toListCompletionPercentage = (recruiter) => {
+  const recCompletion = calculateRecruiterCompletion(recruiter);
+  const rawCompany =
+    recruiter.companyId && typeof recruiter.companyId === "object"
+      ? recruiter.companyId
+      : null;
+  const isApproved =
+    String(recruiter.accountStatus || "").toLowerCase() === "approved";
+  const isCreator = Boolean(
+    rawCompany &&
+      rawCompany.createdByModel === "Recruiter" &&
+      rawCompany.createdBy &&
+      String(rawCompany.createdBy) === String(recruiter._id)
+  );
+  const isOwnedByAnotherRecruiter = Boolean(
+    rawCompany &&
+      rawCompany.createdByModel === "Recruiter" &&
+      rawCompany.createdBy &&
+      String(rawCompany.createdBy) !== String(recruiter._id)
+  );
+  const isSharedVerified = Boolean(
+    rawCompany &&
+      String(rawCompany.verificationStatus || "").toLowerCase() === "verified" &&
+      !isCreator
+  );
+  const visibleCompany =
+    rawCompany && (isApproved || (!isOwnedByAnotherRecruiter && !isSharedVerified))
+      ? rawCompany
+      : null;
+  const compCompletion = calculateCompanyCompletion(visibleCompany);
+  return Math.round((recCompletion.percentage + compCompletion.percentage) / 2);
+};
+
 export const getRecruiters = async ({
   search,
   status,
@@ -48,6 +86,9 @@ export const getRecruiters = async ({
 
   const formattedRecruiters = recruiters.map((recruiter) => ({
     id: recruiter._id,
+
+    recruiterId:
+      recruiter.recruiterUniqueId || buildPrefixedId(recruiter._id, "HSR"),
 
     recruiterName: `${recruiter.firstName} ${recruiter.lastName}`,
 
@@ -70,6 +111,8 @@ export const getRecruiters = async ({
     accountStatus: recruiter.accountStatus || "under_review",
 
     profileCompleted: Boolean(recruiter.profileCompleted),
+
+    profileCompletionPercentage: toListCompletionPercentage(recruiter),
 
     accessStatus: accessOf(recruiter._id).status,
 

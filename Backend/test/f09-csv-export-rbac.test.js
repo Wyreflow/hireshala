@@ -281,3 +281,30 @@ test("F-09: sanitizeCsvCell neutralizes formula injection including leading whit
   );
   assert.equal(csv, '"Name","Notes"\n"Alice, ""Ops""","\' =1+1"');
 });
+
+test("htmlToPlainText and sanitizeCsvCell handle malformed and repetitive inputs in linear time", async () => {
+  const { sanitizeCsvCell } = await import(
+    "../src/modules/admin/reports/exporters/csv.exporter.js"
+  );
+  const { htmlToPlainText } = await import(
+    "../src/modules/admin/premium-opportunities/premium-opportunities.helpers.js"
+  );
+
+  assert.equal(sanitizeCsvCell("safe\n\n  =1+1"), "safe\n\n'  =1+1");
+  const manyNewlines = `${"\n".repeat(30000)}safe`;
+  const csvStart = performance.now();
+  assert.equal(sanitizeCsvCell(`ok${manyNewlines}`), `ok${manyNewlines}`);
+  assert.ok(performance.now() - csvStart < 200);
+
+  assert.equal(
+    htmlToPlainText(
+      "<!-- hidden --><style>.a{}</style><p>Role &amp; Scope</p><ul><li>Build APIs</li><li>Write tests</li></ul>",
+    ),
+    "Role & Scope\n- Build APIs\n- Write tests",
+  );
+
+  const manyAngles = "<".repeat(50000);
+  const htmlStart = performance.now();
+  assert.equal(htmlToPlainText(manyAngles), manyAngles);
+  assert.ok(performance.now() - htmlStart < 200);
+});

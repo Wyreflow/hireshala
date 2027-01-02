@@ -16,6 +16,8 @@ const objectIdSchema = z
     "Invalid Company Id",
   );
 
+const HEADQUARTERS_LOCATION_REGEX = /^(?=.*[a-zA-Z])[a-zA-Z0-9\s,.\-/]+$/;
+
 // Converts empty string to undefined.
 // Useful for optional form fields.
 const emptyStringToUndefined = (value) => {
@@ -100,6 +102,11 @@ const companyBaseSchema = z
       z.coerce.string().trim().optional(),
     ),
 
+    mobileNo: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce.string().trim().optional(),
+    ),
+
     whatsappNumber: z.preprocess(
       emptyStringToUndefined,
       z.string().trim().optional(),
@@ -112,7 +119,15 @@ const companyBaseSchema = z
 
     headquartersLocation: z.preprocess(
       emptyStringToUndefined,
-      z.string().trim().max(200).optional(),
+      z
+        .string()
+        .trim()
+        .max(200)
+        .regex(
+          HEADQUARTERS_LOCATION_REGEX,
+          "Please enter a valid headquarters location containing at least one alphabetic character.",
+        )
+        .optional(),
     ),
 
     fullAddress: z.preprocess(
@@ -196,19 +211,16 @@ const companyBaseSchema = z
     website: optionalUrlSchema,
 
     registrationDate: z.coerce.date().optional(),
-  })
-  .passthrough();
+  });
 
 /* -------------------------------------------------------------------------- */
 /*                         Recruiter Create Schema                            */
 /* -------------------------------------------------------------------------- */
 
 // Recruiter selects existing verified company from directory by companyId
-export const companySelectionSchema = z
-  .object({
-    companyId: objectIdSchema,
-  })
-  .passthrough();
+export const companySelectionSchema = z.object({
+  companyId: objectIdSchema,
+});
 
 // Recruiter creates their company or selects existing company.
 export const createCompanySchema = z.union([
@@ -220,14 +232,22 @@ export const createCompanySchema = z.union([
 /*                           Admin Create Schema                              */
 /* -------------------------------------------------------------------------- */
 
-export const adminCreateCompanySchema = companyBaseSchema;
+export const adminCreateCompanySchema = companyBaseSchema.extend({
+  logo: optionalUrlSchema,
+  verificationStatus: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(Object.values(COMPANY_VERIFICATION_STATUS)).optional(),
+  ),
+  showInDirectory: z.boolean().optional(),
+  showOnWebsite: z.boolean().optional(),
+});
 
 /* -------------------------------------------------------------------------- */
 /*                               Update Schema                                */
 /* -------------------------------------------------------------------------- */
 
-// PATCH allows partial company updates.
-export const updateCompanySchema = companyBaseSchema.partial().passthrough();
+// PATCH allows partial recruiter company profile updates while rejecting protected/unknown fields.
+export const updateCompanySchema = companyBaseSchema.partial().strict();
 
 /* -------------------------------------------------------------------------- */
 /*                              Query Schema                                  */
@@ -237,17 +257,33 @@ export const updateCompanySchema = companyBaseSchema.partial().passthrough();
 //
 // Example:
 // GET /api/v1/companies?page=1&limit=10&search=google
+const strictIntQuery = (fieldName, { defaultValue, min = 1, max = 100 }) =>
+  z.preprocess(
+    emptyStringToUndefined,
+    z
+      .union([
+        z
+          .number()
+          .int(`${fieldName} must be an integer`)
+          .min(min, `${fieldName} must be at least ${min}`)
+          .max(max, `${fieldName} cannot exceed ${max}`),
+        z
+          .string()
+          .regex(/^\d+$/, `${fieldName} must be a positive integer`)
+          .transform(Number)
+          .refine((n) => n >= min && n <= max, {
+            message: `${fieldName} must be between ${min} and ${max}`,
+          }),
+      ])
+      .optional()
+      .default(defaultValue),
+  );
+
 export const companyQuerySchema = z
   .object({
-    page: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).default(1),
-    ),
+    page: strictIntQuery("Page", { defaultValue: 1, min: 1, max: 100000 }),
 
-    limit: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).max(100).default(10),
-    ),
+    limit: strictIntQuery("Limit", { defaultValue: 10, min: 1, max: 100 }),
 
     search: optionalFilterSchema("Search"),
 
@@ -257,6 +293,7 @@ export const companyQuerySchema = z
       z.enum(Object.values(COMPANY_VERIFICATION_STATUS)).optional(),
     ),
   })
+  .strict()
   .transform((query) =>
     Object.fromEntries(
       Object.entries(query).filter(([, value]) => value !== undefined),
@@ -281,6 +318,7 @@ export const exportCompanyQuerySchema = z
       z.enum(Object.values(COMPANY_VERIFICATION_STATUS)).optional(),
     ),
   })
+  .strict()
   .transform((query) =>
     Object.fromEntries(
       Object.entries(query).filter(([, value]) => value !== undefined),
@@ -430,18 +468,13 @@ export const validateUpdateDirectoryVisibilityParams = parseRequestPart(
 
 export const directoryQuerySchema = z
   .object({
-    page: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).default(1),
-    ),
-    limit: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).max(100).default(10),
-    ),
+    page: strictIntQuery("Page", { defaultValue: 1, min: 1, max: 100000 }),
+    limit: strictIntQuery("Limit", { defaultValue: 10, min: 1, max: 100 }),
     search: optionalFilterSchema("Search"),
     companyType: optionalFilterSchema("Company Type"),
     industry: optionalFilterSchema("Industry"),
   })
+  .strict()
   .transform((query) =>
     Object.fromEntries(
       Object.entries(query).filter(([, value]) => value !== undefined),
@@ -450,16 +483,11 @@ export const directoryQuerySchema = z
 
 export const notListedQuerySchema = z
   .object({
-    page: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).default(1),
-    ),
-    limit: z.preprocess(
-      emptyStringToUndefined,
-      z.coerce.number().int().min(1).max(100).default(10),
-    ),
+    page: strictIntQuery("Page", { defaultValue: 1, min: 1, max: 100000 }),
+    limit: strictIntQuery("Limit", { defaultValue: 10, min: 1, max: 100 }),
     search: optionalFilterSchema("Search"),
   })
+  .strict()
   .transform((query) =>
     Object.fromEntries(
       Object.entries(query).filter(([, value]) => value !== undefined),
@@ -518,8 +546,7 @@ export const promoteCompanySchema = z
       emptyStringToUndefined,
       z.coerce.string().trim().max(50).optional(),
     ),
-  })
-  .passthrough();
+  });
 
 export const validateDirectoryQuery = parseRequestPart(
   directoryQuerySchema,

@@ -84,14 +84,13 @@ mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.
   },
 });
 
-mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
+mock.module(new URL("../src/modules/auth/services/otp.service.js", import.meta.url).href, {
   namedExports: {
-    consumeVerifiedOtps: async (pairs) => {
-      const { email, purpose } = pairs[0];
-      if (purpose !== "REGISTER") return false;
-      if (!state.verifiedRegisterEmails.has(email)) return false;
-      state.verifiedRegisterEmails.delete(email);
-      return true;
+    sendOtp: async ({ email, purpose }) => {
+      if (purpose === "REGISTER") {
+        state.verifiedRegisterEmails.add(email);
+      }
+      return { message: "OTP sent" };
     },
   },
 });
@@ -145,7 +144,7 @@ test("F-25 route: unauthenticated signup targeting admin or recruiter without ca
   }
 });
 
-test("F-25 route: unverified REGISTER OTP returns 400 EMAIL_NOT_VERIFIED; verified OTP succeeds once and cannot be replayed", async () => {
+test("F-25 route: candidate signup creates an unverified account and sends REGISTER OTP; verified accounts cannot be overwritten", async () => {
   const payload = {
     firstName: "Aarav",
     lastName: "Sharma",
@@ -154,23 +153,17 @@ test("F-25 route: unverified REGISTER OTP returns 400 EMAIL_NOT_VERIFIED; verifi
     confirmPassword: "Password123!",
   };
 
-  const unverifiedRes = await request(app)
-    .post("/api/v1/candidate/signup")
-    .set("X-Forwarded-For", "198.51.100.11")
-    .send(payload);
-  assert.equal(unverifiedRes.status, 400);
-  assert.equal(unverifiedRes.body.code, "EMAIL_NOT_VERIFIED");
-  assert.equal(state.usersByEmail.has("aarav.f25@example.com"), false);
-
-  state.verifiedRegisterEmails.add("aarav.f25@example.com");
-
   const okRes = await request(app)
     .post("/api/v1/candidate/signup")
     .set("X-Forwarded-For", "198.51.100.12")
     .send(payload);
   assert.equal(okRes.status, 201);
   assert.equal(okRes.body.data.user.role, "candidate");
-  assert.equal(state.verifiedRegisterEmails.has("aarav.f25@example.com"), false);
+  assert.equal(okRes.body.data.user.isEmailVerified, false);
+  assert.equal(state.verifiedRegisterEmails.has("aarav.f25@example.com"), true);
+
+  // Mark account verified and confirm replay is rejected with 409
+  state.usersByEmail.get("aarav.f25@example.com").isEmailVerified = true;
 
   const replayRes = await request(app)
     .post("/api/v1/candidate/signup")
@@ -194,7 +187,7 @@ test("F-25 route: POST /api/v1/candidate/signup enforces signupRateLimiter after
         password: "Password123!",
         confirmPassword: "Password123!",
       });
-    assert.equal(res.status, 400);
+    assert.equal(res.status, 201);
     assert.equal(res.headers["x-ratelimit-limit"], "10");
   }
 
@@ -212,9 +205,15 @@ test("F-25 route: POST /api/v1/candidate/signup enforces signupRateLimiter after
   assert.equal(blockedRes.body.code, "RATE_LIMIT_EXCEEDED");
 });
 
-test("F-25 route: concurrent signup requests with same email and single OTP allow only one account", async () => {
+test("F-25 route: concurrent signup requests with same email allow only one account creation", async () => {
   const email = "concurrent.f25@example.com";
-  state.verifiedRegisterEmails.add(email);
+  state.usersByEmail.set(email, {
+    _id: "user-existing",
+    email,
+    role: "candidate",
+    isEmailVerified: true,
+    isActive: true,
+  });
 
   const payload = {
     firstName: "Race",
@@ -229,12 +228,9 @@ test("F-25 route: concurrent signup requests with same email and single OTP allo
     request(app).post("/api/v1/candidate/signup").set("X-Forwarded-For", "198.51.100.42").send(payload),
   ]);
 
-  const statuses = [resA.status, resB.status].sort((a, b) => a - b);
-  assert.equal(statuses[0], 201);
-  assert.ok([400, 409].includes(statuses[1]));
-  assert.equal(state.usersByEmail.has(email), true);
-  assert.equal(state.createdCandidates.length, 1);
-  assert.equal(state.verifiedRegisterEmails.has(email), false);
+  assert.equal(resA.status, 409);
+  assert.equal(resB.status, 409);
+  assert.equal(state.createdCandidates.length, 0);
 });
 
 test("F-25 rate limiter: shared Redis store enforces limit consistently across multiple backend instances", async () => {

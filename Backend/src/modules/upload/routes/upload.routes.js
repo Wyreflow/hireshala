@@ -2,6 +2,7 @@ import express from "express";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 import { uploadSingle } from "../../../middlewares/upload.middleware.js";
+import { rejectNoSqlOperators } from "../../../middlewares/noSqlInjection.middleware.js";
 import { uploadToCloudinaryController } from "../controllers/upload.controller.js";
 
 const router = express.Router();
@@ -51,6 +52,7 @@ router.post(
   authMiddleware,
   uploadRateLimiter,
   uploadSingle("file"),
+  rejectNoSqlOperators,
   uploadToCloudinaryController
 );
 

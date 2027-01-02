@@ -14,6 +14,7 @@ import Payment, {
   PAYMENT_STATUSES,
 } from "../../../payment/models/payment.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { resolveProvisionedPassword } from "../../../../utils/passwordProvision.util.js";
 import {
   MAX_RESUME_BYTES,
   assertSafeExternalUrl,
@@ -181,12 +182,72 @@ const buildStudentFilter = ({
   return result;
 };
 
+const deriveFallbackFirstName = (email) => {
+  const prefix = String(email || "").split("@")[0].replace(/[^a-zA-Z0-9\s'-]/g, "").trim();
+  if (prefix.length >= 2) {
+    return prefix.slice(0, 50);
+  }
+  return "Student";
+};
+
+const buildBackfillCandidateDoc = (user) => ({
+  userId: user._id,
+  firstName: deriveFallbackFirstName(user.email),
+  lastName: "Account",
+  ...(user.createdAt ? { createdAt: user.createdAt } : {}),
+});
+
+const ensureMissingCandidateProfilesForVerifiedStudents = async () => {
+  if (mongoose.connection?.readyState !== 1) return;
+
+  try {
+    const verifiedStudents = await User.find({
+      role: { $in: ["student", "candidate"] },
+      isEmailVerified: true,
+    })
+      .select("_id email createdAt")
+      .lean();
+
+    if (!Array.isArray(verifiedStudents) || verifiedStudents.length === 0) {
+      return;
+    }
+
+    const userIds = verifiedStudents.map((u) => u._id);
+    const existingCandidates = await Candidate.find({
+      userId: { $in: userIds },
+    })
+      .select("userId")
+      .lean();
+
+    const existingUserIdSet = new Set(
+      (existingCandidates || []).map((c) => String(c.userId))
+    );
+    const missingUsers = verifiedStudents.filter(
+      (u) => !existingUserIdSet.has(String(u._id))
+    );
+
+    if (missingUsers.length === 0) return;
+
+    await Candidate.insertMany(missingUsers.map(buildBackfillCandidateDoc), {
+      ordered: false,
+    });
+  } catch (error) {
+    if (error?.code !== 11000) {
+      logger.warn("Failed to backfill missing candidate profiles", {
+        message: error?.message,
+      });
+    }
+  }
+};
+
 /* ACCOUNT STATS */
 const getAccountStats = async ({
   period = "all",
   startDate,
   endDate,
 } = {}) => {
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
   const dateFilter = buildDateFilter({
     period,
     startDate,
@@ -273,6 +334,8 @@ const getStudentAnalytics = async ({
   endDate,
   now = new Date(),
 } = {}) => {
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
   const dateFilter = buildDateFilter({
     period,
     startDate,
@@ -301,7 +364,24 @@ const getStudentAnalytics = async ({
 };
 
 /* STUDENT LIST */
+const buildStudentDateFilter = ({ period, startDate, endDate }) => {
+  const filter = buildDateFilter({ period, startDate, endDate });
+  if (!period || period === "all" || period === "custom" || (!startDate && !endDate)) {
+    return filter;
+  }
+
+  // Intersect the selected metric period with the account creation dates.
+  const range = getDateRange(startDate, endDate, "custom");
+  return {
+    createdAt: {
+      $gte: new Date(Math.max(filter.createdAt.$gte, range.startDate)),
+      $lte: new Date(Math.min(filter.createdAt.$lte, range.endDate)),
+    },
+  };
+};
+
 const getStudents = async ({
+  createdAtOrder,
   period = "all",
   startDate,
   endDate,
@@ -327,9 +407,11 @@ const getStudents = async ({
   page = 1,
   limit = 10,
 } = {}) => {
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
   const pagination = getPagination(page, limit);
 
-  const dateFilter = buildDateFilter({
+  const dateFilter = buildStudentDateFilter({
     period,
     startDate,
     endDate,
@@ -358,6 +440,7 @@ const getStudents = async ({
 
   const result =
     await candidateManagementRepository.getStudents({
+      createdAtOrder,
       dateFilter,
       ...studentFilter,
       program,
@@ -411,7 +494,9 @@ const getStudentsForExport = async ({
   lastLoginEndDate,
   recentLogin,
 } = {}) => {
-  const dateFilter = buildDateFilter({
+  await ensureMissingCandidateProfilesForVerifiedStudents();
+
+  const dateFilter = buildStudentDateFilter({
     period,
     startDate,
     endDate,
@@ -445,23 +530,162 @@ const getStudentsForExport = async ({
   });
 };
 
-/* TOGGLE STUDENT STATUS (BLOCK / UNBLOCK) */
-const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {}) => {
+const USER_PROFILE_SELECT =
+  "email role isActive isEmailVerified createdAt lastLogin studentId";
+
+const applyCandidateQueryOptions = (
+  query,
+  { selectFields = null, populateUser = false, lean = false } = {}
+) => {
+  if (!query) return null;
+  let resolvedQuery = query;
+  if (selectFields && typeof resolvedQuery.select === "function") {
+    resolvedQuery = resolvedQuery.select(selectFields);
+  }
+  if (populateUser && typeof resolvedQuery.populate === "function") {
+    resolvedQuery = resolvedQuery.populate("userId", USER_PROFILE_SELECT);
+  }
+  if (lean && typeof resolvedQuery.lean === "function") {
+    resolvedQuery = resolvedQuery.lean();
+  }
+  return resolvedQuery;
+};
+
+const findCandidateOrThrow = async (candidateId, selectOrOptions = null) => {
+  const options =
+    typeof selectOrOptions === "string"
+      ? { selectFields: selectOrOptions }
+      : selectOrOptions || {};
+  const rawId =
+    typeof candidateId === "string"
+      ? candidateId.trim()
+      : String(candidateId || "").trim();
+  if (!rawId) {
+    throw new ApiError(404, "Candidate profile not found");
+  }
+
+  const isValidObjectId = mongoose.Types.ObjectId.isValid(rawId);
+  const looksLikeStudentUniqueId = /^HS/i.test(rawId);
   let candidate = null;
-  if (mongoose.Types.ObjectId.isValid(candidateId)) {
-    candidate = await Candidate.findById(candidateId).select("userId firstName lastName");
+
+  if (isValidObjectId) {
+    candidate = await applyCandidateQueryOptions(
+      Candidate.findById(rawId),
+      options
+    );
+    if (!candidate) {
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ userId: rawId }),
+        options
+      );
+    }
+  } else if (
+    !looksLikeStudentUniqueId &&
+    options.populateUser &&
+    mongoose.connection?.readyState === 0
+  ) {
+    candidate = await applyCandidateQueryOptions(
+      Candidate.findById(rawId),
+      options
+    );
   }
-  if (!candidate) {
-    candidate = await Candidate.findOne({
-      $or: [
-        { userId: mongoose.Types.ObjectId.isValid(candidateId) ? candidateId : undefined },
-        { uniqueId: candidateId },
-      ].filter(Boolean),
-    }).select("userId firstName lastName");
+
+  if (!candidate && looksLikeStudentUniqueId) {
+    const uniqueCandidates = Array.from(new Set([rawId, rawId.toUpperCase()]));
+    const userQuery = User.findOne({ studentId: { $in: uniqueCandidates } });
+    const matchedUser = await (userQuery && typeof userQuery.select === "function"
+      ? userQuery.select("_id")
+      : userQuery);
+
+    if (matchedUser?._id) {
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ userId: matchedUser._id }),
+        options
+      );
+    }
+
+    if (!candidate) {
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ uniqueId: { $in: uniqueCandidates } }),
+        options
+      );
+    }
+
+    if (!candidate && /^HS([0-9a-f]{6})$/i.test(rawId)) {
+      const suffix = rawId.slice(2).toUpperCase();
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({
+          $expr: {
+            $eq: [
+              {
+                $toUpper: {
+                  $substrCP: [
+                    { $toString: { $ifNull: ["$userId", "$_id"] } },
+                    18,
+                    6,
+                  ],
+                },
+              },
+              suffix,
+            ],
+          },
+        }),
+        options
+      );
+    }
+  } else if (!candidate && !isValidObjectId) {
+    candidate = await applyCandidateQueryOptions(
+      Candidate.findOne({ uniqueId: rawId }),
+      options
+    );
   }
+
+  if (!candidate && mongoose.connection?.readyState === 1) {
+    let fallbackUser = null;
+    if (isValidObjectId) {
+      fallbackUser = await User.findOne({
+        _id: rawId,
+        role: { $in: ["student", "candidate"] },
+        isEmailVerified: true,
+      })
+        .select("_id email createdAt")
+        .lean();
+    } else if (looksLikeStudentUniqueId) {
+      const uniqueCandidates = Array.from(new Set([rawId, rawId.toUpperCase()]));
+      fallbackUser = await User.findOne({
+        studentId: { $in: uniqueCandidates },
+        role: { $in: ["student", "candidate"] },
+        isEmailVerified: true,
+      })
+        .select("_id email createdAt")
+        .lean();
+    }
+
+    if (fallbackUser) {
+      await Candidate.findOneAndUpdate(
+        { userId: fallbackUser._id },
+        { $setOnInsert: buildBackfillCandidateDoc(fallbackUser) },
+        { upsert: true, new: true }
+      );
+      candidate = await applyCandidateQueryOptions(
+        Candidate.findOne({ userId: fallbackUser._id }),
+        options
+      );
+    }
+  }
+
   if (!candidate) {
     throw new ApiError(404, "Candidate profile not found");
   }
+  return candidate;
+};
+
+/* TOGGLE STUDENT STATUS (BLOCK / UNBLOCK) */
+const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {}) => {
+  const candidate = await findCandidateOrThrow(
+    candidateId,
+    "userId firstName lastName"
+  );
 
   const user = await User.findById(candidate.userId);
   if (!user) {
@@ -475,6 +699,9 @@ const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {})
     user.isActive = !user.isActive;
   }
 
+  const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+  user.blockReason = user.isActive ? "" : trimmedReason;
+
   await user.save();
 
   return {
@@ -487,27 +714,13 @@ const toggleStudentStatus = async (candidateId, { isBlocked, reason = "" } = {})
     isActive: user.isActive,
     isBlocked: !user.isActive,
     status: user.isActive ? "Active" : "Blocked",
-    reason,
+    reason: user.blockReason,
   };
 };
 
 /* DELETE STUDENT ACCOUNT */
 const deleteStudentAccount = async (candidateId) => {
-  let candidate = null;
-  if (mongoose.Types.ObjectId.isValid(candidateId)) {
-    candidate = await Candidate.findById(candidateId).select("userId");
-  }
-  if (!candidate) {
-    candidate = await Candidate.findOne({
-      $or: [
-        { userId: mongoose.Types.ObjectId.isValid(candidateId) ? candidateId : undefined },
-        { uniqueId: candidateId },
-      ].filter(Boolean),
-    }).select("userId");
-  }
-  if (!candidate) {
-    throw new ApiError(404, "Candidate profile not found");
-  }
+  const candidate = await findCandidateOrThrow(candidateId, "userId");
 
   await Promise.all([
     Candidate.findByIdAndDelete(candidate._id),
@@ -536,13 +749,10 @@ const getApplicationChannel = (opportunity) => {
 
 /* GET FULL CANDIDATE PROFILE */
 const getStudentFullProfile = async (candidateId) => {
-  const candidate = await Candidate.findById(candidateId).populate(
-    "userId",
-    "email role isActive isEmailVerified createdAt lastLogin studentId"
-  );
-  if (!candidate) {
-    throw new ApiError(404, "Candidate profile not found");
-  }
+  const candidate = await findCandidateOrThrow(candidateId, {
+    populateUser: true,
+    lean: true,
+  });
 
   const plain = typeof candidate.toObject === "function" ? candidate.toObject() : { ...candidate };
   const userId =
@@ -708,6 +918,20 @@ const getStudentFullProfile = async (candidateId) => {
     }
   }
 
+  const userAccount =
+    plain.userId && typeof plain.userId === "object" ? plain.userId : null;
+  const isActive = userAccount?.isActive !== false;
+  plain.isActive = isActive;
+  plain.isBlocked = !isActive;
+  plain.createdAt = plain.createdAt || userAccount?.createdAt || null;
+  plain.lastLogin = plain.lastLogin ?? userAccount?.lastLogin ?? null;
+  const activityDates = [plain.lastLogin, plain.updatedAt, plain.createdAt]
+    .map((value) => (value ? new Date(value) : null))
+    .filter((date) => date && !Number.isNaN(date.getTime()));
+  plain.lastActivityAt = activityDates.length
+    ? new Date(Math.max(...activityDates.map((d) => d.getTime())))
+    : null;
+
   const rawWorking =
     typeof plain.experience?.workingExperience === "string"
       ? plain.experience.workingExperience.trim()
@@ -754,28 +978,6 @@ const toBooleanFlag = (value) => {
   if (normalized === "yes" || normalized === "true") return true;
   if (normalized === "no" || normalized === "false") return false;
   return undefined;
-};
-
-const findCandidateOrThrow = async (candidateId, selectFields = null) => {
-  let candidate = null;
-  if (mongoose.Types.ObjectId.isValid(candidateId)) {
-    const query = Candidate.findById(candidateId);
-    candidate = selectFields ? await query.select(selectFields) : await query;
-  }
-  if (!candidate) {
-    const filter = {
-      $or: [
-        { userId: mongoose.Types.ObjectId.isValid(candidateId) ? candidateId : undefined },
-        { uniqueId: candidateId },
-      ].filter(Boolean),
-    };
-    const query = Candidate.findOne(filter);
-    candidate = selectFields ? await query.select(selectFields) : await query;
-  }
-  if (!candidate) {
-    throw new ApiError(404, "Candidate profile not found");
-  }
-  return candidate;
 };
 
 const CANDIDATE_REFERENCE_PAYMENT_MODULES = [
@@ -1253,6 +1455,16 @@ const applyBirthplaceUpdate = (candidate, birthplaceState) => {
   }
 };
 
+const validateMobileNumber = (value) => {
+  if (value === undefined || value === null) return undefined;
+  const trimmed = String(value).trim();
+  if (trimmed === "") return "";
+  if (!/^\d{10}$/.test(trimmed)) {
+    throw new ApiError(400, "Mobile number must be exactly 10 digits.");
+  }
+  return trimmed;
+};
+
 const applyPersonalUpdates = (candidate, updateData) => {
   candidate.personal = candidate.personal || {};
   if (updateData.gender !== undefined) {
@@ -1262,7 +1474,7 @@ const applyPersonalUpdates = (candidate, updateData) => {
 
   const contactInput = updateData.mobileNo ?? updateData.contactNumber ?? updateData.phone;
   if (contactInput !== undefined) {
-    candidate.personal.contactNumber = String(contactInput).trim();
+    candidate.personal.contactNumber = validateMobileNumber(contactInput);
   }
 
   applyBirthplaceUpdate(candidate, updateData.birthplaceState);
@@ -1306,6 +1518,7 @@ const applyAcademicUpdates = (candidate, updateData) => {
     updateData.collegeName !== undefined ||
     updateData.collegeState !== undefined ||
     updateData.degree !== undefined ||
+    updateData.currentAcademicYear !== undefined ||
     updateData.passingYear !== undefined ||
     updateData.tenthPercentage !== undefined ||
     updateData.twelfthPercentage !== undefined;
@@ -1322,6 +1535,10 @@ const applyAcademicUpdates = (candidate, updateData) => {
   }
   if (updateData.degree !== undefined) {
     candidate.academics.higherEducation.degree = String(updateData.degree).trim();
+  }
+  if (updateData.currentAcademicYear !== undefined) {
+    candidate.academics.higherEducation.currentAcademicYear =
+      String(updateData.currentAcademicYear).trim();
   }
   applyPassingYearUpdate(candidate, updateData.passingYear);
 
@@ -1571,6 +1788,13 @@ const normalizeExternalResumeUrl = (rawUrl) => {
     }
   }
 
+  if (parsed.hostname === "docs.google.com") {
+    const docMatch = /\/document\/d\/([^/]+)/.exec(parsed.pathname);
+    if (docMatch?.[1]) {
+      return `https://docs.google.com/document/d/${encodeURIComponent(docMatch[1])}/export?format=pdf`;
+    }
+  }
+
   return parsed.toString();
 };
 
@@ -1592,6 +1816,35 @@ const getStudentResumeStream = async (candidateId) => {
       fetchUrl,
       "Unable to reach the stored resume URL. Please replace it with a direct resume upload.",
     );
+    const parsedPath = (() => {
+      try {
+        return new URL(resumeUrl).pathname;
+      } catch {
+        return resumeUrl;
+      }
+    })();
+    const extMatch = /\.(pdf|doc|docx)$/i.exec(parsedPath);
+    const rawUpstreamType = upstream.headers.get("content-type") || "";
+    const normalizedUpstreamType = rawUpstreamType.toLowerCase();
+    const isHtmlResponse =
+      normalizedUpstreamType.includes("text/html") ||
+      normalizedUpstreamType.includes("application/xhtml+xml");
+    const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(resumeUrl);
+
+    if (
+      !upstream.ok &&
+      upstream.status === 403 &&
+      isHtmlResponse &&
+      !isGoogleDrive &&
+      !extMatch
+    ) {
+      throw new ApiError(
+        422,
+        "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload.",
+        "EXTERNAL_WEB_PAGE",
+      );
+    }
+
     if (!upstream.ok || !upstream.body) {
       throw new ApiError(
         upstream.status === 404 ? 404 : 502,
@@ -1599,18 +1852,16 @@ const getStudentResumeStream = async (candidateId) => {
       );
     }
 
-    const rawUpstreamType = upstream.headers.get("content-type") || "";
-    if (rawUpstreamType.includes("text/html")) {
-      const isGoogleDrive = /drive\.google\.com|docs\.google\.com/i.test(resumeUrl);
+    if (isHtmlResponse) {
       throw new ApiError(
         422,
         isGoogleDrive
           ? "This stored Google Drive resume link is private or requires Google login. Please replace it with a direct resume upload."
           : "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload.",
+        isGoogleDrive ? "GOOGLE_DRIVE_PRIVATE" : "EXTERNAL_WEB_PAGE",
       );
     }
 
-    const extMatch = /\.([a-z0-9]+)(?:\?|$)/i.exec(resumeUrl);
     const dispHeader = upstream.headers.get("content-disposition") || "";
     const dispMatch = /filename\*?=(?:UTF-8''|")?[^";]*\.([a-z0-9]+)"?/i.exec(dispHeader);
     const inferredExt = (extMatch?.[1] || dispMatch?.[1])?.toLowerCase();
@@ -1674,7 +1925,7 @@ const getStudentResumeStream = async (candidateId) => {
 /* MANUAL STUDENT CREATION BY ADMIN */
 const createStudentManually = async ({
   email,
-  password = "Password@123",
+  password,
   firstName,
   lastName,
   contactNumber,
@@ -1684,6 +1935,9 @@ const createStudentManually = async ({
     throw new ApiError(400, "Email, firstName, and lastName are required");
   }
 
+  const resolvedPassword = resolveProvisionedPassword(password, { minLength: 8 });
+  const validatedContactNumber = validateMobileNumber(contactNumber);
+
   const cleanEmail = email.toLowerCase().trim();
   const existingUser = await User.findOne({ email: cleanEmail });
   if (existingUser) {
@@ -1692,7 +1946,7 @@ const createStudentManually = async ({
 
   const user = await User.createStudentAccount({
     email: cleanEmail,
-    password,
+    password: resolvedPassword,
     role: "student",
     isEmailVerified: true,
     isActive: true,
@@ -1703,7 +1957,7 @@ const createStudentManually = async ({
     firstName: firstName.trim(),
     lastName: lastName.trim(),
     personal: {
-      contactNumber: contactNumber?.trim() || "",
+      contactNumber: validatedContactNumber || "",
       gender: gender?.trim() || "",
     },
   });
@@ -1716,6 +1970,107 @@ const createStudentManually = async ({
     lastName: candidate.lastName,
     status: "Active",
     isBlocked: false,
+  };
+};
+
+const normalizeFeedbackObjectId = (value) => {
+  if (value instanceof mongoose.Types.ObjectId) return value;
+  if (typeof value !== "string") return null;
+
+  const normalized = value.trim();
+  if (!/^[a-f\d]{24}$/i.test(normalized)) return null;
+  return new mongoose.Types.ObjectId(normalized);
+};
+
+const resolveCandidateForFeedback = async ({ candidateId, userId, email }) => {
+  const safeCandidateId = normalizeFeedbackObjectId(candidateId);
+  if (safeCandidateId) {
+    const byId = await Candidate.findById(safeCandidateId).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byId) return byId;
+    const byUser = await Candidate.findOne({ userId: safeCandidateId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byUser) return byUser;
+  }
+
+  const safeUserId = normalizeFeedbackObjectId(userId);
+  if (safeUserId) {
+    const byUser = await Candidate.findOne({ userId: safeUserId }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byUser) return byUser;
+  }
+
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (normalizedEmail) {
+    const user = await User.findOne({ email: normalizedEmail }).select("_id").lean();
+    if (user?._id) {
+      const byUserEmail = await Candidate.findOne({ userId: user._id }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+      if (byUserEmail) return byUserEmail;
+    }
+    const byCandEmail = await Candidate.findOne({ email: normalizedEmail }).select("_id adminFeedback adminFeedbackUpdatedAt").lean();
+    if (byCandEmail) return byCandEmail;
+  }
+
+  return null;
+};
+
+const getCandidateFeedback = async ({ candidateId, userId, email }) => {
+  const candidate = await resolveCandidateForFeedback({ candidateId, userId, email });
+  if (!candidate) {
+    return {
+      candidateId: null,
+      feedbackNotes: "",
+      updatedAt: null,
+    };
+  }
+
+  let feedbackNotes = candidate.adminFeedback || "";
+  if (!feedbackNotes) {
+    const enrollment = await InternshipEnrollment.findOne({
+      candidateId: candidate._id,
+    })
+      .select("feedbackNotes")
+      .lean();
+    if (enrollment?.feedbackNotes) {
+      feedbackNotes = enrollment.feedbackNotes;
+    }
+  }
+
+  return {
+    candidateId: candidate._id,
+    feedbackNotes,
+    updatedAt: candidate.adminFeedbackUpdatedAt || null,
+  };
+};
+
+const updateCandidateFeedback = async ({
+  candidateId,
+  userId,
+  email,
+  feedbackNotes = "",
+}) => {
+  const candidate = await resolveCandidateForFeedback({ candidateId, userId, email });
+  if (!candidate) {
+    throw new ApiError(404, "Candidate record not found for feedback.");
+  }
+
+  const cleanNotes = String(feedbackNotes || "").trim().slice(0, 2000);
+  const now = new Date();
+
+  await Candidate.findByIdAndUpdate(candidate._id, {
+    $set: {
+      adminFeedback: cleanNotes,
+      adminFeedbackUpdatedAt: now,
+    },
+  });
+
+  // Keep InternshipEnrollment feedback in sync for the same candidate
+  await InternshipEnrollment.updateMany(
+    { candidateId: candidate._id },
+    { $set: { feedbackNotes: cleanNotes } }
+  );
+
+  return {
+    candidateId: candidate._id,
+    feedbackNotes: cleanNotes,
+    updatedAt: now,
   };
 };
 
@@ -1733,4 +2088,6 @@ export default {
   getStudentPaidServices,
   updateStudentProfile,
   createStudentManually,
+  getCandidateFeedback,
+  updateCandidateFeedback,
 };

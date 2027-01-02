@@ -10,7 +10,7 @@ import {
   createNeedHelpSchema, premiumApplicationSchema
 } from "../validations/premium.validation.js";
 import { updatePersonalInformationSchema, corporateLaunchpadApplicationSchema } from "../validations/corporateLaunchpad.validation.js";
-import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../../../middlewares/auth.middleware.js";
 import { requireCompletedCandidateProfile } from "../../../middlewares/requireCompletedCandidateProfile.middleware.js";
 import corporateLaunchpadController from "../controllers/corporateLaunchpad.controller.js";
 import { internshipProgramQuerySchema } from "../validations/internshipProgramQuery.validation.js"
@@ -26,6 +26,18 @@ import {
 import {
   createHelpEnquirySchema,
 } from "../validations/launchpadHelpEnquiry.validation.js";
+import { publicEnquiryRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
+import { validateCandidateCouponController } from "../controllers/candidateCoupon.controller.js";
+import { validateCandidateCouponSchema } from "../../admin/coupon-management/coupon.validation.js";
+import {
+  getCandidateReferEarnOverviewController,
+  updateCandidateReferralBankController,
+  validateCandidateReferralCodeController,
+} from "../../admin/refer-earn/referEarn.controller.js";
+import {
+  candidateUpdateBankDetailsSchema,
+  validateCandidateReferralCodeSchema,
+} from "../../admin/refer-earn/referEarn.validation.js";
 
 const router = express.Router();
 
@@ -102,6 +114,12 @@ router.get(
  *                 message:
  *                   type: string
  *                   example: Need help request submitted successfully.
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     ticketId:
+ *                       type: string
+ *                       example: "#TK-98748"
  *       400:
  *         description: Validation error.
  *       500:
@@ -111,6 +129,8 @@ router.get(
 
 router.post(
   "/need-help",
+  publicEnquiryRateLimiter,
+  optionalAuthMiddleware,
   validate(createNeedHelpSchema),
   premiumController.createNeedHelpRequest,
 );
@@ -241,6 +261,7 @@ router.post(
 router.post(
   "/application",
   authMiddleware,
+  validate(premiumApplicationSchema),
   premiumController.updatePremiumApplication
 );
 
@@ -720,6 +741,7 @@ router.patch(
 router.post(
   "/internship-program/help-enquiries",
   //authMiddleware,
+  publicEnquiryRateLimiter,
   validate(internshipProgramQuerySchema),
   createInternshipProgramQuery,
 );
@@ -853,8 +875,36 @@ router.post(
  *         description: Internal server error
  */
 router.post(
+  "/coupons/validate",
+  authMiddleware,
+  validate(validateCandidateCouponSchema),
+  validateCandidateCouponController
+);
+
+router.post(
+  "/refer-and-earn/validate",
+  authMiddleware,
+  validate(validateCandidateReferralCodeSchema),
+  validateCandidateReferralCodeController
+);
+
+router.get(
+  "/refer-and-earn/me",
+  authMiddleware,
+  getCandidateReferEarnOverviewController
+);
+
+router.put(
+  "/refer-and-earn/me/bank",
+  authMiddleware,
+  validate(candidateUpdateBankDetailsSchema),
+  updateCandidateReferralBankController
+);
+
+router.post(
   "/corporate-launchpad/help-enquiries",
   authMiddleware,
+  publicEnquiryRateLimiter,
   validate(createHelpEnquirySchema),
   createHelpEnquiryController,
 );

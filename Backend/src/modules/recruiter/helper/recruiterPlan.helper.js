@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import ApiError from "../../../utils/apiError.util.js";
 
 const MONTH_NAMES = [
@@ -54,6 +55,23 @@ function resolveDisabledPlan() {
 }
 
 function resolveDefaultPlan(freePricing) {
+  if (freePricing && freePricing.isActive === false) {
+    return {
+      planType: "Default",
+      monthlyLimit: 0,
+      applicationLimit: 0,
+      isUnlimitedApplications: false,
+      isQuotaDisabled: true,
+      disabledNote:
+        freePricing.disabledDescription ||
+        "Free job posting is currently unavailable.",
+      applicationLimitText: "0 / Unavailable",
+      customValidityText: "NA",
+      customStatusText: "NA",
+      effectiveCustomStatus: null,
+    };
+  }
+
   const defaultFreeLimit = freePricing?.jobPostsPerMonth ?? 5;
   const defaultAppLimit = freePricing?.applicationsPerJob ?? 50;
 
@@ -184,6 +202,9 @@ export async function assertMonthlyFreeLimitNotReached({
     const msg =
       effPlan.planType === "Disabled"
         ? "Free job posting is disabled for your account. Please choose the Starter plan to post this opportunity."
+        : effPlan.planType === "Default"
+        ? effPlan.disabledNote ||
+          "Free job posting is currently unavailable. Please choose the Starter plan to post this opportunity."
         : `Your custom free posting plan is currently ${effPlan.customStatusText.toLowerCase()}. Please choose the Starter plan or contact admin.`;
     throw new ApiError(403, msg);
   }
@@ -195,4 +216,208 @@ export async function assertMonthlyFreeLimitNotReached({
       `Monthly free posting limit reached (${freeLimit}/${freeLimit}). Please choose the Starter plan to post this opportunity.`
     );
   }
+}
+
+export async function assertStarterServiceAvailable(PricingModel) {
+  if (
+    mongoose.connection?.readyState !== 1 &&
+    PricingModel?.findOne === mongoose.Model.findOne
+  ) {
+    return null;
+  }
+
+  const pricing =
+    (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+    (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean());
+
+  if (pricing && pricing.isActive === false) {
+    throw new ApiError(
+      403,
+      pricing.disabledDescription ||
+        "Starter job posting is currently unavailable.",
+      "SERVICE_UNAVAILABLE"
+    );
+  }
+  return pricing;
+}
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function resolveFreePostLiveDurationDays(freePricing) {
+  const raw = Number(freePricing?.postLiveDuration);
+  if (Number.isFinite(raw) && raw > 0) {
+    return Math.trunc(raw);
+  }
+  return 30;
+}
+
+export async function loadFreePricingSafely(PricingModel) {
+  if (
+    mongoose.connection?.readyState !== 1 &&
+    PricingModel?.findOne === mongoose.Model.findOne
+  ) {
+    return null;
+  }
+  return PricingModel.findOne({ key: "FREE_JOB_POST" }).lean();
+}
+
+/**
+ * Enforces that a free-plan opportunity's application deadline does not exceed
+ * the admin-configured `postLiveDuration` (in days) from today.
+ */
+export function assertFreeDeadlineWithinLimit({
+  deadline,
+  freePricing,
+  now = new Date(),
+}) {
+  if (!deadline) return;
+  const parsed = new Date(deadline);
+  if (Number.isNaN(parsed.getTime())) return;
+
+  const maxDays = resolveFreePostLiveDurationDays(freePricing);
+  const istToday = new Date(now.getTime() + IST_OFFSET_MS);
+  const maxDate = new Date(
+    Date.UTC(
+      istToday.getUTCFullYear(),
+      istToday.getUTCMonth(),
+      istToday.getUTCDate() + maxDays,
+      23,
+      59,
+      59,
+      999
+    )
+  );
+
+  if (parsed.getTime() > maxDate.getTime()) {
+    throw new ApiError(
+      400,
+      `Free plan application deadline cannot exceed ${maxDays} days from today.`
+    );
+  }
+}
+
+export async function loadPaidPricingSafely(PricingModel) {
+  if (
+    mongoose.connection?.readyState !== 1 &&
+    PricingModel?.findOne === mongoose.Model.findOne
+  ) {
+    return null;
+  }
+  return (
+    (await PricingModel.findOne({ key: "JOB_POSTING" }).lean()) ||
+    (await PricingModel.findOne({ key: "PAID_JOB_POST" }).lean())
+  );
+}
+
+export async function loadDefaultPaidVisibilityDays(PricingModel) {
+  const { resolvePaidVisibilityDays } = await import(
+    "../../../helpers/opportunityExpiry.helper.js"
+  );
+  const paidPricing = await loadPaidPricingSafely(PricingModel);
+  return resolvePaidVisibilityDays(paidPricing, null);
+}
+
+const parseDeadlineInIst = (newDeadline) => {
+  if (!newDeadline) return { parsed: null, isDateOnly: false };
+  if (typeof newDeadline === "string" && /^\d{4}-\d{2}-\d{2}$/.test(newDeadline.trim())) {
+    const [y, m, d] = newDeadline.trim().split("-").map(Number);
+    const endOfIstDayMs = Date.UTC(y, m - 1, d, 23, 59, 59, 999) - IST_OFFSET_MS;
+    return { parsed: new Date(endOfIstDayMs), isDateOnly: true };
+  }
+  const parsed = new Date(newDeadline);
+  return { parsed: Number.isNaN(parsed.getTime()) ? null : parsed, isDateOnly: false };
+};
+
+/**
+ * Validates that a paid job/internship being reopened still has remaining
+ * paid visibility days and that the new deadline falls within that window.
+ */
+export async function assertPaidReopenDeadlineWithinWindow({
+  record,
+  newDeadline,
+  paidPricing,
+  now = new Date(),
+}) {
+  const {
+    resolvePaidVisibilityDays,
+    resolvePaidExpiresAt,
+    getRemainingPaidDays,
+  } = await import("../../../helpers/opportunityExpiry.helper.js");
+
+  const visibilityDays = resolvePaidVisibilityDays(paidPricing, record);
+  const paidExpiresAt = resolvePaidExpiresAt(record, visibilityDays);
+  const remainingDays = getRemainingPaidDays(record, visibilityDays, now);
+
+  if (paidExpiresAt && remainingDays <= 0) {
+    throw new ApiError(
+      400,
+      "Paid visibility window has expired. No remaining days left to reopen."
+    );
+  }
+
+  const { parsed: rawParsedDeadline, isDateOnly } = parseDeadlineInIst(newDeadline);
+  if (!rawParsedDeadline) {
+    throw new ApiError(
+      400,
+      "Please provide a future application deadline to reopen this opportunity."
+    );
+  }
+
+  let parsedDeadline = rawParsedDeadline;
+
+  if (paidExpiresAt) {
+    const expiresIst = new Date(paidExpiresAt.getTime() + IST_OFFSET_MS);
+    const expiresEndOfIstDayMs =
+      Date.UTC(
+        expiresIst.getUTCFullYear(),
+        expiresIst.getUTCMonth(),
+        expiresIst.getUTCDate(),
+        23,
+        59,
+        59,
+        999
+      ) - IST_OFFSET_MS;
+
+    if (parsedDeadline.getTime() > expiresEndOfIstDayMs) {
+      throw new ApiError(
+        400,
+        `Application deadline cannot exceed the remaining ${remainingDays} ${
+          remainingDays === 1 ? "day" : "days"
+        } of your paid visibility window.`
+      );
+    }
+
+    // Cap date-only deadlines on the expiry day to the exact paidExpiresAt timestamp.
+    if (isDateOnly && parsedDeadline.getTime() > paidExpiresAt.getTime()) {
+      parsedDeadline = new Date(paidExpiresAt.getTime());
+    }
+  }
+
+  if (parsedDeadline.getTime() <= now.getTime()) {
+    throw new ApiError(
+      400,
+      "Please provide a future application deadline to reopen this opportunity."
+    );
+  }
+
+  return { visibilityDays, paidExpiresAt, remainingDays, parsedDeadline };
+}
+
+export function buildReopenHistoryEntry({
+  record,
+  newDeadline,
+  deadlineField,
+  role = "RECRUITER",
+  userId = null,
+  now = new Date(),
+}) {
+  return {
+    closedAt: record?.closedAt || (record?.[deadlineField] ? new Date(record[deadlineField]) : null),
+    reopenedAt: now,
+    reopenedByRole: role,
+    reopenedById: userId || null,
+    previousDeadline: record?.[deadlineField] ? new Date(record[deadlineField]) : null,
+    newDeadline: newDeadline ? new Date(newDeadline) : null,
+  };
 }

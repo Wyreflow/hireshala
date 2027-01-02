@@ -135,19 +135,22 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
     metadata: body.metadata,
   });
 
+  let emailWasSent = false;
   if (shouldDeliverEmail) {
-    await sendMail({
+    const emailResult = await sendMail({
       to: candidate.candidateEmail,
       subject: finalSubject,
       html: email.html,
       text: email.text,
     });
 
-    // Mark sent only after the mailer accepts the candidate recipient.
-    offer = await updateOfferById(offer._id, recruiterId, {
-      status: OFFER_STATUSES.UNDER_REVIEW,
-      emailSentAt: new Date(),
-    });
+    if (!emailResult?.skipped) {
+      offer = await updateOfferById(offer._id, recruiterId, {
+        status: OFFER_STATUSES.UNDER_REVIEW,
+        emailSentAt: new Date(),
+      });
+      emailWasSent = true;
+    }
 
     await createNotification({
       recipient: candidate.notificationRecipientId,
@@ -159,7 +162,7 @@ export const sendOfferService = async (user, candidateId, body = {}) =>
   }
 
   emitOfferEvent(OFFER_EVENTS.CREATED, offer);
-  if (shouldDeliverEmail) emitOfferEvent(OFFER_EVENTS.SENT, offer);
+  if (emailWasSent) emitOfferEvent(OFFER_EVENTS.SENT, offer);
 
   return normalizeOffer(offer.toObject ? offer.toObject() : offer);
 };

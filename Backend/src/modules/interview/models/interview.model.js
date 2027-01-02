@@ -21,20 +21,17 @@ const interviewSchema = new mongoose.Schema(
       ref: "Job",
       required: false,
       default: null,
-      index: true,
     },
     internshipId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Internship",
       required: false,
       default: null,
-      index: true,
     },
     recruiterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     scheduledAt: {
       type: Date,
@@ -107,6 +104,10 @@ interviewSchema.pre("save", function () {
     );
   }
 });
+
+interviewSchema.index({ recruiterId: 1, status: 1, scheduledAt: 1 });
+interviewSchema.index({ jobId: 1, status: 1 });
+interviewSchema.index({ internshipId: 1, status: 1 });
 
 export const Interview = mongoose.model("Interview", interviewSchema);
 export default Interview;

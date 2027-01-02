@@ -2,6 +2,7 @@
 import Job from "../../../job/models/job.model.js";
 import Internship from "../../../internship/models/internship.model.js";
 import { findDeletedRecruiterIds } from "./recruiter-access.repository.js";
+import { buildSafeRegex } from "../../../../utils/regex.util.js";
 
 // ==========================================
 // UPDATE RECRUITER STATUS
@@ -9,13 +10,16 @@ import { findDeletedRecruiterIds } from "./recruiter-access.repository.js";
 
 export const updateRecruiterStatus = async (
   recruiterId,
-  status
+  status,
+  reason = ""
 ) => {
+  const cleanReason = status === "rejected" ? String(reason || "").trim() : "";
   return await Recruiter.findByIdAndUpdate(
     recruiterId,
     {
       $set: {
         accountStatus: status,
+        rejectionReason: cleanReason,
       },
     },
     {
@@ -128,9 +132,8 @@ export const exportRecruiters = async ({
   // Search recruiter/company
   let filteredRecruiters = recruiters;
 
-  if (search) {
-    const searchRegex = new RegExp(search, "i");
-
+  const searchRegex = buildSafeRegex(search);
+  if (searchRegex) {
     filteredRecruiters = recruiters.filter((recruiter) => {
       const recruiterName =
         `${recruiter.firstName || ""} ${recruiter.lastName || ""}`;

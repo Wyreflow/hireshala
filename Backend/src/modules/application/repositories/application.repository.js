@@ -6,6 +6,9 @@ import { generateApplicationCode } from "../utils/applicationCode.util.js";
 import Candidate from "../../candidate/models/candidate.model.js";
 import Recruiter from "../../recruiter/models/recruiter.model.js";
 import ApiError from "../../../utils/apiError.util.js";
+import { escapeSearchTerm } from "../../../utils/regex.util.js";
+import { detectOwnershipViolation } from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 
 /**
  * Determine whether a Job or Internship document is a HireShala-managed
@@ -78,6 +81,23 @@ const findExistingApplication = async ({
   return await Application.findOne(query).lean();
 };
 
+const isPlaceholderCompanyName = (name) => {
+  const normalized = String(name || "").trim().toLowerCase();
+  return !normalized || normalized === "hireshala" || normalized === "hireshala partner";
+};
+
+const pickCompanyName = (...candidates) => {
+  let fallback = null;
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    if (!isPlaceholderCompanyName(trimmed)) return trimmed;
+    if (!fallback) fallback = trimmed;
+  }
+  return fallback;
+};
+
 const enrichApplicationOpportunityStatus = (app) => {
   if (!app) return app;
 
@@ -98,12 +118,15 @@ const enrichApplicationOpportunityStatus = (app) => {
     ? "DELETED"
     : (isPopulatedObject ? target.status : null) || null;
   const jobTitle = (isPopulatedObject ? target.title : null) || app.jobTitle || null;
-  const companyName =
-    (isPopulatedObject
-      ? target.companyId?.organizationName || target.companyName
-      : null) ||
-    app.companyName ||
-    null;
+  const companyName = isPopulatedObject
+    ? pickCompanyName(
+        target.companyId?.organizationName,
+        target.companyName,
+        target.recruiterId?.companyName,
+        target.recruiterId?.organizationName,
+        app.companyName,
+      )
+    : pickCompanyName(app.companyName);
 
   return {
     ...app,
@@ -131,40 +154,47 @@ const getCandidateApplications = async (
 
   const skip = (page - 1) * limit;
 
-  const applications = await Application.find(filter)
-    .sort({
-      createdAt: -1,
-    })
-    .skip(skip)
-    .limit(limit)
-    .populate("candidateId", "firstName lastName email profilePicture")
-  .populate({
-    path: "jobId",
-    select: "title companyName location package companyId isManaged postedByType badge employmentType status isDeleted deletedAt deletedByRole",
-    populate: {
-      path: "companyId",
-      select: "organizationName logo",
-    },
-  })
-  .populate({
-    path: "internshipId",
-    select: "title companyName location stipend companyId isManaged postedByType badge internshipType status isDeleted deletedAt deletedByRole",
-    populate: {
-      path: "companyId",
-      select: "organizationName logo",
-    },
-  })
-  .lean();
-    // .populate("candidateId", "firstName lastName email profilePicture")
-    // .populate("jobId", "title companyName location package ")
-    // .populate("jobId.companyId","organizationName logo")
-    // .populate("internshipId", "title companyName location stipend")
-    // .populate("internshipId.companyId","organizationName logo")
-    // .lean();
+  const [applications, total, candidateProfile] = await Promise.all([
+    Application.find(filter)
+      .sort({
+        createdAt: -1,
+      })
+      .skip(skip)
+      .limit(limit)
+      .populate("candidateId", "firstName lastName email profilePicture")
+      .populate({
+        path: "jobId",
+        select: "title companyName location package companyId recruiterId isManaged postedByType badge employmentType status applicationEndDate isDeleted deletedAt deletedByRole",
+        populate: [
+          {
+            path: "companyId",
+            select: "organizationName logo",
+          },
+          {
+            path: "recruiterId",
+            select: "firstName lastName companyName",
+          },
+        ],
+      })
+      .populate({
+        path: "internshipId",
+        select: "title companyName location stipend companyId recruiterId isManaged postedByType badge internshipType status applicationDeadline isActive isDeleted deletedAt deletedByRole",
+        populate: [
+          {
+            path: "companyId",
+            select: "organizationName logo",
+          },
+          {
+            path: "recruiterId",
+            select: "firstName lastName companyName",
+          },
+        ],
+      })
+      .lean(),
+    Application.countDocuments(filter),
+    Candidate.findOne({ userId: candidateId }).select("resume").lean(),
+  ]);
 
-  const total = await Application.countDocuments(filter);
-
-  const candidateProfile = await Candidate.findOne({ userId: candidateId }).select("resume").lean();
   const defaultResume = candidateProfile?.resume || null;
 
   const formattedApplications = applications.map((app) => {
@@ -198,13 +228,19 @@ const getApplicationById = async (applicationId) => {
   })
     .populate({
       path: "jobId",
-      select: "title companyName companyId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status isDeleted deletedAt deletedByRole",
-      populate: { path: "companyId", select: "organizationName logo" },
+      select: "title companyName companyId recruiterId location package stipend isManaged postedByType badge employmentType aboutTheRole roleResponsibilities requirements preferredQualifications status applicationEndDate isDeleted deletedAt deletedByRole",
+      populate: [
+        { path: "companyId", select: "organizationName logo" },
+        { path: "recruiterId", select: "firstName lastName companyName" },
+      ],
     })
     .populate({
       path: "internshipId",
-      select: "title companyName companyId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status isDeleted deletedAt deletedByRole",
-      populate: { path: "companyId", select: "organizationName logo" },
+      select: "title companyName companyId recruiterId location stipend isManaged postedByType badge internshipType aboutRole rolesAndResponsibilities requirements preferredQualification status applicationDeadline isActive isDeleted deletedAt deletedByRole",
+      populate: [
+        { path: "companyId", select: "organizationName logo" },
+        { path: "recruiterId", select: "firstName lastName companyName" },
+      ],
     })
     .lean();
 
@@ -373,7 +409,7 @@ const getRecruiterApplications = async ({
   jobId,
 }) => {
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
-  const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapeRegex = (value) => escapeSearchTerm(value);
 
   const ownership = [];
 
@@ -638,6 +674,21 @@ const verifyRecruiterOwnership = async (applicationId, recruiterIdOrUserId) => {
     const oppRecruiterId = application.jobId?.recruiterId?.toString() || application.internshipId?.recruiterId?.toString();
 
     if (!oppRecruiterId || oppRecruiterId !== effectiveRecruiterId) {
+        dispatchPassiveTelemetry(
+          () =>
+            detectOwnershipViolation({
+              user: { id: recruiterIdOrUserId, role: "recruiter" },
+              resourceType: "APPLICATION",
+              resourceId: application._id || applicationId,
+              ownerExists: Boolean(oppRecruiterId),
+              isCrossTenant: Boolean(oppRecruiterId),
+              actorTenantId: effectiveRecruiterId,
+              targetTenantId: oppRecruiterId,
+              decisionSource: "application.repository.verifyRecruiterOwnership",
+              reason: "APPLICATION_NOT_RECRUITER_OWNER",
+            }),
+          "application.repository.verifyRecruiterOwnership",
+        );
         throw new ApiError(403, "Unauthorized: You do not own this application");
     }
 
@@ -675,6 +726,49 @@ const updateApplicationStatus = async (
     await application.save();
 
     return application;
+};
+
+// --------------------------------------------------- //
+//     Reactivate Rejected Premium Application         //
+// --------------------------------------------------- //
+const reactivateRejectedApplication = async (
+  applicationId,
+  {
+    resume,
+    resumeId,
+    coverLetter,
+    availability,
+    expectedStipend,
+    appliedAt,
+  } = {},
+) => {
+  const application = await Application.findById(applicationId);
+
+  if (!application) {
+    throw new ApiError(404, "Application not found");
+  }
+
+  const now = appliedAt instanceof Date ? appliedAt : new Date();
+  application.status = Status.APPLIED;
+  application.appliedAt = now;
+  application.joiningDate = null;
+  application.joiningWorkMode = null;
+
+  if (resume !== undefined) application.resume = resume;
+  if (resumeId !== undefined) application.resumeId = resumeId;
+  if (coverLetter !== undefined) application.coverLetter = coverLetter;
+  if (availability !== undefined) application.availability = availability;
+  if (expectedStipend !== undefined) application.expectedStipend = expectedStipend;
+
+  application.statusHistory.push({
+    status: Status.APPLIED,
+    changedAt: now,
+    note: "Candidate re-applied after cooldown",
+  });
+
+  await application.save();
+
+  return application;
 };
 
 
@@ -772,6 +866,8 @@ export default {
   createApplication,
 
   findExistingApplication,
+
+  reactivateRejectedApplication,
 
   getCandidateApplications,
 

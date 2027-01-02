@@ -1,6 +1,11 @@
 import { z } from "zod";
 import mongoose from "mongoose";
 import {Status} from "../models/application.model.js";
+import {
+  emptyStringToUndefined,
+  strictQueryString,
+  strictIntQuery,
+} from "../../../utils/validation.util.js";
 
 const objectId = z.string().refine((value) => mongoose.Types.ObjectId.isValid(value), "Invalid ObjectId");
 export const createApplicationSchema = z.object({
@@ -42,19 +47,40 @@ export const createApplicationSchema = z.object({
 );
 
 
+export const getRecruiterApplicationStatsSchema = z
+  .object({
+    jobId: z.preprocess(emptyStringToUndefined, objectId.optional()),
+    internshipId: z.preprocess(emptyStringToUndefined, objectId.optional()),
+    applicationType: z.preprocess(
+      emptyStringToUndefined,
+      z.enum(["JOB", "INTERNSHIP"]).optional(),
+    ),
+    type: z.preprocess(
+      emptyStringToUndefined,
+      z.enum(["JOB", "INTERNSHIP"]).optional(),
+    ),
+  })
+  .strict();
+
 export const getRecruiterApplicationsSchema = z.object({
   query: z
     .object({
-      type: z.enum(["JOB", "INTERNSHIP"]).optional(),
-      applicationType: z.enum(["JOB", "INTERNSHIP"]).optional(),
-      page: z.coerce.number().int().positive().optional(),
-      limit: z.coerce.number().int().positive().optional(),
-      status: z.string().optional(),
-      search: z.string().optional(),
-      jobId: z.string().optional(),
-      job: z.string().optional(),
+      type: z.preprocess(
+        emptyStringToUndefined,
+        z.enum(["JOB", "INTERNSHIP"]).optional(),
+      ),
+      applicationType: z.preprocess(
+        emptyStringToUndefined,
+        z.enum(["JOB", "INTERNSHIP"]).optional(),
+      ),
+      page: strictIntQuery("Page", { defaultValue: 1, min: 1, max: 100000 }),
+      limit: strictIntQuery("Limit", { defaultValue: 10, min: 1, max: 100 }),
+      status: strictQueryString("Status", 50),
+      search: strictQueryString("Search", 100),
+      jobId: strictQueryString("Job ID", 100),
+      job: strictQueryString("Job", 100),
     })
-    .passthrough(),
+    .strict(),
 });
 
 export const getCandidateApplicationsSchema = z.object({
@@ -145,6 +171,7 @@ const parseQuery = (schema) => (req, res, next) => {
   next();
 };
 
+export const validateRecruiterApplicationStatsQuery = parseQuery(getRecruiterApplicationStatsSchema);
 export const validateRecruiterApplicationsQuery = parseQuery(getRecruiterApplicationsSchema.shape.query);
 export const validateCandidateApplicationsQuery = parseQuery(getCandidateApplicationsSchema.shape.query);
 export const validateApplicationStatusBody = (req, res, next) => {

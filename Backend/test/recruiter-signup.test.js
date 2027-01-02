@@ -186,3 +186,24 @@ test("validate middleware returns 400 validation errors for bypassed API request
   assert.equal(validPersonalRes.sanitizedBody.companyName, "Acme & Co.");
   assert.equal(validPersonalRes.sanitizedBody.email, "name@gmail.com");
 });
+
+test("registerRecruiter returns generic 409 message without leaking existing account role", async (t) => {
+  const { registerRecruiter } = await import(
+    "../src/modules/recruiter/services/signup.service.js"
+  );
+  const { default: User } = await import(
+    "../src/modules/auth/models/user.model.js"
+  );
+  const { ROLES } = await import("../src/constants/roles.constant.js");
+
+  let mockUser = null;
+  t.mock.method(User, "findOne", async () => mockUser);
+
+  for (const role of [ROLES.STUDENT, ROLES.ADMIN, ROLES.RECRUITER]) {
+    mockUser = { role, isEmailVerified: true };
+    await assert.rejects(
+      () => registerRecruiter(buildValidPayload()),
+      (err) => err.statusCode === 409 && err.message === "Email already exists"
+    );
+  }
+});

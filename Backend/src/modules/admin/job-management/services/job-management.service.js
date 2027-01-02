@@ -6,14 +6,15 @@ import ApiError from "../../../../utils/apiError.util.js";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 
 const ALLOWED_JOB_TRANSITIONS = {
-  [JOB_STATUS.DRAFT]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED],
-  [JOB_STATUS.UNDER_REVIEW]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD, JOB_STATUS.RECHECK],
+  [JOB_STATUS.DRAFT]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED],
+  [JOB_STATUS.UNDER_REVIEW]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD, JOB_STATUS.RECHECK, JOB_STATUS.CLOSED],
   [JOB_STATUS.RECHECK]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.ON_HOLD, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW],
   [JOB_STATUS.ON_HOLD]: [JOB_STATUS.PUBLISHED, JOB_STATUS.REJECTED, JOB_STATUS.CLOSED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK],
   [JOB_STATUS.PUBLISHED]: [JOB_STATUS.CLOSED, JOB_STATUS.ON_HOLD, JOB_STATUS.REJECTED],
   [JOB_STATUS.CLOSED]: [JOB_STATUS.PUBLISHED, JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.REJECTED],
   [JOB_STATUS.REJECTED]: [JOB_STATUS.UNDER_REVIEW, JOB_STATUS.RECHECK, JOB_STATUS.PUBLISHED],
   [JOB_STATUS.EXPIRED]: [
+    JOB_STATUS.PUBLISHED,
     JOB_STATUS.REJECTED,
     JOB_STATUS.CLOSED,
   ],
@@ -38,6 +39,8 @@ import {
   isOpportunityExpired,
   normalizeExpiredOpportunity,
 } from "../../../../helpers/opportunityExpiry.helper.js";
+import { enrichOpportunityEmails } from "../../../recruiter/helper/recruiterEmail.helper.js";
+import { invalidateJobCaches } from "../../../../utils/responseCache.util.js";
 
 export const getAllJobsService = async (query) => {
   const jobQuery = buildJobQuery(query);
@@ -82,8 +85,18 @@ export const getAllJobsService = async (query) => {
     );
   }
 
+  const PricingModel = (
+    await import("../../content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
   const result = jobs.map((job) => {
-    const jobObj = normalizeExpiredOpportunity(job, "applicationEndDate");
+    const jobObj = enrichOpportunityEmails(
+      normalizeExpiredOpportunity(job, "applicationEndDate", new Date(), defaultVisibilityDays),
+    );
     const companyName =
       jobObj.companyId?.organizationName ||
       jobObj.companyId?.name ||
@@ -111,7 +124,19 @@ export const getAllJobsService = async (query) => {
 export const getJobByIdService = async (jobId) => {
   const job = await jobRepository.findJobById(jobId, ["recruiterId", "companyId"]);
 
-  return job ? normalizeExpiredOpportunity(job, "applicationEndDate") : null;
+  const PricingModel = (
+    await import("../../content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
+  return job
+    ? enrichOpportunityEmails(
+        normalizeExpiredOpportunity(job, "applicationEndDate", new Date(), defaultVisibilityDays)
+      )
+    : null;
 };
 
 export const publishJobService = async (jobId) => {
@@ -147,7 +172,7 @@ export const getAdminStatsService = async () => {
 /* -------------------------------------------------------------------------- */
 
 export const updateJobStatusService = async (jobId, status, options = {}) => {
-  const { reason = "", adminUserId = null } =
+  const { reason = "", adminUserId = null, applicationEndDate } =
     typeof options === "string" ? { adminUserId: options } : options || {};
   const trimmedReason = String(reason || "").trim();
 
@@ -157,8 +182,15 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     throw new ApiError(404, "Job not found");
   }
 
+  const isExpiredJob = isOpportunityExpired(job, "applicationEndDate");
+  const isReopeningPaidJob =
+    status === JOB_STATUS.PUBLISHED &&
+    Boolean(job.isPaid) &&
+    (job.status === JOB_STATUS.CLOSED || job.status === JOB_STATUS.EXPIRED || isExpiredJob);
+
   if (
-    isOpportunityExpired(job, "applicationEndDate") &&
+    isExpiredJob &&
+    !isReopeningPaidJob &&
     (status === JOB_STATUS.PUBLISHED ||
       status === JOB_STATUS.UNDER_REVIEW ||
       status === JOB_STATUS.RECHECK)
@@ -206,7 +238,8 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
 
   const updatePayload = { status };
   if (status === JOB_STATUS.PUBLISHED) {
-    updatePayload.publishedAt = new Date();
+    const now = new Date();
+    updatePayload.publishedAt = job.publishedAt || now;
     updatePayload.isActive = true;
     updatePayload.rejectionReason = "";
     updatePayload.rejectedAt = null;
@@ -214,8 +247,66 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
     updatePayload.recheckReason = "";
     updatePayload.recheckedAt = null;
     updatePayload.recheckedBy = null;
+
+    if (job.isPaid && !job.paidExpiresAt) {
+      const PricingModel = (
+        await import("../../content-management/models/pricing-model.model.js")
+      ).default;
+      const { loadPaidPricingSafely } = await import(
+        "../../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      const {
+        resolvePaidVisibilityDays,
+        computePaidVisibilityExpiresAt,
+      } = await import("../../../../helpers/opportunityExpiry.helper.js");
+      const paidPricing = await loadPaidPricingSafely(PricingModel);
+      const visibilityDays = resolvePaidVisibilityDays(paidPricing, job);
+      updatePayload.paidVisibilityDays = visibilityDays;
+      updatePayload.paidExpiresAt = computePaidVisibilityExpiresAt(
+        updatePayload.publishedAt,
+        visibilityDays
+      );
+    }
+
+    if (isReopeningPaidJob) {
+      const nextDeadline = applicationEndDate || job.applicationEndDate;
+      const PricingModel = (
+        await import("../../content-management/models/pricing-model.model.js")
+      ).default;
+      const {
+        loadPaidPricingSafely,
+        assertPaidReopenDeadlineWithinWindow,
+        buildReopenHistoryEntry,
+      } = await import("../../../recruiter/helper/recruiterPlan.helper.js");
+      const paidPricing = await loadPaidPricingSafely(PricingModel);
+      const { parsedDeadline } = await assertPaidReopenDeadlineWithinWindow({
+        record: {
+          ...(job.toObject?.() || job),
+          paidExpiresAt: updatePayload.paidExpiresAt || job.paidExpiresAt,
+        },
+        newDeadline: nextDeadline,
+        paidPricing,
+        now,
+      });
+      updatePayload.applicationEndDate = parsedDeadline;
+      updatePayload.reopenedAt = now;
+      updatePayload.reopenHistory = [
+        ...(Array.isArray(job.reopenHistory) ? job.reopenHistory : []),
+        buildReopenHistoryEntry({
+          record: job,
+          newDeadline: parsedDeadline,
+          deadlineField: "applicationEndDate",
+          role: "ADMIN",
+          userId: adminUserId,
+          now,
+        }),
+      ];
+    }
   } else {
     updatePayload.publishedAt = null;
+    if (status === JOB_STATUS.CLOSED && job.status !== JOB_STATUS.CLOSED) {
+      updatePayload.closedAt = new Date();
+    }
     if (
       status === JOB_STATUS.REJECTED ||
       status === JOB_STATUS.CLOSED ||
@@ -254,6 +345,10 @@ export const updateJobStatusService = async (jobId, status, options = {}) => {
 
   if (!updatedJob) {
     throw new ApiError(500, "Failed to update job status");
+  }
+
+  if (wasPublished || status === JOB_STATUS.PUBLISHED) {
+    await invalidateJobCaches();
   }
 
   if ((wasPublished && status !== JOB_STATUS.PUBLISHED) || status === JOB_STATUS.REJECTED) {
@@ -351,6 +446,7 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
   }
 
   const trimmedReason = String(reason || "").trim();
+  const wasPublished = job.status === JOB_STATUS.PUBLISHED;
   const updatedJob = await jobRepository.updateJob(jobId, {
     status: JOB_STATUS.DELETED,
     isDeleted: true,
@@ -363,6 +459,10 @@ export const deleteAdminJobService = async (jobId, reason, adminUserId = null) =
 
   if (!updatedJob) {
     throw new ApiError(500, "Failed to delete job post");
+  }
+
+  if (wasPublished) {
+    await invalidateJobCaches();
   }
 
   emitOpportunityRemoved({

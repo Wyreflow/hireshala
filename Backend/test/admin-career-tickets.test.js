@@ -19,6 +19,10 @@ import {
   updateCareerSupportTicketStatusService,
 } from "../src/modules/admin/career-guidance-management/services/career-support-tickets.service.js";
 import {
+  ensureCandidateStudentIds,
+  loadCandidatesById,
+} from "../src/modules/admin/career-guidance-management/services/candidate-lookup.service.js";
+import {
   validateTicketParams,
   validateTicketStatusBody,
 } from "../src/modules/admin/career-guidance-management/validations/career-guidance-management.validation.js";
@@ -38,7 +42,7 @@ const candidateDoc = (over = {}) => ({
     currentAddress: { city: "Indore", state: "Madhya Pradesh" },
     permanentAddress: { address: { state: "Rajasthan" } },
   },
-  academics: { higherEducation: { degree: "B.Tech", passingYear: 2026, collegeName: "ABC College" } },
+  academics: { higherEducation: { degree: "B.Tech", passingYear: 2026, collegeName: "ABC College", collegeState: "Karnataka" } },
   preferences: { preferredJobTypes: ["Full-time", "Internship"], preferredRoles: ["Frontend Developer", "QA"] },
   ...over,
 });
@@ -109,6 +113,7 @@ test("a row carries the student's profile details next to the ticket", () => {
   assert.equal(row.currentState, "Madhya Pradesh");
   assert.equal(row.currentCity, "Indore");
   assert.equal(row.birthplaceState, "Rajasthan");
+  assert.equal(row.collegeState, "Karnataka");
   assert.equal(row.degree, "B.Tech");
   assert.equal(row.status, "Pending");
   assert.equal(row.submittedOn, "02 Dec 2026");
@@ -207,6 +212,7 @@ test("the list service returns only paid students' tickets, with profile details
     assert.deepEqual(filterUsed["tickets.0"], { $exists: true });
     assert.deepEqual(result.tickets.map((row) => row.ticketId), ["HS-2026-4507", "HS-2026-1111"]);
     assert.equal(result.tickets[0].degree, "B.Tech");
+    assert.equal(result.tickets[0].collegeState, "Karnataka");
     assert.equal(result.tickets[0].studentId, "HS000001");
     assert.equal(result.stats.totalTickets, 2);
     assert.equal(result.stats.closed, 1);
@@ -334,4 +340,119 @@ test("the ticket id must be a real id", async () => {
 
   const bad = await runValidator(validateTicketParams, { params: { ticketId: "../etc/passwd" } });
   assert.ok(bad.error);
+});
+
+test("studentId, birthplaceState, and collegeState map cleanly per student or fall back to dashes", async () => {
+  for (const blank of [undefined, null, "", "   "]) {
+    const candidate = candidateDoc({
+      personal: {
+        contactNumber: "9000000001",
+        currentAddress: { city: "Indore", state: "Madhya Pradesh" },
+        permanentAddress: { sameAsCurrent: false, address: { country: "India" } },
+      },
+      academics: { higherEducation: { degree: "B.Tech", collegeLocation: "Bengaluru", collegeState: blank } },
+    });
+    const row = buildTicketRow({ booking: bookingDoc(candidate, [ticketDoc()]), ticket: ticketDoc(), candidate });
+    assert.equal(row.collegeState, "—");
+    assert.equal(row.currentState, "Madhya Pradesh");
+    assert.equal(row.birthplaceState, "—");
+  }
+
+  const sameAsCurrentCandidate = candidateDoc({
+    personal: {
+      contactNumber: "9000000002",
+      currentAddress: { city: "Bengaluru", state: "Karnataka" },
+      permanentAddress: { sameAsCurrent: true, address: { country: "India" } },
+    },
+  });
+  const sameRow = buildTicketRow({
+    booking: bookingDoc(sameAsCurrentCandidate, [ticketDoc()]),
+    ticket: ticketDoc(),
+    candidate: sameAsCurrentCandidate,
+  });
+  assert.equal(sameRow.birthplaceState, "Karnataka");
+  assert.equal(sameRow.currentState, "Karnataka");
+
+  const first = candidateDoc({ _id: oid(), firstName: "Asha" });
+  const second = candidateDoc({
+    _id: oid(),
+    userId: { _id: oid(), studentId: "HS000002" },
+    firstName: "Vikram",
+    personal: {
+      contactNumber: "9000000003",
+      currentAddress: { city: "Pune", state: "Maharashtra" },
+      permanentAddress: { sameAsCurrent: false, address: { state: "Gujarat" } },
+    },
+    academics: { higherEducation: { degree: "MBA", passingYear: 2025, collegeState: "Tamil Nadu" } },
+  });
+  const third = candidateDoc({
+    _id: oid(),
+    userId: { _id: oid() },
+    firstName: "Neha",
+    personal: {
+      contactNumber: "9000000004",
+      currentAddress: { city: "Jaipur", state: "Rajasthan" },
+      permanentAddress: { sameAsCurrent: false, address: { country: "India" } },
+    },
+    academics: { higherEducation: { degree: "B.Sc", passingYear: 2024 } },
+  });
+  const t1 = ticketDoc({ _id: hexAt("2026-11-23T08:00:00.000Z"), ticketId: "HS-2026-0001" });
+  const t2 = ticketDoc({ _id: hexAt("2026-11-22T08:00:00.000Z"), ticketId: "HS-2026-0002" });
+  const t3 = ticketDoc({ _id: hexAt("2026-11-21T08:00:00.000Z"), ticketId: "HS-2026-0003" });
+
+  const originals = { guidanceFind: CareerGuidance.find, candidateFind: Candidate.find };
+  CareerGuidance.find = () => ({
+    lean: async () => [bookingDoc(first, [t1]), bookingDoc(second, [t2]), bookingDoc(third, [t3])],
+  });
+  Candidate.find = () => ({
+    select: () => ({ populate: () => ({ lean: async () => [first, second, third] }) }),
+  });
+
+  try {
+    const result = await getCareerSupportTicketsService();
+    assert.deepEqual(
+      result.tickets.map((r) => [r.ticketId, r.studentId, r.currentState, r.birthplaceState, r.collegeState]),
+      [
+        ["HS-2026-0001", "HS000001", "Madhya Pradesh", "Rajasthan", "Karnataka"],
+        ["HS-2026-0002", "HS000002", "Maharashtra", "Gujarat", "Tamil Nadu"],
+        ["HS-2026-0003", "—", "Rajasthan", "—", "—"],
+      ]
+    );
+  } finally {
+    CareerGuidance.find = originals.guidanceFind;
+    Candidate.find = originals.candidateFind;
+  }
+});
+
+test("ensureCandidateStudentIds persists and attaches studentId for legacy student accounts", async () => {
+  const uid = oid();
+  const expectedId = `HS${String(uid).slice(-6).toUpperCase()}`;
+  const candidates = [{ _id: oid(), userId: { _id: uid, role: "student" } }];
+  const mockUserModel = {
+    async findById(id) {
+      assert.equal(id, String(uid));
+      return { _id: uid, role: "student" };
+    },
+    async saveStudentAccount(doc) {
+      return { ...doc, studentId: expectedId };
+    },
+  };
+
+  await ensureCandidateStudentIds(candidates, { UserModel: mockUserModel, isDbConnected: true });
+  assert.equal(candidates[0].userId.studentId, expectedId);
+
+  const originalFind = Candidate.find;
+  let capturedFilter = null;
+  Candidate.find = (filter) => {
+    capturedFilter = filter;
+    return { select: () => ({ populate: () => ({ lean: async () => candidates }) }) };
+  };
+  try {
+    const map = await loadCandidatesById([null, candidates[0]._id, undefined], "userId", { populateUserStudentId: true });
+    assert.equal(capturedFilter.$or[0]._id.$in.length, 1);
+    assert.equal(map.get(String(candidates[0]._id))?.userId?.studentId, expectedId);
+    assert.equal(map.get(String(uid))?.userId?.studentId, expectedId);
+  } finally {
+    Candidate.find = originalFind;
+  }
 });

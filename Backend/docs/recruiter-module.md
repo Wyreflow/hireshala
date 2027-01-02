@@ -78,7 +78,7 @@ All paths below are relative to `/api/v1/recruiter`.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| POST | `/signup` | public | Register a recruiter (requires verified registration OTP) |
+| POST | `/signup` | public | Create or resume an unverified recruiter signup and send a registration OTP |
 | GET | `/profile` | recruiter | Get profile with completion, eligibility, and managed flags |
 | PATCH | `/profile` | recruiter | Update profile fields and company association |
 | GET | `/dashboard/stats` | recruiter | Listing, application, and deleted-post counters |
@@ -118,15 +118,13 @@ Personal-domain providers blocked by the schema: `@yahoo.com`, `@hotmail.com`, `
 
 Flow in `signup.service.js`:
 
-1. Reject an existing `User` email with `409 "Email already exists"`.
-2. `assertRegistrationVerified(email)` reads the Redis OTP for purpose `REGISTER`. If it is not verified, throw `400` / code `EMAIL_NOT_VERIFIED`.
-3. If `companyId` is provided, validate the ObjectId and require a company with `verificationStatus === VERIFIED`; pending, rejected, and other statuses are rejected with `400`, missing company with `404`.
-4. Create the `User` with `role: "recruiter"` and `isEmailVerified: true`.
-5. Create the `Recruiter` profile. `companyName` is taken from the selected verified company when `companyId` is used.
-6. When no company was selected but a `companyName` was supplied, auto-create (best effort) a `Company` with `verificationStatus: PENDING`, `showOnWebsite: false`, `createdByModel: "Recruiter"`, matching an existing company by normalized name first. The recruiter is then linked to it.
-7. Create a welcome notification (`source: "recruiter-signup"`).
-8. Consume the registration OTP with `deleteOtp` so signup cannot be replayed.
-9. Return `{ user: { id, email, role, isEmailVerified, isActive }, recruiter }` with HTTP `201`.
+1. Normalize the email. Reject verified accounts and existing non-recruiter accounts with `409`; an unverified recruiter can retry signup and request another OTP.
+2. If `companyId` is provided, validate the ObjectId and require a company with `verificationStatus === VERIFIED`; pending, rejected, and other statuses are rejected with `400`, missing company with `404`.
+3. Create a `User` with `role: "recruiter"` and `isEmailVerified: false`, then create its `Recruiter` profile. `companyName` comes from the selected verified company when `companyId` is used.
+4. When no company was selected but a `companyName` was supplied, auto-create (best effort) a `Company` with `verificationStatus: PENDING`, `showOnWebsite: false`, and `createdByModel: "Recruiter"`, matching an existing company by normalized name first. The recruiter is then linked to it.
+5. Send a `REGISTER` OTP. The recruiter-specific email template at `src/templates/emails/recruiter-registration-otp.template.js` includes the recruiter's first name, company name, and generated OTP; resends through `/auth/send-otp` use the same recruiter profile data. The OTP is valid for 10 minutes.
+6. Create a welcome notification (`source: "recruiter-signup"`).
+7. Return `{ user: { id, email, role, isEmailVerified, isActive }, recruiter }` with HTTP `201`. Email verification is completed separately through the OTP verification endpoint.
 
 ## 6. Profile and company
 

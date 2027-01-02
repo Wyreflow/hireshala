@@ -84,8 +84,31 @@ const internshipSchema = new mongoose.Schema(
 
     workMode: {
       type: String,
-      enum: Object.values(INTERNSHIP_WORK_MODES),
       required: requiredUnlessDraft("Work mode is required"),
+      validate: {
+        validator(value) {
+          if (value === undefined || value === null || value === "") {
+            return true;
+          }
+          const tokens = String(value)
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean);
+          const allowed = Object.values(INTERNSHIP_WORK_MODES);
+          return (
+            tokens.length > 0 &&
+            tokens.every((token) => allowed.includes(token))
+          );
+        },
+        message: "Invalid work mode",
+      },
+      index: true,
+    },
+
+    workModes: {
+      type: [String],
+      enum: Object.values(INTERNSHIP_WORK_MODES),
+      default: [],
       index: true,
     },
 
@@ -125,26 +148,28 @@ const internshipSchema = new mongoose.Schema(
 
     applicationDeadline: {
       type: Date,
-      required: requiredUnlessDraft("Application deadline is required"),
+      default: null,
     },
 
     aboutRole: {
       type: String,
       required: requiredUnlessDraft("About role is required"),
       trim: true,
-      maxlength: 4000,
+      maxlength: 5000,
     },
 
     rolesAndResponsibilities: {
       type: String,
-      required: requiredUnlessDraft("Roles and responsibilities are required"),
+      required: false,
+      default: "",
       trim: true,
-      maxlength: 4000,
+      maxlength: 5000,
     },
 
     requirements: {
       type: String,
-      required: requiredUnlessDraft("Requirements are required"),
+      required: false,
+      default: "",
       trim: true,
       maxlength: 4000,
     },
@@ -159,7 +184,8 @@ const internshipSchema = new mongoose.Schema(
 
     eligibility: {
       type: String,
-      required: requiredUnlessDraft("Eligibility is required"),
+      required: false,
+      default: "",
       trim: true,
       maxlength: 4000,
     },
@@ -231,6 +257,44 @@ const internshipSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Payment",
       default: null,
+    },
+
+    paidVisibilityDays: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
+
+    paidExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
+    closedAt: {
+      type: Date,
+      default: null,
+    },
+
+    reopenedAt: {
+      type: Date,
+      default: null,
+    },
+
+    reopenHistory: {
+      type: [
+        new mongoose.Schema(
+          {
+            closedAt: { type: Date, default: null },
+            reopenedAt: { type: Date, required: true },
+            reopenedByRole: { type: String, enum: ["RECRUITER", "ADMIN"], required: true },
+            reopenedById: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+            previousDeadline: { type: Date, default: null },
+            newDeadline: { type: Date, default: null },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
     },
 
     contactEmail: {
@@ -340,6 +404,13 @@ const internshipSchema = new mongoose.Schema(
     views: {
       type: Number,
       default: 0,
+      min: 0,
+    },
+
+    uniqueViews: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
 
     applicationCount: {

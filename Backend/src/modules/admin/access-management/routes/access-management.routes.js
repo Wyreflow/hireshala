@@ -3,10 +3,6 @@ import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
 import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import * as controller from "../controllers/access-management.controller.js";
-import { createRequire } from 'module';
-
-var require = createRequire(import.meta.url);
-var module = { exports: {} };
 
 const router = express.Router();
 

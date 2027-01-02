@@ -13,9 +13,11 @@ const sendMail = async (message) => {
 };
 const sendWelcomeEmail = async () => {};
 
+const sendOtpEmail = async () => {};
+
 mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
-  namedExports: { sendMail, sendWelcomeEmail },
-  defaultExport: { sendMail, sendWelcomeEmail },
+  namedExports: { sendMail, sendWelcomeEmail, sendOtpEmail },
+  defaultExport: { sendMail, sendWelcomeEmail, sendOtpEmail },
 });
 
 mock.module(new URL("../src/config/logger.config.js", import.meta.url).href, {
@@ -654,5 +656,44 @@ test("CAND-12: getApplications populates managed opportunity fields and exposes 
     Application.find = originals.applicationFind;
     Application.countDocuments = originals.applicationCount;
     Candidate.findOne = originals.candidateFindOne;
+  }
+});
+
+test("populates recruiterId and resolves non-placeholder companyName when companyId is HireShala or absent", async () => {
+  const originals = {
+    applicationFindOne: Application.findOne,
+  };
+  const detailPopulates = [];
+
+  Application.findOne = () => {
+    const chain = {
+      populate(arg) {
+        detailPopulates.push(arg);
+        return chain;
+      },
+      lean: async () => ({
+        _id: "app-amazon-1",
+        applicationCode: "APP-26-09",
+        applicationType: "JOB",
+        companyName: "HireShala",
+        jobId: {
+          _id: "job-amazon-1",
+          title: "AI",
+          companyId: { organizationName: "HireShala", logo: "" },
+          recruiterId: { companyName: "Amazon" },
+        },
+      }),
+    };
+    return chain;
+  };
+
+  try {
+    const detail = await applicationRepository.default.getApplicationById("app-amazon-1");
+    const detailJobPop = detailPopulates.find((p) => typeof p === "object" && p.path === "jobId");
+    assert.match(detailJobPop.select, /\brecruiterId\b/);
+    assert.equal(detail.companyName, "Amazon");
+    assert.equal(detail.applicationCode, "APP-26-09");
+  } finally {
+    Application.findOne = originals.applicationFindOne;
   }
 });

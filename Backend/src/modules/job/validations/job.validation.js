@@ -15,6 +15,10 @@ import {
   optionalBooleanSchema,
   optionalAllableEnumSchema,
 } from "../../../utils/validation.util.js";
+import {
+  extractWorkModeTokens,
+  preprocessWorkModeBody,
+} from "../../../helpers/workMode.helper.js";
 
 
 /* -------------------------------------------------------------------------- */
@@ -60,6 +64,16 @@ const optionalSalarySchema = (fieldName) =>
     z.coerce.number().finite().min(0, `${fieldName} cannot be negative`).optional(),
   );
 
+const optionalLocationStateSchema = z.preprocess(
+  emptyStringToUndefined,
+  z
+    .string()
+    .trim()
+    .min(1, "State cannot be empty")
+    .max(100, "State cannot exceed 100 characters")
+    .optional(),
+);
+
 
 /* -------------------------------------------------------------------------- */
 /*                               Params Schema                                */
@@ -98,10 +112,6 @@ const buildJobQueryBaseObject = (maxLimit = 50) =>
       z.enum(Object.values(JOB_WORK_MODES)).optional(),
     ),
 
-    department: optionalFilterSchema("Department"),
-
-    category: optionalFilterSchema("Category"),
-
     location: optionalFilterSchema("Location"),
 
     experience: optionalFilterSchema("Experience"),
@@ -129,8 +139,6 @@ const RECRUITER_JOB_QUERY_KEYS = new Set([
   "limit",
   "search",
   "workMode",
-  "department",
-  "category",
   "location",
   "experience",
   "minSalary",
@@ -141,6 +149,8 @@ const RECRUITER_JOB_QUERY_KEYS = new Set([
 
 export const publicJobQuerySchema = buildJobQueryBaseObject(50)
   .extend({
+    department: optionalFilterSchema("Department"),
+    category: optionalFilterSchema("Category"),
     status: optionalAllableEnumSchema(Object.values(JOB_STATUS)),
     isManaged: optionalBooleanSchema(),
     postedByType: optionalAllableEnumSchema(Object.values(JOB_POSTED_BY_TYPES)),
@@ -212,29 +222,32 @@ const baseJobObject = z.object({
       .max(120, "Job title cannot exceed 120 characters"),
   ),
 
-  department: z.preprocess(
-    emptyStringToUndefined,
-    z
-      .string()
-      .trim()
-      .min(1, "Department is required")
-      .max(100, "Department cannot exceed 100 characters"),
-  ),
 
-  category: z.preprocess(
-    emptyStringToUndefined,
-    z
-      .string()
-      .trim()
-      .min(1, "Category is required")
-      .max(100, "Category cannot exceed 100 characters"),
-  ),
   workMode: z.preprocess(
-    normalizeWorkMode,
-    z.enum(Object.values(JOB_WORK_MODES), {
-      errorMap: () => ({ message: "Work mode is required" }),
-    }),
+    (value) => {
+      const tokens = extractWorkModeTokens(value);
+      return Array.isArray(tokens) ? tokens.join(", ") : value;
+    },
+    z
+      .string({ error: "Work mode is required" })
+      .trim()
+      .min(1, "Work mode is required")
+      .refine(
+        (value) => {
+          const tokens = extractWorkModeTokens(value);
+          const allowed = Object.values(JOB_WORK_MODES);
+          return (
+            Array.isArray(tokens) &&
+            tokens.length > 0 &&
+            tokens.every((token) => allowed.includes(token))
+          );
+        },
+        { message: "Work mode is required" },
+      ),
   ),
+  workModes: z
+    .array(z.enum(Object.values(JOB_WORK_MODES)))
+    .optional(),
   experience: z.preprocess(
     emptyStringToUndefined,
     z
@@ -252,14 +265,7 @@ const baseJobObject = z.object({
         .min(1, "City is required")
         .max(100, "City cannot exceed 100 characters"),
     ),
-    state: z.preprocess(
-      emptyStringToUndefined,
-      z
-        .string()
-        .trim()
-        .min(1, "State is required")
-        .max(100, "State cannot exceed 100 characters"),
-    ),
+    state: optionalLocationStateSchema,
     country: z.preprocess(
       emptyStringToUndefined,
       z
@@ -288,24 +294,28 @@ const baseJobObject = z.object({
       .string()
       .trim()
       .min(1, "About the role is required")
-      .max(5000, "About the role cannot exceed 5000 characters"),
+      .max(8000, "About the role cannot exceed 8000 characters"),
   ),
   preferredQualifications: z
     .array(z.string().trim())
     .optional()
     .default([]),
   roleResponsibilities: z
-    .array(z.string().trim().min(1, "Responsibilities are required"))
-    .min(1, "At least one responsibility is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   eligibility: z
-    .array(z.string().trim().min(1, "Eligibility criteria are required"))
-    .min(1, "At least one eligibility criterion is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   requirements: z
-    .array(z.string().trim().min(1, "Requirements are required"))
-    .min(1, "At least one requirement is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   skills: z
-    .array(z.string().trim().min(1, "Skill cannot be empty"))
-    .min(1, "At least one skill is required"),
+    .array(z.string().trim())
+    .optional()
+    .default([]),
   status: z.enum(Object.values(JOB_STATUS)).optional(),
   employeeBenefits: z
     .array(z.string().trim())
@@ -326,14 +336,20 @@ const baseJobObject = z.object({
     .min(1, "Number of openings must be at least 1")
     .optional()
     .default(1),
-  applicationEndDate: z.coerce
-    .date()
-    .nullable()
-    .optional()
-    .refine(
-      (date) => !date || date.getTime() > Date.now(),
-      "Application end date must be in the future",
-    ),
+  applicationEndDate: z.preprocess(
+    (val) => (val === null || val === undefined || val === "" ? null : val),
+    z
+      .union([
+        z.null(),
+        z.coerce
+          .date()
+          .refine(
+            (date) => date.getTime() > Date.now(),
+            "Application end date must be in the future",
+          ),
+      ])
+      .optional(),
+  ),
 
   additionalInfo: z
     .string()
@@ -353,8 +369,6 @@ const baseJobObject = z.object({
   applicationInstructions: z.string().trim().max(4000).optional(),
   postingPlan: z.string().trim().optional(),
   plan: z.string().trim().optional(),
-  isPaid: z.boolean().optional(),
-  paymentId: z.string().trim().optional(),
 });
 
 
@@ -364,20 +378,23 @@ const draftJobObject = baseJobObject
     location: z
       .object({
         city: z.string().trim().max(100).optional(),
-        state: z.string().trim().max(100).optional(),
+        state: optionalLocationStateSchema,
         country: z.string().trim().max(100).optional(),
       })
       .optional(),
     aboutTheRole: z
       .string()
       .trim()
-      .max(5000, "About the role cannot exceed 5000 characters")
+      .max(8000, "About the role cannot exceed 8000 characters")
       .optional(),
     roleResponsibilities: z.array(z.string().trim()).optional(),
     eligibility: z.array(z.string().trim()).optional(),
     requirements: z.array(z.string().trim()).optional(),
     skills: z.array(z.string().trim()).optional(),
-    applicationEndDate: z.coerce.date().nullable().optional(),
+    applicationEndDate: z.preprocess(
+      (val) => (val === null || val === undefined || val === "" ? null : val),
+      z.union([z.null(), z.coerce.date()]).optional(),
+    ),
   });
 
 /* -------------------------------------------------------------------------- */
@@ -385,29 +402,28 @@ const draftJobObject = baseJobObject
 /* -------------------------------------------------------------------------- */
 export const createJobSchema = z.preprocess(
   (data) => {
-    if (data && typeof data === "object") {
+    const normalized = preprocessWorkModeBody(data);
+    if (normalized && typeof normalized === "object") {
       // Default missing/empty status to DRAFT
       if (
-        data.status === undefined ||
-        data.status === null ||
-        data.status === ""
+        normalized.status === undefined ||
+        normalized.status === null ||
+        normalized.status === ""
       ) {
-        return { ...data, status: JOB_STATUS.DRAFT };
+        return { ...normalized, status: JOB_STATUS.DRAFT };
       }
       // Ensure string status is trimmed and uppercased
-      if (typeof data.status === "string") {
-        return { ...data, status: data.status.trim().toUpperCase() };
+      if (typeof normalized.status === "string") {
+        return { ...normalized, status: normalized.status.trim().toUpperCase() };
       }
     }
-    return data;
+    return normalized;
   },
   z.discriminatedUnion("status", [
-    draftJobObject
-      .extend({ status: z.literal(JOB_STATUS.DRAFT) })
-      .passthrough(),
-    baseJobObject.extend({ status: z.literal(JOB_STATUS.PUBLISHED) }).passthrough(),
-    baseJobObject.extend({ status: z.literal(JOB_STATUS.UNDER_REVIEW) }).passthrough(),
-    baseJobObject.extend({ status: z.literal(JOB_STATUS.PENDING_PAYMENT) }).passthrough(),
+    draftJobObject.extend({ status: z.literal(JOB_STATUS.DRAFT) }),
+    baseJobObject.extend({ status: z.literal(JOB_STATUS.PUBLISHED) }),
+    baseJobObject.extend({ status: z.literal(JOB_STATUS.UNDER_REVIEW) }),
+    baseJobObject.extend({ status: z.literal(JOB_STATUS.PENDING_PAYMENT) }),
   ])
 ).refine(
   (data) => {
@@ -427,15 +443,29 @@ export const createJobSchema = z.preprocess(
 /* -------------------------------------------------------------------------- */
 /*                               Update Schema                                */
 /* -------------------------------------------------------------------------- */
-const partialUpdateJobSchema = baseJobObject.partial().passthrough();
-const draftUpdateJobSchema = draftJobObject.passthrough();
+const partialUpdateJobSchema = baseJobObject.partial().extend({
+  preferredQualifications: z.array(z.string().trim()).optional(),
+  roleResponsibilities: z.array(z.string().trim()).optional(),
+  eligibility: z.array(z.string().trim()).optional(),
+  requirements: z.array(z.string().trim()).optional(),
+  skills: z.array(z.string().trim()).optional(),
+  employeeBenefits: z.array(z.string().trim()).optional(),
+  hiringHighlights: z.array(z.string().trim()).optional(),
+  numberOfOpenings: z.coerce
+    .number()
+    .int()
+    .min(1, "Number of openings must be at least 1")
+    .optional(),
+});
+const draftUpdateJobSchema = draftJobObject;
 
 export const updateJobSchema = z
   .preprocess((data) => {
-    if (data && typeof data === "object" && typeof data.status === "string") {
-      return { ...data, status: data.status.trim().toUpperCase() };
+    const normalized = preprocessWorkModeBody(data);
+    if (normalized && typeof normalized === "object" && typeof normalized.status === "string") {
+      return { ...normalized, status: normalized.status.trim().toUpperCase() };
     }
-    return data;
+    return normalized;
   }, z.union([
     draftUpdateJobSchema.extend({ status: z.literal(JOB_STATUS.DRAFT) }),
     partialUpdateJobSchema,
@@ -453,7 +483,10 @@ export const updateJobSchema = z
       path: ["package", "minCTC"],
       message: "Package minCTC cannot be greater than maxCTC",
     }
-  );
+  )
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "No valid fields to update",
+  });
 
 /* -------------------------------------------------------------------------- */
 /*                               Export Middleware                            */

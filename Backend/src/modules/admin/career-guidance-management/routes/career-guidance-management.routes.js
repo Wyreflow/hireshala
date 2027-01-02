@@ -14,6 +14,7 @@ import {
   validateGuidanceQuery,
   validateGuidanceParams,
   validateGuidanceBody,
+  validateCreateGuidanceBody,
   validateTicketParams,
   validateTicketStatusBody,
 } from "../validations/career-guidance-management.validation.js";
@@ -119,11 +120,13 @@ router.get(
 
 router.post(
   "/",
+  validateCreateGuidanceBody,
   createGuidanceRequestController
 );
 
 router.post(
   "/enrollments",
+  validateCreateGuidanceBody,
   createGuidanceRequestController
 );
 
@@ -170,6 +173,7 @@ router.post(
 router.get(
   "/export",
   requireExportCsvPermission,
+  validateGuidanceQuery,
   exportGuidanceRequestsController
 );
 

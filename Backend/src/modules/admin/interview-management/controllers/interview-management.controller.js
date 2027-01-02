@@ -10,7 +10,8 @@ import {
 } from "../services/interview-management.service.js";
 
 export const getAllInterviewsController = asyncHandler(async (req, res) => {
-  const { status, interviewType, startDate, endDate, page = 1, limit = 10 } = req.query;
+  const { status, interviewType, startDate, endDate, page = 1, limit = 10 } =
+    req.validatedQuery || req.query;
 
   const result = await getAllInterviewsService({
     status: status?.trim(),

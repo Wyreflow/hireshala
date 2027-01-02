@@ -1,5 +1,13 @@
 import mongoose from "mongoose";
 import { z } from "zod";
+import {
+  governmentIdZodFields,
+  refineGovernmentIdPayload,
+} from "../helper/governmentId.helper.js";
+import {
+  optionalRecruiterDesignation,
+  optionalRecruiterEmployeeId,
+} from "../../../utils/validation.util.js";
 
 const emptyStringToUndefined = (value) => {
   if (typeof value === "string" && value.trim() === "") {
@@ -78,15 +86,9 @@ export const updateRecruiterProfileSchema = z
       z.string().trim().optional(),
     ),
 
-    designation: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(100).optional(),
-    ),
+    designation: optionalRecruiterDesignation(),
 
-    employeeId: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
+    employeeId: optionalRecruiterEmployeeId(),
 
     workLocation: z.preprocess(
       emptyStringToUndefined,
@@ -101,23 +103,11 @@ export const updateRecruiterProfileSchema = z
         .optional(),
     ),
 
-    governmentIdType: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
-
-    idProofType: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
-
-    idNumber: z.preprocess(
-      emptyStringToUndefined,
-      z.string().trim().max(50).optional(),
-    ),
+    ...governmentIdZodFields,
 
     joiningDate: z.preprocess(
       emptyStringToUndefined,
       z.coerce.date().optional(),
     ),
-  });
+  })
+  .superRefine(refineGovernmentIdPayload);

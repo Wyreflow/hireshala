@@ -1,8 +1,5 @@
 import AuditLog from "../models/auditLog.model.js";
-
-const escapeRegex = (string) => {
-  return string.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
-};
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
 
 export const createAuditLog = async (data) => {
   return await AuditLog.create(data);
@@ -20,8 +17,8 @@ export const findAuditLogs = async ({
 }) => {
   const query = {};
 
-  if (search) {
-    const escaped = escapeRegex(search.trim());
+  const escaped = escapeSearchTerm(search);
+  if (escaped) {
     query.$or = [
       { action: { $regex: escaped, $options: "i" } },
       { description: { $regex: escaped, $options: "i" } },

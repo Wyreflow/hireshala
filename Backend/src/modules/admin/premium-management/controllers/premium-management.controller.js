@@ -116,22 +116,29 @@ const getEnquiries = (serviceMethod, message) =>
 
 const getEnquiryById = (serviceMethod, message) =>
   asyncHandler(async (req, res) => {
-    const { enquiryId } = req.params;
+    const { ticketId } = req.params;
 
-    const enquiry = await serviceMethod(enquiryId);
+    const enquiry = await serviceMethod(ticketId);
 
     return res.status(200).json(
       new ApiResponse(200, enquiry, message)
     );
   });
 
+const deleteEnquiry = (serviceMethod, message) =>
+  asyncHandler(async (req, res) => {
+    const { ticketId } = req.params;
+    const deleted = await serviceMethod(ticketId);
+    return res.status(200).json(new ApiResponse(200, deleted, message));
+  });
+
 const updateEnquiryStatus = (serviceMethod, message) =>
   asyncHandler(async (req, res) => {
-    const { enquiryId } = req.params;
+    const { ticketId } = req.params;
     const { status } = req.body;
 
     const enquiry = await serviceMethod(
-      enquiryId,
+      ticketId,
       status
     );
 
@@ -184,12 +191,19 @@ const getPremiumInternshipEnquiries =
       100
     );
 
-    const { search, status, fromDate, toDate } = req.query;
+    const { search, status, fromDate, toDate, sortBy, sortOrder } = req.query;
 
     const result = await premiumManagementService.getPremiumInternshipEnquiries(
       page,
       limit,
-      { search, status, fromDate, toDate }
+      {
+        search,
+        status,
+        fromDate,
+        toDate,
+        ...(sortBy !== undefined ? { sortBy } : {}),
+        ...(sortOrder !== undefined ? { sortOrder } : {}),
+      }
     );
 
     return res.status(200).json(
@@ -199,21 +213,28 @@ const getPremiumInternshipEnquiries =
 
 const getPremiumInternshipEnquiryById =
   getEnquiryById(
-    (enquiryId) =>
+    (ticketId) =>
       premiumManagementService.getPremiumInternshipEnquiryById(
-        enquiryId
+        ticketId
       ),
     "Premium internship enquiry fetched successfully"
   );
 
 const updatePremiumInternshipEnquiryStatus =
   updateEnquiryStatus(
-    (enquiryId, status) =>
+    (ticketId, status) =>
       premiumManagementService.updatePremiumInternshipEnquiryStatus(
-        enquiryId,
+        ticketId,
         status
       ),
     "Premium internship enquiry status updated successfully"
+  );
+
+const deletePremiumInternshipEnquiry =
+  deleteEnquiry(
+    (ticketId) =>
+      premiumManagementService.deletePremiumInternshipEnquiry(ticketId),
+    "Premium Internship enquiry deleted permanently"
   );
 
 const exportPremiumInternshipEnquiries =
@@ -233,32 +254,69 @@ const getCorporateLaunchpadEnquiryStats =
   );
 
 const getCorporateLaunchpadEnquiries =
-  getEnquiries(
-    (page, limit) =>
-      premiumManagementService.getCorporateLaunchpadEnquiries(
-        page,
-        limit
+  asyncHandler(async (req, res) => {
+    const page = Math.max(
+      Number.parseInt(req.query.page, 10) || 1,
+      1
+    );
+
+    const limit = Math.min(
+      Math.max(
+        Number.parseInt(req.query.limit, 10) || 10,
+        1
       ),
-    "Corporate Launchpad enquiries fetched successfully"
-  );
+      100
+    );
+
+    const { sortBy, sortOrder } = req.query;
+    const filters =
+      sortBy !== undefined || sortOrder !== undefined
+        ? {
+            ...(sortBy !== undefined ? { sortBy } : {}),
+            ...(sortOrder !== undefined ? { sortOrder } : {}),
+          }
+        : undefined;
+
+    const result =
+      await premiumManagementService.getCorporateLaunchpadEnquiries(
+        page,
+        limit,
+        filters
+      );
+
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        result,
+        "Corporate Launchpad enquiries fetched successfully"
+      )
+    );
+  });
 
 const getCorporateLaunchpadEnquiryById =
   getEnquiryById(
-    (enquiryId) =>
+    (ticketId) =>
       premiumManagementService.getCorporateLaunchpadEnquiryById(
-        enquiryId
+        ticketId
       ),
     "Corporate Launchpad enquiry fetched successfully"
   );
 
 const updateCorporateLaunchpadEnquiryStatus =
   updateEnquiryStatus(
-    (enquiryId, status) =>
+    (ticketId, status) =>
       premiumManagementService.updateCorporateLaunchpadEnquiryStatus(
-        enquiryId,
+        ticketId,
         status
       ),
     "Corporate Launchpad enquiry status updated successfully"
+  );
+
+const deleteCorporateLaunchpadEnquiry =
+  deleteEnquiry(
+    (ticketId) =>
+      premiumManagementService.deleteCorporateLaunchpadEnquiry(ticketId),
+    "Corporate Launchpad enquiry deleted permanently"
   );
 
 const exportCorporateLaunchpadEnquiries =
@@ -292,12 +350,19 @@ const getContactUsEnquiries =
       1000
     );
 
-    const { search, status, fromDate, toDate } = req.query;
+    const { search, status, fromDate, toDate, sortBy, sortOrder } = req.query;
 
     const result = await premiumManagementService.getContactUsEnquiries(
       page,
       limit,
-      { search, status, fromDate, toDate }
+      {
+        search,
+        status,
+        fromDate,
+        toDate,
+        ...(sortBy !== undefined ? { sortBy } : {}),
+        ...(sortOrder !== undefined ? { sortOrder } : {}),
+      }
     );
 
     return res.status(200).json(
@@ -307,21 +372,28 @@ const getContactUsEnquiries =
 
 const getContactUsEnquiryById =
   getEnquiryById(
-    (enquiryId) =>
+    (ticketId) =>
       premiumManagementService.getContactUsEnquiryById(
-        enquiryId
+        ticketId
       ),
     "Contact Us enquiry fetched successfully"
   );
 
 const updateContactUsEnquiryStatus =
   updateEnquiryStatus(
-    (enquiryId, status) =>
+    (ticketId, status) =>
       premiumManagementService.updateContactUsEnquiryStatus(
-        enquiryId,
+        ticketId,
         status
       ),
     "Contact Us enquiry status updated successfully"
+  );
+
+const deleteContactUsEnquiry =
+  deleteEnquiry(
+    (ticketId) =>
+      premiumManagementService.deleteContactUsEnquiry(ticketId),
+    "Contact Us enquiry deleted permanently"
   );
 
 const exportContactUsEnquiries =
@@ -339,17 +411,20 @@ export default {
   getPremiumInternshipEnquiries,
   getPremiumInternshipEnquiryById,
   updatePremiumInternshipEnquiryStatus,
+  deletePremiumInternshipEnquiry,
   exportPremiumInternshipEnquiries,
 
   getCorporateLaunchpadEnquiryStats,
   getCorporateLaunchpadEnquiries,
   getCorporateLaunchpadEnquiryById,
   updateCorporateLaunchpadEnquiryStatus,
+  deleteCorporateLaunchpadEnquiry,
   exportCorporateLaunchpadEnquiries,
 
   getContactUsEnquiryStats,
   getContactUsEnquiries,
   getContactUsEnquiryById,
   updateContactUsEnquiryStatus,
+  deleteContactUsEnquiry,
   exportContactUsEnquiries,
 };

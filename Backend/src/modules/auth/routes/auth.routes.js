@@ -14,7 +14,9 @@ import {
     changePasswordController,
     changeEmailController,
     updateOwnProfileController,
-    googleLoginController
+    googleLoginController,
+    sendCandidateLoginOtpController,
+    verifyCandidateLoginOtpController
 } from "../controllers/auth.controller.js";
 import { subscribeSessionEventsController } from "../../../utils/sessionEvents.util.js";
 
@@ -39,6 +41,8 @@ import {
     otpRateLimiter,
     otpVerifyRateLimiter,
     refreshTokenRateLimiter,
+    googleLoginRateLimiter,
+    credentialMutationRateLimiter,
 } from "../../../middlewares/rateLimiter.middleware.js";
 import {
     changeEmailSchema
@@ -49,6 +53,10 @@ import {
 import {
     googleLoginSchema
 } from "../validations/google.validation.js";
+import {
+    sendCandidateLoginOtpSchema,
+    verifyCandidateLoginOtpSchema
+} from "../validations/candidateOtpLogin.validation.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
 
 const authenticateChangeEmailOtp = (req, res, next) => {
@@ -636,6 +644,7 @@ router.patch(
 router.patch(
     "/change-password",
     authMiddleware,
+    credentialMutationRateLimiter,
     validate(changePasswordSchema),
     changePasswordController
 );
@@ -684,6 +693,7 @@ router.patch(
 router.patch(
     "/change-email",
     authMiddleware,
+    credentialMutationRateLimiter,
     validate(changeEmailSchema),
     changeEmailController
 );
@@ -742,8 +752,23 @@ router.patch(
 
 router.post(
     "/google",
+    googleLoginRateLimiter,
     validate(googleLoginSchema),
     googleLoginController
+);
+
+router.post(
+    "/candidate/login-otp/send",
+    otpRateLimiter,
+    validate(sendCandidateLoginOtpSchema),
+    sendCandidateLoginOtpController
+);
+
+router.post(
+    "/candidate/login-otp/verify",
+    otpVerifyRateLimiter,
+    validate(verifyCandidateLoginOtpSchema),
+    verifyCandidateLoginOtpController
 );
 
 router.get("/session-events", subscribeSessionEventsController);

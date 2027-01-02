@@ -13,6 +13,8 @@ import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
 import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
 import {
+  validatePaymentStatsQuery,
+  validatePaymentTrendsQuery,
   validatePaymentsQuery,
   validatePaymentByIdParams,
 } from "../validations/payment-management.validation.js";
@@ -26,10 +28,10 @@ const router = express.Router();
  *   description: Payment management endpoints for the Admin Dashboard
  */
 
-router.get("/stats", authMiddleware, adminMiddleware, getStats);
+router.get("/stats", authMiddleware, adminMiddleware, validatePaymentStatsQuery, getStats);
 router.get("/summary", authMiddleware, adminMiddleware, getPaymentSummaryController);
-router.get("/trends", authMiddleware, adminMiddleware, getPaymentTrendsController);
-router.get("/analytics", authMiddleware, adminMiddleware, getPaymentAnalyticsController);
+router.get("/trends", authMiddleware, adminMiddleware, validatePaymentTrendsQuery, getPaymentTrendsController);
+router.get("/analytics", authMiddleware, adminMiddleware, validatePaymentTrendsQuery, getPaymentAnalyticsController);
 router.get("/export", authMiddleware, adminMiddleware, validatePaymentsQuery, requireExportCsvPermission, exportPaymentsController);
 router.get("/", authMiddleware, adminMiddleware, validatePaymentsQuery, getPaymentsController);
 router.get("/:id", authMiddleware, adminMiddleware, validatePaymentByIdParams, getPaymentByIdController);

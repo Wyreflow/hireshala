@@ -1,6 +1,24 @@
 import CareerGuidance, { BOOKING_STATUSES, PAYMENT_STATUSES } from "../../../career-guidance/models/career-guidance.model.js";
 import { buildGuidanceQuery } from "../utils/career-guidance-management.utils.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { pickAllowedFields } from "../../../../utils/validation.util.js";
+
+const ALLOWED_CREATE_GUIDANCE_FIELDS = [
+  "candidateId",
+  "fullName",
+  "mobileNumber",
+  "emailAddress",
+  "goalsAndChallenges",
+  "planName",
+  "planId",
+  "planPrice",
+  "planDuration",
+  "totalSessions",
+  "bookingDate",
+  "scheduledTime",
+  "paymentStatus",
+  "bookingStatus",
+];
 
 export const getAdminStatsService = async () => {
   const [totalSessions, completedSessions, pendingSessions, onHoldSessions] = await Promise.all([
@@ -82,11 +100,27 @@ export const updateGuidanceStatusService = async (id, bookingStatus) => {
   return updatedRequest;
 };
 
+export const getGuidanceExportCursorService = (query = {}, { batchSize = 200 } = {}) => {
+  const filterQuery = buildGuidanceQuery(query);
+  const baseQuery = CareerGuidance.find(filterQuery)
+    .sort({ createdAt: -1 })
+    .select(
+      "fullName emailAddress mobileNumber bookingDate scheduledTime bookingStatus callingDate goalsAndChallenges"
+    )
+    .lean();
+
+  if (typeof baseQuery.cursor === "function") {
+    return baseQuery.cursor({ batchSize });
+  }
+  return baseQuery;
+};
+
 export const createGuidanceRequestService = async (data) => {
+  const sanitized = pickAllowedFields(data, ALLOWED_CREATE_GUIDANCE_FIELDS);
   const newRequest = await CareerGuidance.create({
-    ...data,
-    paymentStatus: data.paymentStatus || PAYMENT_STATUSES.SUCCESS,
-    bookingStatus: data.bookingStatus || BOOKING_STATUSES.PENDING,
+    ...sanitized,
+    paymentStatus: sanitized.paymentStatus || PAYMENT_STATUSES.SUCCESS,
+    bookingStatus: sanitized.bookingStatus || BOOKING_STATUSES.PENDING,
   });
   return newRequest;
 };

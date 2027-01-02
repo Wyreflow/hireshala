@@ -58,18 +58,34 @@ export const buildSessionCounts = (booking) => {
   };
 };
 
+/**
+ * Resolves the candidate's birthplace (permanent) state.
+ * Uses explicit permanent address state first, and only falls back to current address state
+ * when `sameAsCurrent` is explicitly true.
+ */
+export const resolveBirthplaceState = (personal) => {
+  const permanent = personal?.permanentAddress;
+  const explicitState = permanent?.address?.state ?? permanent?.state;
+  if (textOrDash(explicitState) !== DASH) {
+    return textOrDash(explicitState);
+  }
+  if (permanent?.sameAsCurrent === true) {
+    return textOrDash(personal?.currentAddress?.state);
+  }
+  return DASH;
+};
+
 /** One admin-screen row for one ticket. */
 export const buildTicketRow = ({ booking, ticket, candidate }) => {
   const raisedAt = ticketCreatedAt(ticket);
   const higherEducation = candidate?.academics?.higherEducation || {};
   const currentAddress = candidate?.personal?.currentAddress || {};
-  const permanentAddress = candidate?.personal?.permanentAddress?.address || {};
   const roles = Array.isArray(candidate?.preferences?.preferredRoles)
     ? candidate.preferences.preferredRoles.filter(Boolean)
     : [];
 
   const candidateName = [candidate?.firstName, candidate?.lastName].filter(Boolean).join(" ");
-  const studentId = textOrDash(candidate?.userId?.studentId);
+  const studentId = textOrDash(candidate?.userId?.studentId ?? candidate?.studentId);
 
   return {
     id: String(ticket._id),
@@ -86,9 +102,8 @@ export const buildTicketRow = ({ booking, ticket, candidate }) => {
     passingYear: textOrDash(higherEducation.passingYear),
     currentState: textOrDash(currentAddress.state),
     currentCity: textOrDash(currentAddress.city),
-    birthplaceState: textOrDash(permanentAddress.state),
-    // The profile has no college state, so it is left as a dash instead of a guess.
-    collegeState: DASH,
+    birthplaceState: resolveBirthplaceState(candidate?.personal),
+    collegeState: textOrDash(higherEducation.collegeState ?? higherEducation.state),
     degree: textOrDash(higherEducation.degree),
     status: ticketStatusToUi(ticket.status),
     submittedOn: textOrDash(ticket.raisedDate) !== DASH ? ticket.raisedDate : formatDisplayDate(raisedAt),

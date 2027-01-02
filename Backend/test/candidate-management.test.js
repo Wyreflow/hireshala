@@ -7,6 +7,7 @@ import mongoose from "mongoose";
 process.env.SKIP_DB_CONNECTION = "true";
 process.env.JWT_SECRET = "test-secret";
 
+import { candidateStudentsQuerySchema } from "../src/modules/admin/candidate-management/validations/candidate-management.validation.js";
 import candidateManagementService from "../src/modules/admin/candidate-management/services/candidate-management.service.js";
 import candidateManagementRepository from "../src/modules/admin/candidate-management/repositories/candidate-management.repository.js";
 import candidateManagementController from "../src/modules/admin/candidate-management/controllers/candidate-management.controller.js";
@@ -31,17 +32,75 @@ import env from "../src/config/env.config.js";
 /*                     REPOSITORY UNIT TESTS                                  */
 /* -------------------------------------------------------------------------- */
 
+test("student list validates creation order and sorts filtered results before pagination", async (t) => {
+  assert.equal(candidateStudentsQuerySchema.safeParse({ createdAtOrder: "invalid" }).success, false);
+  let pipeline;
+  t.mock.method(Candidate, "aggregate", async (stages) => {
+    pipeline = stages;
+    return [{ students: [], total: [{ count: 12 }] }];
+  });
+  let response;
+  const res = {
+    status() { return this; },
+    json(body) { response = body; },
+  };
+  for (const [createdAtOrder, expected] of [
+    ["desc", { createdAt: -1, candidateId: -1 }],
+    ["asc", { createdAt: 1, candidateId: 1 }],
+    [undefined, { lastActivityAt: -1, createdAt: -1 }],
+  ]) {
+    const validatedQuery = candidateStudentsQuerySchema.parse({
+      createdAtOrder, page: "2", limit: "5", recentLogin: "3d",
+      startDate: "2026-12-01", endDate: "2026-12-03",
+    });
+    await candidateManagementController.getStudents({ validatedQuery }, res, assert.ifError);
+    const { $gte, $lte } = pipeline[0].$match.createdAt;
+    assert.equal($gte.getTime(), new Date("2026-12-01").setHours(0, 0, 0, 0));
+    assert.equal($lte.getTime(), new Date("2026-12-03").setHours(23, 59, 59, 999));
+    assert.deepEqual(pipeline.at(-1).$facet.students, [
+      { $sort: expected }, { $skip: 5 }, { $limit: 5 },
+    ]);
+    assert.equal(response.pagination.total, 12);
+    assert.equal(response.pagination.totalPages, 3);
+  }
+});
+
+test("student list and export intersect creation dates with the metric period", async (t) => {
+  const ranges = [];
+  t.mock.method(Candidate, "aggregate", async (pipeline) => {
+    ranges.push(pipeline[0].$match.createdAt);
+    return [];
+  });
+  const period = "today";
+  await candidateManagementService.getStudents({ period });
+  await candidateManagementService.getStudents({
+    period, startDate: "2000-01-01", endDate: "2100-12-31",
+  });
+  assert.deepEqual(ranges[1], ranges[0]);
+  const outside = { period, startDate: "2000-01-01", endDate: "2000-01-02" };
+  await candidateManagementService.getStudents(outside);
+  await candidateManagementService.getStudentsForExport(outside);
+  assert.ok(ranges[2].$gte > ranges[2].$lte);
+  assert.deepEqual(ranges[3], ranges[2]);
+});
+
 test("candidateManagementRepository.getAccountStats returns proper lifetime and calendar metrics", async () => {
   const InternshipProgram = (await import("../src/modules/premium/models/premiumApplication.model.js")).default;
   const CorporateLaunchpad = (await import("../src/modules/premium/models/corporateLaunchpadApplication.model.js")).default;
   const CareerGuidance = (await import("../src/modules/career-guidance/models/career-guidance.model.js")).default;
 
+  const originalUserFind = User.find;
   const originalCandidateCount = Candidate.countDocuments;
   const originalInternshipCount = InternshipProgram.countDocuments;
   const originalCorporateCount = CorporateLaunchpad.countDocuments;
   const originalCareerCount = CareerGuidance.countDocuments;
 
   try {
+    User.find = () => ({
+      select: () => ({
+        lean: async () => [{ _id: new mongoose.Types.ObjectId() }],
+      }),
+    });
     Candidate.countDocuments = async (filter) => {
       if (filter && filter.profileCompleted === true) return 3998;
       if (filter && filter.profileCompleted === false) return 892;
@@ -65,6 +124,7 @@ test("candidateManagementRepository.getAccountStats returns proper lifetime and 
     assert.strictEqual(stats.newCandidates, 142);
     assert.strictEqual(stats.internshipProgram, 50);
   } finally {
+    User.find = originalUserFind;
     Candidate.countDocuments = originalCandidateCount;
     InternshipProgram.countDocuments = originalInternshipCount;
     CorporateLaunchpad.countDocuments = originalCorporateCount;
@@ -450,7 +510,6 @@ test("candidateManagementService.toggleStudentStatus toggles active state and ha
     assert.strictEqual(result.status, "Active");
   } finally {
     Candidate.findById = originalFindById;
-    Candidate.findOne = originalFindOne;
     User.findById = originalUserFindById;
   }
 });
@@ -498,6 +557,7 @@ test("candidateManagementService.deleteStudentAccount deletes both candidate and
 test("candidateManagementService.getStudentFullProfile fetches populated candidate profile", async () => {
   const originals = {
     candidateFindById: Candidate.findById,
+    candidateFindOne: Candidate.findOne,
     applicationFind: Application.find,
     careerGuidanceFindOne: CareerGuidance.findOne,
     internshipEnrollmentFindOne: InternshipEnrollment.findOne,
@@ -505,6 +565,9 @@ test("candidateManagementService.getStudentFullProfile fetches populated candida
   };
   try {
     Candidate.findById = () => ({
+      populate: async () => null,
+    });
+    Candidate.findOne = () => ({
       populate: async () => null,
     });
 
@@ -677,6 +740,7 @@ test("candidateManagementService.getStudentFullProfile fetches populated candida
     assert.strictEqual(profile.paidServices[0].formattedAmount, "₹1,299");
   } finally {
     Candidate.findById = originals.candidateFindById;
+    Candidate.findOne = originals.candidateFindOne;
     Application.find = originals.applicationFind;
     CareerGuidance.findOne = originals.careerGuidanceFindOne;
     InternshipEnrollment.findOne = originals.internshipEnrollmentFindOne;
@@ -1051,6 +1115,77 @@ test("candidateManagementService.getStudentResumeStream proxies external URLs, b
     assert.strictEqual(externalResult.disposition, "inline");
     assert.strictEqual(externalResult.fileName, "Aditi_Sharma_Resume.pdf");
 
+    // Google Docs document link (including URLs with numeric fragment like #heading=h.0) should export as PDF with .pdf extension
+    Candidate.findById = () => ({
+      select: async () => ({
+        firstName: "Aditi",
+        lastName: "Sharma",
+        resume: { url: "https://docs.google.com/document/d/doc123/edit#heading=h.0" },
+      }),
+    });
+    const docsResult = await candidateManagementService.getStudentResumeStream("507f1f77bcf86cd799439012");
+    assert.strictEqual(requestedUrl, "https://docs.google.com/document/d/doc123/export?format=pdf");
+    assert.strictEqual(docsResult.contentType, "application/pdf");
+    assert.strictEqual(docsResult.disposition, "inline");
+    assert.strictEqual(docsResult.fileName, "Aditi_Sharma_Resume.pdf");
+
+    // Stored external web page URL (e.g. Vecteezy vector art / /resume-upload) returning HTML should reject with 422
+    for (const webpageUrl of [
+      "https://hireshala.com/resume-upload",
+      "https://www.vecteezy.com/vector-art/27806381-doraemon-cute-vector",
+    ]) {
+      Candidate.findById = () => ({
+        select: async () => ({
+          firstName: "Aditi",
+          lastName: "Sharma",
+          resume: { url: webpageUrl },
+        }),
+      });
+      globalThis.fetch = async () =>
+        new Response("<!doctype html><html><body>Web Page</body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      await assert.rejects(
+        () => candidateManagementService.getStudentResumeStream("507f1f77bcf86cd799439012"),
+        (err) =>
+          err instanceof ApiError &&
+          err.statusCode === 422 &&
+          err.code === "EXTERNAL_WEB_PAGE" &&
+          err.message ===
+            "The stored resume URL points to a web page instead of a resume file. Please replace it with a direct resume upload."
+      );
+    }
+
+    // WAF/bot-blocked HTML 403 on a normal webpage should also report EXTERNAL_WEB_PAGE (not 502)
+    Candidate.findById = () => ({
+      select: async () => ({
+        firstName: "Aditi",
+        lastName: "Sharma",
+        resume: { url: "https://www.vecteezy.com/vector-art/27806381-doraemon-cute-vector" },
+      }),
+    });
+    globalThis.fetch = async () =>
+      new Response("<!doctype html><html><body>Forbidden</body></html>", {
+        status: 403,
+        headers: { "content-type": "text/html; charset=UTF-8" },
+      });
+    await assert.rejects(
+      () => candidateManagementService.getStudentResumeStream("507f1f77bcf86cd799439012"),
+      (err) =>
+        err instanceof ApiError &&
+        err.statusCode === 422 &&
+        err.code === "EXTERNAL_WEB_PAGE"
+    );
+
+    Candidate.findById = () => ({
+      select: async () => ({
+        firstName: "Aditi",
+        lastName: "Sharma",
+        resume: { url: "https://drive.google.com/file/d/abc/view" },
+      }),
+    });
+
     globalThis.fetch = async () =>
       new Response("<html><body>Sign in</body></html>", {
         status: 200,
@@ -1328,6 +1463,17 @@ test("candidateManagementService.updateStudentProfile handles direct names, inva
     assert.strictEqual(updated.firstName, "Karan");
     assert.strictEqual(updated.lastName, "Mehta");
     assert.strictEqual(updated.preferences.openToWork, true);
+
+    for (const supportedUrl of [
+      "https://drive.google.com/file/d/abc123def456/view",
+      "https://docs.google.com/document/d/doc123def456/edit",
+    ]) {
+      const linkUpdated = await candidateManagementService.updateStudentProfile(
+        mockCandidateDoc._id,
+        { resumeUrl: supportedUrl }
+      );
+      assert.strictEqual(linkUpdated.resume.url, supportedUrl);
+    }
 
     const invalidResumeUrls = [
       "not-a-valid-url",
@@ -2113,7 +2259,7 @@ test("application creation backfills legacy records and assigns unique yearly co
     resetApplicationCodeBackfillForTests();
   }
 });
-test("candidateManagementRepository maps totalExp from computedTotalExp and builds exact totalExp filter conditions", async () => {
+test("candidateManagementRepository maps totalExp from computedTotalExp and builds normalized totalExp filter conditions", async () => {
   const originalAggregate = Candidate.aggregate;
   try {
     let capturedPipeline = null;
@@ -2138,10 +2284,47 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
     );
     const expCondition = matchStage.$match.$and.find((cond) => cond.computedTotalExp);
     assert.ok(expCondition);
-    assert.strictEqual(expCondition.computedTotalExp.$regex, "^2-3 yrs$");
-    assert.strictEqual(expCondition.computedTotalExp.$options, "i");
+    assert.ok(expCondition.computedTotalExp.$regex instanceof RegExp);
+    assert.ok(expCondition.computedTotalExp.$regex.test("2-3 yrs"));
+    assert.ok(expCondition.computedTotalExp.$regex.test("2–3 Years"));
+    assert.ok(expCondition.computedTotalExp.$regex.test("2 years"));
+    assert.strictEqual(expCondition.computedTotalExp.$regex.test("1–2 Years"), false);
 
-    // Verify 1+ yrs filter matches both 1+ yrs and range buckets like 1-2 / 2-3 / 3+
+    // Verify 1-2 yrs filter matches both onboarding ("1–2 Years") and short ("1-2 yrs") formats
+    await candidateManagementRepository.getStudents({
+      totalExp: "1-2 yrs",
+      page: 1,
+      limit: 10,
+    });
+    const oneToTwoMatch = capturedPipeline.find(
+      (stage) => stage.$match && Array.isArray(stage.$match.$and)
+    );
+    const oneToTwoCond = oneToTwoMatch.$match.$and.find((cond) => cond.computedTotalExp);
+    for (const valid of ["1-2 yrs", "1–2 Years", "1-2 Years", "1–2 yrs", "1 to 2 years", "1 year", "1.5 years", "2 years", "18 months", "24 months"]) {
+      assert.ok(oneToTwoCond.computedTotalExp.$regex.test(valid), `Expected 1-2 yrs to match "${valid}"`);
+    }
+    for (const invalid of ["0-1 yrs", "0–1 Years", "6 months", "2.5 years", "2-3 yrs", "2–3 Years", "10+ Years", "1+ yrs", "Fresher", "College student"]) {
+      assert.strictEqual(oneToTwoCond.computedTotalExp.$regex.test(invalid), false, `Expected 1-2 yrs NOT to match "${invalid}"`);
+    }
+
+    // Verify 3+ yrs matches 3+ yrs as well as 3–5 Years, 5–10 Years, and 10+ Years
+    await candidateManagementRepository.getStudents({
+      totalExp: "3+ yrs",
+      page: 1,
+      limit: 10,
+    });
+    const threePlusMatch = capturedPipeline.find(
+      (stage) => stage.$match && Array.isArray(stage.$match.$and)
+    );
+    const threePlusCond = threePlusMatch.$match.$and.find((cond) => cond.computedTotalExp);
+    for (const valid of ["3+ yrs", "3+ Years", "3–5 Years", "5–10 Years", "10+ Years", "4 years"]) {
+      assert.ok(threePlusCond.computedTotalExp.$regex.test(valid), `Expected 3+ yrs to match "${valid}"`);
+    }
+    for (const invalid of ["0-1 yrs", "1–2 Years", "2–3 Years", "1+ yrs"]) {
+      assert.strictEqual(threePlusCond.computedTotalExp.$regex.test(invalid), false, `Expected 3+ yrs NOT to match "${invalid}"`);
+    }
+
+    // Verify 1+ yrs filter matches both 1+ yrs and range buckets like 1–2 Years / 2-3 yrs / 3–5 Years / 10+ Years
     await candidateManagementRepository.getStudents({
       totalExp: "1+ yrs",
       page: 1,
@@ -2151,9 +2334,48 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
       (stage) => stage.$match && Array.isArray(stage.$match.$and)
     );
     const onePlusCond = onePlusMatch.$match.$and.find((cond) => cond.computedTotalExp);
-    assert.ok(onePlusCond.computedTotalExp.$regex.test("1+ yrs"));
-    assert.ok(onePlusCond.computedTotalExp.$regex.test("2-3 yrs"));
+    for (const valid of ["1+ yrs", "1–2 Years", "2-3 yrs", "3–5 Years", "5–10 Years", "10+ Years"]) {
+      assert.ok(onePlusCond.computedTotalExp.$regex.test(valid), `Expected 1+ yrs to match "${valid}"`);
+    }
     assert.strictEqual(onePlusCond.computedTotalExp.$regex.test("0-1 yrs"), false);
+    assert.strictEqual(onePlusCond.computedTotalExp.$regex.test("0–1 Years"), false);
+
+    // Verify 0-1 yrs and resolvedWorkExperienceType treat 0-1 yrs & 0–1 Years consistently
+    await candidateManagementRepository.getStudents({
+      totalExp: "0-1 yrs",
+      page: 1,
+      limit: 10,
+    });
+    const zeroToOneMatch = capturedPipeline.find(
+      (stage) => stage.$match && Array.isArray(stage.$match.$and)
+    );
+    const zeroToOneCond = zeroToOneMatch.$match.$and.find((cond) => cond.computedTotalExp);
+    assert.ok(zeroToOneCond.computedTotalExp.$regex.test("0-1 yrs"));
+    assert.ok(zeroToOneCond.computedTotalExp.$regex.test("0–1 Years"));
+    assert.ok(zeroToOneCond.computedTotalExp.$regex.test("6 months"));
+    assert.strictEqual(zeroToOneCond.computedTotalExp.$regex.test("1–2 Years"), false);
+    assert.strictEqual(zeroToOneCond.computedTotalExp.$regex.test("Fresher"), false);
+
+    const resolvedStage = capturedPipeline.find(
+      (stage) => stage.$addFields && stage.$addFields.resolvedWorkExperienceType
+    );
+    const fresherBranch = resolvedStage.$addFields.resolvedWorkExperienceType.$switch.branches.find(
+      (b) => b.then === "Fresher"
+    );
+    assert.strictEqual(fresherBranch.case.$in[1].includes("0-1 yrs"), false);
+
+    // Verify all generated totalExp regexes avoid \uXXXX escapes (rejected by MongoDB PCRE2)
+    for (const opt of ["0-1 yrs", "1-2 yrs", "1+ yrs", "2-3 yrs", "3+ yrs", "3-5 yrs", "5-10 yrs", "10+ yrs", "4–6 Years", "true", "false"]) {
+      await candidateManagementRepository.getStudents({
+        totalExp: opt,
+        page: 1,
+        limit: 10,
+      });
+      const serialized = JSON.stringify(capturedPipeline, (_k, v) =>
+        v instanceof RegExp ? v.source : v
+      );
+      assert.strictEqual(/\\u[0-9a-f]{4}/i.test(serialized), false, `PCRE2-unsafe \\u escape found for "${opt}"`);
+    }
 
     // Verify export uses the same computedTotalExp projection
     Candidate.aggregate = async (pipeline) => {
@@ -2170,6 +2392,7 @@ test("candidateManagementRepository maps totalExp from computedTotalExp and buil
 
 test("candidateManagementService syncs admin totalExp edits into experience.workingExperience/totalExperience and returns consistent detail profile", async () => {
   const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
   const originalUserFindById = User.findById;
   const originalCareerGuidanceFindOne = CareerGuidance.findOne;
   const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
@@ -2255,6 +2478,7 @@ test("candidateManagementService syncs admin totalExp edits into experience.work
     ]);
   } finally {
     Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
     User.findById = originalUserFindById;
     CareerGuidance.findOne = originalCareerGuidanceFindOne;
     InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
@@ -2388,6 +2612,7 @@ test("candidateManagementRepository resolves states cleanly without $or leakage,
 
 test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and named DOBs, persists birthplaceState, and validates errors cleanly", async () => {
   const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
   const originalUserFindById = User.findById;
   const originalCareerGuidanceFindOne = CareerGuidance.findOne;
   const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
@@ -2507,10 +2732,611 @@ test("candidateManagementService.updateStudentProfile parses DD/MM/YYYY and name
     );
   } finally {
     Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
     User.findById = originalUserFindById;
     CareerGuidance.findOne = originalCareerGuidanceFindOne;
     InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
     Payment.find = originalPaymentFind;
     Application.find = originalApplicationFind;
+  }
+});
+
+test("candidateManagementService.getStudentFullProfile resolves by Candidate _id, userId, and uniqueId cleanly", async () => {
+  const originals = {
+    candidateFindById: Candidate.findById,
+    candidateFindOne: Candidate.findOne,
+    userFindOne: User.findOne,
+    careerGuidanceFindOne: CareerGuidance.findOne,
+    internshipEnrollmentFindOne: InternshipEnrollment.findOne,
+    paymentFind: Payment.find,
+    applicationFind: Application.find,
+  };
+
+  try {
+    const candidateObjectId = new mongoose.Types.ObjectId();
+    const userObjectId = new mongoose.Types.ObjectId();
+    const studentId = `HS${userObjectId.toString().slice(-6).toUpperCase()}`;
+
+    const fullDoc = {
+      _id: candidateObjectId,
+      userId: {
+        _id: userObjectId,
+        email: "student@example.com",
+        studentId,
+        isActive: false,
+        createdAt: new Date("2026-10-01T08:00:00Z"),
+        lastLogin: new Date("2026-12-10T11:15:00Z"),
+      },
+      firstName: "Aarav",
+      lastName: "Mehta",
+      createdAt: new Date("2026-10-01T09:00:00Z"),
+      experience: {},
+      toObject() {
+        return {
+          _id: this._id,
+          userId: this.userId,
+          firstName: this.firstName,
+          lastName: this.lastName,
+          createdAt: this.createdAt,
+          experience: this.experience,
+        };
+      },
+    };
+
+    CareerGuidance.findOne = () => ({
+      lean: async () => ({
+        _id: "cg-1",
+        planName: "6 Months",
+        planPrice: 999,
+        paymentStatus: "SUCCESS",
+        bookingStatus: "ACTIVE",
+      }),
+    });
+    InternshipEnrollment.findOne = () => ({ lean: async () => null });
+    Payment.find = () => ({
+      sort: () => ({
+        lean: async () => [
+          {
+            _id: "pay-1",
+            moduleType: PAYMENT_MODULES.CAREER_GUIDANCE,
+            referenceId: "cg-1",
+            amount: 999,
+            paymentStatus: PAYMENT_STATUSES.SUCCESS,
+          },
+        ],
+      }),
+    });
+    Application.find = () => ({
+      sort() {
+        return this;
+      },
+      populate() {
+        return this;
+      },
+      lean: async () => [
+        {
+          _id: "app-1",
+          applicationCode: "APP-26-01",
+          applicationType: "JOB",
+          status: "APPLIED",
+          jobId: { title: "Backend Dev", companyId: { organizationName: "Acme" } },
+        },
+      ],
+    });
+
+    // 1. Lookup by Candidate _id
+    Candidate.findById = (id) => ({
+      populate: async () =>
+        String(id) === String(candidateObjectId) ? fullDoc : null,
+    });
+    Candidate.findOne = () => ({ populate: async () => null });
+    User.findOne = () => ({ select: async () => null });
+
+    const byCandidateId = await candidateManagementService.getStudentFullProfile(
+      String(candidateObjectId)
+    );
+    assert.strictEqual(String(byCandidateId._id), String(candidateObjectId));
+    assert.strictEqual(byCandidateId.uniqueId, studentId);
+    assert.strictEqual(byCandidateId.isActive, false);
+    assert.strictEqual(byCandidateId.isBlocked, true);
+    assert.deepStrictEqual(byCandidateId.createdAt, new Date("2026-10-01T09:00:00Z"));
+    assert.deepStrictEqual(byCandidateId.lastLogin, new Date("2026-12-10T11:15:00Z"));
+    assert.deepStrictEqual(byCandidateId.lastActivityAt, new Date("2026-12-10T11:15:00Z"));
+    assert.strictEqual(byCandidateId.programEnrollments.length, 1);
+    assert.strictEqual(byCandidateId.paidServices.length, 1);
+    assert.strictEqual(byCandidateId.applications.length, 1);
+
+    // 2. Lookup by User _id (userId)
+    Candidate.findById = () => ({ populate: async () => null });
+    Candidate.findOne = (filter) => ({
+      populate: async () =>
+        String(filter?.userId) === String(userObjectId) ? fullDoc : null,
+    });
+
+    const byUserId = await candidateManagementService.getStudentFullProfile(
+      String(userObjectId)
+    );
+    assert.strictEqual(String(byUserId._id), String(candidateObjectId));
+    assert.strictEqual(byUserId.applications.length, 1);
+
+    // 3. Lookup by uniqueId (User.studentId, case-insensitive)
+    User.findOne = (filter) => ({
+      select: async () =>
+        filter?.studentId?.$in?.includes(studentId) ? { _id: userObjectId } : null,
+    });
+
+    const byUniqueId = await candidateManagementService.getStudentFullProfile(
+      studentId.toLowerCase()
+    );
+    assert.strictEqual(String(byUniqueId._id), String(candidateObjectId));
+    assert.strictEqual(byUniqueId.uniqueId, studentId);
+    assert.strictEqual(byUniqueId.programEnrollments.length, 1);
+    assert.strictEqual(byUniqueId.paidServices.length, 1);
+    assert.strictEqual(byUniqueId.applications.length, 1);
+
+    // 4. Lookup by legacy HS<6-hex> fallback when User.studentId is absent
+    User.findOne = () => ({ select: async () => null });
+    Candidate.findOne = (filter) => ({
+      populate: async () => (filter?.$expr ? fullDoc : null),
+    });
+
+    const byLegacySuffix = await candidateManagementService.getStudentFullProfile(
+      studentId
+    );
+    assert.strictEqual(String(byLegacySuffix._id), String(candidateObjectId));
+  } finally {
+    Candidate.findById = originals.candidateFindById;
+    Candidate.findOne = originals.candidateFindOne;
+    User.findOne = originals.userFindOne;
+    CareerGuidance.findOne = originals.careerGuidanceFindOne;
+    InternshipEnrollment.findOne = originals.internshipEnrollmentFindOne;
+    Payment.find = originals.paymentFind;
+    Application.find = originals.applicationFind;
+  }
+});
+
+test("updateStudentProfile and createStudentManually validate 10-digit mobileNo", async () => {
+  const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
+  const originalUserFindById = User.findById;
+  const originalCareerGuidanceFindOne = CareerGuidance.findOne;
+  const originalInternshipEnrollmentFindOne = InternshipEnrollment.findOne;
+  const originalPaymentFind = Payment.find;
+  const originalApplicationFind = Application.find;
+  const originalUserFindOne = User.findOne;
+
+  const mockCandidateDoc = {
+    _id: "cand-mobile-1",
+    userId: "user-mobile-1",
+    firstName: "Asha",
+    lastName: "Rao",
+    personal: { contactNumber: "9876543210" },
+    academics: { higherEducation: {} },
+    experience: {},
+    preferences: {},
+    save: async () => mockCandidateDoc,
+  };
+
+  Candidate.findById = () => ({
+    populate: async () => mockCandidateDoc,
+  });
+  Candidate.findOne = async () => mockCandidateDoc;
+  User.findById = async () => ({ _id: "user-mobile-1", email: "asha@example.com", save: async () => ({}) });
+  const nullChain = { sort: () => nullChain, lean: async () => null };
+  const emptyListChain = { sort: () => emptyListChain, lean: async () => [] };
+  CareerGuidance.findOne = () => nullChain;
+  InternshipEnrollment.findOne = () => nullChain;
+  Payment.find = () => emptyListChain;
+  const appChain = { sort: () => appChain, populate: () => appChain, lean: async () => [] };
+  Application.find = () => appChain;
+  User.findOne = async () => null;
+
+  try {
+    for (const invalidMobile of ["123456789", "12345678901", "98ab765432", "abcdefghij"]) {
+      await assert.rejects(
+        () => candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { mobileNo: invalidMobile }),
+        (err) => err instanceof ApiError && err.statusCode === 400 && err.message === "Mobile number must be exactly 10 digits."
+      );
+      await assert.rejects(
+        () =>
+          candidateManagementService.createStudentManually({
+            email: "new@example.com",
+            firstName: "Asha",
+            lastName: "Rao",
+            contactNumber: invalidMobile,
+          }),
+        (err) => err instanceof ApiError && err.statusCode === 400 && err.message === "Mobile number must be exactly 10 digits."
+      );
+    }
+
+    await assert.doesNotReject(() =>
+      candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { mobileNo: "9123456789" })
+    );
+    assert.equal(mockCandidateDoc.personal.contactNumber, "9123456789");
+
+    await assert.doesNotReject(() =>
+      candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { mobileNo: "" })
+    );
+    assert.equal(mockCandidateDoc.personal.contactNumber, "");
+
+    await assert.doesNotReject(() =>
+      candidateManagementService.updateStudentProfile(mockCandidateDoc._id, { gender: "Female" })
+    );
+  } finally {
+    Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
+    User.findById = originalUserFindById;
+    CareerGuidance.findOne = originalCareerGuidanceFindOne;
+    InternshipEnrollment.findOne = originalInternshipEnrollmentFindOne;
+    Payment.find = originalPaymentFind;
+    Application.find = originalApplicationFind;
+    User.findOne = originalUserFindOne;
+  }
+});
+
+const evaluateWorkExpTypeStage = (doc) => {
+  const candidates = [
+    doc.experience?.workExperienceType,
+    doc.experience?.candidateType,
+    doc.experience?.workingExperience,
+    doc.experience?.totalExperience,
+    doc.experience?.experienceLevel,
+    doc.workingExperience,
+  ];
+  const raw =
+    candidates
+      .map((v) => (typeof v === "string" ? v.trim() : ""))
+      .find((v) => v.length > 0) || "";
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  if (lower === "student" || lower === "college student") return "Student";
+  if (lower === "fresher") return "Fresher";
+  return "Experienced";
+};
+
+test("Total Experience filter supports Student, Fresher, Experienced (without flag/totalExp inference) and duration filters in list and export", async () => {
+  const originalAggregate = Candidate.aggregate;
+  const originalServiceGetStudents = candidateManagementService.getStudents;
+  const originalServiceExport = candidateManagementService.getStudentsForExport;
+
+  const docs = [
+    {
+      _id: "c-fresher",
+      experience: {
+        workingExperience: "Fresher",
+        totalExperience: "Fresher",
+        hasInternshipExperience: true,
+        hasFullTimeExperience: false,
+      },
+      computedTotalExp: "Fresher",
+    },
+    {
+      _id: "c-student",
+      experience: {
+        workingExperience: "College student",
+        totalExperience: "College student",
+        hasInternshipExperience: true,
+        hasFullTimeExperience: false,
+      },
+      computedTotalExp: "College student",
+    },
+    {
+      _id: "c-experienced-2-3",
+      experience: {
+        workingExperience: "2-3 yrs",
+        totalExperience: "2-3 yrs",
+        hasInternshipExperience: false,
+        hasFullTimeExperience: true,
+      },
+      computedTotalExp: "2-3 yrs",
+    },
+    {
+      _id: "c-experienced-0-1",
+      experience: {
+        workingExperience: "0–1 Years",
+        totalExperience: "0–1 Years",
+        hasInternshipExperience: false,
+        hasFullTimeExperience: true,
+      },
+      computedTotalExp: "0–1 Years",
+    },
+    {
+      _id: "c-unsaved-inferred",
+      experience: {
+        workingExperience: "",
+        totalExperience: "",
+        hasInternshipExperience: true,
+        hasFullTimeExperience: true,
+      },
+      computedTotalExp: "1+ yrs",
+    },
+  ];
+
+  try {
+    // 1. Validation accepts totalExp categories + durations and rejects unknown workExperienceType query param
+    const { candidateStudentsQuerySchema } = await import(
+      "../src/modules/admin/candidate-management/validations/candidate-management.validation.js"
+    );
+    for (const opt of ["Student", "Fresher", "Experienced", "0-1 yrs", "1-2 yrs", "1+ yrs", "2-3 yrs", "3+ yrs"]) {
+      const parsed = candidateStudentsQuerySchema.parse({ totalExp: opt });
+      assert.strictEqual(parsed.totalExp, opt);
+    }
+    assert.throws(() => candidateStudentsQuerySchema.parse({ workExperienceType: "Student" }));
+
+    // 2. Repository filters Student / Fresher / Experienced strictly by resolvedWorkExperienceType, and preserves durations
+    Candidate.aggregate = async (pipeline) => {
+      const matchAnd = pipeline.find((s) => s.$match && Array.isArray(s.$match.$and))?.$match?.$and || [];
+      const typeClause = matchAnd.find((c) => Object.hasOwn(c, "resolvedWorkExperienceType"));
+      const compClause = matchAnd.find((c) => Object.hasOwn(c, "computedTotalExp"));
+      const enriched = docs.map((d) => ({
+        ...d,
+        resolvedWorkExperienceType: evaluateWorkExpTypeStage(d),
+      }));
+      const matched = enriched.filter((d) => {
+        if (typeClause && d.resolvedWorkExperienceType !== typeClause.resolvedWorkExperienceType) {
+          return false;
+        }
+        if (compClause?.computedTotalExp?.$regex) {
+          const rx =
+            compClause.computedTotalExp.$regex instanceof RegExp
+              ? compClause.computedTotalExp.$regex
+              : new RegExp(compClause.computedTotalExp.$regex, compClause.computedTotalExp.$options || "");
+          if (!rx.test(d.computedTotalExp)) return false;
+        }
+        return true;
+      });
+      const facetStage = pipeline.find((s) => s.$facet);
+      if (facetStage) {
+        return [{ students: matched, total: [{ count: matched.length }] }];
+      }
+      return matched;
+    };
+
+    const allRes = await candidateManagementService.getStudents({});
+    assert.strictEqual(allRes.students.length, 5);
+
+    const studentRes = await candidateManagementService.getStudents({ totalExp: "Student" });
+    assert.deepStrictEqual(studentRes.students.map((d) => d._id), ["c-student"]);
+
+    const fresherRes = await candidateManagementService.getStudents({ totalExp: "Fresher" });
+    assert.deepStrictEqual(fresherRes.students.map((d) => d._id), ["c-fresher"]);
+
+    // Experienced matches all candidates whose saved form selection is Experienced regardless of duration, and ignores unsaved flag/computed records
+    const expRes = await candidateManagementService.getStudents({ totalExp: "Experienced" });
+    assert.deepStrictEqual(expRes.students.map((d) => d._id), ["c-experienced-2-3", "c-experienced-0-1"]);
+
+    // Existing duration filters still work
+    const durRes = await candidateManagementService.getStudents({ totalExp: "2-3 yrs" });
+    assert.deepStrictEqual(durRes.students.map((d) => d._id), ["c-experienced-2-3"]);
+
+    const onePlusRes = await candidateManagementService.getStudents({ totalExp: "1+ yrs" });
+    assert.deepStrictEqual(onePlusRes.students.map((d) => d._id), ["c-experienced-2-3", "c-unsaved-inferred"]);
+
+    // Export uses the exact same totalExp filtering
+    const exportStudentRes = await candidateManagementService.getStudentsForExport({ totalExp: "Student" });
+    assert.deepStrictEqual(exportStudentRes.map((d) => d._id), ["c-student"]);
+    const exportExpRes = await candidateManagementService.getStudentsForExport({ totalExp: "Experienced" });
+    assert.deepStrictEqual(exportExpRes.map((d) => d._id), ["c-experienced-2-3", "c-experienced-0-1"]);
+
+    // 3. Controller forwards totalExp to getStudents & getStudentsForExport
+    let capturedListArgs = null;
+    let capturedExportArgs = null;
+    candidateManagementService.getStudents = async (args) => {
+      capturedListArgs = args;
+      return { students: [], pagination: {} };
+    };
+    candidateManagementService.getStudentsForExport = async (args) => {
+      capturedExportArgs = args;
+      return [];
+    };
+
+    const res = {
+      statusCode: 200,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+    await candidateManagementController.getStudents(
+      { query: { totalExp: "Student", gender: "Female" } },
+      res,
+      (err) => {
+        if (err) throw err;
+      }
+    );
+    assert.strictEqual(capturedListArgs.totalExp, "Student");
+    assert.strictEqual(capturedListArgs.gender, "Female");
+
+    await candidateManagementController.getStudentsForExport(
+      { query: { totalExp: "Experienced" } },
+      res,
+      (err) => {
+        if (err) throw err;
+      }
+    );
+    assert.strictEqual(capturedExportArgs.totalExp, "Experienced");
+  } finally {
+    Candidate.aggregate = originalAggregate;
+    candidateManagementService.getStudents = originalServiceGetStudents;
+    candidateManagementService.getStudentsForExport = originalServiceExport;
+  }
+});
+
+test("candidateManagementRepository computes resolvedWorkExperienceType in a separate $addFields stage after savedWorkExperienceRaw", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{ data: [], totalCount: [{ count: 0 }] }];
+    };
+
+    await candidateManagementRepository.getStudents({ totalExp: "Experienced" }, { page: 1, limit: 10 });
+    assert.ok(Array.isArray(capturedPipeline));
+
+    const savedStageIdx = capturedPipeline.findIndex(
+      (stage) => stage.$addFields && "savedWorkExperienceRaw" in stage.$addFields
+    );
+    const resolvedStageIdx = capturedPipeline.findIndex(
+      (stage) => stage.$addFields && "resolvedWorkExperienceType" in stage.$addFields
+    );
+    assert.ok(savedStageIdx >= 0, "Expected savedWorkExperienceRaw $addFields stage");
+    assert.ok(resolvedStageIdx > savedStageIdx, "resolvedWorkExperienceType must be in a subsequent $addFields stage");
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
+
+test("candidateManagementRepository.getStudentAnalytics experienceBreakdown checks fullTime/internship/workExperienceType/duration fields", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{ experienceBreakdown: [{ _id: true, count: 4 }, { _id: false, count: 10 }] }];
+    };
+
+    const result = await candidateManagementRepository.getStudentAnalytics({});
+    assert.deepStrictEqual(result.experienceBreakdown, [
+      { _id: true, count: 4 },
+      { _id: false, count: 10 },
+    ]);
+
+    const facetStage = capturedPipeline.find((stage) => stage.$facet);
+    const expGroupId = facetStage?.$facet?.experienceBreakdown?.[0]?.$group?._id;
+    assert.ok(Array.isArray(expGroupId?.$or), "Expected $or expression in experienceBreakdown $group._id");
+    const serialized = JSON.stringify(expGroupId);
+    assert.ok(serialized.includes("experience.hasFullTimeExperience"));
+    assert.ok(serialized.includes("experience.hasInternshipExperience"));
+    assert.ok(serialized.includes("experience.workExperienceType"));
+  } finally {
+    Candidate.aggregate = originalAggregate;
+  }
+});
+
+test("toggleStudentStatus persists blockReason and throwDisabledAccountError includes it on login", async () => {
+  const { throwDisabledAccountError } = await import("../src/modules/auth/services/login.service.js");
+  const Recruiter = (await import("../src/modules/recruiter/models/recruiter.model.js")).default;
+  const originalFindById = Candidate.findById;
+  const originalFindOne = Candidate.findOne;
+  const originalUserFindById = User.findById;
+  const originalRecruiterFindOne = Recruiter.findOne;
+
+  const candidateObjectId = new mongoose.Types.ObjectId();
+  const userDoc = {
+    _id: new mongoose.Types.ObjectId(),
+    email: "blocked@example.com",
+    isActive: true,
+    blockReason: "",
+    save: async function () {
+      return this;
+    },
+  };
+
+  try {
+    const mockCandidateQuery = () => ({
+      select: async () => ({
+        _id: candidateObjectId,
+        userId: userDoc._id,
+        firstName: "Blocked",
+        lastName: "Student",
+      }),
+    });
+    Candidate.findById = mockCandidateQuery;
+    Candidate.findOne = mockCandidateQuery;
+    User.findById = async () => userDoc;
+    Recruiter.findOne = () => ({ select: () => ({ lean: async () => null }) });
+
+    const blocked = await candidateManagementService.toggleStudentStatus(candidateObjectId.toString(), {
+      isBlocked: true,
+      reason: "  Spam applications  ",
+    });
+    assert.strictEqual(blocked.isBlocked, true);
+    assert.strictEqual(userDoc.blockReason, "Spam applications");
+
+    await assert.rejects(
+      () => throwDisabledAccountError(userDoc),
+      (err) =>
+        err.statusCode === 403 &&
+        err.message === "Your account has been disabled. Reason: Spam applications"
+    );
+
+    const unblocked = await candidateManagementService.toggleStudentStatus(candidateObjectId.toString(), {
+      isBlocked: false,
+    });
+    assert.strictEqual(unblocked.isBlocked, false);
+    assert.strictEqual(userDoc.blockReason, "");
+  } finally {
+    Candidate.findById = originalFindById;
+    Candidate.findOne = originalFindOne;
+    User.findById = originalUserFindById;
+    Recruiter.findOne = originalRecruiterFindOne;
+  }
+});
+
+test("candidateManagementRepository.getStudentAnalytics returns academic year, state variants, openToWork, lookingFor, and passingYear facets", async () => {
+  const originalAggregate = Candidate.aggregate;
+  let capturedPipeline = null;
+  try {
+    Candidate.aggregate = async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [
+        {
+          registrationsByMonth: [{ _id: "2026-12", count: 10 }],
+          registrationsByDay: [],
+          degreeDistribution: [{ _id: "B.Tech", count: 8 }],
+          stateDistribution: [{ _id: "Maharashtra", count: 6 }],
+          birthplaceStateDistribution: [{ _id: "Bihar", count: 5 }],
+          collegeStateDistribution: [{ _id: "Karnataka", count: 7 }],
+          academicYearDistribution: [{ _id: "3rd Year", count: 6 }, { _id: "Final Year", count: 4 }],
+          passingYearDistribution: [{ _id: "2026", count: 6 }, { _id: "2027", count: 4 }],
+          openToWorkBreakdown: [{ _id: true, count: 8 }, { _id: false, count: 2 }],
+          lookingForDistribution: [{ _id: "Internship", count: 4 }, { _id: "Both", count: 4 }, { _id: "Job", count: 2 }],
+          profileCompletion: [{ _id: true, count: 7 }, { _id: false, count: 3 }],
+          experienceBreakdown: [{ _id: true, count: 3 }, { _id: false, count: 7 }],
+        },
+      ];
+    };
+
+    const result = await candidateManagementRepository.getStudentAnalytics({});
+    assert.deepStrictEqual(result.birthplaceStateDistribution, [{ _id: "Bihar", count: 5 }]);
+    assert.deepStrictEqual(result.collegeStateDistribution, [{ _id: "Karnataka", count: 7 }]);
+    assert.deepStrictEqual(result.academicYearDistribution, [
+      { _id: "3rd Year", count: 6 },
+      { _id: "Final Year", count: 4 },
+    ]);
+    assert.deepStrictEqual(result.passingYearDistribution, [
+      { _id: "2026", count: 6 },
+      { _id: "2027", count: 4 },
+    ]);
+    assert.deepStrictEqual(result.openToWorkBreakdown, [
+      { _id: true, count: 8 },
+      { _id: false, count: 2 },
+    ]);
+    assert.deepStrictEqual(result.lookingForDistribution, [
+      { _id: "Internship", count: 4 },
+      { _id: "Both", count: 4 },
+      { _id: "Job", count: 2 },
+    ]);
+
+    const addFieldsStage = capturedPipeline.find((stage) => stage.$addFields);
+    assert.ok(addFieldsStage?.$addFields?.analyticsBirthplaceState);
+    assert.ok(addFieldsStage?.$addFields?.analyticsCollegeState);
+    assert.ok(addFieldsStage?.$addFields?.analyticsAcademicYear);
+    assert.ok(addFieldsStage?.$addFields?.analyticsPassingYear);
+    assert.ok(addFieldsStage?.$addFields?.analyticsLookingFor);
+
+    const facetStage = capturedPipeline.find((stage) => stage.$facet);
+    assert.ok(facetStage?.$facet?.academicYearDistribution);
+    assert.ok(facetStage?.$facet?.birthplaceStateDistribution);
+    assert.ok(facetStage?.$facet?.collegeStateDistribution);
+    assert.ok(facetStage?.$facet?.openToWorkBreakdown);
+    assert.ok(facetStage?.$facet?.lookingForDistribution);
+    assert.ok(facetStage?.$facet?.passingYearDistribution);
+  } finally {
+    Candidate.aggregate = originalAggregate;
   }
 });

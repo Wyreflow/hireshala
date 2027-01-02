@@ -28,9 +28,11 @@ import { subscribeOpportunityEventsController } from "../events/opportunity.even
 
 //======================permissions=======================//
 import { allowRecruiter , allowRecruiterOrAdmin } from "../permissions/job.permissions.js";
+import { requireApprovedRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
 
 //======================middlewares=======================//
-import { authMiddleware } from "../../../middlewares/auth.middleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../../../middlewares/auth.middleware.js";
+import { publicReadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 
 const router = express.Router();
 
@@ -123,7 +125,7 @@ const router = express.Router();
  */
 
 //=====================get public jobs=======================//
-router.get("/", validatePublicJobQuery, getPublicJobsController);
+router.get("/", publicReadRateLimiter, validatePublicJobQuery, getPublicJobsController);
 
 /**
  * @swagger
@@ -135,7 +137,7 @@ router.get("/", validatePublicJobQuery, getPublicJobsController);
  *       200:
  *         description: Public job filter options fetched successfully
  */
-router.get("/filters", getPublicJobFiltersController);
+router.get("/filters", publicReadRateLimiter, getPublicJobFiltersController);
 router.get("/events/stream", subscribeOpportunityEventsController);
 
 /**
@@ -160,6 +162,7 @@ router.get("/events/stream", subscribeOpportunityEventsController);
  */
 router.get(
   "/suggestions",
+  publicReadRateLimiter,
   validateJobSuggestionQuery,
   getPublicJobSuggestionsController,
 );
@@ -187,6 +190,7 @@ router.get(
  */
 router.get(
   "/:id/similar",
+  publicReadRateLimiter,
   validateJobParams,
   getSimilarPublicJobsController,
 );
@@ -243,6 +247,7 @@ router.get(
   "/recruiterPosted",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateRecruiterJobQuery,
   getRecruiterPostedJobsController,
 );
@@ -277,6 +282,7 @@ router.get(
   "/recruiterPosted/:id",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateJobParams,
   getRecruiterPostedJobsByIdController,
 );
@@ -300,6 +306,7 @@ router.get(
   "/recruiter/stats",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   getDashboardStatsController,
 );
 
@@ -326,7 +333,7 @@ router.get(
  */
 
 //=====================get public job by id=======================//
-router.get("/:id", validateJobParams, getPublicJobByIdController);
+router.get("/:id", publicReadRateLimiter, optionalAuthMiddleware, validateJobParams, getPublicJobByIdController);
 
 /**
  * @swagger
@@ -377,6 +384,7 @@ router.post(
   "/",
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateCreateJobBody,
   createJobController,
 );
@@ -419,6 +427,7 @@ router.patch(
 
   authMiddleware,
   allowRecruiterOrAdmin,
+  requireApprovedRecruiter,
   validateJobParams,
   validateUpdateJobBody,
   updateJobController,
@@ -456,6 +465,7 @@ router.delete(
 
   authMiddleware,
   allowRecruiter,
+  requireApprovedRecruiter,
   validateJobParams,
   deleteJobController,
 );

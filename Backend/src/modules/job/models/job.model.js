@@ -45,57 +45,35 @@ const jobSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",
       required: [true, "Company id is required"],
-      index: true,
     },
-
     recruiterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Recruiter",
       required: [true, "Recruiter id is required"],
-      index: true,
     },
-
     jobId: {
       type: String,
       unique: true,
       sparse: true,
       trim: true,
     },
-
     employmentType: {
       type: String,
       required: requiredUnlessDraft("Employment type is required"),
       enum: Object.values(EMPLOYMENT_TYPES),
       index: true,
     },
-
     numberOfOpenings: {
       type: Number,
       min: 0,
       default: 0,
     },
-
     experience: {
       type: String,
       required: requiredUnlessDraft("Experience is required"),
       trim: true,
       maxlength: 100,
     },
-
-    category: {
-      type: String,
-      required: requiredUnlessDraft("Category is required"),
-      trim: true,
-      maxlength: 100,
-    },
-
-    department: {
-      type: String,
-      required: requiredUnlessDraft("Department is required"),
-      trim: true,
-      maxlength: 100,
-    },
-
     location: {
       city: {
         type: String,
@@ -104,8 +82,7 @@ const jobSchema = new mongoose.Schema(
       },
       state: {
         type: String,
-        required: requiredUnlessDraft("State is required"),
-        trim: true,
+        
       },
       country: {
         type: String,
@@ -113,33 +90,50 @@ const jobSchema = new mongoose.Schema(
         trim: true,
       },
     },
-
     workMode: {
       type: String,
-      enum: Object.values(JOB_WORK_MODES),
       required: requiredUnlessDraft("Work mode is required"),
+      validate: {
+        validator(value) {
+          if (value === undefined || value === null || value === "") {
+            return true;
+          }
+          const tokens = String(value)
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean);
+          const allowed = Object.values(JOB_WORK_MODES);
+          return (
+            tokens.length > 0 &&
+            tokens.every((token) => allowed.includes(token))
+          );
+        },
+        message: "Invalid work mode",
+      },
       index: true,
     },
-
+    workModes: {
+      type: [String],
+      enum: Object.values(JOB_WORK_MODES),
+      default: [],
+      index: true,
+    },
     applicationEndDate: {
       type: Date,
       default: null,
     },
-
     aboutTheRole: {
       type: String,
       required: requiredUnlessDraft("About the role is required"),
       trim: true,
-      maxlength: 5000,
+      maxlength: 8000,
       index: true,
       default: "",
     },
-
     roleResponsibilities: {
       type: [String],
       default: [],
     },
-
     requirements: {
       type: [String],
       default: [],
@@ -148,24 +142,20 @@ const jobSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
-
     eligibility: {
       type: [String],
       default: [],
     },
-
     additionalInfo: {
       type: String,
       trim: true,
       maxLength: 5000,
       default: "",
     },
-
     skills: {
       type: [String],
       default: [],
     },
-
     title: {
       type: String,
       required: [true, "Job title is required"],
@@ -173,7 +163,6 @@ const jobSchema = new mongoose.Schema(
       maxlength: 120,
       index: true,
     },
-
     package: {
       isNotDisclosed: {
         type: Boolean,
@@ -190,59 +179,49 @@ const jobSchema = new mongoose.Schema(
         default: null,
       },
     },
-
     additionalCompensation: {
       type: String,
       trim: true,
       maxLength: 1000,
       default: "",
     },
-
     employeeBenefits: {
       type: [String],
       default: [],
     },
-
     additionalEmployeeBenefits: {
       type: String,
       trim: true,
       maxLength: 5000,
       default: "",
     },
-
     hiringHighlights: {
       type: [String],
       default: [],
     },
-
     postedByType: {
       type: String,
       enum: Object.values(JOB_POSTED_BY_TYPES),
       default: JOB_POSTED_BY_TYPES.POSTED_DIRECTLY_BY_COMPANY,
       index: true,
     },
-
     isManaged: {
       type: Boolean,
       default: false,
       index: true,
     },
-
     badge: {
       type: String,
       default: "",
     },
-
     publishedAt: {
       type: Date,
       default: null,
     },
-
     status: {
       type: String,
       enum: Object.values(JOB_STATUS),
       default: JOB_STATUS.DRAFT,
-      index: true,
     },
     deletionReason: {
       type: String,
@@ -320,6 +299,39 @@ const jobSchema = new mongoose.Schema(
       ref: "Payment",
       default: null,
     },
+    paidVisibilityDays: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
+    paidExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    closedAt: {
+      type: Date,
+      default: null,
+    },
+    reopenedAt: {
+      type: Date,
+      default: null,
+    },
+    reopenHistory: {
+      type: [
+        new mongoose.Schema(
+          {
+            closedAt: { type: Date, default: null },
+            reopenedAt: { type: Date, required: true },
+            reopenedByRole: { type: String, enum: ["RECRUITER", "ADMIN"], required: true },
+            reopenedById: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+            previousDeadline: { type: Date, default: null },
+            newDeadline: { type: Date, default: null },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     contactEmail: {
       type: String,
       trim: true,
@@ -330,7 +342,16 @@ const jobSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
-
+    views: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    uniqueViews: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   {
     timestamps: true,
@@ -340,13 +361,14 @@ const jobSchema = new mongoose.Schema(
 
 jobSchema.index({
   title: "text",
-  department: "text",
-  category: "text",
   "location.city": "text",
   "location.state": "text",
 });
 
 jobSchema.index({ workMode: 1, status: 1, createdAt: -1 });
+jobSchema.index({ status: 1, applicationEndDate: 1, createdAt: -1, _id: -1 });
+jobSchema.index({ recruiterId: 1, status: 1, createdAt: -1 });
+jobSchema.index({ companyId: 1, status: 1, createdAt: -1 });
 
 jobSchema.virtual("isExpired").get(function () {
   return this.status === JOB_STATUS.EXPIRED || isDeadlinePassed(this.applicationEndDate);

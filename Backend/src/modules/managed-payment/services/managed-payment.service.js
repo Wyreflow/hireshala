@@ -19,6 +19,12 @@ import applicationRepository from "../../application/repositories/application.re
 import { findCandidateByUserId } from "../../candidate/repositories/candidate.repository.js";
 import { calculateProfileCompletion } from "../../candidate/helper/profileCompletion.helper.js";
 import { PROFILE_INCOMPLETE_MESSAGE } from "../../../middlewares/requireCompletedCandidateProfile.middleware.js";
+import {
+  evaluatePremiumReapplyState,
+  formatReapplyCooldownMessage,
+  isPaymentAfterDate,
+  REAPPLY_COOLDOWN_ERROR_CODE,
+} from "../../application/utils/reapplyCooldown.util.js";
 import ApiError from "../../../utils/apiError.util.js";
 
 // A premium application fee is stored as a payment of module "Job" or "Internship"
@@ -102,6 +108,21 @@ const getApplicationFee = async () => {
   };
 };
 
+const getReapplyCooldownConfig = async () => {
+  try {
+    const pricing = await PricingModel.findOne({
+      key: PRICING_KEYS.PREMIUM_OPPORTUNITY,
+    }).lean();
+    if (!pricing) return { value: 15, unit: "DAYS" };
+    return {
+      value: pricing.reapplyCooldownValue ?? 15,
+      unit: pricing.reapplyCooldownUnit || "DAYS",
+    };
+  } catch {
+    return { value: 15, unit: "DAYS" };
+  }
+};
+
 const findExistingApplication = (userId, opportunityType, opportunityId) =>
   applicationRepository.findExistingApplication({
     candidateId: userId,
@@ -110,12 +131,22 @@ const findExistingApplication = (userId, opportunityType, opportunityId) =>
     internshipId: opportunityType === "INTERNSHIP" ? opportunityId : undefined,
   });
 
-const findPaidRecord = (userId, opportunityType, opportunity) =>
-  paymentRepository.findSuccessfulPayment({
+const findPaidRecord = async (userId, opportunityType, opportunity, afterDate = null) => {
+  const query = {
     userId,
     moduleType: moduleTypeFor(opportunityType),
     referenceId: opportunity._id,
-  });
+  };
+  if (afterDate) {
+    query.afterDate = afterDate;
+  }
+  const paid = await paymentRepository.findSuccessfulPayment(query);
+  if (!paid) return null;
+  if (afterDate && !isPaymentAfterDate(paid, afterDate)) {
+    return null;
+  }
+  return paid;
+};
 
 /* -------------------------------------------------------------------------- */
 /*  GET quote: what the candidate will be charged (no side effects)           */
@@ -127,11 +158,45 @@ const getPaymentQuote = async (userId, { opportunityType, opportunityId }) => {
     return { paymentRequired: false };
   }
 
-  const [{ amount, currency }, paid, application] = await Promise.all([
+  const [{ amount, currency }, application] = await Promise.all([
     getApplicationFee(),
-    findPaidRecord(userId, opportunityType, opportunity),
     findExistingApplication(userId, opportunityType, opportunityId),
   ]);
+
+  const isApplicationRejected =
+    Boolean(application) &&
+    String(application.status || "").trim().toUpperCase() === "REJECTED";
+  const cooldownConfig = isApplicationRejected
+    ? await getReapplyCooldownConfig()
+    : null;
+  const reapplyState = application
+    ? evaluatePremiumReapplyState(application, new Date(), cooldownConfig)
+    : null;
+  const paidCutoff = reapplyState?.isRejected ? reapplyState.rejectedAt : null;
+  const paid = await findPaidRecord(userId, opportunityType, opportunity, paidCutoff);
+
+  if (reapplyState?.isRejected) {
+    return {
+      paymentRequired: true,
+      amount,
+      currency,
+      alreadyPaid: Boolean(paid),
+      alreadyApplied: false,
+      isRejected: true,
+      inCooldown: reapplyState.inCooldown,
+      canReapply: reapplyState.canReapply,
+      rejectedAt: reapplyState.rejectedAt,
+      reapplyAvailableAt: reapplyState.reapplyAvailableAt,
+      daysRemaining: reapplyState.daysRemaining,
+      hoursRemaining: reapplyState.hoursRemaining,
+      minutesRemaining: reapplyState.minutesRemaining,
+      secondsRemaining: reapplyState.secondsRemaining,
+      remainingMs: reapplyState.remainingMs,
+      cooldownValue: reapplyState.cooldownValue,
+      cooldownUnit: reapplyState.cooldownUnit,
+      cooldownDays: reapplyState.cooldownDays,
+    };
+  }
 
   return {
     paymentRequired: true,
@@ -165,10 +230,30 @@ const createOrder = async (userId, { opportunityType, opportunityId }) => {
     throw new ApiError(400, "This opportunity does not require a payment.");
   }
 
-  if (await findExistingApplication(userId, opportunityType, opportunityId)) {
+  const existing = await findExistingApplication(userId, opportunityType, opportunityId);
+  const isExistingRejected =
+    Boolean(existing) &&
+    String(existing.status || "").trim().toUpperCase() === "REJECTED";
+  const cooldownConfig = isExistingRejected
+    ? await getReapplyCooldownConfig()
+    : null;
+  const reapplyState = existing
+    ? evaluatePremiumReapplyState(existing, new Date(), cooldownConfig)
+    : null;
+
+  if (existing && !reapplyState?.isRejected) {
     throw new ApiError(409, "You have already applied for this opportunity.");
   }
-  if (await findPaidRecord(userId, opportunityType, opportunity)) {
+  if (reapplyState?.isRejected && reapplyState.inCooldown) {
+    throw new ApiError(
+      400,
+      formatReapplyCooldownMessage(reapplyState),
+      REAPPLY_COOLDOWN_ERROR_CODE,
+    );
+  }
+
+  const paidCutoff = reapplyState?.isRejected ? reapplyState.rejectedAt : null;
+  if (await findPaidRecord(userId, opportunityType, opportunity, paidCutoff)) {
     throw new ApiError(409, "Payment is already completed. You can continue to apply.", "ALREADY_PAID");
   }
 
@@ -259,7 +344,13 @@ const verifyPayment = async (userId, payload) => {
  * Managed (premium) opportunities need a verified payment by this candidate.
  * Normal opportunities pass straight through.
  */
-const assertPaymentCompleted = async ({ userId, applicationType, jobId, internshipId }) => {
+const assertPaymentCompleted = async ({
+  userId,
+  applicationType,
+  jobId,
+  internshipId,
+  afterDate = null,
+}) => {
   const isJob = applicationType === "JOB";
   const opportunityId = isJob ? jobId : internshipId;
 
@@ -271,12 +362,15 @@ const assertPaymentCompleted = async ({ userId, applicationType, jobId, internsh
   if (!opportunity) return;
   if (!isManagedType(applicationType, opportunity.postedByType)) return;
 
-  // Development / Test phase bypass
-  if (process.env.NODE_ENV === "development" || process.env.BYPASS_MANAGED_PAYMENT === "true") {
+  // Explicit non-production opt-in bypass only
+  if (
+    (process.env.NODE_ENV || env.NODE_ENV) !== "production" &&
+    process.env.BYPASS_MANAGED_PAYMENT === "true"
+  ) {
     return;
   }
 
-  const paid = await findPaidRecord(userId, applicationType, opportunity);
+  const paid = await findPaidRecord(userId, applicationType, opportunity, afterDate);
   if (!paid) {
     throw new ApiError(
       402,
@@ -291,4 +385,5 @@ export default {
   createOrder,
   verifyPayment,
   assertPaymentCompleted,
+  getReapplyCooldownConfig,
 };

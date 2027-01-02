@@ -29,6 +29,7 @@ const resetState = () => {
   state.googlePayload = {
     sub: "google-sub",
     email: "new@example.com",
+    email_verified: true,
     given_name: "Aarav",
     family_name: "Sharma",
   };
@@ -51,6 +52,13 @@ const resetState = () => {
   state.consumeOtpResult = true;
   state.consumedOtpCalls = [];
   state.refreshTokens = [];
+  state.accessBlockMessage = null;
+  state.subAdminProfile = null;
+  state.recruiterDoc = null;
+  state.isManagedHiring = false;
+  state.managerDoc = null;
+  state.createdSessions = [];
+  state.savedSessions = [];
 };
 
 resetState();
@@ -95,26 +103,29 @@ mock.module(new URL("../src/modules/auth/models/user.model.js", import.meta.url)
   },
 });
 
-mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.js", import.meta.url).href, {
-  defaultExport: {
-    createCandidate: async (candidate) => {
-      state.candidateCreates.push(candidate);
-      if (state.candidateError) throw state.candidateError;
-      return candidate;
-    },
-    findCandidateByUserId: async () => {
-      if (state.findCandidateError) throw state.findCandidateError;
-      return state.candidate;
-    },
-    createCandidateProfile: async (candidate) => candidate,
-    findByUserId: async () => null,
-    getProfile: async () => null,
-    updateSection: async () => null,
-    updateProfileStatus: async () => null,
-    updateResume: async () => null,
-    removeResume: async () => null,
-    getDashboardData: async () => null,
+const candidateRepoStub = {
+  createCandidate: async (candidate) => {
+    state.candidateCreates.push(candidate);
+    if (state.candidateError) throw state.candidateError;
+    return candidate;
   },
+  findCandidateByUserId: async () => {
+    if (state.findCandidateError) throw state.findCandidateError;
+    return state.candidate;
+  },
+  createCandidateProfile: async (candidate) => candidate,
+  findByUserId: async () => null,
+  getProfile: async () => null,
+  updateSection: async () => null,
+  updateProfileStatus: async () => null,
+  updateResume: async () => null,
+  removeResume: async () => null,
+  getDashboardData: async () => null,
+};
+
+mock.module(new URL("../src/modules/candidate/repositories/candidate.repository.js", import.meta.url).href, {
+  defaultExport: candidateRepoStub,
+  namedExports: candidateRepoStub,
 });
 
 mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
@@ -132,7 +143,10 @@ mock.module(new URL("../src/utils/otpRedis.util.js", import.meta.url).href, {
 });
 
 mock.module("bcrypt", {
-  defaultExport: { compare: async () => state.compareResult },
+  defaultExport: {
+    compare: async () => state.compareResult,
+    hash: async (value) => `hashed:${value}`,
+  },
 });
 
 mock.module("google-auth-library", {
@@ -148,8 +162,63 @@ mock.module("google-auth-library", {
 
 mock.module(new URL("../src/utils/jwt.util.js", import.meta.url).href, {
   namedExports: {
-    generateAccessToken: () => "access-token",
-    generateRefreshToken: () => "refresh-token",
+    generateAccessToken: (_user, sessionId) => (sessionId ? `access-token:${sessionId}` : "access-token"),
+    generateRefreshToken: (_user, sessionId) => (sessionId ? `refresh-token:${sessionId}` : "refresh-token"),
+  },
+});
+
+mock.module(new URL("../src/modules/admin/settings/models/session.model.js", import.meta.url).href, {
+  defaultExport: {
+    create: async (doc) => {
+      const session = {
+        _id: "session-1",
+        ...doc,
+        async save() {
+          state.savedSessions.push(this);
+          return this;
+        },
+      };
+      state.createdSessions.push(session);
+      return session;
+    },
+  },
+});
+
+mock.module(new URL("../src/modules/admin/access-management/models/adminProfile.model.js", import.meta.url).href, {
+  defaultExport: {
+    findOne: () => ({
+      select: () => ({
+        lean: async () => state.subAdminProfile,
+      }),
+    }),
+  },
+});
+
+mock.module(new URL("../src/modules/recruiter/models/recruiter.model.js", import.meta.url).href, {
+  defaultExport: {
+    findOne: () => ({
+      lean: async () => state.recruiterDoc,
+    }),
+  },
+});
+
+mock.module(new URL("../src/modules/admin/hrmanager-management/models/manager.model.js", import.meta.url).href, {
+  defaultExport: {
+    findOne: () => ({
+      lean: async () => state.managerDoc,
+    }),
+  },
+});
+
+mock.module(new URL("../src/modules/admin/recruiter-management/services/recruiter-access.service.js", import.meta.url).href, {
+  namedExports: {
+    getAccessBlockMessage: async () => state.accessBlockMessage,
+  },
+});
+
+mock.module(new URL("../src/modules/recruiter/services/managedHiringLimits.service.js", import.meta.url).href, {
+  namedExports: {
+    isManagedHiringRecruiter: () => state.isManagedHiring,
   },
 });
 
@@ -167,16 +236,20 @@ mock.module(new URL("../src/modules/notification/services/welcome-notification.s
 
 mock.module(new URL("../src/services/email.service.js", import.meta.url).href, {
   namedExports: {
+    sendOtpEmail: async () => {},
     sendWelcomeEmail: async (...args) => {
       state.welcomeEmailCalls.push(args);
       if (state.welcomeEmailError) throw state.welcomeEmailError;
     },
+    sendOtpEmail: async () => true,
   },
 });
 
 mock.module(new URL("../src/config/logger.config.js", import.meta.url).href, {
   defaultExport: {
     error: (...args) => state.loggerErrors.push(args),
+    info: () => {},
+    warn: () => {},
   },
 });
 
@@ -234,7 +307,61 @@ test("successful registration OTP assigns a missing studentId and preserves its 
   assert.equal(state.registeredUser.isEmailVerified, true);
   assert.equal(state.registeredUser.studentId, "HS000001");
   assert.deepEqual(state.marked, [["student@example.com", OTP_PURPOSE.REGISTER]]);
-  assert.deepEqual(state.deleted, []);
+  assert.deepEqual(state.deleted, [["student@example.com", OTP_PURPOSE.REGISTER]]);
+  assert.deepEqual(state.welcomeEmailCalls, [["student@example.com", "Existing Student"]]);
+});
+
+test("registration OTP sends student welcome email once, handles failures gracefully, and skips non-students", async () => {
+  state.registeredUser = {
+    _id: "cand-1",
+    email: "cand@example.com",
+    role: "candidate",
+    isEmailVerified: false,
+    studentId: "HS000010",
+    async save() {},
+  };
+  state.candidate = { firstName: "Tanish", lastName: "Agrawal" };
+  state.welcomeEmailError = new Error("SMTP unavailable");
+
+  await verifyOtpService({
+    email: "cand@example.com",
+    otp: "1234",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+
+  assert.deepEqual(state.welcomeEmailCalls, [["cand@example.com", "Tanish Agrawal"]]);
+  assert.equal(state.loggerErrors.length, 1);
+
+  resetState();
+  state.registeredUser = {
+    _id: "cand-2",
+    email: "already@example.com",
+    role: "candidate",
+    isEmailVerified: true,
+    studentId: "HS000011",
+    async save() {},
+  };
+  await verifyOtpService({
+    email: "already@example.com",
+    otp: "1234",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+  assert.equal(state.welcomeEmailCalls.length, 0);
+
+  resetState();
+  state.registeredUser = {
+    _id: "rec-1",
+    email: "rec@example.com",
+    role: "recruiter",
+    isEmailVerified: false,
+    async save() {},
+  };
+  await verifyOtpService({
+    email: "rec@example.com",
+    otp: "1234",
+    purpose: OTP_PURPOSE.REGISTER,
+  });
+  assert.equal(state.welcomeEmailCalls.length, 0);
 });
 
 test("registration OTP saves an already identified account and tolerates a missing account", async () => {
@@ -256,6 +383,7 @@ test("registration OTP saves an already identified account and tolerates a missi
 
   state.registeredUser = null;
   state.marked = [];
+  state.deleted = [];
   await verifyOtpService({
     email: "missing@example.com",
     otp: "1234",
@@ -268,9 +396,10 @@ test("phone and preserved-purpose OTPs skip registration updates and deletion", 
   state.otpRecord = { otpHash: "hash", attempts: 0, isVerified: false };
   await verifyOtpService({ phone: " +15551234567 ", otp: "1234", purpose: OTP_PURPOSE.REGISTER });
   assert.deepEqual(state.marked, [["+15551234567", OTP_PURPOSE.REGISTER]]);
-  assert.deepEqual(state.deleted, []);
+  assert.deepEqual(state.deleted, [["+15551234567", OTP_PURPOSE.REGISTER]]);
 
   state.marked = [];
+  state.deleted = [];
   await verifyOtpService({
     email: "student@example.com",
     otp: "1234",
@@ -299,6 +428,7 @@ test("Google signup creates a student, profile, notification, and tokens", async
   state.googlePayload = {
     sub: "new-sub",
     email: "new@example.com",
+    email_verified: true,
     given_name: "A",
     family_name: "",
   };
@@ -315,7 +445,9 @@ test("Google signup creates a student, profile, notification, and tokens", async
   assert.equal(result.user.lastName, "A ");
   assert.equal(result.accessToken, "access-token");
   assert.equal(result.refreshToken, "refresh-token");
-  assert.deepEqual(state.refreshTokens, [["google-user-id", "refresh-token"]]);
+  assert.deepEqual(state.refreshTokens, [
+    ["google-user-id", "refresh-token", { persistent: true }],
+  ]);
   assert.equal(state.userUpdates.length, 1);
 });
 
@@ -330,7 +462,7 @@ test("Google signup succeeds and logs when welcome email delivery fails", async 
 });
 
 test("Google signup uses the default name when profile names are absent", async () => {
-  state.googlePayload = { sub: "new-sub", email: "new@example.com" };
+  state.googlePayload = { sub: "new-sub", email: "new@example.com", email_verified: true };
 
   const result = await googleLoginService("valid-token");
 
@@ -344,6 +476,7 @@ test("Google signup derives names from the full Google profile name", async () =
   state.googlePayload = {
     sub: "new-sub",
     email: "new@example.com",
+    email_verified: true,
     name: "Priya Nair",
   };
 
@@ -457,6 +590,105 @@ test("Google login tolerates a failed lookup for an existing candidate profile",
   assert.equal(result.user.lastName, "");
 });
 
+test("F-12: Google login rejects unverified email_verified payloads before creating or linking users", async () => {
+  state.googlePayload = {
+    sub: "unverified-sub",
+    email: "victim@example.com",
+    email_verified: false,
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Google email is not verified",
+  });
+  assert.equal(state.createdGooglePayload, undefined);
+  assert.equal(state.candidateCreates.length, 0);
+});
+
+test("F-12: Google login rejects disabled LOCAL accounts without linking googleId", async () => {
+  let saved = false;
+  state.emailUser = {
+    _id: { toString: () => "disabled-local" },
+    email: "disabled@example.com",
+    role: "student",
+    provider: "LOCAL",
+    isActive: false,
+    async save() {
+      saved = true;
+    },
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Account is disabled",
+  });
+  assert.equal(saved, false);
+  assert.equal(state.emailUser.googleId, undefined);
+});
+
+test("F-12: Google login creates MongoDB Session for admin and rejects disabled/expired sub-admins", async () => {
+  state.googleUser = {
+    _id: { toString: () => "admin-1" },
+    email: "admin@example.com",
+    role: "admin",
+    provider: "GOOGLE",
+    isActive: true,
+  };
+
+  const adminResult = await googleLoginService("valid-token", {
+    ipAddress: "127.0.0.1",
+    userAgent: "TestAgent",
+  });
+  assert.equal(state.createdSessions.length, 1);
+  assert.equal(state.savedSessions.length, 1);
+  assert.ok(state.savedSessions[0].refreshTokenHash);
+  assert.equal(state.refreshTokens.length, 0);
+  assert.equal(adminResult.accessToken, "access-token:session-1");
+
+  state.googleUser = {
+    _id: { toString: () => "subadmin-1" },
+    email: "subadmin@example.com",
+    role: "subadmin",
+    provider: "GOOGLE",
+    isActive: true,
+  };
+  state.subAdminProfile = {
+    isActive: true,
+    expiryDate: new Date(Date.now() - 60_000).toISOString(),
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Sub-admin account has expired",
+  });
+});
+
+test("F-12: Google login enforces managed-hiring recruiter expiry and rejected status checks", async () => {
+  state.googleUser = {
+    _id: { toString: () => "recruiter-1" },
+    email: "recruiter@example.com",
+    role: "recruiter",
+    provider: "GOOGLE",
+    isActive: true,
+  };
+  state.isManagedHiring = true;
+  state.recruiterDoc = {
+    accountStatus: "approved",
+    portalExpiry: new Date(Date.now() - 60_000).toISOString(),
+  };
+
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Managed Hiring portal access has expired. Please contact the administrator.",
+  });
+
+  state.recruiterDoc = { accountStatus: "rejected" };
+  await assert.rejects(googleLoginService("valid-token"), {
+    statusCode: 403,
+    message: "Account is disabled. Please contact the administrator.",
+  });
+});
+
 test("F-25: candidate registration rejects any existing user without mutating password or consuming OTP", async () => {
   const User = (await import("../src/modules/auth/models/user.model.js")).default;
   const originalFindOne = User.findOne;
@@ -470,6 +702,7 @@ test("F-25: candidate registration rejects any existing user without mutating pa
         email: `${role}@example.com`,
         role,
         isActive: true,
+        isEmailVerified: true,
         password: "$2b$10$original-hashed-password",
       };
       User.findOne = async (filter) => {
@@ -499,31 +732,37 @@ test("F-25: candidate registration rejects any existing user without mutating pa
   }
 });
 
-test("F-25: candidate registration requires verified REGISTER OTP before creating account", async () => {
-  state.consumeOtpResult = false;
+test("F-25: candidate registration allows unverified candidate re-signup and sends REGISTER OTP", async () => {
+  const User = (await import("../src/modules/auth/models/user.model.js")).default;
+  const originalFindOne = User.findOne;
+  const existingUnverified = {
+    _id: "existing-unverified",
+    email: "unverified@example.com",
+    role: "candidate",
+    isActive: true,
+    isEmailVerified: false,
+    password: "$2b$10$old-password",
+  };
+  User.findOne = async () => existingUnverified;
 
-  await assert.rejects(
-    candidateService.registerCandidate({
+  try {
+    const res = await candidateService.registerCandidate({
       firstName: "Unverified",
       lastName: "Student",
       email: "  Unverified@Example.com ",
       password: "Password123!",
-    }),
-    {
-      statusCode: 400,
-      code: "EMAIL_NOT_VERIFIED",
-    }
-  );
+    });
 
-  assert.deepEqual(state.consumedOtpCalls, [
-    [[{ email: "unverified@example.com", purpose: OTP_PURPOSE.REGISTER }]],
-  ]);
-  assert.equal(state.createdCandidateAccountData.length, 0);
-  assert.equal(state.candidateCreates.length, 0);
+    assert.equal(res.user.email, "unverified@example.com");
+    assert.equal(res.user.isEmailVerified, false);
+    assert.equal(state.savedStudentAccounts.length, 1);
+    assert.equal(state.createdCandidateAccountData.length, 0);
+  } finally {
+    User.findOne = originalFindOne;
+  }
 });
 
-test("F-25: candidate registration creates new account when verified OTP exists, maps E11000 to 409, and rolls back User on profile failure", async () => {
-  state.welcomeEmailError = new Error("SMTP unavailable");
+test("F-25: candidate registration creates new unverified account without sending welcome email before OTP verification, maps E11000 to 409, and rolls back User on profile failure", async () => {
   const newResult = await candidateService.registerCandidate({
     firstName: "New",
     lastName: "Student",
@@ -534,11 +773,9 @@ test("F-25: candidate registration creates new account when verified OTP exists,
   assert.equal(newResult.candidate.firstName, "New");
   assert.equal(state.createdCandidateAccountData[0].email, "new@example.com");
   assert.equal(state.createdCandidateAccountData[0].role, "candidate");
-  assert.deepEqual(state.consumedOtpCalls, [
-    [[{ email: "new@example.com", purpose: OTP_PURPOSE.REGISTER }]],
-  ]);
-  assert.deepEqual(state.welcomeEmailCalls[0], ["new@example.com", "New Student"]);
-  assert.equal(state.loggerErrors.length, 1);
+  assert.equal(state.createdCandidateAccountData[0].isEmailVerified, false);
+  assert.equal(state.welcomeEmailCalls.length, 0);
+  assert.equal(state.loggerErrors.length, 0);
 
   resetState();
   state.createAccountError = Object.assign(new Error("E11000 duplicate key"), { code: 11000 });

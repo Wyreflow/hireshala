@@ -5,8 +5,30 @@ import env from "../../../config/env.config.js";
 import paymentRepository from "../repositories/payment.repository.js";
 import { PAYMENT_STATUSES } from "../models/payment.model.js";
 
+const isSimulationAllowed = () =>
+  (process.env.NODE_ENV || env.NODE_ENV) !== "production" &&
+  process.env.ALLOW_SIMULATED_PAYMENTS === "true";
+
 const getRazorpayKeyId = () => process.env.RAZORPAY_KEY_ID || env.RAZORPAY_KEY_ID || "";
 const getRazorpaySecret = () => process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || "";
+
+const RAZORPAY_METHOD_LABELS = {
+  upi: "UPI / QR",
+  card: "Card",
+  netbanking: "Netbanking",
+  wallet: "Wallet",
+  emi: "EMI",
+  paylater: "Pay Later",
+  cardless_emi: "Cardless EMI",
+  bank_transfer: "Bank Transfer",
+};
+
+export const formatRazorpayMethod = (method) => {
+  const normalized = String(method || "").trim().toLowerCase();
+  if (!normalized) return null;
+  if (RAZORPAY_METHOD_LABELS[normalized]) return RAZORPAY_METHOD_LABELS[normalized];
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+};
 
 const getRazorpayClient = () => {
   const keyId = getRazorpayKeyId();
@@ -21,6 +43,15 @@ const createPaymentOrder = async ({
   currency = "INR",
   moduleType,
   referenceId,
+  payerName = null,
+  payerEmail = null,
+  payerMobile = null,
+  selectedProfile = null,
+  selectedCandidateType = null,
+  couponCode = null,
+  discountAmount = null,
+  originalAmount = null,
+  referralCode = null,
 }) => {
   // Razorpay expects amount in minor units (paise)
   const razorpayAmount = Math.round(amount * 100);
@@ -28,6 +59,19 @@ const createPaymentOrder = async ({
 
   const keyId = getRazorpayKeyId();
   const razorpay = getRazorpayClient();
+  const optionalPaymentDetails = Object.fromEntries(
+    Object.entries({
+      payerName,
+      payerEmail,
+      payerMobile,
+      selectedProfile,
+      selectedCandidateType,
+      couponCode,
+      discountAmount,
+      originalAmount,
+      referralCode,
+    }).filter(([, value]) => value != null)
+  );
 
   if (razorpay) {
     try {
@@ -42,8 +86,15 @@ const createPaymentOrder = async ({
     }
   }
 
-  // Fallback / simulation order when Razorpay credentials are not configured or live call fails
+  // Fallback / simulation order only when explicitly opted-in outside production
   if (!order?.id) {
+    if (!isSimulationAllowed()) {
+      throw new Error(
+        razorpay
+          ? "Failed to create Razorpay payment order."
+          : "Razorpay payment gateway is not configured on this server."
+      );
+    }
     const simId = `order_sim_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     order = {
       id: simId,
@@ -65,6 +116,7 @@ const createPaymentOrder = async ({
     currency,
     paymentStatus: PAYMENT_STATUSES.PENDING,
     razorpayOrderId: order.id,
+    ...optionalPaymentDetails,
   });
 
   return {
@@ -89,10 +141,18 @@ const verifyPayment = async (payload) => {
     throw new Error("Payment record not found.");
   }
 
+  if (
+    existing.paymentStatus === PAYMENT_STATUSES.SUCCESS &&
+    existing.razorpayPaymentId &&
+    razorpay_payment_id &&
+    existing.razorpayPaymentId !== razorpay_payment_id
+  ) {
+    throw new Error("Payment order has already been verified with another payment.");
+  }
+
   const keySecret = getRazorpaySecret();
-  const isProduction = (process.env.NODE_ENV || env.NODE_ENV) === "production";
   const isSimulated =
-    !isProduction &&
+    isSimulationAllowed() &&
     String(razorpay_order_id).startsWith("order_sim_") &&
     String(existing.razorpayOrderId || "").startsWith("order_sim_");
 
@@ -128,12 +188,42 @@ const verifyPayment = async (payload) => {
   const resolvedPaymentId = razorpay_payment_id || `pay_sim_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
   const resolvedSignature = razorpay_signature || "simulated_signature";
 
+  let resolvedTransactionMode = existing.transactionMode || null;
+  if (isSimulated) {
+    resolvedTransactionMode = resolvedTransactionMode || "Simulated Online";
+  } else if (razorpay_payment_id) {
+    const razorpay = getRazorpayClient();
+    if (razorpay?.payments?.fetch) {
+      let fetchTimerId = null;
+      try {
+        const rzPayment = await Promise.race([
+          razorpay.payments.fetch(razorpay_payment_id),
+          new Promise((_, reject) => {
+            fetchTimerId = setTimeout(
+              () => reject(new Error("Razorpay payment fetch timed out")),
+              2000,
+            );
+          }),
+        ]);
+        const mapped = formatRazorpayMethod(rzPayment?.method);
+        if (mapped) {
+          resolvedTransactionMode = mapped;
+        }
+      } catch (err) {
+        console.warn("Unable to fetch Razorpay payment method:", err?.message);
+      } finally {
+        if (fetchTimerId) clearTimeout(fetchTimerId);
+      }
+    }
+  }
+
   // Update the payment log to SUCCESS in the database
   const updatedPayment = await paymentRepository.updatePaymentStatus(razorpay_order_id, {
     paymentStatus: PAYMENT_STATUSES.SUCCESS,
     razorpayPaymentId: resolvedPaymentId,
     razorpaySignature: resolvedSignature,
     paymentDate: new Date(),
+    ...(resolvedTransactionMode ? { transactionMode: resolvedTransactionMode } : {}),
   });
 
   if (!updatedPayment) {

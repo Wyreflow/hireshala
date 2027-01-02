@@ -1,6 +1,11 @@
+import { randomInt } from "node:crypto";
 import premiumEnquiry from "../repositories/premiumEnquiry.repository.js";
 import ApiError from "../../../utils/apiError.util.js";
 import EnquiryCounter from "../models/enquiryCounter.model.js";
+import {
+  isValidEmailSyntax,
+  normalizeEmail,
+} from "../../../utils/validation.util.js";
 
 const generateEnquiryId = async (program) => {
   const year = new Date().getFullYear();
@@ -46,10 +51,37 @@ const generateEnquiryId = async (program) => {
   return `${prefix}-${year}-${sequence}`;
 };
 
-const createNeedHelpRequest = async (needHelpData) => {
+const createEnquiryWithTicketId = async (data) => {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const ticketId = `#TK-${randomInt(10000, 100000)}`;
+    try {
+      return await premiumEnquiry.createNeedHelpRequest({
+        ...data,
+        ticketId,
+      });
+    } catch (error) {
+      const isTicketIdCollision =
+        error?.code === 11000 &&
+        (error.keyPattern?.ticketId ||
+          error.message?.includes("ticketId_1"));
+      if (!isTicketIdCollision) throw error;
+    }
+  }
+
+  throw new ApiError(503, "Unable to generate a unique ticket ID.");
+};
+
+const createNeedHelpRequest = async (needHelpData, authUser = null) => {
+  const rawEmail = authUser?.email ? authUser.email : needHelpData.email;
+  const normalizedEmail = normalizeEmail(rawEmail);
+  if (!isValidEmailSyntax(normalizedEmail)) {
+    throw new ApiError(400, "Invalid email format");
+  }
+
   const normalizedData = {
     ...needHelpData,
-    email: needHelpData.email.trim().toLowerCase(),
+    userId: authUser?.id || null,
+    email: normalizedEmail,
     whatsappNumber: needHelpData.whatsappNumber.trim(),
     program: needHelpData.program || "GENERAL",
   };
@@ -72,12 +104,11 @@ const createNeedHelpRequest = async (needHelpData) => {
     normalizedData.program
   );
 
-  const enquiry = await premiumEnquiry.createNeedHelpRequest({
+  const enquiryData = {
     ...normalizedData,
     enquiryId,
-  });
-
-  return enquiry;
+  };
+  return createEnquiryWithTicketId(enquiryData);
 };
 
 export default {

@@ -120,8 +120,16 @@ test("F-30: otpTemplate and passwordResetTemplate escape HTML and buildOfferEmai
   assert.equal(otp.html.includes("<script>"), false);
   assert.equal(otp.html.includes("&lt;script&gt;123456&lt;/script&gt;"), true);
 
-  const reset = passwordResetTemplate(`<img src=x onerror=alert(1)>`);
+  const reset = passwordResetTemplate(
+    `<img src=x onerror=alert(1)>`,
+    `<b>Asha</b>`,
+  );
   assert.equal(reset.html.includes("<img"), false);
+  assert.equal(reset.html.includes("<b>Asha</b>"), false);
+  assert.equal(reset.html.includes("&lt;b&gt;Asha&lt;/b&gt;"), true);
+  assert.equal(reset.subject, "Password Reset OTP – Hireshala");
+  assert.match(reset.html, /Valid for 10 minutes/);
+  assert.match(reset.text, /Please do not share it with anyone/);
 
   const offerEmail = buildOfferEmail({
     candidateName: `<b>Candidate</b>`,

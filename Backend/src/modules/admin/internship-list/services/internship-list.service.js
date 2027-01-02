@@ -33,14 +33,15 @@ import {
 } from "../../../../helpers/opportunityExpiry.helper.js";
 
 const ALLOWED_INTERNSHIP_TRANSITIONS = {
-  [INTERNSHIP_STATUS.DRAFT]: [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED],
-  [INTERNSHIP_STATUS.UNDER_REVIEW]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.RECHECK],
+  [INTERNSHIP_STATUS.DRAFT]: [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.CLOSED],
+  [INTERNSHIP_STATUS.UNDER_REVIEW]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.CLOSED],
   [INTERNSHIP_STATUS.RECHECK]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.UNDER_REVIEW],
   [INTERNSHIP_STATUS.ON_HOLD]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.REJECTED, INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK],
   [INTERNSHIP_STATUS.PUBLISHED]: [INTERNSHIP_STATUS.CLOSED, INTERNSHIP_STATUS.ON_HOLD, INTERNSHIP_STATUS.REJECTED],
   [INTERNSHIP_STATUS.CLOSED]: [INTERNSHIP_STATUS.PUBLISHED, INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.REJECTED],
   [INTERNSHIP_STATUS.REJECTED]: [INTERNSHIP_STATUS.UNDER_REVIEW, INTERNSHIP_STATUS.RECHECK, INTERNSHIP_STATUS.PUBLISHED],
   [INTERNSHIP_STATUS.EXPIRED]: [
+    INTERNSHIP_STATUS.PUBLISHED,
     INTERNSHIP_STATUS.REJECTED,
     INTERNSHIP_STATUS.CLOSED,
   ],
@@ -93,10 +94,18 @@ export const getAdminInternshipListService = async (filters = {}) => {
     /* Final Response                                                         */
     /* ---------------------------------------------------------------------- */
 
+    const PricingModel = (
+      await import("../../content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
     return {
       stats,
       internships: internships.map((item) =>
-        normalizeExpiredOpportunity(item, "applicationDeadline"),
+        normalizeExpiredOpportunity(item, "applicationDeadline", new Date(), defaultVisibilityDays),
       ),
       pagination: {
         page,
@@ -139,7 +148,20 @@ export const getAdminInternshipDetailsService = async (internshipId) => {
       throw new ApiError(404, "Internship not found.");
     }
 
-    return normalizeExpiredOpportunity(internship, "applicationDeadline");
+    const PricingModel = (
+      await import("../../content-management/models/pricing-model.model.js")
+    ).default;
+    const { loadDefaultPaidVisibilityDays } = await import(
+      "../../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
+    return normalizeExpiredOpportunity(
+      internship,
+      "applicationDeadline",
+      new Date(),
+      defaultVisibilityDays
+    );
   } catch (error) {
     logger.error("Failed to fetch admin internship details", {
       internshipId,
@@ -167,7 +189,7 @@ export const updateAdminInternshipStatusService = async (
   options = {},
 ) => {
   try {
-    const { reason = "", adminUserId = null } =
+    const { reason = "", adminUserId = null, applicationDeadline } =
       typeof options === "string" ? { adminUserId: options } : options || {};
     const trimmedReason = String(reason || "").trim();
 
@@ -181,8 +203,17 @@ export const updateAdminInternshipStatusService = async (
       throw new ApiError(404, "Internship not found.");
     }
 
+    const isExpiredInternship = isOpportunityExpired(existingInternship, "applicationDeadline");
+    const isReopeningPaidInternship =
+      status === INTERNSHIP_STATUS.PUBLISHED &&
+      Boolean(existingInternship.isPaid) &&
+      (existingInternship.status === INTERNSHIP_STATUS.CLOSED ||
+        existingInternship.status === INTERNSHIP_STATUS.EXPIRED ||
+        isExpiredInternship);
+
     if (
-      isOpportunityExpired(existingInternship, "applicationDeadline") &&
+      isExpiredInternship &&
+      !isReopeningPaidInternship &&
       (status === INTERNSHIP_STATUS.PUBLISHED ||
         status === INTERNSHIP_STATUS.UNDER_REVIEW ||
         status === INTERNSHIP_STATUS.RECHECK)
@@ -229,10 +260,76 @@ export const updateAdminInternshipStatusService = async (
     /* Update status                                                           */
     /* ---------------------------------------------------------------------- */
 
+    const extraFields = {};
+    if (status === INTERNSHIP_STATUS.PUBLISHED) {
+      const now = new Date();
+      extraFields.publishedAt = existingInternship.publishedAt || now;
+
+      if (existingInternship.isPaid && !existingInternship.paidExpiresAt) {
+        const PricingModel = (
+          await import("../../content-management/models/pricing-model.model.js")
+        ).default;
+        const { loadPaidPricingSafely } = await import(
+          "../../../recruiter/helper/recruiterPlan.helper.js"
+        );
+        const {
+          resolvePaidVisibilityDays,
+          computePaidVisibilityExpiresAt,
+        } = await import("../../../../helpers/opportunityExpiry.helper.js");
+        const paidPricing = await loadPaidPricingSafely(PricingModel);
+        const visibilityDays = resolvePaidVisibilityDays(paidPricing, existingInternship);
+        extraFields.paidVisibilityDays = visibilityDays;
+        extraFields.paidExpiresAt = computePaidVisibilityExpiresAt(
+          extraFields.publishedAt,
+          visibilityDays
+        );
+      }
+
+      if (isReopeningPaidInternship) {
+        const nextDeadline = applicationDeadline || existingInternship.applicationDeadline;
+        const PricingModel = (
+          await import("../../content-management/models/pricing-model.model.js")
+        ).default;
+        const {
+          loadPaidPricingSafely,
+          assertPaidReopenDeadlineWithinWindow,
+          buildReopenHistoryEntry,
+        } = await import("../../../recruiter/helper/recruiterPlan.helper.js");
+        const paidPricing = await loadPaidPricingSafely(PricingModel);
+        const { parsedDeadline } = await assertPaidReopenDeadlineWithinWindow({
+          record: {
+            ...(existingInternship.toObject?.() || existingInternship),
+            paidExpiresAt: extraFields.paidExpiresAt || existingInternship.paidExpiresAt,
+          },
+          newDeadline: nextDeadline,
+          paidPricing,
+          now,
+        });
+        extraFields.applicationDeadline = parsedDeadline;
+        extraFields.reopenedAt = now;
+        extraFields.reopenHistory = [
+          ...(Array.isArray(existingInternship.reopenHistory) ? existingInternship.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: existingInternship,
+            newDeadline: parsedDeadline,
+            deadlineField: "applicationDeadline",
+            role: "ADMIN",
+            userId: adminUserId,
+            now,
+          }),
+        ];
+      }
+    } else if (
+      status === INTERNSHIP_STATUS.CLOSED &&
+      existingInternship.status !== INTERNSHIP_STATUS.CLOSED
+    ) {
+      extraFields.closedAt = new Date();
+    }
+
     const updatedInternship = await updateAdminInternshipStatus(
       internshipId,
       status,
-      { reason: trimmedReason, adminUserId },
+      { reason: trimmedReason, adminUserId, extraFields },
     );
 if (!updatedInternship) {
   throw new ApiError(500, "Failed to update internship status.");

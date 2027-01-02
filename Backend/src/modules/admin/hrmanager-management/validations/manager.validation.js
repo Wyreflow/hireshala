@@ -1,5 +1,13 @@
 import ApiError from "../../../../utils/apiError.util.js";
 import { z } from "zod";
+import {
+  parseRequestPart,
+  strictQueryString,
+  strictIntQuery,
+  scalarDateQuery,
+  objectIdSchema,
+  emptyStringToUndefined,
+} from "../../../../utils/validation.util.js";
 
 // schema for expiry date
 const expiryDateSchema = z
@@ -234,3 +242,39 @@ export const validateSetTarget = (req, res, next) => {
   req.body = result.data;
   return next();
 };
+
+export const getManagersQuerySchema = z
+  .object({
+    search: strictQueryString("Search", 100),
+    status: strictQueryString("Status", 50),
+  })
+  .strict();
+
+export const getManagerPortalQuerySchema = z
+  .object({
+    period: strictQueryString("Period", 40),
+    managerId: z.preprocess(emptyStringToUndefined, objectIdSchema.optional()),
+    from: scalarDateQuery("from"),
+    to: scalarDateQuery("to"),
+  })
+  .strict();
+
+export const getTargetHistoryQuerySchema = z
+  .object({
+    managerId: z.preprocess(emptyStringToUndefined, objectIdSchema.optional()),
+    limit: strictIntQuery("Limit", { defaultValue: 50, min: 1, max: 200 }),
+  })
+  .strict();
+
+export const validateManagersQuery = parseRequestPart(
+  getManagersQuerySchema,
+  "query"
+);
+export const validateManagerPortalQuery = parseRequestPart(
+  getManagerPortalQuerySchema,
+  "query"
+);
+export const validateTargetHistoryQuery = parseRequestPart(
+  getTargetHistoryQuerySchema,
+  "query"
+);

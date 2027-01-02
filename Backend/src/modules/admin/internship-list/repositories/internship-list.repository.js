@@ -10,6 +10,9 @@ import User from "../../../auth/models/user.model.js";
 import { buildExpiredStatusCondition } from "../../../../helpers/opportunityExpiry.helper.js";
 // Registers the Recruiter model: getAdminInternships populates recruiterId.
 import "../../../recruiter/models/recruiter.model.js";
+import { buildSafeRegex } from "../../../../utils/regex.util.js";
+import { enrichOpportunityEmails } from "../../../recruiter/helper/recruiterEmail.helper.js";
+import { applyWorkModeFilter } from "../../../../helpers/workMode.helper.js";
 
 /* -------------------------------------------------------------------------- */
 /*                               Escape Regex                                 */
@@ -48,11 +51,8 @@ const buildAdminInternshipQuery = async ({ search, workMode, status } = {}) => {
   /* Search                                                                   */
   /* ------------------------------------------------------------------------ */
 
-  if (search) {
-    const cleanSearch = String(search).trim();
-
-    const pattern = new RegExp(escapeRegExp(cleanSearch), "i");
-
+  const pattern = buildSafeRegex(search);
+  if (pattern) {
     /*
      * Company name ke basis par matching companies find kar rahe hain.
      */
@@ -87,7 +87,7 @@ const buildAdminInternshipQuery = async ({ search, workMode, status } = {}) => {
   /* ------------------------------------------------------------------------ */
 
   if (workMode) {
-    query.workMode = workMode;
+    applyWorkModeFilter(query, workMode);
   }
 
   /* ------------------------------------------------------------------------ */
@@ -145,11 +145,13 @@ export const getAdminInternships = async ({
     .limit(limit)
     .populate({
       path: "companyId",
-      select: "organizationName logo",
+      select: "organizationName logo officialEmail",
     })
     .populate({
       path: "recruiterId",
-      select: "firstName lastName personalEmail contactNumber designation",
+      select:
+        "firstName lastName personalEmail companyEmail userId contactNumber designation +recruiterUniqueId managedHiringHrId isManagedHiringHr isAdminManaged",
+      populate: { path: "userId", select: "email" },
     })
     .select(
       [
@@ -161,12 +163,22 @@ export const getAdminInternships = async ({
         "internshipDuration",
         "internshipType",
         "workMode",
+        "workModes",
         "numberOfOpenings",
         "location",
         "stipend",
+        "aboutRole",
+        "rolesAndResponsibilities",
+        "requirements",
+        "eligibility",
+        "skills",
+        "perks",
+        "additionalPerks",
+        "additionalInfo",
         "applicationDeadline",
         "plan",
         "isPaid",
+        "views",
         "createdAt",
         "status",
         "rejectionReason",
@@ -229,11 +241,13 @@ export const getAdminInternships = async ({
   /* Final Response                                                           */
   /* ------------------------------------------------------------------------ */
 
-  return internships.map((internship) => ({
-    ...internship,
+  return internships.map((internship) =>
+    enrichOpportunityEmails({
+      ...internship,
 
-    applicationCount: applicationCountMap.get(String(internship._id)) || 0,
-  }));
+      applicationCount: applicationCountMap.get(String(internship._id)) || 0,
+    }),
+  );
 };
 
 /* -------------------------------------------------------------------------- */
@@ -381,7 +395,7 @@ export const getAdminInternshipStats = async () => {
  * Used when admin clicks "View".
  */
 export const getAdminInternshipById = async (internshipId) => {
-  return await Internship.findOne({
+  const internship = await Internship.findOne({
     _id: internshipId,
   })
     .populate({
@@ -392,7 +406,8 @@ export const getAdminInternshipById = async (internshipId) => {
     .populate({
       path: "recruiterId",
       select:
-        "firstName lastName companyName personalEmail contactNumber whatsappNumber designation employeeId joiningDate",
+        "firstName lastName companyName personalEmail companyEmail userId contactNumber whatsappNumber designation employeeId joiningDate",
+      populate: { path: "userId", select: "email" },
     })
     .select(
       [
@@ -433,6 +448,8 @@ export const getAdminInternshipById = async (internshipId) => {
       ].join(" "),
     )
     .lean();
+
+  return internship ? enrichOpportunityEmails(internship) : null;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -449,15 +466,16 @@ export const getAdminInternshipById = async (internshipId) => {
 export const updateAdminInternshipStatus = async (
   internshipId,
   status,
-  { reason = "", adminUserId = null } = {},
+  { reason = "", adminUserId = null, extraFields = {} } = {},
 ) => {
   const updateData = {
     status,
+    ...extraFields,
   };
 
   // Admin publishes internship
   if (status === INTERNSHIP_STATUS.PUBLISHED) {
-    updateData.publishedAt = new Date();
+    updateData.publishedAt = extraFields.publishedAt || new Date();
     updateData.isActive = true;
     updateData.rejectionReason = "";
     updateData.rejectedAt = null;

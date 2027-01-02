@@ -1,9 +1,32 @@
 import Subscription from "../models/subscription.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
+import { pickAllowedFields } from "../../../../utils/validation.util.js";
 
-const escapeRegex = (string) => {
-  return string.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
-};
+const ALLOWED_SUBSCRIPTION_UPDATE_FIELDS = [
+  "userName",
+  "userEmail",
+  "userMobile",
+  "planName",
+  "planDuration",
+  "price",
+  "currency",
+  "startDate",
+  "expiryDate",
+  "status",
+  "assignedMentor",
+  "goals",
+  "college",
+  "branch",
+  "degree",
+  "yearOfPassing",
+];
+
+const ALLOWED_SUBSCRIPTION_CREATE_FIELDS = [
+  ...ALLOWED_SUBSCRIPTION_UPDATE_FIELDS,
+  "userId",
+  "nextSession",
+];
 
 export const getAllSubscriptionsService = async ({
   search,
@@ -14,8 +37,8 @@ export const getAllSubscriptionsService = async ({
 }) => {
   const query = {};
 
-  if (search) {
-    const escaped = escapeRegex(search.trim());
+  const escaped = escapeSearchTerm(search);
+  if (escaped) {
     query.$or = [
       { userName: { $regex: escaped, $options: "i" } },
       { userEmail: { $regex: escaped, $options: "i" } },
@@ -66,39 +89,30 @@ export const getSubscriptionByIdService = async (id) => {
 };
 
 export const createSubscriptionService = async (data) => {
-  if (!data.expiryDate && data.planDuration) {
-    const now = new Date(data.startDate || Date.now());
-    if (data.planDuration.includes("1 Year") || data.planDuration.includes("12 Month")) {
+  const sanitized = pickAllowedFields(data, ALLOWED_SUBSCRIPTION_CREATE_FIELDS);
+  if (!sanitized.expiryDate && sanitized.planDuration) {
+    const now = new Date(sanitized.startDate || Date.now());
+    if (sanitized.planDuration.includes("1 Year") || sanitized.planDuration.includes("12 Month")) {
       now.setFullYear(now.getFullYear() + 1);
-    } else if (data.planDuration.includes("6 Month")) {
+    } else if (sanitized.planDuration.includes("6 Month")) {
       now.setMonth(now.getMonth() + 6);
-    } else if (data.planDuration.includes("3 Month")) {
+    } else if (sanitized.planDuration.includes("3 Month")) {
       now.setMonth(now.getMonth() + 3);
     } else {
       now.setMonth(now.getMonth() + 1);
     }
-    data.expiryDate = now;
-  } else if (!data.expiryDate) {
+    sanitized.expiryDate = now;
+  } else if (!sanitized.expiryDate) {
     const now = new Date();
     now.setMonth(now.getMonth() + 1);
-    data.expiryDate = now;
+    sanitized.expiryDate = now;
   }
 
-  return await Subscription.create(data);
+  return await Subscription.create(sanitized);
 };
 
 export const updateSubscriptionService = async (id, data) => {
-  const allowedFields = [
-    "userName", "userEmail", "userMobile", "planName", "planDuration",
-    "price", "currency", "startDate", "expiryDate", "status",
-    "assignedMentor", "goals", "college", "branch", "degree", "yearOfPassing",
-  ];
-  const sanitized = {};
-  for (const field of allowedFields) {
-    if (data[field] !== undefined) {
-      sanitized[field] = data[field];
-    }
-  }
+  const sanitized = pickAllowedFields(data, ALLOWED_SUBSCRIPTION_UPDATE_FIELDS);
 
   const subscription = await Subscription.findByIdAndUpdate(
     id,

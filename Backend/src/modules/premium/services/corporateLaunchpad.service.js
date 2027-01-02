@@ -7,6 +7,10 @@ import {
 } from "../../auth/repositories/auth.repository.js";
 import { randomInt } from "node:crypto";
 import { buildLaunchpadStatus } from "../utils/launchpadStatus.util.js";
+import PricingModel, {
+  PRICING_KEYS,
+} from "../../admin/content-management/models/pricing-model.model.js";
+import { resolveEffectiveProgramPricing } from "../../admin/content-management/helpers/program-pricing.util.js";
 
 const getCorporateLaunchpadApplication = async (userId) => {
   const candidate =
@@ -360,14 +364,14 @@ const getCorporateLaunchpadStatus = async (userId) => {
   const [
     { default: paymentRepository },
     { PAYMENT_MODULES },
-    { default: LaunchpadEnrollment },
+    { default: LaunchpadEnrollment, resolveLaunchpadCommitmentDays },
   ] = await Promise.all([
     import("../../payment/repositories/payment.repository.js"),
     import("../../payment/models/payment.model.js"),
     import("../../admin/enrollment-management/models/launchpad-enrollment.model.js"),
   ]);
 
-  const [application, enrollment, payment] = await Promise.all([
+  const [application, enrollment, payment, pricing] = await Promise.all([
     corporateLaunchpadRepository.findByCandidateId(candidate._id),
     LaunchpadEnrollment.findOne({ candidateId: candidate._id }).lean(),
     paymentRepository.findSuccessfulPayment({
@@ -375,9 +379,20 @@ const getCorporateLaunchpadStatus = async (userId) => {
       moduleType: PAYMENT_MODULES.CORPORATE_LAUNCHPAD,
       referenceId: candidate._id,
     }),
+    PricingModel.findOne({ key: PRICING_KEYS.CAREER_LAUNCHPAD })
+      .select("price discountedPrice discountDurationDays discountExpiresAt currency deploymentCommitment")
+      .lean(),
   ]);
 
-  return buildLaunchpadStatus({ payment, application, enrollment });
+  return buildLaunchpadStatus({
+    payment,
+    application,
+    enrollment,
+    publishedProgramFee: pricing?.price,
+    currentProgramFee: resolveEffectiveProgramPricing(pricing)?.effectivePrice,
+    currentProgramCurrency: pricing?.currency || "INR",
+    deploymentCommitmentDays: resolveLaunchpadCommitmentDays(pricing),
+  });
 };
 
 export default {

@@ -7,6 +7,8 @@ import {
   addCalendarMonths,
   getPlanDurationMonths,
 } from "../../../career-guidance/career-guidance-plans.util.js";
+import { resolvePortalForRole } from "../../../analytics/services/loginTracking.service.js";
+import { resolveEffectiveProgramPricing } from "../../content-management/helpers/program-pricing.util.js";
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -296,6 +298,17 @@ export const normalizeWorkModeLabel = (mode) => {
   return "On-site";
 };
 
+const extractDashboardWorkModeLabels = (post) => {
+  const rawList = Array.isArray(post?.workModes) && post.workModes.length > 0
+    ? post.workModes
+    : String(post?.workMode || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+  if (rawList.length === 0) return ["On-site"];
+  return [...new Set(rawList.map(normalizeWorkModeLabel))];
+};
+
 export const isFresherRole = (doc, isInternship = false) => {
   if (isInternship || !doc?.experience) return true;
   if (typeof doc.experience === "object") {
@@ -541,6 +554,9 @@ const buildContext = (raw, filter, now) => {
     confirmedPayments,
     enquiryChannels,
     availableMonths: buildAvailableMonths(timestamps, now),
+    loginEvents: raw.loginEvents || [],
+    publicVisits: raw.publicVisits || [],
+    nonDeletedRecruiters,
   };
 };
 
@@ -711,7 +727,9 @@ const buildModelWiseCards = (ctx) => {
   const liveDays = freePricing?.postLiveDuration ?? 30;
 
   // 2. Paid Job Posting
-  const paidPricing = ctx.pricingByKey.get("PAID_JOB_POST");
+  const paidPricing =
+    ctx.pricingByKey.get("JOB_POSTING") ||
+    ctx.pricingByKey.get("PAID_JOB_POST");
   const allPaidPosts = allPosts.filter((p) => isPaidPost(p) && !isManagedPost(p));
   const periodPaidPosts = allPaidPosts.filter((p) => isInRange(p.createdAt, range));
   const thisMonthPaidPosts = allPaidPosts.filter((p) =>
@@ -792,8 +810,9 @@ const buildModelWiseCards = (ctx) => {
   const internEnquiriesCount =
     ctx.enquiryChannels.find((c) => c.id === "internship-program")?.total || 0;
   const internRev = sumConfirmedRevenue(ctx.confirmedPayments, range, "Internship Program");
-  const internPriceBadge = internPricing?.price
-    ? `${formatInrCurrency(internPricing.price)} / seat`
+  const internEffectivePrice = resolveEffectiveProgramPricing(internPricing)?.effectivePrice;
+  const internPriceBadge = internEffectivePrice
+    ? `${formatInrCurrency(internEffectivePrice)} / seat`
     : "Paid Program";
   const maxInternStage = Math.max(
     activeInternEnrolls,
@@ -802,25 +821,43 @@ const buildModelWiseCards = (ctx) => {
     1
   );
 
-  // 6. Corporate Launchpad
+  // 6. Corporate Launchpad (aligned with Corporate Launchpad Enrollments lifecycle statuses)
   const lpPricing = ctx.pricingByKey.get("CAREER_LAUNCHPAD");
   const periodLpApps = ctx.launchpadApplications.filter(
     (a) => a.applicationStatus === "SUBMITTED" && isInRange(a.submittedAt || a.createdAt, range)
   );
-  const approvedLpApps = periodLpApps.filter((a) => a.reviewStatus === "ACCEPTED").length;
-  const periodLpEnrolls = ctx.launchpadEnrollments.filter((e) => isInRange(e.createdAt, range));
-  const lpPaidCount = periodLpEnrolls.filter((e) =>
-    Array.isArray(e.payments) &&
-    e.payments.some((p) => String(p.verification || "").toLowerCase().startsWith("verified"))
-  ).length;
+  const hasCandidateDirectory = ctx.candidates.length > 0 && ctx.users.length > 0;
+  const activeUserIds = hasCandidateDirectory
+    ? new Set(ctx.users.map((u) => toIdStr(u._id)).filter(Boolean))
+    : null;
+  const activeCandidateIds = hasCandidateDirectory
+    ? new Set(
+        ctx.candidates
+          .filter((c) => activeUserIds.has(toIdStr(c.userId)))
+          .map((c) => toIdStr(c._id))
+          .filter(Boolean)
+      )
+    : null;
+  const periodLpEnrolls = ctx.launchpadEnrollments.filter(
+    (e) =>
+      isInRange(e.createdAt, range) &&
+      (!activeCandidateIds || activeCandidateIds.has(toIdStr(e.candidateId)))
+  );
+  const lpPendingCandidates = periodLpEnrolls.filter((e) => {
+    const st = String(e?.status || "").toUpperCase();
+    return st === "ONGOING" || st === "PAYMENT_DUE";
+  }).length;
+  const lpCompletedCandidates = periodLpEnrolls.filter((e) => {
+    const st = String(e?.status || "").toUpperCase();
+    return st === "COMPLETED" || st === "ONBOARDED" || st === "CLOSED";
+  }).length;
+  const approvedLpCount = lpPendingCandidates + lpCompletedCandidates;
   const lpRev = sumConfirmedRevenue(ctx.confirmedPayments, range, "Corporate Launchpad");
-  const lpCompletedCandidates = Math.min(approvedLpApps, Math.max(lpPaidCount, lpRev.count));
-  const lpPendingCandidates = Math.max(0, approvedLpApps - lpCompletedCandidates);
   const lpEnquiriesCount =
     ctx.enquiryChannels.find((c) => c.id === "corporate-launchpad")?.total || 0;
   const deployDays = lpPricing?.deploymentCommitment ?? 60;
-  const lpTotalCount = periodLpApps.length;
-  const lpChartMax = Math.max(lpTotalCount, approvedLpApps, lpCompletedCandidates, 0);
+  const lpTotalCount = Math.max(periodLpApps.length, periodLpEnrolls.length);
+  const lpChartMax = Math.max(lpTotalCount, approvedLpCount, lpCompletedCandidates, 0);
   const toLpPercent = (val) => (lpChartMax > 0 ? Math.round((val / lpChartMax) * 100) : 0);
 
   return [
@@ -1015,7 +1052,7 @@ const buildModelWiseCards = (ctx) => {
       metrics: [
         { label: "Total candidates enrolled", value: periodLpEnrolls.length.toLocaleString("en-IN") },
         { label: "Total registrations", value: periodLpApps.length.toLocaleString("en-IN") },
-        { label: "Approved candidates", value: approvedLpApps.toLocaleString("en-IN") },
+        { label: "Approved candidates", value: approvedLpCount.toLocaleString("en-IN") },
         { label: "Payment pending (candidates)", value: lpPendingCandidates.toLocaleString("en-IN") },
         { label: "Payment completed (candidates)", value: lpCompletedCandidates.toLocaleString("en-IN") },
         { label: "Total enquiries", value: lpEnquiriesCount.toLocaleString("en-IN") },
@@ -1035,9 +1072,9 @@ const buildModelWiseCards = (ctx) => {
           },
           {
             label: "Approved",
-            value: approvedLpApps,
-            valueText: approvedLpApps.toLocaleString("en-IN"),
-            percent: toLpPercent(approvedLpApps),
+            value: approvedLpCount,
+            valueText: approvedLpCount.toLocaleString("en-IN"),
+            percent: toLpPercent(approvedLpCount),
             color: "#1D63ED",
           },
           {
@@ -1327,8 +1364,10 @@ const buildLiveVacanciesSection = (ctx) => {
 
   const seatsByMode = { "On-site": 0, Remote: 0, Hybrid: 0 };
   for (const post of [...liveJobs, ...liveInternships]) {
-    const mode = normalizeWorkModeLabel(post.workMode);
-    seatsByMode[mode] += getPostOpenings(post);
+    const openings = getPostOpenings(post);
+    for (const mode of extractDashboardWorkModeLabels(post)) {
+      seatsByMode[mode] = (seatsByMode[mode] || 0) + openings;
+    }
   }
   const modePercents = computePercentages(
     [seatsByMode["On-site"], seatsByMode.Remote, seatsByMode.Hybrid],
@@ -1823,9 +1862,267 @@ const buildPendingActionsSection = (ctx) => {
   ];
 };
 
+const resolvePortalForUserDoc = (user, candidateUserIds, recruiterUserIds) => {
+  const fromRole = resolvePortalForRole(user?.role);
+  if (fromRole) return fromRole;
+  const uid = toIdStr(user?._id);
+  if (!uid) return null;
+  if (recruiterUserIds.has(uid)) return "recruiter";
+  if (candidateUserIds.has(uid)) return "student";
+  return null;
+};
+
+const buildPortalLoginWindowStats = (ctx, range, candidateUserIds, recruiterUserIds) => {
+  const uniqueIds = { student: new Set(), recruiter: new Set() };
+  const eventUserIds = { student: new Set(), recruiter: new Set() };
+  const eventCounts = { student: 0, recruiter: 0 };
+  const legacyOnlyCounts = { student: 0, recruiter: 0 };
+
+  for (const ev of ctx.loginEvents) {
+    if (!isInRange(ev?.loggedInAt, range)) continue;
+    const portal = ev?.portal === "recruiter" ? "recruiter" : ev?.portal === "student" ? "student" : null;
+    if (!portal) continue;
+    eventCounts[portal] += 1;
+    const uid = toIdStr(ev.userId);
+    if (uid) {
+      uniqueIds[portal].add(uid);
+      eventUserIds[portal].add(uid);
+    }
+  }
+
+  for (const user of ctx.users) {
+    if (!isInRange(user?.lastLogin, range)) continue;
+    const portal = resolvePortalForUserDoc(user, candidateUserIds, recruiterUserIds);
+    if (!portal) continue;
+    const uid = toIdStr(user._id);
+    if (uid && !uniqueIds[portal].has(uid)) {
+      uniqueIds[portal].add(uid);
+      if (!eventUserIds[portal].has(uid)) {
+        legacyOnlyCounts[portal] += 1;
+      }
+    }
+  }
+
+  const student = {
+    unique: uniqueIds.student.size,
+    total: eventCounts.student + legacyOnlyCounts.student,
+  };
+  const recruiter = {
+    unique: uniqueIds.recruiter.size,
+    total: eventCounts.recruiter + legacyOnlyCounts.recruiter,
+  };
+
+  return {
+    student,
+    recruiter,
+    combined: {
+      unique: student.unique + recruiter.unique,
+      total: student.total + recruiter.total,
+    },
+  };
+};
+
+const buildPublicVisitWindowStats = (publicVisits, range) => {
+  const uniqueVisitors = new Set();
+  let overallViews = 0;
+
+  for (const visit of publicVisits) {
+    if (!isInRange(visit?.visitedAt, range)) continue;
+    overallViews += 1;
+    const key = String(visit?.visitorKey || "").trim();
+    if (key) uniqueVisitors.add(key);
+  }
+
+  return {
+    uniqueVisitors: uniqueVisitors.size,
+    overallViews,
+  };
+};
+
+const makeIstHourRange = (year, monthIndex, day, startHour, endHour) => ({
+  start: new Date(Date.UTC(year, monthIndex, day, startHour, 0, 0, 0) - IST_OFFSET_MS),
+  end: new Date(Date.UTC(year, monthIndex, day, endHour, 59, 59, 999) - IST_OFFSET_MS),
+});
+
+const buildDayPartBuckets = (dateParts) => [
+  { label: "Morning", range: makeIstHourRange(dateParts.year, dateParts.monthIndex, dateParts.day, 0, 11) },
+  { label: "Afternoon", range: makeIstHourRange(dateParts.year, dateParts.monthIndex, dateParts.day, 12, 16) },
+  { label: "Evening", range: makeIstHourRange(dateParts.year, dateParts.monthIndex, dateParts.day, 17, 20) },
+  { label: "Night", range: makeIstHourRange(dateParts.year, dateParts.monthIndex, dateParts.day, 21, 23) },
+];
+
+const buildMonthWeekBuckets = ({ year, monthIndex }) => {
+  const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const buckets = [];
+  for (let weekStart = 1, idx = 1; weekStart <= lastDay; weekStart += 7, idx += 1) {
+    const weekEnd = Math.min(lastDay, weekStart + 6);
+    buckets.push({
+      label: `Wk ${idx}`,
+      range: makeIstRange(year, monthIndex, weekStart, year, monthIndex, weekEnd),
+    });
+  }
+  return buckets;
+};
+
+const buildYearMonthBuckets = (year) =>
+  MONTH_SHORT.map((label, monthIndex) => ({
+    label,
+    range: getIstMonthBounds(`${year}-${pad2(monthIndex + 1)}`),
+  }));
+
+const buildCustomRangeBuckets = (startKey, endKey) => {
+  if (startKey === endKey) {
+    const parts = getIstDateParts(getIstDateKeyBounds(startKey).start);
+    return buildDayPartBuckets(parts);
+  }
+
+  const startBounds = getIstDateKeyBounds(startKey);
+  const endBounds = getIstDateKeyBounds(endKey);
+  const dayCount =
+    Math.floor((endBounds.end.getTime() - startBounds.start.getTime()) / DAY_MS) + 1;
+
+  if (dayCount <= 31) {
+    const buckets = [];
+    for (let i = 0; i < dayCount; i += 1) {
+      const refParts = getIstDateParts(new Date(startBounds.start.getTime() + i * DAY_MS));
+      buckets.push({
+        label: `${refParts.day} ${MONTH_SHORT[refParts.monthIndex]}`,
+        range: getIstDateKeyBounds(refParts.dateKey),
+      });
+    }
+    return buckets;
+  }
+
+  const startParts = getIstDateParts(startBounds.start);
+  const endParts = getIstDateParts(endBounds.end);
+  const buckets = [];
+  let cursor = new Date(Date.UTC(startParts.year, startParts.monthIndex, 1));
+  const limit = new Date(Date.UTC(endParts.year, endParts.monthIndex, 1));
+
+  while (cursor <= limit && buckets.length < 24) {
+    const y = cursor.getUTCFullYear();
+    const m = cursor.getUTCMonth();
+    const monthBounds = getIstMonthBounds(`${y}-${pad2(m + 1)}`);
+    buckets.push({
+      label: `${MONTH_SHORT[m]} '${String(y).slice(-2)}`,
+      range: {
+        start: new Date(Math.max(monthBounds.start.getTime(), startBounds.start.getTime())),
+        end: new Date(Math.min(monthBounds.end.getTime(), endBounds.end.getTime())),
+      },
+    });
+    cursor = new Date(Date.UTC(y, m + 1, 1));
+  }
+
+  return buckets;
+};
+
+const computeTrafficTrend = (ctx, buckets, candidateUserIds, recruiterUserIds) =>
+  buckets.map(({ label, range }) => {
+    const loginStats = buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds);
+    const visitStats = buildPublicVisitWindowStats(ctx.publicVisits, range);
+    return {
+      label,
+      loginsTotal: loginStats.combined.total,
+      loginsUnique: loginStats.combined.unique,
+      studentTotal: loginStats.student.total,
+      studentUnique: loginStats.student.unique,
+      recruiterTotal: loginStats.recruiter.total,
+      recruiterUnique: loginStats.recruiter.unique,
+      visitsTotal: visitStats.overallViews,
+      visitsUnique: visitStats.uniqueVisitors,
+    };
+  });
+
+const buildCustomTrafficStats = (
+  ctx,
+  { trafficStartDate = "", trafficEndDate = "" },
+  candidateUserIds,
+  recruiterUserIds
+) => {
+  const cleanStart = String(trafficStartDate || "").trim();
+  const cleanEnd = String(trafficEndDate || "").trim();
+  if (!cleanStart && !cleanEnd) return null;
+
+  let startKey = cleanStart || cleanEnd;
+  let endKey = cleanEnd || cleanStart;
+  if (startKey > endKey) {
+    [startKey, endKey] = [endKey, startKey];
+  }
+
+  const startBounds = getIstDateKeyBounds(startKey);
+  const endBounds = getIstDateKeyBounds(endKey);
+  if (!startBounds || !endBounds) return null;
+
+  const range = { start: startBounds.start, end: endBounds.end };
+  const buckets = buildCustomRangeBuckets(startKey, endKey);
+
+  return {
+    startDate: startKey,
+    endDate: endKey,
+    logins: buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds),
+    preLoginVisits: buildPublicVisitWindowStats(ctx.publicVisits, range),
+    trend: computeTrafficTrend(ctx, buckets, candidateUserIds, recruiterUserIds),
+  };
+};
+
+const buildPortalTrafficSection = (ctx, trafficFilter = {}) => {
+  const candidateUserIds = new Set(ctx.candidates.map((c) => toIdStr(c.userId)).filter(Boolean));
+  const recruiterUserIds = new Set(
+    ctx.nonDeletedRecruiters.map((r) => toIdStr(r.userId)).filter(Boolean)
+  );
+
+  const windows = [
+    ["today", ctx.todayBounds],
+    ["thisMonth", ctx.currentMonthBounds],
+    ["thisYear", ctx.yearBounds],
+  ];
+
+  const logins = {};
+  const preLoginVisits = {};
+
+  for (const [key, range] of windows) {
+    logins[key] = buildPortalLoginWindowStats(ctx, range, candidateUserIds, recruiterUserIds);
+    preLoginVisits[key] = buildPublicVisitWindowStats(ctx.publicVisits, range);
+  }
+
+  const trends = {
+    today: computeTrafficTrend(
+      ctx,
+      buildDayPartBuckets(ctx.istParts),
+      candidateUserIds,
+      recruiterUserIds
+    ),
+    thisMonth: computeTrafficTrend(
+      ctx,
+      buildMonthWeekBuckets(ctx.istParts),
+      candidateUserIds,
+      recruiterUserIds
+    ),
+    thisYear: computeTrafficTrend(
+      ctx,
+      buildYearMonthBuckets(ctx.istParts.year),
+      candidateUserIds,
+      recruiterUserIds
+    ),
+  };
+
+  return {
+    logins,
+    preLoginVisits,
+    trends,
+    custom: buildCustomTrafficStats(ctx, trafficFilter, candidateUserIds, recruiterUserIds),
+  };
+};
+
 export const buildMasterDashboardPayload = (
   raw = {},
-  { month = "ALL_MONTHS", date = "", now = new Date() } = {}
+  {
+    month = "ALL_MONTHS",
+    date = "",
+    trafficStartDate = "",
+    trafficEndDate = "",
+    now = new Date(),
+  } = {}
 ) => {
   const filter = resolvePeriodFilter({ month, date }, now);
   const ctx = buildContext(raw, filter, now);
@@ -1839,6 +2136,7 @@ export const buildMasterDashboardPayload = (
       label: filter.label,
     },
     availableMonths: ctx.availableMonths,
+    portalTraffic: buildPortalTrafficSection(ctx, { trafficStartDate, trafficEndDate }),
     overview: buildOverviewCards(ctx),
     modelWiseBusiness: buildModelWiseCards(ctx),
     revenueAnalysis: buildRevenueSection(ctx),

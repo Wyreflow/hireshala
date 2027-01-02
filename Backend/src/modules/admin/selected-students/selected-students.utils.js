@@ -1,4 +1,5 @@
 import { buildStudentId as buildPersistedStudentId } from "../../auth/utils/student-id.util.js";
+import { extractWorkModeTokens } from "../../../helpers/workMode.helper.js";
 import {
   JOINING_STATUS,
   JOINING_STATUS_BY_APPLICATION_STATUS,
@@ -8,11 +9,22 @@ import {
   WORK_MODE_LABELS,
 } from "./selected-students.constants.js";
 
+const ANALYTICS_TIMEZONE = "Asia/Kolkata";
+const analyticsDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ANALYTICS_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 const toIsoDate = (value) => {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toISOString().slice(0, 10);
+  const dateParts = Object.fromEntries(
+    analyticsDateFormatter.formatToParts(date).map(({ type, value: part }) => [type, part])
+  );
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
 };
 
 const formatDateDisplay = (value) => {
@@ -20,6 +32,7 @@ const formatDateDisplay = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-GB", {
+    timeZone: ANALYTICS_TIMEZONE,
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -35,8 +48,9 @@ const getSelectionDate = (application) => {
 
 const getWorkModeLabel = (workMode) => {
   if (!workMode) return "—";
-  const key = String(workMode).toUpperCase();
-  return WORK_MODE_LABELS[key] || String(workMode);
+  const tokens = extractWorkModeTokens(workMode);
+  if (!Array.isArray(tokens) || tokens.length === 0) return String(workMode);
+  return tokens.map((key) => WORK_MODE_LABELS[key] || key).join(", ");
 };
 
 const getJoiningStatus = (status) =>
@@ -169,24 +183,35 @@ const computeStats = (rows = [], type = "all", now = new Date()) => {
   const currentMonth = today.slice(0, 7);
   const currentYear = today.slice(0, 4);
 
-  const hasCompensation = scopedRows.filter((row) => row.compensationAmount > 0);
-  const stipendRows = hasCompensation.filter((row) => row.compensationType === "Monthly stipend");
-  const ctcRows = hasCompensation.filter((row) => row.compensationType === "Annual CTC");
   const useStipend = type === SELECTION_TYPE.INTERNSHIP;
-  const averageRows = useStipend ? stipendRows : ctcRows;
+  const useCtc = type === SELECTION_TYPE.JOB;
+  const averageValues = scopedRows
+    .filter((row) => Number(row.compensationAmount) > 0)
+    .filter((row) =>
+      useStipend
+        ? row.compensationType === "Monthly stipend"
+        : useCtc
+          ? row.compensationType === "Annual CTC"
+          : true
+    )
+    .map((row) => {
+      if (useStipend || useCtc) return Number(row.compensationAmount);
+      if (Number(row.annualCtc) > 0) return Number(row.annualCtc);
+      return row.compensationType === "Monthly stipend"
+        ? Number(row.compensationAmount) * 12
+        : Number(row.compensationAmount);
+    });
 
   return {
     totalUnique: uniqueIds(scopedRows),
     todayUnique: uniqueIds(scopedRows.filter((row) => row.selectionDate === today)),
     monthUnique: uniqueIds(scopedRows.filter((row) => row.selectionDate.startsWith(currentMonth))),
     yearUnique: uniqueIds(scopedRows.filter((row) => row.selectionDate.startsWith(currentYear))),
-    avgOfferedAmount: averageRows.length
-      ? Math.round(
-          averageRows.reduce((sum, row) => sum + row.compensationAmount, 0) / averageRows.length
-        )
+    avgOfferedAmount: averageValues.length
+      ? Math.round(averageValues.reduce((sum, amount) => sum + amount, 0) / averageValues.length)
       : 0,
-    avgOffersCount: averageRows.length,
-    avgOfferedBasis: useStipend ? "stipend" : "ctc",
+    avgOffersCount: averageValues.length,
+    avgOfferedBasis: useStipend ? "stipend" : useCtc ? "ctc" : "annualized",
   };
 };
 

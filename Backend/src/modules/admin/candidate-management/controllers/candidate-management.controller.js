@@ -10,7 +10,7 @@ const getAccountStats = async (req, res, next) => {
       period,
       startDate,
       endDate,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const stats =
       await candidateManagementService.getAccountStats({
@@ -36,6 +36,7 @@ const getAccountStats = async (req, res, next) => {
 const getStudents = async (req, res, next) => {
   try {
     const {
+      createdAtOrder,
       period,
       startDate,
       endDate,
@@ -60,10 +61,11 @@ const getStudents = async (req, res, next) => {
       lastLoginStartDate,
       lastLoginEndDate,
       recentLogin,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const result =
       await candidateManagementService.getStudents({
+        createdAtOrder,
         period,
         startDate,
         endDate,
@@ -135,7 +137,7 @@ const getStudentsForExport = async (
       lastLoginStartDate,
       lastLoginEndDate,
       recentLogin,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     const students =
       await candidateManagementService.getStudentsForExport({
@@ -297,10 +299,13 @@ const getStudentPaidServices = async (req, res, next) => {
 
 const updateStudent = async (req, res, next) => {
   try {
-    const { id } = req.params;
+    const { id } = req.validatedParams || req.params;
 
     const updatedStudent =
-      await candidateManagementService.updateStudentProfile(id, req.body);
+      await candidateManagementService.updateStudentProfile(
+        id,
+        req.validatedBody || req.body,
+      );
 
     return res.status(200).json({
       success: true,
@@ -384,7 +389,7 @@ const createStudent = async (req, res, next) => {
 
 const getStudentAnalytics = async (req, res, next) => {
   try {
-    const { period, startDate, endDate } = req.query;
+    const { period, startDate, endDate } = req.validatedQuery || req.query;
 
     const analytics =
       await candidateManagementService.getStudentAnalytics({
@@ -407,6 +412,44 @@ const getStudentAnalytics = async (req, res, next) => {
 /*                                EXPORT                                      */
 /* -------------------------------------------------------------------------- */
 
+const getCandidateFeedback = async (req, res, next) => {
+  try {
+    const { candidateId, userId, email } = req.validatedQuery || req.query;
+    const data = await candidateManagementService.getCandidateFeedback({
+      candidateId,
+      userId,
+      email,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Candidate feedback fetched successfully",
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const updateCandidateFeedback = async (req, res, next) => {
+  try {
+    const { candidateId, userId, email, feedbackNotes } =
+      req.validatedBody || req.body;
+    const data = await candidateManagementService.updateCandidateFeedback({
+      candidateId,
+      userId,
+      email,
+      feedbackNotes,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Candidate feedback saved successfully",
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export default {
   getAccountStats,
   getStudentAnalytics,
@@ -421,4 +464,6 @@ export default {
   toggleStudentStatus,
   deleteStudent,
   createStudent,
+  getCandidateFeedback,
+  updateCandidateFeedback,
 };

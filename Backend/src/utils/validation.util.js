@@ -127,12 +127,61 @@ export const objectIdSchema = z.string().refine((value) => mongoose.Types.Object
   message: "Invalid ObjectId",
 });
 
+export const strictQueryString = (fieldName, max = 100) =>
+  z.preprocess(
+    emptyStringToUndefined,
+    z
+      .string({ invalid_type_error: `${fieldName} must be a string` })
+      .trim()
+      .max(max, `${fieldName} cannot exceed ${max} characters`)
+      .optional()
+  );
+
+export const strictIntQuery = (
+  fieldName,
+  { defaultValue, min = 1, max = 100 } = {}
+) => {
+  const numericUnion = z.union([
+    z
+      .number({ invalid_type_error: `${fieldName} must be an integer` })
+      .int(`${fieldName} must be an integer`)
+      .min(min, `${fieldName} must be at least ${min}`)
+      .max(max, `${fieldName} cannot exceed ${max}`),
+    z
+      .string()
+      .trim()
+      .regex(/^\d+$/, `${fieldName} must be a positive integer`)
+      .transform(Number)
+      .refine((n) => n >= min && n <= max, {
+        message: `${fieldName} must be between ${min} and ${max}`,
+      }),
+  ]);
+
+  if (defaultValue !== undefined) {
+    return z.preprocess(emptyStringToUndefined, numericUnion.optional().default(defaultValue));
+  }
+  return z.preprocess(emptyStringToUndefined, numericUnion.optional());
+};
+
+export const scalarDateQuery = (fieldName, max = 40) =>
+  z.preprocess(
+    emptyStringToUndefined,
+    z
+      .string({ invalid_type_error: `${fieldName} must be a string` })
+      .trim()
+      .max(max, `${fieldName} cannot exceed ${max} characters`)
+      .refine((val) => !Number.isNaN(Date.parse(val)), {
+        message: `${fieldName} must be a valid date`,
+      })
+      .optional()
+  );
+
 export const parseRequestPart = (schema, key) => (req, res, next) => {
   const result = schema.safeParse(req[key]);
 
   if (!result.success) {
     const errors = result.error.issues.map((issue) => issue.message);
-    return next(new ApiError(400, "Validation failed", errors));
+    return next(new ApiError(400, "Validation failed", "VALIDATION_ERROR", errors));
   }
 
   if (key === "query") req.validatedQuery = result.data;
@@ -142,3 +191,52 @@ export const parseRequestPart = (schema, key) => (req, res, next) => {
 
   next();
 };
+
+/** Pick only explicitly whitelisted, defined keys from an input object. */
+export const pickAllowedFields = (source = {}, allowedFields = []) => {
+  if (!source || typeof source !== "object") return {};
+  const sanitized = {};
+  for (const field of allowedFields) {
+    if (Object.prototype.hasOwnProperty.call(source, field) && source[field] !== undefined) {
+      sanitized[field] = source[field];
+    }
+  }
+  return sanitized;
+};
+
+export const RECRUITER_DESIGNATION_MIN_LENGTH = 2;
+export const RECRUITER_DESIGNATION_MAX_LENGTH = 100;
+export const RECRUITER_EMPLOYEE_ID_MAX_LENGTH = 50;
+export const RECRUITER_DESIGNATION_REGEX = /^[A-Za-z ]+$/;
+export const RECRUITER_EMPLOYEE_ID_REGEX = /^[A-Za-z0-9_/-]+$/;
+
+export const RECRUITER_DESIGNATION_ERROR_MESSAGE =
+  "Designation must contain only alphabets and spaces (2–100 characters).";
+export const RECRUITER_EMPLOYEE_ID_ERROR_MESSAGE =
+  "Employee ID must contain only letters, numbers, hyphens, underscores or forward slashes (maximum 50 characters).";
+
+export const optionalRecruiterDesignation = () =>
+  z
+    .string({ invalid_type_error: "Designation must be a string" })
+    .trim()
+    .refine(
+      (val) =>
+        val.length >= RECRUITER_DESIGNATION_MIN_LENGTH &&
+        val.length <= RECRUITER_DESIGNATION_MAX_LENGTH &&
+        RECRUITER_DESIGNATION_REGEX.test(val),
+      RECRUITER_DESIGNATION_ERROR_MESSAGE,
+    )
+    .optional();
+
+export const optionalRecruiterEmployeeId = () =>
+  z
+    .string({ invalid_type_error: "Employee ID must be a string" })
+    .trim()
+    .refine(
+      (val) =>
+        val === "" ||
+        (val.length <= RECRUITER_EMPLOYEE_ID_MAX_LENGTH &&
+          RECRUITER_EMPLOYEE_ID_REGEX.test(val)),
+      RECRUITER_EMPLOYEE_ID_ERROR_MESSAGE,
+    )
+    .optional();

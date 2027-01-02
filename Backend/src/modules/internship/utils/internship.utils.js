@@ -1,5 +1,6 @@
 import ApiError from "../../../utils/apiError.util.js";
 import logger from "../../../config/logger.config.js";
+import { escapeSearchTerm } from "../../../utils/regex.util.js";
 
 /* -------------------------------------------------------------------------- */
 /*                                Error codes                                 */
@@ -81,8 +82,7 @@ export const decodeCursor = (cursor) => {
 /*                                 Helpers                                    */
 /* -------------------------------------------------------------------------- */
 
-export const escapeRegex = (value) =>
-  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRegex = (value) => escapeSearchTerm(value);
 
 /** Log only unexpected failures. Normal 4xx answers are not errors. */
 export const logUnexpected = (message, error) => {

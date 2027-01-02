@@ -64,14 +64,15 @@ test("service throws 404 when the internship does not exist", async () => {
 
 test("service returns real internship applicants newest first with candidate profiles", async () => {
   const userA = oid();
+  const candidateA = oid();
   const userB = oid();
   const calls = {};
   const applications = [
-    { _id: oid(), status: "SELECTED", candidateId: { _id: userA, email: "a@x.com" } },
+    { _id: oid(), status: "SELECTED", candidateId: { _id: userA, email: "a@x.com", studentId: "HSINT001" } },
     { _id: oid(), status: "APPLIED", candidateId: { _id: userB, email: "b@x.com" } },
   ];
   const candidates = [
-    { userId: userA, firstName: "Ann", lastName: "Ray", preferences: {} },
+    { _id: candidateA, userId: userA, firstName: "Ann", lastName: "Ray", preferences: {} },
   ];
   let candidateFilter;
 
@@ -94,10 +95,20 @@ test("service returns real internship applicants newest first with candidate pro
 
   assert.deepEqual(calls.filter, { internshipId: "int-1" });
   assert.deepEqual(calls.sort, { appliedAt: -1 });
+  assert.deepEqual(calls.populate, [
+    "candidateId",
+    "firstName lastName email studentId createdAt lastLogin",
+  ]);
   assert.deepEqual(candidateFilter, { userId: { $in: [userA, userB] } });
+  assert.equal(result.applicants[0].candidateId, String(candidateA));
+  assert.equal(result.applicants[0].userId, String(userA));
+  assert.equal(result.applicants[0].uniqueId, "HSINT001");
   assert.equal(result.applicants[0].name, "Ann Ray");
   assert.equal(result.applicants[0].appStatus, "Selected");
   assert.equal(result.applicants[0].whichRoleLookingFor, "Design Intern");
+  assert.equal(result.applicants[1].candidateId, null);
+  assert.equal(result.applicants[1].userId, String(userB));
+  assert.equal(result.applicants[1].uniqueId, `HS${String(userB).slice(-6).toUpperCase()}`);
   assert.equal(result.applicants[1].name, "Candidate");
   assert.deepEqual(result.summary, { total: 2, selected: 1, rejected: 0, pending: 1 });
 });

@@ -7,5 +7,5 @@ export const findInternshipTitleById = async (internshipId) =>
 export const findApplicationsByInternshipId = async (internshipId) =>
   Application.find({ internshipId })
     .sort({ appliedAt: -1 })
-    .populate("candidateId", "firstName lastName email")
+    .populate("candidateId", "firstName lastName email studentId createdAt lastLogin")
     .lean();

@@ -1,13 +1,35 @@
 import mongoose from "mongoose";
 import { z } from "zod";
 import ApiError from "../../../utils/apiError.util.js";
-import { BOOKING_STATUSES } from "../models/career-guidance.model.js";
+import {
+  BOOKING_STATUSES,
+  CANDIDATE_TYPES,
+  CAREER_STATUSES,
+  CONTACT_METHODS,
+  PREFERRED_DOMAINS,
+  QUALIFICATIONS,
+  SUPPORT_SERVICES,
+} from "../models/career-guidance.model.js";
 
 export const createConsultationSchema = z.object({
-  fullName: z.string().trim().min(1).max(100),
-  mobileNumber: z.string().trim().min(1).max(30),
-  emailAddress: z.string().trim().email().max(254),
-  goalsAndChallenges: z.string().trim().min(1).max(500),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(100),
+  mobileNumber: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number starting with 6-9."),
+  emailAddress: z.string().trim().email("Enter a valid email address.").max(254),
+  candidateType: z.enum(CANDIDATE_TYPES),
+  qualification: z.enum(QUALIFICATIONS),
+  preferredDomain: z.enum(PREFERRED_DOMAINS),
+  careerStatus: z.enum(CAREER_STATUSES),
+  supportNeeded: z.enum(SUPPORT_SERVICES),
+  goalsAndChallenges: z.string().trim().max(500).optional().default(""),
+  preferredContactMethod: z.enum(CONTACT_METHODS),
+  termsAccepted: z.literal(true, {
+    errorMap: () => ({
+      message: "Please accept the Terms & Conditions and Privacy Policy.",
+    }),
+  }),
 });
 
 const consultationIdSchema = z.object({

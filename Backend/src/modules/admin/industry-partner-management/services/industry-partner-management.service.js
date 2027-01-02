@@ -1,9 +1,18 @@
 import IndustryPartner from "../models/industry-partner.model.js";
 import ApiError from "../../../../utils/apiError.util.js";
+import { escapeSearchTerm } from "../../../../utils/regex.util.js";
+import { pickAllowedFields } from "../../../../utils/validation.util.js";
 
-const escapeRegex = (string) => {
-  return string.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, String.raw`\$&`);
-};
+const ALLOWED_PARTNER_FIELDS = [
+  "name",
+  "website",
+  "logo",
+  "industry",
+  "companyType",
+  "location",
+  "visible",
+  "category",
+];
 
 export const getAllPartnersService = async ({
   search,
@@ -14,8 +23,8 @@ export const getAllPartnersService = async ({
 }) => {
   const query = {};
 
-  if (search) {
-    const escaped = escapeRegex(search.trim());
+  const escaped = escapeSearchTerm(search);
+  if (escaped) {
     query.$or = [
       { name: { $regex: escaped, $options: "i" } },
       { website: { $regex: escaped, $options: "i" } },
@@ -64,20 +73,15 @@ export const getPartnerByIdService = async (id) => {
 };
 
 export const createPartnerService = async (data) => {
-  if (!data.name || !data.name.trim()) {
+  const sanitized = pickAllowedFields(data, ALLOWED_PARTNER_FIELDS);
+  if (!sanitized.name || !String(sanitized.name).trim()) {
     throw new ApiError(400, "Partner company name is required");
   }
-  return await IndustryPartner.create(data);
+  return await IndustryPartner.create(sanitized);
 };
 
 export const updatePartnerService = async (id, data) => {
-  const allowedFields = ["name", "website", "logo", "industry", "companyType", "location", "visible", "category"];
-  const sanitized = {};
-  for (const field of allowedFields) {
-    if (data[field] !== undefined) {
-      sanitized[field] = data[field];
-    }
-  }
+  const sanitized = pickAllowedFields(data, ALLOWED_PARTNER_FIELDS);
 
   const partner = await IndustryPartner.findByIdAndUpdate(
     id,

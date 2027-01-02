@@ -49,7 +49,14 @@ test("remaining never goes below zero", () => {
 });
 
 test("status response carries the fees", () => {
-  const status = buildLaunchpadStatus({ payment: { amount: 5000 }, application: null, enrollment: enrollment() });
+  const status = buildLaunchpadStatus({
+    payment: { amount: 5000 },
+    application: null,
+    enrollment: enrollment(),
+    currentProgramFee: 135000,
+  });
   assert.equal(status.fees.remaining, 115000);
+  assert.equal(status.currentProgramFee, 135000);
+  assert.equal(status.fees.total, 120000, "current pricing must not rewrite enrollment history");
   assert.equal(buildLaunchpadStatus({ payment: { amount: 5000 } }).fees, null);
 });

@@ -3,6 +3,15 @@ import candidateManagementController from "../controllers/candidate-management.c
 import { authMiddleware } from "../../../../middlewares/auth.middleware.js";
 import { adminMiddleware } from "../../../../middlewares/admin.middleware.js";
 import { requireExportCsvPermission } from "../../../../middlewares/sub-admin-access.middleware.js";
+import {
+  validateCandidateStatsQuery,
+  validateCandidateStudentsQuery,
+  validateCandidateStudentsExportQuery,
+  validateCandidateFeedbackQuery,
+  validateUpdateStudentParams,
+  validateUpdateStudentBody,
+  validateUpdateCandidateFeedbackBody,
+} from "../validations/candidate-management.validation.js";
 
 
 const router = Router();
@@ -98,6 +107,7 @@ const router = Router();
  */
 router.get(
   "/account-status/stats",
+  validateCandidateStatsQuery,
   candidateManagementController.getAccountStats,
 );
 
@@ -117,6 +127,7 @@ router.get(
  */
 router.get(
   "/analytics",
+  validateCandidateStatsQuery,
   candidateManagementController.getStudentAnalytics,
 );
 
@@ -310,6 +321,7 @@ router.get(
  */
 router.get(
   "/students",
+  validateCandidateStudentsQuery,
   candidateManagementController.getStudents,
 );
 
@@ -448,6 +460,7 @@ router.get(
   authMiddleware,
   adminMiddleware,
   requireExportCsvPermission,
+  validateCandidateStudentsExportQuery,
   candidateManagementController.getStudentsForExport,
 );
 
@@ -567,6 +580,8 @@ router.get(
 
 router.patch(
   "/students/:id",
+  validateUpdateStudentParams,
+  validateUpdateStudentBody,
   candidateManagementController.updateStudent,
 );
 
@@ -688,6 +703,18 @@ router.delete(
  *       500:
  *         description: Internal server error
  */
+router.get(
+  "/feedback",
+  validateCandidateFeedbackQuery,
+  candidateManagementController.getCandidateFeedback,
+);
+
+router.patch(
+  "/feedback",
+  validateUpdateCandidateFeedbackBody,
+  candidateManagementController.updateCandidateFeedback,
+);
+
 router.post(
   "/students",
   candidateManagementController.createStudent,

@@ -2,6 +2,7 @@ import express from "express";
 import { authMiddleware } from "../../../middlewares/auth.middleware.js";
 import { requireRecruiter } from "../../recruiter/permissions/recruiter.permissions.js";
 import { uploadSingle } from "../../../middlewares/upload.middleware.js";
+import { rejectNoSqlOperators } from "../../../middlewares/noSqlInjection.middleware.js";
 import { uploadRateLimiter } from "../../../middlewares/rateLimiter.middleware.js";
 import asyncHandler from "../../../utils/asyncHandler.util.js";
 import ApiResponse from "../../../utils/apiResponse.util.js";
@@ -55,6 +56,7 @@ router.post(
   requireRecruiter,
   uploadRateLimiter,
   uploadSingle("logo"),
+  rejectNoSqlOperators,
   asyncHandler(async (req, res) => {
     if (!req.file) {
       throw new ApiError(400, "Company logo is required.");
@@ -82,6 +84,7 @@ router.post(
   validateCompanyParams,
   uploadRateLimiter,
   uploadSingle("logo"),
+  rejectNoSqlOperators,
   uploadCompanyLogoController
 );
 

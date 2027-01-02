@@ -1,5 +1,7 @@
 import { Status } from "../../../application/models/application.model.js";
+import { resolveCanonicalRecruiterId } from "../../../recruiter/helper/recruiterId.helper.js";
 import { toUniqueId } from "../../job-management/utils/job-applicants.utils.js";
+import { sanitizeIdNumberForDisplay } from "../../../recruiter/helper/governmentId.helper.js";
 
 /** Applications that count as a hire for the admin recruiter page. */
 export const HIRED_STATUSES = [
@@ -78,33 +80,68 @@ export const mapHiredCandidate = (application, candidate, post, isInternship) =>
   };
 };
 
-export const mapRecruiterProfile = (recruiter) => ({
-  firstName: text(recruiter.firstName),
-  lastName: text(recruiter.lastName),
-  designation: text(recruiter.designation),
-  employeeId: text(recruiter.employeeId),
-  personalEmail: text(recruiter.personalEmail),
-  loginEmail: text(recruiter.userId?.email),
-  contactNumber: text(recruiter.contactNumber || recruiter.contactNo),
-  whatsappNumber: text(recruiter.whatsappNumber || recruiter.whatsappNo),
-  linkedinUrl: text(recruiter.linkedinUrl),
-  workLocation: text(recruiter.workLocation || recruiter.location),
-  idProofType: text(recruiter.idProofType || recruiter.governmentIdType),
-  idNumber: text(recruiter.idNumber),
-  accountType: text(recruiter.accountType),
-  joinedAt: recruiter.joiningDate || recruiter.createdAt || null,
-});
+export const mapRecruiterProfile = (recruiter) => {
+  const idProofType = text(recruiter.idProofType || recruiter.governmentIdType);
+
+  return {
+    uniqueId: resolveCanonicalRecruiterId(recruiter),
+    firstName: text(recruiter.firstName),
+    lastName: text(recruiter.lastName),
+    designation: text(recruiter.designation),
+    employeeId: text(recruiter.employeeId),
+    personalEmail: text(recruiter.personalEmail),
+    loginEmail: text(recruiter.userId?.email),
+    contactNumber: text(recruiter.contactNumber || recruiter.contactNo),
+    whatsappNumber: text(recruiter.whatsappNumber || recruiter.whatsappNo),
+    linkedinUrl: text(recruiter.linkedinUrl),
+    workLocation: text(recruiter.workLocation || recruiter.location),
+    idProofType,
+    idNumber: sanitizeIdNumberForDisplay(idProofType, text(recruiter.idNumber)),
+    accountType: text(recruiter.accountType),
+    accountStatus: text(recruiter.accountStatus) || "under_review",
+    rejectionReason: text(recruiter.rejectionReason),
+    joinedAt: recruiter.joiningDate || recruiter.createdAt || null,
+  };
+};
+
+/** Whether a Company document is listed in the Partner Companies directory. */
+export const isCompanyListedInPartnerDirectory = (company) =>
+  Boolean(
+    company &&
+      String(company.verificationStatus || "").toUpperCase() === "VERIFIED" &&
+      company.showInDirectory !== false
+  );
 
 /** Company details from the company record, falling back to what the recruiter entered. */
-export const mapRecruiterCompany = (company, recruiter) => {
-  const record = company || {};
+export const mapRecruiterCompany = (company, recruiter, { isListed = null } = {}) => {
+  const isOwnedByAnotherRecruiter = Boolean(
+    company &&
+      company.createdByModel === "Recruiter" &&
+      company.createdBy &&
+      recruiter?._id &&
+      String(company.createdBy) !== String(recruiter._id)
+  );
+  const record = isOwnedByAnotherRecruiter ? {} : (company || {});
+  const resolvedListed =
+    typeof isListed === "boolean"
+      ? isListed
+      : isCompanyListedInPartnerDirectory(isOwnedByAnotherRecruiter ? null : company);
+  const loginEmail = text(recruiter?.userId?.email).toLowerCase();
+  const personalEmail = text(recruiter?.personalEmail).toLowerCase();
+  const cleanRecruiterCompanyEmail =
+    recruiter?.companyEmail && text(recruiter.companyEmail).toLowerCase() !== personalEmail
+      ? text(recruiter.companyEmail).toLowerCase()
+      : "";
 
   return {
     name: text(record.organizationName || recruiter.companyName),
+    isListed: resolvedListed,
     logo: text(record.logo),
-    officialEmail: text(record.officialEmail || recruiter.companyEmail),
-    contactNumber: text(record.contactNumber),
-    whatsappNumber: text(record.whatsappNumber),
+    officialEmail: text(
+      loginEmail || record.officialEmail || cleanRecruiterCompanyEmail
+    ),
+    contactNumber: text(record.contactNumber || (isOwnedByAnotherRecruiter ? recruiter.contactNumber : "")),
+    whatsappNumber: text(record.whatsappNumber || (isOwnedByAnotherRecruiter ? recruiter.whatsappNumber : "")),
     website: text(record.website || recruiter.website),
     linkedin: text(record.linkedin),
     instagram: text(record.instagram),

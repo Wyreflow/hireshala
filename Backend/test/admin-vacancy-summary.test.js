@@ -347,6 +347,8 @@ test("getVacanciesList maps live jobs, internships, and premium opportunities ac
         website: "https://acme.example",
       },
       recruiterId: {
+        _id: "65f1234567890abcde439011",
+        recruiterUniqueId: "HSR439011",
         firstName: "Riya",
         lastName: "Sen",
         employeeId: "EMP-11",
@@ -367,7 +369,14 @@ test("getVacanciesList maps live jobs, internships, and premium opportunities ac
       postingPlan: "premium",
       publishedAt: new Date("2026-12-04T10:00:00.000Z"),
       companyId: { organizationName: "Cloud Nine" },
-      recruiterId: { firstName: "Arjun", lastName: "Rao" },
+      recruiterId: {
+        _id: "65f1234567890abcde439022",
+        recruiterUniqueId: "HSR439022",
+        firstName: "Arjun",
+        lastName: "Rao",
+        employeeId: "EMP-CHANGED",
+        managedHiringHrId: "HR-9022",
+      },
     },
   ];
 
@@ -429,6 +438,8 @@ test("getVacanciesList maps live jobs, internships, and premium opportunities ac
       assert.equal(result.vacancies[1].maxExpNum, 4);
       assert.equal(result.vacancies[1].totalApplications, 14);
       assert.equal(result.vacancies[1].qualification, "B.Tech CS");
+      assert.equal(result.vacancies[1].recruiterId, "HSR439011");
+      assert.equal(result.vacancies[1].employeeId, "EMP-11");
 
       assert.equal(result.vacancies[2].category, "Internship");
       assert.equal(result.vacancies[2].opportunityKind, "INTERNSHIP");

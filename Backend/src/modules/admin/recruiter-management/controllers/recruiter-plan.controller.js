@@ -7,7 +7,7 @@ import {
 } from "../services/recruiter-plan.service.js";
 
 export const getRecruiterPlansController = asyncHandler(async (req, res) => {
-  const data = await getRecruiterPlansService(req.query);
+  const data = await getRecruiterPlansService(req.validatedQuery || req.query);
   return res
     .status(200)
     .json(

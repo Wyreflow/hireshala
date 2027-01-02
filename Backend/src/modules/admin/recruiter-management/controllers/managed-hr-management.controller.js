@@ -12,7 +12,7 @@ import {
 } from "../services/managed-hr-management.service.js";
 
 export const getManagedHrAccountsController = asyncHandler(async (req, res) => {
-  const { search, status } = req.query;
+  const { search, status } = req.validatedQuery || req.query;
   const accounts = await getManagedHrAccountsService({ search, status });
   return res.status(200).json(
     new ApiResponse(200, accounts, "Managed HR accounts fetched successfully")

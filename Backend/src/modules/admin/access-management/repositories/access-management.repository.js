@@ -37,13 +37,15 @@ export const getAccessStats = async () => {
     totalSubAdmins,
     totalPermissionAssignments: permissionCounts[0]?.total || 0 };
 };
+import { sanitizeMergePayload } from "../../../../middlewares/noSqlInjection.middleware.js";
+
 export const createUser = (payload) => User.create(payload);
 export const findUserByEmail = (email) => User.findOne({ email: String(email || "").toLowerCase() });
 export const updateUserById = async (id, payload) =>
    {
   const user = await User.findById(id).select("+password");
   if (!user) return null;
-  Object.assign(user, payload);
+  Object.assign(user, sanitizeMergePayload(payload || {}));
   return user.save();
 };
 

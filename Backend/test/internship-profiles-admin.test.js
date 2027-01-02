@@ -12,6 +12,27 @@ const { updatePricingModelController } = await import(
   "../src/modules/admin/content-management/controllers/content-management.controller.js"
 );
 
+const { validateUpdatePricing } = await import(
+  "../src/modules/admin/content-management/validations/content-management.validation.js"
+);
+
+test("pricing API accepts only positive integer selection timelines", () => {
+  for (const selectionTimeline of [1, 20, 30, 50, 99, 100]) {
+    const req = { body: { selectionTimeline } };
+    validateUpdatePricing(req, {}, assert.ifError);
+    assert.equal(req.validatedBody.selectionTimeline, selectionTimeline);
+  }
+  for (const selectionTimeline of [0, -1, 1.5, "", "abc", "20", null, false]) {
+    const req = { body: { selectionTimeline } };
+    let error;
+    validateUpdatePricing(req, {}, (err) => { error = err; });
+    assert.equal(error?.statusCode, 400);
+  }
+  const launchpad = { body: { programDuration: 3 } };
+  validateUpdatePricing(launchpad, {}, assert.ifError);
+  assert.deepEqual(launchpad.validatedBody, launchpad.body);
+});
+
 // A fake Internship Program record that remembers what was saved.
 const fakeRecord = (profiles) => {
   const state = { record: { createdAt: new Date("2026-11-01"), profiles }, saves: 0 };
@@ -237,4 +258,32 @@ test("each profile says who it is for, defaulting to both", async () => {
   } finally {
     state.restore();
   }
+});
+
+test("profile description validation allows up to 1500 characters and rejects over 1500", async () => {
+  const { validateCreateInternshipProfile, validateUpdateInternshipProfile } = await import(
+    "../src/modules/admin/internship-profiles/internship-profiles.validation.js"
+  );
+  const run = (validator, body) =>
+    new Promise((resolve) => {
+      const req = { body };
+      validator(req, {}, (error) => resolve({ error, body: req.validatedBody }));
+    });
+
+  const valid = "d".repeat(1500);
+  const tooLong = "d".repeat(1501);
+
+  const createValid = await run(validateCreateInternshipProfile, { profileName: "A", description: valid });
+  assert.equal(createValid.error, undefined);
+  assert.equal(createValid.body.description.length, 1500);
+
+  const createInvalid = await run(validateCreateInternshipProfile, { profileName: "A", description: tooLong });
+  assert.equal(createInvalid.error?.statusCode, 400);
+
+  const updateValid = await run(validateUpdateInternshipProfile, { description: valid });
+  assert.equal(updateValid.error, undefined);
+  assert.equal(updateValid.body.description.length, 1500);
+
+  const updateInvalid = await run(validateUpdateInternshipProfile, { description: tooLong });
+  assert.equal(updateInvalid.error?.statusCode, 400);
 });

@@ -9,6 +9,10 @@ import { syncManagedOpportunities } from "./src/modules/recruiter/services/manag
 import { backfillLegacyJobIds } from "./src/modules/job/utils/jobId.util.js";
 import { backfillLegacyInternshipIds } from "./src/modules/internship/utils/internshipId.util.js";
 import { backfillLegacyApplicationCodes } from "./src/modules/application/utils/applicationCode.util.js";
+import {
+  startListingExpiryCron,
+  stopListingExpiryCron,
+} from "./src/cron/listingExpiry.cron.js";
 
 
 const dnsServers = (process.env.DNS_SERVERS || "")
@@ -33,12 +37,14 @@ const startServer = async () => {
     }
 
     await connectRedis();
+    startListingExpiryCron();
 
     const server = app.listen(env.PORT, () => {
       logger.info(`Server is running on http://localhost:${env.PORT}`);
     });
 
     const shutdown = async () => {
+      stopListingExpiryCron();
       server.close(async () => {
         await disconnectRedis();
         process.exit(0);

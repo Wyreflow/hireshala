@@ -1,7 +1,13 @@
 import mongoose from "mongoose";
-import applicationRepository 
-from "../repositories/application.repository.js";
+import applicationRepository, {
+  isManagedOpportunityDoc,
+} from "../repositories/application.repository.js";
 import Application, { Status } from "../models/application.model.js";
+import {
+  evaluatePremiumReapplyState,
+  formatReapplyCooldownMessage,
+  REAPPLY_COOLDOWN_ERROR_CODE,
+} from "../utils/reapplyCooldown.util.js";
 import PricingModel from "../../admin/content-management/models/pricing-model.model.js";
 import { getEffectiveRecruiterPlan } from "../../recruiter/helper/recruiterPlan.helper.js";
 import ApiError from "../../../utils/apiError.util.js";
@@ -20,6 +26,61 @@ import applicationSubmittedTemplate from "../../../templates/emails/application-
 import paymentRepository from "../../payment/repositories/payment.repository.js";
 import { PAYMENT_MODULES } from "../../payment/models/payment.model.js";
 
+const formatApplicationStatus = (value) => {
+  if (!value) return "N/A";
+  if (value === "ONHOLD") return "On Hold";
+  return value
+    .split("_")
+    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+    .join(" ");
+};
+
+const sendApplicationStatusUpdateEmailSafely = async ({
+  application,
+  previousApplication,
+}) => {
+  try {
+    const userId = application.candidateId?._id || application.candidateId;
+    const [user, candidate] = await Promise.all([
+      User.findById(userId).select("email"),
+      findCandidateByUserId(userId),
+    ]);
+
+    if (!user?.email) {
+      logger.warn("Skipped application status email: student email not found", {
+        applicationId: String(application._id),
+        userId: String(userId),
+      });
+      return;
+    }
+
+    const opportunity =
+      previousApplication.jobId || previousApplication.internshipId;
+    const company = opportunity?.companyId;
+    const latestStatusChange =
+      application.statusHistory?.[application.statusHistory.length - 1];
+
+    await emailService.sendApplicationStatusUpdatedEmail({
+      to: user.email,
+      studentName: [candidate?.firstName, candidate?.lastName]
+        .filter((part) => typeof part === "string" && part.trim())
+        .map((part) => part.trim())
+        .join(" "),
+      opportunityTitle: opportunity?.title,
+      companyName:
+        company?.organizationName || company?.name || opportunity?.companyName,
+      applicationId: application.applicationCode || String(application._id),
+      previousStatus: formatApplicationStatus(previousApplication.status),
+      newStatus: formatApplicationStatus(application.status),
+      updatedOn: latestStatusChange?.changedAt || application.updatedAt,
+    });
+  } catch (error) {
+    logger.error("Failed to send application status update email", {
+      applicationId: String(application?._id || ""),
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
 
 
 async function resolveOpenOpportunity(data) {
@@ -28,8 +89,13 @@ async function resolveOpenOpportunity(data) {
       ? await JobRepository.findPublicJobById(data.jobId)
       : null;
     const deadline = openJob?.applicationEndDate;
+    const isPremiumOrManagedJob =
+      Boolean(openJob?.isManaged) ||
+      openJob?.postedByType === "MANAGED_BY_HIRESHALA" ||
+      Boolean(openJob?.isPaid) ||
+      String(openJob?.postingPlan || openJob?.plan || "").toUpperCase() === "PREMIUM";
 
-    if (!openJob || (deadline && new Date(deadline).getTime() <= Date.now())) {
+    if (!openJob || (!isPremiumOrManagedJob && deadline && new Date(deadline).getTime() <= Date.now())) {
       throw new ApiError(
         400,
         "This job is not accepting applications.",
@@ -143,6 +209,7 @@ const sendApplicationConfirmationEmail = async ({
   application,
   applicationType,
   targetOpportunity,
+  afterDate = null,
 }) => {
   try {
     const user = await User.findById(candidateId).select("email");
@@ -167,14 +234,18 @@ const sendApplicationConfirmationEmail = async ({
       "";
     let premiumPayment = null;
     if (isPremiumOpportunity) {
-      premiumPayment = await paymentRepository.findSuccessfulPayment({
+      const paymentQuery = {
         userId: candidateId,
         moduleType:
           applicationType === "JOB"
             ? PAYMENT_MODULES.JOB
             : PAYMENT_MODULES.INTERNSHIP,
         referenceId: targetOpportunity._id,
-      });
+      };
+      if (afterDate) {
+        paymentQuery.afterDate = afterDate;
+      }
+      premiumPayment = await paymentRepository.findSuccessfulPayment(paymentQuery);
     }
     const template = applicationSubmittedTemplate({
       studentName: [candidateProfile.firstName, candidateProfile.lastName]
@@ -234,8 +305,29 @@ const applyForOpportunity = async (
     internshipId: data.internshipId,
   });
 
-  if (existing) {
+  const isManaged = isManagedOpportunityDoc(targetOpportunity);
+  const isExistingRejected =
+    isManaged &&
+    Boolean(existing) &&
+    String(existing.status || "").trim().toUpperCase() === "REJECTED";
+  const cooldownConfig = isExistingRejected
+    ? await managedPaymentService.getReapplyCooldownConfig()
+    : null;
+  const reapplyState =
+    isManaged && existing
+      ? evaluatePremiumReapplyState(existing, new Date(), cooldownConfig)
+      : null;
+
+  if (existing && (!isManaged || !reapplyState?.isRejected)) {
     throw new ApiError(400, "Already applied for this opportunity");
+  }
+
+  if (reapplyState?.isRejected && reapplyState.inCooldown) {
+    throw new ApiError(
+      400,
+      formatReapplyCooldownMessage(reapplyState),
+      REAPPLY_COOLDOWN_ERROR_CODE
+    );
   }
 
   // Managed (premium) opportunities need a verified application fee payment first
@@ -244,16 +336,25 @@ const applyForOpportunity = async (
     applicationType: data.applicationType,
     jobId: data.jobId,
     internshipId: data.internshipId,
+    ...(reapplyState?.isRejected ? { afterDate: reapplyState.rejectedAt } : {}),
   });
 
   const resumeData = normalizeResumeData(data, candidateProfile);
   const jobTitle = targetOpportunity?.title || null;
+  const companyCandidates = [
+    targetOpportunity?.companyId?.organizationName,
+    targetOpportunity?.companyName,
+    targetOpportunity?.recruiterId?.companyName,
+  ].filter((name) => typeof name === "string" && name.trim());
   const companyName =
-    targetOpportunity?.companyId?.organizationName ||
-    targetOpportunity?.companyName ||
+    companyCandidates.find((name) => {
+      const normalized = name.trim().toLowerCase();
+      return normalized !== "hireshala" && normalized !== "hireshala partner";
+    }) ||
+    companyCandidates[0] ||
     null;
 
-  const application = await applicationRepository.createApplication({
+  const applicationPayload = {
     candidateId,
     ...data,
     ...(jobTitle ? { jobTitle } : {}),
@@ -261,10 +362,21 @@ const applyForOpportunity = async (
     ...(resumeData
       ? { resume: resumeData, resumeId: resumeData.url || resumeData._id || resumeData }
       : {}),
-  });
+  };
+
+  const application = reapplyState?.isRejected
+    ? await applicationRepository.reactivateRejectedApplication(
+        existing._id,
+        applicationPayload
+      )
+    : await applicationRepository.createApplication(applicationPayload);
 
   // Keep the internship's applicant counter in step (a failed counter must not fail the apply).
-  if (application.applicationType === "INTERNSHIP" && application.internshipId) {
+  if (
+    !reapplyState?.isRejected &&
+    application.applicationType === "INTERNSHIP" &&
+    application.internshipId
+  ) {
     try {
       await InternshipRepository.incrementApplicationCount(application.internshipId);
     } catch (error) {
@@ -305,6 +417,7 @@ const applyForOpportunity = async (
     application,
     applicationType: data.applicationType,
     targetOpportunity,
+    afterDate: reapplyState?.isRejected ? reapplyState.rejectedAt : null,
   });
 
   return application;
@@ -408,6 +521,7 @@ const buildRecruiterStatsResponse = (statsMap = {}, opportunityTitle = null) => 
     applied: statsMap[Status.APPLIED] || 0,
     pendingInterview,
     shortlisted: statsMap[Status.SHORTLISTED] || 0,
+    notShortlisted: statsMap[Status.NOT_SHORTLISTED] || 0,
     interview: statsMap[Status.INTERVIEW_SCHEDULED] || 0,
     selected:
       (statsMap[Status.SELECTED] || 0) +
@@ -538,6 +652,27 @@ const updateApplicationStatus = async (
         throw new ApiError(400, "Invalid status value");
     }
 
+    const previousApplication =
+      await applicationRepository.getApplicationById(applicationId);
+    if (!previousApplication) {
+        throw new ApiError(404, "Application not found");
+    }
+
+    const NOT_SHORTLISTED_ALLOWED_FROM = new Set([
+      Status.APPLIED,
+      Status.UNDER_REVIEW,
+      Status.ONHOLD,
+    ]);
+    if (
+      status === Status.NOT_SHORTLISTED &&
+      !NOT_SHORTLISTED_ALLOWED_FROM.has(previousApplication.status)
+    ) {
+        throw new ApiError(
+          400,
+          "Cannot mark as Not Shortlisted once application has moved past screening",
+          "INVALID_STATUS_TRANSITION",
+        );
+    }
     const application = await applicationRepository.updateApplicationStatus(
       applicationId,
       status,
@@ -545,6 +680,13 @@ const updateApplicationStatus = async (
       joiningDate,
       workMode,
     );
+    if (previousApplication?.status !== application.status) {
+      await sendApplicationStatusUpdateEmailSafely({
+        application,
+        previousApplication,
+      });
+    }
+
     const notification = {
       [Status.SHORTLISTED]: {
         title: "Application Shortlisted",

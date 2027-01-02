@@ -34,9 +34,6 @@
    * POST /api/v1/recruiter/signup
    */
   export const signupRecruiter = asyncHandler(async (req, res) => {
-    console.log("Controller Hit");
-      console.log(req.body);
-
     const recruiter = await registerRecruiter(req.body);
 
     return res.status(201).json(
@@ -59,7 +56,7 @@
    * GET /api/v1/recruiter/profile
    */
   export const getProfile = asyncHandler(async (req, res) => {
-    const recruiter = await getRecruiterProfile(req.user.id);
+    const recruiter = await getRecruiterProfile(req.user.id, req.user?.email);
     const profileObj = recruiter?.toObject ? recruiter.toObject() : { ...recruiter };
 
     const isManaged = isManagedHiringRecruiter(profileObj, req.user?.email);
@@ -87,7 +84,8 @@
   export const updateProfile = asyncHandler(async (req, res) => {
     const recruiter = await updateRecruiterProfile(
       req.user.id,
-      req.body
+      req.body,
+      req.user?.email,
     );
 
     return res.status(200).json(
@@ -129,12 +127,12 @@
    * GET /api/v1/recruiter/tickets
    */
   export const getTickets = asyncHandler(async (req, res) => {
-
+    const query = req.validatedQuery || req.query;
     const filters = {
-      search: req.query.search,
-      status: req.query.status,
-      page: req.query.page,
-      limit: req.query.limit,
+      search: query.search,
+      status: query.status,
+      page: query.page,
+      limit: query.limit,
     };
 
 
@@ -283,6 +281,8 @@ export const getPlans = asyncHandler(async (req, res) => {
       price: 0,
       currency: "INR",
       billingPeriod: "monthly",
+      isActive: freePricing?.isActive !== false,
+      disabledDescription: freePricing?.disabledDescription || "",
       postsPerMonth: freePosts,
       visibilityDays: freeVisibility,
       applicationsPerPost: freeApps,
@@ -301,6 +301,8 @@ export const getPlans = asyncHandler(async (req, res) => {
       price: starterPrice,
       currency: "INR",
       billingPeriod: "per_post",
+      isActive: paidPricing?.isActive !== false,
+      disabledDescription: paidPricing?.disabledDescription || "",
       postsPerMonth: "unlimited",
       visibilityDays: starterVisibility,
       applicationsPerPost: starterApps,
@@ -409,6 +411,12 @@ export const getQuota = asyncHandler(async (req, res) => {
     planType: effPlan.planType,
     isQuotaDisabled: effPlan.isQuotaDisabled,
     disabledNote: effPlan.disabledNote,
+    isPaidServiceAvailable: paidPricing?.isActive !== false,
+    paidDisabledNote:
+      paidPricing?.isActive === false
+        ? paidPricing?.disabledDescription ||
+          "Starter job posting is currently unavailable."
+        : "",
     paidPrice: paidPriceStr,
     premiumPrice: paidPriceStr,
     month: now.getMonth(),

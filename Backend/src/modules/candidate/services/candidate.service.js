@@ -5,8 +5,8 @@ import { calculateProfileCompletion } from "../helper/profileCompletion.helper.j
 import { createWelcomeNotification } from "../../notification/services/welcome-notification.service.js";
 import { ROLES } from "../../../constants/roles.constant.js";
 import { OTP_PURPOSE } from "../../../constants/otp.constant.js";
-import { consumeVerifiedOtps } from "../../../utils/otpRedis.util.js";
-import { sendWelcomeEmail } from "../../../services/email.service.js";
+import { sendOtp } from "../../auth/services/otp.service.js";
+import { assertDeliverableEmailDomain } from "../../../utils/emailValidation.util.js";
 import logger from "../../../config/logger.config.js";
 import {
   assertSafeExternalUrl,
@@ -15,47 +15,50 @@ import {
   verifyGoogleDriveResumeAccessible,
 } from "../../../utils/resumeUrl.util.js";
 
-const sendSignupWelcomeEmail = async (user, firstName, lastName) => {
-  try {
-    const name = [firstName, lastName]
-      .filter((part) => typeof part === "string")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ");
-    await sendWelcomeEmail(user.email, name);
-  } catch (error) {
-    logger.error("Failed to send student welcome email", {
-      userId: String(user._id),
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
-
 // Register Candidate
 const registerCandidate = async (data) => {
   const { firstName, lastName, email, password } = data;
   const normalizedEmail = String(email || "").trim().toLowerCase();
+  await assertDeliverableEmailDomain(normalizedEmail);
 
-  // Reject any existing account regardless of role or candidate profile presence
-  // before consuming any verified OTP so privileged/existing accounts cannot be overwritten.
+  // Reject any verified or non-candidate account so privileged/existing accounts cannot be overwritten.
   const existingUser = await User.findOne({
     email: normalizedEmail,
   });
 
   if (existingUser) {
-    throw new ApiError(409, "Email already exists");
-  }
+    const isUnverifiedCandidate =
+      !existingUser.isEmailVerified &&
+      [ROLES.CANDIDATE, ROLES.STUDENT].includes(existingUser.role);
 
-  const otpConsumed = await consumeVerifiedOtps([
-    { email: normalizedEmail, purpose: OTP_PURPOSE.REGISTER },
-  ]);
+    if (!isUnverifiedCandidate) {
+      throw new ApiError(409, "Email already exists");
+    }
 
-  if (!otpConsumed) {
-    throw new ApiError(
-      400,
-      "Please verify your email address before creating an account.",
-      "EMAIL_NOT_VERIFIED",
-    );
+    existingUser.password = password;
+    await User.saveStudentAccount(existingUser);
+
+    let candidate = await candidateRepository.findCandidateByUserId(existingUser._id);
+    if (!candidate) {
+      candidate = await candidateRepository.createCandidate({
+        userId: existingUser._id,
+        firstName,
+        lastName,
+      });
+    }
+
+    await sendOtp({ email: normalizedEmail, purpose: OTP_PURPOSE.REGISTER });
+
+    return {
+      user: {
+        id: existingUser._id,
+        email: existingUser.email,
+        role: existingUser.role,
+        isEmailVerified: existingUser.isEmailVerified,
+        isActive: existingUser.isActive,
+      },
+      candidate,
+    };
   }
 
   let createdUser;
@@ -64,7 +67,7 @@ const registerCandidate = async (data) => {
       email: normalizedEmail,
       password,
       role: ROLES.CANDIDATE,
-      isEmailVerified: true,
+      isEmailVerified: false,
     });
   } catch (error) {
     if (error?.code === 11000) {
@@ -94,7 +97,7 @@ const registerCandidate = async (data) => {
     throw error;
   }
 
-  await sendSignupWelcomeEmail(createdUser, firstName, lastName);
+  await sendOtp({ email: normalizedEmail, purpose: OTP_PURPOSE.REGISTER });
   await createWelcomeNotification(createdUser, {
     source: "candidate-signup",
   });
@@ -195,6 +198,14 @@ const getCandidateProfile = async (userId) => {
       sameAsCurrent: perm.sameAsCurrent || false,
     };
   }
+
+  const completion = calculateProfileCompletion(candidateObj);
+  candidateObj.profileCompletionPercentage = completion.percentage;
+  candidateObj.profileCompleted = completion.incomplete.length === 0;
+  candidateObj.sections = {
+    completed: completion.completed,
+    incomplete: completion.incomplete,
+  };
 
   return candidateObj;
 };
@@ -601,13 +612,9 @@ const lookupPincode = async (pincode, fetchImpl = fetch) => {
       return result;
     }
 
+    // External India Post API can omit valid PIN codes (e.g. 462021), so treat not-found as unverified rather than invalid.
     if (entry?.Status === "Error" || entry?.Status === "404") {
-      const invalidResult = { valid: false, state: null, districts: [], cities: [] };
-      if (pincodeLookupCache.size >= PINCODE_CACHE_LIMIT) {
-        pincodeLookupCache.clear();
-      }
-      pincodeLookupCache.set(cleanPin, invalidResult);
-      return invalidResult;
+      return { valid: null, state: null, districts: [], cities: [] };
     }
 
     return { valid: null, state: null, districts: [], cities: [] };

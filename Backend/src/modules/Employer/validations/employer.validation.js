@@ -154,11 +154,23 @@ export const employerParamsSchema = z.object({
 
 export const employerQuerySchema = z
   .object({
-    page: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).default(1)),
-    limit: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).max(100).default(10)),
-    search: z.preprocess(emptyStringToUndefined, z.string().trim().optional()),
-    industry: z.preprocess(emptyStringToUndefined, z.string().trim().optional()),
-    companySize: z.preprocess(emptyStringToUndefined, z.string().trim().optional()),
+    page: z.preprocess(
+      emptyStringToUndefined,
+      z.union([
+        z.number().int().min(1),
+        z.string().regex(/^\d+$/).transform(Number).refine((n) => n >= 1, "Page must be at least 1"),
+      ]).optional().default(1)
+    ),
+    limit: z.preprocess(
+      emptyStringToUndefined,
+      z.union([
+        z.number().int().min(1).max(100),
+        z.string().regex(/^\d+$/).transform(Number).refine((n) => n >= 1 && n <= 100, "Limit must be between 1 and 100"),
+      ]).optional().default(10)
+    ),
+    search: z.preprocess(emptyStringToUndefined, z.string().trim().max(100, "Search cannot exceed 100 characters").optional()),
+    industry: z.preprocess(emptyStringToUndefined, z.string().trim().max(100, "Industry cannot exceed 100 characters").optional()),
+    companySize: z.preprocess(emptyStringToUndefined, z.string().trim().max(100, "Company size cannot exceed 100 characters").optional()),
     status: z.preprocess(normalizeEnum, z.enum(Object.values(EMPLOYER_STATUS)).optional()),
     accountStatus: z.preprocess(
       emptyStringToUndefined,
@@ -169,6 +181,7 @@ export const employerQuerySchema = z
     sortBy: z.enum(["createdAt", "companyName", "industry", "status"]).default("createdAt"),
     sortOrder: z.enum(["asc", "desc"]).default("desc"),
   })
+  .strict()
   .transform((query) =>
     Object.fromEntries(Object.entries(query).filter(([, value]) => value !== undefined))
   );

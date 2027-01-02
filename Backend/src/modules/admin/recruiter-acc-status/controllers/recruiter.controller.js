@@ -28,7 +28,7 @@ export const getRecruitersController = asyncHandler(
       dateRange,
       page = 1,
       limit = 10,
-    } = req.query;
+    } = req.validatedQuery || req.query;
 
     page = Number(page);
     limit = Number(limit);

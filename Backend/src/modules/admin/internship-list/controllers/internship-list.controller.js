@@ -73,7 +73,7 @@ export const getAdminInternshipDetailsController = asyncHandler(
  */
 export const updateAdminInternshipStatusController = asyncHandler(
   async (req, res) => {
-    const { status, reason, rejectionReason, comment } = req.validatedBody;
+    const { status, reason, rejectionReason, comment, applicationDeadline, deadline } = req.validatedBody;
     const resolvedReason = reason || rejectionReason || comment || "";
 
     const updatedInternship = await updateAdminInternshipStatusService(
@@ -82,6 +82,7 @@ export const updateAdminInternshipStatusController = asyncHandler(
       {
         reason: resolvedReason,
         adminUserId: req.user?.id || null,
+        applicationDeadline: applicationDeadline || deadline || undefined,
       },
     );
 

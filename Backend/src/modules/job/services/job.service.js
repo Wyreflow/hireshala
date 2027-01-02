@@ -22,8 +22,19 @@ import { generateJobId } from "../utils/jobId.util.js";
 import ApiError from "../../../utils/apiError.util.js";
 
 import { ROLES } from "../../../constants/roles.constant.js";
+import { recordUniqueOpportunityView } from "../../../helpers/opportunityView.helper.js";
 
-import Job, { JOB_POSTED_BY_TYPES, JOB_STATUS } from "../models/job.model.js";
+import Job, {
+  JOB_POSTED_BY_TYPES,
+  JOB_STATUS,
+  JOB_WORK_MODES,
+} from "../models/job.model.js";
+import { syncWorkModeFields } from "../../../helpers/workMode.helper.js";
+import {
+  detectOwnershipViolation,
+  detectRbacViolation,
+} from "../../security/services/accessControlThreatDetection.service.js";
+import { dispatchPassiveTelemetry } from "../../security/utils/passiveTelemetry.util.js";
 import {
   isManagedHiringRecruiter,
   enforceManagedHiringHrAccess,
@@ -43,47 +54,85 @@ import {
 } from "../../recruiter/services/deletedOpportunities.service.js";
 
 import logger from "../../../config/logger.config.js";
-import { isDeadlinePassed } from "../../../helpers/opportunityExpiry.helper.js";
+import {
+  isDeadlinePassed,
+  attachPaidVisibilityMeta,
+} from "../../../helpers/opportunityExpiry.helper.js";
 import {
   emitOpportunityRemoved,
   emitOpportunityStatusChanged,
 } from "../events/opportunity.events.js";
+import {
+  CACHE_KEYS,
+  CACHE_TTLS,
+  getOrLoadCached,
+  getOrLoadNamespacedCached,
+  invalidateJobCaches,
+} from "../../../utils/responseCache.util.js";
 
 // ================ getPublicJobs ========== //
 
 export const getPublicJobsService = async (filters = {}) => {
-  const [jobs, total] = await Promise.all([
-    findPublicJobs(filters),
-    countPublicJobs(filters),
-  ]);
+  const { page = 1, limit = 10 } = filters;
 
-  return {
-    jobs,
-    pagination: {
-      page: filters.page,
-      limit: filters.limit,
-      total,
-      totalPages: Math.ceil(total / filters.limit),
+  return await getOrLoadNamespacedCached(
+    CACHE_KEYS.JOB_PUBLIC_LIST_NAMESPACE,
+    { ...filters, page, limit },
+    async () => {
+      const [jobs, total] = await Promise.all([
+        findPublicJobs(filters),
+        countPublicJobs(filters),
+      ]);
+
+      return {
+        jobs,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
     },
-  };
+    { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_LIST_SECONDS },
+  );
 };
 
 // ========== getPublicJobById ========== //
 
-export const getPublicJobByIdService = async (jobId) => {
-  const job = await findPublicJobById(jobId);
+export const getPublicJobByIdService = async (jobId, viewerReq = null) => {
+  const job = await getOrLoadNamespacedCached(
+    CACHE_KEYS.JOB_PUBLIC_DETAIL_NAMESPACE,
+    { id: String(jobId) },
+    () => findPublicJobById(jobId),
+    { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_DETAIL_SECONDS, cacheNullish: false },
+  );
 
-  if (!job) {
+  const isPremiumOrManagedJob =
+    Boolean(job?.isManaged) ||
+    job?.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+    Boolean(job?.isPaid) ||
+    String(job?.postingPlan || job?.plan || "").toUpperCase() === "PREMIUM";
+  if (!job || (!isPremiumOrManagedJob && job.applicationEndDate && isDeadlinePassed(job.applicationEndDate))) {
     throw new ApiError(404, "Job opportunity not found.");
   }
 
-  updateView(jobId);
+  void recordUniqueOpportunityView({
+    targetType: "JOB",
+    targetId: job._id || jobId,
+    req: viewerReq,
+    incrementFn: updateView,
+  });
 
   return job;
 };
 
 export const getPublicJobFiltersService = async () => {
-  return await findPublicJobFilterOptions();
+  return await getOrLoadCached(
+    CACHE_KEYS.JOB_PUBLIC_FILTERS,
+    () => findPublicJobFilterOptions(),
+    { ttlSeconds: CACHE_TTLS.JOB_PUBLIC_FILTERS_SECONDS },
+  );
 };
 
 export const getPublicJobSuggestionsService = async (searchTerm) => {
@@ -168,36 +217,93 @@ function assignRecruiterJobOwnership(jobData, company, recruiter, isAdminManaged
   jobData.badge = "Posted Directly by Company";
 }
 
+const ALLOWED_JOB_CLIENT_FIELDS = [
+  "title",
+  "employmentType",
+  "numberOfOpenings",
+  "experience",
+  "category",
+  "department",
+  "workMode",
+  "workModes",
+  "location",
+  "package",
+  "aboutTheRole",
+  "preferredQualifications",
+  "roleResponsibilities",
+  "eligibility",
+  "requirements",
+  "skills",
+  "status",
+  "employeeBenefits",
+  "additionalEmployeeBenefits",
+  "hiringHighlights",
+  "applicationEndDate",
+  "additionalInfo",
+  "additionalCompensation",
+  "contactEmail",
+  "applicationInstructions",
+  "postingPlan",
+  "plan",
+];
+
+const pickAllowedJobFields = (source = {}) =>
+  Object.fromEntries(
+    Object.entries(source).filter(
+      ([key, value]) => ALLOWED_JOB_CLIENT_FIELDS.includes(key) && value !== undefined,
+    ),
+  );
+
 async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
   const isStarterPlan =
     String(jobData.postingPlan || "").toUpperCase() === "PREMIUM" ||
     String(jobData.plan || "").toUpperCase() === "PREMIUM";
 
-  const publishedOrReview = isAdminManaged
-    ? JOB_STATUS.PUBLISHED
-    : JOB_STATUS.UNDER_REVIEW;
-  const publishedDate = isAdminManaged ? new Date() : null;
+  // Server owns payment state; a new listing always begins unpaid until payment verification succeeds.
+  jobData.isPaid = false;
+  jobData.paymentId = null;
 
   if (isStarterPlan) {
+    if (!isAdminManaged && jobData.status !== JOB_STATUS.DRAFT) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertStarterServiceAvailable } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      await assertStarterServiceAvailable(PricingModel);
+    }
     jobData.postingPlan = "PREMIUM";
     jobData.plan = "PREMIUM";
-    if (!jobData.isPaid) {
-      jobData.isPaid = false;
-      jobData.status =
-        jobData.status === JOB_STATUS.DRAFT
-          ? JOB_STATUS.DRAFT
-          : JOB_STATUS.PENDING_PAYMENT;
-      jobData.publishedAt = null;
-      return;
-    }
-    jobData.status = publishedOrReview;
-    jobData.publishedAt = publishedDate;
+    jobData.status =
+      jobData.status === JOB_STATUS.DRAFT
+        ? JOB_STATUS.DRAFT
+        : JOB_STATUS.PENDING_PAYMENT;
+    jobData.publishedAt = null;
     return;
   }
 
   jobData.postingPlan = "FREE";
   jobData.plan = "FREE";
-  jobData.isPaid = false;
+
+  if (!isAdminManaged && jobData.applicationEndDate) {
+    const PricingModel = (
+      await import("../../admin/content-management/models/pricing-model.model.js")
+    ).default;
+    const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+      "../../recruiter/helper/recruiterPlan.helper.js"
+    );
+    const freePricing = await loadFreePricingSafely(PricingModel);
+    assertFreeDeadlineWithinLimit({
+      deadline: jobData.applicationEndDate,
+      freePricing,
+    });
+  }
+
+  const publishedOrReview = isAdminManaged
+    ? JOB_STATUS.PUBLISHED
+    : JOB_STATUS.UNDER_REVIEW;
+  const publishedDate = isAdminManaged ? new Date() : null;
 
   if (jobData.status === JOB_STATUS.DRAFT) {
     jobData.publishedAt = null;
@@ -213,6 +319,13 @@ async function applyRecruiterJobPlan(jobData, recruiter, isAdminManaged) {
 }
 
 export const createJobService = async (jobData, user) => {
+  const safeJobData = syncWorkModeFields(
+    pickAllowedJobFields(jobData),
+    Object.values(JOB_WORK_MODES),
+  );
+  safeJobData.isPaid = false;
+  safeJobData.paymentId = null;
+
   const company = await findCompanyByRecruiterId(user.id);
 
   if (!company) {
@@ -222,12 +335,12 @@ export const createJobService = async (jobData, user) => {
   let recruiter = null;
 
   if (user.role === ROLES.ADMIN) {
-    jobData.companyId = company._id;
-    jobData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
-    jobData.isManaged = true;
-    jobData.badge = "Managed by Hireshala";
-    jobData.status = JOB_STATUS.PUBLISHED;
-    jobData.publishedAt = new Date();
+    safeJobData.companyId = company._id;
+    safeJobData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
+    safeJobData.isManaged = true;
+    safeJobData.badge = "Managed by Hireshala";
+    safeJobData.status = JOB_STATUS.PUBLISHED;
+    safeJobData.publishedAt = new Date();
   } else {
     recruiter = await Recruiter.findOne({
       userId: user.id,
@@ -243,13 +356,16 @@ export const createJobService = async (jobData, user) => {
     await enforceManagedHiringHrAccess(recruiter, user.email);
 
     const isAdminManaged = isManagedHiringRecruiter(recruiter, user.email);
-    assignRecruiterJobOwnership(jobData, company, recruiter, isAdminManaged);
-    await applyRecruiterJobPlan(jobData, recruiter, isAdminManaged);
+    assignRecruiterJobOwnership(safeJobData, company, recruiter, isAdminManaged);
+    await applyRecruiterJobPlan(safeJobData, recruiter, isAdminManaged);
   }
 
-  jobData.jobId = await generateJobId();
+  safeJobData.jobId = await generateJobId();
 
-  const createdJob = await createJob(jobData);
+  const createdJob = await createJob(safeJobData);
+  if (createdJob?.status === JOB_STATUS.PUBLISHED) {
+    await invalidateJobCaches();
+  }
   if (recruiter && shouldNotifyManagerOnOpportunitySubmit(null, createdJob.status)) {
     await notifyManagerOpportunityPosted({
       recruiter,
@@ -288,6 +404,19 @@ async function validateJobStatusUpdate(
   const currentStatus = job.status;
   if (
     newStatus === JOB_STATUS.UNDER_REVIEW &&
+    !job.isPaid &&
+    (currentStatus === JOB_STATUS.PENDING_PAYMENT ||
+      isPremiumPlanValue(updateData.postingPlan ?? job.postingPlan) ||
+      isPremiumPlanValue(updateData.plan ?? job.plan))
+  ) {
+    throw new ApiError(
+      403,
+      "Pending payment or unpaid premium jobs cannot transition to under review without verified payment.",
+    );
+  }
+
+  if (
+    newStatus === JOB_STATUS.UNDER_REVIEW &&
     !isExpiredForRecruiter &&
     !RECRUITER_EDITABLE_JOB_STATUSES.includes(currentStatus)
   ) {
@@ -297,10 +426,29 @@ async function validateJobStatusUpdate(
     );
   }
 
+  const isReopeningPaidListing =
+    !isAdminManaged &&
+    Boolean(job.isPaid) &&
+    (currentStatus === JOB_STATUS.CLOSED || isExpiredForRecruiter) &&
+    newStatus === JOB_STATUS.PUBLISHED;
+
   if (
     !isAdminManaged &&
+    !isReopeningPaidListing &&
     (newStatus === JOB_STATUS.PUBLISHED || newStatus === JOB_STATUS.REJECTED)
   ) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectRbacViolation({
+          user: { id: recruiter?.userId, role: ROLES.RECRUITER },
+          requiredRole: ROLES.ADMIN,
+          requiredModule: "job-posted-list",
+          requiredAction: "edit",
+          decisionSource: "job.service.validateJobTransition",
+          reason: "NON_ADMIN_PUBLISH_OR_REJECT",
+        }),
+      "job.service.validateJobTransition",
+    );
     throw new ApiError(403, "Only admin can update this status.");
   }
 
@@ -317,8 +465,9 @@ async function validateJobStatusUpdate(
   }
 }
 
-export const updateJobService = async (jobId, updateData, user) => {
+export const updateJobService = async (jobId, rawUpdateData, user) => {
   try {
+    const updateData = pickAllowedJobFields(rawUpdateData);
     const recruiter = await Recruiter.findOne({
       userId: user.id,
     }).select(
@@ -339,6 +488,21 @@ export const updateJobService = async (jobId, updateData, user) => {
 
     // Check recruiter owns the job
     if (job.recruiterId.toString() !== recruiterId.toString()) {
+      dispatchPassiveTelemetry(
+        () =>
+          detectOwnershipViolation({
+            user,
+            resourceType: "JOB",
+            resourceId: job._id || jobId,
+            ownerExists: Boolean(job.recruiterId),
+            isCrossTenant: Boolean(job.recruiterId),
+            actorTenantId: recruiterId,
+            targetTenantId: job.recruiterId,
+            decisionSource: "job.service.updateJobService",
+            reason: "JOB_NOT_OWNER",
+          }),
+        "job.service.updateJobService",
+      );
       throw new ApiError(403, "You are not authorized to update this job.");
     }
 
@@ -350,14 +514,20 @@ export const updateJobService = async (jobId, updateData, user) => {
       throw new ApiError(400, "Deleted jobs cannot be modified.");
     }
 
+    const isPremiumOrManagedJob =
+      Boolean(job.isManaged) ||
+      job.postedByType === JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA ||
+      Boolean(job.isPaid) ||
+      String(job.postingPlan || job.plan || "").toUpperCase() === "PREMIUM";
     const isExpiredForRecruiter =
       currentStatus === JOB_STATUS.EXPIRED ||
-      (![
-        JOB_STATUS.DELETED,
-        JOB_STATUS.REJECTED,
-        JOB_STATUS.DRAFT,
-        JOB_STATUS.PENDING_PAYMENT,
-      ].includes(currentStatus) &&
+      (!isPremiumOrManagedJob &&
+        ![
+          JOB_STATUS.DELETED,
+          JOB_STATUS.REJECTED,
+          JOB_STATUS.DRAFT,
+          JOB_STATUS.PENDING_PAYMENT,
+        ].includes(currentStatus) &&
         isDeadlinePassed(job.applicationEndDate));
 
     if (
@@ -369,18 +539,142 @@ export const updateJobService = async (jobId, updateData, user) => {
       throw new ApiError(400, "Only draft, rejected or recheck jobs can be modified.");
     }
 
+    const safeUpdateData = syncWorkModeFields(
+      pickAllowedJobFields(updateData),
+      Object.values(JOB_WORK_MODES),
+    );
+
+    const effectivePlan =
+      safeUpdateData.postingPlan ??
+      safeUpdateData.plan ??
+      job.postingPlan ??
+      job.plan;
+    if (
+      !isAdminManaged &&
+      !job.isPaid &&
+      !isPremiumPlanValue(effectivePlan) &&
+      safeUpdateData.applicationEndDate !== undefined &&
+      safeUpdateData.status !== JOB_STATUS.CLOSED
+    ) {
+      const PricingModel = (
+        await import("../../admin/content-management/models/pricing-model.model.js")
+      ).default;
+      const { assertFreeDeadlineWithinLimit, loadFreePricingSafely } = await import(
+        "../../recruiter/helper/recruiterPlan.helper.js"
+      );
+      const freePricing = await loadFreePricingSafely(PricingModel);
+      assertFreeDeadlineWithinLimit({
+        deadline: safeUpdateData.applicationEndDate,
+        freePricing,
+      });
+    }
+
     await validateJobStatusUpdate(
       job,
-      updateData,
+      safeUpdateData,
       recruiter,
       isAdminManaged,
       isExpiredForRecruiter,
     );
 
-    if (isExpiredForRecruiter && updateData.status !== JOB_STATUS.CLOSED) {
+    if (
+      !isAdminManaged &&
+      currentStatus === JOB_STATUS.RECHECK &&
+      safeUpdateData.status !== JOB_STATUS.DRAFT
+    ) {
+      safeUpdateData.status = JOB_STATUS.UNDER_REVIEW;
+    }
+
+    const isReopeningClosedOrExpired =
+      (currentStatus === JOB_STATUS.CLOSED || isExpiredForRecruiter) &&
+      safeUpdateData.status !== JOB_STATUS.CLOSED &&
+      safeUpdateData.status !== JOB_STATUS.DRAFT;
+
+    if (safeUpdateData.status === JOB_STATUS.CLOSED && currentStatus !== JOB_STATUS.CLOSED) {
+      safeUpdateData.closedAt = new Date();
+    }
+
+    if (isReopeningClosedOrExpired && job.isPaid) {
       const nextDeadline =
-        updateData.applicationEndDate !== undefined
-          ? updateData.applicationEndDate
+        safeUpdateData.applicationEndDate !== undefined
+          ? safeUpdateData.applicationEndDate
+          : job.applicationEndDate;
+      const now = new Date();
+
+      if (!isAdminManaged) {
+        const PricingModel = (
+          await import("../../admin/content-management/models/pricing-model.model.js")
+        ).default;
+        const {
+          loadPaidPricingSafely,
+          assertPaidReopenDeadlineWithinWindow,
+          buildReopenHistoryEntry,
+        } = await import("../../recruiter/helper/recruiterPlan.helper.js");
+        const paidPricing = await loadPaidPricingSafely(PricingModel);
+        const { visibilityDays, paidExpiresAt, parsedDeadline } =
+          await assertPaidReopenDeadlineWithinWindow({
+            record: job,
+            newDeadline: nextDeadline,
+            paidPricing,
+            now,
+          });
+        safeUpdateData.paidVisibilityDays = job.paidVisibilityDays || visibilityDays;
+        if (paidExpiresAt && !job.paidExpiresAt) {
+          safeUpdateData.paidExpiresAt = paidExpiresAt;
+        }
+        safeUpdateData.applicationEndDate = parsedDeadline;
+        safeUpdateData.reopenHistory = [
+          ...(Array.isArray(job.reopenHistory) ? job.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: job,
+            newDeadline: parsedDeadline,
+            deadlineField: "applicationEndDate",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      } else {
+        const parsedDeadline = nextDeadline ? new Date(nextDeadline) : null;
+        if (
+          !parsedDeadline ||
+          Number.isNaN(parsedDeadline.getTime()) ||
+          parsedDeadline.getTime() <= now.getTime()
+        ) {
+          throw new ApiError(
+            400,
+            "Please provide a future application deadline to reopen this expired job.",
+          );
+        }
+        const { buildReopenHistoryEntry } = await import(
+          "../../recruiter/helper/recruiterPlan.helper.js"
+        );
+        safeUpdateData.reopenHistory = [
+          ...(Array.isArray(job.reopenHistory) ? job.reopenHistory : []),
+          buildReopenHistoryEntry({
+            record: job,
+            newDeadline: parsedDeadline,
+            deadlineField: "applicationEndDate",
+            role: "RECRUITER",
+            userId: user?.id || null,
+            now,
+          }),
+        ];
+      }
+
+      safeUpdateData.status = JOB_STATUS.PUBLISHED;
+      safeUpdateData.publishedAt = job.publishedAt || now;
+      safeUpdateData.reopenedAt = now;
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
+    } else if (isExpiredForRecruiter && safeUpdateData.status !== JOB_STATUS.CLOSED) {
+      const nextDeadline =
+        safeUpdateData.applicationEndDate !== undefined
+          ? safeUpdateData.applicationEndDate
           : job.applicationEndDate;
       const parsedDeadline = nextDeadline ? new Date(nextDeadline) : null;
 
@@ -395,43 +689,64 @@ export const updateJobService = async (jobId, updateData, user) => {
         );
       }
 
-      if (updateData.status === JOB_STATUS.DRAFT) {
-        updateData.status = JOB_STATUS.DRAFT;
-      } else if (isAdminManaged && updateData.status === JOB_STATUS.PUBLISHED) {
-        updateData.status = JOB_STATUS.PUBLISHED;
-        updateData.publishedAt = job.publishedAt || new Date();
+      if (safeUpdateData.status === JOB_STATUS.DRAFT) {
+        safeUpdateData.status = JOB_STATUS.DRAFT;
+      } else if (isAdminManaged && safeUpdateData.status === JOB_STATUS.PUBLISHED) {
+        safeUpdateData.status = JOB_STATUS.PUBLISHED;
+        safeUpdateData.publishedAt = job.publishedAt || new Date();
       } else {
-        updateData.status = JOB_STATUS.UNDER_REVIEW;
-        updateData.publishedAt = null;
+        safeUpdateData.status = JOB_STATUS.UNDER_REVIEW;
+        safeUpdateData.publishedAt = null;
       }
 
-      updateData.rejectionReason = "";
-      updateData.rejectedAt = null;
-      updateData.rejectedBy = null;
-      updateData.recheckReason = "";
-      updateData.recheckedAt = null;
-      updateData.recheckedBy = null;
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
     } else if (
-      updateData.status === JOB_STATUS.UNDER_REVIEW ||
-      updateData.status === JOB_STATUS.PUBLISHED
+      safeUpdateData.status === JOB_STATUS.UNDER_REVIEW ||
+      safeUpdateData.status === JOB_STATUS.PUBLISHED
     ) {
-      updateData.rejectionReason = "";
-      updateData.rejectedAt = null;
-      updateData.rejectedBy = null;
-      updateData.recheckReason = "";
-      updateData.recheckedAt = null;
-      updateData.recheckedBy = null;
+      if (safeUpdateData.status === JOB_STATUS.PUBLISHED) {
+        safeUpdateData.publishedAt = job.publishedAt || new Date();
+      }
+      safeUpdateData.rejectionReason = "";
+      safeUpdateData.rejectedAt = null;
+      safeUpdateData.rejectedBy = null;
+      safeUpdateData.recheckReason = "";
+      safeUpdateData.recheckedAt = null;
+      safeUpdateData.recheckedBy = null;
     }
 
     if (isAdminManaged) {
-      updateData.isManaged = true;
-      updateData.badge = "Managed by Hireshala";
-      updateData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
+      safeUpdateData.isManaged = true;
+      safeUpdateData.badge = "Managed by Hireshala";
+      safeUpdateData.postedByType = JOB_POSTED_BY_TYPES.MANAGED_BY_HIRESHALA;
     }
 
-    delete updateData.jobId;
-
-    const updatedJob = await updateJob(jobId, updateData);
+    const updatedJob = await updateJob(jobId, safeUpdateData);
+    if (
+      currentStatus === JOB_STATUS.PUBLISHED ||
+      updatedJob?.status === JOB_STATUS.PUBLISHED
+    ) {
+      await invalidateJobCaches();
+    }
+    if (updatedJob?.status && updatedJob.status !== currentStatus) {
+      if (currentStatus === JOB_STATUS.PUBLISHED && updatedJob.status !== JOB_STATUS.PUBLISHED) {
+        emitOpportunityRemoved({
+          opportunityType: "JOB",
+          id: String(updatedJob._id),
+          status: updatedJob.status,
+        });
+      }
+      emitOpportunityStatusChanged({
+        opportunityType: "JOB",
+        id: String(updatedJob._id),
+        status: updatedJob.status,
+      });
+    }
     if (shouldNotifyManagerOnOpportunitySubmit(currentStatus, updatedJob?.status)) {
       await notifyManagerOpportunityPosted({
         recruiter,
@@ -457,7 +772,7 @@ export const updateJobService = async (jobId, updateData, user) => {
 export const deleteJobService = async (jobId, userId) => {
   const recruiter = await Recruiter.findOne({
     userId,
-  }).select("_id personalEmail companyEmail isAdminManaged isManagedHiringHr");
+  }).select("_id");
 
   if (!recruiter) {
     throw new ApiError(404, "Recruiter profile not found.");
@@ -473,26 +788,41 @@ export const deleteJobService = async (jobId, userId) => {
     throw new ApiError(404, "Job not found");
   }
 
-  const isManagedHr =
-    recruiter.isAdminManaged ||
-    recruiter.isManagedHiringHr ||
-    isManagedHiringRecruiter(recruiter, recruiter.personalEmail || recruiter.companyEmail);
-
   // Check recruiter owns the job
   const jobRecruiterId = job.recruiterId ? job.recruiterId.toString() : null;
   const isOwner = jobRecruiterId && jobRecruiterId === recruiter._id.toString();
 
-  if (!isOwner && !isManagedHr) {
+  if (!isOwner) {
+    dispatchPassiveTelemetry(
+      () =>
+        detectOwnershipViolation({
+          user: { id: userId, role: ROLES.RECRUITER },
+          resourceType: "JOB",
+          resourceId: job._id || jobId,
+          ownerExists: Boolean(jobRecruiterId),
+          isCrossTenant: Boolean(jobRecruiterId),
+          actorTenantId: recruiter._id,
+          targetTenantId: jobRecruiterId,
+          decisionSource: "job.service.deleteJobService",
+          reason: "JOB_NOT_OWNER",
+        }),
+      "job.service.deleteJobService",
+    );
     throw new ApiError(403, "You are not the owner of this job");
   }
 
   const wasAlreadyDeleted =
     job.status === JOB_STATUS.DELETED || job.isDeleted === true;
+  const wasPublished = job.status === JOB_STATUS.PUBLISHED;
 
   const deleted = await deleteJob(jobId, {
     deletedBy: userId,
     deletedByRole: "RECRUITER",
   });
+
+  if (wasPublished) {
+    await invalidateJobCaches();
+  }
 
   if (!wasAlreadyDeleted) {
     await recordDeletedOpportunity(recruiter._id);
@@ -528,7 +858,13 @@ export const getRecruiterPostedJobsService = async (userId, filters = {}) => {
 
   const recruiterId = recruiter._id;
 
-  const [jobs, total] = await Promise.all([
+  const PricingModel = (
+    await import("../../admin/content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const [jobs, total, defaultVisibilityDays] = await Promise.all([
     findRecruiterPostedJobs(recruiterId, {
       ...filters,
       page,
@@ -536,10 +872,11 @@ export const getRecruiterPostedJobsService = async (userId, filters = {}) => {
     }),
 
     countRecruiterPostedJobs(recruiterId, filters),
+    loadDefaultPaidVisibilityDays(PricingModel),
   ]);
 
   return {
-    jobs,
+    jobs: jobs.map((j) => attachPaidVisibilityMeta(j, defaultVisibilityDays)),
     pagination: {
       page,
       limit,
@@ -566,7 +903,15 @@ export const getRecruiterPostedJobByIdService = async (userId, jobId) => {
     throw new ApiError(404, "Job not found");
   }
 
-  return job;
+  const PricingModel = (
+    await import("../../admin/content-management/models/pricing-model.model.js")
+  ).default;
+  const { loadDefaultPaidVisibilityDays } = await import(
+    "../../recruiter/helper/recruiterPlan.helper.js"
+  );
+  const defaultVisibilityDays = await loadDefaultPaidVisibilityDays(PricingModel);
+
+  return attachPaidVisibilityMeta(job, defaultVisibilityDays);
 };
 
 // ========== getDashboardStats ========== //
@@ -609,6 +954,10 @@ export const getDashboardStatsService = async (userId) => {
 export const expireJobsService = async () => {
   try {
     const result = await expireJobs();
+
+    if (result?.modifiedCount > 0) {
+      await invalidateJobCaches();
+    }
 
     logger.info("Expired jobs updated", {
       modifiedCount: result.modifiedCount,

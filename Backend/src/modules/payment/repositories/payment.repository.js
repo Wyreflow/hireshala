@@ -17,7 +17,7 @@ const findPaymentByOrderId = async (razorpayOrderId) => {
   return await Payment.findOne({ razorpayOrderId: { $eq: String(razorpayOrderId) } });
 };
 
-const findSuccessfulPayment = async ({ userId, moduleType, referenceId }) => {
+const findSuccessfulPayment = async ({ userId, moduleType, referenceId, afterDate }) => {
   const query = {
     paymentStatus: PAYMENT_STATUSES.SUCCESS,
   };
@@ -32,6 +32,22 @@ const findSuccessfulPayment = async ({ userId, moduleType, referenceId }) => {
       ? new mongoose.Types.ObjectId(referenceId)
       : referenceId;
   }
+
+  const cutoff =
+    afterDate instanceof Date && !Number.isNaN(afterDate.getTime())
+      ? afterDate
+      : afterDate
+        ? new Date(afterDate)
+        : null;
+
+  if (cutoff && !Number.isNaN(cutoff.getTime())) {
+    query.$or = [
+      { paymentDate: { $gt: cutoff } },
+      { createdAt: { $gt: cutoff } },
+    ];
+    return await Payment.findOne(query).sort({ paymentDate: -1, createdAt: -1 });
+  }
+
   return await Payment.findOne(query);
 };
 
@@ -88,34 +104,38 @@ const findSuccessfulPaymentsByUserAndModules = async ({
 };
 
 const getDashboardStatistics = async () => {
-  const totalPayments = await Payment.countDocuments();
-
-  const successfulPayments = await Payment.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.SUCCESS,
-  });
-
-  const pendingPayments = await Payment.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.PENDING,
-  });
-
-  const failedPayments = await Payment.countDocuments({
-    paymentStatus: PAYMENT_STATUSES.FAILED,
-  });
-
-  const totalRevenueResult = await Payment.aggregate([
-    {
-      $match: {
-        paymentStatus: PAYMENT_STATUSES.SUCCESS,
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        totalRevenue: {
-          $sum: "$amount",
+  const [
+    totalPayments,
+    successfulPayments,
+    pendingPayments,
+    failedPayments,
+    totalRevenueResult,
+  ] = await Promise.all([
+    Payment.countDocuments(),
+    Payment.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.SUCCESS,
+    }),
+    Payment.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.PENDING,
+    }),
+    Payment.countDocuments({
+      paymentStatus: PAYMENT_STATUSES.FAILED,
+    }),
+    Payment.aggregate([
+      {
+        $match: {
+          paymentStatus: PAYMENT_STATUSES.SUCCESS,
         },
       },
-    },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: {
+            $sum: "$amount",
+          },
+        },
+      },
+    ]),
   ]);
 
   const totalRevenue =

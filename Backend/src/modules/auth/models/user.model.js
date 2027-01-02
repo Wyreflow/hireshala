@@ -66,12 +66,28 @@ googleId: {
         default: true,
     },
 
+    blockReason: {
+        type: String,
+        trim: true,
+        default: "",
+    },
+
     lastLogin: {
         type: Date,
         default: null,
     },
 
     passwordChangedAt: {
+        type: Date,
+        default: null,
+    },
+
+    tokenVersion: {
+        type: Number,
+        default: 0,
+    },
+
+    tokensRevokedAt: {
         type: Date,
         default: null,
     },

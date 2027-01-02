@@ -113,6 +113,27 @@ test("buildMasterDashboardPayload handles empty data gracefully matching origina
   }
 });
 
+test("paid job posting badge prefers the pricing-management record with legacy fallback", () => {
+  const now = new Date("2026-12-05T09:00:00.000Z");
+  const buildBadge = (pricingModels) =>
+    cardById(
+      buildMasterDashboardPayload({ pricingModels }, { now }).modelWiseBusiness,
+      "paid-job-posting"
+    ).chart.badge;
+
+  assert.equal(
+    buildBadge([
+      { key: "PAID_JOB_POST", price: 1999, isActive: true },
+      { key: "JOB_POSTING", price: 299, isActive: true },
+    ]),
+    "₹299 / job"
+  );
+  assert.equal(
+    buildBadge([{ key: "PAID_JOB_POST", price: 299, isActive: true }]),
+    "₹299 / job"
+  );
+});
+
 test("buildMasterDashboardPayload computes live metrics across all 9 sections and respects month/date filters", () => {
   const now = new Date("2026-12-05T09:00:00.000Z");
   const decToday = new Date("2026-12-05T04:00:00.000Z");
@@ -617,7 +638,7 @@ test("getMasterDashboardService and getMasterDashboardController work end-to-end
 test("Corporate Launchpad chart computes equal percentages/values for equal counts, proportional for distinct, and 0 for zero", () => {
   const now = new Date("2026-12-05T09:00:00.000Z");
 
-  // Case 1: Registered = 2, Approved = 2, Paid = 1
+  // Case 1: Registered = 2, Approved = 2 (1 Payment Pending + 1 Payment Completed), Paid = 1
   const payloadEqualRegApp = buildMasterDashboardPayload(
     {
       launchpadApplications: [
@@ -625,7 +646,8 @@ test("Corporate Launchpad chart computes equal percentages/values for equal coun
         { _id: oid(), applicationStatus: "SUBMITTED", reviewStatus: "ACCEPTED", submittedAt: now },
       ],
       launchpadEnrollments: [
-        { _id: oid(), status: "ONGOING", payments: [{ verification: "Verified" }], createdAt: now },
+        { _id: oid(), status: "COMPLETED", payments: [{ verification: "Verified" }], createdAt: now },
+        { _id: oid(), status: "ONGOING", payments: [], createdAt: now },
       ],
     },
     { now }
@@ -640,6 +662,25 @@ test("Corporate Launchpad chart computes equal percentages/values for equal coun
     ]
   );
 
+  // Orphaned enrollments whose Candidate/User was deleted are excluded when directory is present
+  const candId1 = oid();
+  const userId1 = oid();
+  const orphanCandId = oid();
+  const payloadWithOrphan = buildMasterDashboardPayload(
+    {
+      users: [{ _id: userId1, role: "student" }],
+      candidates: [{ _id: candId1, userId: userId1 }],
+      launchpadEnrollments: [
+        { _id: oid(), candidateId: candId1, status: "COMPLETED", createdAt: now },
+        { _id: oid(), candidateId: orphanCandId, status: "COMPLETED", createdAt: now },
+      ],
+    },
+    { now }
+  );
+  const lpCardOrphan = cardById(payloadWithOrphan.modelWiseBusiness, "corporate-launchpad");
+  assert.equal(lpCardOrphan.metrics.find((m) => m.label === "Total candidates enrolled")?.value, "1");
+  assert.equal(lpCardOrphan.metrics.find((m) => m.label === "Payment completed (candidates)")?.value, "1");
+
   // Case 2: All equal (2, 2, 2)
   const payloadAllEqual = buildMasterDashboardPayload(
     {
@@ -648,8 +689,8 @@ test("Corporate Launchpad chart computes equal percentages/values for equal coun
         { _id: oid(), applicationStatus: "SUBMITTED", reviewStatus: "ACCEPTED", submittedAt: now },
       ],
       launchpadEnrollments: [
-        { _id: oid(), status: "ONGOING", payments: [{ verification: "Verified" }], createdAt: now },
-        { _id: oid(), status: "ONGOING", payments: [{ verification: "Verified" }], createdAt: now },
+        { _id: oid(), status: "COMPLETED", payments: [{ verification: "Verified" }], createdAt: now },
+        { _id: oid(), status: "ONBOARDED", payments: [{ verification: "Verified" }], createdAt: now },
       ],
     },
     { now }

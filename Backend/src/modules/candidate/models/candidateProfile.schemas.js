@@ -9,6 +9,7 @@ const addressSchema = new mongoose.Schema(
     addressLine1: {
       type: String,
       trim: true,
+      maxlength: 150,
     },
 
     addressLine2: {
@@ -152,6 +153,11 @@ const higherEducationSchema = new Schema(
       maxlength: 150,
     },
 
+    currentAcademicYear: {
+      type: String,
+      trim: true,
+      maxlength: 50,
+    },
 
     passingYear: {
       type: Number,
