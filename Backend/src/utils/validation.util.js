@@ -45,13 +45,71 @@ const isMisspelledGmailLabel = (label) => {
 export const normalizeEmail = (value) =>
   typeof value === "string" ? value.trim().toLowerCase() : "";
 
+const RESERVED_INVALID_TLDS = new Set([
+  "invalid",
+  "localhost",
+  "local",
+  "internal",
+  "example",
+]);
+
+export const ADMIN_ACCOUNT_NAME_MIN_LENGTH = 2;
+export const ADMIN_ACCOUNT_NAME_MAX_LENGTH = 100;
+export const ADMIN_ACCOUNT_NAME_REGEX = /^[A-Za-z][A-Za-z\s'-]{1,99}$/;
+export const STRONG_PASSWORD_MIN_LENGTH = 8;
+export const STRONG_PASSWORD_MAX_LENGTH = 128;
+
 export const isValidEmailSyntax = (value) => {
   const normalized = normalizeEmail(value);
   if (!normalized || normalized.length > 254) return false;
   const atIndex = normalized.indexOf("@");
   if (atIndex <= 0 || atIndex > 64) return false;
-  return EMAIL_REGEX.test(normalized);
+  if (!EMAIL_REGEX.test(normalized)) return false;
+
+  const domain = normalized.slice(atIndex + 1);
+  if (domain.length > 253) return false;
+  const labels = domain.split(".");
+  const tld = labels[labels.length - 1];
+  if (RESERVED_INVALID_TLDS.has(tld)) return false;
+  if (labels.some((label) => label === "gmail") && domain !== "gmail.com") {
+    return false;
+  }
+  if (labels.some((label) => isMisspelledGmailLabel(label))) {
+    return false;
+  }
+  return true;
 };
+
+export const strongPasswordSchema = z
+  .string()
+  .min(
+    STRONG_PASSWORD_MIN_LENGTH,
+    `Password must be at least ${STRONG_PASSWORD_MIN_LENGTH} characters long`
+  )
+  .max(
+    STRONG_PASSWORD_MAX_LENGTH,
+    `Password cannot exceed ${STRONG_PASSWORD_MAX_LENGTH} characters`
+  )
+  .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+  .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+  .regex(/\d/, "Password must contain at least one number")
+  .regex(/[^A-Za-z0-9\s]/, "Password must contain at least one special character");
+
+export const adminAccountNameSchema = z
+  .string()
+  .trim()
+  .min(
+    ADMIN_ACCOUNT_NAME_MIN_LENGTH,
+    `Full name must be between ${ADMIN_ACCOUNT_NAME_MIN_LENGTH} and ${ADMIN_ACCOUNT_NAME_MAX_LENGTH} characters`
+  )
+  .max(
+    ADMIN_ACCOUNT_NAME_MAX_LENGTH,
+    `Full name must be between ${ADMIN_ACCOUNT_NAME_MIN_LENGTH} and ${ADMIN_ACCOUNT_NAME_MAX_LENGTH} characters`
+  )
+  .regex(
+    ADMIN_ACCOUNT_NAME_REGEX,
+    "Full name must contain only letters, spaces, hyphens, and apostrophes"
+  );
 
 export const isValidManagedHrEmail = (value) => {
   const normalized = normalizeEmail(value);

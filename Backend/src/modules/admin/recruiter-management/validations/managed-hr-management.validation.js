@@ -1,12 +1,22 @@
 import { z } from "zod";
 import {
+  adminAccountNameSchema,
+  isValidEmailSyntax,
   isValidManagedHrEmail,
   normalizeEmail,
+  strongPasswordSchema,
 } from "../../../../utils/validation.util.js";
 import {
   governmentIdZodFields,
   refineGovernmentIdPayload,
 } from "../../../recruiter/helper/governmentId.helper.js";
+
+const strictAccountEmailSchema = z
+  .string({ error: "Enter a valid email address" })
+  .transform((value) => normalizeEmail(value))
+  .refine((value) => isValidEmailSyntax(value), {
+    message: "Enter a valid email address",
+  });
 
 const managedHrEmailSchema = z
   .string({ error: "Enter a valid email address" })
@@ -17,11 +27,11 @@ const managedHrEmailSchema = z
 
 export const createManagedHrAccountSchema = z
   .object({
-    name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
-    email: managedHrEmailSchema,
+    name: adminAccountNameSchema,
+    email: strictAccountEmailSchema,
     mobile: z.string().trim().min(7, "Mobile number must be at least 7 digits"),
     role: z.string().trim().optional().default("Talent Acquisition HR"),
-    password: z.string().min(6, "Password must be at least 6 characters").optional(),
+    password: strongPasswordSchema.optional(),
     hrId: z.string().trim().optional(),
     jobPostingLimit: z.coerce.number().min(1).default(25),
     portalExpiry: z.string().optional(),
