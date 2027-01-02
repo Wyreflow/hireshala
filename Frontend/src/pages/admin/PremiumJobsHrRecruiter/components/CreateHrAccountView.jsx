@@ -3,8 +3,15 @@ import toast from "react-hot-toast";
 import { ArrowLeft } from "lucide-react";
 import ExpiryDatePicker from "./ExpiryDatePicker";
 import {
-  isValidManagedHrEmail,
+  ADMIN_ACCOUNT_EMAIL_MAX_LENGTH,
+  ADMIN_ACCOUNT_NAME_MAX_LENGTH,
+  STRONG_PASSWORD_MAX_LENGTH,
+  getStrongPasswordChecklist,
   normalizeEmail,
+  validateAdminAccountEmail,
+  validateAdminAccountFullName,
+  validateConfirmPassword,
+  validateStrongPassword,
 } from "../../../../utils/helper/validation";
 
 const getDefaultExpiry = () => {
@@ -30,22 +37,59 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
-  const [emailError, setEmailError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [passwordTouched, setPasswordTouched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const nameInputRef = useRef(null);
   const emailInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
+  const confirmPasswordInputRef = useRef(null);
   const isSubmittingRef = useRef(false);
 
   // Custom role and expiry states
   const [isCustomRole, setIsCustomRole] = useState(false);
   const [customRoleText, setCustomRoleText] = useState("");
 
+  const passwordChecks = getStrongPasswordChecklist(formData.password);
+  const showPasswordChecks =
+    passwordTouched || formData.password.length > 0 || Boolean(fieldErrors.password);
+
+  const updateFieldError = (field, message) => {
+    setFieldErrors((prev) => ({ ...prev, [field]: message }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmittingRef.current) return;
+
+    const nameErr = validateAdminAccountFullName(formData.name);
+    const emailErr = validateAdminAccountEmail(formData.email);
+    const passwordErr = validateStrongPassword(formData.password);
+    const confirmPasswordErr = validateConfirmPassword(
+      formData.password,
+      formData.confirmPassword
+    );
+
+    setFieldErrors({
+      name: nameErr,
+      email: emailErr,
+      password: passwordErr,
+      confirmPassword: confirmPasswordErr,
+    });
+
+    if (nameErr) {
+      setError(nameErr);
+      nameInputRef.current?.focus();
+      return;
+    }
+
     if (
-      !formData.name.trim() ||
       !formData.role.trim() ||
-      !formData.email.trim() ||
       !formData.mobile.trim()
     ) {
       setError("Please fill in all required personal and contact details.");
@@ -53,11 +97,9 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
     }
 
     const normalizedEmail = normalizeEmail(formData.email);
-    if (!isValidManagedHrEmail(normalizedEmail)) {
-      const invalidEmailMsg = "Please enter a valid email address.";
-      setEmailError(invalidEmailMsg);
-      setError(invalidEmailMsg);
-      toast.error(invalidEmailMsg);
+    if (emailErr) {
+      setError(emailErr);
+      toast.error(emailErr);
       emailInputRef.current?.focus();
       return;
     }
@@ -78,17 +120,20 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
     }
 
     if (!formData.portalExpiry) {
-  setError("Please select a portal expiry date.");
-  return;
-}
-
-    if (!formData.password || formData.password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setError("Please select a portal expiry date.");
       return;
     }
 
-    if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match.");
+    if (passwordErr) {
+      setPasswordTouched(true);
+      setError(passwordErr);
+      passwordInputRef.current?.focus();
+      return;
+    }
+
+    if (confirmPasswordErr) {
+      setError(confirmPasswordErr);
+      confirmPasswordInputRef.current?.focus();
       return;
     }
 
@@ -207,16 +252,40 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
                 Full Name <span className="text-rose-500">*</span>
               </label>
               <input
+                ref={nameInputRef}
                 id="create-hr-name"
                 type="text"
                 required
+                maxLength={ADMIN_ACCOUNT_NAME_MAX_LENGTH}
+                aria-invalid={fieldErrors.name ? "true" : "false"}
+                aria-describedby={fieldErrors.name ? "create-hr-name-error" : undefined}
                 value={formData.name}
-                onChange={(e) =>
-                  setFormData((p) => ({ ...p, name: e.target.value }))
-                }
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setFormData((p) => ({ ...p, name: nextVal }));
+                  if (fieldErrors.name) {
+                    updateFieldError("name", validateAdminAccountFullName(nextVal));
+                  }
+                  if (error) setError("");
+                }}
+                onBlur={(e) => {
+                  const raw = e.target.value;
+                  if (raw.trim() || fieldErrors.name) {
+                    updateFieldError("name", validateAdminAccountFullName(raw));
+                  }
+                }}
                 placeholder="Enter full name"
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-xs text-slate-700 font-normal outline-none hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15 transition-all"
+                className={`w-full h-11 px-3.5 rounded-xl border text-xs text-slate-700 font-normal outline-none transition-all ${
+                  fieldErrors.name
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20"
+                    : "border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15"
+                }`}
               />
+              {fieldErrors.name && (
+                <p id="create-hr-name-error" className="text-[11px] text-rose-600 mt-1.5">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
 
             {/* HR Role / Designation */}
@@ -286,41 +355,38 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
                 id="create-hr-email"
                 type="email"
                 required
+                maxLength={ADMIN_ACCOUNT_EMAIL_MAX_LENGTH}
                 autoComplete="email"
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                aria-invalid={emailError ? "true" : "false"}
-                aria-describedby={emailError ? "create-hr-email-error" : undefined}
+                aria-invalid={fieldErrors.email ? "true" : "false"}
+                aria-describedby={fieldErrors.email ? "create-hr-email-error" : undefined}
                 value={formData.email}
                 onChange={(e) => {
                   const nextVal = e.target.value;
                   setFormData((p) => ({ ...p, email: nextVal }));
-                  if (emailError && (!nextVal.trim() || isValidManagedHrEmail(nextVal))) {
-                    setEmailError("");
-                    if (error === "Please enter a valid email address.") {
-                      setError("");
-                    }
+                  if (fieldErrors.email) {
+                    updateFieldError("email", validateAdminAccountEmail(nextVal));
                   }
+                  if (error) setError("");
                 }}
                 onBlur={(e) => {
                   const raw = e.target.value;
-                  if (raw.trim() && !isValidManagedHrEmail(raw)) {
-                    setEmailError("Please enter a valid email address.");
-                  } else {
-                    setEmailError("");
+                  if (raw.trim() || fieldErrors.email) {
+                    updateFieldError("email", validateAdminAccountEmail(raw));
                   }
                 }}
                 placeholder="hr@company.com"
                 className={`w-full h-11 px-3.5 rounded-xl border text-xs text-slate-700 font-normal outline-none transition-all ${
-                  emailError
+                  fieldErrors.email
                     ? "border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20"
                     : "border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15"
                 }`}
               />
-              {emailError && (
+              {fieldErrors.email && (
                 <p id="create-hr-email-error" className="text-[11px] text-rose-600 mt-1.5">
-                  {emailError}
+                  {fieldErrors.email}
                 </p>
               )}
             </div>
@@ -515,15 +581,41 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
               </label>
               <div className="relative">
                 <input
+                  ref={passwordInputRef}
                   id="create-hr-password"
                   type={showPassword ? "text" : "password"}
                   required
+                  maxLength={STRONG_PASSWORD_MAX_LENGTH}
+                  aria-invalid={fieldErrors.password ? "true" : "false"}
+                  aria-describedby="create-hr-password-rules"
                   value={formData.password}
-                  onChange={(e) =>
-                    setFormData((p) => ({ ...p, password: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    const nextPassword = e.target.value;
+                    setFormData((p) => ({ ...p, password: nextPassword }));
+                    setPasswordTouched(true);
+                    if (fieldErrors.password) {
+                      updateFieldError("password", validateStrongPassword(nextPassword));
+                    }
+                    if (formData.confirmPassword || fieldErrors.confirmPassword) {
+                      updateFieldError(
+                        "confirmPassword",
+                        validateConfirmPassword(nextPassword, formData.confirmPassword)
+                      );
+                    }
+                    if (error) setError("");
+                  }}
+                  onBlur={() => {
+                    setPasswordTouched(true);
+                    if (formData.password || fieldErrors.password) {
+                      updateFieldError("password", validateStrongPassword(formData.password));
+                    }
+                  }}
                   placeholder="Create password"
-                  className="w-full h-11 pl-3.5 pr-14 rounded-xl border border-slate-200 text-xs text-slate-700 font-normal outline-none hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15 transition-all"
+                  className={`w-full h-11 pl-3.5 pr-14 rounded-xl border text-xs text-slate-700 font-normal outline-none transition-all ${
+                    fieldErrors.password
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20"
+                      : "border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15"
+                  }`}
                 />
                 <button
                   type="button"
@@ -533,9 +625,36 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
-              <span className="text-[11px] text-slate-400 font-normal block mt-1.5">
-                Minimum 8 characters.
-              </span>
+              {fieldErrors.password && (
+                <p id="create-hr-password-error" className="text-[11px] text-rose-600 mt-1.5">
+                  {fieldErrors.password}
+                </p>
+              )}
+              <ul
+                id="create-hr-password-rules"
+                className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]"
+              >
+                {[
+                  { ok: passwordChecks.minLength && passwordChecks.maxLength, label: "8–128 characters" },
+                  { ok: passwordChecks.uppercase, label: "1 uppercase letter" },
+                  { ok: passwordChecks.lowercase, label: "1 lowercase letter" },
+                  { ok: passwordChecks.digit, label: "1 number" },
+                  { ok: passwordChecks.special, label: "1 special character" },
+                ].map((rule) => (
+                  <li
+                    key={rule.label}
+                    className={
+                      rule.ok
+                        ? "text-emerald-600 font-medium"
+                        : showPasswordChecks
+                          ? "text-rose-600"
+                          : "text-slate-400"
+                    }
+                  >
+                    {rule.ok ? "✓" : "•"} {rule.label}
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {/* Confirm Password */}
@@ -548,15 +667,41 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
               </label>
               <div className="relative">
                 <input
+                  ref={confirmPasswordInputRef}
                   id="create-hr-confirm-password"
                   type={showConfirmPassword ? "text" : "password"}
                   required
-                  value={formData.confirmPassword}
-                  onChange={(e) =>
-                    setFormData((p) => ({ ...p, confirmPassword: e.target.value }))
+                  maxLength={STRONG_PASSWORD_MAX_LENGTH}
+                  aria-invalid={fieldErrors.confirmPassword ? "true" : "false"}
+                  aria-describedby={
+                    fieldErrors.confirmPassword ? "create-hr-confirm-password-error" : undefined
                   }
+                  value={formData.confirmPassword}
+                  onChange={(e) => {
+                    const nextConfirm = e.target.value;
+                    setFormData((p) => ({ ...p, confirmPassword: nextConfirm }));
+                    if (nextConfirm || fieldErrors.confirmPassword) {
+                      updateFieldError(
+                        "confirmPassword",
+                        validateConfirmPassword(formData.password, nextConfirm)
+                      );
+                    }
+                    if (error) setError("");
+                  }}
+                  onBlur={() => {
+                    if (formData.confirmPassword || fieldErrors.confirmPassword) {
+                      updateFieldError(
+                        "confirmPassword",
+                        validateConfirmPassword(formData.password, formData.confirmPassword)
+                      );
+                    }
+                  }}
                   placeholder="Confirm password"
-                  className="w-full h-11 pl-3.5 pr-14 rounded-xl border border-slate-200 text-xs text-slate-700 font-normal outline-none hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15 transition-all"
+                  className={`w-full h-11 pl-3.5 pr-14 rounded-xl border text-xs text-slate-700 font-normal outline-none transition-all ${
+                    fieldErrors.confirmPassword
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20"
+                      : "border-slate-200 hover:border-slate-300 focus:border-[#005DF6] focus:ring-1 focus:ring-[#005DF6]/15"
+                  }`}
                 />
                 <button
                   type="button"
@@ -566,9 +711,15 @@ const CreateHrAccountView = memo(function CreateHrAccountView({
                   {showConfirmPassword ? "Hide" : "Show"}
                 </button>
               </div>
-              <span className="text-[11px] text-slate-400 font-normal block mt-1.5">
-                Enter the same password again.
-              </span>
+              {fieldErrors.confirmPassword ? (
+                <p id="create-hr-confirm-password-error" className="text-[11px] text-rose-600 mt-1.5">
+                  {fieldErrors.confirmPassword}
+                </p>
+              ) : (
+                <span className="text-[11px] text-slate-400 font-normal block mt-1.5">
+                  Enter the same password again.
+                </span>
+              )}
             </div>
           </div>
 
