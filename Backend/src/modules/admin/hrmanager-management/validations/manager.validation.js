@@ -123,6 +123,11 @@ export const updateManagerSchema = z.object({
   mobile: z.string().trim().regex(/^\d{10}$/).optional(),
   status: z.enum(["active", "inactive", "Active", "Inactive"]).optional(),
   expiryDate: expiryDateSchema.nullable().optional(),
+  password: z
+    .string()
+    .trim()
+    .min(6, "Password must be at least 6 characters")
+    .optional(),
 });
 
 export const validateUpdateManager = (req, res, next) => {

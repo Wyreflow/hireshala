@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import Recruiter from "../../../recruiter/models/recruiter.model.js";
 import { generateNextManagedHrId } from "../../../recruiter/models/managedHrCounter.model.js";
 import User from "../../../auth/models/user.model.js";
+import Session from "../../settings/models/session.model.js";
 import Candidate from "../../../candidate/models/candidate.model.js";
 import Job, { JOB_STATUS, JOB_POSTED_BY_TYPES } from "../../../job/models/job.model.js";
 import Internship, {
@@ -23,7 +24,7 @@ import ROLES from "../../../../constants/roles.constant.js";
 import { ACCOUNT_DELETED_CODE } from "../../../../constants/access.constant.js";
 import ApiError from "../../../../utils/apiError.util.js";
 import { resolveProvisionedPassword } from "../../../../utils/passwordProvision.util.js";
-import { deleteRefreshToken } from "../../../../utils/refreshTokenRedis.util.js";
+import { deleteRefreshToken, revokeUserRefreshTokens } from "../../../../utils/refreshTokenRedis.util.js";
 import { emitSessionRevoked } from "../../../../utils/sessionEvents.util.js";
 import {
   isValidManagedHrEmail,
@@ -694,22 +695,11 @@ export const updateManagedHrAccount = async (recruiterId, data = {}) => {
     const plain = resolveProvisionedPassword(data.password, { minLength: 6 });
     const newHash = await bcrypt.hash(plain, 12);
 
-    const userIdToUpdate = recruiter.userId || null;
-    const emailToUpdate = recruiter.personalEmail
-      ? recruiter.personalEmail.toLowerCase().trim()
-      : null;
-
-    if (userIdToUpdate) {
-      await mongoose.connection.db.collection("users").updateOne(
-        { _id: userIdToUpdate },
-        { $set: { password: newHash, updatedAt: new Date() } }
-      );
-    } else if (emailToUpdate) {
-      await mongoose.connection.db.collection("users").updateOne(
-        { email: emailToUpdate },
-        { $set: { password: newHash, updatedAt: new Date() } }
-      );
-    }
+    await updateManagedHrUserPasswordAndRevoke({
+      userId: recruiter.userId || null,
+      email: recruiter.personalEmail || null,
+      hashedPassword: newHash,
+    });
   }
 
   const idUpdates = resolveGovernmentIdUpdate({
@@ -886,8 +876,65 @@ export const disableManagedHrAccount = async (recruiterId) => {
 };
 
 /**
+ * Updates the Managed HR user's password hash and revokes all active access
+ * tokens, refresh tokens, and sessions for that user.
+ */
+const updateManagedHrUserPasswordAndRevoke = async ({
+  userId,
+  email,
+  hashedPassword,
+}) => {
+  const normalizedEmail = email ? String(email).toLowerCase().trim() : "";
+  const filter = userId
+    ? { _id: userId }
+    : normalizedEmail
+      ? { email: normalizedEmail }
+      : null;
+  if (!filter) return false;
+
+  const now = new Date();
+  let resolvedUserId = userId || null;
+
+  if (!resolvedUserId && normalizedEmail) {
+    const matchedUser = await User.findOne({ email: normalizedEmail })
+      .select("_id")
+      .lean();
+    resolvedUserId = matchedUser?._id || null;
+  }
+
+  await mongoose.connection.db.collection("users").updateOne(filter, {
+    $set: {
+      password: hashedPassword,
+      passwordChangedAt: now,
+      tokensRevokedAt: now,
+      updatedAt: now,
+    },
+    $inc: { tokenVersion: 1 },
+  });
+
+  if (resolvedUserId) {
+    await Promise.all([
+      revokeUserRefreshTokens(String(resolvedUserId)),
+      Session.updateMany(
+        { userId: resolvedUserId, isActive: true },
+        {
+          $set: {
+            isActive: false,
+            loggedOutAt: now,
+          },
+        }
+      ),
+    ]);
+    emitSessionRevoked(String(resolvedUserId), "PASSWORD_CHANGED");
+  }
+
+  return true;
+};
+
+/**
  * Reset the password for a Managed Hiring HR account.
- * Uses direct MongoDB write to guarantee a proper 60-char bcrypt hash.
+ * Uses direct MongoDB write to guarantee a proper 60-char bcrypt hash and
+ * revokes all active tokens and sessions.
  */
 export const resetManagedHrPassword = async (recruiterId, newPassword) => {
   if (!newPassword || String(newPassword).trim().length < 6) {
@@ -911,23 +958,12 @@ export const resetManagedHrPassword = async (recruiterId, newPassword) => {
 
   const hashedPassword = await bcrypt.hash(String(newPassword).trim(), 12);
 
-  // Write directly to MongoDB to bypass Mongoose pre-save hook issues
-  const userId = recruiter.userId;
-  const email = (recruiter.personalEmail || "").toLowerCase().trim();
-
-  if (userId) {
-    await mongoose.connection.db.collection("users").updateOne(
-      { _id: userId },
-      { $set: { password: hashedPassword, updatedAt: new Date() } }
-    );
-  } else if (email) {
-    await mongoose.connection.db.collection("users").updateOne(
-      { email },
-      { $set: { password: hashedPassword, updatedAt: new Date() } }
-    );
-  } else {
-    return null;
-  }
+  const updated = await updateManagedHrUserPasswordAndRevoke({
+    userId: recruiter.userId || null,
+    email: recruiter.personalEmail || null,
+    hashedPassword,
+  });
+  if (!updated) return null;
 
   return { recruiterId: recruiter._id.toString(), success: true, message: "Password reset successfully" };
 };
